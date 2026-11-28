@@ -42,8 +42,9 @@ test('one line per ticker and kind, in the order each first comes, with the acco
 test('a ticker in all three accounts: dollars and shares summed, the percents worked out again from the sums', () => {
   const x = line('XYZ');
   expect([x.quantity, x.currentValue, x.todayGl, x.totalGl, x.costBasisTotal, x.estAnnualIncome]).toEqual([35, 3500, 60, 100, 3400, 105]);
-  // Today's %: 60 over the value before today's move of the two accounts that give today's $: 980 + 1960 = 2940
-  expect(x.todayGlPct).toBe(2.040816);
+  // Today's %: the rows' own percents weighed by what each was worth before today's move (the made-up rows carry 2.04%
+  // and 2.04%, a hair off their dollars: 20 of 980 is 2.0408%); 2.04% either way
+  expect(x.todayGlPct).toBeCloseTo(2.04, 2);
   // Total %: 100 / 3400; the average cost: 3400 / 35 shares
   expect(x.totalGlPct).toBe(2.941176);
   expect(x.costBasisPerShare).toBe(97.142857);
@@ -204,4 +205,17 @@ test('the rows a filter found add up to one total: dollars summed, percents work
   expect(totalPosition([], ACCOUNTS)).toBeNull();
   // one row found: the total is that row
   expect(totalPosition([a], ACCOUNTS)!.currentValue).toBe(110);
+});
+
+test('small lots of one stock with the same percent keep that percent merged (cents added up said -0.21% for -0.20%)', () => {
+  // the owner's case of 2026-11-28, with made-up accounts: one stock at 97.40, down 0.20%, a few cents a lot
+  const lot = (account: string, currentValue: number, todayGl: number) => pos(account, 'KOO', { currentValue, todayGl, todayGlPct: -0.2, lastPrice: 97.4 });
+  const lots = [lot('T0000001', 42.17, -0.09), lot('T0000002', 17.43, -0.04), lot('T0000003', 67.2, -0.14), lot('T0000001', 42.27, -0.09)];
+  // by the cents: -0.36 over 169.43 = -0.2125%
+  expect((-0.36 / 169.43) * 100).toBeCloseTo(-0.2125, 3);
+  expect(totalPosition(lots, ACCOUNTS)!.todayGlPct).toBeCloseTo(-0.2, 6);
+  expect(mergePositions(lots.slice(0, 3), ACCOUNTS)[0]!.todayGlPct).toBeCloseTo(-0.2, 6);
+  // a row with dollars and no percent still counts, by its dollars
+  const mixed = [lot('T0000001', 100, -1), pos('T0000002', 'KOO', { currentValue: 99, todayGl: -1 })];
+  expect(totalPosition(mixed, ACCOUNTS)!.todayGlPct).toBeLessThan(-0.2);
 });

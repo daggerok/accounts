@@ -133,9 +133,14 @@ function mergeGroup(rows: Position[], base: number): MergedPosition {
     else if (kind === 'agree') m[k] = agreed(vs);
     else if (kind === 'any') m[k] = anyOf(vs);
   });
-  // Today's %: today's dollars over the value before today's move, both from the rows that give today's dollars
-  const today = rows.filter((p) => isNum(p.todayGl) && isNum(p.currentValue));
-  m.todayGlPct = today.length ? ratio(today.reduce((s, p) => s + p.todayGl!, 0), today.reduce((s, p) => s + p.currentValue! - p.todayGl!, 0), 100) : undefined;
+  // Today's %: each row's own percent weighed by what the row was worth before today's move. The rows' percents are
+  // exact, their dollars are rounded to a cent: four small lots of one stock, each -0.20% and a few cents down, gave
+  // -0.21% when the cents were added up and divided (owner 2026-11-28: "for some reasons we see -0.21%"). A row with
+  // dollars and no percent still counts by its dollars
+  const today = rows.filter((p) => isNum(p.currentValue) && (isNum(p.todayGlPct) || isNum(p.todayGl)));
+  const before = (p: Position): number => (isNum(p.todayGlPct) && p.todayGlPct > -100 ? p.currentValue! / (1 + p.todayGlPct / 100) : p.currentValue! - p.todayGl!);
+  const moved = (p: Position): number => (isNum(p.todayGlPct) && p.todayGlPct > -100 ? (before(p) * p.todayGlPct) / 100 : p.todayGl!);
+  m.todayGlPct = today.length ? ratio(today.reduce((s, p) => s + moved(p), 0), today.reduce((s, p) => s + before(p), 0), 100) : undefined;
   // Total % and the average cost: over the rows with a known cost (Fidelity gives none, or 0, for an unknown basis)
   const costed = rows.filter((p) => isNum(p.costBasisTotal) && p.costBasisTotal > 0);
   const gl = costed.filter((p) => isNum(p.totalGl));
