@@ -303,17 +303,19 @@ export function asDivSorts(v: unknown): DivSort[] {
     // a saved list with both sizes (made before they excluded each other) keeps the first of them
     if (known && !(SIZE_SORTS.indexOf(k as DivSort) >= 0 && out.some((o) => SIZE_SORTS.indexOf(o) >= 0))) out.push(k as DivSort);
   });
-  return out.length ? out : DEFAULT_DIV_SORTS.slice();
+  // an empty saved list is a choice too (every pill switched off); only a missing one gets the default
+  return Array.isArray(v) ? out : DEFAULT_DIV_SORTS.slice();
 }
 /**
  * A click on a pill (owner 2026-11-27): a chosen one is taken out; a new one is added after the chosen ones. The order
  * of the clicks IS the priority (owner 2026-11-28: "your priority for freq was higher then div % which was selected
  * before freq, and this is wrong"): the first clicked orders the rows, the next only the rows it left equal, even when
  * the first is the size of the dividend and leaves almost nothing equal. Dividends $ and Dividends % take each other's
- * place and keep that place (never both). With none left the default is back
+ * place and keep that place (never both). The last chosen pill can be switched off too (owner 2026-11-28: "not select
+ * another if I clicked on already selected"): with none chosen the rows stand by ticker, A to Z
  */
 export function toggleDivSort(sorts: DivSort[], key: DivSort): DivSort[] {
-  if (sorts.indexOf(key) >= 0) { const left = sorts.filter((k) => k !== key); return left.length ? left : DEFAULT_DIV_SORTS.slice(); }
+  if (sorts.indexOf(key) >= 0) return sorts.filter((k) => k !== key);
   return isSize(key) && sorts.some(isSize) ? sorts.map((k) => (isSize(k) ? key : k)) : sorts.concat(key);
 }
 // bigger first; a row without the number goes last
