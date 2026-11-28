@@ -20,6 +20,8 @@ export interface PayLine {
   // announced, not paid yet: Fidelity lists it as "DIV OF $0.08 PENDING REINVESTMENT" with no amount. Once it is paid
   // the next read brings the real rows instead and the line becomes a plain one
   pending: boolean;
+  // qualified or not, as Fidelity's tax info of the year lists the payment (shared/tax.ts); none when it does not
+  qualified?: 'yes' | 'no';
 }
 
 // DV = dividend or interest (Fidelity's category), paid in (D) or spent on the reinvestment buy (W, RIN or sub RN)
@@ -87,6 +89,7 @@ export function payLines(rows: Txn[], accounts: Set<string>): PayLine[] {
         amount: pay ? cents(pendingAmount(pay) ?? pay.net) : undefined,
         drip: buy ? { shares, usd, price: dripPrice(buy, shares, usd) } : null,
         pending: !!pay && pendingAmount(pay) !== undefined,
+        ...(pay?.qualified ? { qualified: pay.qualified } : {}),
       });
     }
   });
@@ -119,10 +122,10 @@ export const inPeriod = (lines: PayLine[], period: ActivityPeriod, today: string
   return from ? lines.filter((l) => l.date >= from) : lines;
 };
 
-/** what the lines add up to: paid, reinvested, and left as cash (paid with no reinvestment) */
-export function payTotals(lines: PayLine[]): { paid: number; reinvested: number; cash: number } {
-  let paid = 0, reinvested = 0, cash = 0;
+/** what the lines add up to: paid, reinvested, left as cash (paid with no reinvestment), and paid as qualified or non-qualified dividends */
+export function payTotals(lines: PayLine[]): { paid: number; reinvested: number; cash: number; qualified: number; nonQualified: number } {
+  let paid = 0, reinvested = 0, cash = 0, qualified = 0, nonQualified = 0;
   // a pending payment counts as paid (it is on its way) but as neither reinvested nor left as cash: that is not known yet
-  lines.forEach((l) => { paid += l.amount ?? 0; reinvested += l.drip?.usd ?? 0; if (!l.drip && !l.pending) cash += l.amount ?? 0; });
-  return { paid: cents(paid), reinvested: cents(reinvested), cash: cents(cash) };
+  lines.forEach((l) => { paid += l.amount ?? 0; reinvested += l.drip?.usd ?? 0; if (!l.drip && !l.pending) cash += l.amount ?? 0; if (l.qualified === 'yes') qualified += l.amount ?? 0; else if (l.qualified === 'no') nonQualified += l.amount ?? 0; });
+  return { paid: cents(paid), reinvested: cents(reinvested), cash: cents(cash), qualified: cents(qualified), nonQualified: cents(nonQualified) };
 }

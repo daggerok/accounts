@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { historyDue, marketOpen, slotOf, txnsPlan } from './schedule';
+import { historyDue, marketOpen, slotOf, taxDue, txnsPlan } from './schedule';
 
 // November 2026 is EST (UTC-5): 2026-11-24 is a Tuesday, 2026-11-28 a Saturday
 const ny = (iso: string) => new Date(iso);
@@ -23,6 +23,8 @@ test('slot: the last workday cutoff at or before the time, weekends skipped', ()
 
 test('daily values: once after 20:00 New York of each workday, a missed evening at the next chance', () => {
   expect(historyDue(undefined, ny('2026-11-25T14:00:00Z'))).toBe(true);
+  expect(taxDue(undefined, ny('2026-11-25T14:00:00Z'))).toBe(true);
+  expect(taxDue('2026-11-25T01:30:00Z', ny('2026-11-25T14:00:00Z'))).toBe(false); // the tax info: read Tue 20:30, now Wed 9:00
   expect(historyDue('2026-11-25T01:30:00Z', ny('2026-11-25T14:00:00Z'))).toBe(false); // read Tue 20:30, now Wed 9:00
   expect(historyDue('2026-11-25T01:30:00Z', ny('2026-11-25T22:00:00Z'))).toBe(false); // Wed 17:00: not posted yet
   expect(historyDue('2026-11-25T01:30:00Z', ny('2026-11-26T01:05:00Z'))).toBe(true); // Wed 20:05

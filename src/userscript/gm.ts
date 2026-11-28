@@ -16,6 +16,11 @@ export const TXNS_KEY = 'fidelity-accounts.transactions';
 // the time of the last transactions read that changed nothing (transactions-sync.ts lastTxnsRead): a small key instead of
 // writing the whole store again only for its new time
 export const TXNS_CHECKED_KEY = 'fidelity-accounts.transactionsCheckedAt';
+// which accounts' transactions were read again from their first day for the fields added later (transactions-sync.ts
+// FIELDS): { account number: FIELDS }
+export const TXNS_FIELDS_KEY = 'fidelity-accounts.transactionsFields';
+// Fidelity's tax info of this year (shared/tax.ts TaxStore): which dividends are qualified, read once a day
+export const TAX_KEY = 'fidelity-accounts.tax';
 // the signal after a sheet write, { at, sets } (shared/sheets/sync SheetsSignal): the viewer reads those sets back
 export const SHEETS_KEY = 'fidelity-accounts.sheets';
 

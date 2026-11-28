@@ -72,6 +72,14 @@ test('a buy keeps the price Fidelity gives; a payment has none', () => {
   expect('price' in t2!).toBe(false);
 });
 
+test('a row keeps the CUSIP of its security when Fidelity gives one', () => {
+  const paid = { ...row({ day: NOV24, mnemonic: 'DIV', cat: 'DV', dir: 'D', net: 0.06 }) } as Record<string, unknown>;
+  paid.securityDetail = { ...(paid.securityDetail as object), cusip: 'C0000AAA1' };
+  const [t1, t2] = parseTransactions({ data: { transactions: [paid, row({ day: NOV24, mnemonic: 'DIV', cat: 'DV', dir: 'D', net: 0.06 })] } }, 'X1');
+  expect(t1!.cusip).toBe('C0000AAA1');
+  expect('cusip' in t2!).toBe(false);
+});
+
 test('a pending payment is dated by the day it will post, any other row by the day it was traded', () => {
   const pending = { ...row({ day: NOV24, mnemonic: 'FRN', cat: 'DV', dir: 'D', net: 0 }) } as Record<string, unknown>;
   pending.description = 'DIV OF $0.08 PENDING REINVESTMENT as of 2026-11-24 DEMO CO (AAAA) (Cash)';

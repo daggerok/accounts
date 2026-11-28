@@ -26,6 +26,10 @@ export interface Txn {
   // the price of a share in a buy or a sale, Fidelity's own (amtDetail.price); not there for a payment, and not in the
   // rows read before 0.1.40
   price?: number;
+  // the security's CUSIP (read since 0.1.42): Fidelity's tax info names a payment by it, not by the ticker
+  cusip?: string;
+  // a dividend of this year as Fidelity's Tax Info YTD lists it (shared/tax.ts): qualified or not; none when not listed
+  qualified?: 'yes' | 'no';
 }
 
 export interface TxnStore { version: 1; at: string; synced: Record<string, string>; rows: Txn[] }
@@ -75,6 +79,7 @@ export function parseTransactions(json: unknown, account: string): Txn[] {
     desc: str(at(t, 'description')),
     cancelled: at(t, 'brokerageDetail', 'isCancelled') === true,
     ...(num(at(t, 'amtDetail', 'price')) > 0 ? { price: num(at(t, 'amtDetail', 'price')) } : {}),
+    ...(str(at(t, 'securityDetail', 'cusip')) ? { cusip: str(at(t, 'securityDetail', 'cusip')) } : {}),
   }));
 }
 

@@ -6,6 +6,7 @@ import type { TypedColumn } from '../../shared/typed-columns';
 import { ACTIVITY_PAGE, ACTIVITY_PERIODS, inPeriod, nextPage, payLines, payTotals, type PayLine } from '../app/activity';
 import { choicesOf } from '../../shared/choice-filter';
 import { t } from '../app/i18n';
+import { paymentQualified } from '../app/qualified';
 import { prefs, setPrefs } from '../app/prefs';
 import { animate } from './animate';
 import { Pills } from './Pills';
@@ -22,6 +23,7 @@ import { useTypedTable } from './useTypedTable';
 // lines of today are bold, older ones plain. Sorted and filtered like every table; the totals follow the filters
 type Row = PayLine & { accountName: string };
 const accountText = (r: Row): string => `${r.accountName} ${maskAccount(r.account)}`.trim();
+const qualifiedText = (r: Row): string => paymentQualified(r.qualified, t);
 const kindText = (r: Row): string => (r.pending ? t('Pending dividend') : r.kind === 'interest' ? t('Interest') : t('Dividend'));
 // Symbol first (owner 2026-11-28: "symbol I want to see first"; the default order is still by date, the newest first).
 // Account and Type can be picked from a list by their names: the values are the ones the lines hold
@@ -30,6 +32,7 @@ const COLS = (rows: Row[]): (TypedColumn<Row> & HeadColumn)[] => [
   { key: 'account', label: t('Account'), text: accountText, choices: choicesOf(rows, accountText) },
   { key: 'date', label: t('Date'), text: (r) => siteDate(r.date) },
   { key: 'kind', label: t('Type'), text: kindText, choices: choicesOf(rows, kindText) },
+  { key: 'qualified', label: t('Qualified'), hint: t("Qualified or non-qualified dividend, as Fidelity's tax info of this year lists the payment in a taxable account; preliminary until the 1099. Empty: not listed (interest, a pending payment, a retirement account, an earlier year)"), text: qualifiedText, choices: choicesOf(rows, qualifiedText) },
   { key: 'amount', label: t('Paid'), hint: t('The dividend or the interest paid into the account'), text: (r) => usd(r.amount), value: (r) => r.amount },
   { key: 'dripShares', label: t('DRIP shares'), hint: t('The shares the payment bought by DRIP that day; empty: it bought none, the payment was too small or DRIP is off'), text: (r) => (r.drip ? qty(r.drip.shares) : ''), value: (r) => r.drip?.shares },
   { key: 'dripPrice', label: t('DRIP price'), hint: t('The price of a share in the DRIP buy, as Fidelity gives it; empty for an older small buy whose price cannot be worked out'), text: (r) => (r.drip ? usd(r.drip.price) : ''), value: (r) => r.drip?.price },
@@ -82,6 +85,8 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
             <span><span className="text-slate-500 dark:text-slate-400">{t('Paid')}</span> <span className="num font-semibold">{usd(totals.paid)}</span></span>
             <span><span className="text-slate-500 dark:text-slate-400">{t('Reinvested')}</span> <span className="num font-semibold">{usd(totals.reinvested)}</span></span>
             <span><span className="text-slate-500 dark:text-slate-400">{t('Left as cash')}</span> <span className="num font-semibold">{usd(totals.cash)}</span></span>
+            {/* only when a line carries the mark (the tax info of the year was read) */}
+            {totals.qualified + totals.nonQualified > 0 && <span data-activity-qualified><span className="text-slate-500 dark:text-slate-400">{t('Qualified')}</span> <span className="num font-semibold">{usd(totals.qualified)}</span> <span className="text-slate-500 dark:text-slate-400">{t('Non-qualified')}</span> <span className="num font-semibold">{usd(totals.nonQualified)}</span></span>}
             <span className="text-xs text-slate-500 dark:text-slate-400">{t('{n} payments', { n: table.rows.length })}</span>
           </div>
           {/* the rows scroll in their own box that reaches the footer; on a phone the whole page scrolls instead */}
@@ -98,6 +103,7 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
                     <td className={`${cell('account')} whitespace-nowrap`}>{r.accountName} <span className="text-xs font-normal text-slate-500 dark:text-slate-400" title={r.account}>{maskAccount(r.account)}</span></td>
                     <td className={`${cell('date')} whitespace-nowrap`}>{siteDate(r.date)}</td>
                     <td className={cell('kind')}>{kindText(r)}</td>
+                    <td className={`${cell('qualified')} whitespace-nowrap ${r.qualified === 'yes' ? 'text-[var(--gain)]' : ''}`} data-qualified={r.qualified}>{qualifiedText(r)}</td>
                     <td className={`${cell('amount')} text-[var(--gain)]`}>{r.amount === undefined ? '' : `+${usd(r.amount)}`}</td>
                     {r.drip ? (
                       <>

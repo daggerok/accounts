@@ -4,7 +4,7 @@
 import { expect, test } from 'bun:test';
 import { nyDate } from '../shared/transactions';
 import { pagePost } from './history-sync';
-import { EMPTY_STORE, lastTxnsRead, readTransactions, sameTxns, startDay } from './transactions-sync';
+import { EMPTY_STORE, FIELDS, lastTxnsRead, needRefill, readTransactions, refill, refilled, sameTxns, startDay } from './transactions-sync';
 import { parseTxnStore, type Txn, type TxnStore } from '../shared/transactions';
 
 const accounts = [{ number: 'X1', name: 'A', group: 'G', asOf: 't' }, { number: 'X2', name: 'B', group: 'G', asOf: 't' }];
@@ -39,7 +39,22 @@ test('reads month by month, splits a full window, keeps a failed account for tom
   expect(store.rows).toHaveLength(3); // one per final window
 });
 
-test('the page POST allows only the two reads', async () => {
+test('an account whose rows lack the later fields is read once more from its first day', () => {
+  const acct = (number: string) => ({ number, name: number, group: 'Investment' });
+  const store = { ...EMPTY_STORE, synced: { X1: '2026-11-24', X2: '2026-11-24', R9: '2026-11-20' } };
+  const again = needRefill([acct('X1'), acct('X2')], { X2: FIELDS });
+  expect(again.map((a) => a.number)).toEqual(['X1']);
+  expect(needRefill([acct('X1')], null).length).toBe(1);
+  expect(needRefill([acct('X1')], { X1: 'older' }).length).toBe(1);
+  // X1 starts over, X2 and the account of another login keep how far they were read
+  expect(refill(store, again).synced).toEqual({ X2: '2026-11-24', R9: '2026-11-20' });
+  expect(startDay('X1', refill(store, again), { X1: [{ date: '2026-03-02', value: 1 }] })).toBe('2026-03-02');
+  expect(refill(store, [])).toBe(store);
+  // done only for the accounts that did not fail
+  expect(refilled({ X2: FIELDS, junk: 1 }, [acct('X1'), acct('X3')], ['X3'])).toEqual({ X2: FIELDS, X1: FIELDS });
+});
+
+test('the page POST allows only its listed reads', async () => {
   await expect(pagePost('/ftgw/digital/trade/api/order', {})).rejects.toThrow('not allowed');
   await expect(pagePost('/ftgw/digital/activityapi/api/v1/transactions/history/../order', {})).rejects.toThrow('not allowed');
 });

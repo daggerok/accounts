@@ -19,6 +19,8 @@ import { RangeTable } from './RangeTable';
 import { prefs, setPrefs } from '../app/prefs';
 import { useStore } from './useStore';
 import { transactions } from '../app/data';
+import { qualifiedBySymbol, qualifiedTotals } from '../../shared/tax';
+import { QualifiedTag } from './QualifiedTag';
 import { lang, t } from '../app/i18n';
 import { maskAccount, pct, qty, signedUsd, siteDate, usd, usd0 } from './format';
 
@@ -65,6 +67,9 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
     <OrderPills items={DIV_SORTS} value={pr.dividendsSort} label={t('Sort dividends by')} labelOf={(k) => divSortName[k]} className={className}
       onToggle={(k) => animate(() => setPrefs({ dividendsSort: toggleDivSort(prefs.get().dividendsSort, k) }))} />
   );
+  // how each ticker's dividends were taxed this year, and the year's dollars of the shown accounts (shared/tax.ts)
+  const qualified = useMemo(() => qualifiedBySymbol(txns?.rows ?? []), [txns]);
+  const qualifiedYear = useMemo(() => qualifiedTotals(txns?.rows ?? [], new Set(accounts.map((a) => a.number)), `${today.slice(0, 4)}-01-01`, today), [txns, accounts, today]);
   const [divsBox, divsN] = useFitRows(8, divs.length, 1, `${pr.dividendsWindow}-${pr.dividendsOf}-${divs.length}`, 3);
   // Fidelity's annual estimate: the accounts' own for All (cash interest in it), the positions' sum for ETFs or Stocks
   const { Y: incY, Q: incQ, M: incM, estAnnual } = useMemo(() => incomeView(txns, accounts, ps, pr.incomeOf, today, tot.estAnnualIncome), [txns, accounts, ps, pr.incomeOf, today, tot.estAnnualIncome]);
@@ -153,7 +158,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
               <div key={p.symbol} className="flex items-center justify-between gap-3 py-1.5 text-sm" data-fit-row>
                 {/* the ticker with its yield a year and payments a year (owner 2026-11-27: "AU 5.59% / 4"), both dates on the line
                     under it (owner 2026-11-24) */}
-                <div className="min-w-0"><div><span className="font-semibold">{p.symbol}</span>{yieldNote(p) && <span className="num ml-2 text-xs text-slate-500 dark:text-slate-400" title={t('Yield a year / payments a year')} data-yield-note>{yieldNote(p)}</span>}</div><div className="text-xs text-slate-500 dark:text-slate-400">{t('ex date: {ex} pay date: {pay}', { ex: siteDate(p.exDate), pay: siteDate(p.payDate) })}</div></div>
+                <div className="min-w-0"><div><span className="font-semibold">{p.symbol}</span>{yieldNote(p) && <span className="num ml-2 text-xs text-slate-500 dark:text-slate-400" title={t('Yield a year / payments a year')} data-yield-note>{yieldNote(p)}</span>}<QualifiedTag symbol={p.symbol} of={qualified.get(p.symbol)} className="ml-2" /></div><div className="text-xs text-slate-500 dark:text-slate-400">{t('ex date: {ex} pay date: {pay}', { ex: siteDate(p.exDate), pay: siteDate(p.payDate) })}</div></div>
                 <div className="text-right">
                   <div className="num font-medium">{p.payout !== undefined ? usd(p.payout) : p.paymentFrequency ?? ''}</div>
                   {p.dividendAmount !== undefined && <div className="num text-xs text-slate-500 dark:text-slate-400">{t('{shares} × {amount}', { amount: usd(p.dividendAmount), shares: qty(p.shares) })}</div>}
@@ -212,6 +217,13 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
             invisible on a touch screen */}
         {incY.received === null && incQ.received === null && incM.received === null && (
           <p className="text-xs text-slate-500 dark:text-slate-400" data-income-hint>{t('Needs the transactions history: update the script (the button in the navbar), then open Fidelity once')}</p>
+        )}
+        {/* the dividends of this year that Fidelity's tax info lists as qualified, out of all it lists (owner 2026-11-28);
+            only the taxable accounts are listed, and every kind of security: the ETFs and Stocks chips do not cut it */}
+        {qualifiedYear.yes + qualifiedYear.no > 0 && (
+          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400" title={t("Dividends paid this year in the shown taxable accounts, by Fidelity's tax info: qualified out of qualified and non-qualified together; preliminary until the 1099")} data-income-qualified>
+            {t('Qualified dividends this year')}: <span className="num font-medium text-slate-700 dark:text-slate-200">{usd(qualifiedYear.yes)}</span> {t('of')} <span className="num">{usd(qualifiedYear.yes + qualifiedYear.no)}</span> <span className="num">({pct((qualifiedYear.yes / (qualifiedYear.yes + qualifiedYear.no)) * 100)})</span>
+          </p>
         )}
       </Card>
     </div>

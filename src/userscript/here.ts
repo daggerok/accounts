@@ -1,12 +1,12 @@
 /// <reference lib="esnext" />
 // Two people, one browser (owner 2026-11-26: "we must support her accounts and mine"): the stored copy holds the
 // accounts of every Fidelity login that was read here, and the viewer shows them together. The API reads (daily values,
-// transactions) can only ask for the accounts of the login that is signed in now, which are the ones in the page's
+// transactions, tax info) can only ask for the accounts of the login that is signed in now, which are the ones in the page's
 // account list. So each account keeps the time of its own last read, and a page reads what is due among its accounts
 import type { Account } from '../shared/model';
 
 export const READS_KEY = 'fidelity-accounts.readsAt'; // ReadsAt as an object
-export type ReadKind = 'history' | 'txns';
+export type ReadKind = 'history' | 'txns' | 'tax';
 export type ReadsAt = Record<string, Partial<Record<ReadKind, string>>>;
 
 /** the stored accounts of the login on this page: those in its account list; none while the list is not there */
@@ -23,7 +23,7 @@ export function readsOf(raw: unknown): ReadsAt {
     const v = (raw as Record<string, unknown>)[n];
     if (!v || typeof v !== 'object') return;
     const one: Partial<Record<ReadKind, string>> = {};
-    (['history', 'txns'] as const).forEach((k) => { const t = (v as Record<string, unknown>)[k]; if (typeof t === 'string' && !Number.isNaN(Date.parse(t))) one[k] = t; });
+    (['history', 'txns', 'tax'] as const).forEach((k) => { const t = (v as Record<string, unknown>)[k]; if (typeof t === 'string' && !Number.isNaN(Date.parse(t))) one[k] = t; });
     out[n] = one;
   });
   return out;

@@ -1,9 +1,10 @@
 /// <reference lib="esnext" />
 // Daily account values for the viewer's chart and periods: Fidelity's own BalanceHistory, read with the page's session
 // (a read: the same request Fidelity's Summary chart makes). The first time 3Y per account (= since it opened), then 1M
-// after 20:00 New York of each workday to add the new days (when: schedule.ts). Only this one URL is ever asked
+// after 20:00 New York of each workday to add the new days (when: schedule.ts). pagePost below asks only the URLs it lists
 import { BALANCE_HISTORY_URL, parseBalanceHistory, type History } from '../shared/history';
 import { TRANSACTIONS_HEADERS, TRANSACTIONS_URL } from '../shared/transactions';
+import { TAX_DETAIL_URL } from '../shared/tax';
 import type { Account } from '../shared/model';
 
 export type Post = (url: string, body: unknown) => Promise<unknown>;
@@ -22,10 +23,11 @@ export async function readHistory(accounts: Account[], have: History | undefined
 }
 
 /**
- * same-origin POST with the owner's session; only two reads are allowed: BalanceHistory (the Summary chart's data) and
- * the transactions history (the Activity page's data, with the page's own appId and appName headers)
+ * same-origin POST with the owner's session; only three reads are allowed: BalanceHistory (the Summary chart's data),
+ * the transactions history (the Activity page's data, with the page's own appId and appName headers) and the tax info
+ * detail of the year (the Tax Info YTD page's data: which dividends are qualified)
  */
-const ALLOWED: Record<string, Record<string, string>> = { [BALANCE_HISTORY_URL]: {}, [TRANSACTIONS_URL]: { ...TRANSACTIONS_HEADERS } };
+const ALLOWED: Record<string, Record<string, string>> = { [BALANCE_HISTORY_URL]: {}, [TRANSACTIONS_URL]: { ...TRANSACTIONS_HEADERS }, [TAX_DETAIL_URL]: {} };
 export const pagePost: Post = async (url, body) => {
   const extra = ALLOWED[url];
   if (!extra) throw new Error(`not allowed: ${url}`);

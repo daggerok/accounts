@@ -49,6 +49,9 @@ const due = (lastAt: string | undefined, now: Date, cutoffs: readonly number[]):
 /** the daily values: once after 20:00 of each workday (a missed evening runs at the next page load) */
 export const historyDue = (historyAt: string | undefined, now: Date): boolean => due(historyAt, now, [POSTED_MIN]);
 
+/** the tax info of the year (qualified dividends): once after 20:00 of each workday, like the daily values */
+export const taxDue = (taxAt: string | undefined, now: Date): boolean => due(taxAt, now, [POSTED_MIN]);
+
 /**
  * the transactions: `full` (10 days again) after 20:00 and after the open when not read since; `recent` (yesterday and
  * today) every 10 minutes of the session while 👀 is on; `full` also on a sync the owner asked for; else nothing
