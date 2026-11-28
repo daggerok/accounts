@@ -473,7 +473,8 @@ test('the owner\'s card of 2026-11-28: by yield alone, then with the frequency c
   const rows = [row('O', 5.4, 'Monthly'), row('ADC', 4.35, 'Monthly'), row('QSIX', 3.62, 'Monthly'), row('FDS', 1.43, 'Quarterly'), row('CBOE', 0.98, 'Quarterly'), row('TFPM', 0.83, 'Quarterly'), row('CDE', 0.34, 'Semi-annually'), row('KNSL', 0.24, 'Quarterly')];
   const order = (sorts: Parameters<typeof sortDividends>[1]) => sortDividends(rows, sorts, '2026-11-28').map((r) => r.symbol).join(' ');
   expect(order(['yield'])).toBe('O ADC QSIX FDS CBOE TFPM CDE KNSL');
-  expect(order([])).toBe('ADC CBOE CDE FDS KNSL O QSIX TFPM'); // nothing chosen: by ticker
+  expect(order([])).toBe(rows.map((r) => r.symbol).join(' ')); // nothing chosen: not sorted, as the rows came
+  expect(sortDividends(rows, [], '2026-11-28')).not.toBe(rows); // still a copy
   // the frequency clicked after the yield orders only rows of the same yield: CDE (0.34%) stays above KNSL (0.24%)
   expect(order(toggleDivSort(['yield'], 'frequency'))).toBe('O ADC QSIX FDS CBOE TFPM CDE KNSL');
   // the frequency clicked first, the yield second: monthly, quarterly, then the one that pays twice a year
