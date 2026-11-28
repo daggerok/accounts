@@ -445,24 +445,33 @@ test('upcoming dividends are ordered by several choices: the next one orders wha
   expect(rows.map((r) => r.symbol).join(' ')).toBe('AAA BBB CCC DDD'); // the list given is not touched
 });
 
-test('a sort pill: dollars and percent take each other\'s place, the rest add up in the order clicked', () => {
-  expect(toggleDivSort(['payout'], 'exDate')).toEqual(['payout', 'exDate']);
-  // never both sizes: the new one stands where the other stood
+test('a sort pill: the size of the dividend always orders last, dollars and percent take each other\'s place', () => {
+  // the default is dollars; a frequency or a date added to it goes BEFORE it, so it shows at once
+  expect(toggleDivSort(['payout'], 'frequency')).toEqual(['frequency', 'payout']);
+  expect(toggleDivSort(['frequency', 'payout'], 'exDate')).toEqual(['frequency', 'exDate', 'payout']);
+  // never both sizes: the new one takes the place of the other, still last
   expect(toggleDivSort(['payout'], 'yield')).toEqual(['yield']);
-  expect(toggleDivSort(['frequency', 'payout', 'exDate'], 'yield')).toEqual(['frequency', 'yield', 'exDate']);
-  // the size taken out, the frequency first, then a date, then the size again as the last tie-break
-  expect(toggleDivSort(['payout', 'frequency'], 'payout')).toEqual(['frequency']);
-  expect(toggleDivSort(['frequency'], 'exDate')).toEqual(['frequency', 'exDate']);
-  expect(toggleDivSort(['frequency', 'exDate'], 'yield')).toEqual(['frequency', 'exDate', 'yield']);
+  expect(toggleDivSort(['frequency', 'exDate', 'payout'], 'yield')).toEqual(['frequency', 'exDate', 'yield']);
+  // a size added to other choices goes after them
+  expect(toggleDivSort(['exDate', 'frequency'], 'yield')).toEqual(['exDate', 'frequency', 'yield']);
   // a chosen one is taken out; with none left the default is back
   expect(toggleDivSort(['exDate', 'payout'], 'exDate')).toEqual(['payout']);
   expect(toggleDivSort(['exDate'], 'exDate')).toEqual(['payout']);
   expect(toggleDivSort(['payout'], 'payout')).toEqual(['payout']);
-  // a saved list is cleaned: unknown and repeated keys go, of two sizes the first stays
-  expect(asDivSorts(['yield', 'nope', 'yield', 'exDate'])).toEqual(['yield', 'exDate']);
-  expect(asDivSorts(['payout', 'frequency', 'yield'])).toEqual(['payout', 'frequency']);
+  // a saved list is cleaned: unknown and repeated keys go, of two sizes the first stays, and the size goes last
+  expect(asDivSorts(['yield', 'nope', 'yield', 'exDate'])).toEqual(['exDate', 'yield']);
+  expect(asDivSorts(['payout', 'frequency', 'yield'])).toEqual(['frequency', 'payout']);
   expect(asDivSorts(undefined)).toEqual(['payout']);
   expect(asDivSorts([])).toEqual(['payout']);
+});
+
+test('the owner\'s card of 2026-11-28: by yield alone, then with the frequency chosen too', () => {
+  const row = (symbol: string, distRate: number, paymentFrequency: string) => ({ account: 'T1', kind: 'position' as const, symbol, description: '', fields: {}, shares: 1, payout: 1, distRate, paymentFrequency, exDate: '2026-11-30', payDate: '2026-12-15' });
+  const rows = [row('O', 5.4, 'Monthly'), row('ADC', 4.35, 'Monthly'), row('QSIX', 3.62, 'Monthly'), row('FDS', 1.43, 'Quarterly'), row('CBOE', 0.98, 'Quarterly'), row('TFPM', 0.83, 'Quarterly'), row('CDE', 0.34, 'Semi-annually'), row('KNSL', 0.24, 'Quarterly')];
+  const order = (sorts: Parameters<typeof sortDividends>[1]) => sortDividends(rows, sorts, '2026-11-28').map((r) => r.symbol).join(' ');
+  expect(order(['yield'])).toBe('O ADC QSIX FDS CBOE TFPM CDE KNSL');
+  // the frequency clicked after the yield: monthly, quarterly, then the one that pays twice a year
+  expect(order(toggleDivSort(['yield'], 'frequency'))).toBe('O ADC QSIX FDS CBOE TFPM KNSL CDE');
 });
 
 test('an ex date of today is not upcoming any more: the dividend can no longer be bought', () => {

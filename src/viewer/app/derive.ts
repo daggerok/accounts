@@ -303,16 +303,20 @@ export function asDivSorts(v: unknown): DivSort[] {
     // a saved list with both sizes (made before they excluded each other) keeps the first of them
     if (known && !(SIZE_SORTS.indexOf(k as DivSort) >= 0 && out.some((o) => SIZE_SORTS.indexOf(o) >= 0))) out.push(k as DivSort);
   });
-  return out.length ? out : DEFAULT_DIV_SORTS.slice();
+  return out.length ? sizeLast(out) : DEFAULT_DIV_SORTS.slice();
 }
+// the size of the dividend is the finest order there is (two rows seldom pay the same), so it always comes LAST: it
+// orders the rows the other choices left equal. Put first, it left nothing for them to do: "Dividends % 1, Frequency 2"
+// looked exactly like "Dividends %" alone (owner 2026-11-28: "no changes on plates view according to sorting rules")
+function sizeLast(sorts: DivSort[]): DivSort[] { return sorts.filter((k) => !isSize(k)).concat(sorts.filter(isSize)); }
 /**
- * A click on a pill (owner 2026-11-27): a chosen one is taken out; a new one goes after the chosen ones, except that
- * Dividends $ and Dividends % take each other's place (never both). The frequency and the dates may come before or
- * after the size, in the order they were clicked. With none left the default is back
+ * A click on a pill (owner 2026-11-27): a chosen one is taken out; a new one is added, the frequency and the dates in
+ * the order they were clicked, the size of the dividend after them. Dividends $ and Dividends % take each other's
+ * place (never both). With none left the default is back
  */
 export function toggleDivSort(sorts: DivSort[], key: DivSort): DivSort[] {
   if (sorts.indexOf(key) >= 0) { const left = sorts.filter((k) => k !== key); return left.length ? left : DEFAULT_DIV_SORTS.slice(); }
-  return isSize(key) && sorts.some(isSize) ? sorts.map((k) => (isSize(k) ? key : k)) : sorts.concat(key);
+  return sizeLast(isSize(key) && sorts.some(isSize) ? sorts.map((k) => (isSize(k) ? key : k)) : sorts.concat(key));
 }
 // bigger first; a row without the number goes last
 const bigFirst = (a: number | undefined, b: number | undefined): number => {
