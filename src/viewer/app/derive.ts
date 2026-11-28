@@ -303,20 +303,18 @@ export function asDivSorts(v: unknown): DivSort[] {
     // a saved list with both sizes (made before they excluded each other) keeps the first of them
     if (known && !(SIZE_SORTS.indexOf(k as DivSort) >= 0 && out.some((o) => SIZE_SORTS.indexOf(o) >= 0))) out.push(k as DivSort);
   });
-  return out.length ? sizeLast(out) : DEFAULT_DIV_SORTS.slice();
+  return out.length ? out : DEFAULT_DIV_SORTS.slice();
 }
-// the size of the dividend is the finest order there is (two rows seldom pay the same), so it always comes LAST: it
-// orders the rows the other choices left equal. Put first, it left nothing for them to do: "Dividends % 1, Frequency 2"
-// looked exactly like "Dividends %" alone (owner 2026-11-28: "no changes on plates view according to sorting rules")
-function sizeLast(sorts: DivSort[]): DivSort[] { return sorts.filter((k) => !isSize(k)).concat(sorts.filter(isSize)); }
 /**
- * A click on a pill (owner 2026-11-27): a chosen one is taken out; a new one is added, the frequency and the dates in
- * the order they were clicked, the size of the dividend after them. Dividends $ and Dividends % take each other's
- * place (never both). With none left the default is back
+ * A click on a pill (owner 2026-11-27): a chosen one is taken out; a new one is added after the chosen ones. The order
+ * of the clicks IS the priority (owner 2026-11-28: "your priority for freq was higher then div % which was selected
+ * before freq, and this is wrong"): the first clicked orders the rows, the next only the rows it left equal, even when
+ * the first is the size of the dividend and leaves almost nothing equal. Dividends $ and Dividends % take each other's
+ * place and keep that place (never both). With none left the default is back
  */
 export function toggleDivSort(sorts: DivSort[], key: DivSort): DivSort[] {
   if (sorts.indexOf(key) >= 0) { const left = sorts.filter((k) => k !== key); return left.length ? left : DEFAULT_DIV_SORTS.slice(); }
-  return sizeLast(isSize(key) && sorts.some(isSize) ? sorts.map((k) => (isSize(k) ? key : k)) : sorts.concat(key));
+  return isSize(key) && sorts.some(isSize) ? sorts.map((k) => (isSize(k) ? key : k)) : sorts.concat(key);
 }
 // bigger first; a row without the number goes last
 const bigFirst = (a: number | undefined, b: number | undefined): number => {
