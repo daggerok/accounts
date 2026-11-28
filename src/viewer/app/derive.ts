@@ -293,6 +293,9 @@ export function yieldNote(p: Pick<Position, 'distRate' | 'dividendAmount' | 'las
 export const DIV_SORTS = ['payDate', 'exDate', 'frequency', 'yield', 'payout'] as const;
 export type DivSort = typeof DIV_SORTS[number];
 export const DEFAULT_DIV_SORTS: DivSort[] = ['payout'];
+// with every pill switched off the rows stand by ex date anyway (the list is built so): that pill shows it (owner
+// 2026-11-28: "lets select ex date if we deselected and $ and %")
+export const NO_DIV_SORTS: DivSort[] = ['exDate'];
 // dollars and percent are two views of one thing, the size of the dividend: only one of them is ever chosen
 const SIZE_SORTS: readonly DivSort[] = ['payout', 'yield'];
 const isSize = (k: DivSort): boolean => SIZE_SORTS.indexOf(k) >= 0;
@@ -303,8 +306,8 @@ export function asDivSorts(v: unknown): DivSort[] {
     // a saved list with both sizes (made before they excluded each other) keeps the first of them
     if (known && !(SIZE_SORTS.indexOf(k as DivSort) >= 0 && out.some((o) => SIZE_SORTS.indexOf(o) >= 0))) out.push(k as DivSort);
   });
-  // an empty saved list is a choice too (every pill switched off); only a missing one gets the default
-  return Array.isArray(v) ? out : DEFAULT_DIV_SORTS.slice();
+  // a saved list with nothing left falls to the ex date, a missing one gets the default
+  return out.length ? out : Array.isArray(v) ? NO_DIV_SORTS.slice() : DEFAULT_DIV_SORTS.slice();
 }
 /**
  * A click on a pill (owner 2026-11-27): a chosen one is taken out; a new one is added after the chosen ones. The order
@@ -312,10 +315,10 @@ export function asDivSorts(v: unknown): DivSort[] {
  * before freq, and this is wrong"): the first clicked orders the rows, the next only the rows it left equal, even when
  * the first is the size of the dividend and leaves almost nothing equal. Dividends $ and Dividends % take each other's
  * place and keep that place (never both). The last chosen pill can be switched off too (owner 2026-11-28: "not select
- * another if I clicked on already selected"): with none chosen the rows are not sorted at all
+ * another if I clicked on already selected"): it is not replaced by the other size; with none left Ex. date is chosen
  */
 export function toggleDivSort(sorts: DivSort[], key: DivSort): DivSort[] {
-  if (sorts.indexOf(key) >= 0) return sorts.filter((k) => k !== key);
+  if (sorts.indexOf(key) >= 0) { const left = sorts.filter((k) => k !== key); return left.length ? left : NO_DIV_SORTS.slice(); }
   return isSize(key) && sorts.some(isSize) ? sorts.map((k) => (isSize(k) ? key : k)) : sorts.concat(key);
 }
 // bigger first; a row without the number goes last
