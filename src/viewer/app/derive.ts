@@ -312,7 +312,7 @@ export function asDivSorts(v: unknown): DivSort[] {
  * before freq, and this is wrong"): the first clicked orders the rows, the next only the rows it left equal, even when
  * the first is the size of the dividend and leaves almost nothing equal. Dividends $ and Dividends % take each other's
  * place and keep that place (never both). The last chosen pill can be switched off too (owner 2026-11-28: "not select
- * another if I clicked on already selected"): with none chosen the rows stand by ticker, A to Z
+ * another if I clicked on already selected"): with none chosen the rows are not sorted at all
  */
 export function toggleDivSort(sorts: DivSort[], key: DivSort): DivSort[] {
   if (sorts.indexOf(key) >= 0) return sorts.filter((k) => k !== key);
@@ -336,6 +336,8 @@ const DIV_ORDER: Record<DivSort, (a: Upcoming, b: Upcoming, today: string) => nu
   payDate: (a, b, today) => soonFirst(a.payDate, b.payDate, today),
 };
 export function sortDividends(rows: Upcoming[], sorts: DivSort[], today: string): Upcoming[] {
+  // nothing chosen: the rows stay as they came, no order of ours (owner 2026-11-28: "just no needs to sort it anyhow")
+  if (!sorts.length) return rows.slice();
   return rows.slice().sort((a, b) => {
     for (let i = 0; i < sorts.length; i++) { const d = DIV_ORDER[sorts[i]!](a, b, today); if (d) return d; }
     return a.symbol < b.symbol ? -1 : a.symbol > b.symbol ? 1 : 0;
