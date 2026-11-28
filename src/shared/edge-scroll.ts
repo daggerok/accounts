@@ -47,6 +47,19 @@ export function edgeScrollTarget(
 }
 
 /**
+ * The scrollLeft that brings one chip (the chosen one) fully into view, `inset` px inside the edge a button covers, or
+ * null when it is in view already. A chip at an end of the row needs no inset there: no button shows at that end.
+ */
+export function revealTarget(chip: { left: number; right: number }, scrollLeft: number, clientWidth: number, scrollWidth: number, inset: number): number | null {
+  const max = Math.max(0, scrollWidth - clientWidth);
+  const clamp = (x: number) => Math.min(max, Math.max(0, x));
+  const hiddenLeft = chip.left < scrollLeft + (scrollLeft > EDGE_EPSILON_PX ? inset : 0) - EDGE_EPSILON_PX;
+  const hiddenRight = chip.right > scrollLeft + clientWidth - (scrollLeft < max - EDGE_EPSILON_PX ? inset : 0) + EDGE_EPSILON_PX;
+  const target = hiddenLeft ? clamp(chip.left - inset) : hiddenRight ? clamp(chip.right - clientWidth + inset) : scrollLeft;
+  return Math.abs(target - scrollLeft) > EDGE_EPSILON_PX ? target : null;
+}
+
+/**
  * The CSS mask that fades the clipped sides of the row (`px` wide) and leaves the rest opaque; null with nothing clipped.
  * A mask (not a gradient overlay) so it works on any panel background, theme and palette.
  */

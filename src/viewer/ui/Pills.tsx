@@ -14,7 +14,7 @@ export const pillStyle = (on: boolean): React.CSSProperties | undefined => (on ?
 // colour, like Fidelity's 1M YTD 1Y 3Y. One component for every such row (rules/reusable-components.md)
 // `dense`: one line for a long row (the periods, owner 2026-11-24: "single line only", never on top of each other): tight
 // pills spread over the width with at least 2 px between them; a row wider than its box scrolls sideways
-// `edges`: a dense row too long for a phone (the 25 periods of the ⤢ balance chart) scrolls in an EdgeScrollRow, whose
+// `edges`: a dense row too long for a phone (the 25 periods of the balance chart, on the card and in its ⤢ copy) scrolls in an EdgeScrollRow, whose
 // fading sides and ‹ › tell that more pills hide there
 export function Pills<T extends string>({ items, value, label, labelOf, onChange, className = '', dense = false, edges = false }: { items: readonly T[]; value: T; label: string; labelOf: (v: T) => string; onChange: (v: T) => void; className?: string; dense?: boolean; edges?: boolean }) {
   const pills = items.map((v) => (
@@ -23,7 +23,7 @@ export function Pills<T extends string>({ items, value, label, labelOf, onChange
   ));
   if (dense && edges) {
     return (
-      <EdgeScrollRow label={label} items="[role=radio]" prevLabel={t('Previous periods')} nextLabel={t('Next periods')} className={className}>
+      <EdgeScrollRow label={label} items="[role=radio]" prevLabel={t('Previous periods')} nextLabel={t('Next periods')} reveal="[aria-checked=true]" revealKey={value} className={className}>
         <div className={`flex flex-none ${PILL_GAP}`} role="radiogroup" aria-label={label} data-pills>{pills}</div>
       </EdgeScrollRow>
     );
