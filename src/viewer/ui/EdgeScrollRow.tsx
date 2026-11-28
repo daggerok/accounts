@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { edgeFadeMask, edgeScrollTarget, scrollEdges, type ScrollEdges } from '../../shared/edge-scroll';
+import { edgeFadeMask, edgeScrollTarget, revealTarget, scrollEdges, type ScrollEdges } from '../../shared/edge-scroll';
 
 // A horizontal strip with no scrollbar, ported from daggerok/gex components/EdgeScrollRow.tsx (owner 2026-11-24: the
 // accounts and groups in the navbar scroll smoothly like the gex Expirations panel). A side with more chips fades out
@@ -26,7 +26,9 @@ function EdgeButton({ dir, label, show, onClick }: { dir: 1 | -1; label: string;
 
 // `storeKey`: the scroll position is kept in localStorage and put back after a reload (owner 2026-11-24), once the strip
 // is wide enough to take it (the data may come a moment later)
-export function EdgeScrollRow({ prevLabel, nextLabel, items, label, storeKey, className = '', children }: { prevLabel: string; nextLabel: string; items: string; label: string; storeKey?: string; className?: string; children: React.ReactNode }) {
+// `reveal`: the chip to keep in view (the chosen period of a row that starts far from it); `revealKey` changes when
+// another chip is chosen. At once when the row appears, gliding afterwards
+export function EdgeScrollRow({ prevLabel, nextLabel, items, label, storeKey, reveal, revealKey, className = '', children }: { prevLabel: string; nextLabel: string; items: string; label: string; storeKey?: string; reveal?: string; revealKey?: string; className?: string; children: React.ReactNode }) {
   const rowRef = useRef<HTMLElement>(null);
   const [edges, setEdges] = useState<ScrollEdges>(NO_EDGES);
   useLayoutEffect(() => {
@@ -66,6 +68,20 @@ export function EdgeScrollRow({ prevLabel, nextLabel, items, label, storeKey, cl
     row.addEventListener('transitionend', schedule);
     return () => { row.removeEventListener('scroll', schedule); row.removeEventListener('wheel', wheel); row.removeEventListener('transitionend', schedule); ro.disconnect(); mo.disconnect(); cancelAnimationFrame(frame); };
   }, [items, storeKey]);
+  const shown = useRef(false);
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    const chip = reveal && row ? row.querySelector(reveal) : null;
+    if (!row || !chip) return;
+    const box = row.getBoundingClientRect();
+    const r = chip.getBoundingClientRect();
+    const target = revealTarget({ left: r.left - box.left + row.scrollLeft, right: r.right - box.left + row.scrollLeft }, row.scrollLeft, row.clientWidth, row.scrollWidth, EDGE_FADE_PX + ARROW_PX);
+    if (target !== null) {
+      if (shown.current) row.scrollTo({ left: target, behavior: 'smooth' });
+      else row.scrollLeft = target;
+    }
+    shown.current = true;
+  }, [reveal, revealKey]);
   const step = useCallback((dir: 1 | -1) => {
     const row = rowRef.current;
     if (!row) return;

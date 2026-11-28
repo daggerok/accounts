@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 // ported with src/shared/edge-scroll.ts from daggerok/gex
 import { describe, expect, test } from 'bun:test';
-import { edgeFadeMask, edgeScrollTarget, scrollEdges } from './edge-scroll';
+import { edgeFadeMask, edgeScrollTarget, revealTarget, scrollEdges } from './edge-scroll';
 
 // five chips 100 px wide with 10 px gaps: 0-100, 110-210, 220-320, 330-430, 440-540 (scrollWidth 540)
 const CHIPS = [0, 110, 220, 330, 440].map((left) => ({ left, right: left + 100 }));
@@ -55,5 +55,21 @@ describe('edgeFadeMask', () => {
     expect(edgeFadeMask({ left: false, right: true }, 24)).toBe('linear-gradient(to right, #000 0, #000 calc(100% - 24px), transparent 100%)');
     expect(edgeFadeMask({ left: true, right: false }, 24)).toBe('linear-gradient(to right, transparent 0, #000 24px, #000 100%)');
     expect(edgeFadeMask({ left: true, right: true }, 24)).toBe('linear-gradient(to right, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%)');
+  });
+});
+
+describe('revealTarget', () => {
+  test('a chip in view stays, a hidden one comes inside the arrow band', () => {
+    expect(revealTarget({ left: 100, right: 140 }, 0, 300, 600, 64)).toBeNull();
+    expect(revealTarget({ left: 400, right: 440 }, 0, 300, 600, 64)).toBe(204); // 440 - 300 + 64
+    expect(revealTarget({ left: 250, right: 290 }, 0, 300, 600, 64)).toBe(54); // under the right arrow
+    expect(revealTarget({ left: 100, right: 140 }, 300, 300, 600, 64)).toBe(36); // left of the view
+  });
+
+  test('the ends need no band, a row that fits never scrolls', () => {
+    expect(revealTarget({ left: 0, right: 40 }, 0, 300, 600, 64)).toBeNull();
+    expect(revealTarget({ left: 560, right: 600 }, 0, 300, 600, 64)).toBe(300);
+    expect(revealTarget({ left: 560, right: 600 }, 300, 300, 600, 64)).toBeNull();
+    expect(revealTarget({ left: 250, right: 290 }, 0, 300, 300, 64)).toBeNull();
   });
 });

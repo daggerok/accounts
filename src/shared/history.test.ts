@@ -2,7 +2,7 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { ALL_PERIODS, PERIODS, cardPeriods, periodAlias, periodLabel, resample, changeOf, periodChange, valueRange, combine, mergeHistory, parseBalanceHistory, periodSlice, type Period, type Point } from './history';
+import { ALL_PERIODS, periodAlias, periodLabel, resample, changeOf, periodChange, valueRange, combine, mergeHistory, parseBalanceHistory, periodSlice, type Period, type Point } from './history';
 
 // weekdays only, like market closes, from 2025-10-15 to 2026-11-20 (a Friday), value = day number
 function closes(from: string, to: string): Point[] {
@@ -52,11 +52,8 @@ test('periods start at the right close', () => {
   expect(periodLabel('3Q')).toBe('9M/3Q');
   expect(periodLabel('3Q', true)).toBe('9M');
   expect(periodLabel('6M', true)).toBe('6M');
-  expect(cardPeriods('1M')).toEqual([...PERIODS]);
-  expect(cardPeriods('5M').slice(8, 11)).toEqual(['3M', '5M', '6M']); // a big-chart period joins at its place
-  expect(PERIODS).not.toContain('1Q');
   expect(start('3Q')).toBe('2026-02-20'); // 9 months back
-  expect(PERIODS.every((p) => (ALL_PERIODS as readonly string[]).includes(p))).toBe(true);
+  expect(new Set(ALL_PERIODS).size).toBe(ALL_PERIODS.length);
   // month ends clamp: from Mar 31 one month back is Feb 28
   const m = closes('2026-02-02', '2026-03-31');
   expect(periodSlice(m, '1M')[0]!.date).toBe('2026-02-27'); // Feb 28 2026 is a Saturday: the close before it
@@ -95,10 +92,3 @@ test('periodAlias maps the merged periods and keeps the rest', () => {
   expect(periodAlias('1Y')).toBe('1Y');
 });
 
-test('cardPeriods: the short list, or the picked period at its place', () => {
-  expect(cardPeriods('1Y')).toEqual([...PERIODS]);
-  const two = cardPeriods('2M');
-  expect(two[two.indexOf('1M') + 1]).toBe('2M');
-  const y = cardPeriods('2Y');
-  expect(y.slice(y.indexOf('1Y'), y.indexOf('1Y') + 3)).toEqual(['1Y', '2Y', '3Y']);
-});

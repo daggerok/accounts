@@ -1,4 +1,4 @@
-import { ALL_PERIODS, cardPeriods, periodChange, periodLabel, periodSlice, type Period, type Point } from '../../shared/history';
+import { ALL_PERIODS, periodChange, periodLabel, periodSlice, type Period, type Point } from '../../shared/history';
 import { t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
 import { LineChart } from './LineChart';
@@ -30,11 +30,11 @@ export function BalanceChart({ series, big }: { series: Point[]; big?: boolean }
   const slice = periodSlice(series, period);
   const ch = periodChange(series, period);
   const up = (ch?.change ?? 0) >= 0;
-  // the card keeps the short list (plus the one picked in the zoom), the zoom shows every period in an EdgeScrollRow (a
-  // phone shows a part of the 25 and the fading side with ‹ › says more are there)
-  const chips = (all: boolean) => (
-    <Pills items={(all ? [...ALL_PERIODS] : cardPeriods(period)) as Period[]} value={period} label={t('Period')}
-      labelOf={(p) => periodLabel(p, !all)} dense edges={all} onChange={(p) => setPrefs({ period: p })} />
+  // every period on the card and in the zoom, in an EdgeScrollRow: what does not fit scrolls sideways, the fading side
+  // with ‹ › says more are there and the chosen period is brought into view (owner 2026-11-28)
+  const chips = (
+    <Pills items={ALL_PERIODS as readonly Period[]} value={period} label={t('Period')}
+      labelOf={(p) => periodLabel(p)} dense edges onChange={(p) => setPrefs({ period: p })} />
   );
   const head = ch && <div className="text-sm"><GainLoss usd={ch.change} pct={ch.pct} /> <span className="text-slate-500 dark:text-slate-400">{t('{period} balance change', { period: periodLabel(period) })}</span></div>;
   const height = big ? Math.round(Math.min(560, (typeof window === 'undefined' ? 800 : window.innerHeight) * 0.6)) : 180;
@@ -42,7 +42,7 @@ export function BalanceChart({ series, big }: { series: Point[]; big?: boolean }
     <div className="flex flex-col gap-2" data-balance-chart={big ? 'big' : 'card'}>
       {big && head}
       <LineChart points={slice} up={up} height={height} />
-      {chips(!!big)}
+      {chips}
     </div>
   );
 }
