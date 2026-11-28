@@ -456,16 +456,18 @@ test('a sort pill: the order of the clicks is the priority, dollars and percent 
   expect(toggleDivSort(['frequency', 'exDate', 'payout'], 'yield')).toEqual(['frequency', 'exDate', 'yield']);
   // a chosen one is taken out, the last one too: no other pill is chosen in its place
   expect(toggleDivSort(['exDate', 'payout'], 'exDate')).toEqual(['payout']);
-  expect(toggleDivSort(['exDate'], 'exDate')).toEqual([]);
-  expect(toggleDivSort(['payout'], 'payout')).toEqual([]);
-  expect(toggleDivSort(['yield'], 'yield')).toEqual([]);
+  // the last one switched off: not the other size in its place, the ex date (the order the list has anyway)
+  expect(toggleDivSort(['payout'], 'payout')).toEqual(['exDate']);
+  expect(toggleDivSort(['yield'], 'yield')).toEqual(['exDate']);
+  expect(toggleDivSort(['frequency'], 'frequency')).toEqual(['exDate']);
+  expect(toggleDivSort(['exDate'], 'exDate')).toEqual(['exDate']);
   expect(toggleDivSort([], 'yield')).toEqual(['yield']);
   // a saved list is cleaned: unknown and repeated keys go, of two sizes the first stays, the order is kept
   expect(asDivSorts(['yield', 'nope', 'yield', 'exDate'])).toEqual(['yield', 'exDate']);
   expect(asDivSorts(['payout', 'frequency', 'yield'])).toEqual(['payout', 'frequency']);
   expect(asDivSorts(undefined)).toEqual(['payout']);
-  expect(asDivSorts([])).toEqual([]); // every pill switched off stays so after a reload
-  expect(asDivSorts(['nope'])).toEqual([]);
+  expect(asDivSorts([])).toEqual(['exDate']);
+  expect(asDivSorts(['nope'])).toEqual(['exDate']);
 });
 
 test('the owner\'s card of 2026-11-28: by yield alone, then with the frequency chosen too', () => {
