@@ -26,6 +26,9 @@ const K = {
   nothingNew: 'Nothing new',
   total: 'Total: {n}',
   txnsFailed: 'Failed transactions update',
+  tax: 'Qualified dividends updated',
+  taxMarked: 'Payments marked: {n}',
+  failTax: 'Failed qualified dividends read',
   accountsFailed: 'Accounts failed: {n}',
   betas: 'Betas updated',
   betasFailed: 'Failed betas update',
@@ -76,11 +79,13 @@ export const transactionsRead = (total: number, added: number, saved: boolean): 
   return added > 0 ? [line(K.txnsNew), line(K.added, { n: added }), line(K.total, { n: total })] : [line(K.txnsSame), line(K.nothingNew), line(K.total, { n: total })];
 };
 export const transactionsFailed = (accounts: number): Word[] => [line(K.txnsFailed), line(K.accountsFailed, { n: accounts })];
+/** the tax info of the year: how many dividend payments carry a qualified or non-qualified mark now */
+export const taxRead = (marked: number, saved: boolean): Word[] => (saved ? sheet(line(K.tax), line(K.taxMarked, { n: marked })) : [line(K.tax), line(K.taxMarked, { n: marked })]);
 /** the betas of the held symbols */
 export const betasRead = (found: number, held: number, saved: boolean): Word[] => (saved ? sheet(line(K.betasOf, { found, held })) : [line(K.betas), line(K.found, { found, held })]);
 export const betasFailed = (found: number, held: number, parts: string[]): Word[] => [line(K.betasFailed), line(K.found, { found, held }), line(K.failedParts, { parts: parts.join(', ') })];
 
-const FAIL = { positions: K.failPositions, balances: K.failBalances, transactions: K.failTransactions, betas: K.failBetas, page: K.failPage } as const;
+const FAIL = { positions: K.failPositions, balances: K.failBalances, transactions: K.failTransactions, betas: K.failBetas, page: K.failPage, tax: K.failTax } as const;
 /** a job that threw */
 export const jobFailed = (job: keyof typeof FAIL, err: unknown): Word[] => [line(FAIL[job]), line(K.reason, { error: why(err) })];
 /** Fidelity's page or answers no longer look as this version expects (contract.ts ids) */

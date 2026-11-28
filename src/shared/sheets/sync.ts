@@ -218,7 +218,7 @@ export function datasetFromTabs(prev: Dataset | null, tabs: SheetTabs): Dataset 
 /** the transactions store from its two tabs, or null when the history was never written */
 export function txnStoreFromTabs(txns: Txn[], synced: TxnSyncedRow[]): TxnStore | null {
   if (!synced.length) return null;
-  const rows: Txn[] = txns.map((t) => ({ account: t.account, date: t.date, mnemonic: t.mnemonic ?? '', cat: t.cat ?? '', sub: t.sub ?? '', dir: t.dir ?? '', symbol: t.symbol ?? '', qty: t.qty ?? 0, net: t.net ?? 0, desc: t.desc ?? '', cancelled: t.cancelled === true }));
+  const rows: Txn[] = txns.map((t) => ({ account: t.account, date: t.date, mnemonic: t.mnemonic ?? '', cat: t.cat ?? '', sub: t.sub ?? '', dir: t.dir ?? '', symbol: t.symbol ?? '', qty: t.qty ?? 0, net: t.net ?? 0, desc: t.desc ?? '', cancelled: t.cancelled === true, ...(typeof t.price === 'number' && t.price > 0 ? { price: t.price } : {}), ...(t.cusip ? { cusip: t.cusip } : {}), ...(t.qualified === 'yes' || t.qualified === 'no' ? { qualified: t.qualified } : {}) }));
   const at = synced.reduce((m, s) => (s.at > m ? s.at : m), '');
   return { version: 1, at, synced: Object.fromEntries(synced.map((s) => [s.account, s.synced])), rows };
 }

@@ -6,23 +6,24 @@ import { buildDataset, type GridRow } from '../shared/parse';
 import { mergeDatasets, parseDataset, type Account } from '../shared/model';
 import { mountBadge, type Badge } from './badge';
 import { COMMAND_KEY, SYNC_AT_KEY, freshCommand, syncAllowed } from './command';
-import { DATASET_KEY, RUN_KEY, SHEETS_KEY, TXNS_CHECKED_KEY, TXNS_KEY, gmDelete, gmGet, gmSet, gmWatch, notify } from './gm';
+import { DATASET_KEY, RUN_KEY, SHEETS_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, gmDelete, gmGet, gmSet, gmWatch, notify } from './gm';
 import { POSITIONS_URL } from './header';
 import { PAGE_TAG, askGrid, injectPageReader } from './inject';
 import { pagePost, readHistory } from './history-sync';
 import { mergeHistory } from '../shared/history';
-import { parseTxnStore } from '../shared/transactions';
-import { EMPTY_STORE, OVERLAP_DAYS, RECENT_DAYS, lastTxnsRead, readTransactions, sameTxns } from './transactions-sync';
+import { parseTxnStore, type TxnStore } from '../shared/transactions';
+import { TAX_DETAIL_URL, markQualified, mergeMarks, parseTaxDetail, parseTaxStore, taxRequest, taxable, type TaxStore } from '../shared/tax';
+import { EMPTY_STORE, OVERLAP_DAYS, RECENT_DAYS, lastTxnsRead, needRefill, readTransactions, refill, refilled, sameTxns } from './transactions-sync';
 import { betaRequest, betasDue, readBetas } from './beta-sync';
 import { brokenProblems, checkBalanceHistory, checkGridRows, checkPage, mergeReport, type Finding, type Report } from '../shared/contract';
 import { FORCE_READ_MS, WATCH_KEY, WATCH_REFRESH_MS, acceptRead, findRefreshButton, sheetsDue } from './watch';
-import { DUE_TICK_MS, historyDue, marketOpen, txnsPlan } from './schedule';
+import { DUE_TICK_MS, historyDue, marketOpen, nyClock, taxDue, txnsPlan } from './schedule';
 import { READS_KEY, accountsHere, markRead, oldestRead, readsOf, type ReadKind } from './here';
 import { TRIP_KEY, backNow, freshTrip, pageName, tripFrom } from './trip';
 import { NOTICE_KEY, NOTICE_OK_MS, NOTIFY_KEY, VIEWER_BEAT_MS, VIEWER_KEY, makeNotice, viewerOnScreen, type NoticeLevel } from '../shared/notice';
 import { readAsOf, readSidebar } from './read';
 import { GOOGLE_KEY, gmFetch, handoffSheet, usableHandoff, setsAfterRead, writeKept, type KeptPrints } from './sheets-gm';
-import { NO_POSITIONS, NO_READER, SHEETS_WAITING, balancesRead, betasFailed, betasRead, fidelityChanged, jobFailed, positionsRead, say, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
+import { NO_POSITIONS, NO_READER, SHEETS_WAITING, balancesRead, betasFailed, betasRead, fidelityChanged, jobFailed, positionsRead, say, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
 import { PIN_KEY, allowPin, declinePin, idTail, pinStep, readPin, type PinStep } from './pin';
 import { DATA_SETS, type DataSet } from '../shared/sheets/sync';
 import { memoByRaw } from './memo';
@@ -93,6 +94,15 @@ function onPortfolio(): void {
   const txnsMemo = memoByRaw(parseTxnStore);
   const storedDataset = () => datasetMemo.get(gmGet<string>(DATASET_KEY, ''));
   const storedTxns = () => txnsMemo.get(gmGet<string>(TXNS_KEY, ''));
+  const taxMemo = memoByRaw(parseTaxStore);
+  const storedTax = () => taxMemo.get(gmGet<string>(TAX_KEY, ''));
+  // the transactions with the qualified marks of the stored tax info put on (shared/tax.ts): every fresh read comes
+  // without them, so they are put on again after each one
+  const withMarks = (store: TxnStore): TxnStore => {
+    const tax = storedTax();
+    const rows = tax ? markQualified(store.rows, tax.marks, tax.year) : store.rows;
+    return rows === store.rows ? store : { ...store, rows };
+  };
   // when the transactions were last read: the store's time or a later read that changed nothing (transactions-sync.ts)
   const txnsAt = () => lastTxnsRead(storedTxns(), gmGet<unknown>(TXNS_CHECKED_KEY, null));
   const notifying = () => gmGet<boolean>(NOTIFY_KEY, false) === true;
@@ -268,7 +278,13 @@ function onPortfolio(): void {
       const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       const kept = storedTxns();
       const before = kept ?? EMPTY_STORE;
-      const { store, failed } = await readTransactions(mine, before, stored.history, today, pagePost, plan === 'recent' ? RECENT_DAYS : OVERLAP_DAYS);
+      // an account whose rows lack the fields added later is read once more from its first day (transactions-sync.ts)
+      const fieldsDone = gmGet<unknown>(TXNS_FIELDS_KEY, null);
+      const again = needRefill(mine, fieldsDone);
+      const read = await readTransactions(mine, refill(before, again), stored.history, today, pagePost, plan === 'recent' ? RECENT_DAYS : OVERLAP_DAYS);
+      if (again.length) gmSet(TXNS_FIELDS_KEY, refilled(fieldsDone, again, read.failed));
+      const store = withMarks(read.store);
+      const failed = read.failed;
       // nothing new (the usual 👀 read): only its time is kept, not the whole store again (sameTxns). A changed store is
       // stored, and its object stands for the stored string (it is plain JSON data, a parse of the string equals it)
       if (kept && sameTxns(kept, store)) gmSet(TXNS_CHECKED_KEY, store.at);
@@ -290,6 +306,39 @@ function onPortfolio(): void {
       const line = `transactions: ${err instanceof Error ? err.message : String(err)}`;
       badge.status(`!${line}`);
       announce('error', jobFailed('transactions', err));
+    }
+  };
+
+  // which dividends of this year are qualified (shared/tax.ts): Fidelity's tax info of the taxable accounts on this
+  // page, once a day. The marks are kept and put on the stored transactions; the sheet gets them with that set
+  const taxAccounts = () => here().filter(taxable);
+  const syncTax = async () => {
+    try {
+      const mine = taxAccounts();
+      if (!mine.length) return;
+      const year = Number(nyClock(new Date()).day.slice(0, 4));
+      const fresh = parseTaxDetail(await pagePost(TAX_DETAIL_URL, taxRequest(mine, year)));
+      const old = storedTax();
+      const tax: TaxStore = { version: 1, year, at: new Date().toISOString(), marks: mergeMarks(old && old.year === year ? old.marks : {}, fresh, mine) };
+      const raw = JSON.stringify(tax);
+      gmSet(TAX_KEY, raw);
+      taxMemo.prime(raw, tax);
+      wasRead(mine, 'tax');
+      const kept = storedTxns();
+      const marked = kept ? withMarks(kept) : null;
+      const changed = !!kept && !!marked && marked !== kept;
+      if (changed) {
+        const rawTxns = JSON.stringify(marked);
+        gmSet(TXNS_KEY, rawTxns);
+        txnsMemo.prime(rawTxns, marked);
+      }
+      const n = Object.keys(fresh).length;
+      badge.status(`qualified dividends: ${n} payments of ${year} · ${time()}`);
+      // it speaks only when a mark changed, so the daily read does not ring for nothing
+      if (changed) announce('ok', taxRead(n, await saveSets(['transactions'])));
+    } catch (err) {
+      badge.status(`!qualified dividends: ${err instanceof Error ? err.message : String(err)}`);
+      announce('error', jobFailed('tax', err));
     }
   };
 
@@ -332,8 +381,11 @@ function onPortfolio(): void {
     dueBusy = true;
     try {
       if (historyDue(readAt('history'), new Date())) await syncHistory();
-      const plan = txnsPlan(readAt('txns'), new Date(), watching(), asked);
+      // a full read also when an account still waits for its one read from the first day (the fields added later)
+      const plan = txnsPlan(readAt('txns'), new Date(), watching(), asked) ?? (needRefill(here(), gmGet<unknown>(TXNS_FIELDS_KEY, null)).length ? 'full' : null);
       if (plan) await syncTransactions(plan);
+      // after the transactions: the marks go on rows that have their CUSIP
+      if (taxDue(oldestRead(readsOf(gmGet<unknown>(READS_KEY, null)), taxAccounts(), 'tax'), new Date())) await syncTax();
       if (betasDue(storedDataset(), new Date())) await syncBetas();
     } finally {
       dueBusy = false;
@@ -512,7 +564,7 @@ function onViewer(): void {
     // Fidelity login stays: 🔑 on Fidelity manages it). The spreadsheet pin (PIN_KEY) and the time of the last sync command
     // stay too: any page of this origin can post this message, so a reset must not open the way to another sheet. With
     // the prints gone the next handoff cannot be adopted either: the same sheet as the pin writes on, another one asks
-    if (e.data.type === 'fidelity-accounts:forget') [DATASET_KEY, RUN_KEY, GOOGLE_KEY, COMMAND_KEY, RESUME_KEY, WATCH_KEY, CONTRACT_KEY, TXNS_KEY, TXNS_CHECKED_KEY, SHEETS_KEY, PRINTS_KEY, TRIP_KEY, NOTIFY_KEY, NOTICE_KEY, READS_KEY].forEach(gmDelete);
+    if (e.data.type === 'fidelity-accounts:forget') [DATASET_KEY, RUN_KEY, GOOGLE_KEY, COMMAND_KEY, RESUME_KEY, WATCH_KEY, CONTRACT_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, PRINTS_KEY, TRIP_KEY, NOTIFY_KEY, NOTICE_KEY, READS_KEY].forEach(gmDelete);
     if (e.data.type === 'fidelity-accounts:hello') { post('fidelity-accounts:login', JSON.stringify({ saved: !!gmGet<Login | null>(LOGIN_KEY, null) })); postWatch(); postNotify(); postPin(); }
   });
   // the heartbeat of a viewer on screen (shared/notice.ts): while this tab is visible the Fidelity tab leaves its notices

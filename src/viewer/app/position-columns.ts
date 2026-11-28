@@ -83,6 +83,9 @@ export const FIELD_COLUMNS: FieldColumn[] = [
   { key: 'news', field: 'headline_time_text', format: 'text', group: 'other', sortBy: 'headline_time', since: 3, merge: 'static' },
   { key: 'holdingType', field: 'meta_holding_type', format: 'text', group: 'other', since: 3, merge: 'agree' },
   { key: 'loaned', field: 'is_loaned', format: 'flag', group: 'other', since: 3, merge: 'any' },
+  // not Fidelity's grid: filled by the viewer from the marked dividend payments of the year (app/qualified.ts). Shown
+  // from the start (owner 2026-11-28 asked to see it on Positions): `since` 8 keeps it out of the hidden lists below
+  { key: 'qualifiedDiv', field: 'dividends_qualified', format: 'text', group: 'div', since: 8, merge: 'static' },
 ];
 
 /** the columns added after the owner's own view, by the version that added them: hidden until turned on */

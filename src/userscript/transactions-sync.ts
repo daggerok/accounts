@@ -38,6 +38,29 @@ export function lastTxnsRead(store: TxnStore | null, checked: unknown): string {
   return !at || Number.isNaN(Date.parse(at)) || Date.parse(checked) > Date.parse(at) ? checked : at;
 }
 
+/**
+ * The fields a stored row may lack because they were added later (`cusip` in 0.1.42, `price` in 0.1.40). An account whose
+ * rows were not read since is read once more from its first day: `refill` forgets how far it was read, so startDay
+ * begins at the start and the read replaces every row of it. The other accounts (another login) keep their marks
+ */
+export const FIELDS = 'cusip';
+export const needRefill = <T extends { number: string }>(accounts: readonly T[], done: unknown): T[] =>
+  accounts.filter((a) => !(done && typeof done === 'object' && (done as Record<string, unknown>)[a.number] === FIELDS));
+export function refill(store: TxnStore, accounts: ReadonlyArray<{ number: string }>): TxnStore {
+  if (!accounts.length) return store;
+  const again = new Set(accounts.map((a) => a.number));
+  const synced: Record<string, string> = {};
+  Object.keys(store.synced).forEach((n) => { if (!again.has(n)) synced[n] = store.synced[n]!; });
+  return { ...store, synced };
+}
+/** the accounts read again without a failure, added to the ones done before */
+export function refilled(done: unknown, accounts: ReadonlyArray<{ number: string }>, failed: readonly string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (done && typeof done === 'object') Object.keys(done).forEach((n) => { if ((done as Record<string, unknown>)[n] === FIELDS) out[n] = FIELDS; });
+  accounts.forEach((a) => { if (failed.indexOf(a.number) < 0) out[a.number] = FIELDS; });
+  return out;
+}
+
 /** the first day to read for an account */
 export function startDay(account: string, store: TxnStore, history: History | undefined, overlap = OVERLAP_DAYS): string {
   const last = store.synced[account];
