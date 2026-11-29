@@ -19,7 +19,8 @@ import { RangeTable } from './RangeTable';
 import { prefs, setPrefs } from '../app/prefs';
 import { useStore } from './useStore';
 import { transactions } from '../app/data';
-import { qualifiedBySymbol, qualifiedTotals } from '../../shared/tax';
+import { qualifiedBySymbol, qualifiedTotals, shelterOf, taxable } from '../../shared/tax';
+import { goodTax, guessQualified, holdersOf, symbolTax, symbolTaxHint, symbolTaxText } from '../app/qualified';
 import { QualifiedTag } from './QualifiedTag';
 import { lang, t } from '../app/i18n';
 import { maskAccount, pct, qty, signedUsd, siteDate, usd, usd0 } from './format';
@@ -69,7 +70,15 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
   );
   // how each ticker's dividends were taxed this year, and the year's dollars of the shown accounts (shared/tax.ts)
   const qualified = useMemo(() => qualifiedBySymbol(txns?.rows ?? []), [txns]);
-  const qualifiedYear = useMemo(() => qualifiedTotals(txns?.rows ?? [], new Set(accounts.map((a) => a.number)), `${today.slice(0, 4)}-01-01`, today), [txns, accounts, today]);
+  const qualifiedYear = useMemo(() => qualifiedTotals(txns?.rows ?? [], new Set(accounts.filter(taxable).map((a) => a.number)), `${today.slice(0, 4)}-01-01`, today), [txns, accounts, today]);
+  // who holds each ticker among the shown accounts: held only in Roth accounts it is tax-free whatever the history says
+  const holders = useMemo(() => holdersOf(ps, new Map(accounts.map((a) => [a.number, shelterOf(a)] as [string, ReturnType<typeof shelterOf>]))), [ps, accounts]);
+  const taxTag = (p: Parameters<typeof guessQualified>[0] & { symbol: string }) => {
+    const own = holders.get(p.symbol) ?? [];
+    const q = qualified.get(p.symbol);
+    const guess = guessQualified(p);
+    return <QualifiedTag text={symbolTaxText(q, own, t, guess)} hint={symbolTaxHint(p.symbol, q, own, t, guess)} good={goodTax(symbolTax(q, own, guess))} className="ml-2" />;
+  };
   const [divsBox, divsN] = useFitRows(8, divs.length, 1, `${pr.dividendsWindow}-${pr.dividendsOf}-${divs.length}`, 3);
   // Fidelity's annual estimate: the accounts' own for All (cash interest in it), the positions' sum for ETFs or Stocks
   const { Y: incY, Q: incQ, M: incM, estAnnual } = useMemo(() => incomeView(txns, accounts, ps, pr.incomeOf, today, tot.estAnnualIncome), [txns, accounts, ps, pr.incomeOf, today, tot.estAnnualIncome]);
@@ -158,7 +167,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
               <div key={p.symbol} className="flex items-center justify-between gap-3 py-1.5 text-sm" data-fit-row>
                 {/* the ticker with its yield a year and payments a year (owner 2026-11-27: "AU 5.59% / 4"), both dates on the line
                     under it (owner 2026-11-24) */}
-                <div className="min-w-0"><div><span className="font-semibold">{p.symbol}</span>{yieldNote(p) && <span className="num ml-2 text-xs text-slate-500 dark:text-slate-400" title={t('Yield a year / payments a year')} data-yield-note>{yieldNote(p)}</span>}<QualifiedTag symbol={p.symbol} of={qualified.get(p.symbol)} className="ml-2" /></div><div className="text-xs text-slate-500 dark:text-slate-400">{t('ex date: {ex} pay date: {pay}', { ex: siteDate(p.exDate), pay: siteDate(p.payDate) })}</div></div>
+                <div className="min-w-0"><div><span className="font-semibold">{p.symbol}</span>{yieldNote(p) && <span className="num ml-2 text-xs text-slate-500 dark:text-slate-400" title={t('Yield a year / payments a year')} data-yield-note>{yieldNote(p)}</span>}{taxTag(p)}</div><div className="text-xs text-slate-500 dark:text-slate-400">{t('ex date: {ex} pay date: {pay}', { ex: siteDate(p.exDate), pay: siteDate(p.payDate) })}</div></div>
                 <div className="text-right">
                   <div className="num font-medium">{p.payout !== undefined ? usd(p.payout) : p.paymentFrequency ?? ''}</div>
                   {p.dividendAmount !== undefined && <div className="num text-xs text-slate-500 dark:text-slate-400">{t('{shares} × {amount}', { amount: usd(p.dividendAmount), shares: qty(p.shares) })}</div>}

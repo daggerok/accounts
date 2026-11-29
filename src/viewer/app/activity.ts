@@ -55,6 +55,23 @@ function dripPrice(buy: Txn, shares: number, usd: number): number | undefined {
 }
 
 /**
+ * The reinvestments of one account, day and ticker in the order of its payments: each payment gets the buy of the same
+ * dollars (a regular and a special dividend of one day are bought back separately, and Fidelity lists the buys in
+ * another order: owner 2026-11-29, a $0.08 payment stood beside the $2.84 buy). A payment with no buy of its amount
+ * takes the next one left, as before; buys with no payment follow at the end
+ */
+export function pairBuys(pays: Txn[], buys: Txn[]): Array<Txn | undefined> {
+  const left = buys.slice();
+  const out: Array<Txn | undefined> = pays.map((p) => {
+    const at = left.findIndex((b) => Math.round(Math.abs(b.net) * 100) === Math.round(p.net * 100));
+    return at >= 0 ? left.splice(at, 1)[0] : undefined;
+  });
+  // the payments still alone take the buys left, in order
+  out.forEach((b, i) => { if (!b && left.length && !pays[i]!.cancelled && pays[i]!.net > 0) out[i] = left.shift(); });
+  return out.concat(left);
+}
+
+/**
  * The dividends and the interest of some accounts, the pending ones first, then the newest first: every payment with the reinvestment of the same
  * account, day and ticker beside it. Several payments of one ticker on one day (a regular and a special one) pair in
  * the order Fidelity lists them; a reinvestment with no payment that day keeps a line of its own. Cancelled rows are out
@@ -72,10 +89,11 @@ export function payLines(rows: Txn[], accounts: Set<string>): PayLine[] {
   });
   const out: PayLine[] = [];
   groups.forEach((g, key) => {
-    const n = Math.max(g.pays.length, g.buys.length);
+    const buys = pairBuys(g.pays, g.buys);
+    const n = Math.max(g.pays.length, buys.length);
     for (let i = 0; i < n; i++) {
       const pay = g.pays[i];
-      const buy = g.buys[i];
+      const buy = buys[i];
       const of = (pay ?? buy)!;
       const usd = buy ? cents(Math.abs(buy.net)) : 0;
       const shares = buy ? Math.abs(buy.qty) : 0;

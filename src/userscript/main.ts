@@ -12,7 +12,7 @@ import { PAGE_TAG, askGrid, injectPageReader } from './inject';
 import { pagePost, readHistory } from './history-sync';
 import { mergeHistory } from '../shared/history';
 import { parseTxnStore, type TxnStore } from '../shared/transactions';
-import { TAX_DETAIL_URL, markQualified, mergeMarks, parseTaxDetail, parseTaxStore, taxRequest, taxable, type TaxStore } from '../shared/tax';
+import { TAX_DETAIL_URL, markQualified, mergeMarks, parseTaxDetail, parseTaxStore, taxRequest, withYear, yearsToRead, type TaxStore } from '../shared/tax';
 import { EMPTY_STORE, OVERLAP_DAYS, RECENT_DAYS, lastTxnsRead, needRefill, readTransactions, refill, refilled, sameTxns } from './transactions-sync';
 import { betaRequest, betasDue, readBetas } from './beta-sync';
 import { brokenProblems, checkBalanceHistory, checkGridRows, checkPage, mergeReport, type Finding, type Report } from '../shared/contract';
@@ -100,7 +100,7 @@ function onPortfolio(): void {
   // without them, so they are put on again after each one
   const withMarks = (store: TxnStore): TxnStore => {
     const tax = storedTax();
-    const rows = tax ? markQualified(store.rows, tax.marks, tax.year) : store.rows;
+    const rows = tax ? markQualified(store.rows, tax.marks, tax.years) : store.rows;
     return rows === store.rows ? store : { ...store, rows };
   };
   // when the transactions were last read: the store's time or a later read that changed nothing (transactions-sync.ts)
@@ -309,17 +309,26 @@ function onPortfolio(): void {
     }
   };
 
-  // which dividends of this year are qualified (shared/tax.ts): Fidelity's tax info of the taxable accounts on this
-  // page, once a day. The marks are kept and put on the stored transactions; the sheet gets them with that set
-  const taxAccounts = () => here().filter(taxable);
+  // which dividends are qualified (shared/tax.ts): Fidelity's tax info of every account on this page, once a day: the
+  // current year each time, an earlier year once (yearsToRead). The marks are kept and put on the stored transactions;
+  // the sheet gets them with that set
   const syncTax = async () => {
     try {
-      const mine = taxAccounts();
+      const mine = here();
       if (!mine.length) return;
-      const year = Number(nyClock(new Date()).day.slice(0, 4));
-      const fresh = parseTaxDetail(await pagePost(TAX_DETAIL_URL, taxRequest(mine, year)));
-      const old = storedTax();
-      const tax: TaxStore = { version: 1, year, at: new Date().toISOString(), marks: mergeMarks(old && old.year === year ? old.marks : {}, fresh, mine) };
+      const today = nyClock(new Date()).day;
+      const txns = storedTxns();
+      // the first year with a transaction of these accounts; with no history yet, this year alone
+      const numbers = new Set(mine.map((a) => a.number));
+      const firstRow = txns?.rows.find((r) => numbers.has(r.account));
+      let tax: TaxStore = storedTax() ?? { version: 2, at: '', years: {}, marks: {} };
+      const years = yearsToRead(firstRow ? Number(firstRow.date.slice(0, 4)) : Number(today.slice(0, 4)), today, mine, tax.years);
+      let listed = 0;
+      for (const year of years) {
+        const fresh = parseTaxDetail(await pagePost(TAX_DETAIL_URL, taxRequest(mine, year)));
+        listed += Object.keys(fresh).length;
+        tax = { version: 2, at: new Date().toISOString(), years: withYear(tax.years, mine, year), marks: mergeMarks(tax.marks, fresh, mine, year) };
+      }
       const raw = JSON.stringify(tax);
       gmSet(TAX_KEY, raw);
       taxMemo.prime(raw, tax);
@@ -332,10 +341,9 @@ function onPortfolio(): void {
         gmSet(TXNS_KEY, rawTxns);
         txnsMemo.prime(rawTxns, marked);
       }
-      const n = Object.keys(fresh).length;
-      badge.status(`qualified dividends: ${n} payments of ${year} · ${time()}`);
+      badge.status(`qualified dividends: ${listed} payments of ${years.join(', ')} · ${time()}`);
       // it speaks only when a mark changed, so the daily read does not ring for nothing
-      if (changed) announce('ok', taxRead(n, await saveSets(['transactions'])));
+      if (changed) announce('ok', taxRead(listed, await saveSets(['transactions'])));
     } catch (err) {
       badge.status(`!qualified dividends: ${err instanceof Error ? err.message : String(err)}`);
       announce('error', jobFailed('tax', err));
@@ -385,7 +393,7 @@ function onPortfolio(): void {
       const plan = txnsPlan(readAt('txns'), new Date(), watching(), asked) ?? (needRefill(here(), gmGet<unknown>(TXNS_FIELDS_KEY, null)).length ? 'full' : null);
       if (plan) await syncTransactions(plan);
       // after the transactions: the marks go on rows that have their CUSIP
-      if (taxDue(oldestRead(readsOf(gmGet<unknown>(READS_KEY, null)), taxAccounts(), 'tax'), new Date())) await syncTax();
+      if (taxDue(readAt('tax'), new Date())) await syncTax();
       if (betasDue(storedDataset(), new Date())) await syncBetas();
     } finally {
       dueBusy = false;

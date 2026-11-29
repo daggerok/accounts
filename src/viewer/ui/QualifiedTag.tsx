@@ -1,14 +1,9 @@
-import type { QualifiedOf } from '../../shared/tax';
-import { t } from '../app/i18n';
-import { qualifiedHint, symbolQualified } from '../app/qualified';
-
-// How a ticker's dividends were taxed this year, a small word after it (owner 2026-11-28): qualified in the gain
-// colour, non-qualified quiet, a mix says how many. Nothing while Fidelity's tax info lists no payment of it
-export function QualifiedTag({ symbol, of, className = '' }: { symbol: string; of: QualifiedOf | undefined; className?: string }) {
-  if (!of) return null;
+// How a ticker's dividends are taxed, a small word after it (owner 2026-11-28; never empty since 2026-11-29): the
+// good kinds (qualified, tax-free) in the gain colour, the rest quiet. The words come from app/qualified.ts
+export function QualifiedTag({ text, hint, good, className = '' }: { text: string; hint: string; good: boolean; className?: string }) {
   return (
-    <span className={`whitespace-nowrap text-xs ${of.kind === 'yes' ? 'text-[var(--gain)]' : 'text-slate-500 dark:text-slate-400'} ${className}`} title={qualifiedHint(symbol, of, t)} data-qualified={of.kind}>
-      {symbolQualified(of, t).toLowerCase()}
+    <span className={`whitespace-nowrap text-xs ${good ? 'text-[var(--gain)]' : 'text-slate-500 dark:text-slate-400'} ${className}`} title={hint} data-qualified={good ? 'good' : 'plain'}>
+      {text.toLowerCase()}
     </span>
   );
 }

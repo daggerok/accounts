@@ -1,8 +1,8 @@
 /// <reference lib="esnext" />
-// Qualified or not, for every dividend paid this year (owner 2026-11-28): Fidelity's own Tax Info YTD detail, the
-// read-only request its "Ordinary dividends" page makes. One request for several accounts brings every payment of the
-// year with its 1099-DIV box: 1B is a qualified dividend, 1C a non-qualified one (a payment is never split between the
-// two: seen live 2026-11-28, 2,147 payments). The answer has no ticker; a payment is the transaction of the same
+// Qualified or not, for every dividend paid (owner 2026-11-28): Fidelity's own Tax Info YTD detail, the read-only
+// request its "Ordinary dividends" page makes. One request for several accounts brings every payment of one year (the
+// earlier years too, and the retirement accounts) with its 1099-DIV box: 1B is a qualified dividend, 1C a
+// non-qualified one (a payment is never split between the two: seen live 2026-11-28, 2,147 payments). The answer has no ticker; a payment is the transaction of the same
 // account, day and CUSIP (all 2,147 matched). The numbers are preliminary until the 1099 comes: the whole year is read
 // again every day and the marks are put anew. Framework-free: the userscript reads and marks, the viewer shows
 import type { Txn } from './transactions';
@@ -12,16 +12,39 @@ export const TAX_DETAIL_URL = '/ftgw/digital/api-ytd-tax-info/api/tax-info-detai
 export type Qualified = 'yes' | 'no';
 /** `account|day|cusip` -> the mark of the payments of that security in that account that day */
 export type TaxMarks = Record<string, Qualified>;
-export interface TaxStore { version: 1; year: number; at: string; marks: TaxMarks }
+/** `years`: per account, the years whose tax info was read (a past year is read once, then kept) */
+export interface TaxStore { version: 2; at: string; years: Record<string, number[]>; marks: TaxMarks }
 
 const BOX: Partial<Record<string, Qualified>> = { '1B': 'yes', '1C': 'no' };
 export const taxKey = (account: string, day: string, cusip: string): string => `${account}|${day}|${cusip}`;
 
 /**
- * An account whose dividends are taxed: not a retirement or a health savings one. There the mark means nothing for the
- * taxes, so those accounts are not asked for (owner 2026-11-28: the taxable accounts only)
+ * An account whose dividends are not taxed as they are paid (owner 2026-11-29: "even if its roth we can use something
+ * like Roth or Zero taxes ... but not empty value"): `free` for a Roth, a health savings or a 529 account (no tax on
+ * what it earns), `deferred` for the other retirement accounts (taxed when the money is taken out); null for a taxable one
  */
-export const taxable = (a: { type?: string; group?: string; name?: string }): boolean => !/\b(IRA|ROTH|401\s*\(?K\)?|403\s*\(?B\)?|HSA|SEP|KEOGH)\b|retire|health savings/i.test(`${a.type ?? ''} ${a.group ?? ''}`);
+export type Shelter = 'free' | 'deferred';
+export function shelterOf(a: { type?: string; group?: string }): Shelter | null {
+  const words = `${a.type ?? ''} ${a.group ?? ''}`;
+  if (/\bROTH\b|\bHSA\b|health savings|\b529\b/i.test(words)) return 'free';
+  return /\b(IRA|401\s*\(?K\)?|403\s*\(?B\)?|SEP|KEOGH)\b|retire/i.test(words) ? 'deferred' : null;
+}
+export const taxable = (a: { type?: string; group?: string }): boolean => shelterOf(a) === null;
+
+/**
+ * The years to ask for now, oldest first: the current one always (it grows and may be reclassified); the last one too
+ * while its 1099 may still change (January to March) or when an account lacks it; each older year since `first` once
+ */
+export function yearsToRead(first: number, today: string, accounts: ReadonlyArray<{ number: string }>, have: Record<string, number[]>): number[] {
+  const now = Number(today.slice(0, 4));
+  const early = Number(today.slice(5, 7)) <= 3;
+  const out: number[] = [];
+  for (let y = Math.min(first, now); y <= now; y++) {
+    const kept = accounts.every((a) => (have[a.number] ?? []).indexOf(y) >= 0);
+    if (y === now || !kept || (y === now - 1 && early)) out.push(y);
+  }
+  return out;
+}
 
 /** the request body: every 1099-DIV payment of these accounts in one year (box 1A, the ordinary dividends, holds 1B and 1C) */
 export function taxRequest(accounts: ReadonlyArray<{ number: string }>, year: number): unknown {
@@ -53,17 +76,15 @@ export function parseTaxDetail(json: unknown): TaxMarks {
 }
 
 /**
- * The transactions with the marks of `year` put on: a dividend or interest paid in that year carries `qualified` when
- * Fidelity's tax info lists it, and none otherwise (a pending payment, an account not asked for, a mark Fidelity took
- * back). Rows of other years keep what they have. A row that does not change is the same object, and the same array
- * comes back when nothing changed
+ * The transactions with the marks put on: a dividend or interest of an account and a year whose tax info was read
+ * (`years`) carries `qualified` when Fidelity lists it, and none otherwise (a pending payment, a mark Fidelity took
+ * back). Rows of an account or a year not read keep what they have. A row that does not change is the same object,
+ * and the same array comes back when nothing changed
  */
-export function markQualified(rows: Txn[], marks: TaxMarks, year: number): Txn[] {
-  const from = `${year}-01-01`;
-  const to = `${year}-12-31`;
+export function markQualified(rows: Txn[], marks: TaxMarks, years: Record<string, number[]>): Txn[] {
   let changed = false;
   const out = rows.map((r) => {
-    if (r.date < from || r.date > to) return r;
+    if ((years[r.account] ?? []).indexOf(Number(r.date.slice(0, 4))) < 0) return r;
     const mark = isIncome(r) && r.cusip ? marks[taxKey(r.account, r.date, r.cusip)] : undefined;
     if (r.qualified === mark) return r;
     changed = true;
@@ -73,19 +94,29 @@ export function markQualified(rows: Txn[], marks: TaxMarks, year: number): Txn[]
   return changed ? out : rows;
 }
 
-/** the marks after a read of some accounts: theirs are replaced, those of the other accounts (another login) are kept */
-export function mergeMarks(old: TaxMarks, fresh: TaxMarks, asked: ReadonlyArray<{ number: string }>): TaxMarks {
+/** the marks after a read of one year of some accounts: theirs of that year are replaced, every other mark is kept */
+export function mergeMarks(old: TaxMarks, fresh: TaxMarks, asked: ReadonlyArray<{ number: string }>, year: number): TaxMarks {
   const mine = new Set(asked.map((a) => a.number));
   const out: TaxMarks = {};
-  Object.keys(old).forEach((k) => { if (!mine.has(k.slice(0, k.indexOf('|')))) out[k] = old[k]!; });
+  Object.keys(old).forEach((k) => {
+    const [account, day] = k.split('|');
+    if (!(mine.has(account!) && Number(day!.slice(0, 4)) === year)) out[k] = old[k]!;
+  });
   return Object.assign(out, fresh);
+}
+/** the years read per account after one more year was read for some of them */
+export function withYear(have: Record<string, number[]>, asked: ReadonlyArray<{ number: string }>, year: number): Record<string, number[]> {
+  const out: Record<string, number[]> = { ...have };
+  asked.forEach((a) => { const ys = out[a.number] ?? []; out[a.number] = ys.indexOf(year) >= 0 ? ys : ys.concat(year).sort((x, y) => x - y); });
+  return out;
 }
 
 /** the parsed store, or null */
 export function parseTaxStore(json: unknown): TaxStore | null {
   try {
     const s = typeof json === 'string' ? JSON.parse(json) : json;
-    return s && s.version === 1 && typeof s.year === 'number' && s.marks && typeof s.marks === 'object' && !Array.isArray(s.marks) ? (s as TaxStore) : null;
+    const obj = (x: unknown): boolean => !!x && typeof x === 'object' && !Array.isArray(x);
+    return s && s.version === 2 && obj(s.years) && obj(s.marks) ? (s as TaxStore) : null;
   } catch {
     return null;
   }
