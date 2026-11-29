@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
 import type { Txn } from './transactions';
-import { markQualified, mergeMarks, parseTaxDetail, parseTaxStore, qualifiedBySymbol, qualifiedTotals, taxKey, taxRequest, taxable } from './tax';
+import { markQualified, mergeMarks, parseTaxDetail, parseTaxStore, qualifiedBySymbol, qualifiedTotals, shelterOf, taxKey, taxRequest, taxable, withYear, yearsToRead } from './tax';
 
 // made-up accounts, securities and amounts
 const item = (boxNumber: string, recordType: string, cusip: string | null, entryDate: string | null, transactionAmount = '1.00') => ({ boxNumber, recordType, cusip, entryDate, transactionAmount, formType: '1099-DIV' });
@@ -30,7 +30,13 @@ test('the marks: dated payment lines of box 1B and 1C, sums and other boxes left
   expect(() => parseTaxDetail(null)).toThrow();
 });
 
-test('taxable: retirement and health savings accounts are not asked for', () => {
+test('an account that is not taxed as it is paid: tax-free or tax-deferred', () => {
+  expect(shelterOf({ type: 'ROTH IRA', group: 'Retirement' })).toBe('free');
+  expect(shelterOf({ type: 'HSA' })).toBe('free');
+  expect(shelterOf({ type: 'Traditional IRA', group: 'Retirement' })).toBe('deferred');
+  expect(shelterOf({ group: 'Retirement' })).toBe('deferred');
+  expect(shelterOf({ type: '401(k)' })).toBe('deferred');
+  expect(shelterOf({ type: 'Brokerage', group: 'Investment' })).toBeNull();
   expect(taxable({ type: 'Brokerage', group: 'Investment' })).toBe(true);
   expect(taxable({ type: 'ROTH IRA', group: 'Retirement' })).toBe(false);
   expect(taxable({ group: 'Retirement' })).toBe(false);
@@ -45,26 +51,39 @@ test('marks go on the dividends of the year by account, day and CUSIP, and come 
   const rows = [
     txn({}),
     txn({ symbol: 'BBB', cusip: 'C0000BBB2' }),
-    txn({ account: 'T2' }), // another account: not listed
+    txn({ account: 'T2', qualified: 'no' }), // another account, not read: keeps what it has
     txn({ mnemonic: 'RIN', sub: 'RN', dir: 'W', net: -1 }), // the reinvestment buy of the same day is not a payment
     txn({ cusip: undefined }), // read before the CUSIP was kept
     txn({ date: '2025-03-02', qualified: 'yes' }), // another year keeps what it has
     txn({ symbol: 'GONE', cusip: 'C0000GONE', qualified: 'yes' }), // Fidelity took it back
     txn({ cancelled: true }),
   ];
-  const out = markQualified(rows, marks, 2026);
-  expect(out.map((r) => r.qualified)).toEqual(['yes', 'no', undefined, undefined, undefined, 'yes', undefined, undefined]);
+  const read = { T1: [2026] };
+  const out = markQualified(rows, marks, read);
+  expect(out.map((r) => r.qualified)).toEqual(['yes', 'no', 'no', undefined, undefined, 'yes', undefined, undefined]);
   expect('qualified' in out[6]!).toBe(false);
   expect(out[2]).toBe(rows[2]!); // an unchanged row is the same object
   // nothing to change: the same array, so the caller sees that nothing is to be stored
-  expect(markQualified(out, marks, 2026)).toBe(out);
+  expect(markQualified(out, marks, read)).toBe(out);
   // the mark is the last key, as in a stored row, so a fresh read marked again equals the stored one key by key
   expect(Object.keys(out[0]!).pop()).toBe('qualified');
 });
 
-test('a read of some accounts replaces their marks and keeps the others', () => {
-  const old = { 'T1|2026-03-02|A': 'yes' as const, 'T1|2026-04-02|A': 'yes' as const, 'R9|2026-03-02|A': 'no' as const };
-  expect(mergeMarks(old, { 'T1|2026-03-02|A': 'no' }, [{ number: 'T1' }])).toEqual({ 'R9|2026-03-02|A': 'no', 'T1|2026-03-02|A': 'no' });
+test('a read of one year of some accounts replaces their marks of that year and keeps the others', () => {
+  const old = { 'T1|2026-03-02|A': 'yes' as const, 'T1|2026-04-02|A': 'yes' as const, 'T1|2025-04-02|A': 'yes' as const, 'R9|2026-03-02|A': 'no' as const };
+  expect(mergeMarks(old, { 'T1|2026-03-02|A': 'no' }, [{ number: 'T1' }], 2026)).toEqual({ 'T1|2025-04-02|A': 'yes', 'R9|2026-03-02|A': 'no', 'T1|2026-03-02|A': 'no' });
+  expect(withYear({ T1: [2026] }, [{ number: 'T1' }, { number: 'T2' }], 2025)).toEqual({ T1: [2025, 2026], T2: [2025] });
+  expect(withYear({ T1: [2026] }, [{ number: 'T1' }], 2026)).toEqual({ T1: [2026] });
+});
+
+test('the years to read: this year always, an earlier one once, the last one again until its 1099 is final', () => {
+  const a = [{ number: 'T1' }, { number: 'T2' }];
+  expect(yearsToRead(2024, '2026-11-29', a, {})).toEqual([2024, 2025, 2026]);
+  expect(yearsToRead(2024, '2026-11-29', a, { T1: [2024, 2025, 2026], T2: [2024, 2025, 2026] })).toEqual([2026]);
+  // an account of another login has not got 2025 yet
+  expect(yearsToRead(2024, '2026-11-29', a, { T1: [2024, 2025, 2026], T2: [2024] })).toEqual([2025, 2026]);
+  expect(yearsToRead(2024, '2027-02-10', a, { T1: [2024, 2025, 2026], T2: [2024, 2025, 2026] })).toEqual([2026, 2027]);
+  expect(yearsToRead(2028, '2026-11-29', a, {})).toEqual([2026]);
 });
 
 test('per ticker and in dollars', () => {
@@ -79,7 +98,8 @@ test('per ticker and in dollars', () => {
 });
 
 test('the stored tax info is read back or refused', () => {
-  expect(parseTaxStore(JSON.stringify({ version: 1, year: 2026, at: 'x', marks: {} }))?.year).toBe(2026);
+  expect(parseTaxStore(JSON.stringify({ version: 2, at: 'x', years: { T1: [2026] }, marks: {} }))?.years).toEqual({ T1: [2026] });
+  expect(parseTaxStore(JSON.stringify({ version: 1, year: 2026, at: 'x', marks: {} }))).toBeNull(); // the first shape: read anew
   expect(parseTaxStore('{"version":2}')).toBeNull();
   expect(parseTaxStore('nope')).toBeNull();
 });

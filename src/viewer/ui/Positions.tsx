@@ -21,7 +21,7 @@ import { ColumnPicker } from './ColumnPicker';
 import { shownKeys } from '../app/columns';
 import { transactions } from '../app/data';
 import { withQualified } from '../app/qualified';
-import { qualifiedBySymbol } from '../../shared/tax';
+import { qualifiedBySymbol, shelterOf } from '../../shared/tax';
 import { rowWindow, sameWindow } from '../app/row-window';
 import { squashAsk } from '../app/squash';
 import { DASH, bigUsd, maskAccount, pct, qty, signedPct, signedUsd, signedUsdPct, siteDate, tone, usd } from './format';
@@ -81,7 +81,7 @@ const FIELD_LABEL = (): Record<string, [string, string]> => ({
   volatility10: [t('Volatility 10D'), t('Volatility (10 day)')], volatility60: [t('Volatility 60D'), t('Volatility (60 day)')], volatility90: [t('Volatility 90D'), t('Volatility (90 day)')], volatility120: [t('Volatility 120D'), t('Volatility (120 day)')],
   prevShortInterest: [t('Prior short'), t('Previous short interest')], industryGroup: [t('Industry group'), t('Industry group')],
   news: [t('News'), t('Latest news headline')], holdingType: [t('Holding'), t('Holding type')], loaned: [t('Loaned'), t('Shares on loan')],
-  qualifiedDiv: [t('Qualified div.'), t("Whether this security's dividends paid this year in the taxable accounts were qualified, non-qualified or a mix (how many of them), by Fidelity's tax info; preliminary until the 1099. Empty: no dividend of it is listed this year")],
+  qualifiedDiv: [t('Qualified'), t("How this position's dividends are taxed. In a Roth or HSA account: Tax-free; in another retirement account: Tax-deferred. Else by Fidelity's tax info of the security's payments: Qualified, Non-qualified, or how many of them were qualified (this year's are preliminary until the 1099). No data: Fidelity lists no dividend payment of it yet")],
   cusip: [t('CUSIP'), t('CUSIP')], securityType: [t('Type'), t('Security type')], optionable: [t('Optionable'), t('Optionable')], currency: [t('Currency'), t('Currency')],
 });
 const fieldCols = (): Col[] => {
@@ -265,7 +265,8 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   // each position also says how its ticker's dividends were taxed this year, from the transactions history
   const txns = useStore(transactions);
   const qualified = useMemo(() => qualifiedBySymbol(txns?.rows ?? []), [txns]);
-  const all = useMemo(() => withQualified(positionsIn(ds, accounts), qualified, t), [ds, accounts, qualified]);
+  const shelters = useMemo(() => new Map(ds.accounts.map((a) => [a.number, shelterOf(a)] as [string, ReturnType<typeof shelterOf>])), [ds.accounts]);
+  const all = useMemo(() => withQualified(positionsIn(ds, accounts), qualified, shelters, t), [ds, accounts, qualified, shelters]);
   const several = accounts.length > 1;
   // merge (owner 2026-11-25): with several accounts shown and the switch next to the Positions tab on, one line per
   // ticker; everything below (types, filters, sort, the count, the row window) works on these lines

@@ -3,7 +3,7 @@
 // Every name and number here is made up
 import { expect, test } from 'bun:test';
 import type { Txn } from '../../shared/transactions';
-import { ACTIVITY_PAGE, asActivityPeriod, inPeriod, nextPage, payLines, payTotals, periodStart, securityName } from './activity';
+import { ACTIVITY_PAGE, asActivityPeriod, inPeriod, nextPage, pairBuys, payLines, payTotals, periodStart, securityName } from './activity';
 
 const t = (o: Partial<Txn>): Txn => ({ account: 'T1', date: '2026-11-27', mnemonic: 'DIV', cat: 'DV', sub: 'VP', dir: 'D', symbol: 'AAA', qty: 0, net: 0, desc: '', cancelled: false, ...o });
 const paid = (symbol: string, net: number, o: Partial<Txn> = {}): Txn => t({ symbol, net, desc: `DIVIDEND RECEIVED ${symbol} DEMO FUND (${symbol}) (Cash)`, ...o });
@@ -95,4 +95,16 @@ test('the DRIP price is Fidelity\'s own; without it, worked out only for a buy b
   // 0.06 / 0.001 would say $60.00: no price is shown instead
   expect(line([paid('AAA', 0.06), bought('AAA', 0.06, 0.001)]).drip!.price).toBeUndefined();
   expect(line([paid('AAA', 13.18), bought('AAA', 13.18, 0.131)]).drip!.price).toBe(100.61);
+});
+
+test('two payments of one ticker on one day take the buys of their own dollars, whatever order Fidelity lists them in', () => {
+  const t = (over: Partial<Parameters<typeof pairBuys>[0][number]>) => ({ account: 'T1', date: '2026-03-17', mnemonic: 'DIV', cat: 'DV', sub: 'VP', dir: 'D', symbol: 'AAA', qty: 0, net: 0, desc: '', cancelled: false, ...over });
+  const pays = [t({ net: 0.08 }), t({ net: 2.84 })];
+  const buys = [t({ mnemonic: 'RIN', sub: 'RN', dir: 'W', net: -2.84, qty: 0.036 }), t({ mnemonic: 'RIN', sub: 'RN', dir: 'W', net: -0.08, qty: 0.001 })];
+  expect(pairBuys(pays, buys).map((b) => b?.net)).toEqual([-0.08, -2.84]);
+  const lines = payLines([...pays, ...buys], new Set(['T1']));
+  expect(lines.map((l) => [l.amount, l.drip?.usd, l.drip?.shares])).toEqual([[0.08, 0.08, 0.001], [2.84, 2.84, 0.036]]);
+  // no buy of the same dollars: the next one left; a buy with no payment keeps a line of its own
+  expect(pairBuys([t({ net: 1 })], [t({ net: -0.99 }), t({ net: -5 })]).map((b) => b?.net)).toEqual([-0.99, -5]);
+  expect(pairBuys([t({ net: 1 }), t({ net: 2 })], [t({ net: -2 })]).map((b) => b?.net)).toEqual([undefined, -2]);
 });

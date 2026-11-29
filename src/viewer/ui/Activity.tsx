@@ -6,7 +6,8 @@ import type { TypedColumn } from '../../shared/typed-columns';
 import { ACTIVITY_PAGE, ACTIVITY_PERIODS, inPeriod, nextPage, payLines, payTotals, type PayLine } from '../app/activity';
 import { choicesOf } from '../../shared/choice-filter';
 import { t } from '../app/i18n';
-import { paymentQualified } from '../app/qualified';
+import { paymentTax, taxKindText, type TaxKind } from '../app/qualified';
+import { shelterOf } from '../../shared/tax';
 import { prefs, setPrefs } from '../app/prefs';
 import { animate } from './animate';
 import { Pills } from './Pills';
@@ -21,9 +22,11 @@ import { useTypedTable } from './useTypedTable';
 // The Activity page (owner 2026-11-28): for now the dividends and the interest of the shown accounts, ONE line a
 // payment: what was paid and, beside it, what it bought by DRIP (shares, price, dollars) or that it bought nothing. The
 // lines of today are bold, older ones plain. Sorted and filtered like every table; the totals follow the filters
-type Row = PayLine & { accountName: string };
+// `tax`: what the payment is for the taxes, never empty (app/qualified.ts). A payment of a tax-free or tax-deferred
+// account drops Fidelity's mark, so the qualified and non-qualified dollars count the taxable accounts only
+type Row = PayLine & { accountName: string; tax: TaxKind };
 const accountText = (r: Row): string => `${r.accountName} ${maskAccount(r.account)}`.trim();
-const qualifiedText = (r: Row): string => paymentQualified(r.qualified, t);
+const qualifiedText = (r: Row): string => taxKindText(r.tax, t);
 const kindText = (r: Row): string => (r.pending ? t('Pending dividend') : r.kind === 'interest' ? t('Interest') : t('Dividend'));
 // Symbol first (owner 2026-11-28: "symbol I want to see first"; the default order is still by date, the newest first).
 // Account and Type can be picked from a list by their names: the values are the ones the lines hold
@@ -32,7 +35,7 @@ const COLS = (rows: Row[]): (TypedColumn<Row> & HeadColumn)[] => [
   { key: 'account', label: t('Account'), text: accountText, choices: choicesOf(rows, accountText) },
   { key: 'date', label: t('Date'), text: (r) => siteDate(r.date) },
   { key: 'kind', label: t('Type'), text: kindText, choices: choicesOf(rows, kindText) },
-  { key: 'qualified', label: t('Qualified'), hint: t("Qualified or non-qualified dividend, as Fidelity's tax info of this year lists the payment in a taxable account; preliminary until the 1099. Empty: not listed (interest, a pending payment, a retirement account, an earlier year)"), text: qualifiedText, choices: choicesOf(rows, qualifiedText) },
+  { key: 'qualified', label: t('Qualified'), hint: t("What the payment is for the taxes. Qualified or Non-qualified: as Fidelity's tax info lists the dividend (this year's are preliminary until the 1099). Tax-free: paid in a Roth or HSA account. Tax-deferred: paid in another retirement account. Pending: not paid yet. Interest: taxed as ordinary income. No data: Fidelity's tax info does not list it yet"), text: qualifiedText, choices: choicesOf(rows, qualifiedText) },
   { key: 'amount', label: t('Paid'), hint: t('The dividend or the interest paid into the account'), text: (r) => usd(r.amount), value: (r) => r.amount },
   { key: 'dripShares', label: t('DRIP shares'), hint: t('The shares the payment bought by DRIP that day; empty: it bought none, the payment was too small or DRIP is off'), text: (r) => (r.drip ? qty(r.drip.shares) : ''), value: (r) => r.drip?.shares },
   { key: 'dripPrice', label: t('DRIP price'), hint: t('The price of a share in the DRIP buy, as Fidelity gives it; empty for an older small buy whose price cannot be worked out'), text: (r) => (r.drip ? usd(r.drip.price) : ''), value: (r) => r.drip?.price },
@@ -48,7 +51,12 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
   const { fill } = useFill(box, undefined, 240, !!store);
   const names = useMemo(() => new Map(ds.accounts.map((a) => [a.number, a.name] as [string, string])), [ds.accounts]);
   const all = useMemo(() => payLines(store?.rows ?? [], new Set(accounts.map((a) => a.number))), [store, accounts]);
-  const rows = useMemo(() => inPeriod(all, pr.activityPeriod, today).map((l): Row => ({ ...l, accountName: names.get(l.account) ?? '' })), [all, pr.activityPeriod, today, names]);
+  const shelters = useMemo(() => new Map(ds.accounts.map((a) => [a.number, shelterOf(a)] as [string, ReturnType<typeof shelterOf>])), [ds.accounts]);
+  const rows = useMemo(() => inPeriod(all, pr.activityPeriod, today).map((l): Row => {
+    const shelter = shelters.get(l.account) ?? null;
+    const { qualified, ...rest } = l;
+    return { ...rest, ...(qualified && !shelter ? { qualified } : {}), accountName: names.get(l.account) ?? '', tax: paymentTax(l, shelter) };
+  }), [all, pr.activityPeriod, today, names, shelters]);
   const cols = useMemo(() => COLS(rows), [rows]);
   const table = useTypedTable(cols, rows);
   // drawn a part at a time, more when the end comes into view (app/activity.ts nextPage): the search, the order and the
@@ -103,7 +111,7 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
                     <td className={`${cell('account')} whitespace-nowrap`}>{r.accountName} <span className="text-xs font-normal text-slate-500 dark:text-slate-400" title={r.account}>{maskAccount(r.account)}</span></td>
                     <td className={`${cell('date')} whitespace-nowrap`}>{siteDate(r.date)}</td>
                     <td className={cell('kind')}>{kindText(r)}</td>
-                    <td className={`${cell('qualified')} whitespace-nowrap ${r.qualified === 'yes' ? 'text-[var(--gain)]' : ''}`} data-qualified={r.qualified}>{qualifiedText(r)}</td>
+                    <td className={`${cell('qualified')} whitespace-nowrap ${r.tax === 'yes' || r.tax === 'free' ? 'text-[var(--gain)]' : r.tax === 'none' ? 'text-slate-500 dark:text-slate-400' : ''}`} data-tax={r.tax}>{qualifiedText(r)}</td>
                     <td className={`${cell('amount')} text-[var(--gain)]`}>{r.amount === undefined ? '' : `+${usd(r.amount)}`}</td>
                     {r.drip ? (
                       <>
