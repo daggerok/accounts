@@ -6,7 +6,6 @@ import { migrateValues } from '../shared/rename';
 declare const GM_getValue: ((key: string, def?: unknown) => unknown) | undefined;
 declare const GM_setValue: ((key: string, value: unknown) => void) | undefined;
 declare const GM_deleteValue: ((key: string) => void) | undefined;
-declare const GM_notification: ((details: { title: string; text: string; timeout?: number }) => void) | undefined;
 declare const GM_openInTab: ((url: string, options?: { active?: boolean; insert?: boolean; setParent?: boolean }) => unknown) | undefined;
 declare const GM_addValueChangeListener: ((key: string, fn: (name: string, oldValue: unknown, newValue: unknown, remote: boolean) => void) => number) | undefined;
 
@@ -62,10 +61,4 @@ export function gmOpenTab(url: string): boolean {
 
 export function gmDelete(key: string): void {
   try { if (typeof GM_deleteValue === 'function') GM_deleteValue(key); } catch { /* not available */ }
-}
-
-// a Chrome notification, so a paused run in a background tab is not missed
-// (timeout 0: it stays until closed)
-export function notify(title: string, text: string, timeout = 0): void {
-  try { if (typeof GM_notification === 'function') GM_notification({ title, text, timeout }); } catch { /* not available */ }
 }

@@ -4,8 +4,8 @@
 // there are 2-3 different items there should be 2-3 lines"): a notice is read by a person away from the panel, so it is
 // a short list, one thing a line: what happened first, then each number or step on a line of its own. It is not the
 // panel's log lines glued together. Each line is a key (the English text, as everywhere in the viewer's i18n) with its
-// values, so the viewer shows it in its language (i18n/ru.ts holds every key of NOTICE_KEYS, a test checks it) and the
-// browser notification, which has no language switch, says it in English. Counts follow a colon ("Accounts: 6"), which
+// values, so the viewer shows it in its language (i18n/ru.ts holds every key of NOTICE_KEYS, a test checks it); the
+// English text rides along for a viewer older than the words. Counts follow a colon ("Accounts: 6"), which
 // reads right for any number in both languages
 export interface Word { key: string; params?: Record<string, string | number> }
 
@@ -47,6 +47,10 @@ const K = {
   reason: '{error}',
   changed: 'Fidelity changed something this script reads',
   changedWhere: 'Details are in ⚙️ Settings of the viewer',
+  codeAsked: '{site} asks for a one-time code',
+  codeType: 'Type it there: reading starts after the login',
+  refused: '{site} did not accept the saved password',
+  refusedFix: 'Log in yourself and save the new one in ⚙️ Settings',
   sheetsWaiting: 'Not saved to Google Sheets yet',
   connect: 'Connect Google with ☁️ in the viewer',
   sheetsFailed: 'Failed Google Sheets update',
@@ -104,6 +108,9 @@ export const jobFailed = (job: keyof typeof FAIL, err: unknown): Word[] => [line
 // grid.rowTypes, grid.rowTypes": three different problems hid behind one id said three times)
 export const fidelityChanged = (problems: readonly string[]): Word[] =>
   [line(K.changed)].concat(Array.from(new Set(problems)).slice(0, NOTICE_LINES - 2).map((p) => line(K.reason, { error: p.slice(0, 120) })), [line(K.changedWhere)]);
+/** a sign-in that needs the owner: a one-time code, or a saved password the site refused (in the viewer only) */
+export const codeAsked = (site: string): Word[] => [line(K.codeAsked, { site }), line(K.codeType)];
+export const loginRefused = (site: string): Word[] => [line(K.refused, { site }), line(K.refusedFix)];
 export const SHEETS_WAITING: Word[] = [line(K.sheetsWaiting), line(K.connect)];
 export const sheetsFailed = (err: unknown): Word[] => [line(K.sheetsFailed), line(K.reason, { error: why(err) })];
 export const sheetWaitsAllow = (tail: string): Word[] => [line(K.sheetWaits), line(K.sheetTail, { tail }), line(K.sheetAllow)];
@@ -123,7 +130,7 @@ export function lines(words: readonly Word[], tr: (key: string) => string = (key
   });
 }
 
-/** the same lines as one text (the browser notification) */
+/** the same lines as one English text (the notice's `text`, for a viewer older than the words) */
 export const say = (words: readonly Word[]): string => lines(words).join('\n');
 
 /** words read back from storage or a message: well formed or none */

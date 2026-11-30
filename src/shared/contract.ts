@@ -130,6 +130,9 @@ export function brokenProblems(findings: readonly Finding[]): string[] {
 }
 
 /** the newest report wins per check, so a page that only checks the sidebar keeps the grid's last result */
+/** the findings of the given checks only (a read judges what it checked, not what an earlier page left) */
+export const findingsOf = (findings: readonly Finding[], ids: readonly string[]): Finding[] => findings.filter((f) => ids.indexOf(f.id) >= 0);
+
 export function mergeReport(prev: Report | null, next: Report): Report {
   if (!prev) return next;
   const findings = prev.findings.filter((f) => next.checked.indexOf(f.id) < 0).concat(next.findings);
