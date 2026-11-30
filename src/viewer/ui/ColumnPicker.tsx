@@ -49,7 +49,9 @@ export function ColumnPicker({ cols, order, hidden, defaultHidden, onChange, fir
           <h3 className="font-semibold">{t('All columns')} <span className="text-sm font-normal text-slate-500 dark:text-slate-400">{all.length + 1}</span></h3>
         </div>
         <div className={BOX}>
-          <div className={LIST_ROW}>
+          {/* as wide as the rows and their highlights under it (owner 2026-11-29): a row's own side padding is for its
+              text, the input has its border there */}
+          <div className="flex h-8 shrink-0 items-center">
             <input className="tap-text h-7 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 text-sm focus:border-[var(--brand-strong)] focus:outline-none dark:border-slate-600 dark:bg-slate-900"
               placeholder={t('Filter by column name')} aria-label={t('Filter by column name')} value={q} onChange={(e) => setQ(e.target.value)} data-column-filter />
           </div>
