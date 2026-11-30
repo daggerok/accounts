@@ -143,7 +143,7 @@ const signedOut = (url: string, html: string): boolean => /ISITimeout|ISIlogout|
  * Reads month windows from `startOf(store)` to `today`. A window that ends after the last price day is asked again up
  * to that day. Returns the new store; a window that fails stops the read and keeps what came before it
  */
-export async function readHistory(store: AdpStore | null, today: string, post: PostWindow, now: () => string = () => new Date().toISOString()): Promise<{ store: AdpStore; months: number }> {
+export async function readAdpHistory(store: AdpStore | null, today: string, post: PostWindow, now: () => string = () => new Date().toISOString()): Promise<{ store: AdpStore; months: number }> {
   const from = startOf(store);
   const fresh: AdpTxn[] = [];
   let through = '';

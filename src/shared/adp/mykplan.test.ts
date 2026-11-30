@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { adpStoreFromRows, adpTotals, FIRST_MONTH, SessionEnded, earliestDay, hiddenFields, historyFields, isoDay, kindOf, lastPriceDay, num, parseAdpStore, parseHistory, readHistory, replaceFrom, startOf, usDay, type AdpStore } from './mykplan';
+import { adpStoreFromRows, adpTotals, FIRST_MONTH, SessionEnded, earliestDay, hiddenFields, historyFields, isoDay, kindOf, lastPriceDay, num, parseAdpStore, parseHistory, readAdpHistory, replaceFrom, startOf, usDay, type AdpStore } from './mykplan';
 
 // made-up funds and amounts in the page's shape: 12 cells a row, the fund on the first row of its block
 const row = (fund: string, date: string, pay: string, type: string, units: string, price: string, amount: string) =>
@@ -73,14 +73,14 @@ test('reading the months: an end after the last price day is asked again up to i
     return { url: 'https://mykplan.adp.com/ParticipantSecure_Net/TransactionHistoryPrint.aspx', html: from === '2026-10-01' ? OCT : page([]) };
   };
   const before: AdpStore = { version: 1, at: 'x', through: '2026-11-20', rows: [{ date: '2026-09-15', payDate: '', fund: 'F', type: 't', kind: 'dividend', source: '', quantity: 0, price: 0, net: 1 }] };
-  const { store, months } = await readHistory(before, '2026-11-30', post, () => 'now');
+  const { store, months } = await readAdpHistory(before, '2026-11-30', post, () => 'now');
   expect(asked).toEqual(['2026-10-01..2026-10-31', '2026-11-01..2026-11-30', '2026-11-01..2026-11-27']);
   expect(months).toBe(2);
   expect(store.through).toBe('2026-11-27');
   expect(store.rows.length).toBe(6); // the September row kept, five from October
   // before the plan's first day: the month before is skipped, the first one starts on that day
   const early: string[] = [];
-  const first = await readHistory(null, '2023-06-10', async (from, to) => {
+  const first = await readAdpHistory(null, '2023-06-10', async (from, to) => {
     early.push(`${from}..${to}`);
     if (from < '2023-05-12') return { url: 'https://mykplan.adp.com/ParticipantSecure_Net/ErrorP.aspx', html: 'The start date can be no earlier than 5/12/2023. To continue, ...' };
     return { url: 'https://mykplan.adp.com/ParticipantSecure_Net/TransactionHistoryPrint.aspx', html: page([]) };
@@ -88,7 +88,7 @@ test('reading the months: an end after the last price day is asked again up to i
   expect(early).toEqual(['2023-05-01..2023-05-31', '2023-05-12..2023-05-31', '2023-06-01..2023-06-10']);
   expect(first.store.through).toBe('2023-06-10');
   expect(earliestDay('The start date can be no earlier than 5/12/2023.')).toBe('2023-05-12');
-  await expect(readHistory(null, '2023-05-20', async () => ({ url: 'https://online.adp.com/signin/v1/', html: '' }))).rejects.toBeInstanceOf(SessionEnded);
+  await expect(readAdpHistory(null, '2023-05-20', async () => ({ url: 'https://online.adp.com/signin/v1/', html: '' }))).rejects.toBeInstanceOf(SessionEnded);
   expect(parseAdpStore(JSON.stringify(store))?.rows.length).toBe(6);
   expect(parseAdpStore('{"version":2}')).toBeNull();
 });

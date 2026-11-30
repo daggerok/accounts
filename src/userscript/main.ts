@@ -8,7 +8,7 @@ import { mountBadge, type Badge } from './badge';
 import { COMMAND_KEY, SYNC_AT_KEY, freshCommand, syncAllowed } from './command';
 import { ADP_KEY, DATASET_KEY, RUN_KEY, SHEETS_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, gmDelete, gmGet, gmMigrate, gmSet, gmWatch, notify } from './gm';
 import { EARLIER_NAME, migrateStorage } from '../shared/rename';
-import { SessionEnded, parseAdpStore, readHistory, type AdpStore } from '../shared/adp/mykplan';
+import { SessionEnded, parseAdpStore, readAdpHistory, type AdpStore } from '../shared/adp/mykplan';
 import { adpDue, mykplanPost } from './adp-sync';
 import { POSITIONS_URL } from './header';
 import { PAGE_TAG, askGrid, injectPageReader } from './inject';
@@ -648,7 +648,7 @@ function onMykplan(): void {
     busy = true;
     try {
       const post = mykplanPost(fetch, undefined, (from) => badge.status(`401k history: reading ${from.slice(0, 7)}…`));
-      const { store, months } = await readHistory(kept, nyClock(new Date()).day, post);
+      const { store, months } = await readAdpHistory(kept, nyClock(new Date()).day, post);
       gmSet(ADP_KEY, JSON.stringify(store));
       badge.status(`401k history: ${store.rows.length} rows through ${store.through} (${months} months read) · ${time()}`);
       await write(store);
