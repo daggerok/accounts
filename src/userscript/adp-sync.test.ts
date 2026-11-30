@@ -21,6 +21,13 @@ test('only the history form is posted, with the page view state and the window',
   expect(seen).toEqual(['2026-10-01..2026-10-31']);
 });
 
+test('nothing is posted when the form page is a sign-in or an SSO page', async () => {
+  const calls: string[] = [];
+  const fake = async (url: string, init?: RequestInit) => { calls.push(init?.method ?? 'GET'); return new Response('<html><head><title>Federation Redirector</title></head></html>'); };
+  await expect(mykplanPost(fake as unknown as typeof fetch, 0)('2026-10-01', '2026-10-31')).rejects.toThrow('session ended');
+  expect(calls).toEqual(['GET']);
+});
+
 test('a page open reads again only after the gap', () => {
   const now = Date.parse('2026-11-30T12:00:00Z');
   expect(adpDue(undefined, now)).toBe(true);

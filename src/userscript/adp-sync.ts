@@ -2,7 +2,7 @@
 // The ADP 401k history on a mykplan tab (owner 2026-11-30): the Transaction History form is posted month by month, a
 // query only (shared/adp/mykplan.ts). Same origin, the owner's own session. Nothing else is ever posted from here:
 // `mykplanPost` refuses any other address, so the site's change forms (contributions, transfers, allocations) are out
-import { HISTORY_PATH, hiddenFields, historyFields, type PostWindow } from '../shared/adp/mykplan';
+import { HISTORY_PATH, SessionEnded, hiddenFields, historyFields, signedOut, type PostWindow } from '../shared/adp/mykplan';
 
 /** the only form this script posts on mykplan */
 export const mykplanAllowed = (path: string): boolean => path === HISTORY_PATH;
@@ -21,8 +21,11 @@ export function mykplanPost(fetcher: Fetch = fetch, pause = ADP_PAUSE_MS, seen: 
     seen(from, to);
     await sleep(pause);
     const form = await fetcher(HISTORY_PATH, { credentials: 'include', cache: 'no-store' });
+    const page = await form.text();
+    // the form page itself may already be a sign-in or an SSO page: nothing is posted then
+    if (signedOut(form.url, page) || !/__VIEWSTATE/.test(page)) throw new SessionEnded();
     const body = new URLSearchParams();
-    const hidden = hiddenFields(await form.text());
+    const hidden = hiddenFields(page);
     Object.keys(hidden).forEach((k) => body.set(k, hidden[k]!));
     const fields = historyFields(from, to);
     Object.keys(fields).forEach((k) => body.set(k, fields[k]!));
