@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { ADP_GAP_MS, RESUME_TRIES, adpDue, authPage, mykplanAllowed, mykplanPost, nextResume, resumeTries } from './adp-sync';
+import { ADP_GAP_MS, RESUME_TRIES, adpAsk, adpDue, authPage, mykplanAllowed, mykplanPost, nextResume, resumeTries } from './adp-sync';
 
 test('only the history form is posted, with the page view state and the window', async () => {
   expect(mykplanAllowed('/ParticipantSecure_Net/TransactionHistory.aspx')).toBe(true);
@@ -53,5 +53,12 @@ test('the SSO pages on the way into mykplan are waited on, a mykplan page is not
   expect(authPage('https://mykplan.adp.com/x', '<title>Federation Redirector</title>')).toBe(true);
   expect(authPage('https://mykplan.adp.com/ISITimeout.aspx', '<p>timed out</p>')).toBe(true);
   expect(authPage('https://mykplan.adp.com/ParticipantSecure_Net/Home.aspx', '<form><input type="hidden" name="__VIEWSTATE"></form>')).toBe(false);
+});
+
+test('a read asked by the viewer: read on a fresh page, after a running read, else reload the page first', () => {
+  expect(adpAsk({ justLoaded: true, busy: false })).toBe('read');
+  expect(adpAsk({ justLoaded: true, busy: true })).toBe('read');
+  expect(adpAsk({ justLoaded: false, busy: true })).toBe('queue');
+  expect(adpAsk({ justLoaded: false, busy: false })).toBe('reload');
 });
 

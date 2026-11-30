@@ -10,7 +10,7 @@ import { COMMAND_KEY, SYNC_AT_KEY, freshCommand, syncAllowed } from './command';
 import { ADP_KEY, DATASET_KEY, RUN_KEY, SHEETS_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, gmDelete, gmGet, gmMigrate, gmOpenTab, gmSet, gmWatch, notify } from './gm';
 import { EARLIER_NAME, migrateStorage } from '../shared/rename';
 import { SessionEnded, parseAdpStore, readAdpHistory, type AdpStore } from '../shared/adp/mykplan';
-import { adpDue, authPage, mykplanPost, nextResume, resumeTries } from './adp-sync';
+import { adpAsk, adpDue, authPage, mykplanPost, nextResume, resumeTries } from './adp-sync';
 import { MYKPLAN_HOME, POSITIONS_URL } from './header';
 import { PAGE_TAG, askGrid, injectPageReader } from './inject';
 import { pagePost, readHistory } from './history-sync';
@@ -55,6 +55,7 @@ const ADP_FLOW_KEY = 'accounts.adpLoginFlowAt';
 const ADP_PASS_KEY = 'accounts.adpLoginPassAt';
 const ADP_REFUSED_KEY = 'accounts.adpLoginRefusedAt';
 const ADP_COMMAND_KEY = 'accounts.adpCommand'; // the viewer's sync for an open mykplan tab (used once, 2 minutes)
+const ADP_RELOAD_KEY = 'accounts.adpReload'; // { at }: the tab reloaded for a read of the viewer, read after the load
 // the script's panel on the sites: open or minimized (false, the default), one switch for every tab and the viewer
 const PANEL_KEY = 'accounts.panelOpen';
 // an open mykplan tab says so every minute (ms of its last beat): 👀 opens one only when none is open
@@ -691,7 +692,7 @@ function onViewer(): void {
 // page code reads it (shared/rename.ts). A new key goes into this list (main-keys.test.ts checks it). The saved login
 // is the one key that is NOT moved: the password is never read outside the login form (login-guard.test.ts), so its
 // earlier copy is only dropped, unread, and the owner saves the login once more under 🔑
-export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, VIEWER_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY];
+export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, VIEWER_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY];
 gmMigrate(STORED_KEYS);
 gmDelete(`${EARLIER_NAME}.login`);
 // the panel's own "minimized" mark in the Fidelity page's localStorage
@@ -772,12 +773,23 @@ function onMykplan(): void {
   // back from a sign-in that a stopped read asked for: read at once
   const tries = resumeTries(gmGet<unknown>(ADP_RESUME_KEY, null), Date.now(), RESUME_MAX_AGE_MS);
   gmDelete(ADP_RESUME_KEY);
-  setTimeout(() => void run(tries > 0), 1500);
+  // reloaded for a read of the viewer (below); a sign-in on the way keeps the mark, so it counts for 30 minutes
+  const reloaded = resumeTries(gmGet<unknown>(ADP_RELOAD_KEY, null), Date.now(), RESUME_MAX_AGE_MS) > 0;
+  gmDelete(ADP_RELOAD_KEY);
+  setTimeout(() => void run(tries > 0 || reloaded), 1500);
   // a reload of the viewer asks this tab to read too (owner 2026-11-30: "will we login if logouted on my viewer refresh
-  // to read the data"): a session that ended opens mykplan again, which signs in with the saved login and reads on
-  const takeAdpCommand = (raw: unknown) => { if (freshCommand(raw, Date.now())) { gmDelete(ADP_COMMAND_KEY); void run(true); } };
-  takeAdpCommand(gmGet<string | null>(ADP_COMMAND_KEY, null));
-  gmWatch(ADP_COMMAND_KEY, takeAdpCommand);
+  // to read the data"): an open tab reloads first, like Fidelity, and reads after the load; a session that ended opens
+  // mykplan again, which signs in with the saved login and reads on
+  const takeAdpCommand = (raw: unknown, justLoaded: boolean) => {
+    if (!freshCommand(raw, Date.now())) return;
+    gmDelete(ADP_COMMAND_KEY);
+    const next = adpAsk({ justLoaded, busy });
+    if (next === 'read') void run(true);
+    else if (next === 'queue') again = true;
+    else { gmSet(ADP_RELOAD_KEY, { at: Date.now() }); badge.status('read asked from the viewer: reloading mykplan…'); location.reload(); }
+  };
+  takeAdpCommand(gmGet<string | null>(ADP_COMMAND_KEY, null), true);
+  gmWatch(ADP_COMMAND_KEY, (raw) => takeAdpCommand(raw, false));
   // 👀 on: the history again every hour while this tab is open
   setInterval(() => { if (watching()) void run(false); }, DUE_TICK_MS);
   // this tab is open: 👀 in the viewer does not open another one

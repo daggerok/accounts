@@ -59,3 +59,11 @@ export const nextResume = (tries: number, now: number): Resume | null => (tries 
  * or timeout page. The script waits there: it does not read and does not use up the mark of a stopped read
  */
 export const authPage = (url: string, html: string): boolean => signedOut(url, html);
+
+/**
+ * What the mykplan tab does with a read asked by the viewer (each reload): a page that just loaded reads; a page that is
+ * reading takes it right after; an open page reloads first, as Fidelity does, and reads after the load (owner 2026-11-30:
+ * "if I'm on viewer and refreshing, that refresh is seen only on fidelity, not on adp"); the load also renews the session
+ */
+export type AdpAsk = 'read' | 'queue' | 'reload';
+export const adpAsk = (s: { justLoaded: boolean; busy: boolean }): AdpAsk => (s.justLoaded ? 'read' : s.busy ? 'queue' : 'reload');
