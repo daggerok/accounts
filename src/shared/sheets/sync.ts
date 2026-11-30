@@ -10,7 +10,7 @@
 import type { Betas } from '../beta';
 import { DATASET_VERSION, parseDataset, type Account, type Dataset } from '../model';
 import type { Txn, TxnStore } from '../transactions';
-import type { AdpStore } from '../adp/mykplan';
+import type { AdpStore, AdpTxn } from '../adp/mykplan';
 import { statusOf, type ChunkPrint, type SheetsClient } from './client';
 import type { TabSpec } from './tabs';
 import { ACCOUNTS, ADP_TRANSACTIONS, BALANCES, BETAS, POSITIONS, TRANSACTIONS, TXN_SYNCED, UPDATES, WIDE_FIRST, WIDE_TAB, growHeader, wideSpec, type BalanceRow, type BetaRow, type PositionRow, type TxnSyncedRow, type UpdateRow } from './tabs';
@@ -183,7 +183,7 @@ export function changedSets(sheet: Partial<Record<DataSet, string>>, seen: Parti
 }
 
 /** what the viewer reads back for some sets; a set left out stays undefined */
-export interface SheetTabs { accounts?: Account[]; positions?: PositionRow[]; days?: BalanceRow[]; txns?: Txn[]; synced?: TxnSyncedRow[]; betas?: BetaRow[] }
+export interface SheetTabs { accounts?: Account[]; positions?: PositionRow[]; days?: BalanceRow[]; txns?: Txn[]; synced?: TxnSyncedRow[]; betas?: BetaRow[]; adp?: AdpTxn[] }
 /** the rows of a tab; a tab not created yet (400 "Unable to parse range") reads as empty, other errors surface */
 export async function readTab<T>(client: Pick<SheetsClient, 'readRows'>, spec: TabSpec<T>): Promise<T[]> {
   try {
@@ -201,6 +201,7 @@ export async function readSets(client: Pick<SheetsClient, 'readRows'>, sets: rea
     sets.includes('positions') ? readTab(client, POSITIONS).then((p) => { out.positions = p; }) : null,
     sets.includes('transactions') ? Promise.all([readTab(client, TRANSACTIONS), readTab(client, TXN_SYNCED)]).then(([t, s]) => { out.txns = t; out.synced = s; }) : null,
     sets.includes('betas') ? readTab(client, BETAS).then((b) => { out.betas = b; }) : null,
+    sets.includes('adp') ? readTab(client, ADP_TRANSACTIONS).then((a) => { out.adp = a; }) : null,
   ]);
   return out;
 }
