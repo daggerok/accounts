@@ -129,3 +129,21 @@ test('a period gain sets the money put in aside: All starts from nothing', () =>
   expect(periodGain([s[0]!], flows, 'All')).toBeNull();
 });
 
+test('periods go shortest first by the series last day: a to-date period moves between the fixed ones', () => {
+  const s = closes('2024-01-15', '2026-11-20'); // last = Fri 2026-11-20
+  const order = periodsFor(s);
+  const before = (a: Period, b: Period) => expect(order.indexOf(a)).toBeLessThan(order.indexOf(b));
+  // YTD starts 2025-12-31: after 10M (2026-01-20), before 11M (2025-12-19)
+  before('10M', 'YTD');
+  before('YTD', '11M');
+  // MTD (2026-10-30) before 1M (2026-10-20); QTD (2026-09-30) before 2M (2026-09-20)
+  before('MTD', '1M');
+  before('QTD', '2M');
+  // the same start keeps the list's order: 3M then 1Q
+  before('3M', '1Q');
+  expect(order[order.length - 1]).toBe('All');
+  // in January YTD is the shortest after the days and weeks: before 1M
+  const jan = periodsFor(closes('2024-01-15', '2026-01-09'));
+  expect(jan.indexOf('YTD')).toBeLessThan(jan.indexOf('1M'));
+});
+
