@@ -31,6 +31,7 @@ export const RU: Record<string, string> = {
   'Contributions': 'Взносы',
   'This year': 'За год',
   'All time': 'За всё время',
+  'All-time balance change': 'баланс за всё время',
   'Fund': 'Фонд',
   'tracks the {index}': 'повторяет {index}',
   'Unit price': 'Цена пая',

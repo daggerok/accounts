@@ -6,6 +6,9 @@ import { Pills } from './Pills';
 import { GainLoss } from './GainLoss';
 import { useStore } from './useStore';
 
+// the words after the change: "3M balance change", "All-time balance change"
+const changeText = (p: Period, short = false): string => (p === 'All' ? t('All-time balance change') : t('{period} balance change', { period: periodLabel(p, short) }));
+
 // the pref that holds a page's period: Fidelity Summary and ADP Summary each keep their own (owner 2026-11-30)
 export type PeriodPref = 'period' | 'adpPeriod';
 
@@ -17,7 +20,7 @@ export function PeriodChangeRow({ series, of = 'period' }: { series: Point[]; of
   return (
     <tr data-period-change>
       <td className="whitespace-nowrap pr-3"><GainLoss usd={ch.change} pct={ch.pct} /></td>
-      <td className="text-slate-500 dark:text-slate-400">{t('{period} balance change', { period: periodLabel(pr[of], true) })}</td>
+      <td className="text-slate-500 dark:text-slate-400">{changeText(pr[of], true)}</td>
     </tr>
   );
 }
@@ -36,9 +39,9 @@ export function BalanceChart({ series, big, empty, of = 'period' }: { series: Po
   // with ‹ › says more are there and the chosen period is brought into view (owner 2026-11-28)
   const chips = (
     <Pills items={ALL_PERIODS as readonly Period[]} value={period} label={t('Period')}
-      labelOf={(p) => periodLabel(p)} dense edges onChange={(p) => setPrefs({ [of]: p })} />
+      labelOf={(p) => (p === 'All' ? t('All') : periodLabel(p))} dense edges onChange={(p) => setPrefs({ [of]: p })} />
   );
-  const head = ch && <div className="text-sm"><GainLoss usd={ch.change} pct={ch.pct} /> <span className="text-slate-500 dark:text-slate-400">{t('{period} balance change', { period: periodLabel(period) })}</span></div>;
+  const head = ch && <div className="text-sm"><GainLoss usd={ch.change} pct={ch.pct} /> <span className="text-slate-500 dark:text-slate-400">{changeText(period)}</span></div>;
   const height = big ? Math.round(Math.min(560, (typeof window === 'undefined' ? 800 : window.innerHeight) * 0.6)) : 180;
   return (
     <div className="flex flex-col gap-2" data-balance-chart={big ? 'big' : 'card'}>

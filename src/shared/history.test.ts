@@ -44,6 +44,9 @@ test('periods start at the right close', () => {
   expect(start('YTD')).toBe('2025-12-31');
   expect(start('1Y')).toBe('2025-11-20');
   expect(start('3Y')).toBe('2025-10-15'); // shorter history: from its first point
+  expect(start('5Y')).toBe('2025-10-15');
+  expect(start('10Y')).toBe('2025-10-15');
+  expect(periodSlice(s, 'All')).toHaveLength(s.length); // the whole series
   expect(periodSlice(s, '2D')).toHaveLength(3);
   expect(start('2W')).toBe('2026-11-06');
   expect(start('10M')).toBe('2026-01-20');
