@@ -3,6 +3,7 @@
 import './app/rename-boot';
 import { createRoot } from 'react-dom/client';
 import { startData } from './app/data';
+import './app/logins';
 import { autoConnectGoogle } from './app/google';
 import { App } from './ui/App';
 
