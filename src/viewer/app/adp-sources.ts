@@ -15,11 +15,6 @@ export function sourceChip(r: Pick<AdpTxn, 'kind' | 'source'>): AdpSourceChip {
   return r.source === '' ? 'other' : 'employer';
 }
 
-/** the chips the rows have, in the fixed order; all of them for no rows, so the strip never jumps */
-export function sourcesIn(rows: readonly Pick<AdpTxn, 'kind' | 'source'>[]): AdpSourceChip[] {
-  const seen = new Set(rows.map(sourceChip));
-  return rows.length ? ADP_SOURCES.filter((s) => seen.has(s)) : ADP_SOURCES.slice();
-}
 
 export const asAdpHidden = (x: unknown): AdpSourceChip[] =>
   Array.isArray(x) ? ADP_SOURCES.filter((s) => x.indexOf(s) >= 0) : [];
@@ -31,9 +26,9 @@ export const toggleSource = (hidden: readonly AdpSourceChip[], s: AdpSourceChip)
 /** a click on a chip: only it is shown (as an account chip of Fidelity) */
 export const onlySource = (s: AdpSourceChip): AdpSourceChip[] => ADP_SOURCES.filter((x) => x !== s);
 
-/** the All sources checkbox: every chip shown, or (when all are shown) none */
-export const allSources = (hidden: readonly AdpSourceChip[], present: readonly AdpSourceChip[]): AdpSourceChip[] =>
-  present.every((s) => hidden.indexOf(s) < 0) ? ADP_SOURCES.slice() : [];
+/** the All sources checkbox: every chip shown, or (when all are shown) none. The strip always has every chip, rows or
+ * not (owner 2026-11-30: "we should see all the controls no matter if there are some elements or not") */
+export const allSources = (hidden: readonly AdpSourceChip[]): AdpSourceChip[] => (hidden.length ? [] : ADP_SOURCES.slice());
 
 /** the rows of the shown chips */
 export const adpShown = <T extends Pick<AdpTxn, 'kind' | 'source'>>(rows: readonly T[], hidden: readonly AdpSourceChip[]): T[] =>

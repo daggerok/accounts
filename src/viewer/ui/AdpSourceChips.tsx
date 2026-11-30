@@ -1,6 +1,5 @@
 /// <reference lib="esnext" />
-import type { AdpTxn } from '../../shared/adp/mykplan';
-import { allSources, onlySource, sourcesIn, toggleSource, type AdpSourceChip } from '../app/adp-sources';
+import { ADP_SOURCES, allSources, onlySource, toggleSource, type AdpSourceChip } from '../app/adp-sources';
 import { chipActivates } from '../app/focus';
 import { t } from '../app/i18n';
 import { Check } from './Check';
@@ -18,8 +17,9 @@ const HINT = (): Record<AdpSourceChip, string> => ({
 });
 const press = (go: () => void) => (e: React.KeyboardEvent) => { if (chipActivates(e.key, e.target === e.currentTarget)) { e.preventDefault(); go(); } };
 
-export function AdpSourceChips({ rows, hidden, className, onChange }: { rows: readonly AdpTxn[]; hidden: readonly AdpSourceChip[]; className?: string; onChange: (hidden: AdpSourceChip[]) => void }) {
-  const present = sourcesIn(rows);
+// every chip always, rows or not (owner 2026-11-30: controls always shown, so the strip never jumps)
+export function AdpSourceChips({ hidden, className, onChange }: { hidden: readonly AdpSourceChip[]; className?: string; onChange: (hidden: AdpSourceChip[]) => void }) {
+  const present = ADP_SOURCES;
   const shown = present.filter((s) => hidden.indexOf(s) < 0);
   const name = NAME();
   const hint = HINT();
@@ -28,14 +28,14 @@ export function AdpSourceChips({ rows, hidden, className, onChange }: { rows: re
       <div role="button" tabIndex={0} className={chipClass('all', hidden.length === 0)} title={t('Show every source')}
         onClick={() => onChange([])} onKeyDown={press(() => onChange([]))} data-source="all">
         <Check checked={shown.length === present.length} mixed={shown.length > 0} label={t('Show {name}', { name: t('All sources') })}
-          onChange={() => onChange(allSources(hidden, present))} />
+          onChange={() => onChange(allSources(hidden))} />
         <span>{t('All sources')}</span>
       </div>
       {present.map((s) => {
         const only = onlySource(s);
         const isOnly = only.every((x) => hidden.indexOf(x) >= 0) && hidden.indexOf(s) < 0;
         return (
-          <div key={s} role="button" tabIndex={0} className={chipClass('account', isOnly && present.length > 1)} title={hint[s]}
+          <div key={s} role="button" tabIndex={0} className={chipClass('account', isOnly)} title={hint[s]}
             onClick={() => onChange(only)} onKeyDown={press(() => onChange(only))} data-source={s}>
             <Check checked={hidden.indexOf(s) < 0} label={t('Show {name}', { name: name[s] })} onChange={() => onChange(toggleSource(hidden, s))} />
             <span>{name[s]}</span>
