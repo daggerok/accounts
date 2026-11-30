@@ -7,7 +7,7 @@ import { mergeDatasets, parseDataset, type Account } from '../shared/model';
 import { fromThisPage } from './bridge';
 import { maskUser, mountBadge, type Badge, type PanelHooks } from './badge';
 import { COMMAND_KEY, SYNC_AT_KEY, freshCommand, syncAllowed } from './command';
-import { ADP_KEY, DATASET_KEY, RUN_KEY, SHEETS_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, gmDelete, gmGet, gmMigrate, gmOpenTab, gmSet, gmWatch, notify } from './gm';
+import { ADP_KEY, DATASET_KEY, RUN_KEY, SHEETS_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, gmDelete, gmGet, gmMigrate, gmOpenTab, gmSet, gmWatch } from './gm';
 import { EARLIER_NAME, migrateStorage } from '../shared/rename';
 import { SessionEnded, parseAdpStore, readAdpHistory, type AdpStore } from '../shared/adp/mykplan';
 import { adpAsk, adpDue, authPage, shouldOpenAdp, mykplanPost, nextResume, resumeTries } from './adp-sync';
@@ -19,15 +19,17 @@ import { parseTxnStore, type TxnStore } from '../shared/transactions';
 import { TAX_DETAIL_URL, markQualified, mergeMarks, parseTaxDetail, parseTaxStore, taxRequest, withYear, yearsToRead, type TaxStore } from '../shared/tax';
 import { EMPTY_STORE, OVERLAP_DAYS, RECENT_DAYS, lastTxnsRead, needRefill, readTransactions, refill, refilled, sameTxns } from './transactions-sync';
 import { betaRequest, betasDue, readBetas } from './beta-sync';
-import { brokenProblems, checkBalanceHistory, checkGridRows, checkPage, mergeReport, type Finding, type Report } from '../shared/contract';
+import { brokenProblems, checkBalanceHistory, checkGridRows, checkPage, findingsOf, mergeReport, type Finding, type Report } from '../shared/contract';
+// what a read of the positions grid checks (contract.ts ids)
+const GRID_CHECKS = ['grid.api', 'grid.rowTypes', 'grid.fields', 'grid.dates', 'grid.percents', 'sidebar', 'asOf', 'refresh'];
 import { FORCE_READ_MS, WATCH_KEY, WATCH_REFRESH_MS, acceptRead, findRefreshButton, sheetsDue } from './watch';
 import { DUE_TICK_MS, historyDue, marketOpen, nyClock, taxDue, txnsPlan } from './schedule';
 import { READS_KEY, accountsHere, markRead, oldestRead, readsOf, type ReadKind } from './here';
 import { TRIP_KEY, backNow, freshTrip, pageName, tripFrom } from './trip';
-import { NOTICE_KEY, NOTICE_OK_MS, NOTIFY_KEY, VIEWER_BEAT_MS, VIEWER_KEY, makeNotice, viewerOnScreen, type NoticeLevel } from '../shared/notice';
+import { NOTICE_KEY, NOTIFY_KEY, makeNotice, type NoticeLevel } from '../shared/notice';
 import { readAsOf, readSidebar } from './read';
 import { GOOGLE_KEY, gmFetch, handoffSheet, usableHandoff, setsAfterRead, writeKept, type KeptPrints } from './sheets-gm';
-import { NO_POSITIONS, NO_READER, SHEETS_WAITING, balancesRead, betasFailed, betasRead, fidelityChanged, adpRead, jobFailed, positionsRead, say, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
+import { NO_POSITIONS, NO_READER, SHEETS_WAITING, balancesRead, betasFailed, betasRead, fidelityChanged, adpRead, codeAsked, loginRefused, jobFailed, positionsRead, say, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
 import { PIN_KEY, allowPin, declinePin, idTail, pinStep, readPin, type PinStep } from './pin';
 import { DATA_SETS, type DataSet } from '../shared/sheets/sync';
 import { memoByRaw } from './memo';
@@ -74,7 +76,15 @@ const RESUME_MAX_AGE_MS = 30 * 60 * 1000;
 // a page of the signed-in site: the saved login worked, so the next session end may sign in again at once. The 30
 // minutes between attempts guard against a lockout by a wrong password, which never gets this far (owner 2026-11-30:
 // "we must implement automation fix if we can if i enterred creds")
-const loginWorked = (site: Site): void => { gmDelete(KEYS[site].flowAt); gmDelete(KEYS[site].passAt); };
+// the finding of a sign-in page that showed no form, per site (it was one 'login' for both, so ADP's showed as Fidelity's)
+const loginId = (site: Site): string => (site === 'adp' ? 'adp.login' : 'login');
+const loginWorked = (site: Site): void => {
+  gmDelete(KEYS[site].flowAt);
+  gmDelete(KEYS[site].passAt);
+  // the site is open: a no-form finding of its sign-in is over
+  const prev = gmGet<string>(CONTRACT_KEY, '');
+  if (prev.indexOf(`"${loginId(site)}"`) >= 0) report([loginId(site)], []);
+};
 // a tab of the 401k is open: mykplan, its SSO pages and the ADP sign-in each beat, so the viewer does not open another
 // one while the sign-in waits (owner 2026-11-30: "new windows opening for mykplan without login each time I do refresh")
 function beatAdpTab(): void {
@@ -130,16 +140,12 @@ function loginHooks(site: Site = 'fidelity') {
   };
 }
 
-// a finished job or an error, only while 🔔 is on: ONE notification (owner 2026-11-25: "why I have 2?", then "yes,
-// fix the double notifications"): the notice is always left for the viewer (it shows only fresh ones, as a popup), the
-// Tampermonkey notification goes out only when no viewer tab is on screen (its heartbeat, shared/notice.ts). The words
-// are plain sentences with their values (shared/notice-words.ts): the viewer says them in its language, the browser
-// notification in English. Fidelity and mykplan tabs use it alike
+// a finished job or an error, only while 🔔 is on: left for the viewer, which shows fresh ones as a popup in its own
+// language (shared/notice-words.ts). No browser notification (owner 2026-11-30: "we dont want to see chrome
+// notification, we need only inside viewer app notifications"). Fidelity and mykplan tabs use it alike
 function announceNotice(level: NoticeLevel, words: Word[]): void {
   if (gmGet<boolean>(NOTIFY_KEY, false) !== true) return;
   gmSet(NOTICE_KEY, makeNotice(level, words, Date.now()));
-  if (viewerOnScreen(gmGet<unknown>(VIEWER_KEY, null), Date.now())) return;
-  notify(level === 'error' ? 'accounts: error' : 'accounts', say(words), level === 'error' ? 0 : NOTICE_OK_MS);
 }
 
 function onPortfolio(): void {
@@ -166,12 +172,9 @@ function onPortfolio(): void {
   const txnsAt = () => lastTxnsRead(storedTxns(), gmGet<unknown>(TXNS_CHECKED_KEY, null));
   const notifying = () => gmGet<boolean>(NOTIFY_KEY, false) === true;
   const announce = announceNotice;
-  // a finished job or an error, only while 🔔 is on: ONE notification (owner 2026-11-25: "why I have 2?", then "yes,
-  // fix the double notifications"): the notice is always left for the viewer (it shows only fresh ones, as a popup), the
-  // Tampermonkey notification goes out only when no viewer tab is on screen (its heartbeat, shared/notice.ts)
-  // The words are plain sentences with their values (shared/notice-words.ts; owner 2026-11-25: the glued panel lines
-  // were "very low quality", and the popups "should support i18n"): the viewer says them in its language, the browser
-  // notification in English
+  // a finished job or an error, only while 🔔 is on: left for the viewer, a popup there (announceNotice). The words are
+  // plain sentences with their values (shared/notice-words.ts; owner 2026-11-25: the glued panel lines were "very low
+  // quality", and the popups "should support i18n"): the viewer says them in its language
   // the page to come back to after this visit of Positions (trip.ts)
   const trip = onPositions() ? freshTrip(gmGet<unknown>(TRIP_KEY, null), Date.now()) : null;
   if (!trip) gmDelete(TRIP_KEY);
@@ -476,8 +479,10 @@ function onPortfolio(): void {
     if (first) loginWorked('fidelity');
     try {
       const rows = JSON.parse(e.data.json) as GridRow[];
-      const r = report(['grid.api', 'grid.rowTypes', 'grid.fields', 'grid.dates', 'grid.percents', 'sidebar', 'asOf', 'refresh'], checkGridRows(rows).concat(checkPage(document, onPositions())));
-      const broken = r.findings.filter((f) => f.level === 'error');
+      const r = report(GRID_CHECKS, checkGridRows(rows).concat(checkPage(document, onPositions())));
+      // only what this read checked: a finding of another page (an old sign-in one) is not a change of the grid
+      const mine = findingsOf(r.findings, GRID_CHECKS);
+      const broken = mine.filter((f) => f.level === 'error');
       if (broken.length) badge.sheets(`!Fidelity changed: ${broken.map((f) => f.id).join(', ')} (details in ⚙️ of the viewer)`);
       const ds = buildDataset({ rows, sidebar: readSidebar(document), asOf: readAsOf(document), builtAt: new Date().toISOString() });
       const merged = mergeDatasets(storedDataset(), ds);
@@ -491,7 +496,7 @@ function onPortfolio(): void {
       const told = wasAsked || first;
       void (async () => {
         const saved = write ? await saveSets(setsAfterRead(told)) : false;
-        if (broken.length) announce('error', fidelityChanged(brokenProblems(r.findings)));
+        if (broken.length) announce('error', fidelityChanged(brokenProblems(mine)));
         else if (told) announce('ok', positionsRead(ds.accounts.length, ds.positions.length, saved));
         readDone = true;
       })();
@@ -577,12 +582,12 @@ function onLogin(site: Site = 'fidelity'): void {
   const timer = setInterval(() => {
     const now = Date.now();
     if (!fieldsReady() && ++tries < 60) return;
-    if (!fieldsReady()) { report(['login'], [{ id: 'login', level: 'error', problem: `no input fields on the ${name} login page after 60 s` }]); clearInterval(timer); return; }
+    if (!fieldsReady()) { report([loginId(site)], [{ id: loginId(site), level: 'error', problem: `no input fields on the ${name} login page after 60 s` }]); clearInterval(timer); return; }
     if (!checkedRefusal) {
       checkedRefusal = true;
       if (passwordRefused(document, first, now)) {
         gmSet(k.refused, now);
-        notify('accounts: saved password refused', `${name} did not accept the saved login: log in yourself and save the new password under 🔑`);
+        announceNotice('error', loginRefused(name));
         badge.status('!the saved password was refused: log in yourself and save the new one under 🔑');
         clearInterval(timer);
         return;
@@ -596,7 +601,7 @@ function onLogin(site: Site = 'fidelity'): void {
       gmSet(k.passAt, now);
       badge.status('logging in with the saved login…');
     }
-    if (step === 'mfa') { notify('accounts: enter the code', `${name} asks for a one-time code: type it, reading starts after the login`); badge.status('!type the one-time code: reading starts after the login'); }
+    if (step === 'mfa') { announceNotice('error', codeAsked(name)); badge.status('!type the one-time code: reading starts after the login'); }
     if (step === 'too-soon') badge.status('!an automatic login was tried less than 30 minutes ago: log in yourself (no lockout)');
     // not one password field with a user name (a change-password or reset form?): nothing typed; looked at again each
     // second while the page renders, until the 2 minutes are over
@@ -667,21 +672,6 @@ function onViewer(): void {
     }
     if (e.data.type === 'accounts:panel-set' && typeof e.data.on === 'boolean') gmSet(PANEL_KEY, e.data.on);
   });
-  // the heartbeat of a viewer on screen (shared/notice.ts): while this tab is visible the Fidelity tab leaves its notices
-  // to the popup here and sends no browser notification. Written on load, on each change of visibility and every
-  // VIEWER_BEAT_MS; cleared when hidden or left, unless another visible viewer tab wrote it since. Whether a write in
-  // pagehide still lands is not checked: if it does not, the heartbeat goes stale in two beats and notifications go out again
-  let beat = 0;
-  const clearBeat = () => { if (beat && gmGet<unknown>(VIEWER_KEY, null) === beat) gmDelete(VIEWER_KEY); beat = 0; };
-  const onScreen = () => {
-    if (document.visibilityState !== 'visible') { clearBeat(); return; }
-    beat = Date.now();
-    gmSet(VIEWER_KEY, beat);
-  };
-  onScreen();
-  document.addEventListener('visibilitychange', onScreen);
-  setInterval(() => { if (document.visibilityState === 'visible') onScreen(); }, VIEWER_BEAT_MS);
-  window.addEventListener('pagehide', clearBeat);
   // no data crosses this bridge (one way data flow): only the signal that the sheet has new sets, the viewer reads them
   // from the sheet; the run state, the login yes or no, 👀 and the contract report are status, not data
   gmWatch(SHEETS_KEY, (v) => post('accounts:sheets', v));
@@ -710,7 +700,7 @@ function onViewer(): void {
 // page code reads it (shared/rename.ts). A new key goes into this list (main-keys.test.ts checks it). The saved login
 // is the one key that is NOT moved: the password is never read outside the login form (login-guard.test.ts), so its
 // earlier copy is only dropped, unread, and the owner saves the login once more under 🔑
-export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, VIEWER_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY];
+export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY];
 gmMigrate(STORED_KEYS);
 gmDelete(`${EARLIER_NAME}.login`);
 // the panel's own "minimized" mark in the Fidelity page's localStorage

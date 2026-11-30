@@ -164,8 +164,8 @@ export function startData(): void {
         sheetPin.set((p.waiting === 'ask' || p.waiting === 'declined') && typeof p.tail === 'string' ? { waiting: p.waiting, tail: p.tail.slice(-7) } : null);
       } catch { /* ignore */ }
     }
-    // a visible viewer is where the Fidelity tab's notices show (no browser notification then, shared/notice.ts): they
-    // come here only while 🔔 is on (the script sends none otherwise), and notifyOn mirrors that same switch
+    // the viewer is the only place the site tabs' notices show (no browser notification, shared/notice.ts): they come
+    // here only while 🔔 is on (the script sends none otherwise), and notifyOn mirrors that same switch
     if (e.data.type === 'accounts:notice') {
       const n = freshNotice(e.data.json, Date.now());
       if (n && notifyOn.get()) notices.set(pushNotice(notices.get(), n));

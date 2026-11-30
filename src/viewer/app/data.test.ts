@@ -61,7 +61,7 @@ test('bridge status: a spreadsheet waiting for Allow on Fidelity, and a notice s
   // another origin is ignored
   window.dispatchEvent(new MessageEvent('message', { data: { type: 'accounts:sheet-pin', json: JSON.stringify({ waiting: null }) }, origin: 'https://example.com' }));
   expect(sheetPin.get()).not.toBeNull();
-  // a visible viewer is where the notice shows (no browser notification then): with 🔔 on it pops up
+  // the viewer is where the notice shows (never a browser notification): with 🔔 on it pops up
   notices.set([]);
   send('accounts:notify', JSON.stringify({ on: true }));
   expect(notifyOn.get()).toBe(true);

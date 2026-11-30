@@ -5,7 +5,7 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { CLAUSES, brokenProblems, checkBalanceHistory, checkGridRows, checkPage, describe, mergeReport, type Finding } from './contract';
+import { CLAUSES, brokenProblems, checkBalanceHistory, checkGridRows, checkPage, describe, findingsOf, mergeReport, type Finding } from './contract';
 import { ROWS } from './fixtures/grid';
 
 beforeAll(() => GlobalRegistrator.register({ url: 'https://digital.fidelity.com/ftgw/digital/portfolio/positions' }));
@@ -65,4 +65,10 @@ test('a report names the files to fix, and a later partial check keeps the other
   const b = { at: '2', checked: ['sidebar'], findings: [] };
   expect(mergeReport(a, b).findings.map((f) => f.id)).toEqual(['grid.fields']);
   expect(mergeReport(a, { at: '3', checked: ['grid.fields'], findings: [] }).findings).toEqual([]);
+});
+
+test('a read judges only what it checked: an old sign-in finding is not a change of the grid', () => {
+  const findings = [{ id: 'adp.login', level: 'error' as const, problem: 'no input fields on the ADP login page after 60 s' }, { id: 'grid.fields', level: 'warning' as const, problem: 'x' }];
+  expect(findingsOf(findings, ['grid.api', 'grid.fields']).map((f) => f.id)).toEqual(['grid.fields']);
+  expect(findingsOf(findings, [])).toEqual([]);
 });
