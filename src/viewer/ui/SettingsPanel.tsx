@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { t } from '../app/i18n';
 import { resetView } from '../app/prefs';
 import { fullReset } from '../app/reset';
@@ -12,7 +12,7 @@ import { Section } from './Section';
 import { SettingsTransfer } from './SettingsTransfer';
 import { LoginForm } from './Logins';
 import { openFidelity, openMykplan } from '../app/data';
-import { logins } from '../app/logins';
+import { loginConfirmed, logins } from '../app/logins';
 import { useStore } from './useStore';
 
 const storage = (): Storage | undefined => { try { return globalThis.localStorage; } catch { return undefined; } };
@@ -31,18 +31,18 @@ export function SettingsPanel({ userscript, done, fresh, expand, theme }: { user
   const [fidelityOpen, setFidelityOpen] = useState(() => sectionOpen(choices, 'fidelity', false));
   const [adpOpen, setAdpOpen] = useState(() => sectionOpen(choices, 'adp', false));
   const l = useStore(logins);
-  // a site with no saved login opens its section; a Save that the script confirms folds it (owner 2026-11-30: "after
-  // clicked save if success - collapse that menu ... and if password hasnt been set expand"). Not kept as a choice
-  const was = useRef<Record<string, boolean | undefined>>({});
+  // a site with no saved login opens its section (not kept as a choice); each Save that the script confirms folds it and
+  // keeps it folded, a Save of the same login again too (owner 2026-11-30: "after clicked save if success - collapse that
+  // menu ... and if password hasnt been set expand", then "wasnt collapsed after I entered")
   useEffect(() => {
-    ([['fidelity', setFidelityOpen], ['adp', setAdpOpen]] as const).forEach(([site, set]) => {
-      const now = l[site]?.saved;
-      const before = was.current[site];
-      if (now === false) set(true);
-      else if (now === true && before === false) set(false);
-      was.current[site] = now;
-    });
+    if (l.fidelity?.saved === false) setFidelityOpen(true);
+    if (l.adp?.saved === false) setAdpOpen(true);
   }, [l]);
+  const confirmed = useStore(loginConfirmed);
+  useEffect(() => {
+    if (confirmed?.site === 'fidelity') fold('fidelity', false, setFidelityOpen);
+    if (confirmed?.site === 'adp') fold('adp', false, setAdpOpen);
+  }, [confirmed]);
   const loginNote = (saved: boolean | undefined) => (saved === undefined ? undefined : saved ? t('login saved') : t('no saved login'));
   const fold = (id: string, open: boolean, set: (v: boolean) => void) => { set(open); setChoices(saveSection(storage(), id, open)); };
 
