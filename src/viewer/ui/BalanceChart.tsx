@@ -6,15 +6,18 @@ import { Pills } from './Pills';
 import { GainLoss } from './GainLoss';
 import { useStore } from './useStore';
 
+// the pref that holds a page's period: Fidelity Summary and ADP Summary each keep their own (owner 2026-11-30)
+export type PeriodPref = 'period' | 'adpPeriod';
+
 /** the chosen period's balance change as a row of the card's Today table (owner 2026-11-24: under Today, aligned) */
-export function PeriodChangeRow({ series }: { series: Point[] }) {
+export function PeriodChangeRow({ series, of = 'period' }: { series: Point[]; of?: PeriodPref }) {
   const pr = useStore(prefs);
-  const ch = periodChange(series, pr.period);
+  const ch = periodChange(series, pr[of]);
   if (!ch) return null;
   return (
     <tr data-period-change>
       <td className="whitespace-nowrap pr-3"><GainLoss usd={ch.change} pct={ch.pct} /></td>
-      <td className="text-slate-500 dark:text-slate-400">{t('{period} balance change', { period: periodLabel(pr.period, true) })}</td>
+      <td className="text-slate-500 dark:text-slate-400">{t('{period} balance change', { period: periodLabel(pr[of], true) })}</td>
     </tr>
   );
 }
@@ -23,9 +26,9 @@ export function PeriodChangeRow({ series }: { series: Point[] }) {
 // zoomed copy (the card's ⤢, top right like on every card): taller, with every period.
 // The change is the balance change: deposits and withdrawals are in it, it is not a return
 // `big` shows the change line above the chart; the card shows it under the balance (PeriodChangeRow)
-export function BalanceChart({ series, big, empty }: { series: Point[]; big?: boolean; empty?: string }) {
+export function BalanceChart({ series, big, empty, of = 'period' }: { series: Point[]; big?: boolean; empty?: string; of?: PeriodPref }) {
   const pr = useStore(prefs);
-  const period = pr.period;
+  const period = pr[of];
   const slice = periodSlice(series, period);
   const ch = periodChange(series, period);
   const up = (ch?.change ?? 0) >= 0;
@@ -33,7 +36,7 @@ export function BalanceChart({ series, big, empty }: { series: Point[]; big?: bo
   // with ‹ › says more are there and the chosen period is brought into view (owner 2026-11-28)
   const chips = (
     <Pills items={ALL_PERIODS as readonly Period[]} value={period} label={t('Period')}
-      labelOf={(p) => periodLabel(p)} dense edges onChange={(p) => setPrefs({ period: p })} />
+      labelOf={(p) => periodLabel(p)} dense edges onChange={(p) => setPrefs({ [of]: p })} />
   );
   const head = ch && <div className="text-sm"><GainLoss usd={ch.change} pct={ch.pct} /> <span className="text-slate-500 dark:text-slate-400">{t('{period} balance change', { period: periodLabel(period) })}</span></div>;
   const height = big ? Math.round(Math.min(560, (typeof window === 'undefined' ? 800 : window.innerHeight) * 0.6)) : 180;
