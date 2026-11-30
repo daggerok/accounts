@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Account } from '../../shared/model';
 import { accountsIn, groupsOf, localToday, moveAccount, moveGroup, orderAccounts, scopeTitle, toggleFold, validScope } from '../app/derive';
-import { autoWatch, dataset, loginSaved, sheetPin, transactions, watchChosen, watching } from '../app/data';
+import { adpHistory, autoWatch, dataset, loginSaved, sheetPin, transactions, watchChosen, watching } from '../app/data';
 import { connectGoogle, sheets } from '../app/google';
 import { lang, t } from '../app/i18n';
 import { MAIN_TABS, prefs, setPrefs, type MainTab } from '../app/prefs';
@@ -13,6 +13,7 @@ import { APP_VERSION, isOlder } from '../app/version';
 import { loadConfig } from '../../shared/sheets/gis';
 import { AccountTabs } from './AccountTabs';
 import { Activity } from './Activity';
+import { AdpActivity } from './AdpActivity';
 import { LangButton, MergeButton, ThemeButton, WatchButton } from './IconButtons';
 import { Banner } from './Banner';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -34,7 +35,7 @@ import { PHONE_QUERY, useMedia } from './useMedia';
 
 // the pages of one source carry its name (owner 2026-11-29: "Fidelity Summary, Fidelity Positions and Fidelity
 // Activity": the pages of the ADP 401k come next to them)
-const tabName = (tab: MainTab): string => ({ summary: t('Fidelity Summary'), positions: t('Fidelity Positions'), activity: t('Fidelity Activity') })[tab];
+const tabName = (tab: MainTab): string => ({ summary: t('Fidelity Summary'), positions: t('Fidelity Positions'), activity: t('Fidelity Activity'), adpActivity: t('ADP Activity') })[tab];
 const TAB_PANEL = 'main-tabpanel';
 
 // open or closed panels are remembered per browser (twitter: `${PREFIX}-panel-setup`)
@@ -49,6 +50,10 @@ export function App() {
   const pr = useStore(prefs);
   const { ds: rawDs, error } = useStore(dataset);
   const txns = useStore(transactions);
+  const adp = useStore(adpHistory);
+  // the ADP page only once its history is there (owner 2026-11-30); a page saved but not shown falls back to Summary
+  const tabs = useMemo(() => MAIN_TABS.filter((x) => x !== 'adpActivity' || !!adp), [adp]);
+  const openTab: MainTab = tabs.indexOf(pr.tab) >= 0 ? pr.tab : 'summary';
   // the owner's own order of accounts applies everywhere: the bar, Positions, the Accounts card
   const ds = useMemo(() => (rawDs ? orderAccounts(rawDs, pr.accountOrder, pr.groupOrder) : null), [rawDs, pr.accountOrder, pr.groupOrder]);
   const g = useStore(sheets);
@@ -125,7 +130,7 @@ export function App() {
   // navbar and the tabs panel go up with the cards, pushed by them, and nothing slides under anything. The line of the
   // pages lies over the top of the page once the tabs panel has gone under it: at that moment the first card stands one
   // gutter below the line, whole
-  const flow = phone && pr.tab !== 'positions' && !!ds;
+  const flow = phone && openTab !== 'positions' && !!ds;
   const page = useRef<HTMLDivElement>(null);
   const tabsBox = useRef<HTMLDivElement>(null);
   const [past, setPast] = useState(false);
@@ -155,10 +160,10 @@ export function App() {
   const year = new Date().getFullYear();
   const googleTitle = loadConfig().clientId ? t('Connect Google Sheets') : t('Google Sheets: set the Client ID first (🚀 Get started)');
   const onTabKey = (e: React.KeyboardEvent) => {
-    const to = rovingIndex(MAIN_TABS.length, MAIN_TABS.indexOf(pr.tab), e.key);
+    const to = rovingIndex(tabs.length, tabs.indexOf(openTab), e.key);
     if (to === null) return;
     e.preventDefault();
-    const tab = MAIN_TABS[to]!;
+    const tab = tabs[to]!;
     setPrefs({ tab });
     document.getElementById(`tab-${tab}`)?.focus();
   };
@@ -172,7 +177,7 @@ export function App() {
       {flow && (
         <div className="sticky top-0 z-30 h-0" data-line-over={past ? 'shown' : 'hidden'}>
           <div className={`absolute inset-x-0 top-0 bg-slate-100 px-4 pt-2 transition-opacity duration-200 dark:bg-slate-950 ${past ? 'opacity-100' : 'pointer-events-none opacity-0'}`} inert={!past}>
-            <TabLine tabs={MAIN_TABS} open={pr.tab} name={tabName} onPick={(tab) => (tab === pr.tab ? page.current?.scrollTo({ top: 0, behavior: 'smooth' }) : setPrefs({ tab }))} />
+            <TabLine tabs={tabs} open={openTab} name={tabName} onPick={(tab) => (tab === pr.tab ? page.current?.scrollTo({ top: 0, behavior: 'smooth' }) : setPrefs({ tab }))} />
           </div>
         </div>
       )}
@@ -242,7 +247,7 @@ export function App() {
           {ds && (
             <div ref={tabsBox} className={`z-20 bg-slate-100 dark:bg-slate-950 lg:pt-6 ${flow ? 'relative' : 'sticky top-0'} ${flat ? 'pt-2' : 'pt-4'}`} data-tabs-wrap>
             {/* squashed above the scrolled Positions rows: the line of the pages in place of the panel */}
-            {flat && <TabLine tabs={MAIN_TABS} open={pr.tab} name={tabName} onPick={(tab) => (tab === pr.tab ? setHeld(true) : setPrefs({ tab }))} />}
+            {flat && <TabLine tabs={tabs} open={openTab} name={tabName} onPick={(tab) => (tab === pr.tab ? setHeld(true) : setPrefs({ tab }))} />}
             <div className={`flex-wrap items-center justify-between gap-x-6 gap-y-1 rounded-2xl border border-slate-200 bg-white px-6 py-2 dark:border-slate-700 dark:bg-slate-900 ${flat ? 'hidden' : 'flex'}`} data-tabs-panel>
               {/* the merge switch stands before the word Positions (owner 2026-11-27; it followed the tab since 2026-11-25),
                   outside the tablist in the code: a tablist holds only tabs and its arrow keys move between them (the tablist
@@ -254,9 +259,9 @@ export function App() {
               <div className="flex flex-none items-center gap-x-4 whitespace-nowrap lg:gap-x-6">
                 {/* WAI-ARIA tabs: only the chosen tab is in the Tab order, Left and Right (Home, End) choose the next one */}
                 <div className="contents text-sm leading-none lg:text-base" role="tablist" aria-label={t('Pages')} onKeyDown={onTabKey}>
-                  {MAIN_TABS.map((tab) => (
-                    <button key={tab} id={`tab-${tab}`} type="button" role="tab" aria-selected={pr.tab === tab} aria-controls={TAB_PANEL} tabIndex={pr.tab === tab ? 0 : -1}
-                      className={`main-tab flex h-9 items-center ${tab === 'positions' ? 'order-3' : tab === 'summary' ? 'order-1' : 'order-4'} ${pr.tab === tab ? 'on' : ''}`} onClick={() => setPrefs({ tab })} data-main-tab={tab}>{tabName(tab)}</button>
+                  {tabs.map((tab) => (
+                    <button key={tab} id={`tab-${tab}`} type="button" role="tab" aria-selected={openTab === tab} aria-controls={TAB_PANEL} tabIndex={openTab === tab ? 0 : -1}
+                      className={`main-tab flex h-9 items-center ${tab === 'positions' ? 'order-3' : tab === 'summary' ? 'order-1' : tab === 'activity' ? 'order-4' : 'order-5'} ${openTab === tab ? 'on' : ''}`} onClick={() => setPrefs({ tab })} data-main-tab={tab}>{tabName(tab)}</button>
                   ))}
                 </div>
                 {/* drawn between Summary and Positions (owner 2026-11-27): the gap from Summary to the icon is the page
@@ -282,9 +287,9 @@ export function App() {
         {ds ? (
           <div className="flex flex-col">
             {/* the cards start one gutter below the tabs panel (or below the open settings) */}
-            <main id={TAB_PANEL} role="tabpanel" aria-labelledby={`tab-${pr.tab}`} className="flex flex-col pt-4 lg:pt-6" data-tab={pr.tab}>
-              <ErrorBoundary resetKey={`${ds.builtAt}|${pr.tab}`}>
-                {accounts.length === 0 ? null : pr.tab === 'summary' ? <Summary ds={ds} accounts={accounts} title={title} titleHint={one ? [one.type, one.number].filter(Boolean).join(': ') : undefined} today={today} /> : pr.tab === 'activity' ? <Activity ds={ds} accounts={accounts} store={txns} today={today} /> : <Positions ds={ds} accounts={accounts} onAsk={onAsk} layout={flat} />}
+            <main id={TAB_PANEL} role="tabpanel" aria-labelledby={`tab-${openTab}`} className="flex flex-col pt-4 lg:pt-6" data-tab={openTab}>
+              <ErrorBoundary resetKey={`${ds.builtAt}|${openTab}`}>
+                {openTab === 'adpActivity' && adp ? <AdpActivity store={adp} today={today} /> : accounts.length === 0 ? null : openTab === 'summary' ? <Summary ds={ds} accounts={accounts} title={title} titleHint={one ? [one.type, one.number].filter(Boolean).join(': ') : undefined} today={today} /> : openTab === 'activity' ? <Activity ds={ds} accounts={accounts} store={txns} today={today} /> : <Positions ds={ds} accounts={accounts} onAsk={onAsk} layout={flat} />}
               </ErrorBoundary>
             </main>
           </div>

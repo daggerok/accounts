@@ -135,7 +135,7 @@ export function periodStart(period: ActivityPeriod, today: string): string {
   if (period === 'YTD') return `${today.slice(0, 4)}-01-01`;
   return addDays(addMonths(today, period === '1M' ? -1 : period === '3M' ? -3 : -12), 1);
 }
-export const inPeriod = (lines: PayLine[], period: ActivityPeriod, today: string): PayLine[] => {
+export const inPeriod = <T extends { date: string }>(lines: T[], period: ActivityPeriod, today: string): T[] => {
   const from = periodStart(period, today);
   return from ? lines.filter((l) => l.date >= from) : lines;
 };

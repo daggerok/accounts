@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { FIRST_MONTH, SessionEnded, earliestDay, hiddenFields, historyFields, isoDay, kindOf, lastPriceDay, num, parseAdpStore, parseHistory, readHistory, replaceFrom, startOf, usDay, type AdpStore } from './mykplan';
+import { adpStoreFromRows, adpTotals, FIRST_MONTH, SessionEnded, earliestDay, hiddenFields, historyFields, isoDay, kindOf, lastPriceDay, num, parseAdpStore, parseHistory, readHistory, replaceFrom, startOf, usDay, type AdpStore } from './mykplan';
 
 // made-up funds and amounts in the page's shape: 12 cells a row, the fund on the first row of its block
 const row = (fund: string, date: string, pay: string, type: string, units: string, price: string, amount: string) =>
@@ -29,6 +29,15 @@ test('the history table of one window: rows with kind and source, the balance li
   expect(rows[0]).toMatchObject({ payDate: '2026-10-09', type: 'Contribution - Employee Roth 401k', quantity: 2.5, price: 20 });
   expect(rows[3]!.quantity).toBe(-1);
   expect(parseHistory('<html><body>no activity</body></html>')).toBeNull();
+});
+
+test('the history read back from the sheet, and what rows add up to', () => {
+  const rows = parseHistory(OCT)!;
+  const store = adpStoreFromRows(rows.slice().reverse(), 'at')!;
+  expect(store.rows[0]!.date).toBe('2026-10-09');
+  expect(store.through).toBe('2026-10-20');
+  expect(adpStoreFromRows([], 'at')).toBeNull();
+  expect(adpTotals(rows)).toEqual({ mine: 50, employer: 25, dividends: 2.1 });
 });
 
 test('words, days and numbers of the site', () => {

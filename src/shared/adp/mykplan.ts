@@ -178,6 +178,27 @@ export async function readHistory(store: AdpStore | null, today: string, post: P
   return { store: { version: 1, at: now(), through: through || store?.through || addDays(from, -1), rows }, months };
 }
 
+/** the history as the viewer reads it back from adp_mykplan_transactions: `at` is when the sheet marked the set */
+export function adpStoreFromRows(rows: AdpTxn[], at: string): AdpStore | null {
+  if (!rows.length) return null;
+  const sorted = rows.slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  return { version: 1, at, through: sorted[sorted.length - 1]!.date, rows: sorted };
+}
+
+/** what some rows add up to: my contributions (Roth and before tax), the employer's (match and non-elective), dividends */
+export function adpTotals(rows: readonly AdpTxn[]): { mine: number; employer: number; dividends: number } {
+  let mine = 0;
+  let employer = 0;
+  let dividends = 0;
+  rows.forEach((r) => {
+    if (r.kind === 'contribution' && (r.source === 'roth' || r.source === 'pretax')) mine += r.net;
+    else if (r.kind === 'contribution') employer += r.net;
+    else if (r.kind === 'dividend') dividends += r.net;
+  });
+  const c = (x: number) => Math.round(x * 100) / 100;
+  return { mine: c(mine), employer: c(employer), dividends: c(dividends) };
+}
+
 /** the stored history, or null */
 export function parseAdpStore(json: unknown): AdpStore | null {
   try {
