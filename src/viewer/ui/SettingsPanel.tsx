@@ -10,6 +10,10 @@ import { NotifySetting } from './NotifySetting';
 import { PalettePicker } from './PalettePicker';
 import { Section } from './Section';
 import { SettingsTransfer } from './SettingsTransfer';
+import { LoginForm } from './Logins';
+import { openFidelity, openMykplan } from '../app/data';
+import { logins } from '../app/logins';
+import { useStore } from './useStore';
 
 const storage = (): Storage | undefined => { try { return globalThis.localStorage; } catch { return undefined; } };
 
@@ -24,6 +28,10 @@ export function SettingsPanel({ userscript, done, fresh, expand, theme }: { user
   useEffect(() => { if (done && !('get-started' in choices)) setSetupOpen(false); }, [done]);
   useEffect(() => { if (expand) setSetupOpen(true); }, [expand]);
   const [prefsOpen, setPrefsOpen] = useState(() => sectionOpen(choices, 'preferences', true));
+  const [fidelityOpen, setFidelityOpen] = useState(() => sectionOpen(choices, 'fidelity', false));
+  const [adpOpen, setAdpOpen] = useState(() => sectionOpen(choices, 'adp', false));
+  const l = useStore(logins);
+  const loginNote = (saved: boolean | undefined) => (saved === undefined ? undefined : saved ? t('login saved') : t('no saved login'));
   const fold = (id: string, open: boolean, set: (v: boolean) => void) => { set(open); setChoices(saveSection(storage(), id, open)); };
 
   return (
@@ -40,6 +48,20 @@ export function SettingsPanel({ userscript, done, fresh, expand, theme }: { user
         <PalettePicker />
         <WatchSetting userscript={userscript} />
         <NotifySetting userscript={userscript} />
+      </div>
+    </Section>
+    {/* one section a source (owner 2026-11-30: "section Fidelity and section ADP"): what belongs to that site, its saved
+        login first; everything is set up here, nothing on the sites */}
+    <Section id="fidelity" title="Fidelity" note={loginNote(l.fidelity?.saved)} open={fidelityOpen} onToggle={() => fold('fidelity', !fidelityOpen, setFidelityOpen)}>
+      <div className="flex flex-col gap-3">
+        <LoginForm site="fidelity" userscript={userscript} />
+        <div><button type="button" className="btn sm" onClick={openFidelity}>{t('Open Fidelity')}</button></div>
+      </div>
+    </Section>
+    <Section id="adp" title={t('ADP 401k')} note={loginNote(l.adp?.saved)} open={adpOpen} onToggle={() => fold('adp', !adpOpen, setAdpOpen)}>
+      <div className="flex flex-col gap-3">
+        <LoginForm site="adp" userscript={userscript} />
+        <div><button type="button" className="btn sm" onClick={openMykplan}>{t('Open mykplan')}</button></div>
       </div>
     </Section>
     </div>
