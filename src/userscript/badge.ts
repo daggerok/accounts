@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 // Corner panel on Fidelity and mykplan in a shadow root (the site's CSS never touches it), the mykplan-adp panel made
-// smaller: one fact per line, ⬇ read now, {} JSON, whether a login is saved (set up in the viewer), minimize to a round icon (remembered). The root is closed
+// smaller: one fact per line, 👀, {} JSON, 🔔, whether a login is saved (set up in the viewer), minimize to a round icon (remembered). The root is closed
 // and its reference stays in this module: with an open one any script of the Fidelity page could reach the 🔑 form
 // through `host.shadowRoot`, read the password while it is typed or press Save with other values, and press Allow of a
 // new spreadsheet (review 2026-11-25). A page script that replaces attachShadow before this script runs could still
@@ -10,7 +10,8 @@ export const MIN_KEY = 'accounts-badge-minimized';
 // the saved user name shown on the panel: its first 3 characters and stars; short names show less
 export const maskUser = (u: string): string => `${u.slice(0, Math.min(3, Math.max(1, u.length - 2)))}****`;
 
-export type Action = 'read' | 'json' | 'watch' | 'notify' | 'sheet-allow' | 'sheet-keep';
+// no read-now button (owner 2026-11-30: "its better to just have eyes"): new data comes with 👀 or a reload of the viewer
+export type Action = 'json' | 'watch' | 'notify' | 'sheet-allow' | 'sheet-keep';
 
 // a spreadsheet the viewer handed over that is not the pinned one (pin.ts): only tails of ids, never a whole id
 export interface SheetAsk { tail: string; current: string; declined: boolean }
@@ -57,7 +58,7 @@ export function mountBadge(version: string, onAction: (a: Action) => void, login
               font: 12px/1 system-ui, sans-serif; box-shadow: 0 4px 14px rgba(0,0,0,.25); cursor: pointer; }
       .hint { color: #94a3b8; }
       .ask { color: #fcd34d; }
-      /* icons only, the tooltip says what they do (owner 2026-11-24): a green ⬇ reads now, an amber {} downloads JSON */
+      /* icons only, the tooltip says what they do (owner 2026-11-24): an amber {} downloads JSON */
       .ic { font-weight: 700; min-width: 14px; text-align: center; }
       .read { color: #22c55e; }
       .json { color: #f59e0b; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
@@ -68,7 +69,6 @@ export function mountBadge(version: string, onAction: (a: Action) => void, login
         <button class="min" data-m="minimize" title="Minimize to a small icon">–</button></div>
       <div class="row">
         <button data-a="watch" title="Watch: refresh Positions every 10 minutes and hand the changes to the viewer">👀</button>
-        <button data-a="read" class="ic read" title="Read the positions now (opens the Positions page when you are elsewhere)">⬇</button>
         <button data-a="json" class="ic json" title="Download the last read as JSON">{}</button>
         <button data-a="notify" title="Notifications: off. Click to get one when a job is done or fails">🔕</button>
       </div>
@@ -100,7 +100,6 @@ export function mountBadge(version: string, onAction: (a: Action) => void, login
   if (!login) q('[data-login-line]').hidden = true;
   if (site === 'adp') {
     q('[data-a="watch"]').title = 'Watch: read the 401k history again every hour while this tab is open (the same 👀 as the viewer)';
-    q('[data-a="read"]').title = 'Read the 401k history now';
     q('[data-a="json"]').title = 'Download the 401k history as JSON';
   }
   let openedFor = ''; // the spreadsheet a question last opened the panel for

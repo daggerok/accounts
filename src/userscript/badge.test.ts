@@ -23,10 +23,11 @@ test('panel: actions, minimize remembered, the login only masked, no login form'
   const root = caught!;
   expect(root.mode).toBe('closed');
   const q = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector(s) as T;
-  q('[data-a="read"]').click();
   q('[data-a="json"]').click();
   q('[data-a="notify"]').click();
-  expect(actions).toEqual(['read', 'json', 'notify']);
+  expect(actions).toEqual(['json', 'notify']);
+  // no read-now button: 👀 and a reload of the viewer bring new data
+  expect(root.querySelector('[data-a="read"]')).toBeNull();
   badge.notifying(true);
   expect(q('[data-a="notify"]').textContent).toBe('🔔');
   badge.notifying(false);

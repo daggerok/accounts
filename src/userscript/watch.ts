@@ -2,14 +2,14 @@
 // 👀 Watch (owner 2026-11-23: "if markets are open we would want to see how data is changing"): while it is on, the
 // Fidelity tab presses the page's own "Refresh Positions" button every 10 minutes (a read: the page asks for the positions
 // again, nothing changes on Fidelity) and hands every change to the viewer, at most every 30 s; Sheets get a copy at most
-// every 10 minutes (each write is a few MB). Off: one read when Positions opens, and whenever asked (⬇ on the panel).
+// every 10 minutes (each write is a few MB). Off: one read when Positions opens, and whenever the viewer asks (each reload).
 // The session check (9:30 to 16:00 New York) lives in schedule.ts
 export const WATCH_KEY = 'accounts.watch'; // boolean, shared by the viewer and the Fidelity tab
 export const WATCH_REFRESH_MS = 10 * 60_000; // every 10 minutes (owner 2026-11-24: "refresh once in 10 minutes max")
 export const WATCH_READ_GAP_MS = 30_000;
 export const WATCH_SHEETS_GAP_MS = 10 * 60_000;
 
-/** take this copy of the grid? asked = ⬇ or a command; otherwise once per page, or every 30 s while watching */
+/** take this copy of the grid? asked = a command of the viewer; otherwise once per page, or every 30 s while watching */
 export function acceptRead(p: { asked: boolean; watching: boolean; now: number; lastRead: number }): boolean {
   if (p.asked || p.lastRead === 0) return true;
   return p.watching && p.now - p.lastRead >= WATCH_READ_GAP_MS;

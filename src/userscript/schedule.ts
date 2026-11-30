@@ -60,7 +60,7 @@ export function txnsPlan(lastAt: string | undefined, now: Date, watching: boolea
   if (due(lastAt, now, [OPEN_MIN, POSTED_MIN])) return 'full';
   const waited = now.getTime() - Date.parse(lastAt!) >= TXNS_GAP_MS;
   if (watching && marketOpen(now) && waited) return 'recent';
-  // a sync the owner asked for (a reload of the viewer, ⬇ on the panel) reads at any hour and on any day (owner
+  // a sync the owner asked for (a reload of the viewer) reads at any hour and on any day (owner
   // 2026-11-28: a pending dividend showed on Fidelity on a Saturday, "I did refresh" and nothing came), though not more
   // often than the 👀 reads. The full ten days: on a Sunday the news is of Friday, two days back
   return asked && waited ? 'full' : null;
