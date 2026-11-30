@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { ADP_GAP_MS, adpDue, mykplanAllowed, mykplanPost } from './adp-sync';
+import { ADP_GAP_MS, RESUME_TRIES, adpDue, authPage, mykplanAllowed, mykplanPost, nextResume, resumeTries } from './adp-sync';
 
 test('only the history form is posted, with the page view state and the window', async () => {
   expect(mykplanAllowed('/ParticipantSecure_Net/TransactionHistory.aspx')).toBe(true);
@@ -34,3 +34,24 @@ test('a page open reads again only after the gap', () => {
   expect(adpDue(new Date(now - ADP_GAP_MS + 1000).toISOString(), now)).toBe(false);
   expect(adpDue(new Date(now - ADP_GAP_MS).toISOString(), now)).toBe(true);
 });
+
+test('a stopped read goes on after the sign-in up to 3 trips in 30 minutes, then the owner is asked', () => {
+  const AGE = 30 * 60 * 1000;
+  const now = 10 * AGE;
+  expect(resumeTries(null, now, AGE)).toBe(0);
+  expect(resumeTries({ at: now - 1000 }, now, AGE)).toBe(1); // a mark of the script before: one trip made
+  expect(resumeTries({ at: now - 1000, n: 2 }, now, AGE)).toBe(2);
+  expect(resumeTries({ at: now - AGE, n: 2 }, now, AGE)).toBe(0); // too old: a new start
+  expect(resumeTries('junk', now, AGE)).toBe(0);
+  expect(nextResume(0, now)).toEqual({ at: now, n: 1 });
+  expect(nextResume(RESUME_TRIES - 1, now)).toEqual({ at: now, n: RESUME_TRIES });
+  expect(nextResume(RESUME_TRIES, now)).toBeNull();
+});
+
+test('the SSO pages on the way into mykplan are waited on, a mykplan page is not', () => {
+  expect(authPage('https://mykplan.adp.com/x', '<p>This page is used to hold your data while you are being authorized</p>')).toBe(true);
+  expect(authPage('https://mykplan.adp.com/x', '<title>Federation Redirector</title>')).toBe(true);
+  expect(authPage('https://mykplan.adp.com/ISITimeout.aspx', '<p>timed out</p>')).toBe(true);
+  expect(authPage('https://mykplan.adp.com/ParticipantSecure_Net/Home.aspx', '<form><input type="hidden" name="__VIEWSTATE"></form>')).toBe(false);
+});
+
