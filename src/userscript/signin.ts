@@ -37,12 +37,20 @@ export function findFields(doc: Document) {
   const code = inputs.find((i) => /one-time-code|otp|passcode|verification|\bcode\b/.test(label(i)));
   const pass = inputs.find((i) => i.type === 'password');
   const user = inputs.find((i) => i !== pass && i !== code && (/username|user ?id|login|email/.test(label(i)) || i.type === 'email'));
-  const buttons = deepAll(doc, 'button, [role="button"], input[type="submit"], sdf-button').filter(visible);
-  const submit = buttons.find((b) => /^(sign in|log in|next|continue|submit)$/i.test((b.textContent || (b as HTMLInputElement).value || '').trim()))
-    ?? buttons.find((b) => (b as HTMLButtonElement).type === 'submit');
+  // only buttons a person sees: ADP keeps the Next of its user id step in the page, hidden, before Sign in (seen
+  // 2026-11-30), and a click on it did nothing
+  // a disabled one counts: ADP's Sign in is disabled until the password is in (pressWhenEnabled waits for it)
+  const buttons = deepAll(doc, 'button, [role="button"], input[type="submit"], sdf-button').filter((b) => !b.hasAttribute('hidden') && b.getAttribute('aria-hidden') !== 'true' && rendered(b));
+  const text = (b: HTMLElement) => (b.textContent || (b as HTMLInputElement).value || '').trim();
+  const submitOf = (re: RegExp) => buttons.find((b) => re.test(text(b)));
+  // a user name goes on with Next or Continue first, a password is sent by Sign in or Log in first
+  const signIn = submitOf(/^(sign in|log in)$/i);
+  const next = submitOf(/^(next|continue|submit)$/i);
+  const anySubmit = buttons.find((b) => (b as HTMLButtonElement).type === 'submit');
+  const submit = next ?? signIn ?? anySubmit;
   // what a person sees of the form: how many password fields, whether a user name field (loginShaped)
   const passwords = inputs.filter((i) => i.type === 'password' && rendered(i)).length;
-  return { user, pass, code, submit, passwords, userShown: !!user && rendered(user) };
+  return { user, pass, code, submit, passSubmit: signIn ?? anySubmit ?? next, passwords, userShown: !!user && rendered(user) };
 }
 
 /**
@@ -61,6 +69,19 @@ export function typeInto(input: HTMLInputElement, value: string): void {
   input.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
 }
 
+const disabled = (b: HTMLElement) => (b as HTMLButtonElement).disabled === true || b.hasAttribute('disabled') || b.getAttribute('aria-disabled') === 'true';
+/**
+ * Press a button now when it is enabled, else as soon as it is, for up to 3 s: ADP's Sign in stays disabled until its
+ * web component has taken the typed password, which happens a moment after the input event (seen 2026-11-30)
+ */
+export function pressWhenEnabled(b: HTMLElement, waitMs = 3000, stepMs = 100): void {
+  if (!disabled(b)) { b.click(); return; }
+  const until = Date.now() + waitMs;
+  const timer = setInterval(() => {
+    if (!disabled(b)) { clearInterval(timer); b.click(); } else if (Date.now() > until) clearInterval(timer);
+  }, stepMs);
+}
+
 // allow: what this page may do now (decided by the caller from the Tampermonkey storage marks, see planSignin):
 // the user name once per 30 minutes, the password once per flow, right after its user name step; `flow`: this flow typed
 // the user name on the page before (inFlow)
@@ -75,13 +96,13 @@ export function signinStep(doc: Document, login: Login, allow: { user: boolean; 
     if (!allow.pass) return 'too-soon';
     if (f.user && !f.user.value) typeInto(f.user, login.user);
     typeInto(f.pass, login.pass);
-    f.submit?.click();
+    if (f.passSubmit) pressWhenEnabled(f.passSubmit);
     return 'filled-pass';
   }
   if (f.user && !f.user.value) {
     if (!allow.user) return 'too-soon';
     typeInto(f.user, login.user);
-    f.submit?.click();
+    if (f.submit) pressWhenEnabled(f.submit);
     return 'filled-user';
   }
   return 'nothing';
