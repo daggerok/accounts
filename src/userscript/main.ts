@@ -117,7 +117,7 @@ function announceNotice(level: NoticeLevel, words: Word[]): void {
 function onPortfolio(): void {
   let lastRead = 0;
   let lastWrite = 0;
-  let asked = false; // the next copy of the grid was asked for (⬇, a command): taken at once, the sheet written at once
+  let asked = false; // the next copy of the grid was asked for (a command of the viewer): taken at once, the sheet written at once
   let readDone = false; // a copy of the grid was taken on this page (the round trip goes back after it)
   const watching = () => gmGet<boolean>(WATCH_KEY, false) === true;
   // the stored copies, parsed once per stored string (memo.ts): read only for everyone below
@@ -167,7 +167,6 @@ function onPortfolio(): void {
   const syncNow = () => { if (onPositions()) refreshAndRead(); else goPositions(); };
 
   const badge: Badge = mountBadge(VERSION, (a) => {
-    if (a === 'read') { badge.status('reading the positions…'); goPositions(); }
     if (a === 'watch') gmSet(WATCH_KEY, !watching());
     if (a === 'notify') gmSet(NOTIFY_KEY, !notifying());
     if (a === 'json') { const saved = gmGet<string | null>(DATASET_KEY, null); if (saved) download(`accounts-${new Date().toISOString().slice(0, 10)}.json`, saved); }
@@ -188,7 +187,7 @@ function onPortfolio(): void {
   gmWatch(NOTIFY_KEY, () => badge.notifying(notifying()));
   const how = injectPageReader();
   if (how === 'failed') announce('error', NO_READER);
-  badge.status(how === 'failed' ? '!could not start the page reader (Tampermonkey: allow GM_addElement)' : onPositions() ? `waiting for the positions table…${back}` : 'open Positions (or press ⬇): the script reads it by itself');
+  badge.status(how === 'failed' ? '!could not start the page reader (Tampermonkey: allow GM_addElement)' : onPositions() ? `waiting for the positions table…${back}` : 'open Positions, turn 👀 on or reload the viewer: the script reads by itself');
 
   // the fidelity_* tabs are written only from here (one way data flow, shared/sheets/sync.ts), by data set: summary and
   // positions after a read of the grid, summary after the daily values, transactions after their read. Each write
@@ -456,7 +455,7 @@ function onPortfolio(): void {
       badge.status(`${line} · ${time()}${watching() ? ' · watching' : ''}${back}${ds.asOf ? `\n${ds.asOf}` : ''}`);
       const write = sheetsDue({ asked: wasAsked, watching: watching(), now, lastWrite });
       if (write) lastWrite = now;
-      // a sync, ⬇ or the first read of a page is a job worth a notice; the reads of 👀 between them (every 30 s) are not
+      // a sync or the first read of a page is a job worth a notice; the reads of 👀 between them (every 30 s) are not
       const told = wasAsked || first;
       void (async () => {
         const saved = write ? await saveSets(setsAfterRead(told)) : false;
@@ -526,7 +525,7 @@ const fieldsReady = (): boolean => !!document.querySelector('input');
 function onLogin(site: Site = 'fidelity'): void {
   const k = KEYS[site];
   const name = site === 'adp' ? 'ADP' : 'Fidelity';
-  const badge = mountBadge(VERSION, (a) => { if (a === 'read') location.href = site === 'adp' ? MYKPLAN_HOME : POSITIONS_URL; }, loginHooks(site), site === 'adp' ? 'adp' : 'fidelity');
+  const badge = mountBadge(VERSION, () => {}, loginHooks(site), site === 'adp' ? 'adp' : 'fidelity');
   badge.status('log in (or save the login under 🔑): reading starts after the login');
   // a sync asked while logged out: continue on Positions after this login
   if (site === 'fidelity' && freshCommand(gmGet<string | null>(COMMAND_KEY, null), Date.now())) {
@@ -677,7 +676,6 @@ function onMykplan(): void {
   // the same buttons as the viewer and the Fidelity panel (owner 2026-11-30: "same icons like viewer"): 👀 and 🔔 are
   // the one switch each that the viewer shows; 👀 on: this tab reads the 401k history again every hour while it is open
   const badge = mountBadge(VERSION, (a) => {
-    if (a === 'read') void run(true);
     if (a === 'watch') gmSet(WATCH_KEY, !watching());
     if (a === 'notify') gmSet(NOTIFY_KEY, !notifying());
     if (a === 'json') { const saved = gmGet<string | null>(ADP_KEY, null); if (saved) download(`accounts-adp-401k-${new Date().toISOString().slice(0, 10)}.json`, saved); }
@@ -705,7 +703,7 @@ function onMykplan(): void {
     if (asked && kept && Date.now() - lastAsked < ADP_ASK_GAP_MS) return;
     if (asked) lastAsked = Date.now();
     if (!asked && kept && !adpDue(kept.at, Date.now())) {
-      badge.status(`401k history: ${kept.rows.length} rows through ${kept.through}, read ${new Date(kept.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} (⬇ reads again)`);
+      badge.status(`401k history: ${kept.rows.length} rows through ${kept.through}, read ${new Date(kept.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} (👀 or a reload of the viewer reads again)`);
       try { await write(kept); } catch (err) { badge.sheets(`!sheets: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200)); }
       return;
     }
@@ -725,7 +723,7 @@ function onMykplan(): void {
         gmSet(ADP_RESUME_KEY, { at: Date.now() });
         badge.status('!the mykplan session ended: opening mykplan again, the read goes on by itself');
         location.href = MYKPLAN_HOME;
-      } else if (err instanceof SessionEnded) { badge.status('!the mykplan session ended: log in to mykplan, then press ⬇'); announceNotice('error', jobFailed('adp', err)); } else { badge.status(`!401k history: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200)); announceNotice('error', jobFailed('adp', err)); }
+      } else if (err instanceof SessionEnded) { badge.status('!the mykplan session ended: log in to mykplan, then reload the viewer'); announceNotice('error', jobFailed('adp', err)); } else { badge.status(`!401k history: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200)); announceNotice('error', jobFailed('adp', err)); }
     } finally {
       busy = false;
     }

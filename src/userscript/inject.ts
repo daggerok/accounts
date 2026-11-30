@@ -90,5 +90,5 @@ export function injectPageReader(doc: Document = document): 'gm' | 'script' | 'f
   }
 }
 
-/** ask the page reader for a copy now (after a click on ⬇ in the panel) */
+/** ask the page reader for a copy now (a sync the viewer asked for) */
 export const askGrid = (): void => window.postMessage({ source: `${PAGE_TAG}-ask` }, location.origin);

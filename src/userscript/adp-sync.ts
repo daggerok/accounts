@@ -8,7 +8,7 @@ import { HISTORY_PATH, SessionEnded, hiddenFields, historyFields, signedOut, typ
 export const mykplanAllowed = (path: string): boolean => path === HISTORY_PATH;
 /** one second between requests: the site is old and slow, and a burst would look like a robot */
 export const ADP_PAUSE_MS = 1000;
-/** a page open again reads at most this often; ⬇ on the panel reads at once */
+/** a page open again reads at most this often; 👀 and a reload of the viewer ask for more (main.ts onMykplan) */
 export const ADP_GAP_MS = 60 * 60 * 1000;
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
