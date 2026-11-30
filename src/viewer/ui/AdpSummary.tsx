@@ -33,7 +33,6 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
   const read = series.length > 0;
   const value = read ? series[series.length - 1]!.value : 0;
   const asOf = read ? series[series.length - 1]!.date : store.through;
-  const invested = all.roth + all.pretax + all.employer;
   const investedWhole = whole.roth + whole.pretax + whole.employer;
   const gain = value - investedWhole;
   const noBalance = t('The balance comes with the next read on mykplan');
@@ -56,21 +55,32 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
         <BalanceChart series={series} of="adpPeriod" empty={read ? undefined : noBalance} />
       </Card>
 
-      {/* my contributions and the employer's: this year and since the plan began */}
+      {/* my contributions and the employer's: this year, quarter and month and since the plan began (owner 2026-11-30: "add
+          this Q and this M"), the shortest first (owner: "use proper order MTD QTD YTD All time") */}
       <Card id="adp-contributions" title={t('Contributions')}>
-        <table className="w-full text-sm" data-adp-contributions><thead><tr className="text-xs text-slate-500 dark:text-slate-400"><th className="text-left font-normal" /><th className="text-right font-normal">{t('This year')}</th><th className="text-right font-normal">{t('All time')}</th></tr></thead>
-          <tbody className="[&_td]:py-0.5">
-            <tr><td className="text-slate-500 dark:text-slate-400">{t('Roth')}</td><td className="num text-right">{usd(year.roth)}</td><td className="num text-right">{usd(all.roth)}</td></tr>
-            <tr><td className="text-slate-500 dark:text-slate-400">{t('Pre-tax')}</td><td className="num text-right">{usd(year.pretax)}</td><td className="num text-right">{usd(all.pretax)}</td></tr>
-            <tr><td className="text-slate-500 dark:text-slate-400">{t('Employer')}</td><td className="num text-right">{usd(year.employer)}</td><td className="num text-right">{usd(all.employer)}</td></tr>
-            <tr className="font-semibold"><td>{t('Total')}</td><td className="num text-right">{usd(year.roth + year.pretax + year.employer)}</td><td className="num text-right">{usd(invested)}</td></tr>
-          </tbody></table>
+        {(() => {
+          const cols = [{ k: 'M', name: t('MTD'), v: month }, { k: 'Q', name: t('QTD'), v: quarter }, { k: 'Y', name: t('YTD'), v: year }, { k: 'A', name: t('All time'), v: all }];
+          const line = (name: string, of: (v: typeof all) => number, strong?: boolean) => (
+            <tr className={strong ? 'font-semibold' : ''}><td className={strong ? '' : 'text-slate-500 dark:text-slate-400'}>{name}</td>{cols.map((c) => <td key={c.k} className="num pl-3 text-right">{usd(of(c.v))}</td>)}</tr>
+          );
+          return (
+            <div className="overflow-x-auto">
+              <table className="w-full whitespace-nowrap text-sm" data-adp-contributions><thead><tr className="text-xs text-slate-500 dark:text-slate-400"><th className="text-left font-normal" />{cols.map((c) => <th key={c.k} className="pl-3 text-right font-normal">{c.name}</th>)}</tr></thead>
+                <tbody className="[&_td]:py-0.5">
+                  {line(t('Roth'), (v) => v.roth)}
+                  {line(t('Pre-tax'), (v) => v.pretax)}
+                  {line(t('Employer'), (v) => v.employer)}
+                  {line(t('Total'), (v) => v.roth + v.pretax + v.employer, true)}
+                </tbody></table>
+            </div>
+          );
+        })()}
       </Card>
 
       {/* the fund's dividends and earnings, reinvested in it (the fund pays no cash) */}
       <Card id="adp-income" title={t('Dividends and earnings')}>
         <div className="flex flex-wrap justify-between gap-x-6 gap-y-3" data-adp-income>
-          {[{ k: 'Y', name: t('YTD'), v: year.dividends }, { k: 'Q', name: t('QTD'), v: quarter.dividends }, { k: 'M', name: t('MTD'), v: month.dividends }, { k: 'A', name: t('All time'), v: all.dividends }].map((x) => (
+          {[{ k: 'M', name: t('MTD'), v: month.dividends }, { k: 'Q', name: t('QTD'), v: quarter.dividends }, { k: 'Y', name: t('YTD'), v: year.dividends }, { k: 'A', name: t('All time'), v: all.dividends }].map((x) => (
             <div key={x.k} className="flex-auto"><div className="text-xs text-slate-500 dark:text-slate-400">{x.name}</div><div className="num text-xl font-semibold">{usd(x.v)}</div></div>
           ))}
         </div>

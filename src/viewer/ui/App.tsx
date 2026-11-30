@@ -202,7 +202,7 @@ export function App() {
             {/* the accounts strip lives in the navbar between the logo and the buttons (owner 2026-11-24); below lg it takes
                 its own full row under them */}
             {/* the ADP pages show the 401k's money sources there instead of the Fidelity accounts (owner 2026-11-30) */}
-            {ds && adpPage && adp && <AdpSourceChips rows={adp.rows} hidden={pr.adpHidden} className="order-last w-full max-sm:mt-2 lg:order-none lg:w-auto lg:flex-1 lg:basis-0"
+            {ds && adpPage && adp && <AdpSourceChips hidden={pr.adpHidden} className="order-last w-full max-sm:mt-2 lg:order-none lg:w-auto lg:flex-1 lg:basis-0"
               onChange={(h) => animate(() => setPrefs({ adpHidden: h }))} />}
             {ds && !(adpPage && adp) && <AccountTabs ds={ds} scope={scope} collapsed={pr.collapsed} className="order-last w-full max-sm:mt-2 lg:order-none lg:w-auto lg:flex-1 lg:basis-0"
               onScope={(s) => animate(() => setPrefs({ scope: s }))} onFold={(name) => setPrefs({ collapsed: toggleFold(prefs.get().collapsed, name) })}

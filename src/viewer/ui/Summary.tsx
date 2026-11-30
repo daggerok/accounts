@@ -198,7 +198,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
 
       <Card id="sector" title={t('Allocation by sector')} tools={<ViewSwitch id="sector" />} expand={<AllocationBig id="sector" slices={sectors} />}><Allocation id="sector" slices={sectors} /></Card>
       <Card id="type" title={t('Allocation by security type')} tools={<ViewSwitch id="type" />} expand={<AllocationBig id="type" slices={types} />}><Allocation id="type" slices={types} /></Card>
-      {/* YTD / Y | QTD / Q | MTD / M (owner 2026-11-24): each is meant to show received so far / the total of the current
+      {/* MTD / M | QTD / Q | YTD / Y, the shortest first (owner 2026-11-30: "use proper order MTD QTD YTD All time"): each is meant to show received so far / the total of the current
           calendar year, quarter and month (received and still to come), with a bar of the received share. Received so far
           is `--` and the bar an empty track until the transactions history is read; the total is the dividends from each
           position's pay date stepped by its frequency (incomeIn); Fidelity's own annual estimate in the bottom line */}
@@ -206,7 +206,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
         {/* the tiles take the width their numbers need, never cut (owner 2026-11-24: "values without ...", the year wider);
             the total is in whole dollars; on a narrow card they wrap */}
         <div className="flex flex-wrap justify-between gap-x-6 gap-y-3" data-income>
-          {[{ key: 'Y', name: t('YTD / Y'), v: incY }, { key: 'Q', name: t('QTD / Q'), v: incQ }, { key: 'M', name: t('MTD / M'), v: incM }].map(({ key, name, v }) => (
+          {[{ key: 'M', name: t('MTD / M'), v: incM }, { key: 'Q', name: t('QTD / Q'), v: incQ }, { key: 'Y', name: t('YTD / Y'), v: incY }].map(({ key, name, v }) => (
             // received so far is a fact only the transactions history gives (owner 2026-11-24: the estimate from today's
             // shares overstated it): -- until it is read; the total is the plan at today's holdings
             <div key={key} className="flex-auto" data-income-period={key} title={v.received === null ? t('planned {total} at today\'s holdings; still to come {coming}', { total: usd(v.planned), coming: usd(v.coming) }) : t('received {received} of the planned {total}; still to come {coming}', { received: usd(v.received), total: usd(v.planned), coming: usd(v.coming) })}>

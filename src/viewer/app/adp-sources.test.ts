@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { adpShown, allSources, asAdpHidden, onlySource, sourceChip, sourcesIn, toggleSource } from './adp-sources';
+import { adpShown, allSources, asAdpHidden, onlySource, sourceChip, toggleSource } from './adp-sources';
 
 // made-up rows, no real amounts
 const ROWS = [
@@ -19,21 +19,13 @@ test('each row has one chip: Roth, Pre-tax, the employer (match or non-elective)
   expect(sourceChip({ kind: 'contribution', source: '' })).toBe('other');
 });
 
-test('the strip shows the chips the rows have, in a fixed order; every chip when there are no rows', () => {
-  expect(sourcesIn([ROWS[4], ROWS[0]])).toEqual(['roth', 'other']);
-  expect(sourcesIn([])).toEqual(['roth', 'pretax', 'employer', 'other']);
-});
-
 test('checkboxes toggle one chip, a click shows only it, All sources shows all or none', () => {
   expect(toggleSource([], 'employer')).toEqual(['employer']);
   expect(toggleSource(['other', 'roth'], 'pretax')).toEqual(['roth', 'pretax', 'other']);
   expect(toggleSource(['roth', 'other'], 'roth')).toEqual(['other']);
   expect(onlySource('pretax')).toEqual(['roth', 'employer', 'other']);
-  const present = sourcesIn(ROWS);
-  expect(allSources([], present)).toEqual(['roth', 'pretax', 'employer', 'other']);
-  expect(allSources(['roth'], present)).toEqual([]);
-  // a chip hidden while its rows are gone does not count against All sources
-  expect(allSources(['employer'], ['roth', 'other'])).toEqual(['roth', 'pretax', 'employer', 'other']);
+  expect(allSources([])).toEqual(['roth', 'pretax', 'employer', 'other']);
+  expect(allSources(['roth'])).toEqual([]);
 });
 
 test('only the rows of the shown chips stay; a stored list is cleaned', () => {
