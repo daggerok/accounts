@@ -82,21 +82,6 @@ test('only the shape of a login form gets the password: never a change-password 
   expect(loginShaped({ passwords: 3, userShown: false, flow: false })).toBe(false);
 });
 
-test('the script panel on the login page (closed shadow root) is not a second password field', async () => {
-  const { signinStep } = await import('./signin');
-  const { mountBadge } = await import('./badge');
-  document.body.innerHTML = '<input id="dom-username-input" type="text"><input id="dom-pswd-input" type="password"><button type="submit">Log In</button>';
-  // the 🔑 form open on the panel: with an open root its password field would be a second one on the page
-  const attach = Element.prototype.attachShadow;
-  let panel: ShadowRoot | null = null;
-  Element.prototype.attachShadow = function (this: Element, init: ShadowRootInit) { panel = attach.call(this, init); return panel; };
-  mountBadge('9.9.9', () => {}, { saved: () => null, save: () => {}, forget: () => {}, auto: () => true, setAuto: () => {} });
-  Element.prototype.attachShadow = attach;
-  (panel!.querySelector('[data-m="login"]') as HTMLElement).click();
-  expect((panel!.querySelector('.lg') as HTMLElement).hidden).toBe(false);
-  expect(signinStep(document, LOGIN, { user: true, pass: true })).toBe('filled-pass');
-  expect((document.getElementById('dom-pswd-input') as HTMLInputElement).value).toBe('secret');
-});
 
 test('fields inside an open shadow root (web components)', async () => {
   const { findFields } = await import('./signin');

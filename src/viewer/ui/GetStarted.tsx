@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadConfig, mask, maskSpreadsheetUrl, parseSpreadsheetId, saveConfig, spreadsheetUrl } from '../../shared/sheets/gis';
 import { contract, dataset, loginSaved, openFidelity, setWatch } from '../app/data';
+import { Logins } from './Logins';
 import { CLAUSES, describe } from '../../shared/contract';
 import { APP_VERSION, isOlder } from '../app/version';
 import { connectGoogle, createSpreadsheet, disconnectGoogle, loadFromSheets, sheets, switchSpreadsheet } from '../app/google';
@@ -128,10 +129,7 @@ export function GetStarted({ userscript, all = false }: { userscript: string | n
     </div>
     {dataBlock}
   </> });
-  if (all || (s.script && !s.login)) steps.push({ key: 'login', optional: true, done: s.login, title: t('Fidelity login in the script'), body: <>
-    <span>{t('Open Fidelity: the script shows a small panel in the corner. Press 🔑 there and save your username and password: they stay in Tampermonkey storage only, and the script logs in by itself when Fidelity asks (a one-time code you type yourself). Skip it to log in yourself.')}</span>
-    <div><button type="button" className="btn sm" onClick={openFidelity}>{t('Open Fidelity')}</button></div>
-  </> });
+  if (all || (s.script && !s.login)) steps.push({ key: 'login', optional: true, done: s.login, title: t('Logins in the script'), body: <Logins userscript={userscript} /> });
   if (all || !s.data) steps.push({ key: 'sync', done: s.data, title: t('First sync'), body: <>
     <span>{t('Press 👀 Watch (here or in the navbar): Fidelity opens on Positions, the script reads it and the data appears here and in your sheet; while watching, the numbers follow the market.')}</span>
     <div className="flex flex-wrap gap-2">

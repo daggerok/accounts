@@ -4,7 +4,7 @@
 // clicks or submits anything there except the login form with the owner's saved login
 import { buildDataset, type GridRow } from '../shared/parse';
 import { mergeDatasets, parseDataset, type Account } from '../shared/model';
-import { mountBadge, type Badge } from './badge';
+import { maskUser, mountBadge, type Badge } from './badge';
 import { COMMAND_KEY, SYNC_AT_KEY, freshCommand, syncAllowed } from './command';
 import { ADP_KEY, DATASET_KEY, RUN_KEY, SHEETS_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, gmDelete, gmGet, gmMigrate, gmSet, gmWatch, notify } from './gm';
 import { EARLIER_NAME, migrateStorage } from '../shared/rename';
@@ -573,6 +573,12 @@ function onViewer(): void {
   const postWatch = () => post('accounts:watch', JSON.stringify({ on: gmGet<boolean>(WATCH_KEY, false) === true, chosen: gmGet<boolean | null>(WATCH_KEY, null) !== null }));
   // 🔔 on or off (shared/notice.ts), and each new notice of the Fidelity tab for the popup
   const postNotify = () => post('accounts:notify', JSON.stringify({ on: gmGet<boolean>(NOTIFY_KEY, false) === true }));
+  // each saved login as the viewer may know it: saved or not, the user name masked, auto login on or off, refused or not
+  const postLogins = () => post('accounts:logins', JSON.stringify(Object.fromEntries((['fidelity', 'adp'] as const).map((s) => {
+    const h = loginHooks(s);
+    const u = h.saved();
+    return [s, { saved: !!u, user: u ? maskUser(u) : null, auto: h.auto(), refused: !!gmGet<number>(KEYS[s].refused, 0) }];
+  }))));
   // a handed-over spreadsheet that waits for Allow (or was declined) on the Fidelity panel (pin.ts): status only, the tail
   // of the id, so the viewer can say where to confirm. A sheet the Fidelity tab will pin by itself (adopt) does not wait
   const postPin = () => {
@@ -594,7 +600,18 @@ function onViewer(): void {
     // stay too: any page of this origin can post this message, so a reset must not open the way to another sheet. With
     // the prints gone the next handoff cannot be adopted either: the same sheet as the pin writes on, another one asks
     if (e.data.type === 'accounts:forget') [DATASET_KEY, RUN_KEY, GOOGLE_KEY, COMMAND_KEY, RESUME_KEY, WATCH_KEY, CONTRACT_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, PRINTS_KEY, TRIP_KEY, NOTIFY_KEY, NOTICE_KEY, READS_KEY].forEach(gmDelete);
-    if (e.data.type === 'accounts:hello') { post('accounts:login', JSON.stringify({ saved: !!gmGet<Login | null>(LOGIN_KEY, null) })); postWatch(); postNotify(); postPin(); }
+    if (e.data.type === 'accounts:hello') { post('accounts:login', JSON.stringify({ saved: !!gmGet<Login | null>(LOGIN_KEY, null) })); postLogins(); postWatch(); postNotify(); postPin(); }
+    // the logins are set up in the viewer (owner 2026-11-30: "setup everything inside our viewer and not spread different
+    // settings between different sites") and kept here, in Tampermonkey storage: the viewer hands one over once and keeps
+    // nothing; it gets back only "saved or not" and a masked user name. Only this page itself may hand one over: a page of
+    // another app on this origin that frames the viewer posts from another window and is not listened to
+    const site: Site | null = e.data.site === 'fidelity' || e.data.site === 'adp' ? e.data.site : null;
+    if (site && e.source === window) {
+      const hooks = loginHooks(site);
+      if (e.data.type === 'accounts:login-set' && typeof e.data.user === 'string' && typeof e.data.pass === 'string' && e.data.user && e.data.pass) hooks.save(e.data.user, e.data.pass);
+      if (e.data.type === 'accounts:login-forget') hooks.forget();
+      if (e.data.type === 'accounts:login-auto' && typeof e.data.on === 'boolean') hooks.setAuto(e.data.on);
+    }
   });
   // the heartbeat of a viewer on screen (shared/notice.ts): while this tab is visible the Fidelity tab leaves its notices
   // to the popup here and sends no browser notification. Written on load, on each change of visibility and every
@@ -618,6 +635,8 @@ function onViewer(): void {
   post('accounts:login', JSON.stringify({ saved: !!gmGet<Login | null>(LOGIN_KEY, null) }));
   gmWatch(RUN_KEY, (v) => post('accounts:run', v));
   gmWatch(LOGIN_KEY, (v) => post('accounts:login', JSON.stringify({ saved: !!v })));
+  postLogins();
+  [LOGIN_KEY, ADP_LOGIN_KEY, AUTO_KEY, ADP_AUTO_KEY, REFUSED_KEY, ADP_REFUSED_KEY].forEach((key) => gmWatch(key, postLogins));
   postWatch();
   gmWatch(WATCH_KEY, postWatch);
   postNotify();

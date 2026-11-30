@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
-// Corner panel on Fidelity in a shadow root (the site's CSS never touches it), the mykplan-adp panel made smaller:
-// one fact per line, ⬇ read now, {} JSON, 🔑 optional login, minimize to a round icon (remembered). The root is closed
+// Corner panel on Fidelity and mykplan in a shadow root (the site's CSS never touches it), the mykplan-adp panel made
+// smaller: one fact per line, ⬇ read now, {} JSON, whether a login is saved (set up in the viewer), minimize to a round icon (remembered). The root is closed
 // and its reference stays in this module: with an open one any script of the Fidelity page could reach the 🔑 form
 // through `host.shadowRoot`, read the password while it is typed or press Save with other values, and press Allow of a
 // new spreadsheet (review 2026-11-25). A page script that replaces attachShadow before this script runs could still
@@ -24,12 +24,10 @@ export interface Badge {
   host: HTMLElement;
 }
 
+// what the panel shows of a saved login: the user name (masked here) and whether it logs in by itself
 export interface LoginHooks {
   saved: () => string | null;
-  save: (user: string, pass: string) => void;
-  forget: () => void;
   auto: () => boolean;
-  setAuto: (on: boolean) => void;
 }
 
 // `site`: on mykplan (the ADP 401k) the panel only reads and tells: no 👀, no JSON and no Fidelity 🔑 login there
@@ -57,9 +55,6 @@ export function mountBadge(version: string, onAction: (a: Action) => void, login
       .mini { position: fixed; right: 12px; bottom: 12px; z-index: 2147483647; display: flex; align-items: center; gap: 6px;
               height: 36px; min-width: 36px; padding: 0 10px; border-radius: 18px; background: #0f172a; color: #e2e8f0;
               font: 12px/1 system-ui, sans-serif; box-shadow: 0 4px 14px rgba(0,0,0,.25); cursor: pointer; }
-      .lg { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid #1e293b; padding-top: 6px; }
-      .lg input[type=text], .lg input[type=password] { all: unset; background: #1e293b; border-radius: 6px; padding: 4px 8px; color: #e2e8f0; }
-      .lg input[type=text]:focus-visible, .lg input[type=password]:focus-visible { outline: 2px solid #38bdf8; outline-offset: 1px; }
       .hint { color: #94a3b8; }
       .ask { color: #fcd34d; }
       /* icons only, the tooltip says what they do (owner 2026-11-24): a green ⬇ reads now, an amber {} downloads JSON */
@@ -70,7 +65,6 @@ export function mountBadge(version: string, onAction: (a: Action) => void, login
     <button class="mini" data-m="restore" title="accounts: show the panel" hidden><span class="dot"></span><span class="ml"></span></button>
     <div class="b" role="status">
       <div class="row"><span class="dot"></span><b>accounts ${version}</b><span class="hint">read only</span>
-        <button data-m="login" title="Optional: your ${site === 'adp' ? 'ADP 401k' : 'Fidelity'} login, so the script logs in by itself">🔑</button>
         <button class="min" data-m="minimize" title="Minimize to a small icon">–</button></div>
       <div class="row">
         <button data-a="watch" title="Watch: refresh Positions every 10 minutes and hand the changes to the viewer">👀</button>
@@ -84,13 +78,6 @@ export function mountBadge(version: string, onAction: (a: Action) => void, login
         <button data-a="sheet-allow" title="Write the Fidelity data to this spreadsheet from now on">Allow</button>
         <button data-a="sheet-keep" class="keep"></button></div>
       <div class="line" data-login-line></div>
-      <div class="lg" hidden>
-        <div class="hint">Optional. Kept in this script's Tampermonkey storage on this computer (never in the repo, the viewer or Sheets); Tampermonkey itself can read it, like anything this script keeps, and a Tampermonkey backup or export of script storage includes it. Want no copy anywhere? Do not save it: log in yourself (Chrome's password manager or a passkey) and the script goes on after the login. One try per 30 minutes; a refused password stops it; a one-time code you type yourself.</div>
-        <input class="lu" type="text" placeholder="${site === 'adp' ? 'ADP user ID' : 'Fidelity username'}" autocomplete="off" spellcheck="false">
-        <input class="lp" type="password" placeholder="password" autocomplete="new-password">
-        <label class="row hint"><input class="la" type="checkbox"> log in by itself whenever the login page opens</label>
-        <div class="row"><button data-m="login-save">Save</button><button data-m="login-forget">Forget</button><span class="ls hint"></span></div>
-      </div>
     </div>`;
   root.querySelectorAll<HTMLButtonElement>('button[data-a]').forEach((b) => b.addEventListener('click', () => onAction(b.dataset.a as Action)));
   document.body.appendChild(host);
@@ -103,28 +90,14 @@ export function mountBadge(version: string, onAction: (a: Action) => void, login
   };
   q('[data-m="minimize"]').addEventListener('click', () => setMin(true));
   q('[data-m="restore"]').addEventListener('click', () => setMin(false));
+  // the saved login is set up in the viewer (⚙️ Settings, owner 2026-11-30): the panel only says whether there is one
   const showSaved = () => {
     if (!login) return;
     const u = login.saved();
-    q('[data-login-line]').textContent = u ? `🔑 login saved: ${maskUser(u)} / *****${login.auto() ? ', logs in by itself' : ''}` : '🔑 login not saved: you log in yourself';
-    q('.ls').textContent = u ? 'saved' : 'not saved';
-    q<HTMLInputElement>('.lu').placeholder = u ? maskUser(u) : site === 'adp' ? 'ADP user ID' : 'Fidelity username';
-    q<HTMLInputElement>('.la').checked = login.auto();
+    q('[data-login-line]').textContent = u ? `🔑 login saved: ${maskUser(u)} / *****${login.auto() ? ', logs in by itself' : ''} (set in the viewer, ⚙️)` : '🔑 login not saved: you log in yourself (save one in the viewer, ⚙️)';
   };
-  q('[data-m="login"]').addEventListener('click', () => { q('.lg').hidden = !q('.lg').hidden; showSaved(); });
-  q('[data-m="login-save"]').addEventListener('click', () => {
-    const u = q<HTMLInputElement>('.lu').value.trim();
-    const p = q<HTMLInputElement>('.lp').value;
-    if (!u || !p) { q('.ls').textContent = 'both fields, please'; return; }
-    login?.save(u, p);
-    q<HTMLInputElement>('.lu').value = '';
-    q<HTMLInputElement>('.lp').value = '';
-    showSaved();
-  });
-  q('[data-m="login-forget"]').addEventListener('click', () => { login?.forget(); showSaved(); });
-  q<HTMLInputElement>('.la').addEventListener('change', (e) => { login?.setAuto((e.target as HTMLInputElement).checked); showSaved(); });
   showSaved();
-  if (!login) { q('[data-m="login"]').hidden = true; q('[data-login-line]').hidden = true; }
+  if (!login) q('[data-login-line]').hidden = true;
   if (site === 'adp') {
     q('[data-a="watch"]').hidden = true;
     q('[data-a="json"]').hidden = true;
