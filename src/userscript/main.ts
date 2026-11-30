@@ -669,6 +669,9 @@ function onViewer(): void {
       if (e.data.type === 'accounts:login-set' && typeof e.data.user === 'string' && typeof e.data.pass === 'string' && e.data.user && e.data.pass) hooks.save(e.data.user, e.data.pass);
       if (e.data.type === 'accounts:login-forget') hooks.forget();
       if (e.data.type === 'accounts:login-auto' && typeof e.data.on === 'boolean') hooks.setAuto(e.data.on);
+      // answer each change at once: a login saved again with the same values changes no stored value, so no watcher
+      // fires, and the viewer would never see its Save confirmed
+      if (/^accounts:login-(set|forget|auto)$/.test(String(e.data.type))) postLogins();
     }
     if (e.data.type === 'accounts:panel-set' && typeof e.data.on === 'boolean') gmSet(PANEL_KEY, e.data.on);
   });
