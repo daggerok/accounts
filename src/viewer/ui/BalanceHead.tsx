@@ -1,0 +1,40 @@
+/// <reference lib="esnext" />
+import type { ReactNode } from 'react';
+import { GainLoss } from './GainLoss';
+
+// The head of a balance card, one look for Fidelity Summary and ADP Summary (owner 2026-11-30: "why we have so different
+// balance headers? fix it"): the balance big on the left with its change lines under it as a table with no borders
+// (values in one column, words in the next; owner 2026-11-24), the other facts in a compact table on the right (owner
+// 2026-11-24: "move that part to top right"); they stay there on every card wider than a phone, the words of the lines
+// on the left wrap instead (owner 2026-11-30: "I want to have last 4 lines in right top"); on a phone the facts go under. Total gain/loss is the first fact on
+// both, and the head is at least as tall as the balance and two lines (5rem: 40 px + 2 x 20 px, or four facts of 20 px),
+// so the chart starts at the same place on both cards (owner 2026-11-30: "total gain/loss must be on the same location",
+// "consistent"); ADP has one line, no Today
+export function BalanceHead({ value, lines, facts, id }: { value: string; lines: ReactNode; facts: ReactNode; id?: string }) {
+  return (
+    <div className="flex min-h-20 items-start justify-between gap-x-6 gap-y-2 max-sm:flex-wrap" data-balance-head={id}>
+      <div className="min-w-0">
+        <div className="num text-4xl font-semibold tracking-tight">{value}</div>
+        <table className="text-sm"><tbody>{lines}</tbody></table>
+      </div>
+      <table className="flex-none text-xs" data-balance-facts><tbody className="[&_td]:py-0.5">{facts}</tbody></table>
+    </div>
+  );
+}
+
+/** one fact of a card: its name in grey, the value on the right (`strong`: the line that matters most) */
+export function FactRow({ name, children, hint, strong }: { name: string; children: ReactNode; hint?: string; strong?: boolean }) {
+  return (
+    <tr><td className="pr-4 text-slate-500 dark:text-slate-400">{name}</td><td className={`num text-right ${strong ? 'font-semibold' : 'font-medium'}`} title={hint}>{children}</td></tr>
+  );
+}
+
+/** one line under the balance: the change in dollars and percent, then its words (Today, 3M balance change, All-time gain) */
+export function ChangeRow({ usd, pct, text, period }: { usd: number | undefined; pct: number | null | undefined; text: string; period?: boolean }) {
+  return (
+    <tr data-period-change={period ? '' : undefined}>
+      <td className="whitespace-nowrap pr-3 align-top"><GainLoss usd={usd} pct={pct} /></td>
+      <td className="text-slate-500 dark:text-slate-400">{text}</td>
+    </tr>
+  );
+}

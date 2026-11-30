@@ -2,7 +2,7 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { ALL_PERIODS, periodAlias, periodLabel, periodsFor, shownPeriod, resample, changeOf, periodChange, valueRange, combine, mergeHistory, parseBalanceHistory, periodSlice, type Period, type Point } from './history';
+import { ALL_PERIODS, periodAlias, periodGain, periodLabel, periodsFor, shownPeriod, resample, changeOf, periodChange, valueRange, combine, mergeHistory, parseBalanceHistory, periodSlice, type Period, type Point } from './history';
 
 // weekdays only, like market closes, from 2025-10-15 to 2026-11-20 (a Friday), value = day number
 function closes(from: string, to: string): Point[] {
@@ -110,5 +110,22 @@ test('periodAlias maps the merged periods and keeps the rest', () => {
   expect(periodAlias('2Q')).toBe('6M');
   expect(periodAlias('9M')).toBe('3Q');
   expect(periodAlias('1Y')).toBe('1Y');
+});
+
+test('a period gain sets the money put in aside: All starts from nothing', () => {
+  // made-up month ends: 100 put in each month, the market adds a little
+  const s = [{ date: '2025-01-31', value: 100 }, { date: '2025-02-28', value: 205 }, { date: '2025-03-31', value: 320 }];
+  const flows = [{ date: '2025-01-15', net: 100 }, { date: '2025-02-15', net: 100 }, { date: '2025-03-15', net: 100 }, { date: '2025-04-15', net: 100 }];
+  // All: 320 now, 300 put in up to the last point (April is after it)
+  const all = periodGain(s, flows, 'All')!;
+  expect(all.change).toBe(20);
+  expect(all.pct).toBeCloseTo(20 / 3, 6);
+  // 1M: from 205 to 320 with 100 put in: 15 over 305
+  const m = periodGain(s, flows, '1M')!;
+  expect(m.change).toBe(15);
+  expect(m.pct).toBeCloseTo((15 / 305) * 100, 6);
+  // money taken out is not a loss
+  expect(periodGain([{ date: '2025-01-31', value: 100 }, { date: '2025-02-28', value: 60 }], [{ date: '2025-02-10', net: -50 }], '1M')!.change).toBe(10);
+  expect(periodGain([s[0]!], flows, 'All')).toBeNull();
 });
 

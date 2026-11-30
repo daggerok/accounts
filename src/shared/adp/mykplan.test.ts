@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { AUTH_WAIT, adpHoldings, adpIn, adpSeries, parseWindow, adpStoreFromRows, adpTotals, FIRST_MONTH, SessionEnded, earliestDay, hiddenFields, historyFields, isoDay, kindOf, lastPriceDay, num, parseAdpStore, parseHistory, readAdpHistory, replaceFrom, startOf, usDay, type AdpStore } from './mykplan';
+import { AUTH_WAIT, adpFlows, adpHoldings, adpIn, adpSeries, parseWindow, adpStoreFromRows, adpTotals, FIRST_MONTH, SessionEnded, earliestDay, hiddenFields, historyFields, isoDay, kindOf, lastPriceDay, num, parseAdpStore, parseHistory, readAdpHistory, replaceFrom, startOf, usDay, type AdpStore, type AdpTxn } from './mykplan';
 
 // made-up funds and amounts in the page's shape: 12 cells a row, the fund on the first row of its block
 const row = (fund: string, date: string, pay: string, type: string, units: string, price: string, amount: string) =>
@@ -129,4 +129,11 @@ test('months before the first activity have no table, also when the whole histor
   expect(store.balances!.map((b) => b.date)).toEqual(['2026-10-31', '2026-11-20']);
   // a month with stored rows that answers without the table is still an error
   await expect(readAdpHistory(stored, '2026-11-20', async (from) => ({ url: 'https://mykplan.adp.com/ParticipantSecure_Net/TransactionHistoryPrint.aspx', html: from === '2026-10-01' ? '<html><body>?</body></html>' : '<html><body>No activity</body></html>' }))).rejects.toThrow('without the history table for 2026-10-01');
+});
+
+test('the flows of the 401k are the money in and out, not what it earned', () => {
+  // made-up rows: a contribution, a move between funds (both sides), a dividend, a fee, a withdrawal
+  const row = (kind: AdpTxn['kind'], net: number) => ({ date: '2026-01-15', payDate: '', fund: 'F', type: '', kind, source: '' as const, quantity: 0, price: 0, net });
+  const flows = adpFlows([row('contribution', 100), row('transferOut', -40), row('transferIn', 40), row('dividend', 5), row('fee', -1), row('withdrawal', -30)]);
+  expect(flows.map((f) => f.net)).toEqual([100, -40, 40, -30]);
 });
