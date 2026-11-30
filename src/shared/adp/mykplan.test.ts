@@ -1,0 +1,85 @@
+/// <reference types="bun" />
+import { expect, test } from 'bun:test';
+import { FIRST_MONTH, SessionEnded, earliestDay, hiddenFields, historyFields, isoDay, kindOf, lastPriceDay, num, parseAdpStore, parseHistory, readHistory, replaceFrom, startOf, usDay, type AdpStore } from './mykplan';
+
+// made-up funds and amounts in the page's shape: 12 cells a row, the fund on the first row of its block
+const row = (fund: string, date: string, pay: string, type: string, units: string, price: string, amount: string) =>
+  `<tr><td></td><td>${fund}</td><td></td><td>${date}</td><td></td><td>${pay}</td><td></td><td>${type}</td><td>${units}</td><td>${price}</td><td>${amount}</td><td></td></tr>`;
+const page = (rows: string[]) => `<html><body><table><tr><td></td><td>Investment Fund</td><td></td><td>Activity Date</td><td></td><td>Pay Check Date</td><td></td><td>Transaction Type</td><td>Unit/Share Balance</td><td>Price</td><td>Amount</td><td></td></tr>${rows.join('')}</table></body></html>`;
+const OCT = page([
+  row('DEMO INDEX FUND', '10/1/2026', '', 'Beginning Balance', '100.000', '20.0000', '$2,000.00'),
+  row('', '10/9/2026', '10/09/2026', 'Contribution - Employee Roth 401k', '2.500', '20.0000', '$50.00'),
+  row('', '10/9/2026', '10/09/2026', 'Contribution - Employer Match w/vesting', '1.250', '20.0000', '$25.00'),
+  row('', '10/15/2026', '', 'Dividends and Earnings', '0.100', '21.0000', '$2.10'),
+  row('', '10/20/2026', '', 'Transfer Out', '(1.000)', '21.0000', '($21.00)'),
+  row('', '10/31/2026', '', 'Market Value Change', '', '', '$10.00'),
+  row('', '10/31/2026', '', 'Ending Balance', '102.850', '21.0000', '$2,066.10'),
+  row('OTHER DEMO FUND', '10/20/2026', '', 'Transfer In', '2.000', '10.5000', '$21.00'),
+]);
+
+test('the history table of one window: rows with kind and source, the balance lines left out', () => {
+  const rows = parseHistory(OCT)!;
+  expect(rows.map((r) => [r.fund, r.date, r.kind, r.source, r.net])).toEqual([
+    ['DEMO INDEX FUND', '2026-10-09', 'contribution', 'roth', 50],
+    ['DEMO INDEX FUND', '2026-10-09', 'contribution', 'match', 25],
+    ['DEMO INDEX FUND', '2026-10-15', 'dividend', '', 2.1],
+    ['DEMO INDEX FUND', '2026-10-20', 'transferOut', '', -21],
+    ['OTHER DEMO FUND', '2026-10-20', 'transferIn', '', 21],
+  ]);
+  expect(rows[0]).toMatchObject({ payDate: '2026-10-09', type: 'Contribution - Employee Roth 401k', quantity: 2.5, price: 20 });
+  expect(rows[3]!.quantity).toBe(-1);
+  expect(parseHistory('<html><body>no activity</body></html>')).toBeNull();
+});
+
+test('words, days and numbers of the site', () => {
+  expect(kindOf('Contribution - Employee Before-Tax')).toEqual({ kind: 'contribution', source: 'pretax' });
+  expect(kindOf('Contribution - Employer Qualified NEC')).toEqual({ kind: 'contribution', source: 'nec' });
+  expect(kindOf('Ending Balance')).toBeNull();
+  expect(kindOf('Something New')).toEqual({ kind: 'other', source: '' });
+  expect(isoDay('1/2/2026')).toBe('2026-01-02');
+  expect(isoDay('')).toBe('');
+  expect(usDay('2026-01-02')).toBe('01/02/2026');
+  expect(num('$1,234.56')).toBe(1234.56);
+  expect(num('(12.30)')).toBe(-12.3);
+  expect(num('')).toBeNaN();
+  expect(lastPriceDay('<p>The ending date must be prior to or equal to the last price date: 11/27/2026</p>')).toBe('2026-11-27');
+  expect(historyFields('2026-10-01', '2026-10-31')['_ctl0:PageContent:TextBoxEndDate']).toBe('10/31/2026');
+  expect(hiddenFields('<input type="hidden" name="__VIEWSTATE" value="a&amp;b"><input type="text" name="x" value="y">')).toEqual({ __VIEWSTATE: 'a&b' });
+});
+
+test('a read starts at the plan start, later one month before the last day read', () => {
+  expect(startOf(null)).toBe(FIRST_MONTH);
+  const s: AdpStore = { version: 1, at: 'x', through: '2026-11-27', rows: [] };
+  expect(startOf(s)).toBe('2026-10-01');
+  expect(startOf({ ...s, through: '2023-05-20' })).toBe(FIRST_MONTH);
+  const a = { date: '2026-09-30', payDate: '', fund: 'F', type: 't', kind: 'dividend' as const, source: '' as const, quantity: 0, price: 0, net: 1 };
+  expect(replaceFrom([a, { ...a, date: '2026-10-05' }], '2026-10-01', [{ ...a, date: '2026-10-09' }]).map((r) => r.date)).toEqual(['2026-09-30', '2026-10-09']);
+});
+
+test('reading the months: an end after the last price day is asked again up to it, a sign-in page stops', async () => {
+  const asked: string[] = [];
+  const post = async (from: string, to: string) => {
+    asked.push(`${from}..${to}`);
+    if (to > '2026-11-27') return { url: 'https://mykplan.adp.com/ParticipantSecure_Net/ErrorP.aspx', html: 'The ending date must be prior to or equal to the last price date: 11/27/2026' };
+    return { url: 'https://mykplan.adp.com/ParticipantSecure_Net/TransactionHistoryPrint.aspx', html: from === '2026-10-01' ? OCT : page([]) };
+  };
+  const before: AdpStore = { version: 1, at: 'x', through: '2026-11-20', rows: [{ date: '2026-09-15', payDate: '', fund: 'F', type: 't', kind: 'dividend', source: '', quantity: 0, price: 0, net: 1 }] };
+  const { store, months } = await readHistory(before, '2026-11-30', post, () => 'now');
+  expect(asked).toEqual(['2026-10-01..2026-10-31', '2026-11-01..2026-11-30', '2026-11-01..2026-11-27']);
+  expect(months).toBe(2);
+  expect(store.through).toBe('2026-11-27');
+  expect(store.rows.length).toBe(6); // the September row kept, five from October
+  // before the plan's first day: the month before is skipped, the first one starts on that day
+  const early: string[] = [];
+  const first = await readHistory(null, '2023-06-10', async (from, to) => {
+    early.push(`${from}..${to}`);
+    if (from < '2023-05-12') return { url: 'https://mykplan.adp.com/ParticipantSecure_Net/ErrorP.aspx', html: 'The start date can be no earlier than 5/12/2023. To continue, ...' };
+    return { url: 'https://mykplan.adp.com/ParticipantSecure_Net/TransactionHistoryPrint.aspx', html: page([]) };
+  }, () => 'now');
+  expect(early).toEqual(['2023-05-01..2023-05-31', '2023-05-12..2023-05-31', '2023-06-01..2023-06-10']);
+  expect(first.store.through).toBe('2023-06-10');
+  expect(earliestDay('The start date can be no earlier than 5/12/2023.')).toBe('2023-05-12');
+  await expect(readHistory(null, '2023-05-20', async () => ({ url: 'https://online.adp.com/signin/v1/', html: '' }))).rejects.toBeInstanceOf(SessionEnded);
+  expect(parseAdpStore(JSON.stringify(store))?.rows.length).toBe(6);
+  expect(parseAdpStore('{"version":2}')).toBeNull();
+});

@@ -10,18 +10,23 @@
 import type { Betas } from '../beta';
 import { DATASET_VERSION, parseDataset, type Account, type Dataset } from '../model';
 import type { Txn, TxnStore } from '../transactions';
+import type { AdpStore } from '../adp/mykplan';
 import { statusOf, type ChunkPrint, type SheetsClient } from './client';
 import type { TabSpec } from './tabs';
-import { ACCOUNTS, BALANCES, BETAS, POSITIONS, TRANSACTIONS, TXN_SYNCED, UPDATES, WIDE_FIRST, WIDE_TAB, growHeader, wideSpec, type BalanceRow, type BetaRow, type PositionRow, type TxnSyncedRow, type UpdateRow } from './tabs';
+import { ACCOUNTS, ADP_TRANSACTIONS, BALANCES, BETAS, POSITIONS, TRANSACTIONS, TXN_SYNCED, UPDATES, WIDE_FIRST, WIDE_TAB, growHeader, wideSpec, type BalanceRow, type BetaRow, type PositionRow, type TxnSyncedRow, type UpdateRow } from './tabs';
 
-export type DataSet = 'summary' | 'positions' | 'transactions' | 'betas';
-export const DATA_SETS: readonly DataSet[] = ['summary', 'positions', 'transactions', 'betas'];
+// adp: the ADP 401k history, written from a mykplan tab (owner 2026-11-30)
+export type DataSet = 'summary' | 'positions' | 'transactions' | 'betas' | 'adp';
+export const DATA_SETS: readonly DataSet[] = ['summary', 'positions', 'transactions', 'betas', 'adp'];
+/** what the script holds for the sets: the Fidelity copy, its transactions and the ADP history */
+export interface SetData { ds: Dataset | null; store: TxnStore | null; adp?: AdpStore | null }
 /** the tabs each set writes: a set whose tab is gone from the spreadsheet is written again whatever its print says */
 export const SET_TABS: Record<DataSet, string[]> = {
   summary: [ACCOUNTS.name, BALANCES.name],
   positions: [POSITIONS.name, WIDE_TAB],
   transactions: [TRANSACTIONS.name, TXN_SYNCED.name],
   betas: [BETAS.name],
+  adp: [ADP_TRANSACTIONS.name],
 };
 
 /** the signal the Fidelity tab leaves after a write: when, and which sets the sheet has new */
@@ -104,6 +109,12 @@ export async function pushTransactions(client: SheetsClient, store: TxnStore, lo
   return r.chunks ?? [];
 }
 
+/** adp: every row of the ADP 401k history */
+export async function pushAdp(client: SheetsClient, adp: AdpStore, log: Log): Promise<void> {
+  const r = await client.writeAll(ADP_TRANSACTIONS, adp.rows);
+  log(`${ADP_TRANSACTIONS.name}: ${r.written} rows`);
+}
+
 export const betaRows = (betas: Betas): BetaRow[] => Object.keys(betas).sort().map((symbol) => ({ symbol, ...betas[symbol]! }));
 export function betasFromRows(rows: BetaRow[]): Betas {
   const out: Betas = {};
@@ -123,7 +134,7 @@ export async function pushBetas(client: SheetsClient, ds: Dataset, log: Log): Pr
  * useful was sent, not just empty try"). The read time is left out: accounts carry it in asOf, a refresh of a closed
  * market brings the same numbers with a new time. Null when the set has nothing to write
  */
-export function fingerprint(set: DataSet, data: { ds: Dataset | null; store: TxnStore | null }): string | null {
+export function fingerprint(set: DataSet, data: SetData): string | null {
   let json: string;
   if (set === 'summary') {
     if (!data.ds?.accounts.length) return null;
@@ -136,6 +147,9 @@ export function fingerprint(set: DataSet, data: { ds: Dataset | null; store: Txn
     if (!betas || !Object.keys(betas).length) return null;
     // the run day is left out like the read time: the same betas the next day are not written again
     json = JSON.stringify(betaRows(betas).map(({ asOf: _asOf, ...b }) => b));
+  } else if (set === 'adp') {
+    if (!data.adp?.rows.length) return null;
+    json = JSON.stringify(data.adp.rows);
   } else {
     if (!data.store) return null;
     // 'repeats': the tab now holds every transaction, also those that are the same in every column (0.1.31). The mark

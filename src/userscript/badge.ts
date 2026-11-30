@@ -32,7 +32,8 @@ export interface LoginHooks {
   setAuto: (on: boolean) => void;
 }
 
-export function mountBadge(version: string, onAction: (a: Action) => void, login: LoginHooks): Badge {
+// `site`: on mykplan (the ADP 401k) the panel only reads and tells: no 👀, no JSON and no Fidelity 🔑 login there
+export function mountBadge(version: string, onAction: (a: Action) => void, login: LoginHooks | null, site: 'fidelity' | 'adp' = 'fidelity'): Badge {
   const host = document.createElement('div');
   host.id = 'accounts-badge';
   const root = host.attachShadow({ mode: 'closed' });
@@ -103,6 +104,7 @@ export function mountBadge(version: string, onAction: (a: Action) => void, login
   q('[data-m="minimize"]').addEventListener('click', () => setMin(true));
   q('[data-m="restore"]').addEventListener('click', () => setMin(false));
   const showSaved = () => {
+    if (!login) return;
     const u = login.saved();
     q('[data-login-line]').textContent = u ? `🔑 login saved: ${maskUser(u)} / *****${login.auto() ? ', logs in by itself' : ''}` : '🔑 login not saved: you log in yourself';
     q('.ls').textContent = u ? 'saved' : 'not saved';
@@ -114,14 +116,21 @@ export function mountBadge(version: string, onAction: (a: Action) => void, login
     const u = q<HTMLInputElement>('.lu').value.trim();
     const p = q<HTMLInputElement>('.lp').value;
     if (!u || !p) { q('.ls').textContent = 'both fields, please'; return; }
-    login.save(u, p);
+    login?.save(u, p);
     q<HTMLInputElement>('.lu').value = '';
     q<HTMLInputElement>('.lp').value = '';
     showSaved();
   });
-  q('[data-m="login-forget"]').addEventListener('click', () => { login.forget(); showSaved(); });
-  q<HTMLInputElement>('.la').addEventListener('change', (e) => { login.setAuto((e.target as HTMLInputElement).checked); showSaved(); });
+  q('[data-m="login-forget"]').addEventListener('click', () => { login?.forget(); showSaved(); });
+  q<HTMLInputElement>('.la').addEventListener('change', (e) => { login?.setAuto((e.target as HTMLInputElement).checked); showSaved(); });
   showSaved();
+  if (!login || site === 'adp') { q('[data-m="login"]').hidden = true; q('[data-login-line]').hidden = true; }
+  if (site === 'adp') {
+    q('[data-a="watch"]').hidden = true;
+    q('[data-a="json"]').hidden = true;
+    q('[data-a="notify"]').hidden = true;
+    q('[data-a="read"]').title = 'Read the 401k history now';
+  }
   let openedFor = ''; // the spreadsheet a question last opened the panel for
   let remembered = false;
   try { remembered = localStorage.getItem(MIN_KEY) === '1'; } catch { /* open */ }
