@@ -1,4 +1,5 @@
-import { periodChange, periodGain, periodsFor, shownPeriod, periodLabel, periodSlice, type Period, type Point } from '../../shared/history';
+import { periodGain, periodsFor, shownPeriod, periodLabel, periodSlice, type Period, type Point } from '../../shared/history';
+import { headPeriods, type Flow } from '../app/pnl';
 import { t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
 import { LineChart } from './LineChart';
@@ -7,36 +8,43 @@ import { ChangeRow } from './BalanceHead';
 import { GainLoss } from './GainLoss';
 import { useStore } from './useStore';
 
-// the words after the change: "3M balance change", "All-time balance change"
-const changeText = (p: Period, short = false): string => (p === 'All' ? t('All-time balance change') : t('{period} balance change', { period: periodLabel(p, short) }));
-// with the money put in set aside (the 401k): "3M gain", "All-time gain"
-const gainText = (p: Period, short = false): string => (p === 'All' ? t('All-time gain') : t('{period} gain', { period: periodLabel(p, short) }));
-/** a page's number for a period: the balance change, or, given the flows of money in and out (ADP), the gain without them */
-export type Flows = readonly { date: string; net: number }[];
-const periodResult = (series: Point[], period: Period, flows: Flows | undefined, short = false) =>
-  (flows ? { ch: periodGain(series, flows, period), text: gainText(period, short) } : { ch: periodChange(series, period), text: changeText(period, short) });
+// the name of a P&L line: the period itself, All as "All-time" (owner 2026-11-30: "instead of All-time gain -> All-time";
+// Fidelity's "1Y balance change" went with the balance change)
+const pnlText = (p: Period, short = false): string => (p === 'All' ? t('All-time') : periodLabel(p, short));
+/** the P&L of a period: the gain with the money put in or taken out during it set aside (shared/history.ts periodGain) */
+export type Flows = readonly Flow[];
 
 // the pref that holds a page's period: Fidelity Summary and ADP Summary each keep their own (owner 2026-11-30)
 export type PeriodPref = 'period' | 'adpPeriod';
 
-/** the chosen period's balance change as a row of the card's Today table (owner 2026-11-24: under Today, aligned) */
-export function PeriodChangeRow({ series, of = 'period', flows }: { series: Point[]; of?: PeriodPref; flows?: Flows }) {
+/**
+ * The P&L lines under the balance, rows of the card's Today table (owner 2026-11-24: under Today, aligned): the chosen
+ * period, then YTD and 1Y (app/pnl.ts headPeriods, owner 2026-11-30)
+ */
+export function PnlRows({ series, of = 'period', flows }: { series: Point[]; of?: PeriodPref; flows: Flows }) {
   const pr = useStore(prefs);
-  const period = shownPeriod(series, pr[of]);
-  const { ch, text } = periodResult(series, period, flows, true);
-  return ch ? <ChangeRow usd={ch.change} pct={ch.pct} text={text} period /> : null;
+  const chosen = shownPeriod(series, pr[of]);
+  return (
+    <>
+      {headPeriods(chosen, periodsFor(series)).map((p) => {
+        const ch = periodGain(series, flows, p);
+        return ch ? <ChangeRow key={p} usd={ch.change} pct={ch.pct} text={pnlText(p, true)} period={p === chosen} /> : null;
+      })}
+    </>
+  );
 }
 
 // The value of the chosen accounts over a period (Fidelity's own daily values), the period chips under it. `big` is the
 // zoomed copy (the card's ⤢, top right like on every card): taller, with every period.
-// The change is the balance change: deposits and withdrawals are in it, it is not a return
-// `big` shows the change line above the chart; the card shows it under the balance (PeriodChangeRow)
-export function BalanceChart({ series, big, empty, of = 'period', flows }: { series: Point[]; big?: boolean; empty?: string; of?: PeriodPref; flows?: Flows }) {
+// The line above the zoomed chart is the chosen period's P&L, the money put in or taken out set aside; the card shows
+// the P&L lines under the balance (PnlRows)
+export function BalanceChart({ series, big, empty, of = 'period', flows }: { series: Point[]; big?: boolean; empty?: string; of?: PeriodPref; flows: Flows }) {
   const pr = useStore(prefs);
   // only the periods the series covers, then All; a chosen period the series does not cover draws All
   const period = shownPeriod(series, pr[of]);
   const slice = periodSlice(series, period);
-  const { ch, text } = periodResult(series, period, flows);
+  const ch = periodGain(series, flows, period);
+  const text = pnlText(period);
   const up = (ch?.change ?? 0) >= 0;
   // every period on the card and in the zoom, in an EdgeScrollRow: what does not fit scrolls sideways, the fading side
   // with ‹ › says more are there and the chosen period is brought into view (owner 2026-11-28)

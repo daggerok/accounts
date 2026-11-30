@@ -2,8 +2,10 @@
 import type { Account, Dataset } from '../../shared/model';
 import { ACCOUNT_SORTS, movers, ofKind, payoutTotal, sortAccounts, sortDividends, toggleDivSort, yieldNote, DIV_SORTS, DIV_WINDOWS, type AccountSort, type DivSort } from '../app/derive';
 import { MOVERS_MAX, accountBetas, dividendsView, incomeView, summaryBase } from '../app/summary';
-import { BalanceChart, PeriodChangeRow } from './BalanceChart';
-import { BalanceHead, ChangeRow, FactRow } from './BalanceHead';
+import { BalanceChart, PnlRows } from './BalanceChart';
+import { BalanceHead, ChangeRow, FactRow, ReturnFacts } from './BalanceHead';
+import { fidelityFlows, paidIn, returnFacts } from '../app/pnl';
+import { periodGain } from '../../shared/history';
 import { animate } from './animate';
 import { memo, useMemo } from 'react';
 import { GainLoss } from './GainLoss';
@@ -49,6 +51,11 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
   const pr = useStore(prefs);
   const txns = useStore(transactions);
   const { tot, ps, n52, sectors, types, balance } = useMemo(() => summaryBase(ds, accounts), [ds, accounts]);
+  // the money put in or taken out of the shown accounts, and the head's facts: Total return = the all-time P&L,
+  // Dividends = paid in, Growth = the rest (app/pnl.ts)
+  const numbers = useMemo(() => accounts.map((a) => a.number), [accounts]);
+  const flows = useMemo(() => fidelityFlows(ds.history, numbers, txns?.rows ?? []), [ds.history, numbers, txns]);
+  const facts = useMemo(() => returnFacts(periodGain(balance, flows, 'All'), paidIn(txns, numbers, today)), [balance, flows, txns, numbers, today]);
   const moverPs = useMemo(() => ofKind(ps, pr.moversOf), [ps, pr.moversOf]);
   // on a big screen the movers and the dividends show as many rows as fit above the footer (useFitRows)
   const [moversBox, moversN] = useFitRows(5, MOVERS_MAX, 2, `${pr.moversBy}-${pr.moversOf}-${moverPs.length}`, 2);
@@ -89,20 +96,21 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
     <div className="-mb-4 gap-4 md:columns-2 lg:-mb-6 lg:gap-6 xl:columns-3" data-summary>
       {/* the last card of a column keeps its bottom margin; the negative one of this box takes it back, so the page ends
           at the cards and the footer alone is the gap under them */}
-      <Card id="balance" title={title} titleHint={titleHint} expand={<BalanceChart series={balance} big />}>
-        {/* the balance, Today and the period's change on the left, the other facts on the right (BalanceHead) */}
+      <Card id="balance" title={title} titleHint={titleHint} expand={<BalanceChart series={balance} flows={flows} big />}>
+        {/* the balance with Today and the P&L lines on the left, the facts on the right (BalanceHead); every P&L sets the
+            deposits and transfers aside (app/pnl.ts; owner 2026-11-30: "no needs to see a balance change Fidelity") */}
         <BalanceHead id="fidelity" value={usd(tot.balance)}
           lines={<>
             <ChangeRow usd={tot.todayGl} pct={tot.todayGlPct} text={t('Today')} />
-            <PeriodChangeRow series={balance} />
+            <PnlRows series={balance} flows={flows} />
           </>}
           facts={<>
-            <FactRow name={t('Total gain/loss')}><GainLoss usd={tot.totalGl} pct={tot.totalGlPct} /></FactRow>
+            <ReturnFacts facts={facts} />
             <FactRow name={t('Cost basis')}>{usd(tot.costBasis)}</FactRow>
             <FactRow name={t('Cash (core)')}>{usd(tot.cash)}</FactRow>
             {tot.pending !== 0 && <FactRow name={t('Pending activity')} hint={t('Not settled yet: buys, sells and transfers in progress')}>{signedUsd(tot.pending)}</FactRow>}
           </>} />
-        <BalanceChart series={balance} />
+        <BalanceChart series={balance} flows={flows} />
       </Card>
 
       <Card id="movers" title={t('Your top and bottom movers')} tools={(
@@ -224,7 +232,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
             only the taxable accounts are listed, and every kind of security: the ETFs and Stocks chips do not cut it */}
         {qualifiedYear.yes + qualifiedYear.no > 0 && (
           <p className="mt-2 text-xs text-slate-500 dark:text-slate-400" title={t("Dividends paid this year in the shown taxable accounts, by Fidelity's tax info: qualified out of qualified and non-qualified together; preliminary until the 1099")} data-income-qualified>
-            {t('Qualified dividends this year')}: <span className="num font-medium text-slate-700 dark:text-slate-200">{usd(qualifiedYear.yes)}</span> {t('of')} <span className="num">{usd(qualifiedYear.yes + qualifiedYear.no)}</span> <span className="num">({pct((qualifiedYear.yes / (qualifiedYear.yes + qualifiedYear.no)) * 100)})</span>
+            {t('Qualified dividends this year')}: <span className="num font-medium text-slate-700 dark:text-slate-200">{usd(qualifiedYear.yes)}</span> <span className="num">({pct((qualifiedYear.yes / (qualifiedYear.yes + qualifiedYear.no)) * 100)})</span> {t('of')} <span className="num">{usd(qualifiedYear.yes + qualifiedYear.no)}</span>
           </p>
         )}
       </Card>

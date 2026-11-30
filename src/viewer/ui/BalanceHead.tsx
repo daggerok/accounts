@@ -1,18 +1,21 @@
 /// <reference lib="esnext" />
 import type { ReactNode } from 'react';
+import { t } from '../app/i18n';
+import type { returnFacts } from '../app/pnl';
 import { GainLoss } from './GainLoss';
+import { signedUsd, usd } from './format';
 
 // The head of a balance card, one look for Fidelity Summary and ADP Summary (owner 2026-11-30: "why we have so different
 // balance headers? fix it"): the balance big on the left with its change lines under it as a table with no borders
 // (values in one column, words in the next; owner 2026-11-24), the other facts in a compact table on the right (owner
 // 2026-11-24: "move that part to top right"); they stay there on every card wider than a phone, the words of the lines
 // on the left wrap instead (owner 2026-11-30: "I want to have last 4 lines in right top"); on a phone the facts go under. Total gain/loss is the first fact on
-// both, and the head is at least as tall as the balance and two lines (5rem: 40 px + 2 x 20 px, or four facts of 20 px),
+// both, and the head is at least as tall as the balance and four lines (7.5rem: 40 px + 4 x 20 px, or six facts of 20 px),
 // so the chart starts at the same place on both cards (owner 2026-11-30: "total gain/loss must be on the same location",
-// "consistent"); ADP has one line, no Today
+// "consistent"); ADP has no Today line, Fidelity no Cash or Pending on ADP
 export function BalanceHead({ value, lines, facts, id }: { value: string; lines: ReactNode; facts: ReactNode; id?: string }) {
   return (
-    <div className="flex min-h-20 items-start justify-between gap-x-6 gap-y-2 max-sm:flex-wrap" data-balance-head={id}>
+    <div className="flex min-h-30 items-start justify-between gap-x-6 gap-y-2 max-sm:flex-wrap" data-balance-head={id}>
       <div className="min-w-0">
         <div className="num text-4xl font-semibold tracking-tight">{value}</div>
         <table className="text-sm"><tbody>{lines}</tbody></table>
@@ -36,5 +39,19 @@ export function ChangeRow({ usd, pct, text, period }: { usd: number | undefined;
       <td className="whitespace-nowrap pr-3 align-top"><GainLoss usd={usd} pct={pct} /></td>
       <td className="text-slate-500 dark:text-slate-400">{text}</td>
     </tr>
+  );
+}
+
+/**
+ * The first facts of both balance cards, in the same rows (owner 2026-11-30): Total return (the all-time P&L: growth,
+ * dividends and losses, the money put in set aside), then its two parts, Growth and Dividends; `--` until known
+ */
+export function ReturnFacts({ facts }: { facts: ReturnType<typeof returnFacts> }) {
+  return (
+    <>
+      <FactRow name={t('Total return')} hint={t('Everything earned or lost: the balance minus the money put in')}>{facts.total === null ? '--' : <GainLoss usd={facts.total} pct={facts.pct} />}</FactRow>
+      <FactRow name={t('Growth')} hint={t('Total return without the dividends: what the prices added')}>{facts.growth === null ? '--' : signedUsd(facts.growth)}</FactRow>
+      <FactRow name={t('Dividends')} hint={t('Dividends and interest paid in')}>{facts.dividends === null ? '--' : usd(facts.dividends)}</FactRow>
+    </>
   );
 }
