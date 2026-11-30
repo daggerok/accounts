@@ -7,6 +7,7 @@ declare const GM_getValue: ((key: string, def?: unknown) => unknown) | undefined
 declare const GM_setValue: ((key: string, value: unknown) => void) | undefined;
 declare const GM_deleteValue: ((key: string) => void) | undefined;
 declare const GM_notification: ((details: { title: string; text: string; timeout?: number }) => void) | undefined;
+declare const GM_openInTab: ((url: string, options?: { active?: boolean; insert?: boolean; setParent?: boolean }) => unknown) | undefined;
 declare const GM_addValueChangeListener: ((key: string, fn: (name: string, oldValue: unknown, newValue: unknown, remote: boolean) => void) => number) | undefined;
 
 // the script's own copy of the last read (written to the sheet from it); the viewer never gets it directly
@@ -51,6 +52,12 @@ export function gmSet(key: string, value: unknown): boolean {
 
 export function gmWatch(key: string, fn: (value: unknown) => void): void {
   try { if (typeof GM_addValueChangeListener === 'function') GM_addValueChangeListener(key, (_n, _o, v) => fn(v)); } catch { /* not available */ }
+}
+
+/** a new tab in the background, which no popup blocker stops (Tampermonkey opens it) */
+export function gmOpenTab(url: string): boolean {
+  try { if (typeof GM_openInTab === 'function') { GM_openInTab(url, { active: false, insert: true, setParent: true }); return true; } } catch { /* not available */ }
+  return false;
 }
 
 export function gmDelete(key: string): void {
