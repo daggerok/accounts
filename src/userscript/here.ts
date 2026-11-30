@@ -5,7 +5,7 @@
 // account list. So each account keeps the time of its own last read, and a page reads what is due among its accounts
 import type { Account } from '../shared/model';
 
-export const READS_KEY = 'fidelity-accounts.readsAt'; // ReadsAt as an object
+export const READS_KEY = 'accounts.readsAt'; // ReadsAt as an object
 export type ReadKind = 'history' | 'txns' | 'tax';
 export type ReadsAt = Record<string, Partial<Record<ReadKind, string>>>;
 

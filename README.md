@@ -1,10 +1,10 @@
-# fidelity-accounts
+# accounts
 
-Your Fidelity accounts in your own viewer and your own Google Sheet. A Tampermonkey script reads the Positions page in your logged-in browser, read only, and the viewer on GitHub Pages shows it: accounts as tabs, a Summary of cards and a Positions table. No server, no Fidelity API, no secrets in code, $0. Not affiliated with Fidelity
+Your accounts in your own viewer and your own Google Sheet: Fidelity today (the pages Fidelity Summary, Fidelity Positions and Fidelity Activity), other sources later. The project was named fidelity-accounts until 0.1.43: the old address https://daggerok.github.io/fidelity-accounts/ is gone, install the script again from the link below (it installs over the old one and keeps its storage; only the 🔑 login is saved once more). A Tampermonkey script reads the Positions page in your logged-in browser, read only, and the viewer on GitHub Pages shows it: accounts as tabs, a Summary of cards and a Positions table. No server, no Fidelity API, no secrets in code, $0. Not affiliated with Fidelity
 
-Live: https://daggerok.github.io/fidelity-accounts/
+Live: https://daggerok.github.io/accounts/
 
-Script: https://daggerok.github.io/fidelity-accounts/fidelity-accounts-sync.user.js
+Script: https://daggerok.github.io/accounts/accounts-sync.user.js
 
 ## Get started
 
@@ -32,7 +32,7 @@ One way: Fidelity -> your Google Sheet -> the viewer. The viewer only asks for a
 ```
 
 - The Positions page keeps Fidelity's own answer (about 100 fields per position) in its grid. A tiny reader in the page copies those rows, no extra request is sent. It reads once when Positions opens and when you press ⬇ on the corner panel; with 👀 on it reads Positions every 10 minutes while the market is open (on Positions with the page's own Refresh Positions button, from another page with a trip to Positions and back) and writes the changes to the sheet at most every 10 minutes (at once when you asked)
-- The account list on the left gives the groups (Investment, Retirement) and balances. Under the navbar a panel of the same look holds the page tabs (Summary, Positions) on the left and the time of our last read (As of) on the right. In the viewer the accounts strip sits in the navbar (All accounts on the left, the rest scrolls sideways with ‹ ›) and shows accounts as solid chips and groups as outlined ones, names only (the numbers are on the Balance card), in the middle between the logo and the buttons while they all fit; a click on All accounts or a group folds or unfolds it, a click on an account shows only it, and the checkboxes choose any set (All accounts ticks or clears every account, a group its own accounts)
+- The account list on the left gives the groups (Investment, Retirement) and balances. Under the navbar a panel of the same look holds the page tabs (Fidelity Summary, Fidelity Positions, Fidelity Activity; on a narrow screen the row scrolls sideways) on the left and the time of our last read (As of) on the right. In the viewer the accounts strip sits in the navbar (All accounts on the left, the rest scrolls sideways with ‹ ›) and shows accounts as solid chips and groups as outlined ones, names only (the numbers are on the Balance card), in the middle between the logo and the buttons while they all fit; a click on All accounts or a group folds or unfolds it, a click on an account shows only it, and the checkboxes choose any set (All accounts ticks or clears every account, a group its own accounts)
 - Summary cards, titled in the green of the logo: the first one is named after what is shown (All accounts, a group, or the chosen accounts joined by +; the time of our last read sits on the right of the tabs as "As of"), movers by % or $ (the biggest loser at the very bottom), accounts sorted by value or by today's or total P&L in $ or %, upcoming dividends with the expected payout for the shares held (ex-dates until the end of the month by default, MTD, 1M, QTD or 1Q on the right; ⤢ adds the DRIP of each, per account, summed over the accounts still short, with the total to buy), tickers near a 52-week high in green and near a low in red; ⤢ on a card opens its full view big
 - Positions table: our own columns first, then Fidelity's (every column of Fidelity's own view is there: quote data, fundamentals, returns, expense ratios and more; the ones beyond your view start hidden, turn them on in the columns window). DRIP and DRIP $: how many shares, or dollars at the last price, to buy so the next dividend of that position buys at least 0.001 share by DRIP (Fidelity reinvests to 3 decimals). A plus is what to buy (rounded up, so it is enough), a minus in green means the next payout already buys 0.001 share or more. Example: DRIP +0.012 and DRIP $ +$5.23 = buy 0.012 shares or $5.23 of them. Min. DRIP and Min. DRIP $ (hidden at first): the fewest shares, or their dollars, to hold so the next dividend buys 0.001 share, the same in every account. Adj. DRIP $ and Adj. min. DRIP $ (hidden at first): the same dollars as an order Fidelity takes, so an amount under $1 shows as $1. The sliders icon in the Symbol header opens the columns window: all columns by group with a filter on the left, the chosen ones in order on the right, moved by ≡ (mouse, finger or arrow keys); changes show at once, Default brings the default columns back
 - Activity: the dividends and the interest of the shown accounts, one line a payment with what it bought by DRIP beside it (shares, price, dollars) or "no DRIP: left as cash"; today's lines are bold; periods 1M, 3M, YTD, 1Y, All; the totals follow the filters. Other kinds of activity come later
@@ -86,7 +86,7 @@ Bun, Parcel, React 19, TypeScript, Tailwind 4. All code lives in `src/`:
 
 ```bash
 bun install
-bun run serve        # http://localhost:1237, with a dev userscript at /fidelity-accounts-sync.user.js
+bun run serve        # http://localhost:1237, with a dev userscript at /accounts-sync.user.js
 bun test
 bun run build        # dist/: the viewer and the userscript
 ```

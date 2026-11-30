@@ -13,8 +13,11 @@ test('header: markers, version, matches, grants; localhost only in the dev build
   expect(h).toContain('@version      1.2.3');
   expect(h).toContain('@match        https://digital.fidelity.com/ftgw/digital/portfolio/*');
   expect(h).toContain('@match        https://digital.fidelity.com/prgw/digital/login/*');
-  expect(h).toContain('@match        https://daggerok.github.io/fidelity-accounts/*');
-  expect(h).toContain('@updateURL    https://daggerok.github.io/fidelity-accounts/fidelity-accounts-sync.user.js');
+  expect(h).toContain('@match        https://daggerok.github.io/accounts/*');
+  expect(h).toContain('@updateURL    https://daggerok.github.io/accounts/accounts-sync.user.js');
+  // the Tampermonkey identity is the earlier one: the script installs over the copy the owner has
+  expect(h).toContain('@name         fidelity-accounts sync');
+  expect(h).toContain('@namespace    https://github.com/daggerok/fidelity-accounts');
   expect(h).not.toContain('localhost');
   expect(userscriptHeader('1.2.3', true)).toContain('@match        http://localhost:1237/*');
   expect(h).not.toMatch(/token|secret|password/i);

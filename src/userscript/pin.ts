@@ -4,7 +4,7 @@
 // and can post to a viewer window it opened: without a pin a sibling page could swap the id and get every write
 // (accounts, positions, transactions). So a new id is written to only after Allow on the Fidelity corner panel (another
 // origin, no sibling page can script it); a declined id is remembered and not asked again
-export const PIN_KEY = 'fidelity-accounts.sheetsPin'; // { id, declined }: the allowed spreadsheet, the last declined one
+export const PIN_KEY = 'accounts.sheetsPin'; // { id, declined }: the allowed spreadsheet, the last declined one
 
 export interface Pin { id: string; declined: string }
 

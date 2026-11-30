@@ -4,7 +4,7 @@
 // a copy to the content side when it changed and stayed the same for one more tick (quotes columns fill a little
 // after the rows), or at once when asked. It sends no request and touches nothing on the page.
 // GM_addElement puts it in the page past the site's CSP (twitter 2.2.4 lesson); GM_* through typeof in try/catch
-export const PAGE_TAG = 'fidelity-accounts-page';
+export const PAGE_TAG = 'accounts-page';
 
 declare const GM_addElement: ((tag: string, attrs: Record<string, string>) => HTMLElement) | undefined;
 

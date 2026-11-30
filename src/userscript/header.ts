@@ -1,22 +1,25 @@
 /// <reference lib="esnext" />
-// Tampermonkey header of dist/fidelity-accounts-sync.user.js (scripts/build-userscript.ts puts it in front of the bundle)
-export const PAGES_URL = 'https://daggerok.github.io/fidelity-accounts/';
+// Tampermonkey header of dist/accounts-sync.user.js (scripts/build-userscript.ts puts it in front of the bundle)
+export const PAGES_URL = 'https://daggerok.github.io/accounts/';
 export const PORTFOLIO_URL = 'https://digital.fidelity.com/ftgw/digital/portfolio/';
 export const POSITIONS_URL = 'https://digital.fidelity.com/ftgw/digital/portfolio/positions';
 export const LOGIN_URL = 'https://digital.fidelity.com/prgw/digital/login/';
 export const DEV_PORT = 1237;
 export const DEV_URL = `http://localhost:${DEV_PORT}/`;
-export const USERSCRIPT_FILE = 'fidelity-accounts-sync.user.js';
+export const USERSCRIPT_FILE = 'accounts-sync.user.js';
 
 // dev: the dev-server build also runs on localhost; the published script never does (mykplan-adp review 2026-11-22:
 // any local app on that port would receive the data)
 export function userscriptHeader(version: string, dev = false): string {
   return [
     '// ==UserScript==',
+    // the name and the namespace of the time the app was called fidelity-accounts, kept on purpose: Tampermonkey tells
+    // scripts apart by these two, so with them the script from the new address installs over the earlier one and keeps
+    // its storage (the saved login, the allowed spreadsheet, the data). Never change them
     '// @name         fidelity-accounts sync',
-    '// @namespace    https://github.com/daggerok/fidelity-accounts', // never change: Tampermonkey tells scripts apart by name and namespace
+    '// @namespace    https://github.com/daggerok/fidelity-accounts',
     `// @version      ${version}`,
-    '// @description  Reads your own Fidelity positions in your logged-in browser (read only) and hands them to the fidelity-accounts viewer and your Google Sheet',
+    '// @description  Reads your own Fidelity positions in your logged-in browser (read only) and hands them to the accounts viewer and your Google Sheet',
     '// @author       daggerok',
     `// @homepageURL  ${PAGES_URL}`,
     ...(dev ? [] : [`// @updateURL    ${PAGES_URL}${USERSCRIPT_FILE}`, `// @downloadURL  ${PAGES_URL}${USERSCRIPT_FILE}`]),

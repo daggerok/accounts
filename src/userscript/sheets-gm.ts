@@ -8,7 +8,7 @@ import { SET_TABS, fingerprint, markUpdated, pushBetas, pushPositions, pushSumma
 import { TRANSACTIONS } from '../shared/sheets/tabs';
 import type { TxnStore } from '../shared/transactions';
 
-export const GOOGLE_KEY = 'fidelity-accounts.google'; // JSON { token, expiresAt, spreadsheetId }
+export const GOOGLE_KEY = 'accounts.google'; // JSON { token, expiresAt, spreadsheetId }
 export interface GoogleHandoff { token: string; expiresAt: number; spreadsheetId: string }
 
 type GmRequest = (d: {

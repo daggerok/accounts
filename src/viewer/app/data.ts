@@ -25,7 +25,7 @@ export const loginSaved = createStore<boolean | null>(null);
 // the script's storage, so the Fidelity tab (its badge has the same switch) and every viewer tab agree, and mirrored in
 // this browser's localStorage so 👀 shows right at once after a reload. `watchChosen`: switched at least once, so the
 // viewer never switches it on by itself again
-const WATCH_MIRROR = 'fidelity-accounts.watch';
+const WATCH_MIRROR = 'accounts.watch';
 const mirror = (): string | null => { try { return localStorage.getItem(WATCH_MIRROR); } catch { return null; } };
 export const watching = createStore<boolean>(mirror() === 'on');
 export const watchChosen = createStore<boolean>(mirror() !== null);
@@ -41,7 +41,7 @@ export interface SheetPin { waiting: 'ask' | 'declined'; tail: string }
 export const sheetPin = createStore<SheetPin | null>(null);
 export const notices = createStore<Notice[]>([]);
 export function setNotify(on: boolean): void {
-  window.postMessage({ type: 'fidelity-accounts:notify-set', on }, location.origin);
+  window.postMessage({ type: 'accounts:notify-set', on }, location.origin);
   notifyOn.set(on);
   if (!on) notices.set([]);
 }
@@ -81,7 +81,7 @@ export function accept(input: string | Dataset, source: Source): boolean {
 }
 
 /** ask an open Fidelity tab to read the positions now (a read; the command is used once and only for 2 minutes) */
-export const requestSync = (): void => { window.postMessage({ type: 'fidelity-accounts:command', mode: 'sync' }, location.origin); };
+export const requestSync = (): void => { window.postMessage({ type: 'accounts:command', mode: 'sync' }, location.origin); };
 
 // settles once the cached copies are restored, read or not (cacheGet answers null on any failure): app/google.ts waits
 // for it before choosing between the changed sets and a full read, else a reload with a saved Google sign-in saw no data
@@ -101,23 +101,23 @@ export function clearData(): void {
 export function startData(): void {
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || typeof e.data.json !== 'string') return;
-    if (e.data.type === 'fidelity-accounts:run') {
+    if (e.data.type === 'accounts:run') {
       try { runState.set(JSON.parse(e.data.json) as RunState); } catch { /* ignore */ }
     }
-    if (e.data.type === 'fidelity-accounts:contract') {
+    if (e.data.type === 'accounts:contract') {
       try { contract.set(JSON.parse(e.data.json) as Report); } catch { /* ignore */ }
     }
-    if (e.data.type === 'fidelity-accounts:watch') {
+    if (e.data.type === 'accounts:watch') {
       try {
         const w = JSON.parse(e.data.json) as { on?: boolean; chosen?: boolean };
         watching.set(!!w.on);
         if (w.chosen) { watchChosen.set(true); remember(!!w.on); }
       } catch { /* ignore */ }
     }
-    if (e.data.type === 'fidelity-accounts:notify') {
+    if (e.data.type === 'accounts:notify') {
       try { notifyOn.set(!!(JSON.parse(e.data.json) as { on?: boolean }).on); } catch { /* ignore */ }
     }
-    if (e.data.type === 'fidelity-accounts:sheet-pin') {
+    if (e.data.type === 'accounts:sheet-pin') {
       try {
         const p = JSON.parse(e.data.json) as { waiting?: unknown; tail?: unknown };
         sheetPin.set((p.waiting === 'ask' || p.waiting === 'declined') && typeof p.tail === 'string' ? { waiting: p.waiting, tail: p.tail.slice(-7) } : null);
@@ -125,11 +125,11 @@ export function startData(): void {
     }
     // a visible viewer is where the Fidelity tab's notices show (no browser notification then, shared/notice.ts): they
     // come here only while 🔔 is on (the script sends none otherwise), and notifyOn mirrors that same switch
-    if (e.data.type === 'fidelity-accounts:notice') {
+    if (e.data.type === 'accounts:notice') {
       const n = freshNotice(e.data.json, Date.now());
       if (n && notifyOn.get()) notices.set(pushNotice(notices.get(), n));
     }
-    if (e.data.type === 'fidelity-accounts:login') {
+    if (e.data.type === 'accounts:login') {
       try { loginSaved.set(!!(JSON.parse(e.data.json) as { saved?: boolean }).saved); } catch { /* ignore */ }
     }
   });
@@ -139,20 +139,20 @@ export function startData(): void {
   ]).then(() => undefined, () => undefined);
   // an IndexedDB that never answers must not hold the Google connection: after RESTORE_WAIT_MS it goes on without the cache
   restored = Promise.race([restore, new Promise<void>((resolve) => { setTimeout(resolve, RESTORE_WAIT_MS); })]);
-  window.postMessage({ type: 'fidelity-accounts:request' }, location.origin);
-  window.postMessage({ type: 'fidelity-accounts:hello' }, location.origin);
+  window.postMessage({ type: 'accounts:request' }, location.origin);
+  window.postMessage({ type: 'accounts:hello' }, location.origin);
   // a reload of the viewer asks for fresh positions (owner 2026-11-24: "cmd+r doest helped"): when the script is there,
   // an open Fidelity tab presses its own Refresh Positions (a read) and the new copy follows in a few seconds. No age
   // rule: the read time says nothing about Fidelity's numbers, and Fidelity's "As of" label keeps the page load time
   // after Refresh Positions (seen live 2026-11-24), so neither can tell a stale copy
-  setTimeout(() => { if (document.documentElement.dataset.fidelityAccountsUserscript) requestSync(); }, 1500);
+  setTimeout(() => { if (document.documentElement.dataset.accountsUserscript) requestSync(); }, 1500);
 }
 
 
-export const openFidelity = (): void => { window.open(POSITIONS_URL, 'fidelity-accounts-sync'); };
+export const openFidelity = (): void => { window.open(POSITIONS_URL, 'accounts-sync'); };
 
 function applyWatch(on: boolean): void {
-  window.postMessage({ type: 'fidelity-accounts:watch-set', on }, location.origin);
+  window.postMessage({ type: 'accounts:watch-set', on }, location.origin);
   watching.set(on);
   watchChosen.set(true);
   remember(on);
@@ -161,7 +161,7 @@ function applyWatch(on: boolean): void {
 /** 👀 on: Fidelity opens on Positions (one named tab, reused) and keeps refreshing; off: the tab stops refreshing */
 export function setWatch(on: boolean): void {
   applyWatch(on);
-  if (on) window.open(POSITIONS_URL, 'fidelity-accounts-sync');
+  if (on) window.open(POSITIONS_URL, 'accounts-sync');
 }
 
 /**
@@ -170,7 +170,7 @@ export function setWatch(on: boolean): void {
  * posted or remembered and a popup asks for the click (no `noopener` here: with it window.open always returns null)
  */
 export function autoWatch(): boolean {
-  if (!window.open(POSITIONS_URL, 'fidelity-accounts-sync')) {
+  if (!window.open(POSITIONS_URL, 'accounts-sync')) {
     notices.set(pushNotice(notices.get(), { at: Date.now(), level: 'error', text: t('The browser blocked the Fidelity window: press 👀 to start watching') }));
     return false;
   }

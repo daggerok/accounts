@@ -1,12 +1,12 @@
 {
-  "name": "fidelity-accounts",
-  "version": "0.1.43",
+  "name": "accounts",
+  "version": "0.1.44",
   "private": true,
-  "description": "Own viewer of your Fidelity accounts: a Tampermonkey script reads your positions (read only) into your Google Sheet",
+  "description": "Own viewer of your accounts (Fidelity first): a Tampermonkey script reads your positions (read only) into your Google Sheet",
   "source": "src/viewer/index.html",
   "scripts": {
     "clean": "rimraf -rf dist",
-    "build-github-pages": "npm run build -- --public-url=/fidelity-accounts/",
+    "build-github-pages": "npm run build -- --public-url=/accounts/",
     "preserve": "bun src/build/build-userscript.ts --dev",
     "serve": "parcel --port 1237 --no-cache --no-source-maps --dist-dir ./dist",
     "prebuild": "npm run clean",

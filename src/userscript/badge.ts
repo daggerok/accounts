@@ -5,7 +5,7 @@
 // through `host.shadowRoot`, read the password while it is typed or press Save with other values, and press Allow of a
 // new spreadsheet (review 2026-11-25). A page script that replaces attachShadow before this script runs could still
 // catch it; that is beyond what a userscript panel can prevent
-export const MIN_KEY = 'fidelity-accounts-badge-minimized';
+export const MIN_KEY = 'accounts-badge-minimized';
 
 // the saved user name shown on the panel: its first 3 characters and stars; short names show less
 export const maskUser = (u: string): string => `${u.slice(0, Math.min(3, Math.max(1, u.length - 2)))}****`;
@@ -34,7 +34,7 @@ export interface LoginHooks {
 
 export function mountBadge(version: string, onAction: (a: Action) => void, login: LoginHooks): Badge {
   const host = document.createElement('div');
-  host.id = 'fidelity-accounts-badge';
+  host.id = 'accounts-badge';
   const root = host.attachShadow({ mode: 'closed' });
   root.innerHTML = `
     <style>
@@ -66,9 +66,9 @@ export function mountBadge(version: string, onAction: (a: Action) => void, login
       .read { color: #22c55e; }
       .json { color: #f59e0b; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
     </style>
-    <button class="mini" data-m="restore" title="fidelity-accounts: show the panel" hidden><span class="dot"></span><span class="ml"></span></button>
+    <button class="mini" data-m="restore" title="accounts: show the panel" hidden><span class="dot"></span><span class="ml"></span></button>
     <div class="b" role="status">
-      <div class="row"><span class="dot"></span><b>fidelity-accounts ${version}</b><span class="hint">read only</span>
+      <div class="row"><span class="dot"></span><b>accounts ${version}</b><span class="hint">read only</span>
         <button data-m="login" title="Optional: your Fidelity login, so the script logs in by itself">🔑</button>
         <button class="min" data-m="minimize" title="Minimize to a small icon">–</button></div>
       <div class="row">
@@ -150,7 +150,7 @@ export function mountBadge(version: string, onAction: (a: Action) => void, login
       host.dataset.watching = on ? 'yes' : 'no';
       // the dot is green while 👀 watches, grey when it does not (owner 2026-11-24)
       root.querySelectorAll('.dot').forEach((d) => d.classList.toggle('on', on));
-      q('.mini').title = on ? 'fidelity-accounts: watching · show the panel' : 'fidelity-accounts: not watching · show the panel';
+      q('.mini').title = on ? 'accounts: watching · show the panel' : 'accounts: not watching · show the panel';
     },
     notifying(on) {
       // 🔔 on, 🔕 off: the same switch as Notifications in the viewer's ⚙️ (shared/notice.ts)

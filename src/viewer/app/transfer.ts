@@ -5,10 +5,11 @@
 // password that is typed at export and at import and kept nowhere. The file is plain JSON whose only readable parts
 // are the salt and the nonce (random, made here, never typed). Never in the file: the Google token (it lives an hour
 // and is another sign-in away) and anything the script keeps on Fidelity
+import { EARLIER_NAME, renamedKey } from '../../shared/rename';
 import { CONFIG_KEY } from '../../shared/sheets/gis';
 import { VIEW_KEYS } from './prefs';
 
-export const FILE_APP = 'fidelity-accounts';
+export const FILE_APP = 'accounts';
 export const ITERATIONS = 600000;
 export const MIN_PASSWORD = 8;
 /** the only keys that leave this browser and the only ones a file may write */
@@ -46,7 +47,8 @@ export async function encryptSettings(settings: Record<string, string>, password
 export async function decryptSettings(text: string, password: string): Promise<Record<string, string> | TransferError> {
   let f: Partial<SettingsFile>;
   try { f = JSON.parse(text) as Partial<SettingsFile>; } catch { return 'not-ours'; }
-  const ours = f && f.app === FILE_APP && f.kind === 'settings' && f.v === 1 && typeof f.salt === 'string' && typeof f.iv === 'string' && typeof f.data === 'string'
+  // a file exported under the app's earlier name is ours too: its keys get their new names
+  const ours = f && (f.app === FILE_APP || f.app === EARLIER_NAME) && f.kind === 'settings' && f.v === 1 && typeof f.salt === 'string' && typeof f.iv === 'string' && typeof f.data === 'string'
     && typeof f.iterations === 'number' && f.iterations >= 1 && f.iterations <= 5000000;
   if (!ours) return 'not-ours';
   try {
@@ -54,7 +56,7 @@ export async function decryptSettings(text: string, password: string): Promise<R
     const json = JSON.parse(new TextDecoder().decode(plain)) as Record<string, unknown>;
     const out: Record<string, string> = {};
     // a file writes only the keys this app exports, whatever else it carries
-    TRANSFER_KEYS.forEach((k) => { const v = json?.[k]; if (typeof v === 'string') out[k] = v; });
+    Object.keys(json ?? {}).forEach((k) => { const to = renamedKey(k); const v = json[k]; if (TRANSFER_KEYS.includes(to) && typeof v === 'string' && out[to] === undefined) out[to] = v; });
     return out;
   } catch { return 'wrong-password'; }
 }

@@ -9,7 +9,7 @@ import { ALL_TYPES, TYPE_HELP, TYPE_NAMES } from '../../shared/typed-columns';
 import { RU } from '../app/i18n/ru';
 
 beforeAll(() => {
-  GlobalRegistrator.register({ url: 'https://daggerok.github.io/fidelity-accounts/' });
+  GlobalRegistrator.register({ url: 'https://daggerok.github.io/accounts/' });
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 afterAll(() => GlobalRegistrator.unregister());

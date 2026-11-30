@@ -6,7 +6,8 @@ import { buildDataset, type GridRow } from '../shared/parse';
 import { mergeDatasets, parseDataset, type Account } from '../shared/model';
 import { mountBadge, type Badge } from './badge';
 import { COMMAND_KEY, SYNC_AT_KEY, freshCommand, syncAllowed } from './command';
-import { DATASET_KEY, RUN_KEY, SHEETS_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, gmDelete, gmGet, gmSet, gmWatch, notify } from './gm';
+import { DATASET_KEY, RUN_KEY, SHEETS_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, gmDelete, gmGet, gmMigrate, gmSet, gmWatch, notify } from './gm';
+import { EARLIER_NAME, migrateStorage } from '../shared/rename';
 import { POSITIONS_URL } from './header';
 import { PAGE_TAG, askGrid, injectPageReader } from './inject';
 import { pagePost, readHistory } from './history-sync';
@@ -35,17 +36,17 @@ declare const __VERSION__: string;
 const VERSION = typeof __VERSION__ === 'string' ? __VERSION__ : 'dev';
 
 // Tampermonkey storage keys (this script only)
-const LOGIN_KEY = 'fidelity-accounts.login'; // { user, pass }: never leaves Tampermonkey storage
-const AUTO_KEY = 'fidelity-accounts.autoLogin'; // log in whenever the login page opens (default on, owner 2026-11-23)
-const PRINTS_KEY = 'fidelity-accounts.sheetsPrints'; // { id, prints, chunks }: each set's last write to that sheet (skip same content), the parts of fidelity_transactions
-const ASKED_KEY = 'fidelity-accounts.sheetsAskedFor'; // the spreadsheet the last "waits for Allow" notice was about (one notice, not one per page)
-const RESUME_KEY = 'fidelity-accounts.resume'; // { at }: a sync asked while logged out, go to Positions after the login
-const FLOW_KEY = 'fidelity-accounts.loginFlowAt';
-const PASS_KEY = 'fidelity-accounts.loginPassAt';
-const REFUSED_KEY = 'fidelity-accounts.loginRefusedAt'; // the saved password was refused: no auto login until 🔑 Save
+const LOGIN_KEY = 'accounts.login'; // { user, pass }: never leaves Tampermonkey storage
+const AUTO_KEY = 'accounts.autoLogin'; // log in whenever the login page opens (default on, owner 2026-11-23)
+const PRINTS_KEY = 'accounts.sheetsPrints'; // { id, prints, chunks }: each set's last write to that sheet (skip same content), the parts of fidelity_transactions
+const ASKED_KEY = 'accounts.sheetsAskedFor'; // the spreadsheet the last "waits for Allow" notice was about (one notice, not one per page)
+const RESUME_KEY = 'accounts.resume'; // { at }: a sync asked while logged out, go to Positions after the login
+const FLOW_KEY = 'accounts.loginFlowAt';
+const PASS_KEY = 'accounts.loginPassAt';
+const REFUSED_KEY = 'accounts.loginRefusedAt'; // the saved password was refused: no auto login until 🔑 Save
 const RESUME_MAX_AGE_MS = 30 * 60 * 1000;
 // the live check of the contract with Fidelity (src/shared/contract.ts): the newest result per entry, for the panel and the viewer
-const CONTRACT_KEY = 'fidelity-accounts.contract';
+const CONTRACT_KEY = 'accounts.contract';
 function report(checked: string[], findings: Finding[]): Report {
   const prev = (() => { try { return JSON.parse(gmGet<string>(CONTRACT_KEY, '')) as Report; } catch { return null; } })();
   const next = mergeReport(prev, { at: new Date().toISOString(), checked, findings });
@@ -116,7 +117,7 @@ function onPortfolio(): void {
     if (!notifying()) return;
     gmSet(NOTICE_KEY, makeNotice(level, words, Date.now()));
     if (viewerOnScreen(gmGet<unknown>(VIEWER_KEY, null), Date.now())) return;
-    notify(level === 'error' ? 'fidelity-accounts: error' : 'fidelity-accounts', say(words), level === 'error' ? 0 : NOTICE_OK_MS);
+    notify(level === 'error' ? 'accounts: error' : 'accounts', say(words), level === 'error' ? 0 : NOTICE_OK_MS);
   };
   // the page to come back to after this visit of Positions (trip.ts)
   const trip = onPositions() ? freshTrip(gmGet<unknown>(TRIP_KEY, null), Date.now()) : null;
@@ -144,7 +145,7 @@ function onPortfolio(): void {
     if (a === 'read') { badge.status('reading the positions…'); goPositions(); }
     if (a === 'watch') gmSet(WATCH_KEY, !watching());
     if (a === 'notify') gmSet(NOTIFY_KEY, !notifying());
-    if (a === 'json') { const saved = gmGet<string | null>(DATASET_KEY, null); if (saved) download(`fidelity-accounts-${new Date().toISOString().slice(0, 10)}.json`, saved); }
+    if (a === 'json') { const saved = gmGet<string | null>(DATASET_KEY, null); if (saved) download(`accounts-${new Date().toISOString().slice(0, 10)}.json`, saved); }
     // Allow pins the spreadsheet that was shown, and only while the viewer still hands it over (a swap in between asks
     // again); every stored set is then written to it, so a new sheet fills without waiting for the next reads
     if (a === 'sheet-allow') {
@@ -520,7 +521,7 @@ function onLogin(): void {
       checkedRefusal = true;
       if (passwordRefused(document, first, now)) {
         gmSet(REFUSED_KEY, now);
-        notify('fidelity-accounts: saved password refused', 'Fidelity did not accept the saved login: log in yourself and save the new password under 🔑');
+        notify('accounts: saved password refused', 'Fidelity did not accept the saved login: log in yourself and save the new password under 🔑');
         badge.status('!the saved password was refused: log in yourself and save the new one under 🔑');
         clearInterval(timer);
         return;
@@ -534,7 +535,7 @@ function onLogin(): void {
       gmSet(PASS_KEY, now);
       badge.status('logging in with the saved login…');
     }
-    if (step === 'mfa') { notify('fidelity-accounts: enter the code', 'Fidelity asks for a one-time code: type it, reading starts after the login'); badge.status('!type the one-time code: reading starts after the login'); }
+    if (step === 'mfa') { notify('accounts: enter the code', 'Fidelity asks for a one-time code: type it, reading starts after the login'); badge.status('!type the one-time code: reading starts after the login'); }
     if (step === 'too-soon') badge.status('!an automatic login was tried less than 30 minutes ago: log in yourself (no lockout)');
     // not one password field with a user name (a change-password or reset form?): nothing typed; looked at again each
     // second while the page renders, until the 2 minutes are over
@@ -545,35 +546,35 @@ function onLogin(): void {
 
 // Viewer page (GitHub Pages or the dev server): mark the page and hand over the data, now and on every change
 function onViewer(): void {
-  document.documentElement.dataset.fidelityAccountsUserscript = VERSION;
+  document.documentElement.dataset.accountsUserscript = VERSION;
   const post = (type: string, json: unknown) => { if (typeof json === 'string') window.postMessage({ type, json }, location.origin); };
   // `chosen`: the owner switched 👀 on or off at least once (here, on the Fidelity badge or in the viewer); the viewer
   // then never switches it on by itself (owner 2026-11-24: "do not want if it was disabled previously")
-  const postWatch = () => post('fidelity-accounts:watch', JSON.stringify({ on: gmGet<boolean>(WATCH_KEY, false) === true, chosen: gmGet<boolean | null>(WATCH_KEY, null) !== null }));
+  const postWatch = () => post('accounts:watch', JSON.stringify({ on: gmGet<boolean>(WATCH_KEY, false) === true, chosen: gmGet<boolean | null>(WATCH_KEY, null) !== null }));
   // 🔔 on or off (shared/notice.ts), and each new notice of the Fidelity tab for the popup
-  const postNotify = () => post('fidelity-accounts:notify', JSON.stringify({ on: gmGet<boolean>(NOTIFY_KEY, false) === true }));
+  const postNotify = () => post('accounts:notify', JSON.stringify({ on: gmGet<boolean>(NOTIFY_KEY, false) === true }));
   // a handed-over spreadsheet that waits for Allow (or was declined) on the Fidelity panel (pin.ts): status only, the tail
   // of the id, so the viewer can say where to confirm. A sheet the Fidelity tab will pin by itself (adopt) does not wait
   const postPin = () => {
     const id = handoffSheet(gmGet<string | null>(GOOGLE_KEY, null));
     const step = pinFor(id);
-    post('fidelity-accounts:sheet-pin', JSON.stringify(step === 'ask' || step === 'declined' ? { waiting: step, tail: idTail(id) } : { waiting: null }));
+    post('accounts:sheet-pin', JSON.stringify(step === 'ask' || step === 'declined' ? { waiting: step, tail: idTail(id) } : { waiting: null }));
   };
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data) return;
     // the Google token after ☁️ and each silent renew: the Fidelity tab writes the fidelity_* tabs with it, to the pinned
     // spreadsheet only (a page of this origin may post another id: it waits for Allow on Fidelity, pin.ts)
-    if (e.data.type === 'fidelity-accounts:google' && typeof e.data.json === 'string') { gmSet(GOOGLE_KEY, e.data.json); postPin(); }
-    if (e.data.type === 'fidelity-accounts:command' && e.data.mode === 'sync') gmSet(COMMAND_KEY, JSON.stringify({ mode: 'sync', at: Date.now() }));
-    if (e.data.type === 'fidelity-accounts:watch-set' && typeof e.data.on === 'boolean') gmSet(WATCH_KEY, e.data.on);
-    if (e.data.type === 'fidelity-accounts:notify-set' && typeof e.data.on === 'boolean') gmSet(NOTIFY_KEY, e.data.on);
-    if (e.data.type === 'fidelity-accounts:request') { post('fidelity-accounts:run', gmGet(RUN_KEY, null)); post('fidelity-accounts:contract', gmGet(CONTRACT_KEY, null)); }
+    if (e.data.type === 'accounts:google' && typeof e.data.json === 'string') { gmSet(GOOGLE_KEY, e.data.json); postPin(); }
+    if (e.data.type === 'accounts:command' && e.data.mode === 'sync') gmSet(COMMAND_KEY, JSON.stringify({ mode: 'sync', at: Date.now() }));
+    if (e.data.type === 'accounts:watch-set' && typeof e.data.on === 'boolean') gmSet(WATCH_KEY, e.data.on);
+    if (e.data.type === 'accounts:notify-set' && typeof e.data.on === 'boolean') gmSet(NOTIFY_KEY, e.data.on);
+    if (e.data.type === 'accounts:request') { post('accounts:run', gmGet(RUN_KEY, null)); post('accounts:contract', gmGet(CONTRACT_KEY, null)); }
     // Full reset in the viewer: the script forgets its copy of the data, the last read and the Google token (the
     // Fidelity login stays: 🔑 on Fidelity manages it). The spreadsheet pin (PIN_KEY) and the time of the last sync command
     // stay too: any page of this origin can post this message, so a reset must not open the way to another sheet. With
     // the prints gone the next handoff cannot be adopted either: the same sheet as the pin writes on, another one asks
-    if (e.data.type === 'fidelity-accounts:forget') [DATASET_KEY, RUN_KEY, GOOGLE_KEY, COMMAND_KEY, RESUME_KEY, WATCH_KEY, CONTRACT_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, PRINTS_KEY, TRIP_KEY, NOTIFY_KEY, NOTICE_KEY, READS_KEY].forEach(gmDelete);
-    if (e.data.type === 'fidelity-accounts:hello') { post('fidelity-accounts:login', JSON.stringify({ saved: !!gmGet<Login | null>(LOGIN_KEY, null) })); postWatch(); postNotify(); postPin(); }
+    if (e.data.type === 'accounts:forget') [DATASET_KEY, RUN_KEY, GOOGLE_KEY, COMMAND_KEY, RESUME_KEY, WATCH_KEY, CONTRACT_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, PRINTS_KEY, TRIP_KEY, NOTIFY_KEY, NOTICE_KEY, READS_KEY].forEach(gmDelete);
+    if (e.data.type === 'accounts:hello') { post('accounts:login', JSON.stringify({ saved: !!gmGet<Login | null>(LOGIN_KEY, null) })); postWatch(); postNotify(); postPin(); }
   });
   // the heartbeat of a viewer on screen (shared/notice.ts): while this tab is visible the Fidelity tab leaves its notices
   // to the popup here and sends no browser notification. Written on load, on each change of visibility and every
@@ -592,22 +593,32 @@ function onViewer(): void {
   window.addEventListener('pagehide', clearBeat);
   // no data crosses this bridge (one way data flow): only the signal that the sheet has new sets, the viewer reads them
   // from the sheet; the run state, the login yes or no, 👀 and the contract report are status, not data
-  gmWatch(SHEETS_KEY, (v) => post('fidelity-accounts:sheets', v));
-  post('fidelity-accounts:run', gmGet(RUN_KEY, null));
-  post('fidelity-accounts:login', JSON.stringify({ saved: !!gmGet<Login | null>(LOGIN_KEY, null) }));
-  gmWatch(RUN_KEY, (v) => post('fidelity-accounts:run', v));
-  gmWatch(LOGIN_KEY, (v) => post('fidelity-accounts:login', JSON.stringify({ saved: !!v })));
+  gmWatch(SHEETS_KEY, (v) => post('accounts:sheets', v));
+  post('accounts:run', gmGet(RUN_KEY, null));
+  post('accounts:login', JSON.stringify({ saved: !!gmGet<Login | null>(LOGIN_KEY, null) }));
+  gmWatch(RUN_KEY, (v) => post('accounts:run', v));
+  gmWatch(LOGIN_KEY, (v) => post('accounts:login', JSON.stringify({ saved: !!v })));
   postWatch();
   gmWatch(WATCH_KEY, postWatch);
   postNotify();
   gmWatch(NOTIFY_KEY, postNotify);
-  gmWatch(NOTICE_KEY, (v) => post('fidelity-accounts:notice', v));
-  post('fidelity-accounts:contract', gmGet(CONTRACT_KEY, null));
-  gmWatch(CONTRACT_KEY, (v) => post('fidelity-accounts:contract', v));
+  gmWatch(NOTICE_KEY, (v) => post('accounts:notice', v));
+  post('accounts:contract', gmGet(CONTRACT_KEY, null));
+  gmWatch(CONTRACT_KEY, (v) => post('accounts:contract', v));
   postPin();
   gmWatch(PIN_KEY, postPin);
   gmWatch(GOOGLE_KEY, postPin);
 }
+
+// The Tampermonkey keys this script keeps: what stands under the app's earlier name moves to these once, before any
+// page code reads it (shared/rename.ts). A new key goes into this list (main-keys.test.ts checks it). The saved login
+// is the one key that is NOT moved: the password is never read outside the login form (login-guard.test.ts), so its
+// earlier copy is only dropped, unread, and the owner saves the login once more under 🔑
+export const STORED_KEYS: readonly string[] = [DATASET_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, VIEWER_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY];
+gmMigrate(STORED_KEYS);
+gmDelete(`${EARLIER_NAME}.login`);
+// the panel's own "minimized" mark in the Fidelity page's localStorage
+if (location.hostname === 'digital.fidelity.com') { try { migrateStorage(localStorage); } catch { /* not kept */ } }
 
 if (location.hostname === 'digital.fidelity.com' && isLoginPage(location.pathname)) onLogin();
 else if (location.hostname === 'digital.fidelity.com') onPortfolio();

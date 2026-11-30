@@ -5,7 +5,7 @@
 // repeats isDarkTheme(readThemeMode(...)) in a few lines; tests/theme-inline.test.ts keeps both in step.
 export const THEME_MODES = ['light', 'dark', 'system'] as const;
 export type ThemeMode = (typeof THEME_MODES)[number];
-export const THEME_KEY = 'fidelity-accounts-theme';
+export const THEME_KEY = 'accounts-theme';
 export const DEFAULT_THEME_MODE: ThemeMode = 'system';
 export const DARK_QUERY = '(prefers-color-scheme: dark)';
 
@@ -54,7 +54,7 @@ export function saveThemeMode(storage: KeyValue | undefined, m: ThemeMode): void
 // the attribute before the first paint, theme-inline.test.ts keeps it in step with readPalette
 export const PALETTES = ['green', 'indigo', 'blue'] as const;
 export type Palette = (typeof PALETTES)[number];
-export const PALETTE_KEY = 'fidelity-accounts-palette';
+export const PALETTE_KEY = 'accounts-palette';
 export const DEFAULT_PALETTE: Palette = 'green';
 
 export const isPalette = (v: unknown): v is Palette => typeof v === 'string' && (PALETTES as readonly string[]).indexOf(v) >= 0;

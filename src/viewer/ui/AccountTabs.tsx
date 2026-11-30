@@ -85,7 +85,7 @@ export function AccountTabs({ ds, scope, collapsed, className, onScope, onFold, 
         <span>{t('All accounts')}</span>
       </div>
       <div className={`hslide min-w-0 ${allFolded ? '' : 'open'}`} inert={allFolded}><div>
-      <EdgeScrollRow label={t('Accounts')} items="[data-scope]" storeKey="fidelity-accounts.strip-scroll" prevLabel={t('Previous accounts')} nextLabel={t('Next accounts')} className="flex-auto">
+      <EdgeScrollRow label={t('Accounts')} items="[data-scope]" storeKey="accounts.strip-scroll" prevLabel={t('Previous accounts')} nextLabel={t('Next accounts')} className="flex-auto">
       {groups.map((g) => {
         const open = !collapsed.includes(g.name);
         const inGroup = g.accounts.filter((a) => shown.has(a.number)).length;

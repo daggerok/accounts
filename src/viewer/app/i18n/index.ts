@@ -7,7 +7,7 @@ import { RU } from './ru';
 
 export type Lang = 'en' | 'ru';
 export const LANG_FLAGS: Record<Lang, string> = { en: '🇺🇸', ru: '🇷🇺' };
-const KEY = 'fidelity-accounts.lang';
+const KEY = 'accounts.lang';
 
 const read = (): Lang => {
   try { return globalThis.localStorage?.getItem(KEY) === 'ru' ? 'ru' : 'en'; } catch { return 'en'; }

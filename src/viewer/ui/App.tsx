@@ -21,6 +21,7 @@ import { Logo } from './Logo';
 import { MenuToggle, Slot, Traveler } from './MobileMenu';
 import { Notices } from './Notices';
 import { Positions } from './Positions';
+import { EdgeScrollRow } from './EdgeScrollRow';
 import { SettingsPanel, SettingsTools } from './SettingsPanel';
 import { SlidePanel } from './SlidePanel';
 import { TabLine } from './TabLine';
@@ -31,11 +32,13 @@ import { useStore } from './useStore';
 import { useTheme } from './useTheme';
 import { PHONE_QUERY, useMedia } from './useMedia';
 
-const tabName = (tab: MainTab): string => ({ summary: t('Summary'), positions: t('Positions'), activity: t('Activity') })[tab];
+// the pages of one source carry its name (owner 2026-11-29: "Fidelity Summary, Fidelity Positions and Fidelity
+// Activity": the pages of the ADP 401k come next to them)
+const tabName = (tab: MainTab): string => ({ summary: t('Fidelity Summary'), positions: t('Fidelity Positions'), activity: t('Fidelity Activity') })[tab];
 const TAB_PANEL = 'main-tabpanel';
 
 // open or closed panels are remembered per browser (twitter: `${PREFIX}-panel-setup`)
-const PANEL_KEY = 'fidelity-accounts-panel-settings';
+const PANEL_KEY = 'accounts-panel-settings';
 const panelOpen = (): boolean => { try { return localStorage.getItem(PANEL_KEY) === 'open'; } catch { return false; } };
 // one empty list for no data, so the screens below see the same accounts from draw to draw
 const NO_ACCOUNTS: Account[] = [];
@@ -201,7 +204,7 @@ export function App() {
             <div id="nav-buttons" className={`slide-wrap nav-fold ${menuOpen ? 'open' : ''}`} inert={phone && !menuOpen}><div className="slide-inner">
             <div className={`flex w-full items-center justify-evenly gap-0.5 sm:w-auto sm:justify-end ${isOlder(userscript, APP_VERSION) ? '' : 'sm:-ml-[9px]'}`}>
               {isOlder(userscript, APP_VERSION) && (
-                <a href="./fidelity-accounts-sync.user.js" data-update-hint className="mr-[9px] rounded-full border border-blue-300 bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700 dark:border-blue-500/40 dark:bg-blue-500/10 dark:text-blue-300"
+                <a href="./accounts-sync.user.js" data-update-hint className="mr-[9px] rounded-full border border-blue-300 bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700 dark:border-blue-500/40 dark:bg-blue-500/10 dark:text-blue-300"
                   title={t('The installed script is {installed}; this page serves {served}', { installed: userscript ?? '', served: APP_VERSION })}>{t('Script update {version} →', { version: APP_VERSION })}</a>
               )}
               {/* 👀, the language and the theme are the icon switches of ui/IconButtons.tsx, drawn in ⚙️ Settings too */}
@@ -240,12 +243,15 @@ export function App() {
             <div ref={tabsBox} className={`z-20 bg-slate-100 dark:bg-slate-950 lg:pt-6 ${flow ? 'relative' : 'sticky top-0'} ${flat ? 'pt-2' : 'pt-4'}`} data-tabs-wrap>
             {/* squashed above the scrolled Positions rows: the line of the pages in place of the panel */}
             {flat && <TabLine tabs={MAIN_TABS} open={pr.tab} name={tabName} onPick={(tab) => (tab === pr.tab ? setHeld(true) : setPrefs({ tab }))} />}
-            <nav className={`flex-wrap items-center justify-between gap-x-6 gap-y-1 rounded-2xl border border-slate-200 bg-white px-6 py-2 dark:border-slate-700 dark:bg-slate-900 ${flat ? 'hidden' : 'flex'}`} data-tabs-panel>
+            <div className={`flex-wrap items-center justify-between gap-x-6 gap-y-1 rounded-2xl border border-slate-200 bg-white px-6 py-2 dark:border-slate-700 dark:bg-slate-900 ${flat ? 'hidden' : 'flex'}`} data-tabs-panel>
               {/* the merge switch stands before the word Positions (owner 2026-11-27; it followed the tab since 2026-11-25),
                   outside the tablist in the code: a tablist holds only tabs and its arrow keys move between them (the tablist
                   leaves no box, so the three lie in one row and `order` places them); it is always drawn (dimmed with one
                   account or on another tab), so the panel never moves */}
-              <div className="flex items-center gap-x-4 lg:gap-x-6">
+              {/* the pages carry their source's name since 2026-11-29 and more sources come: on a narrow screen the row
+                  scrolls sideways in the strip the accounts use (fading side, ‹ ›) and keeps the open page in view */}
+              <EdgeScrollRow label={t('Pages')} items="[data-main-tab]" prevLabel={t('Previous pages')} nextLabel={t('Next pages')} reveal="[aria-selected=true]" revealKey={pr.tab} className="-my-0.5 flex-auto">
+              <div className="flex flex-none items-center gap-x-4 whitespace-nowrap lg:gap-x-6">
                 {/* WAI-ARIA tabs: only the chosen tab is in the Tab order, Left and Right (Home, End) choose the next one */}
                 <div className="contents text-sm leading-none lg:text-base" role="tablist" aria-label={t('Pages')} onKeyDown={onTabKey}>
                   {MAIN_TABS.map((tab) => (
@@ -258,8 +264,9 @@ export function App() {
                     Its box is slim (26 px around the 18 px icon), so the margins place the icon itself */}
                 <MergeButton accounts={accounts.length} className="order-2 !w-[26px] -ml-1 -mr-4 lg:-mr-6" />
               </div>
+              </EdgeScrollRow>
               <span className="text-xs leading-none text-slate-500 dark:text-slate-400" data-scope-title>{t('As of {at}', { at: readTime(ds.builtAt, language) })}</span>
-            </nav>
+            </div>
             </div>
           )}
 
@@ -284,7 +291,7 @@ export function App() {
       </div>
       {/* always in sight (owner 2026-11-23), also where the whole page scrolls: there it sticks to the bottom */}
       <footer className={`flex min-h-4 shrink-0 items-center justify-center px-4 text-center text-[0.625rem] leading-tight text-slate-600 dark:text-slate-400 lg:min-h-6 lg:px-6 ${flow ? 'sticky bottom-0 z-10 bg-slate-100 dark:bg-slate-950' : ''}`}>
-        <a href="https://github.com/daggerok/fidelity-accounts" target="_blank" rel="noreferrer" className="underline decoration-dotted hover:text-slate-900 dark:hover:text-slate-200">daggerok &copy; {year}</a>
+        <a href="https://github.com/daggerok/accounts" target="_blank" rel="noreferrer" className="underline decoration-dotted hover:text-slate-900 dark:hover:text-slate-200">daggerok &copy; {year}</a>
       </footer>
     </div>
   );

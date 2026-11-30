@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference types="node" />
 /// <reference lib="esnext" />
-// Bundles userscript/src/main.ts with its Tampermonkey header into dist/fidelity-accounts-sync.user.js.
+// Bundles userscript/src/main.ts with its Tampermonkey header into dist/accounts-sync.user.js.
 // Run by `postbuild` (Pages serves it next to the viewer) and, with --dev (also runs on localhost), by `preserve`
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
