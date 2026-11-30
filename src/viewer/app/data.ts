@@ -9,7 +9,7 @@ import { parseDataset, type Dataset } from '../../shared/model';
 import { createStore } from '../../shared/store';
 import type { Report } from '../../shared/contract';
 import { freshNotice, pushNotice, type Notice } from '../../shared/notice';
-import { POSITIONS_URL } from '../../userscript/header';
+import { POSITIONS_URL, MYKPLAN_HOME } from '../../userscript/header';
 import { cacheGet, cacheSet } from './cache';
 import { t } from './i18n';
 
@@ -166,6 +166,8 @@ export function startData(): void {
 
 
 export const openFidelity = (): void => { window.open(POSITIONS_URL, 'accounts-sync'); };
+// the 401k in its own named tab (reused), where the script reads the history
+export const openMykplan = (): void => { window.open(MYKPLAN_HOME, 'accounts-adp'); };
 
 function applyWatch(on: boolean): void {
   window.postMessage({ type: 'accounts:watch-set', on }, location.origin);
