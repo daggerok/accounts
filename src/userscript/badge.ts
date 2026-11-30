@@ -70,7 +70,7 @@ export function mountBadge(version: string, onAction: (a: Action) => void, login
     <button class="mini" data-m="restore" title="accounts: show the panel" hidden><span class="dot"></span><span class="ml"></span></button>
     <div class="b" role="status">
       <div class="row"><span class="dot"></span><b>accounts ${version}</b><span class="hint">read only</span>
-        <button data-m="login" title="Optional: your Fidelity login, so the script logs in by itself">🔑</button>
+        <button data-m="login" title="Optional: your ${site === 'adp' ? 'ADP 401k' : 'Fidelity'} login, so the script logs in by itself">🔑</button>
         <button class="min" data-m="minimize" title="Minimize to a small icon">–</button></div>
       <div class="row">
         <button data-a="watch" title="Watch: refresh Positions every 10 minutes and hand the changes to the viewer">👀</button>
@@ -86,7 +86,7 @@ export function mountBadge(version: string, onAction: (a: Action) => void, login
       <div class="line" data-login-line></div>
       <div class="lg" hidden>
         <div class="hint">Optional. Kept in this script's Tampermonkey storage on this computer (never in the repo, the viewer or Sheets); Tampermonkey itself can read it, like anything this script keeps, and a Tampermonkey backup or export of script storage includes it. Want no copy anywhere? Do not save it: log in yourself (Chrome's password manager or a passkey) and the script goes on after the login. One try per 30 minutes; a refused password stops it; a one-time code you type yourself.</div>
-        <input class="lu" type="text" placeholder="Fidelity username" autocomplete="off" spellcheck="false">
+        <input class="lu" type="text" placeholder="${site === 'adp' ? 'ADP user ID' : 'Fidelity username'}" autocomplete="off" spellcheck="false">
         <input class="lp" type="password" placeholder="password" autocomplete="new-password">
         <label class="row hint"><input class="la" type="checkbox"> log in by itself whenever the login page opens</label>
         <div class="row"><button data-m="login-save">Save</button><button data-m="login-forget">Forget</button><span class="ls hint"></span></div>
@@ -108,7 +108,7 @@ export function mountBadge(version: string, onAction: (a: Action) => void, login
     const u = login.saved();
     q('[data-login-line]').textContent = u ? `🔑 login saved: ${maskUser(u)} / *****${login.auto() ? ', logs in by itself' : ''}` : '🔑 login not saved: you log in yourself';
     q('.ls').textContent = u ? 'saved' : 'not saved';
-    q<HTMLInputElement>('.lu').placeholder = u ? maskUser(u) : 'Fidelity username';
+    q<HTMLInputElement>('.lu').placeholder = u ? maskUser(u) : site === 'adp' ? 'ADP user ID' : 'Fidelity username';
     q<HTMLInputElement>('.la').checked = login.auto();
   };
   q('[data-m="login"]').addEventListener('click', () => { q('.lg').hidden = !q('.lg').hidden; showSaved(); });
@@ -124,7 +124,7 @@ export function mountBadge(version: string, onAction: (a: Action) => void, login
   q('[data-m="login-forget"]').addEventListener('click', () => { login?.forget(); showSaved(); });
   q<HTMLInputElement>('.la').addEventListener('change', (e) => { login?.setAuto((e.target as HTMLInputElement).checked); showSaved(); });
   showSaved();
-  if (!login || site === 'adp') { q('[data-m="login"]').hidden = true; q('[data-login-line]').hidden = true; }
+  if (!login) { q('[data-m="login"]').hidden = true; q('[data-login-line]').hidden = true; }
   if (site === 'adp') {
     q('[data-a="watch"]').hidden = true;
     q('[data-a="json"]').hidden = true;

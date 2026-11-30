@@ -102,3 +102,6 @@ export function passwordRefused(doc: Document, marks: { flowAt: number; passAt: 
 
 // the Fidelity login page of the customer site (digital.fidelity.com/prgw/digital/login/full-page and its variants)
 export const isLoginPage = (pathname: string): boolean => /^\/prgw\/digital\/login\//.test(pathname);
+// the ADP sign-in of the 401k only (online.adp.com/signin/v1/?APPID=401K...): the same page signs in to other ADP
+// products, where the saved 401k login is never typed (mykplan-adp review 2026-11-22)
+export const isAdpSignin = (pathname: string, search: string): boolean => /^\/signin\//.test(pathname) && /[?&]APPID=401K(&|$)/i.test(search);

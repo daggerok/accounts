@@ -140,3 +140,10 @@ test('a form shown again after our password is a refused password; only the Fide
   expect(isLoginPage('/ftgw/digital/portfolio/positions')).toBe(false);
   expect(isLoginPage('')).toBe(false);
 });
+
+test('the saved 401k login is typed only on the 401k sign-in of ADP', async () => {
+  const { isAdpSignin } = await import('./signin');
+  expect(isAdpSignin('/signin/v1/', '?APPID=401K&productId=x')).toBe(true);
+  expect(isAdpSignin('/signin/v1/', '?APPID=WFNPortal&productId=x')).toBe(false);
+  expect(isAdpSignin('/other/', '?APPID=401K')).toBe(false);
+});
