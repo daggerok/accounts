@@ -14,6 +14,7 @@ import { loadConfig } from '../../shared/sheets/gis';
 import { AccountTabs } from './AccountTabs';
 import { Activity } from './Activity';
 import { AdpActivity } from './AdpActivity';
+import { AdpSummary } from './AdpSummary';
 import { LangButton, MergeButton, ThemeButton, WatchButton } from './IconButtons';
 import { Banner } from './Banner';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -35,7 +36,7 @@ import { PHONE_QUERY, useMedia } from './useMedia';
 
 // the pages of one source carry its name (owner 2026-11-29: "Fidelity Summary, Fidelity Positions and Fidelity
 // Activity": the pages of the ADP 401k come next to them)
-const tabName = (tab: MainTab): string => ({ summary: t('Fidelity Summary'), positions: t('Fidelity Positions'), activity: t('Fidelity Activity'), adpActivity: t('ADP Activity') })[tab];
+const tabName = (tab: MainTab): string => ({ summary: t('Fidelity Summary'), positions: t('Fidelity Positions'), activity: t('Fidelity Activity'), adpSummary: t('ADP Summary'), adpActivity: t('ADP Activity') })[tab];
 const TAB_PANEL = 'main-tabpanel';
 
 // open or closed panels are remembered per browser (twitter: `${PREFIX}-panel-setup`)
@@ -52,7 +53,7 @@ export function App() {
   const txns = useStore(transactions);
   const adp = useStore(adpHistory);
   // the ADP page only once its history is there (owner 2026-11-30); a page saved but not shown falls back to Summary
-  const tabs = useMemo(() => MAIN_TABS.filter((x) => x !== 'adpActivity' || !!adp), [adp]);
+  const tabs = useMemo(() => MAIN_TABS.filter((x) => (x !== 'adpActivity' && x !== 'adpSummary') || !!adp), [adp]);
   const openTab: MainTab = tabs.indexOf(pr.tab) >= 0 ? pr.tab : 'summary';
   // the owner's own order of accounts applies everywhere: the bar, Positions, the Accounts card
   const ds = useMemo(() => (rawDs ? orderAccounts(rawDs, pr.accountOrder, pr.groupOrder) : null), [rawDs, pr.accountOrder, pr.groupOrder]);
@@ -261,7 +262,7 @@ export function App() {
                 <div className="contents text-sm leading-none lg:text-base" role="tablist" aria-label={t('Pages')} onKeyDown={onTabKey}>
                   {tabs.map((tab) => (
                     <button key={tab} id={`tab-${tab}`} type="button" role="tab" aria-selected={openTab === tab} aria-controls={TAB_PANEL} tabIndex={openTab === tab ? 0 : -1}
-                      className={`main-tab flex h-9 items-center ${tab === 'positions' ? 'order-3' : tab === 'summary' ? 'order-1' : tab === 'activity' ? 'order-4' : 'order-5'} ${openTab === tab ? 'on' : ''}`} onClick={() => setPrefs({ tab })} data-main-tab={tab}>{tabName(tab)}</button>
+                      className={`main-tab flex h-9 items-center ${tab === 'positions' ? 'order-3' : tab === 'summary' ? 'order-1' : tab === 'activity' ? 'order-4' : tab === 'adpSummary' ? 'order-5' : 'order-6'} ${openTab === tab ? 'on' : ''}`} onClick={() => setPrefs({ tab })} data-main-tab={tab}>{tabName(tab)}</button>
                   ))}
                 </div>
                 {/* drawn between Summary and Positions (owner 2026-11-27): the gap from Summary to the icon is the page
@@ -289,7 +290,7 @@ export function App() {
             {/* the cards start one gutter below the tabs panel (or below the open settings) */}
             <main id={TAB_PANEL} role="tabpanel" aria-labelledby={`tab-${openTab}`} className="flex flex-col pt-4 lg:pt-6" data-tab={openTab}>
               <ErrorBoundary resetKey={`${ds.builtAt}|${openTab}`}>
-                {openTab === 'adpActivity' && adp ? <AdpActivity store={adp} today={today} /> : accounts.length === 0 ? null : openTab === 'summary' ? <Summary ds={ds} accounts={accounts} title={title} titleHint={one ? [one.type, one.number].filter(Boolean).join(': ') : undefined} today={today} /> : openTab === 'activity' ? <Activity ds={ds} accounts={accounts} store={txns} today={today} /> : <Positions ds={ds} accounts={accounts} onAsk={onAsk} layout={flat} />}
+                {openTab === 'adpSummary' && adp ? <AdpSummary store={adp} today={today} /> : openTab === 'adpActivity' && adp ? <AdpActivity store={adp} today={today} /> : accounts.length === 0 ? null : openTab === 'summary' ? <Summary ds={ds} accounts={accounts} title={title} titleHint={one ? [one.type, one.number].filter(Boolean).join(': ') : undefined} today={today} /> : openTab === 'activity' ? <Activity ds={ds} accounts={accounts} store={txns} today={today} /> : <Positions ds={ds} accounts={accounts} onAsk={onAsk} layout={flat} />}
               </ErrorBoundary>
             </main>
           </div>

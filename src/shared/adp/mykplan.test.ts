@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { AUTH_WAIT, adpStoreFromRows, adpTotals, FIRST_MONTH, SessionEnded, earliestDay, hiddenFields, historyFields, isoDay, kindOf, lastPriceDay, num, parseAdpStore, parseHistory, readAdpHistory, replaceFrom, startOf, usDay, type AdpStore } from './mykplan';
+import { AUTH_WAIT, adpHoldings, adpIn, adpSeries, parseWindow, adpStoreFromRows, adpTotals, FIRST_MONTH, SessionEnded, earliestDay, hiddenFields, historyFields, isoDay, kindOf, lastPriceDay, num, parseAdpStore, parseHistory, readAdpHistory, replaceFrom, startOf, usDay, type AdpStore } from './mykplan';
 
 // made-up funds and amounts in the page's shape: 12 cells a row, the fund on the first row of its block
 const row = (fund: string, date: string, pay: string, type: string, units: string, price: string, amount: string) =>
@@ -61,7 +61,7 @@ test('words, days and numbers of the site', () => {
 
 test('a read starts at the plan start, later one month before the last day read', () => {
   expect(startOf(null)).toBe(FIRST_MONTH);
-  const s: AdpStore = { version: 1, at: 'x', through: '2026-11-27', rows: [] };
+  const s: AdpStore = { version: 1, at: 'x', through: '2026-11-27', rows: [], balances: [{ date: '2026-10-31', fund: 'F', quantity: 1, price: 1, value: 1 }] };
   expect(startOf(s)).toBe('2026-10-01');
   expect(startOf({ ...s, through: '2023-05-20' })).toBe(FIRST_MONTH);
   const a = { date: '2026-09-30', payDate: '', fund: 'F', type: 't', kind: 'dividend' as const, source: '' as const, quantity: 0, price: 0, net: 1 };
@@ -75,7 +75,7 @@ test('reading the months: an end after the last price day is asked again up to i
     if (to > '2026-11-27') return { url: 'https://mykplan.adp.com/ParticipantSecure_Net/ErrorP.aspx', html: 'The ending date must be prior to or equal to the last price date: 11/27/2026' };
     return { url: 'https://mykplan.adp.com/ParticipantSecure_Net/TransactionHistoryPrint.aspx', html: from === '2026-10-01' ? OCT : page([]) };
   };
-  const before: AdpStore = { version: 1, at: 'x', through: '2026-11-20', rows: [{ date: '2026-09-15', payDate: '', fund: 'F', type: 't', kind: 'dividend', source: '', quantity: 0, price: 0, net: 1 }] };
+  const before: AdpStore = { version: 1, at: 'x', through: '2026-11-20', balances: [{ date: '2026-10-31', fund: 'F', quantity: 1, price: 1, value: 1 }], rows: [{ date: '2026-09-15', payDate: '', fund: 'F', type: 't', kind: 'dividend', source: '', quantity: 0, price: 0, net: 1 }] };
   const { store, months } = await readAdpHistory(before, '2026-11-30', post, () => 'now');
   expect(asked).toEqual(['2026-10-01..2026-10-31', '2026-11-01..2026-11-30', '2026-11-01..2026-11-27']);
   expect(months).toBe(2);
@@ -106,4 +106,17 @@ test('an SSO page or a month without the table never replaces stored rows', asyn
   // a page with neither the table nor an error, while rows are stored: an error, not an empty month
   await expect(readAdpHistory(stored, '2026-11-30', async () => ({ url: 'https://mykplan.adp.com/ParticipantSecure_Net/TransactionHistoryPrint.aspx', html: '<html><body>?</body></html>' }))).rejects.toThrow('without the history table');
   expect(AUTH_WAIT.test(hold)).toBe(true);
+});
+
+test('the ending balances of each window make the value of the plan over time', async () => {
+  expect(parseWindow(OCT)!.ends).toEqual([{ fund: 'DEMO INDEX FUND', quantity: 102.85, price: 21, value: 2066.1 }]);
+  const post = async (from: string, to: string) => ({ url: 'https://mykplan.adp.com/ParticipantSecure_Net/TransactionHistoryPrint.aspx', html: from === '2026-10-01' ? OCT : page([row('DEMO INDEX FUND', `${to.slice(5, 7)}/1/${to.slice(0, 4)}`, '', 'Ending Balance', '103.000', '22.0000', '$2,266.00')]) });
+  const { store } = await readAdpHistory(null, '2026-11-20', async (from, to) => (from < '2026-10-01' ? { url: 'https://mykplan.adp.com/ParticipantSecure_Net/TransactionHistoryPrint.aspx', html: page([]) } : post(from, to)), () => 'now');
+  expect(adpSeries(store).slice(-2)).toEqual([{ date: '2026-10-31', value: 2066.1 }, { date: '2026-11-20', value: 2266 }]);
+  expect(adpHoldings(store)).toEqual([{ date: '2026-11-20', fund: 'DEMO INDEX FUND', quantity: 103, price: 22, value: 2266 }]);
+  // a store from before the balances is read again from the start
+  expect(startOf({ version: 1, at: 'x', through: '2026-11-27', rows: [] })).toBe(FIRST_MONTH);
+  expect(startOf({ ...store, through: '2026-11-27' })).toBe('2026-10-01');
+  expect(adpIn(parseHistory(OCT)!, '2026-10-01', '2026-10-31')).toEqual({ roth: 50, pretax: 0, employer: 25, dividends: 2.1 });
+  expect(adpStoreFromRows(parseHistory(OCT)!, 'at', [{ date: '2026-10-31', fund: 'F', value: 1 }])!.balances).toEqual([{ date: '2026-10-31', fund: 'F', quantity: 0, price: 0, value: 1 }]);
 });

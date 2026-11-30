@@ -33,8 +33,10 @@ export interface AdpTxn {
   price: number;
   net: number; // dollars, minus = out
 }
-/** `through`: the last day read; `at`: when */
-export interface AdpStore { version: 1; at: string; through: string; rows: AdpTxn[] }
+/** the balance of a fund at the end of a window read (a month, or the last price day for the open month) */
+export interface AdpBalance { date: string; fund: string; quantity: number; price: number; value: number }
+/** `through`: the last day read; `at`: when; `balances`: the end of every month read, per fund (since 0.1.51) */
+export interface AdpStore { version: 1; at: string; through: string; rows: AdpTxn[]; balances?: AdpBalance[] }
 
 const SOURCES: Array<[RegExp, AdpSource]> = [[/Roth/i, 'roth'], [/Before-Tax|Pre-Tax/i, 'pretax'], [/Match/i, 'match'], [/Non-?Elective|NEC\b/i, 'nec']];
 export function kindOf(type: string): { kind: AdpKind; source: AdpSource } | null {
@@ -87,16 +89,29 @@ export function historyFields(from: string, to: string): Record<string, string> 
  * block, [3] activity day, [5] paycheck day, [7] type, [8] units, [9] price, [10] amount). Null when the page has no
  * such table (a window before the first activity, an error or a sign-in page)
  */
+/** the history table of one window: its rows and the ending balance of each fund (null: no table) */
 export function parseHistory(html: string): AdpTxn[] | null {
+  return parseWindow(html)?.rows ?? null;
+}
+
+export function parseWindow(html: string): { rows: AdpTxn[]; ends: Array<{ fund: string; quantity: number; price: number; value: number }> } | null {
   const rows = html.split(/<tr[\s>]/i);
   const head = rows.findIndex((r) => /Investment Fund/.test(r) && /Unit\/Share Balance/.test(r));
   if (head < 0) return null;
   const out: AdpTxn[] = [];
+  const ends: Array<{ fund: string; quantity: number; price: number; value: number }> = [];
   let fund = '';
   rows.slice(head + 1).forEach((r) => {
     const c = cellsOf(r);
     if (c.length !== 12) return;
     if (c[1]) fund = c[1];
+    if (/^Ending Balance/i.test(c[7] ?? '') && fund) {
+      const v = num(c[10] ?? '');
+      const q = num(c[8] ?? '');
+      const pr = num(c[9] ?? '');
+      if (Number.isFinite(v)) ends.push({ fund, quantity: Number.isFinite(q) ? q : 0, price: Number.isFinite(pr) ? pr : 0, value: v });
+      return;
+    }
     const k = kindOf(c[7] ?? '');
     const date = isoDay(c[3] ?? '');
     const net = num(c[10] ?? '');
@@ -105,7 +120,7 @@ export function parseHistory(html: string): AdpTxn[] | null {
     const price = num(c[9] ?? '');
     out.push({ date, payDate: isoDay(c[5] ?? ''), fund, type: c[7]!, ...k, quantity: Number.isFinite(q) ? q : 0, price: Number.isFinite(price) ? price : 0, net });
   });
-  return out;
+  return { rows: out, ends };
 }
 
 /** the last price day an error page names ("... last price date: 11/27/2026"), or '' */
@@ -122,7 +137,8 @@ export function earliestDay(html: string): string {
 
 /** the first day to read: the start of the month before the last day read, or the plan's first month */
 export function startOf(store: AdpStore | null): string {
-  if (!store?.through) return FIRST_MONTH;
+  // a history read before the balances were kept (0.1.50 and earlier) is read once more from the start to get them
+  if (!store?.through || !store.balances?.length) return FIRST_MONTH;
   const d = new Date(`${store.through.slice(0, 7)}-01T00:00:00Z`);
   d.setUTCMonth(d.getUTCMonth() - OVERLAP_MONTHS);
   const from = d.toISOString().slice(0, 10);
@@ -153,6 +169,7 @@ export async function readAdpHistory(store: AdpStore | null, today: string, post
   let through = '';
   let months = 0;
   let tables = 0;
+  const ends: AdpBalance[] = [];
   for (const w of monthWindows(from, today)) {
     let [a, b] = w;
     let page = await post(a, b);
@@ -172,7 +189,9 @@ export async function readAdpHistory(store: AdpStore | null, today: string, post
       page = await post(a, b);
       if (signedOut(page.url, page.html)) throw new SessionEnded();
     }
-    const rows = parseHistory(page.html);
+    const win = parseWindow(page.html);
+    const rows = win ? win.rows : null;
+    if (win) win.ends.forEach((e) => ends.push({ date: b, ...e }));
     if (rows === null && /ErrorP/i.test(page.url)) throw new Error(`mykplan answered an error page for ${a}..${b}`);
     // a month after the first one that had the table always has it (its beginning and ending balance at least): an
     // answer without it is not "nothing happened", and nothing read so far may replace the stored rows
@@ -184,7 +203,8 @@ export async function readAdpHistory(store: AdpStore | null, today: string, post
     if (last) break;
   }
   const rows = replaceFrom(store?.rows ?? [], from, fresh);
-  return { store: { version: 1, at: now(), through: through || store?.through || addDays(from, -1), rows }, months };
+  const balances = (store?.balances ?? []).filter((x) => x.date < from).concat(ends).sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : x.fund < y.fund ? -1 : 1));
+  return { store: { version: 1, at: now(), through: through || store?.through || addDays(from, -1), rows, balances }, months };
 }
 
 /**
@@ -192,11 +212,13 @@ export async function readAdpHistory(store: AdpStore | null, today: string, post
  * empty cell comes back missing (no pay date, no source): every field gets its plain empty value, as the script wrote it
  */
 const cleanRow = (r: Partial<AdpTxn>): AdpTxn => ({ date: r.date!, payDate: r.payDate ?? '', fund: r.fund ?? '', type: r.type ?? '', kind: r.kind ?? 'other', source: r.source ?? '', quantity: r.quantity ?? 0, price: r.price ?? 0, net: r.net ?? 0 });
-export function adpStoreFromRows(read: Array<Partial<AdpTxn>>, at: string): AdpStore | null {
+export function adpStoreFromRows(read: Array<Partial<AdpTxn>>, at: string, balances: Array<Partial<AdpBalance>> = []): AdpStore | null {
   const rows: AdpTxn[] = read.filter((r) => !!r.date).map(cleanRow);
   if (!rows.length) return null;
   const sorted = rows.slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-  return { version: 1, at, through: sorted[sorted.length - 1]!.date, rows: sorted };
+  const bal = balances.filter((b) => !!b.date && typeof b.value === 'number').map((b) => ({ date: b.date!, fund: b.fund ?? '', quantity: b.quantity ?? 0, price: b.price ?? 0, value: b.value! })).sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
+  const last = [sorted[sorted.length - 1]!.date, bal[bal.length - 1]?.date ?? ''].sort().pop()!;
+  return { version: 1, at, through: last, rows: sorted, balances: bal };
 }
 
 /** what some rows add up to: my contributions (Roth and before tax), the employer's (match and non-elective), dividends */
@@ -211,6 +233,35 @@ export function adpTotals(rows: readonly AdpTxn[]): { mine: number; employer: nu
   });
   const c = (x: number) => Math.round(x * 100) / 100;
   return { mine: c(mine), employer: c(employer), dividends: c(dividends) };
+}
+
+/** the plan's value over time: the funds' ending balances summed per day, oldest first */
+export function adpSeries(store: AdpStore): Array<{ date: string; value: number }> {
+  const by = new Map<string, number>();
+  (store.balances ?? []).forEach((b) => by.set(b.date, (by.get(b.date) ?? 0) + b.value));
+  return Array.from(by.keys()).sort().map((date) => ({ date, value: Math.round(by.get(date)! * 100) / 100 }));
+}
+
+/** the funds held at the newest balance day (a fund sold out ends at zero and is left out) */
+export function adpHoldings(store: AdpStore): AdpBalance[] {
+  const bal = store.balances ?? [];
+  const last = bal.reduce((m, b) => (b.date > m ? b.date : m), '');
+  return bal.filter((b) => b.date === last && b.value > 0);
+}
+
+/** what the rows of [from, to] add up to: my contributions by source, the employer's, dividends and earnings */
+export function adpIn(rows: readonly AdpTxn[], from: string, to: string): { roth: number; pretax: number; employer: number; dividends: number } {
+  let roth = 0;
+  let pretax = 0;
+  let employer = 0;
+  let dividends = 0;
+  rows.forEach((r) => {
+    if (r.date < from || r.date > to) return;
+    if (r.kind === 'contribution') { if (r.source === 'roth') roth += r.net; else if (r.source === 'pretax') pretax += r.net; else employer += r.net; }
+    else if (r.kind === 'dividend') dividends += r.net;
+  });
+  const c = (x: number) => Math.round(x * 100) / 100;
+  return { roth: c(roth), pretax: c(pretax), employer: c(employer), dividends: c(dividends) };
 }
 
 /** the stored history, or null */
