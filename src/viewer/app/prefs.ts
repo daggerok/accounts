@@ -10,7 +10,7 @@ import { asActivityPeriod, type ActivityPeriod } from './activity';
 import { ACCOUNT_SORTS, DEFAULT_DIV_SORTS, asDivSorts, asDivWindow, asKind, type AccountSort, type DivSort, type DivWindow, type Kind } from './derive';
 
 // the pages, the Fidelity ones first; the ADP 401k page shows once its history is there (owner 2026-11-30)
-export const MAIN_TABS = ['summary', 'positions', 'activity', 'adpActivity'] as const;
+export const MAIN_TABS = ['summary', 'positions', 'activity', 'adpSummary', 'adpActivity'] as const;
 export type MainTab = (typeof MAIN_TABS)[number];
 
 // 'all', 'none', 'group:<name>', 'account:<number>' or 'set:<number>,<number>'

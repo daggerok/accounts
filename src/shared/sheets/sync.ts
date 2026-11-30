@@ -10,10 +10,10 @@
 import type { Betas } from '../beta';
 import { DATASET_VERSION, parseDataset, type Account, type Dataset } from '../model';
 import type { Txn, TxnStore } from '../transactions';
-import type { AdpStore, AdpTxn } from '../adp/mykplan';
+import type { AdpBalance, AdpStore, AdpTxn } from '../adp/mykplan';
 import { statusOf, type ChunkPrint, type SheetsClient } from './client';
 import type { TabSpec } from './tabs';
-import { ACCOUNTS, ADP_TRANSACTIONS, BALANCES, BETAS, POSITIONS, TRANSACTIONS, TXN_SYNCED, UPDATES, WIDE_FIRST, WIDE_TAB, growHeader, wideSpec, type BalanceRow, type BetaRow, type PositionRow, type TxnSyncedRow, type UpdateRow } from './tabs';
+import { ACCOUNTS, ADP_BALANCES, ADP_TRANSACTIONS, BALANCES, BETAS, POSITIONS, TRANSACTIONS, TXN_SYNCED, UPDATES, WIDE_FIRST, WIDE_TAB, growHeader, wideSpec, type BalanceRow, type BetaRow, type PositionRow, type TxnSyncedRow, type UpdateRow } from './tabs';
 
 // adp: the ADP 401k history, written from a mykplan tab (owner 2026-11-30)
 export type DataSet = 'summary' | 'positions' | 'transactions' | 'betas' | 'adp';
@@ -26,7 +26,7 @@ export const SET_TABS: Record<DataSet, string[]> = {
   positions: [POSITIONS.name, WIDE_TAB],
   transactions: [TRANSACTIONS.name, TXN_SYNCED.name],
   betas: [BETAS.name],
-  adp: [ADP_TRANSACTIONS.name],
+  adp: [ADP_TRANSACTIONS.name, ADP_BALANCES.name],
 };
 
 /** the signal the Fidelity tab leaves after a write: when, and which sets the sheet has new */
@@ -113,6 +113,8 @@ export async function pushTransactions(client: SheetsClient, store: TxnStore, lo
 export async function pushAdp(client: SheetsClient, adp: AdpStore, log: Log): Promise<void> {
   const r = await client.writeAll(ADP_TRANSACTIONS, adp.rows);
   log(`${ADP_TRANSACTIONS.name}: ${r.written} rows`);
+  const b = await client.writeAll(ADP_BALANCES, adp.balances ?? []);
+  log(`${ADP_BALANCES.name}: ${b.written} rows`);
 }
 
 export const betaRows = (betas: Betas): BetaRow[] => Object.keys(betas).sort().map((symbol) => ({ symbol, ...betas[symbol]! }));
@@ -149,7 +151,7 @@ export function fingerprint(set: DataSet, data: SetData): string | null {
     json = JSON.stringify(betaRows(betas).map(({ asOf: _asOf, ...b }) => b));
   } else if (set === 'adp') {
     if (!data.adp?.rows.length) return null;
-    json = JSON.stringify(data.adp.rows);
+    json = JSON.stringify([data.adp.rows, data.adp.balances ?? []]);
   } else {
     if (!data.store) return null;
     // 'repeats': the tab now holds every transaction, also those that are the same in every column (0.1.31). The mark
@@ -183,7 +185,7 @@ export function changedSets(sheet: Partial<Record<DataSet, string>>, seen: Parti
 }
 
 /** what the viewer reads back for some sets; a set left out stays undefined */
-export interface SheetTabs { accounts?: Account[]; positions?: PositionRow[]; days?: BalanceRow[]; txns?: Txn[]; synced?: TxnSyncedRow[]; betas?: BetaRow[]; adp?: AdpTxn[] }
+export interface SheetTabs { accounts?: Account[]; positions?: PositionRow[]; days?: BalanceRow[]; txns?: Txn[]; synced?: TxnSyncedRow[]; betas?: BetaRow[]; adp?: AdpTxn[]; adpBalances?: AdpBalance[] }
 /** the rows of a tab; a tab not created yet (400 "Unable to parse range") reads as empty, other errors surface */
 export async function readTab<T>(client: Pick<SheetsClient, 'readRows'>, spec: TabSpec<T>): Promise<T[]> {
   try {
@@ -201,7 +203,7 @@ export async function readSets(client: Pick<SheetsClient, 'readRows'>, sets: rea
     sets.includes('positions') ? readTab(client, POSITIONS).then((p) => { out.positions = p; }) : null,
     sets.includes('transactions') ? Promise.all([readTab(client, TRANSACTIONS), readTab(client, TXN_SYNCED)]).then(([t, s]) => { out.txns = t; out.synced = s; }) : null,
     sets.includes('betas') ? readTab(client, BETAS).then((b) => { out.betas = b; }) : null,
-    sets.includes('adp') ? readTab(client, ADP_TRANSACTIONS).then((a) => { out.adp = a; }) : null,
+    sets.includes('adp') ? Promise.all([readTab(client, ADP_TRANSACTIONS), readTab(client, ADP_BALANCES)]).then(([a, b]) => { out.adp = a; out.adpBalances = b; }) : null,
   ]);
   return out;
 }

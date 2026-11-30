@@ -200,7 +200,7 @@ export async function loadFromSheets(sets: readonly DataSet[] = DATA_SETS): Prom
     // datasetFromTabs already checked the copy (parseDataset): handed over as it is, made JSON once for the cache only
     if (ds) accept(ds, 'sheets');
     if (tabs.txns && tabs.synced) { const store = txnStoreFromTabs(tabs.txns, tabs.synced); if (store) acceptTxns(store); }
-    if (tabs.adp) { const adp = adpStoreFromRows(tabs.adp, marks.adp ?? new Date().toISOString()); if (adp) acceptAdp(adp); }
+    if (tabs.adp) { const adp = adpStoreFromRows(tabs.adp, marks.adp ?? new Date().toISOString(), tabs.adpBalances ?? []); if (adp) acceptAdp(adp); }
     sets.forEach((d) => { if (marks[d]) seen[d] = marks[d]; });
     saveSeen();
     sheets.set((s) => ({ ...s, busy: false }));

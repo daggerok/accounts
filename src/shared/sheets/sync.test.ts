@@ -6,7 +6,7 @@ import { ROWS, SIDEBAR } from '../fixtures/grid';
 import { buildDataset } from '../parse';
 import { SheetsError } from './client';
 import { balanceRows, betaRows, betasFromRows, changedSets, readSets, datasetFromTabs, dayOf, fingerprint, parseSignal, positionRows, syncedRows, txnStoreFromTabs, wideRows } from './sync';
-import { ACCOUNTS, ADP_TRANSACTIONS, BALANCES, BETAS, POSITIONS, TAB_NAMES, TRANSACTIONS, TXN_SYNCED } from './tabs';
+import { ACCOUNTS, ADP_BALANCES, ADP_TRANSACTIONS, BALANCES, BETAS, POSITIONS, TAB_NAMES, TRANSACTIONS, TXN_SYNCED } from './tabs';
 import type { TxnStore } from '../transactions';
 
 const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: 'As of Nov-20-2026 4:01 p.m. ET', builtAt: '2026-11-21T02:00:00.000Z' });
@@ -19,6 +19,7 @@ test('the day of the numbers comes from the page, else from the read', () => {
 test('rows of the fidelity_* tabs round-trip and keep account numbers as text', () => {
   // a tab name starts with its source: fidelity_ or adp_mykplan_ (owner 2026-11-30)
   TAB_NAMES.forEach((n) => expect(/^(fidelity|adp_mykplan)_/.test(n)).toBe(true));
+  expect(ADP_BALANCES.columns).toEqual(['date', 'fund_name', 'quantity', 'price', 'balance']);
   const adp = { date: '2026-10-09', payDate: '2026-10-09', fund: 'DEMO FUND', type: 'Contribution - Employee Roth 401k', kind: 'contribution' as const, source: 'roth' as const, quantity: 2.5, price: 20, net: 50 };
   expect(ADP_TRANSACTIONS.columns).toEqual(['date', 'pay_date', 'fund_name', 'transaction_type', 'category', 'source', 'quantity', 'price', 'net_amount']);
   expect(ADP_TRANSACTIONS.fromRow(ADP_TRANSACTIONS.toRow(adp))).toMatchObject(adp);
