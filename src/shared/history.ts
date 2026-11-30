@@ -55,7 +55,8 @@ export function combine(history: History | undefined, accounts: string[]): Point
 /** every step, shortest first, on the card and in its ⤢ copy alike (owner 2026-11-28: the card shows the whole list too
  * and scrolls sideways for what does not fit) */
 // 2Q is 6M and 3Q is 9M: one chip each, 6M/2Q and 9M/3Q (owner 2026-11-24)
-export const ALL_PERIODS = ['1D', '2D', '3D', 'WTD', '1W', '2W', '3W', 'MTD', '1M', '2M', '3M', 'QTD', '1Q', '4M', '5M', '6M', '7M', '8M', '3Q', '10M', '11M', 'YTD', '1Y', '2Y', '3Y'] as const;
+export const ALL_PERIODS = ['1D', '2D', '3D', 'WTD', '1W', '2W', '3W', 'MTD', '1M', '2M', '3M', 'QTD', '1Q', '4M', '5M', '6M', '7M', '8M', '3Q', '10M', '11M', 'YTD', '1Y', '2Y', '3Y', '5Y', '10Y', 'All'] as const;
+// 5Y, 10Y and All (owner 2026-11-30: "In addition to 3Y add 5Y 10Y and All", on both Summary pages); All = the whole series
 const LABELS: Partial<Record<string, string>> = { '6M': '6M/2Q', '3Q': '9M/3Q' };
 /** the chip text of a period names both (6M/2Q, 9M/3Q); `short` is for a sentence (9M balance change) */
 export const periodLabel = (p: string, short = false): string => (short ? (p === '3Q' ? '9M' : p) : LABELS[p] ?? p);
@@ -71,7 +72,7 @@ const utc = (s: string) => new Date(`${s}T00:00:00Z`);
  * starts at its first point
  */
 export function periodSlice(series: Point[], period: Period): Point[] {
-  if (series.length < 2) return series.slice();
+  if (series.length < 2 || period === 'All') return series.slice();
   const lastDate = series[series.length - 1]!.date;
   const nd = /^(\d+)D$/.exec(period);
   if (nd) return series.slice(Math.max(0, series.length - 1 - Number(nd[1])));
