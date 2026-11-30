@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { adpStoreFromRows, adpTotals, FIRST_MONTH, SessionEnded, earliestDay, hiddenFields, historyFields, isoDay, kindOf, lastPriceDay, num, parseAdpStore, parseHistory, readAdpHistory, replaceFrom, startOf, usDay, type AdpStore } from './mykplan';
+import { AUTH_WAIT, adpStoreFromRows, adpTotals, FIRST_MONTH, SessionEnded, earliestDay, hiddenFields, historyFields, isoDay, kindOf, lastPriceDay, num, parseAdpStore, parseHistory, readAdpHistory, replaceFrom, startOf, usDay, type AdpStore } from './mykplan';
 
 // made-up funds and amounts in the page's shape: 12 cells a row, the fund on the first row of its block
 const row = (fund: string, date: string, pay: string, type: string, units: string, price: string, amount: string) =>
@@ -96,4 +96,14 @@ test('reading the months: an end after the last price day is asked again up to i
   expect(parseAdpStore('{"version":2}')).toBeNull();
   // a cached copy with missing fields is cleaned
   expect(parseAdpStore(JSON.stringify({ version: 1, at: 'x', through: 'y', rows: [{ date: '2026-10-15', net: 1 }] }))!.rows[0]).toMatchObject({ source: '', payDate: '', fund: '', type: '' });
+});
+
+test('an SSO page or a month without the table never replaces stored rows', async () => {
+  const stored: AdpStore = { version: 1, at: 'x', through: '2026-11-20', rows: [{ date: '2026-10-09', payDate: '', fund: 'F', type: 't', kind: 'dividend', source: '', quantity: 0, price: 0, net: 1 }] };
+  const hold = '<html><body>This page is used to hold your data while you are being authorized for your request.</body></html>';
+  await expect(readAdpHistory(stored, '2026-11-30', async () => ({ url: 'https://mykplan.adp.com/ParticipantSecure_Net/TransactionHistory.aspx', html: hold }))).rejects.toBeInstanceOf(SessionEnded);
+  await expect(readAdpHistory(stored, '2026-11-30', async () => ({ url: 'x', html: '<html><head><title>Federation Redirector</title></head></html>' }))).rejects.toBeInstanceOf(SessionEnded);
+  // a page with neither the table nor an error, while rows are stored: an error, not an empty month
+  await expect(readAdpHistory(stored, '2026-11-30', async () => ({ url: 'https://mykplan.adp.com/ParticipantSecure_Net/TransactionHistoryPrint.aspx', html: '<html><body>?</body></html>' }))).rejects.toThrow('without the history table');
+  expect(AUTH_WAIT.test(hold)).toBe(true);
 });

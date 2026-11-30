@@ -690,12 +690,13 @@ function onMykplan(): void {
       badge.status(`401k history: ${store.rows.length} rows through ${store.through} (${months} months read) · ${time()}`);
       await write(store);
     } catch (err) {
-      if (err instanceof SessionEnded) {
-        // the read goes on after the next login (the saved 🔑 login signs in by itself when there is one)
+      if (err instanceof SessionEnded && !resumed) {
+        // a page load passes ADP's SSO pages that fetch cannot, and signs in with the saved login when there is one:
+        // mykplan opens again and the read goes on. Once per page: a second end right after it waits for the owner
         gmSet(ADP_RESUME_KEY, { at: Date.now() });
-        badge.status('!the mykplan session ended: log in again, the read goes on by itself');
+        badge.status('!the mykplan session ended: opening mykplan again, the read goes on by itself');
         location.href = MYKPLAN_HOME;
-      } else badge.status(`!401k history: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200));
+      } else if (err instanceof SessionEnded) badge.status('!the mykplan session ended: log in to mykplan, then press ⬇'); else badge.status(`!401k history: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200));
     } finally {
       busy = false;
     }
@@ -703,7 +704,8 @@ function onMykplan(): void {
   // back from a sign-in that a stopped read asked for: read at once
   const resume = gmGet<{ at: number } | null>(ADP_RESUME_KEY, null);
   if (resume) gmDelete(ADP_RESUME_KEY);
-  setTimeout(() => void run(!!resume && Date.now() - resume.at < RESUME_MAX_AGE_MS), 1500);
+  const resumed = !!resume && Date.now() - resume.at < RESUME_MAX_AGE_MS;
+  setTimeout(() => void run(resumed), 1500);
 }
 
 if (location.hostname === 'mykplan.adp.com') onMykplan();

@@ -137,7 +137,11 @@ export function replaceFrom(rows: AdpTxn[], from: string, fresh: AdpTxn[]): AdpT
 /** posts one window and answers its page and the address it ended on */
 export type PostWindow = (from: string, to: string) => Promise<{ url: string; html: string }>;
 export class SessionEnded extends Error { constructor() { super('the mykplan session ended: log in to mykplan again'); } }
-const signedOut = (url: string, html: string): boolean => /ISITimeout|ISIlogout|signin/i.test(url) || /<input[^>]+type=["']?password/i.test(html);
+// the session is gone or waits for the browser: a sign-in, a timeout page, ADP's SSO pages that only a real page load
+// passes ("This page is used to hold your data while you are being authorized", the "Federation Redirector"; seen live
+// 2026-11-30: every fetch answered them for a while, and an answer without the table looked like a month with nothing)
+export const AUTH_WAIT = /hold your data while you are being authorized|<title>\s*Federation Redirector/i;
+export const signedOut = (url: string, html: string): boolean => /ISITimeout|ISIlogout|signin/i.test(url) || /<input[^>]+type=["']?password/i.test(html) || AUTH_WAIT.test(html);
 
 /**
  * Reads month windows from `startOf(store)` to `today`. A window that ends after the last price day is asked again up
@@ -148,6 +152,7 @@ export async function readAdpHistory(store: AdpStore | null, today: string, post
   const fresh: AdpTxn[] = [];
   let through = '';
   let months = 0;
+  let tables = 0;
   for (const w of monthWindows(from, today)) {
     let [a, b] = w;
     let page = await post(a, b);
@@ -169,6 +174,10 @@ export async function readAdpHistory(store: AdpStore | null, today: string, post
     }
     const rows = parseHistory(page.html);
     if (rows === null && /ErrorP/i.test(page.url)) throw new Error(`mykplan answered an error page for ${a}..${b}`);
+    // a month after the first one that had the table always has it (its beginning and ending balance at least): an
+    // answer without it is not "nothing happened", and nothing read so far may replace the stored rows
+    if (rows === null && (tables > 0 || (store?.rows.length ?? 0) > 0)) throw new Error(`mykplan answered without the history table for ${a}..${b}`);
+    if (rows !== null) tables += 1;
     fresh.push(...(rows ?? []));
     through = b;
     months += 1;
