@@ -265,7 +265,8 @@ export function App() {
                 <MergeButton accounts={accounts.length} className="order-2 !w-[26px] -ml-1 -mr-4 lg:-mr-6" />
               </div>
               </EdgeScrollRow>
-              <span className="text-xs leading-none text-slate-500 dark:text-slate-400" data-scope-title>{t('As of {at}', { at: readTime(ds.builtAt, language) })}</span>
+              {/* on a phone it stands on its own line under the pages, in the middle (owner 2026-11-29) */}
+              <span className="text-xs leading-none text-slate-500 max-sm:basis-full max-sm:text-center dark:text-slate-400" data-scope-title>{t('As of {at}', { at: readTime(ds.builtAt, language) })}</span>
             </div>
             </div>
           )}
