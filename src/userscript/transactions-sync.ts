@@ -78,12 +78,20 @@ async function readWindow(account: Account, w: [string, string], post: Post, dep
   return out;
 }
 
-/** read every account up to `today`; returns the new store and the accounts that failed */
-export async function readTransactions(accounts: Account[], store: TxnStore, history: History | undefined, today: string, post: Post, overlap = OVERLAP_DAYS): Promise<{ store: TxnStore; failed: string[] }> {
+/** the pause before an account that failed is read once more: Fidelity's answers fail now and then and work a moment later */
+export const RETRY_PAUSE_MS = 3000;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Read every account up to `today`; an account that fails is read once more after `retryPause`. Returns the new store,
+ * the accounts that failed both times and why (owner 2026-11-30: a notice said only "Accounts failed: 1", the reason was
+ * dropped)
+ */
+export async function readTransactions(accounts: Account[], store: TxnStore, history: History | undefined, today: string, post: Post, overlap = OVERLAP_DAYS, retryPause = RETRY_PAUSE_MS): Promise<{ store: TxnStore; failed: string[]; reasons: Record<string, string> }> {
   let rows = store.rows;
   const synced = { ...store.synced };
-  const failed: string[] = [];
-  for (const a of accounts) {
+  const reasons: Record<string, string> = {};
+  const readOne = async (a: Account): Promise<boolean> => {
     const from = startDay(a.number, store, history, overlap);
     try {
       const fresh: Txn[] = [];
@@ -92,9 +100,17 @@ export async function readTransactions(accounts: Account[], store: TxnStore, his
       // will post, and kept beside each fresh read it would be listed once more every time
       rows = replaceWindow(rows, a.number, from, OPEN_END, fresh);
       synced[a.number] = today;
-    } catch {
-      failed.push(a.number);
+      delete reasons[a.number];
+      return true;
+    } catch (err) {
+      reasons[a.number] = (err instanceof Error ? err.message : String(err)).slice(0, 160);
+      return false;
     }
-  }
-  return { store: { version: 1, at: new Date().toISOString(), synced, rows }, failed };
+  };
+  const first: Account[] = [];
+  for (const a of accounts) if (!(await readOne(a))) first.push(a);
+  if (first.length) await sleep(retryPause);
+  const failed: string[] = [];
+  for (const a of first) if (!(await readOne(a))) failed.push(a.number);
+  return { store: { version: 1, at: new Date().toISOString(), synced, rows }, failed, reasons };
 }
