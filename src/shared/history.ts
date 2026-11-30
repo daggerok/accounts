@@ -52,7 +52,7 @@ export function combine(history: History | undefined, accounts: string[]): Point
   });
 }
 
-/** every step, shortest first, on the card and in its ⤢ copy alike (owner 2026-11-28: the card shows the whole list too
+/** every step, shortest first (in a typical moment: periodsFor orders them by the series' own last day), on the card and in its ⤢ copy alike (owner 2026-11-28: the card shows the whole list too
  * and scrolls sideways for what does not fit) */
 // 2Q is 6M and 3Q is 9M: one chip each, 6M/2Q and 9M/3Q (owner 2026-11-24)
 export const ALL_PERIODS = ['1D', '2D', '3D', 'WTD', '1W', '2W', '3W', 'MTD', '1M', '2M', '3M', 'QTD', '1Q', '4M', '5M', '6M', '7M', '8M', '3Q', '10M', '11M', 'YTD', '1Y', '2Y', '3Y', '5Y', '10Y', 'All'] as const;
@@ -76,10 +76,16 @@ export function periodsFor(series: Point[]): Period[] {
   if (series.length < 2) return ALL_PERIODS.slice();
   const first = series[0]!.date;
   const last = series[series.length - 1]!.date;
-  return ALL_PERIODS.filter((p) => {
+  const covered = ALL_PERIODS.filter((p) => {
     const y = /^(\d+)Y$/.exec(p);
     return !y || first <= addDays(addMonths(last, -12 * Number(y[1])), COVER_SLACK_DAYS);
   });
+  // the shortest first, measured on this series (owner 2026-11-30: "if YTD is less then interval above, like for example
+  // 11M, then YTD must be located before 11M"): WTD, MTD, QTD and YTD grow through their week, month, quarter and year,
+  // so each period is placed by the day its change starts from (the base point of periodSlice), the latest first; equal
+  // ones keep the list's order, All is the last
+  const base = (p: Period) => (p === 'All' ? '' : periodSlice(series, p)[0]!.date);
+  return covered.map((p, i) => ({ p, i, b: base(p) })).sort((x, y) => (x.b === y.b ? x.i - y.i : x.b < y.b ? 1 : -1)).map((x) => x.p);
 }
 /** the period drawn: the chosen one when the series has it, else All (the choice stays saved for a longer series) */
 export const shownPeriod = (series: Point[], chosen: Period): Period => (periodsFor(series).indexOf(chosen) >= 0 ? chosen : 'All');
