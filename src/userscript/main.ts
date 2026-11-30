@@ -339,6 +339,8 @@ function onPortfolio(): void {
       if (again.length) gmSet(TXNS_FIELDS_KEY, refilled(fieldsDone, again, read.failed));
       const store = withMarks(read.store);
       const failed = read.failed;
+      // why each account failed, the number masked to its last 4 (a notice can be seen over the shoulder)
+      const why = failed.map((n) => `…${n.slice(-4)}: ${read.reasons[n] ?? 'unknown'}`);
       // nothing new (the usual 👀 read): only its time is kept, not the whole store again (sameTxns). A changed store is
       // stored, and its object stands for the stored string (it is plain JSON data, a parse of the string equals it)
       if (kept && sameTxns(kept, store)) gmSet(TXNS_CHECKED_KEY, store.at);
@@ -350,11 +352,11 @@ function onPortfolio(): void {
       wasRead(mine, 'txns');
       const added = store.rows.length - before.rows.length;
       const line = `transactions: ${store.rows.length} rows${added > 0 ? `, ${added} new` : ''}${failed.length ? `, ${failed.length} accounts failed` : ''}`;
-      badge.status(`${failed.length ? '!' : ''}${line} · ${time()}`);
+      badge.status(`${failed.length ? '!' : ''}${line} · ${time()}${why.length ? `\n${why.join('\n')}` : ''}`);
       // the sheet gets a copy only when its content changed (the prints in writeSets)
       const saved = await saveSets(['transactions']);
       // a recent read speaks only when something came or failed, so 👀 does not ring every 10 minutes for nothing
-      if (failed.length) announce('error', transactionsFailed(failed.length));
+      if (failed.length) announce('error', transactionsFailed(failed.length, why));
       else if (plan === 'full' || added > 0) announce('ok', transactionsRead(store.rows.length, added, saved));
     } catch (err) {
       const line = `transactions: ${err instanceof Error ? err.message : String(err)}`;

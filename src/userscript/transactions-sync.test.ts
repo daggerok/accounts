@@ -27,14 +27,16 @@ test('reads month by month, splits a full window, keeps a failed account for tom
     const from = nyDate(b.filter.searchCriteriaDetail.txnFromDate);
     const to = nyDate(b.filter.searchCriteriaDetail.txnToDate);
     asked.push(`${acct} ${from}..${to}`);
-    if (acct === 'X2') throw new Error('500');
+    if (acct === 'X2') throw new Error('HTTP 500');
     // November 1-30 as one window is "too full", its halves are fine
     const n = from === '2026-11-01' && to === '2026-11-24' ? 1500 : 1;
     return { data: { transactions: Array.from({ length: n }, () => ({ acctNum: acct, date: b.filter.searchCriteriaDetail.txnToDate, amtDetail: { net: 1 }, catDetail: { txnCatCode: 'DV' }, brokerageDetail: { additionalDetail: { depositWithdrawalCode: 'D' } } })) } };
   };
-  const { store, failed } = await readTransactions(accounts, EMPTY_STORE, { X1: [{ date: '2026-10-20', value: 1 }] }, '2026-11-24', post);
+  const { store, failed, reasons } = await readTransactions(accounts, EMPTY_STORE, { X1: [{ date: '2026-10-20', value: 1 }] }, '2026-11-24', post, undefined, 0);
   expect(asked.filter((a) => a.startsWith('X1'))).toEqual(['X1 2026-10-20..2026-10-31', 'X1 2026-11-01..2026-11-24', 'X1 2026-11-01..2026-11-12', 'X1 2026-11-13..2026-11-24']);
   expect(failed).toEqual(['X2']);
+  expect(reasons).toEqual({ X2: 'HTTP 500' }); // the reason is kept for the notice
+  expect(asked.filter((a) => a.startsWith('X2'))).toHaveLength(2); // read once more before it counts as failed
   expect(store.synced).toEqual({ X1: '2026-11-24' });
   expect(store.rows).toHaveLength(3); // one per final window
 });
@@ -95,4 +97,17 @@ test('a row dated ahead of today (a pending payment) is replaced by each read, n
   // once it is paid, Fidelity stops listing it and it goes
   const paid = async () => ({ data: { transactions: [] } });
   expect((await readTransactions([accounts[0]!], store, undefined, '2026-11-28', paid)).store.rows.map((r) => r.date)).toEqual(['2026-10-01']);
+});
+
+test('an account that fails once and then answers is not a failure', async () => {
+  let calls = 0;
+  const post = async (_url: string, body: unknown) => {
+    const b = body as Body;
+    if (++calls === 1) throw new Error('HTTP 503');
+    return { data: { transactions: [{ acctNum: b.filter.accounts[0]!.acctNum, date: b.filter.searchCriteriaDetail.txnToDate, amtDetail: { net: 1 }, catDetail: { txnCatCode: 'DV' }, brokerageDetail: { additionalDetail: { depositWithdrawalCode: 'D' } } }] } };
+  };
+  const { failed, reasons, store } = await readTransactions([accounts[0]!], EMPTY_STORE, { X1: [{ date: '2026-11-20', value: 1 }] }, '2026-11-24', post, undefined, 0);
+  expect(failed).toEqual([]);
+  expect(reasons).toEqual({});
+  expect(store.synced).toEqual({ X1: '2026-11-24' });
 });

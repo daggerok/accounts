@@ -82,7 +82,9 @@ export const transactionsRead = (total: number, added: number, saved: boolean): 
   if (saved) return sheet(line(K.txnsAdded, { n: Math.max(0, added) }), line(K.txnsTotal, { n: total }));
   return added > 0 ? [line(K.txnsNew), line(K.added, { n: added }), line(K.total, { n: total })] : [line(K.txnsSame), line(K.nothingNew), line(K.total, { n: total })];
 };
-export const transactionsFailed = (accounts: number): Word[] => [line(K.txnsFailed), line(K.accountsFailed, { n: accounts })];
+/** `reasons`: one line each, the account masked to its last 4 (owner 2026-11-30: the reason was missing) */
+export const transactionsFailed = (accounts: number, reasons: string[] = []): Word[] =>
+  [line(K.txnsFailed), line(K.accountsFailed, { n: accounts })].concat(reasons.slice(0, NOTICE_LINES - 2).map((r) => line(K.reason, { error: r.slice(0, 120) })));
 /** the tax info of the year: how many dividend payments carry a qualified or non-qualified mark now */
 export const taxRead = (marked: number, saved: boolean): Word[] => (saved ? sheet(line(K.tax), line(K.taxMarked, { n: marked })) : [line(K.tax), line(K.taxMarked, { n: marked })]);
 /** the ADP 401k history read on mykplan: how many rows are new, how many there are */
