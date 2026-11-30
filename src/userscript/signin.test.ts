@@ -152,3 +152,22 @@ test('a sign-in that remembers the user: only the password field, the user named
   document.body.innerHTML = page(`${LOGIN.user}x`);
   expect(signinStep(document, LOGIN, ALL)).toBe('not-login');
 });
+
+test('the form counts as shown when its only input is inside a web component (ADP, seen 2026-11-30)', async () => {
+  const { fieldsShown, namesUser } = await import('./signin');
+  // made-up user; the user id as page text, the password field two shadow roots deep
+  document.body.innerHTML = '<p>User ID</p><span>someone</span><sdf-form id="outer"></sdf-form>';
+  expect(fieldsShown(document)).toBe(false);
+  const outer = document.getElementById('outer')!.attachShadow({ mode: 'open' });
+  outer.innerHTML = '<sdf-input id="inner"></sdf-input>';
+  expect(fieldsShown(document)).toBe(false);
+  (outer.getElementById('inner') as HTMLElement).attachShadow({ mode: 'open' }).innerHTML = '<input type="password" autocomplete="current-password">';
+  expect(fieldsShown(document)).toBe(true);
+  expect(namesUser(document, 'someone')).toBe(true);
+  // a name in a nested shadow root is found too
+  document.body.innerHTML = '<x-a id="a"></x-a>';
+  const a = document.getElementById('a')!.attachShadow({ mode: 'open' });
+  a.innerHTML = '<x-b id="b"></x-b>';
+  (a.getElementById('b') as HTMLElement).attachShadow({ mode: 'open' }).innerHTML = '<span>User ID: someone</span>';
+  expect(namesUser(document, 'someone')).toBe(true);
+});

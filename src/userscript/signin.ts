@@ -21,6 +21,12 @@ function deepAll(root: Document | ShadowRoot | Element, selector: string): HTMLE
   return out;
 }
 
+/**
+ * The login form has rendered: an input anywhere, also inside the web components of the page (ADP draws its password
+ * field in a shadow root: a look at the light DOM alone waited 60 s and gave up, seen 2026-11-30)
+ */
+export const fieldsShown = (doc: Document): boolean => deepAll(doc, 'input').length > 0;
+
 const visible = (el: HTMLElement) => !el.hasAttribute('hidden') && el.getAttribute('aria-hidden') !== 'true' && (el as HTMLInputElement).type !== 'hidden' && !(el as HTMLInputElement).disabled;
 // laid out on the page (no display: none on it or a parent); without checkVisibility (an old browser) as before
 const rendered = (el: HTMLElement) => typeof el.checkVisibility !== 'function' || el.checkVisibility();
@@ -89,9 +95,10 @@ export function namesUser(doc: Document, user: string): boolean {
   const u = user.trim().toLowerCase();
   if (!u || !doc.body) return false;
   const re = new RegExp(`(^|[^a-z0-9._@-])${u.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^a-z0-9._@-])`);
-  // the page and every open shadow root in it (ADP draws its sign-in with web components)
+  // the page and every open shadow root in it, nested ones too (ADP draws its sign-in with web components)
   const roots: Array<Node> = [doc.body];
-  doc.body.querySelectorAll('*').forEach((el) => { if (el.shadowRoot) roots.push(el.shadowRoot); });
+  const visit = (r: Element | ShadowRoot) => r.querySelectorAll('*').forEach((el) => { if (el.shadowRoot) { roots.push(el.shadowRoot); visit(el.shadowRoot); } });
+  visit(doc.body);
   for (const root of roots) {
     const walker = doc.createTreeWalker(root, 4 /* NodeFilter.SHOW_TEXT */);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) if (re.test((n.nodeValue ?? '').toLowerCase())) return true;

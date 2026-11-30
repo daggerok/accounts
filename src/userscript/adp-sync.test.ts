@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { ADP_GAP_MS, RESUME_TRIES, adpAsk, adpDue, authPage, mykplanAllowed, mykplanPost, nextResume, resumeTries } from './adp-sync';
+import { ADP_GAP_MS, ADP_OPEN_GAP_MS, RESUME_TRIES, adpAsk, adpDue, authPage, mykplanAllowed, mykplanPost, nextResume, resumeTries, shouldOpenAdp } from './adp-sync';
 
 test('only the history form is posted, with the page view state and the window', async () => {
   expect(mykplanAllowed('/ParticipantSecure_Net/TransactionHistory.aspx')).toBe(true);
@@ -62,3 +62,13 @@ test('a read asked by the viewer: read on a fresh page, after a running read, el
   expect(adpAsk({ justLoaded: false, busy: false })).toBe('reload');
 });
 
+test('a mykplan tab is opened only when no ADP tab beats and none was opened in the last 5 minutes', () => {
+  const now = 100 * ADP_OPEN_GAP_MS;
+  const fresh = 150_000;
+  expect(shouldOpenAdp({ seen: 0, openedAt: 0, now, fresh })).toBe(true);
+  // a tab beat a minute ago (mykplan or the ADP sign-in): none opened
+  expect(shouldOpenAdp({ seen: now - 60_000, openedAt: 0, now, fresh })).toBe(false);
+  // one opened 2 minutes ago that never beat (a page without the script): not again
+  expect(shouldOpenAdp({ seen: 0, openedAt: now - 120_000, now, fresh })).toBe(false);
+  expect(shouldOpenAdp({ seen: 0, openedAt: now - ADP_OPEN_GAP_MS - 1, now, fresh })).toBe(true);
+});

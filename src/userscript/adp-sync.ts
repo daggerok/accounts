@@ -67,3 +67,13 @@ export const authPage = (url: string, html: string): boolean => signedOut(url, h
  */
 export type AdpAsk = 'read' | 'queue' | 'reload';
 export const adpAsk = (s: { justLoaded: boolean; busy: boolean }): AdpAsk => (s.justLoaded ? 'read' : s.busy ? 'queue' : 'reload');
+
+/** how long after opening a mykplan tab no other one is opened, whatever that tab shows (a sign-in, a code to type) */
+export const ADP_OPEN_GAP_MS = 5 * 60 * 1000;
+/**
+ * The viewer opens a mykplan tab in the background (👀 on, or a reload with 👀 on) only when no ADP tab of this script
+ * beat in the last `fresh` ms (mykplan, its SSO pages and the ADP sign-in all beat) and none was opened in the last
+ * ADP_OPEN_GAP_MS (owner 2026-11-30: "new windows opening for mykplan without login each time I do refresh on viewer")
+ */
+export const shouldOpenAdp = (s: { seen: number; openedAt: number; now: number; fresh: number }): boolean =>
+  s.now - s.seen > s.fresh && s.now - s.openedAt > ADP_OPEN_GAP_MS;
