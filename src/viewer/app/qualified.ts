@@ -4,6 +4,7 @@
 // tax info put on the payment (shared/tax.ts), or the reason there is none. One place for the words of all three pages
 import type { Position } from '../../shared/model';
 import type { Qualified, QualifiedOf, Shelter } from '../../shared/tax';
+import { yieldRate } from './derive';
 
 type Say = (key: string, params?: Record<string, string | number>) => string;
 /**
@@ -22,19 +23,24 @@ const WORDS: Record<TaxKind, string> = { yes: 'Qualified', no: 'Non-qualified', 
 export const taxKindText = (kind: TaxKind, say: Say): string => say(WORDS[kind]);
 
 /**
- * A security among some holders (the accounts that hold it, each tax-free, tax-deferred or taxable = null): held only
- * in sheltered accounts it is tax-free (or tax-deferred when one of them is); else what its marked payments say, the
- * mixed kind naming how many of them were qualified; else no data
+ * A security among some holders (the accounts that hold it, each tax-free, tax-deferred or taxable = null), the
+ * owner's rules of 2026-11-29:
+ * - held only in sheltered accounts: tax-free (or tax-deferred when one of them is)
+ * - one payment that Fidelity's tax info marks qualified is enough: Qualified, for sure
+ * - only non-qualified payments so far do not settle it (the holding period may not have passed): an estimate from
+ *   what the security is, and the same estimate when it never paid here
+ * - nothing to estimate from: no data
  */
-export type SymbolTax = TaxKind | 'mixed' | 'likelyYes' | 'likelyNo';
+export type SymbolTax = Exclude<TaxKind, 'no'> | 'likelyYes' | 'likelyNo';
 export function symbolTax(q: QualifiedOf | undefined, holders: ReadonlyArray<Shelter | null>, guess: Qualified | null = null): SymbolTax {
   if (holders.length && holders.every((h) => h !== null)) return holders.every((h) => h === 'free') ? 'free' : 'deferred';
-  if (q) return q.kind;
-  return guess === 'yes' ? 'likelyYes' : guess === 'no' ? 'likelyNo' : 'none';
+  if (q && q.yes > 0) return 'yes';
+  if (guess === 'yes') return 'likelyYes';
+  // paid, and never as qualified: likely not, whatever the security is
+  return guess === 'no' || q ? 'likelyNo' : 'none';
 }
 export function symbolTaxText(q: QualifiedOf | undefined, holders: ReadonlyArray<Shelter | null>, say: Say, guess: Qualified | null = null): string {
   const kind = symbolTax(q, holders, guess);
-  if (kind === 'mixed') return say('Qualified {yes} of {n}', { yes: q!.yes, n: q!.yes + q!.no });
   if (kind === 'likelyYes') return say('Likely qualified');
   if (kind === 'likelyNo') return say('Likely non-qualified');
   return taxKindText(kind, say);
@@ -42,26 +48,43 @@ export function symbolTaxText(q: QualifiedOf | undefined, holders: ReadonlyArray
 /** qualified, tax-free or likely qualified: the kinds drawn in the gain colour */
 export const goodTax = (kind: SymbolTax): boolean => kind === 'yes' || kind === 'free' || kind === 'likelyYes';
 
+// a fund that pays out of option premiums, bonds, commodities or a hedge: ordinary income, not qualified dividends
+const ORDINARY_FUND = /derivative income|hedged|option|covered call|buy-?write|premium income|commodit|bond|treasury|muni|preferred|loan|credit|money market|currency|leveraged|inverse|trading|real estate/i;
+// a fund of stocks outside the US: its dividends are qualified only in part
+const FOREIGN_FUND = /foreign|international|emerging|world|global|region|china|japan|india|europe|pacific|latin/i;
+// Morningstar's categories of plain US stock funds: the size and style boxes and the sectors
+const US_STOCK_FUND = /^(large|mid-cap|small) (blend|growth|value)$|^(technology|communications|consumer cyclical|consumer defensive|financial|health|industrials|utilities|equity energy|natural resources)$/i;
+/** a fund that yields this much a year or more pays mostly ordinary income (owner: "4 and more, well, 5 and more") */
+export const HIGH_YIELD_PCT = 5;
+const DEPOSITARY = /\b(ADR|ADS)\b|\bSPON(SORED)?\b|DEPOSITARY/i;
+
 /**
- * A security with no payment in Fidelity's tax info yet (it never paid in these accounts: owner 2026-11-29, CDE before
- * its first dividend, "we still should know if its paying qualified or not"): an estimate from what it is, said as
- * one. A common stock's dividend is usually qualified; a real estate trust's is not. Funds and everything else are
- * not guessed: a fund passes on whatever it holds
+ * An estimate of a security's dividends from what it is (owner 2026-11-29), for when Fidelity's tax info does not settle
+ * it: qualified for a US common stock that is not a depositary receipt and for a plain US stock fund; non-qualified for
+ * a real estate trust and for any other fund (option strategies, a yield of 5% or more, foreign stocks, bonds,
+ * commodities: "ETFs usually likely non qualified"); nothing for a depositary receipt and for what is neither
  */
-export function guessQualified(p: Pick<Position, 'securityType' | 'securitySubType' | 'sector' | 'industry'>): Qualified | null {
-  const reit = /REIT|real estate investment trust/i.test(`${p.securitySubType ?? ''} ${p.industry ?? ''}`) || /^real estate$/i.test(p.sector ?? '');
-  if (reit) return 'no';
-  return p.securityType === 'Equity' ? 'yes' : null;
+export function guessQualified(p: Pick<Position, 'securityType' | 'securitySubType' | 'sector' | 'industry' | 'description' | 'distRate' | 'dividendAmount' | 'lastPrice' | 'paymentFrequency'> & { fields?: Position['fields'] }): Qualified | null {
+  const name = p.description ?? '';
+  if (/REIT|real estate investment trust/i.test(`${p.securitySubType ?? ''} ${p.industry ?? ''}`) || /^real estate$/i.test(p.sector ?? '')) return 'no';
+  if (p.securityType === 'Equity') return DEPOSITARY.test(name) ? null : 'yes';
+  if (p.securityType !== 'Exchange Traded') return null;
+  const category = String(p.fields?.morningstar_category ?? '');
+  const rate = yieldRate(p);
+  if (ORDINARY_FUND.test(`${category} ${name}`) || FOREIGN_FUND.test(category) || (rate !== undefined && rate >= HIGH_YIELD_PCT)) return 'no';
+  return US_STOCK_FUND.test(category.trim()) ? 'yes' : 'no';
 }
+
 /** the same in whole words, for a tooltip that stands on its own */
 export function symbolTaxHint(symbol: string, q: QualifiedOf | undefined, holders: ReadonlyArray<Shelter | null>, say: Say, guess: Qualified | null = null): string {
   const kind = symbolTax(q, holders, guess);
-  if (kind === 'likelyYes') return say("{symbol}: an estimate. Fidelity's tax info lists no dividend payment of it yet; the dividend of a common stock is usually qualified", { symbol });
-  if (kind === 'likelyNo') return say("{symbol}: an estimate. Fidelity's tax info lists no dividend payment of it yet; the dividend of a real estate trust is usually non-qualified", { symbol });
+  const paid = q ? q.yes + q.no : 0;
   if (kind === 'free') return say('{symbol} is held only in tax-free accounts (Roth, HSA): its dividends are not taxed', { symbol });
   if (kind === 'deferred') return say('{symbol} is held only in retirement accounts: its dividends are taxed when the money is taken out, not as they are paid', { symbol });
-  if (!q) return say("{symbol}: Fidelity's tax info lists no dividend payment of it yet", { symbol });
-  return say("{symbol}: {yes} qualified and {no} non-qualified dividend payments, by Fidelity's tax info; this year's are preliminary until the 1099", { symbol, yes: q.yes, no: q.no });
+  if (kind === 'yes') return say("{symbol}: {yes} of its {n} dividend payments are qualified by Fidelity's tax info, and one is enough to know; this year's are preliminary until the 1099", { symbol, yes: q!.yes, n: paid });
+  if (kind === 'likelyYes') return say("{symbol}: an estimate. Fidelity's tax info marks none of its {n} dividend payments qualified yet; a US common stock and a plain US stock fund usually pay qualified dividends once the shares are held long enough", { symbol, n: paid });
+  if (kind === 'likelyNo') return say("{symbol}: an estimate. Fidelity's tax info marks none of its {n} dividend payments qualified yet; real estate trusts and funds with option strategies, a yield of 5% or more, foreign stocks, bonds or commodities usually pay non-qualified dividends", { symbol, n: paid });
+  return say("{symbol}: Fidelity's tax info lists no dividend payment of it yet", { symbol });
 }
 
 /** a security that pays a dividend, as far as Fidelity's grid tells: an amount, a rate, an income estimate or an ex date */
