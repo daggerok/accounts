@@ -4,6 +4,7 @@
 // clicks or submits anything there except the login form with the owner's saved login
 import { buildDataset, type GridRow } from '../shared/parse';
 import { mergeDatasets, parseDataset, type Account } from '../shared/model';
+import { fromThisPage } from './bridge';
 import { maskUser, mountBadge, type Badge, type PanelHooks } from './badge';
 import { COMMAND_KEY, SYNC_AT_KEY, freshCommand, syncAllowed } from './command';
 import { ADP_KEY, DATASET_KEY, RUN_KEY, SHEETS_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, gmDelete, gmGet, gmMigrate, gmOpenTab, gmSet, gmWatch, notify } from './gm';
@@ -614,7 +615,7 @@ function onViewer(): void {
       // 👀 on opens both sources (owner 2026-11-30: "by clicking on eyes I want to open both tabs"): the viewer opens
       // Fidelity, the script opens mykplan in the background when no mykplan tab is open
       const seen = gmGet<number>(ADP_TAB_KEY, 0);
-      if (e.data.on && e.source === window && Date.now() - seen > ADP_TAB_FRESH_MS) gmOpenTab(MYKPLAN_HOME);
+      if (e.data.on && fromThisPage(e) && Date.now() - seen > ADP_TAB_FRESH_MS) gmOpenTab(MYKPLAN_HOME);
     }
     if (e.data.type === 'accounts:notify-set' && typeof e.data.on === 'boolean') gmSet(NOTIFY_KEY, e.data.on);
     if (e.data.type === 'accounts:request') { post('accounts:run', gmGet(RUN_KEY, null)); post('accounts:contract', gmGet(CONTRACT_KEY, null)); }
@@ -629,7 +630,7 @@ function onViewer(): void {
     // nothing; it gets back only "saved or not" and a masked user name. Only this page itself may hand one over: a page of
     // another app on this origin that frames the viewer posts from another window and is not listened to
     const site: Site | null = e.data.site === 'fidelity' || e.data.site === 'adp' ? e.data.site : null;
-    if (site && e.source === window) {
+    if (site && fromThisPage(e)) {
       const hooks = loginHooks(site);
       if (e.data.type === 'accounts:login-set' && typeof e.data.user === 'string' && typeof e.data.pass === 'string' && e.data.user && e.data.pass) hooks.save(e.data.user, e.data.pass);
       if (e.data.type === 'accounts:login-forget') hooks.forget();
