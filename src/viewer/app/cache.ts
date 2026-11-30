@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 // The last dataset in IndexedDB of the viewer origin, so the page shows it at once on the next visit (a dataset with
 // every field of ~1000 positions is a few MB: too big for localStorage). Any failure means "no cache"
-const DB = 'fidelity-accounts';
+const DB = 'accounts';
 const STORE = 'kv';
 
 // One connection for every read and write (each call opened a new one and never closed it), opened on first use and

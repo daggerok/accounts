@@ -7,7 +7,7 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import type { Account, Dataset, Position } from '../../shared/model';
 
 beforeAll(() => {
-  GlobalRegistrator.register({ url: 'https://daggerok.github.io/fidelity-accounts/' });
+  GlobalRegistrator.register({ url: 'https://daggerok.github.io/accounts/' });
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 afterAll(() => GlobalRegistrator.unregister());

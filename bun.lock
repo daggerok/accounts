@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "fidelity-accounts",
+      "name": "accounts",
       "dependencies": {
         "react": "19.3.1",
         "react-dom": "19.3.1",

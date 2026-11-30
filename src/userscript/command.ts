@@ -4,7 +4,7 @@
 // a read days later. Only reads exist: there is no command that changes anything on Fidelity
 export type Command = { mode: 'sync'; at: number };
 
-export const COMMAND_KEY = 'fidelity-accounts.command';
+export const COMMAND_KEY = 'accounts.command';
 export const COMMAND_MAX_AGE_MS = 2 * 60 * 1000;
 
 // The bridge takes a command from any page of the viewer's origin, and every app of the owner on daggerok.github.io
@@ -14,7 +14,7 @@ export const COMMAND_MAX_AGE_MS = 2 * 60 * 1000;
 // not last). Only 10 seconds: every reload of the viewer must sync (owner 2026-11-24: "cmd+r doest helped"), and a first
 // gap of a minute made Fidelity "not refreshing sometimes" (owner 2026-11-25); a loop is still held to 6 reads a minute.
 // 👀 every 10 minutes syncs by its own timer in the Fidelity tab, not through a command
-export const SYNC_AT_KEY = 'fidelity-accounts.commandTakenAt';
+export const SYNC_AT_KEY = 'accounts.commandTakenAt';
 export const SYNC_GAP_MS = 10 * 1000;
 
 /** a sync command may be taken now: SYNC_GAP_MS after the last one taken; a time ahead of the clock (it was set back) does not block */

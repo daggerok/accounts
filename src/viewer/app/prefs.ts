@@ -42,7 +42,7 @@ export interface Prefs {
 }
 
 export const DEFAULT_PREFS: Prefs = { scope: 'all', tab: 'summary', sort: { key: 'todayGlPct', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), columnsV: 7, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', dividendsOf: 'all', activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false };
-const KEY = 'fidelity-accounts.prefs';
+const KEY = 'accounts.prefs';
 
 export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): Prefs {
   try {
@@ -99,7 +99,7 @@ prefs.subscribe(() => {
 export const setPrefs = (p: Partial<Prefs>): void => prefs.set({ ...prefs.get(), ...p });
 
 // what "Reset view" clears: the look and the remembered choices, never the setup (owner 2026-11-23)
-export const VIEW_KEYS = [KEY, 'fidelity-accounts.strip-scroll', 'fidelity-accounts-theme', 'fidelity-accounts-palette', 'fidelity-accounts.lang', 'fidelity-accounts-panel-settings', 'fidelity-accounts-settings-sections', 'fidelity-accounts-badge-minimized'];
+export const VIEW_KEYS = [KEY, 'accounts.strip-scroll', 'accounts-theme', 'accounts-palette', 'accounts.lang', 'accounts-panel-settings', 'accounts-settings-sections', 'accounts-badge-minimized'];
 
 /** Reset view: account, tab, sort, columns, theme, language and open panels back to their defaults; the page reloads */
 export function resetView(storage: Pick<Storage, 'removeItem'> | undefined = globalThis.localStorage, reload: () => void = () => location.reload()): void {

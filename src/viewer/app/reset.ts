@@ -5,7 +5,7 @@
 import { clearConfig } from '../../shared/sheets/gis';
 import { disconnectGoogle } from './google';
 
-export const PREFIX = 'fidelity-accounts';
+export const PREFIX = 'accounts';
 
 export function appKeys(storage: Pick<Storage, 'length' | 'key'>): string[] {
   const out: string[] = [];
@@ -19,7 +19,7 @@ export function appKeys(storage: Pick<Storage, 'length' | 'key'>): string[] {
 export async function fullReset(reload: () => void = () => location.reload()): Promise<void> {
   try { disconnectGoogle(); } catch { /* not connected */ }
   clearConfig();
-  window.postMessage({ type: 'fidelity-accounts:forget' }, location.origin);
+  window.postMessage({ type: 'accounts:forget' }, location.origin);
   [globalThis.localStorage, globalThis.sessionStorage].forEach((s) => {
     try { if (s) appKeys(s).forEach((k) => s.removeItem(k)); } catch { /* blocked storage */ }
   });

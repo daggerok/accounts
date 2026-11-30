@@ -8,8 +8,8 @@
 // with a heartbeat in Tampermonkey storage (VIEWER_KEY, written every VIEWER_BEAT_MS while visible, cleared when hidden)
 import { say, wordsOf, type Word } from './notice-words';
 
-export const NOTIFY_KEY = 'fidelity-accounts.notify'; // boolean, off when missing
-export const NOTICE_KEY = 'fidelity-accounts.notice'; // the newest Notice as JSON
+export const NOTIFY_KEY = 'accounts.notify'; // boolean, off when missing
+export const NOTICE_KEY = 'accounts.notice'; // the newest Notice as JSON
 // a success closes by itself after 10 s (it was 6: owner 2026-11-25 "show toast 2 times longer", then "10 sec fine"), an
 // error stays until closed
 export const NOTICE_OK_MS = 10_000;
@@ -20,7 +20,7 @@ export const NOTICE_CLICK_AWAY_MS = 2_000;
 /** a click on the page closes the popup: not a click inside it, and not in its first NOTICE_CLICK_AWAY_MS */
 export const clickCloses = (inside: boolean, shownForMs: number): boolean => !inside && shownForMs >= NOTICE_CLICK_AWAY_MS;
 export const NOTICE_MAX_AGE_MS = 60_000; // an older notice is not shown when a viewer opens later
-export const VIEWER_KEY = 'fidelity-accounts.viewerSeen'; // ms of the last heartbeat of a visible viewer tab
+export const VIEWER_KEY = 'accounts.viewerSeen'; // ms of the last heartbeat of a visible viewer tab
 export const VIEWER_BEAT_MS = 20_000;
 
 /**

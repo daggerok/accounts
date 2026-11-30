@@ -6,7 +6,7 @@
 import { statusOf } from './client';
 
 export const SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
-export const CONFIG_KEY = 'fidelity-accounts-gs-config';
+export const CONFIG_KEY = 'accounts-gs-config';
 const GIS_SRC = 'https://accounts.google.com/gsi/client';
 // a token with less than this left is renewed before use
 const MARGIN_MS = 60000;
@@ -258,7 +258,7 @@ export class GoogleAuth {
   }
 
   /**
-   * A token saved earlier and not expired yet (fidelity-accounts keeps it until it expires, owner 2026-11-23): used
+   * A token saved earlier and not expired yet (accounts keeps it until it expires, owner 2026-11-23): used
    * again with no Google window; false when it has less than the margin left
    */
   restore(t: Token): boolean {

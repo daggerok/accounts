@@ -6,7 +6,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 
 beforeAll(() => {
-  GlobalRegistrator.register({ url: 'https://daggerok.github.io/fidelity-accounts/' });
+  GlobalRegistrator.register({ url: 'https://daggerok.github.io/accounts/' });
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 afterAll(() => GlobalRegistrator.unregister());

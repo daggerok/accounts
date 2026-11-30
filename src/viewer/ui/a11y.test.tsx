@@ -9,7 +9,7 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import type { Dataset } from '../../shared/model';
 
 beforeAll(() => {
-  GlobalRegistrator.register({ url: 'https://daggerok.github.io/fidelity-accounts/' });
+  GlobalRegistrator.register({ url: 'https://daggerok.github.io/accounts/' });
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   // no grow animation here: the window simply appears, as with reduced motion
   (Element.prototype as unknown as { animate?: unknown }).animate = undefined;

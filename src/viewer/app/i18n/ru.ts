@@ -3,8 +3,11 @@
 // SEC, tickers. Glossary: gain/loss = прибыль/убыток, cost basis = себестоимость, position = позиция
 export const RU: Record<string, string> = {
   // navbar and tabs
-  Summary: 'Сводка',
-  Positions: 'Позиции',
+  'Previous pages': 'Предыдущие страницы',
+  'Next pages': 'Следующие страницы',
+  'Fidelity Summary': 'Fidelity Сводка',
+  'Fidelity Positions': 'Fidelity Позиции',
+  'Fidelity Activity': 'Fidelity Операции',
   Settings: 'Настройки',
   Close: 'Закрыть',
   'Back to the summary of all accounts': 'К сводке по всем счетам',
@@ -523,7 +526,6 @@ export const RU: Record<string, string> = {
   'The fewest shares to hold so the next dividend buys 0.001 share by DRIP, as an order Fidelity takes when bought from nothing: never shares worth under $1; the same in every account': 'Наименьшее число акций на счёте, чтобы следующий дивиденд купил по DRIP 0.001 акции, как заявка, которую примет Fidelity при покупке с нуля: не меньше акций, чем на $1; одно и то же в любом счёте',
   'Dollars to type into a buy order, from nothing, for the fewest shares to hold so the next dividend buys 0.001 share by DRIP: those shares at the last price, rounded up to a cent so the order is not short, never under $1': 'Сколько долларов ввести в заявку на покупку с нуля за наименьшее число акций, при котором следующий дивиденд купит по DRIP 0.001 акции: эти акции по последней цене, округлено вверх до цента, чтобы заявки хватило, не меньше $1',
   // the Activity page (ui/Activity.tsx)
-  'Activity': 'Операции',
   'Dividends and interest': 'Дивиденды и проценты',
   'Activity of the last': 'Операции за последние',
   'Date': 'Дата',

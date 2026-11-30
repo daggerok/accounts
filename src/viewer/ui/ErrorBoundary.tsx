@@ -20,7 +20,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: unknown): void {
-    console.error('fidelity-accounts: the screen failed to draw', error);
+    console.error('accounts: the screen failed to draw', error);
   }
 
   componentDidUpdate(prev: Props): void {

@@ -168,7 +168,7 @@ export class SheetsClient {
   /** A new spreadsheet (Create in Setup); does not need the bound spreadsheet id. */
   async createSpreadsheet(title: string): Promise<{ id: string; url: string }> {
     const res = await this.call<{ spreadsheetId?: string; spreadsheetUrl?: string }>('POST', '/spreadsheets', {
-      properties: { title: title.trim() || 'fidelity-accounts' },
+      properties: { title: title.trim() || 'accounts' },
     }, 'create spreadsheet');
     if (!res || !res.spreadsheetId) throw new SheetsError('Google Sheets did not return the new spreadsheet id', 0);
     return { id: res.spreadsheetId, url: res.spreadsheetUrl || 'https://docs.google.com/spreadsheets/d/' + res.spreadsheetId + '/edit' };

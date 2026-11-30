@@ -2,7 +2,7 @@
 // Which sections of ⚙️ Settings are folded: the owner's own choice is kept in this browser (owner 2026-11-27: "saving
 // state doesnt work ... I constantly see that getting started menu is expanded even if I collapsed it"), and a section
 // nobody touched follows its default
-export const SECTIONS_KEY = 'fidelity-accounts-settings-sections';
+export const SECTIONS_KEY = 'accounts-settings-sections';
 export type SectionChoices = Record<string, boolean>;
 
 type Reads = Pick<Storage, 'getItem'>;

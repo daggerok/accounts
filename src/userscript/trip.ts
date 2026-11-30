@@ -5,7 +5,7 @@
 // next sync opens Positions again (a fresh page) instead of finding it already open
 import { PORTFOLIO_URL } from './header';
 
-export const TRIP_KEY = 'fidelity-accounts.trip'; // { from, at } in Tampermonkey storage
+export const TRIP_KEY = 'accounts.trip'; // { from, at } in Tampermonkey storage
 export const TRIP_MAX_MS = 3 * 60_000; // back after this even without a read (the grid never came, a long first read)
 export const TRIP_STALE_MS = 10 * 60_000; // an older trip is forgotten: Positions opened later stays open
 

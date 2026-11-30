@@ -29,7 +29,7 @@ export function setupState(userscript: string | null): SetupState {
 }
 
 // ✕ on settings that opened by themselves holds for this browser session: the next visit opens them again while a step is missing
-const LATER_KEY = 'fidelity-accounts-setup-later';
+const LATER_KEY = 'accounts-setup-later';
 export const laterThisSession = (): void => { try { sessionStorage.setItem(LATER_KEY, '1'); } catch { /* blocked storage */ } };
 export const saidLater = (): boolean => { try { return sessionStorage.getItem(LATER_KEY) === '1'; } catch { return false; } };
 
@@ -90,7 +90,7 @@ export function GetStarted({ userscript, all = false }: { userscript: string | n
       <p>{t('Source: {source}', { source: d.source ? sourceName[d.source] ?? d.source : t('none yet') })}{/* our read time in local time, the format of As of in the tabs panel (it showed UTC next to a local As of) */}{d.ds ? ` · ${t('read {at}', { at: readTime(d.ds.builtAt, language) })}` : ''}{d.ds?.asOf ? ` · ${d.ds.asOf}` : ''}</p>
       <div className="flex flex-wrap items-center gap-2">
         <span>{t('Script')}: {userscript ? <b>{userscript}</b> : t('not seen on this page')}</span>
-        {userscript && isOlder(userscript, APP_VERSION) && <a className="btn sm primary" href="./fidelity-accounts-sync.user.js" data-update-script>{t('Update to {version}', { version: APP_VERSION })}</a>}
+        {userscript && isOlder(userscript, APP_VERSION) && <a className="btn sm primary" href="./accounts-sync.user.js" data-update-script>{t('Update to {version}', { version: APP_VERSION })}</a>}
         <span>{t('Fidelity login in the script')}: <b>{login === null ? '—' : login ? t('saved') : t('not saved')}</b></span>
         <button type="button" className="btn sm" onClick={openFidelity}>{t('Open Fidelity')}</button>
       </div>
@@ -124,7 +124,7 @@ export function GetStarted({ userscript, all = false }: { userscript: string | n
     <span>{t('Install Tampermonkey from tampermonkey.net. In Chrome open its extension details: turn on Allow User Scripts and give it site access to digital.fidelity.com and {host}. Then open the script and press Install, and reload this page.', { host: typeof location === 'undefined' ? '' : location.hostname })}</span>
     <div className="flex flex-wrap gap-2">
       <a className="btn sm" href="https://www.tampermonkey.net/" target="_blank" rel="noreferrer">Tampermonkey</a>
-      <a className={`btn sm ${s.script ? '' : 'primary'}`} href="./fidelity-accounts-sync.user.js" data-install-script>{s.script ? t('Reinstall') : t('Install the script')}</a>
+      <a className={`btn sm ${s.script ? '' : 'primary'}`} href="./accounts-sync.user.js" data-install-script>{s.script ? t('Reinstall') : t('Install the script')}</a>
     </div>
     {dataBlock}
   </> });

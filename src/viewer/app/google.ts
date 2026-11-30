@@ -17,7 +17,7 @@ export const auth = new GoogleAuth({ config: loadConfig });
 // then we will have to reconnect"): the access token (about 1 hour, scope spreadsheets) and its expiry live in
 // localStorage, so a reload reconnects with no Google window. Disconnect and Full reset remove it. A deviation from the
 // google-sheets-in-browser pattern (token in memory only), on the owner's request
-export const TOKEN_KEY = 'fidelity-accounts-google-token';
+export const TOKEN_KEY = 'accounts-google-token';
 function saveToken(): void {
   const tok = auth.peek();
   try { if (tok) localStorage.setItem(TOKEN_KEY, JSON.stringify(tok)); } catch { /* private window: memory only */ }
@@ -42,7 +42,7 @@ export function handOff(): void {
   const tok = auth.peek();
   const spreadsheetId = loadConfig().spreadsheetId;
   if (!tok || !spreadsheetId) return;
-  window.postMessage({ type: 'fidelity-accounts:google', json: JSON.stringify({ token: tok.value, expiresAt: tok.expiresAt, spreadsheetId }) }, location.origin);
+  window.postMessage({ type: 'accounts:google', json: JSON.stringify({ token: tok.value, expiresAt: tok.expiresAt, spreadsheetId }) }, location.origin);
 }
 let renewTimer: ReturnType<typeof setInterval> | null = null;
 function keepFresh(): void {
@@ -92,7 +92,7 @@ async function connected(line: string): Promise<void> {
 export function disconnectGoogle(): void {
   auth.disconnect();
   dropToken();
-  window.postMessage({ type: 'fidelity-accounts:google', json: JSON.stringify({ token: '', expiresAt: 0, spreadsheetId: '' }) }, location.origin);
+  window.postMessage({ type: 'accounts:google', json: JSON.stringify({ token: '', expiresAt: 0, spreadsheetId: '' }) }, location.origin);
   sheets.set((s) => ({ ...s, connected: false }));
   add(t('disconnected'));
 }
@@ -131,7 +131,7 @@ export async function createSpreadsheet(): Promise<string | null> {
   sheets.set((s) => ({ ...s, busy: true, error: null }));
   try {
     const c = new SheetsClient({ fetch: window.fetch.bind(window), getToken: auth.getter(), spreadsheetId: '' });
-    const { id } = await c.createSpreadsheet('fidelity-accounts');
+    const { id } = await c.createSpreadsheet('accounts');
     saveConfig({ spreadsheetId: id });
     sheets.set((s) => ({ ...s, busy: false }));
     add(t('created a spreadsheet'));
@@ -147,7 +147,7 @@ export async function createSpreadsheet(): Promise<string | null> {
 
 // connect by itself on load when a client id and a spreadsheet are saved; a blocked Google window waits for the first
 // click or key; a declined one is not asked again in this browser session (mykplan-adp autoConnectGoogle)
-const DECLINED_KEY = 'fidelity-accounts-google-declined';
+const DECLINED_KEY = 'accounts-google-declined';
 const declined = (): boolean => { try { return sessionStorage.getItem(DECLINED_KEY) === '1'; } catch { return false; } };
 const markDeclined = (): void => { try { sessionStorage.setItem(DECLINED_KEY, '1'); } catch { /* blocked storage */ } };
 
@@ -176,7 +176,7 @@ export function autoConnectGoogle(doc: Document = document): void {
 
 // the time of each set in fidelity_updates when it was last read here, kept with the cached data so a reload reads
 // only what changed meanwhile; `again`: a check came while a read ran
-export const SEEN_KEY = 'fidelity-accounts-sheet-seen';
+export const SEEN_KEY = 'accounts-sheet-seen';
 const loadSeen = (): Partial<Record<DataSet, string>> => { try { return JSON.parse(localStorage.getItem(SEEN_KEY) ?? '{}') as Partial<Record<DataSet, string>>; } catch { return {}; } };
 const saveSeen = (): void => { try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch { /* private window */ } };
 let seen: Partial<Record<DataSet, string>> = typeof localStorage === 'undefined' ? {} : loadSeen();
@@ -231,6 +231,6 @@ function watchSheet(): void {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void checkSheet(); });
   // the script's signal after a write in the Fidelity tab of this computer: check at once
   window.addEventListener('message', (e) => {
-    if (e.origin === location.origin && e.data?.type === 'fidelity-accounts:sheets' && parseSignal(e.data.json)) void checkSheet();
+    if (e.origin === location.origin && e.data?.type === 'accounts:sheets' && parseSignal(e.data.json)) void checkSheet();
   });
 }
