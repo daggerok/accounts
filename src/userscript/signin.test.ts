@@ -171,3 +171,20 @@ test('the form counts as shown when its only input is inside a web component (AD
   (a.getElementById('b') as HTMLElement).attachShadow({ mode: 'open' }).innerHTML = '<span>User ID: someone</span>';
   expect(namesUser(document, 'someone')).toBe(true);
 });
+
+test('the password goes to the Sign in a person sees, not a hidden Next; a disabled one is pressed once enabled', async () => {
+  const { signinStep } = await import('./signin');
+  const ALL = { user: true, pass: true };
+  const clicks: string[] = [];
+  // made-up user; ADP keeps the Next of its user id step hidden before Sign in, which starts disabled (seen 2026-11-30)
+  document.body.innerHTML = `<p>User ID</p><span>${LOGIN.user}</span><input type="password" id="pw"><div style="display:none"><button id="next">Next</button></div><button id="go" disabled>Sign in</button>`;
+  document.getElementById('next')!.addEventListener('click', () => clicks.push('next'));
+  const go = document.getElementById('go') as HTMLButtonElement;
+  go.addEventListener('click', () => clicks.push('sign in'));
+  // the page enables Sign in a moment after the password arrives
+  document.getElementById('pw')!.addEventListener('input', () => setTimeout(() => { go.disabled = false; }, 150));
+  expect(signinStep(document, LOGIN, ALL)).toBe('filled-pass');
+  expect(clicks).toEqual([]);
+  await new Promise((r) => setTimeout(r, 400));
+  expect(clicks).toEqual(['sign in']);
+});
