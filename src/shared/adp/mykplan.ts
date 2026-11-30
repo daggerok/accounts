@@ -193,9 +193,11 @@ export async function readAdpHistory(store: AdpStore | null, today: string, post
     const rows = win ? win.rows : null;
     if (win) win.ends.forEach((e) => ends.push({ date: b, ...e }));
     if (rows === null && /ErrorP/i.test(page.url)) throw new Error(`mykplan answered an error page for ${a}..${b}`);
-    // a month after the first one that had the table always has it (its beginning and ending balance at least): an
-    // answer without it is not "nothing happened", and nothing read so far may replace the stored rows
-    if (rows === null && (tables > 0 || (store?.rows.length ?? 0) > 0)) throw new Error(`mykplan answered without the history table for ${a}..${b}`);
+    // a month after the first one that had the table always has it (its beginning and ending balance at least), and so
+    // does a month with stored rows: an answer without it there is not "nothing happened", and nothing read so far may
+    // replace the stored rows. Months before the first activity have no table (seen live: May and June 2023)
+    const storedIn = (store?.rows ?? []).some((r) => r.date >= a && r.date <= b);
+    if (rows === null && (tables > 0 || storedIn)) throw new Error(`mykplan answered without the history table for ${a}..${b}`);
     if (rows !== null) tables += 1;
     fresh.push(...(rows ?? []));
     through = b;

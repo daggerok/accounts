@@ -120,3 +120,13 @@ test('the ending balances of each window make the value of the plan over time', 
   expect(adpIn(parseHistory(OCT)!, '2026-10-01', '2026-10-31')).toEqual({ roth: 50, pretax: 0, employer: 25, dividends: 2.1 });
   expect(adpStoreFromRows(parseHistory(OCT)!, 'at', [{ date: '2026-10-31', fund: 'F', value: 1 }])!.balances).toEqual([{ date: '2026-10-31', fund: 'F', quantity: 0, price: 0, value: 1 }]);
 });
+
+test('months before the first activity have no table, also when the whole history is read again', async () => {
+  // stored rows from October, no balances yet: the read starts at the plan's first month again
+  const stored: AdpStore = { version: 1, at: 'x', through: '2026-11-20', rows: [{ date: '2026-10-09', payDate: '', fund: 'F', type: 't', kind: 'dividend', source: '', quantity: 0, price: 0, net: 1 }] };
+  const { store } = await readAdpHistory(stored, '2026-11-20', async (from, to) => ({ url: 'https://mykplan.adp.com/ParticipantSecure_Net/TransactionHistoryPrint.aspx', html: from >= '2026-10-01' ? (from === '2026-10-01' ? OCT : page([row('DEMO INDEX FUND', '11/1/2026', '', 'Ending Balance', '103.000', '22.0000', '$2,266.00')])) : '<html><body>No activity</body></html>' }), () => 'now');
+  expect(store.rows.length).toBe(5); // October's five rows, the empty months before skipped
+  expect(store.balances!.map((b) => b.date)).toEqual(['2026-10-31', '2026-11-20']);
+  // a month with stored rows that answers without the table is still an error
+  await expect(readAdpHistory(stored, '2026-11-20', async (from) => ({ url: 'https://mykplan.adp.com/ParticipantSecure_Net/TransactionHistoryPrint.aspx', html: from === '2026-10-01' ? '<html><body>?</body></html>' : '<html><body>No activity</body></html>' }))).rejects.toThrow('without the history table for 2026-10-01');
+});
