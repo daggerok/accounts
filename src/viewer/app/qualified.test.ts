@@ -19,33 +19,58 @@ test('a payment always says what it is for the taxes', () => {
   expect((['yes', 'no', 'free', 'deferred', 'pending', 'interest', 'none'] as const).map((k) => taxKindText(k, say))).toEqual(['Qualified', 'Non-qualified', 'Tax-free', 'Tax-deferred', 'Pending', 'Interest', 'No data']);
 });
 
-test('a security among its holders', () => {
-  const q = { kind: 'mixed' as const, yes: 3, no: 1 };
+test('a security among its holders: one qualified payment settles it, only non-qualified ones do not', () => {
+  const mixed = { kind: 'mixed' as const, yes: 3, no: 1 };
+  const onlyNo = { kind: 'no' as const, yes: 0, no: 2 };
   expect(symbolTax({ kind: 'yes', yes: 4, no: 0 }, [null, 'free'])).toBe('yes');
-  expect(symbolTaxText(q, [null], say)).toBe('Qualified 3 of 4');
-  expect(symbolTaxText(q, ['free', 'free'], say)).toBe('Tax-free');
-  expect(symbolTaxText(q, ['free', 'deferred'], say)).toBe('Tax-deferred');
-  expect(symbolTaxText(undefined, [null], say)).toBe('No data');
-  expect(symbolTaxText(q, [], say)).toBe('Qualified 3 of 4'); // holders not known: the history speaks
-  expect(symbolTaxHint('AAA', q, [null], say)).toContain('AAA: 3 qualified and 1 non-qualified');
-  expect(symbolTaxHint('AAA', q, ['free'], say)).toContain('tax-free accounts');
-  expect(symbolTaxHint('AAA', undefined, [null], say)).toContain('lists no dividend payment');
-});
-
-test('a security that never paid here: an estimate from what it is, said as one', () => {
-  expect(guessQualified({ securityType: 'Equity', sector: 'Materials' })).toBe('yes');
-  expect(guessQualified({ securityType: 'Equity', sector: 'Real Estate' })).toBe('no');
-  expect(guessQualified({ securityType: 'Equity', industry: 'Equity Real Estate Investment Trusts (REITs)' })).toBe('no');
-  expect(guessQualified({ securityType: 'Exchange Traded' })).toBeNull();
-  expect(guessQualified({})).toBeNull();
+  expect(symbolTaxText(mixed, [null], say)).toBe('Qualified');
+  expect(symbolTaxText(mixed, [null], say, 'no')).toBe('Qualified'); // the fact beats the estimate
+  expect(symbolTaxText(mixed, ['free', 'free'], say)).toBe('Tax-free');
+  expect(symbolTaxText(mixed, ['free', 'deferred'], say)).toBe('Tax-deferred');
+  expect(symbolTaxText(mixed, [], say)).toBe('Qualified'); // holders not known: the history speaks
+  // paid only as non-qualified: a US stock may just not have been held long enough yet
+  expect(symbolTaxText(onlyNo, [null], say, 'yes')).toBe('Likely qualified');
+  expect(symbolTaxText(onlyNo, [null], say, 'no')).toBe('Likely non-qualified');
+  expect(symbolTaxText(onlyNo, [null], say, null)).toBe('Likely non-qualified');
+  // never paid here: the estimate alone, or no data
   expect(symbolTaxText(undefined, [null], say, 'yes')).toBe('Likely qualified');
   expect(symbolTaxText(undefined, [null], say, 'no')).toBe('Likely non-qualified');
-  // the history and the account come before the estimate
-  expect(symbolTaxText({ kind: 'no', yes: 0, no: 2 }, [null], say, 'yes')).toBe('Non-qualified');
+  expect(symbolTaxText(undefined, [null], say)).toBe('No data');
   expect(symbolTaxText(undefined, ['free'], say, 'yes')).toBe('Tax-free');
-  expect(symbolTaxHint('CDE', undefined, [null], say, 'yes')).toContain('an estimate');
+  expect(symbolTaxHint('AAA', mixed, [null], say)).toContain('AAA: 3 of its 4 dividend payments are qualified');
+  expect(symbolTaxHint('AAA', mixed, ['free'], say)).toContain('tax-free accounts');
+  expect(symbolTaxHint('AAA', undefined, [null], say)).toContain('lists no dividend payment');
+  expect(symbolTaxHint('AAA', onlyNo, [null], say, 'yes')).toContain("an estimate. Fidelity's tax info marks none of its 2 dividend payments qualified");
   expect(goodTax(symbolTax(undefined, [null], 'yes'))).toBe(true);
-  expect(goodTax(symbolTax(undefined, [null], 'no'))).toBe(false);
+  expect(goodTax(symbolTax(onlyNo, [null], null))).toBe(false);
+});
+
+test('the estimate from what a security is', () => {
+  const stock = { securityType: 'Equity', securitySubType: 'Common Stock' };
+  const etf = (category: string, extra: object = {}) => ({ securityType: 'Exchange Traded', securitySubType: 'Exchange Traded Fund', fields: { morningstar_category: category }, ...extra });
+  expect(guessQualified({ ...stock, sector: 'Materials', description: 'DEMO MINING INC' })).toBe('yes');
+  // a depositary receipt is not guessed
+  expect(guessQualified({ ...stock, description: 'DEMO SEMICONDUCTOR MFG SPON ADS EACH REP 5 ORD' })).toBeNull();
+  expect(guessQualified({ ...stock, description: 'DEMO PLC SPONSORED ADR' })).toBeNull();
+  expect(guessQualified({ ...stock, description: 'ADRIATIC METALS INC' })).toBe('yes'); // ADR only as a word of its own
+  expect(guessQualified({ securityType: 'Others', securitySubType: 'REITS' })).toBe('no');
+  expect(guessQualified({ ...stock, sector: 'Real Estate' })).toBe('no');
+  // funds: plain US stocks yes; option strategies, a high yield, foreign stocks, commodities and unknown ones no
+  expect(guessQualified(etf('Large Blend'))).toBe('yes');
+  expect(guessQualified(etf('Mid-Cap Value'))).toBe('yes');
+  expect(guessQualified(etf('Technology', { distRate: 0.6 }))).toBe('yes');
+  expect(guessQualified(etf('Large Value', { distRate: 5 }))).toBe('no');
+  expect(guessQualified(etf('Large Blend', { dividendAmount: 0.5, lastPrice: 50, paymentFrequency: 'Monthly' }))).toBe('no'); // 12% a year
+  expect(guessQualified(etf('Derivative Income - Diversified'))).toBe('no');
+  expect(guessQualified(etf('Large Blend', { description: 'DEMO S&P 500 COVERED CALL ETF' }))).toBe('no');
+  expect(guessQualified(etf('Equity Hedged'))).toBe('no');
+  expect(guessQualified(etf('Foreign Large Blend'))).toBe('no');
+  expect(guessQualified(etf('Japan Stock'))).toBe('no');
+  expect(guessQualified(etf('Commodities Focused'))).toBe('no');
+  expect(guessQualified(etf('Equity Precious Metals'))).toBe('no');
+  expect(guessQualified(etf(''))).toBe('no');
+  expect(guessQualified({ securityType: 'Mutual Fund' })).toBeNull();
+  expect(guessQualified({})).toBeNull();
 });
 
 test('every position gets the field: by its account, else by its ticker; cash is left alone', () => {
