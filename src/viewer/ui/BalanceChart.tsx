@@ -23,9 +23,8 @@ export function PeriodChangeRow({ series }: { series: Point[] }) {
 // zoomed copy (the card's ⤢, top right like on every card): taller, with every period.
 // The change is the balance change: deposits and withdrawals are in it, it is not a return
 // `big` shows the change line above the chart; the card shows it under the balance (PeriodChangeRow)
-export function BalanceChart({ series, big }: { series: Point[]; big?: boolean }) {
+export function BalanceChart({ series, big, empty }: { series: Point[]; big?: boolean; empty?: string }) {
   const pr = useStore(prefs);
-  if (series.length < 2) return null;
   const period = pr.period;
   const slice = periodSlice(series, period);
   const ch = periodChange(series, period);
@@ -41,7 +40,10 @@ export function BalanceChart({ series, big }: { series: Point[]; big?: boolean }
   return (
     <div className="flex flex-col gap-2" data-balance-chart={big ? 'big' : 'card'}>
       {big && head}
-      <LineChart points={slice} up={up} height={height} />
+      {/* no history yet: the chart's place and the periods stay, so the card keeps its size (owner 2026-11-30: "we should
+          see all the controls no matter if there are some elements or not ... so our plates will jump less") */}
+      {series.length >= 2 ? <LineChart points={slice} up={up} height={height} />
+        : <div className="flex items-center justify-center rounded-lg border border-dashed border-slate-200 text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400" style={{ height }} data-chart-empty>{empty ?? t('No balance history yet')}</div>}
       {chips}
     </div>
   );

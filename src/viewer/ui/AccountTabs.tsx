@@ -5,6 +5,7 @@ import { chipActivates, chipStep } from '../app/focus';
 import { t } from '../app/i18n';
 import type { Scope } from '../app/prefs';
 import { Check } from './Check';
+import { chipClass } from './chip';
 import { EdgeScrollRow } from './EdgeScrollRow';
 import { useKeepFocus } from './useKeepFocus';
 
@@ -50,12 +51,7 @@ export function AccountTabs({ ds, scope, collapsed, className, onScope, onFold, 
     drop(pair[0], pair[1]);
   };
   const groups = groupsOf(ds);
-  // one background for every chip, the line tells the level (owner 2026-11-28: no lighter fill for the accounts): All
-  // accounts the thickest solid line, a group a thinner dashed one, an account the thinnest solid one, its name bold.
-  // The chip that is the scope has its own line in the brand colour, one pixel thicker (no grey line inside a ring)
-  const CHIP_LINE = { all: 'border-2 font-normal', group: 'border-[1.5px] border-dashed font-normal', account: 'border font-semibold' };
-  const chip = (kind: 'all' | 'group' | 'account', active: boolean) =>
-    `flex h-8 flex-none cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-2.5 text-sm transition-colors border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 ${CHIP_LINE[kind]} ${active ? '!border-solid !border-[var(--brand)] ring-1 ring-[var(--brand)]' : ''}`;
+  const chip = chipClass;
   const allFolded = collapsed.includes(ALL_FOLD);
   const chev = (open: boolean) => <span className={`inline-block text-[0.6rem] text-slate-400 transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden>▶</span>;
   const accountChip = (a: Account, siblings: Account[]) => (

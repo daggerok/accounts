@@ -2,6 +2,7 @@
 import { memo, useMemo } from 'react';
 import { adpHoldings, adpIn, adpSeries, type AdpStore } from '../../shared/adp/mykplan';
 import { fundInfo } from '../app/adp-fund';
+import { adpShown, type AdpSourceChip } from '../app/adp-sources';
 import { periodBounds } from '../app/derive';
 import { t } from '../app/i18n';
 import { BalanceChart, PeriodChangeRow } from './BalanceChart';
@@ -16,35 +17,43 @@ const Row = ({ name, value, strong }: { name: string; value: string; strong?: bo
   <tr><td className="pr-4 text-slate-500 dark:text-slate-400">{name}</td><td className={`num text-right ${strong ? 'font-semibold' : 'font-medium'}`}>{value}</td></tr>
 );
 
-export const AdpSummary = memo(function AdpSummary({ store, today }: { store: AdpStore; today: string }) {
+export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { store: AdpStore; hidden: readonly AdpSourceChip[]; today: string }) {
   const series = useMemo(() => adpSeries(store), [store]);
   const holdings = useMemo(() => adpHoldings(store), [store]);
   const b = periodBounds(today);
-  const all = useMemo(() => adpIn(store.rows, '0000-01-01', '9999-12-31'), [store]);
-  const year = useMemo(() => adpIn(store.rows, b.year[0], b.year[1]), [store, b.year[0]]);
-  const quarter = useMemo(() => adpIn(store.rows, b.quarter[0], b.quarter[1]), [store, b.quarter[0]]);
-  const month = useMemo(() => adpIn(store.rows, b.month[0], b.month[1]), [store, b.month[0]]);
-  const value = series.length ? series[series.length - 1]!.value : 0;
-  const asOf = series.length ? series[series.length - 1]!.date : store.through;
+  // the balance is the whole 401k (mykplan gives it per fund, not per source); the contributions and the earnings
+  // follow the money sources chosen in the navbar (app/adp-sources.ts)
+  const rows = useMemo(() => adpShown(store.rows, hidden), [store, hidden]);
+  const whole = useMemo(() => adpIn(store.rows, '0000-01-01', '9999-12-31'), [store]);
+  const all = useMemo(() => adpIn(rows, '0000-01-01', '9999-12-31'), [rows]);
+  const year = useMemo(() => adpIn(rows, b.year[0], b.year[1]), [rows, b.year[0]]);
+  const quarter = useMemo(() => adpIn(rows, b.quarter[0], b.quarter[1]), [rows, b.quarter[0]]);
+  const month = useMemo(() => adpIn(rows, b.month[0], b.month[1]), [rows, b.month[0]]);
+  // no balance read yet (a script before 0.1.51, or the first read still running): no $0.00 and -100%, a hint instead
+  const read = series.length > 0;
+  const value = read ? series[series.length - 1]!.value : 0;
+  const asOf = read ? series[series.length - 1]!.date : store.through;
   const invested = all.roth + all.pretax + all.employer;
-  const gain = value - invested;
+  const investedWhole = whole.roth + whole.pretax + whole.employer;
+  const gain = value - investedWhole;
+  const noBalance = t('The balance comes with the next read on mykplan');
   return (
     <div className="-mb-4 gap-4 md:columns-2 lg:-mb-6 lg:gap-6 xl:columns-3" data-adp-summary>
-      <Card id="adp-balance" title={t('ADP 401k')} expand={series.length >= 2 ? <BalanceChart series={series} big /> : undefined}>
+      <Card id="adp-balance" title={t('ADP 401k')} expand={<BalanceChart series={series} big empty={read ? undefined : noBalance} />}>
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
           <div className="min-w-0">
-            <div className="num text-4xl font-semibold tracking-tight">{usd(value)}</div>
+            <div className="num text-4xl font-semibold tracking-tight">{read ? usd(value) : '--'}</div>
             <table className="text-sm"><tbody>
-              <tr><td className="whitespace-nowrap pr-3 text-slate-500 dark:text-slate-400" colSpan={2}>{t('as of {day}', { day: siteDate(asOf) })}</td></tr>
+              {read && <tr><td className="whitespace-nowrap pr-3 text-slate-500 dark:text-slate-400" colSpan={2}>{t('as of {day}', { day: siteDate(asOf) })}</td></tr>}
               <PeriodChangeRow series={series} />
             </tbody></table>
           </div>
           <table className="text-xs" data-adp-facts><tbody className="[&_td]:py-0.5">
-            <tr><td className="pr-4 text-slate-500 dark:text-slate-400">{t('Total gain/loss')}</td><td className="text-right font-medium"><GainLoss usd={gain} pct={invested > 0 ? (gain / invested) * 100 : null} /></td></tr>
-            <Row name={t('Contributed')} value={usd(invested)} />
+            <tr><td className="pr-4 text-slate-500 dark:text-slate-400">{t('Total gain/loss')}</td><td className="text-right font-medium">{read ? <GainLoss usd={gain} pct={investedWhole > 0 ? (gain / investedWhole) * 100 : null} /> : '--'}</td></tr>
+            <Row name={t('Contributed')} value={usd(investedWhole)} />
           </tbody></table>
         </div>
-        {series.length >= 2 && <BalanceChart series={series} />}
+        <BalanceChart series={series} empty={read ? undefined : noBalance} />
       </Card>
 
       {/* my contributions and the employer's: this year and since the plan began */}

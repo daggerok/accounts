@@ -14,6 +14,7 @@ import { loadConfig } from '../../shared/sheets/gis';
 import { AccountTabs } from './AccountTabs';
 import { Activity } from './Activity';
 import { AdpActivity } from './AdpActivity';
+import { AdpSourceChips } from './AdpSourceChips';
 import { AdpSummary } from './AdpSummary';
 import { LangButton, MergeButton, ThemeButton, WatchButton } from './IconButtons';
 import { Banner } from './Banner';
@@ -55,6 +56,7 @@ export function App() {
   // the ADP page only once its history is there (owner 2026-11-30); a page saved but not shown falls back to Summary
   const tabs = useMemo(() => MAIN_TABS.filter((x) => (x !== 'adpActivity' && x !== 'adpSummary') || !!adp), [adp]);
   const openTab: MainTab = tabs.indexOf(pr.tab) >= 0 ? pr.tab : 'summary';
+  const adpPage = openTab === 'adpSummary' || openTab === 'adpActivity';
   // the owner's own order of accounts applies everywhere: the bar, Positions, the Accounts card
   const ds = useMemo(() => (rawDs ? orderAccounts(rawDs, pr.accountOrder, pr.groupOrder) : null), [rawDs, pr.accountOrder, pr.groupOrder]);
   const g = useStore(sheets);
@@ -199,7 +201,10 @@ export function App() {
             {phone && <Slot slot={themeHome} />}
             {/* the accounts strip lives in the navbar between the logo and the buttons (owner 2026-11-24); below lg it takes
                 its own full row under them */}
-            {ds && <AccountTabs ds={ds} scope={scope} collapsed={pr.collapsed} className="order-last w-full max-sm:mt-2 lg:order-none lg:w-auto lg:flex-1 lg:basis-0"
+            {/* the ADP pages show the 401k's money sources there instead of the Fidelity accounts (owner 2026-11-30) */}
+            {ds && adpPage && adp && <AdpSourceChips rows={adp.rows} hidden={pr.adpHidden} className="order-last w-full max-sm:mt-2 lg:order-none lg:w-auto lg:flex-1 lg:basis-0"
+              onChange={(h) => animate(() => setPrefs({ adpHidden: h }))} />}
+            {ds && !(adpPage && adp) && <AccountTabs ds={ds} scope={scope} collapsed={pr.collapsed} className="order-last w-full max-sm:mt-2 lg:order-none lg:w-auto lg:flex-1 lg:basis-0"
               onScope={(s) => animate(() => setPrefs({ scope: s }))} onFold={(name) => setPrefs({ collapsed: toggleFold(prefs.get().collapsed, name) })}
               onMove={(moved, target) => animate(() => setPrefs({ accountOrder: moveAccount(ds.accounts, moved, target) }))}
               onMoveGroup={(moved, target) => animate(() => setPrefs({ groupOrder: moveGroup(groupsOf(ds).map((g) => g.name), moved, target) }))} />}
@@ -290,7 +295,7 @@ export function App() {
             {/* the cards start one gutter below the tabs panel (or below the open settings) */}
             <main id={TAB_PANEL} role="tabpanel" aria-labelledby={`tab-${openTab}`} className="flex flex-col pt-4 lg:pt-6" data-tab={openTab}>
               <ErrorBoundary resetKey={`${ds.builtAt}|${openTab}`}>
-                {openTab === 'adpSummary' && adp ? <AdpSummary store={adp} today={today} /> : openTab === 'adpActivity' && adp ? <AdpActivity store={adp} today={today} /> : accounts.length === 0 ? null : openTab === 'summary' ? <Summary ds={ds} accounts={accounts} title={title} titleHint={one ? [one.type, one.number].filter(Boolean).join(': ') : undefined} today={today} /> : openTab === 'activity' ? <Activity ds={ds} accounts={accounts} store={txns} today={today} /> : <Positions ds={ds} accounts={accounts} onAsk={onAsk} layout={flat} />}
+                {openTab === 'adpSummary' && adp ? <AdpSummary store={adp} hidden={pr.adpHidden} today={today} /> : openTab === 'adpActivity' && adp ? <AdpActivity store={adp} hidden={pr.adpHidden} today={today} /> : accounts.length === 0 ? null : openTab === 'summary' ? <Summary ds={ds} accounts={accounts} title={title} titleHint={one ? [one.type, one.number].filter(Boolean).join(': ') : undefined} today={today} /> : openTab === 'activity' ? <Activity ds={ds} accounts={accounts} store={txns} today={today} /> : <Positions ds={ds} accounts={accounts} onAsk={onAsk} layout={flat} />}
               </ErrorBoundary>
             </main>
           </div>

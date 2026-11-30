@@ -3,6 +3,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { adpTotals, type AdpStore, type AdpTxn } from '../../shared/adp/mykplan';
 import type { TypedColumn } from '../../shared/typed-columns';
 import { choicesOf } from '../../shared/choice-filter';
+import { adpShown, type AdpSourceChip } from '../app/adp-sources';
 import { ACTIVITY_PAGE, ACTIVITY_PERIODS, inPeriod, nextPage } from '../app/activity';
 import { t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
@@ -41,19 +42,20 @@ const COLS = (rows: Row[]): (TypedColumn<Row> & HeadColumn)[] => {
 const RIGHT = ['quantity', 'price', 'net'];
 const CARD_PAD = 22;
 
-export const AdpActivity = memo(function AdpActivity({ store, today }: { store: AdpStore; today: string }) {
+export const AdpActivity = memo(function AdpActivity({ store, hidden, today }: { store: AdpStore; hidden: readonly AdpSourceChip[]; today: string }) {
   const pr = useStore(prefs);
   const phone = useMedia(PHONE_QUERY);
   const box = useRef<HTMLDivElement>(null);
   const { fill } = useFill(box, undefined, 240, true);
   // the newest first, as on Fidelity Activity
-  const all = useMemo(() => store.rows.map((r, i): Row => ({ ...r, id: `${r.date}|${i}` })).reverse(), [store]);
+  // the rows of the money sources chosen in the navbar (app/adp-sources.ts)
+  const all = useMemo(() => adpShown(store.rows.map((r, i): Row => ({ ...r, id: `${r.date}|${i}` })), hidden).reverse(), [store, hidden]);
   const rows = useMemo(() => inPeriod(all, pr.activityPeriod, today), [all, pr.activityPeriod, today]);
   const cols = useMemo(() => COLS(rows), [rows]);
   const table = useTypedTable(cols, rows);
   const [drawn, setDrawn] = useState(ACTIVITY_PAGE);
   const found = table.rows.length;
-  const key = `${pr.activityPeriod}|${JSON.stringify(table.control.filters)}|${table.control.sort?.key ?? ''}|${table.control.sort?.dir ?? ''}`;
+  const key = `${hidden.join()}|${pr.activityPeriod}|${JSON.stringify(table.control.filters)}|${table.control.sort?.key ?? ''}|${table.control.sort?.dir ?? ''}`;
   useEffect(() => { setDrawn(ACTIVITY_PAGE); box.current?.scrollTo?.({ top: 0 }); }, [key]);
   const more = useRef<HTMLTableRowElement>(null);
   useEffect(() => {
