@@ -8,7 +8,9 @@ import { useStore } from './useStore';
 // storage and this page keeps nothing
 const USER_LABEL: Record<LoginSite, string> = { fidelity: 'Fidelity username', adp: 'ADP user ID' };
 
-export function LoginForm({ site, userscript }: { site: LoginSite; userscript: string | null }) {
+// one line (owner 2026-11-30: "onliner with both inputs and the open button"): user, password, Save, Forget and the
+// button that opens the site; the state above it, the explanation under it
+export function LoginForm({ site, userscript, open, openLabel }: { site: LoginSite; userscript: string | null; open: () => void; openLabel: string }) {
   const state = useStore(logins)[site];
   const [user, setUser] = useState('');
   const [pass, setPass] = useState('');
@@ -34,6 +36,7 @@ export function LoginForm({ site, userscript }: { site: LoginSite; userscript: s
           placeholder={t('password')} aria-label={t('password')} value={pass} disabled={disabled} onChange={(e) => setPass(e.target.value)} />
         <button type="submit" className="btn sm primary" disabled={disabled || !user.trim() || !pass}>{t('Save')}</button>
         <button type="button" className="btn sm" disabled={disabled || !state?.saved} onClick={() => forgetLogin(site)}>{t('Forget')}</button>
+        <button type="button" className="btn sm" onClick={open}>{openLabel}</button>
       </form>
       <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
         <input type="checkbox" checked={state?.auto ?? true} disabled={disabled || !state} onChange={(e) => setLoginAuto(site, e.target.checked)} />
