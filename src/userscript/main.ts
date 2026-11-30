@@ -4,7 +4,7 @@
 // clicks or submits anything there except the login form with the owner's saved login
 import { buildDataset, type GridRow } from '../shared/parse';
 import { mergeDatasets, parseDataset, type Account } from '../shared/model';
-import { maskUser, mountBadge, type Badge } from './badge';
+import { maskUser, mountBadge, type Badge, type PanelHooks } from './badge';
 import { COMMAND_KEY, SYNC_AT_KEY, freshCommand, syncAllowed } from './command';
 import { ADP_KEY, DATASET_KEY, RUN_KEY, SHEETS_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, gmDelete, gmGet, gmMigrate, gmSet, gmWatch, notify } from './gm';
 import { EARLIER_NAME, migrateStorage } from '../shared/rename';
@@ -55,6 +55,10 @@ const ADP_PASS_KEY = 'accounts.adpLoginPassAt';
 const ADP_REFUSED_KEY = 'accounts.adpLoginRefusedAt';
 const ADP_COMMAND_KEY = 'accounts.adpCommand'; // the viewer's sync for an open mykplan tab (used once, 2 minutes)
 const ADP_ASK_GAP_MS = 10 * 60 * 1000;
+// the script's panel on the sites: open or minimized (false, the default), one switch for every tab and the viewer
+const PANEL_KEY = 'accounts.panelOpen';
+function panelHooks(): PanelHooks { return { open: () => gmGet<boolean>(PANEL_KEY, false) === true, setOpen: (on) => gmSet(PANEL_KEY, on) }; }
+function followPanel(badge: Badge): void { gmWatch(PANEL_KEY, (v) => badge.panelOpen(v === true)); }
 // the keys of each sign-in: Fidelity's and ADP's never mix
 type Site = 'fidelity' | 'adp';
 const KEYS: Record<Site, { login: string; auto: string; resume: string; flowAt: string; passAt: string; refused: string }> = {
@@ -182,7 +186,8 @@ function onPortfolio(): void {
       } else checkPin();
     }
     if (a === 'sheet-keep' && askedId) { gmSet(PIN_KEY, declinePin(readPin(gmGet<unknown>(PIN_KEY, null)), askedId)); checkPin(); }
-  }, loginHooks());
+  }, loginHooks(), 'fidelity', panelHooks());
+  followPanel(badge);
   badge.notifying(notifying());
   gmWatch(NOTIFY_KEY, () => badge.notifying(notifying()));
   const how = injectPageReader();
@@ -525,7 +530,8 @@ const fieldsReady = (): boolean => !!document.querySelector('input');
 function onLogin(site: Site = 'fidelity'): void {
   const k = KEYS[site];
   const name = site === 'adp' ? 'ADP' : 'Fidelity';
-  const badge = mountBadge(VERSION, () => {}, loginHooks(site), site === 'adp' ? 'adp' : 'fidelity');
+  const badge = mountBadge(VERSION, () => {}, loginHooks(site), site === 'adp' ? 'adp' : 'fidelity', panelHooks());
+  followPanel(badge);
   badge.status('log in (or save the login under 🔑): reading starts after the login');
   // a sync asked while logged out: continue on Positions after this login
   if (site === 'fidelity' && freshCommand(gmGet<string | null>(COMMAND_KEY, null), Date.now())) {
@@ -620,6 +626,7 @@ function onViewer(): void {
       if (e.data.type === 'accounts:login-forget') hooks.forget();
       if (e.data.type === 'accounts:login-auto' && typeof e.data.on === 'boolean') hooks.setAuto(e.data.on);
     }
+    if (e.data.type === 'accounts:panel-set' && typeof e.data.on === 'boolean') gmSet(PANEL_KEY, e.data.on);
   });
   // the heartbeat of a viewer on screen (shared/notice.ts): while this tab is visible the Fidelity tab leaves its notices
   // to the popup here and sends no browser notification. Written on load, on each change of visibility and every
@@ -643,6 +650,9 @@ function onViewer(): void {
   post('accounts:login', JSON.stringify({ saved: !!gmGet<Login | null>(LOGIN_KEY, null) }));
   gmWatch(RUN_KEY, (v) => post('accounts:run', v));
   gmWatch(LOGIN_KEY, (v) => post('accounts:login', JSON.stringify({ saved: !!v })));
+  const postPanel = () => post('accounts:panel', JSON.stringify({ open: gmGet<boolean>(PANEL_KEY, false) === true }));
+  postPanel();
+  gmWatch(PANEL_KEY, postPanel);
   postLogins();
   [LOGIN_KEY, ADP_LOGIN_KEY, AUTO_KEY, ADP_AUTO_KEY, REFUSED_KEY, ADP_REFUSED_KEY].forEach((key) => gmWatch(key, postLogins));
   postWatch();
@@ -661,7 +671,7 @@ function onViewer(): void {
 // page code reads it (shared/rename.ts). A new key goes into this list (main-keys.test.ts checks it). The saved login
 // is the one key that is NOT moved: the password is never read outside the login form (login-guard.test.ts), so its
 // earlier copy is only dropped, unread, and the owner saves the login once more under 🔑
-export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, VIEWER_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY];
+export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, VIEWER_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY];
 gmMigrate(STORED_KEYS);
 gmDelete(`${EARLIER_NAME}.login`);
 // the panel's own "minimized" mark in the Fidelity page's localStorage
@@ -679,7 +689,8 @@ function onMykplan(): void {
     if (a === 'watch') gmSet(WATCH_KEY, !watching());
     if (a === 'notify') gmSet(NOTIFY_KEY, !notifying());
     if (a === 'json') { const saved = gmGet<string | null>(ADP_KEY, null); if (saved) download(`accounts-adp-401k-${new Date().toISOString().slice(0, 10)}.json`, saved); }
-  }, loginHooks('adp'), 'adp');
+  }, loginHooks('adp'), 'adp', panelHooks());
+  followPanel(badge);
   badge.watching(watching());
   badge.notifying(notifying());
   gmWatch(WATCH_KEY, () => badge.watching(watching()));

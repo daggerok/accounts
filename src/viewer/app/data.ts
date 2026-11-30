@@ -36,6 +36,28 @@ export const contract = createStore<Report | null>(null);
 // 🔔 notifications (shared/notice.ts): off by default, kept in the script's storage like 👀, so this switch and the 🔔 of
 // the Fidelity panel are one; while on, each notice of the Fidelity tab shows here as a popup
 export const notifyOn = createStore<boolean>(false);
+// the script's panel on Fidelity and mykplan: open or minimized (owner 2026-11-30: minimized by default, set here too)
+export const panelOpen = createStore<boolean>(false);
+// the script's switches mirrored here, so a settings export carries them and an import hands them back to the script
+// (owner 2026-11-30: "its safe to export such stuff into files"): 🔔 and the panel; 👀 has its mirror since 2026-11-24
+export const NOTIFY_MIRROR = 'accounts.notify';
+export const PANEL_MIRROR = 'accounts.panel-open';
+const mirrorSet = (key: string, on: boolean) => { try { localStorage.setItem(key, on ? 'on' : 'off'); } catch { /* private window */ } };
+export function setPanelOpen(on: boolean): void {
+  window.postMessage({ type: 'accounts:panel-set', on }, location.origin);
+  panelOpen.set(on);
+  mirrorSet(PANEL_MIRROR, on);
+}
+/** after an import: the switches the file carried go to the script (the page reloads right after) */
+export function pushScriptSwitches(storage: Pick<Storage, 'getItem'> = localStorage): void {
+  const read = (key: string): boolean | null => { const v = storage.getItem(key); return v === 'on' ? true : v === 'off' ? false : null; };
+  const w = read(WATCH_MIRROR);
+  const n = read(NOTIFY_MIRROR);
+  const p = read(PANEL_MIRROR);
+  if (w !== null) window.postMessage({ type: 'accounts:watch-set', on: w }, location.origin);
+  if (n !== null) window.postMessage({ type: 'accounts:notify-set', on: n }, location.origin);
+  if (p !== null) window.postMessage({ type: 'accounts:panel-set', on: p }, location.origin);
+}
 // the spreadsheet this page hands over is not the one the script may write to (userscript/pin.ts): it waits for Allow
 // on the Fidelity panel, or was declined there; only the tail of its id crosses the bridge
 export interface SheetPin { waiting: 'ask' | 'declined'; tail: string }
@@ -44,6 +66,7 @@ export const notices = createStore<Notice[]>([]);
 export function setNotify(on: boolean): void {
   window.postMessage({ type: 'accounts:notify-set', on }, location.origin);
   notifyOn.set(on);
+  mirrorSet(NOTIFY_MIRROR, on);
   if (!on) notices.set([]);
 }
 export const closeNotice = (n: Notice): void => notices.set(notices.get().filter((x) => x !== n));
@@ -130,7 +153,10 @@ export function startData(): void {
       } catch { /* ignore */ }
     }
     if (e.data.type === 'accounts:notify') {
-      try { notifyOn.set(!!(JSON.parse(e.data.json) as { on?: boolean }).on); } catch { /* ignore */ }
+      try { const on = !!(JSON.parse(e.data.json) as { on?: boolean }).on; notifyOn.set(on); mirrorSet(NOTIFY_MIRROR, on); } catch { /* ignore */ }
+    }
+    if (e.data.type === 'accounts:panel') {
+      try { const on = !!(JSON.parse(e.data.json) as { open?: boolean }).open; panelOpen.set(on); mirrorSet(PANEL_MIRROR, on); } catch { /* ignore */ }
     }
     if (e.data.type === 'accounts:sheet-pin') {
       try {

@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 import { themeIcon, themeTitle, type ThemeMode } from '../../shared/theme';
-import { notifyOn, runState, setNotify, setWatch, watching } from '../app/data';
+import { notifyOn, panelOpen, runState, setNotify, setPanelOpen, setWatch, watching } from '../app/data';
 import { LANG_FLAGS, lang, setLang, t } from '../app/i18n';
 import { mergeOn, toggleMerge } from '../app/merge';
 import { prefs, setPrefs } from '../app/prefs';
@@ -55,6 +55,17 @@ export function WatchButton({ userscript }: { userscript: string | null }) {
 }
 
 /** 🔔 notifications of the script: the bell while on, the crossed bell while off, like 🔔 on the Fidelity panel */
+/** the script's panel on Fidelity and mykplan: open or minimized to its round icon, one switch for every tab */
+export function PanelButton({ userscript }: { userscript: string | null }) {
+  const on = useStore(panelOpen);
+  const text = !userscript ? t('Install the script first (🚀 Get started)') : on ? t('The script panel on the sites opens. Click to keep it minimized') : t('The script panel on the sites stays minimized. Click to open it');
+  return (
+    <button type="button" className="tb" data-panel={on ? 'open' : 'min'} disabled={!userscript} title={text} aria-label={text} aria-pressed={on} onClick={() => setPanelOpen(!on)}>
+      <span aria-hidden="true">{on ? '🗔' : '🗕'}</span>
+    </button>
+  );
+}
+
 export function NotifyButton({ userscript }: { userscript: string | null }) {
   const on = useStore(notifyOn);
   const text = !userscript ? t('Install the script first (🚀 Get started)') : on ? t('Notifications on. Click to switch them off') : t('Notifications off. Click to switch them on');

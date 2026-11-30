@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../app/i18n';
+import { pushScriptSwitches } from '../app/data';
 import { MIN_PASSWORD, applySettings, collectSettings, decryptSettings, encryptSettings, fileName, saveFile } from '../app/transfer';
 import { iconButton } from './MaskedField';
 import { MenuButton } from './MenuButton';
@@ -77,7 +78,7 @@ export function SettingsTransfer() {
         if (read === 'not-ours') setMessage({ ok: false, text: mode.via === 'file' ? t('This is not a settings file of this app') : t('This is not the text made by Export') });
         else if (read === 'wrong-password') setMessage({ ok: false, text: t('Wrong password, or the file was changed') });
         else if (!applySettings(read, localStorage)) setMessage({ ok: false, text: t('The file holds no settings') });
-        else location.reload();
+        else { pushScriptSwitches(); location.reload(); }
       }
     } catch {
       setMessage({ ok: false, text: t('This browser could not do it') });
