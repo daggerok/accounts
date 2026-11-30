@@ -2,7 +2,7 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { ALL_PERIODS, periodAlias, periodLabel, resample, changeOf, periodChange, valueRange, combine, mergeHistory, parseBalanceHistory, periodSlice, type Period, type Point } from './history';
+import { ALL_PERIODS, periodAlias, periodLabel, periodsFor, shownPeriod, resample, changeOf, periodChange, valueRange, combine, mergeHistory, parseBalanceHistory, periodSlice, type Period, type Point } from './history';
 
 // weekdays only, like market closes, from 2025-10-15 to 2026-11-20 (a Friday), value = day number
 function closes(from: string, to: string): Point[] {
@@ -26,6 +26,23 @@ test('merge by date (new value wins) and combine accounts: each counts from its 
   expect(combine(h, ['A', 'B'])).toEqual([{ date: '2026-01-02', value: 10 }, { date: '2026-01-05', value: 112 }, { date: '2026-01-06', value: 113 }]);
   expect(combine(h, ['B'])).toEqual(h.B!);
   expect(combine(h, ['missing'])).toEqual([]);
+});
+
+test('only the year periods the series covers, then All; a chosen period it lacks draws All', () => {
+  const years = (s: ReturnType<typeof closes>) => periodsFor(s).filter((p) => /Y$|^All$/.test(p) && p !== 'YTD');
+  // about 2 years 10 months: 1Y 2Y, no 3Y 5Y 10Y
+  const s = closes('2024-01-15', '2026-11-20');
+  expect(years(s)).toEqual(['1Y', '2Y', 'All']);
+  expect(periodsFor(s)).toContain('1D'); // the short ones stay
+  expect(shownPeriod(s, '5Y')).toBe('All');
+  expect(shownPeriod(s, '2Y')).toBe('2Y');
+  // starts on the Monday after the 3Y start fell on a weekend: still covered
+  expect(years(closes('2023-11-20', '2026-11-20'))).toEqual(['1Y', '2Y', '3Y', 'All']);
+  // month ends since July 2023 (the 401k): up to 3Y
+  const months = ['2023-07-31', '2024-07-31', '2025-07-31', '2026-10-31', '2026-11-27'].map((date, i) => ({ date, value: i }));
+  expect(years(months)).toEqual(['1Y', '2Y', '3Y', 'All']);
+  // too short to judge: every period
+  expect(periodsFor([])).toHaveLength(ALL_PERIODS.length);
 });
 
 test('periods start at the right close', () => {

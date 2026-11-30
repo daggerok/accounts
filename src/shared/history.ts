@@ -64,6 +64,26 @@ export const periodLabel = (p: string, short = false): string => (short ? (p ===
 export const periodAlias = (p: string): string => (p === '2Q' ? '6M' : p === '9M' ? '3Q' : p);
 export type Period = (typeof ALL_PERIODS)[number];
 
+// a year period counts as covered when the series starts no later than a week after its start: a series that begins on
+// the Monday after a weekend start still covers it
+const COVER_SLACK_DAYS = 7;
+/**
+ * The periods a series can show (owner 2026-11-30: "show 5Y and or 3Y and higher interval only if data exists for that,
+ * if not then max interval for representation and All"): every year period the series covers in full, then All. The
+ * shorter ones stay as they are, also for the month-end series of the 401k (owner: "keep as is")
+ */
+export function periodsFor(series: Point[]): Period[] {
+  if (series.length < 2) return ALL_PERIODS.slice();
+  const first = series[0]!.date;
+  const last = series[series.length - 1]!.date;
+  return ALL_PERIODS.filter((p) => {
+    const y = /^(\d+)Y$/.exec(p);
+    return !y || first <= addDays(addMonths(last, -12 * Number(y[1])), COVER_SLACK_DAYS);
+  });
+}
+/** the period drawn: the chosen one when the series has it, else All (the choice stays saved for a longer series) */
+export const shownPeriod = (series: Point[], chosen: Period): Period => (periodsFor(series).indexOf(chosen) >= 0 ? chosen : 'All');
+
 const utc = (s: string) => new Date(`${s}T00:00:00Z`);
 /**
  * The points of a period, starting at its base point (the close the change is measured from): nD = the last n+1

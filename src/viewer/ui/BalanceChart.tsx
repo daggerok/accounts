@@ -1,4 +1,4 @@
-import { ALL_PERIODS, periodChange, periodLabel, periodSlice, type Period, type Point } from '../../shared/history';
+import { periodChange, periodsFor, shownPeriod, periodLabel, periodSlice, type Period, type Point } from '../../shared/history';
 import { t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
 import { LineChart } from './LineChart';
@@ -15,12 +15,13 @@ export type PeriodPref = 'period' | 'adpPeriod';
 /** the chosen period's balance change as a row of the card's Today table (owner 2026-11-24: under Today, aligned) */
 export function PeriodChangeRow({ series, of = 'period' }: { series: Point[]; of?: PeriodPref }) {
   const pr = useStore(prefs);
-  const ch = periodChange(series, pr[of]);
+  const period = shownPeriod(series, pr[of]);
+  const ch = periodChange(series, period);
   if (!ch) return null;
   return (
     <tr data-period-change>
       <td className="whitespace-nowrap pr-3"><GainLoss usd={ch.change} pct={ch.pct} /></td>
-      <td className="text-slate-500 dark:text-slate-400">{changeText(pr[of], true)}</td>
+      <td className="text-slate-500 dark:text-slate-400">{changeText(period, true)}</td>
     </tr>
   );
 }
@@ -31,14 +32,15 @@ export function PeriodChangeRow({ series, of = 'period' }: { series: Point[]; of
 // `big` shows the change line above the chart; the card shows it under the balance (PeriodChangeRow)
 export function BalanceChart({ series, big, empty, of = 'period' }: { series: Point[]; big?: boolean; empty?: string; of?: PeriodPref }) {
   const pr = useStore(prefs);
-  const period = pr[of];
+  // only the periods the series covers, then All; a chosen period the series does not cover draws All
+  const period = shownPeriod(series, pr[of]);
   const slice = periodSlice(series, period);
   const ch = periodChange(series, period);
   const up = (ch?.change ?? 0) >= 0;
   // every period on the card and in the zoom, in an EdgeScrollRow: what does not fit scrolls sideways, the fading side
   // with ‹ › says more are there and the chosen period is brought into view (owner 2026-11-28)
   const chips = (
-    <Pills items={ALL_PERIODS as readonly Period[]} value={period} label={t('Period')}
+    <Pills items={periodsFor(series)} value={period} label={t('Period')}
       labelOf={(p) => (p === 'All' ? t('All') : periodLabel(p))} dense edges onChange={(p) => setPrefs({ [of]: p })} />
   );
   const head = ch && <div className="text-sm"><GainLoss usd={ch.change} pct={ch.pct} /> <span className="text-slate-500 dark:text-slate-400">{changeText(period)}</span></div>;
