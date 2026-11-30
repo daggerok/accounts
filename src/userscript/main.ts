@@ -10,7 +10,7 @@ import { COMMAND_KEY, SYNC_AT_KEY, freshCommand, syncAllowed } from './command';
 import { ADP_KEY, DATASET_KEY, RUN_KEY, SHEETS_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, gmDelete, gmGet, gmMigrate, gmOpenTab, gmSet, gmWatch, notify } from './gm';
 import { EARLIER_NAME, migrateStorage } from '../shared/rename';
 import { SessionEnded, parseAdpStore, readAdpHistory, type AdpStore } from '../shared/adp/mykplan';
-import { adpDue, mykplanPost } from './adp-sync';
+import { adpDue, authPage, mykplanPost, nextResume, resumeTries } from './adp-sync';
 import { MYKPLAN_HOME, POSITIONS_URL } from './header';
 import { PAGE_TAG, askGrid, injectPageReader } from './inject';
 import { pagePost, readHistory } from './history-sync';
@@ -55,7 +55,6 @@ const ADP_FLOW_KEY = 'accounts.adpLoginFlowAt';
 const ADP_PASS_KEY = 'accounts.adpLoginPassAt';
 const ADP_REFUSED_KEY = 'accounts.adpLoginRefusedAt';
 const ADP_COMMAND_KEY = 'accounts.adpCommand'; // the viewer's sync for an open mykplan tab (used once, 2 minutes)
-const ADP_ASK_GAP_MS = 10 * 60 * 1000;
 // the script's panel on the sites: open or minimized (false, the default), one switch for every tab and the viewer
 const PANEL_KEY = 'accounts.panelOpen';
 // an open mykplan tab says so every minute (ms of its last beat): 👀 opens one only when none is open
@@ -70,6 +69,10 @@ const KEYS: Record<Site, { login: string; auto: string; resume: string; flowAt: 
   adp: { login: ADP_LOGIN_KEY, auto: ADP_AUTO_KEY, resume: ADP_RESUME_KEY, flowAt: ADP_FLOW_KEY, passAt: ADP_PASS_KEY, refused: ADP_REFUSED_KEY },
 };
 const RESUME_MAX_AGE_MS = 30 * 60 * 1000;
+// a page of the signed-in site: the saved login worked, so the next session end may sign in again at once. The 30
+// minutes between attempts guard against a lockout by a wrong password, which never gets this far (owner 2026-11-30:
+// "we must implement automation fix if we can if i enterred creds")
+const loginWorked = (site: Site): void => { gmDelete(KEYS[site].flowAt); gmDelete(KEYS[site].passAt); };
 // the live check of the contract with Fidelity (src/shared/contract.ts): the newest result per entry, for the panel and the viewer
 const CONTRACT_KEY = 'accounts.contract';
 function report(checked: string[], findings: Finding[]): Report {
@@ -451,6 +454,7 @@ function onPortfolio(): void {
     if (!acceptRead({ asked: wasAsked, watching: watching(), now, lastRead })) return;
     lastRead = now;
     asked = false;
+    if (first) loginWorked('fidelity');
     try {
       const rows = JSON.parse(e.data.json) as GridRow[];
       const r = report(['grid.api', 'grid.rowTypes', 'grid.fields', 'grid.dates', 'grid.percents', 'sidebar', 'asOf', 'refresh'], checkGridRows(rows).concat(checkPage(document, onPositions())));
@@ -609,7 +613,13 @@ function onViewer(): void {
     // the Google token after ☁️ and each silent renew: the Fidelity tab writes the fidelity_* tabs with it, to the pinned
     // spreadsheet only (a page of this origin may post another id: it waits for Allow on Fidelity, pin.ts)
     if (e.data.type === 'accounts:google' && typeof e.data.json === 'string') { gmSet(GOOGLE_KEY, e.data.json); postPin(); }
-    if (e.data.type === 'accounts:command' && e.data.mode === 'sync') { gmSet(COMMAND_KEY, JSON.stringify({ mode: 'sync', at: Date.now() })); gmSet(ADP_COMMAND_KEY, JSON.stringify({ mode: 'sync', at: Date.now() })); }
+    if (e.data.type === 'accounts:command' && e.data.mode === 'sync') {
+      gmSet(COMMAND_KEY, JSON.stringify({ mode: 'sync', at: Date.now() }));
+      gmSet(ADP_COMMAND_KEY, JSON.stringify({ mode: 'sync', at: Date.now() }));
+      // a reload while 👀 is on and no mykplan tab is open opens one in the background: it takes the command on load
+      // (owner 2026-11-30: "why we dont do a refresh for adp site on viewer refresh?")
+      if (fromThisPage(e) && gmGet<boolean>(WATCH_KEY, false) === true && Date.now() - gmGet<number>(ADP_TAB_KEY, 0) > ADP_TAB_FRESH_MS) gmOpenTab(MYKPLAN_HOME);
+    }
     if (e.data.type === 'accounts:watch-set' && typeof e.data.on === 'boolean') {
       gmSet(WATCH_KEY, e.data.on);
       // 👀 on opens both sources (owner 2026-11-30: "by clicking on eyes I want to open both tabs"): the viewer opens
@@ -690,7 +700,17 @@ if (location.hostname === 'digital.fidelity.com') { try { migrateStorage(localSt
 // the ADP 401k history on mykplan (owner 2026-11-30): read month by month, kept here, written to adp_mykplan_* tabs.
 // Writes go to the pinned spreadsheet only (pin.ts), like the Fidelity sets
 function onMykplan(): void {
+  // ADP's SSO pages on the way in (and a sign-in or timeout page) are under this host too: wait for the page after them,
+  // keep the mark of a stopped read for it (it was used up here, so the read gave up after one sign-in)
+  if (authPage(location.href, document.documentElement.outerHTML)) {
+    const badge = mountBadge(VERSION, () => {}, loginHooks('adp'), 'adp', panelHooks());
+    followPanel(badge);
+    badge.status('signing in to mykplan: the 401k read goes on after it');
+    return;
+  }
+  loginWorked('adp');
   let busy = false;
+  let again = false; // a read asked while one runs: one more right after it, so the newest ask is never lost
   const watching = () => gmGet<boolean>(WATCH_KEY, false) === true;
   const notifying = () => gmGet<boolean>(NOTIFY_KEY, false) === true;
   // the same buttons as the viewer and the Fidelity panel (owner 2026-11-30: "same icons like viewer"): 👀 and 🔔 are
@@ -705,7 +725,6 @@ function onMykplan(): void {
   badge.notifying(notifying());
   gmWatch(WATCH_KEY, () => badge.watching(watching()));
   gmWatch(NOTIFY_KEY, () => badge.notifying(notifying()));
-  let lastAsked = 0;
   const write = async (adp: AdpStore): Promise<boolean> => {
     const g = usableHandoff(gmGet<string | null>(GOOGLE_KEY, null), Date.now());
     if (!g || typeof GM_xmlhttpRequest !== 'function') { badge.sheets('sheets: waiting for ☁️ in the viewer (it hands over the Google sign-in)'); return false; }
@@ -718,11 +737,10 @@ function onMykplan(): void {
     return done.length > 0;
   };
   const run = async (asked: boolean) => {
-    if (busy) return;
+    if (busy) { if (asked) again = true; return; }
     const kept = parseAdpStore(gmGet<string>(ADP_KEY, ''));
-    // a read asked from the viewer (each reload) at most every 10 minutes: the 401k changes a few times a month
-    if (asked && kept && Date.now() - lastAsked < ADP_ASK_GAP_MS) return;
-    if (asked) lastAsked = Date.now();
+    // every ask of the viewer (each reload) reads: a read goes on from the last month kept, a few requests (owner
+    // 2026-11-30: "its fine to re read something")
     if (!asked && kept && !adpDue(kept.at, Date.now())) {
       badge.status(`401k history: ${kept.rows.length} rows through ${kept.through}, read ${new Date(kept.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} (👀 or a reload of the viewer reads again)`);
       try { await write(kept); } catch (err) { badge.sheets(`!sheets: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200)); }
@@ -738,22 +756,23 @@ function onMykplan(): void {
       const added = store.rows.length - (kept?.rows.length ?? 0);
       if (!kept || added !== 0 || asked) announceNotice('ok', adpRead(store.rows.length, added, saved));
     } catch (err) {
-      if (err instanceof SessionEnded && !resumed) {
+      const trip = err instanceof SessionEnded ? nextResume(tries, Date.now()) : null;
+      if (trip) {
         // a page load passes ADP's SSO pages that fetch cannot, and signs in with the saved login when there is one:
-        // mykplan opens again and the read goes on. Once per page: a second end right after it waits for the owner
-        gmSet(ADP_RESUME_KEY, { at: Date.now() });
+        // mykplan opens again and the read goes on from where it stopped. A few trips in 30 minutes, then the owner
+        gmSet(ADP_RESUME_KEY, trip);
         badge.status('!the mykplan session ended: opening mykplan again, the read goes on by itself');
         location.href = MYKPLAN_HOME;
-      } else if (err instanceof SessionEnded) { badge.status('!the mykplan session ended: log in to mykplan, then reload the viewer'); announceNotice('error', jobFailed('adp', err)); } else { badge.status(`!401k history: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200)); announceNotice('error', jobFailed('adp', err)); }
+      } else if (err instanceof SessionEnded) { badge.status('!the mykplan session keeps ending: log in to mykplan, then reload the viewer'); announceNotice('error', jobFailed('adp', err)); } else { badge.status(`!401k history: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200)); announceNotice('error', jobFailed('adp', err)); }
     } finally {
       busy = false;
+      if (again) { again = false; void run(true); }
     }
   };
   // back from a sign-in that a stopped read asked for: read at once
-  const resume = gmGet<{ at: number } | null>(ADP_RESUME_KEY, null);
-  if (resume) gmDelete(ADP_RESUME_KEY);
-  const resumed = !!resume && Date.now() - resume.at < RESUME_MAX_AGE_MS;
-  setTimeout(() => void run(resumed), 1500);
+  const tries = resumeTries(gmGet<unknown>(ADP_RESUME_KEY, null), Date.now(), RESUME_MAX_AGE_MS);
+  gmDelete(ADP_RESUME_KEY);
+  setTimeout(() => void run(tries > 0), 1500);
   // a reload of the viewer asks this tab to read too (owner 2026-11-30: "will we login if logouted on my viewer refresh
   // to read the data"): a session that ended opens mykplan again, which signs in with the saved login and reads on
   const takeAdpCommand = (raw: unknown) => { if (freshCommand(raw, Date.now())) { gmDelete(ADP_COMMAND_KEY); void run(true); } };

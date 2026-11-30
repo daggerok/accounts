@@ -37,3 +37,25 @@ export function mykplanPost(fetcher: Fetch = fetch, pause = ADP_PAUSE_MS, seen: 
 
 /** the history is due on a page open: never read, or read more than ADP_GAP_MS ago */
 export const adpDue = (at: string | undefined, now: number): boolean => !at || Number.isNaN(Date.parse(at)) || now - Date.parse(at) >= ADP_GAP_MS;
+
+/**
+ * A stopped read opens mykplan again and goes on after the sign-in (main.ts onMykplan); `n` counts those trips. Up to
+ * RESUME_TRIES within the mark's age (owner 2026-11-30: "important is to eventually has all the data in order and login
+ * by script"), then the owner is asked: a session that ends at once every time is not a loop to run forever
+ */
+export const RESUME_TRIES = 3;
+export interface Resume { at: number; n: number }
+/** the trips made so far by a mark read on a page load: none when there is no mark or it is old (a mark of 0.1.57 = 1) */
+export function resumeTries(raw: unknown, now: number, maxAge: number): number {
+  const r = raw as { at?: unknown; n?: unknown } | null;
+  if (!r || typeof r.at !== 'number' || now - r.at >= maxAge) return 0;
+  return typeof r.n === 'number' && r.n > 0 ? r.n : 1;
+}
+/** the mark of one more trip, or null when the trips are used up */
+export const nextResume = (tries: number, now: number): Resume | null => (tries < RESUME_TRIES ? { at: now, n: tries + 1 } : null);
+
+/**
+ * A page under mykplan.adp.com that is not mykplan yet: ADP's SSO hold and redirect pages on the way in, or a sign-in
+ * or timeout page. The script waits there: it does not read and does not use up the mark of a stopped read
+ */
+export const authPage = (url: string, html: string): boolean => signedOut(url, html);
