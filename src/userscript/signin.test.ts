@@ -112,7 +112,10 @@ test('a form shown again after our password is a refused password; only the Fide
   const { passwordRefused, isLoginPage } = await import('./signin');
   const now = 10_000_000;
   document.body.innerHTML = '<input id="u" autocomplete="username"><input type="password" id="p"><button>Sign In</button>';
-  // this flow sent its password a minute ago and the form is back: refused
+  // this flow sent its password a minute ago and the form is back, with no word of an error: another tab, not a refusal
+  expect(passwordRefused(document, { flowAt: now - 120_000, passAt: now - 60_000 }, now)).toBe(false);
+  // the same with the site's error: refused
+  document.body.insertAdjacentHTML('beforeend', '<div role="alert">The username or password you entered is incorrect.</div>');
   expect(passwordRefused(document, { flowAt: now - 120_000, passAt: now - 60_000 }, now)).toBe(true);
   // the password step of a fresh flow (no password sent yet): not refused
   expect(passwordRefused(document, { flowAt: now - 10_000, passAt: 0 }, now)).toBe(false);
@@ -187,4 +190,19 @@ test('the password goes to the Sign in a person sees, not a hidden Next; a disab
   expect(clicks).toEqual([]);
   await new Promise((r) => setTimeout(r, 400));
   expect(clicks).toEqual(['sign in']);
+});
+
+test('a refusal is what the page says: an alert with the words, in a web component too, or the field marked invalid', async () => {
+  const { refusalShown } = await import('./signin');
+  document.body.innerHTML = '<input type="password"><div role="alert">Welcome back</div>';
+  expect(refusalShown(document)).toBe(false);
+  document.body.innerHTML = '<input type="password" aria-invalid="true">';
+  expect(refusalShown(document)).toBe(true);
+  // made-up web component like ADP's: the alert inside an open shadow root
+  document.body.innerHTML = '<input type="password"><x-toaster id="t"></x-toaster>';
+  document.getElementById('t')!.attachShadow({ mode: 'open' }).innerHTML = '<div role="alert">Invalid user ID or password</div>';
+  expect(refusalShown(document)).toBe(true);
+  // a hidden alert is not seen
+  document.body.innerHTML = '<input type="password"><div style="display:none"><div role="alert">Incorrect password</div></div>';
+  expect(refusalShown(document)).toBe(false);
 });

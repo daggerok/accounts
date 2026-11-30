@@ -140,13 +140,28 @@ export function planSignin(marks: { flowAt: number; passAt: number }, now: numbe
   return { user: newFlowOk, pass: inFlow(marks, now) || (newFlowOk && now - marks.passAt >= ATTEMPT_GAP_MS) };
 }
 
-// a sign-in form shown again after this flow already sent its password (within 10 minutes) means the saved password
-// was refused: no more tries until the owner saves a login again (review 2026-11-22: after a password change the old
-// one was retried every 30 minutes for hours)
+// the words of a sign-in that refused a password (Fidelity: "The username or password you entered is incorrect")
+const REFUSED_WORDS = /incorrect|invalid|did ?n[o']?t match|not recogni[sz]ed|wrong|try again|unable to (sign|log) ?in|locked/i;
+/**
+ * The page says the password was wrong: the password field marked invalid, or an alert a person sees with the words of
+ * a refusal (open shadow roots too: ADP draws its alerts in web components)
+ */
+export function refusalShown(doc: Document): boolean {
+  const f = findFields(doc);
+  if (f.pass?.getAttribute('aria-invalid') === 'true') return true;
+  return deepAll(doc, '[role="alert"], [aria-live="assertive"], [aria-live="polite"], sdf-alert, sdf-inline-message')
+    .some((a) => rendered(a) && REFUSED_WORDS.test(a.textContent ?? ''));
+}
+
+// a sign-in form shown again after this flow already sent its password (within 10 minutes) AND the page saying it was
+// wrong means the saved password was refused: no more tries until the owner saves a login again (review 2026-11-22:
+// after a password change the old one was retried every 30 minutes for hours). A form alone is not a refusal (owner
+// 2026-11-30: "ADP did not accept the saved password" while it was right: a second ADP tab opened the sign-in a moment
+// after the first one had signed in)
 export function passwordRefused(doc: Document, marks: { flowAt: number; passAt: number }, now: number): boolean {
   const f = findFields(doc);
   const formAgain = (!!f.pass && !f.pass.value) || (!!f.user && !f.user.value);
-  return formAgain && !f.code && marks.passAt >= marks.flowAt && marks.passAt > 0 && now - marks.passAt < 10 * 60 * 1000;
+  return formAgain && !f.code && refusalShown(doc) && marks.passAt >= marks.flowAt && marks.passAt > 0 && now - marks.passAt < 10 * 60 * 1000;
 }
 
 // the Fidelity login page of the customer site (digital.fidelity.com/prgw/digital/login/full-page and its variants)

@@ -34,7 +34,7 @@ import { PIN_KEY, allowPin, declinePin, idTail, pinStep, readPin, type PinStep }
 import { DATA_SETS, type DataSet } from '../shared/sheets/sync';
 import { memoByRaw } from './memo';
 import { createSheetsQueue } from './sheets-queue';
-import { fieldsShown, inFlow, isAdpSignin, isLoginPage, passwordRefused, planSignin, signinStep, type Login } from './signin';
+import { fieldsShown, inFlow, isAdpSignin, refusalShown, isLoginPage, passwordRefused, planSignin, signinStep, type Login } from './signin';
 
 declare const GM_xmlhttpRequest: Parameters<typeof gmFetch>[0] | undefined;
 declare const __VERSION__: string;
@@ -577,6 +577,19 @@ function onLogin(site: Site = 'fidelity'): void {
   if (!login || !wanted) return;
   if (gmGet<number>(k.refused, 0)) { badge.status('!the saved password was refused: log in yourself and save the new one under 🔑'); return; }
   const first = { flowAt: gmGet<number>(k.flowAt, 0), passAt: gmGet<number>(k.passAt, 0) };
+  const refused = (now: number) => {
+    gmSet(k.refused, now);
+    announceNotice('error', loginRefused(name));
+    badge.status('!the saved password was refused: log in yourself and save the new one in ⚙️ of the viewer');
+  };
+  // ADP answers a wrong password on the same page (no reload): its error is looked for for 20 s after Sign in; a page
+  // that goes on (to mykplan) ends the watch
+  const watchRefusal = () => {
+    let n = 0;
+    const w = setInterval(() => {
+      if (refusalShown(document)) { clearInterval(w); refused(Date.now()); } else if (++n >= 20) clearInterval(w);
+    }, 1000);
+  };
   let tries = 0;
   let checkedRefusal = false;
   const timer = setInterval(() => {
@@ -585,13 +598,7 @@ function onLogin(site: Site = 'fidelity'): void {
     if (!fieldsReady()) { report([loginId(site)], [{ id: loginId(site), level: 'error', problem: `no input fields on the ${name} login page after 60 s` }]); clearInterval(timer); return; }
     if (!checkedRefusal) {
       checkedRefusal = true;
-      if (passwordRefused(document, first, now)) {
-        gmSet(k.refused, now);
-        announceNotice('error', loginRefused(name));
-        badge.status('!the saved password was refused: log in yourself and save the new one under 🔑');
-        clearInterval(timer);
-        return;
-      }
+      if (passwordRefused(document, first, now)) { refused(now); clearInterval(timer); return; }
     }
     const marks = { flowAt: gmGet<number>(k.flowAt, 0), passAt: gmGet<number>(k.passAt, 0) };
     const step = signinStep(document, login, { ...planSignin(marks, now), flow: inFlow(marks, now) });
@@ -600,6 +607,7 @@ function onLogin(site: Site = 'fidelity'): void {
       if (now - marks.flowAt >= 2 * 60 * 1000) gmSet(k.flowAt, now); // one-page form: the password step starts the flow
       gmSet(k.passAt, now);
       badge.status('logging in with the saved login…');
+      watchRefusal();
     }
     if (step === 'mfa') { announceNotice('error', codeAsked(name)); badge.status('!type the one-time code: reading starts after the login'); }
     if (step === 'too-soon') badge.status('!an automatic login was tried less than 30 minutes ago: log in yourself (no lockout)');
