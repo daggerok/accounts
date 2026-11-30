@@ -10,7 +10,7 @@ import { COMMAND_KEY, SYNC_AT_KEY, freshCommand, syncAllowed } from './command';
 import { ADP_KEY, DATASET_KEY, RUN_KEY, SHEETS_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, gmDelete, gmGet, gmMigrate, gmOpenTab, gmSet, gmWatch, notify } from './gm';
 import { EARLIER_NAME, migrateStorage } from '../shared/rename';
 import { SessionEnded, parseAdpStore, readAdpHistory, type AdpStore } from '../shared/adp/mykplan';
-import { adpAsk, adpDue, authPage, mykplanPost, nextResume, resumeTries } from './adp-sync';
+import { adpAsk, adpDue, authPage, shouldOpenAdp, mykplanPost, nextResume, resumeTries } from './adp-sync';
 import { MYKPLAN_HOME, POSITIONS_URL } from './header';
 import { PAGE_TAG, askGrid, injectPageReader } from './inject';
 import { pagePost, readHistory } from './history-sync';
@@ -32,7 +32,7 @@ import { PIN_KEY, allowPin, declinePin, idTail, pinStep, readPin, type PinStep }
 import { DATA_SETS, type DataSet } from '../shared/sheets/sync';
 import { memoByRaw } from './memo';
 import { createSheetsQueue } from './sheets-queue';
-import { inFlow, isAdpSignin, isLoginPage, passwordRefused, planSignin, signinStep, type Login } from './signin';
+import { fieldsShown, inFlow, isAdpSignin, isLoginPage, passwordRefused, planSignin, signinStep, type Login } from './signin';
 
 declare const GM_xmlhttpRequest: Parameters<typeof gmFetch>[0] | undefined;
 declare const __VERSION__: string;
@@ -55,6 +55,7 @@ const ADP_FLOW_KEY = 'accounts.adpLoginFlowAt';
 const ADP_PASS_KEY = 'accounts.adpLoginPassAt';
 const ADP_REFUSED_KEY = 'accounts.adpLoginRefusedAt';
 const ADP_COMMAND_KEY = 'accounts.adpCommand'; // the viewer's sync for an open mykplan tab (used once, 2 minutes)
+const ADP_OPENED_KEY = 'accounts.adpOpenedAt'; // when the viewer last opened a mykplan tab in the background
 const ADP_RELOAD_KEY = 'accounts.adpReload'; // { at }: the tab reloaded for a read of the viewer, read after the load
 // the script's panel on the sites: open or minimized (false, the default), one switch for every tab and the viewer
 const PANEL_KEY = 'accounts.panelOpen';
@@ -74,6 +75,21 @@ const RESUME_MAX_AGE_MS = 30 * 60 * 1000;
 // minutes between attempts guard against a lockout by a wrong password, which never gets this far (owner 2026-11-30:
 // "we must implement automation fix if we can if i enterred creds")
 const loginWorked = (site: Site): void => { gmDelete(KEYS[site].flowAt); gmDelete(KEYS[site].passAt); };
+// a tab of the 401k is open: mykplan, its SSO pages and the ADP sign-in each beat, so the viewer does not open another
+// one while the sign-in waits (owner 2026-11-30: "new windows opening for mykplan without login each time I do refresh")
+function beatAdpTab(): void {
+  const beat = () => gmSet(ADP_TAB_KEY, Date.now());
+  beat();
+  setInterval(beat, 60_000);
+  window.addEventListener('pagehide', () => gmDelete(ADP_TAB_KEY));
+}
+// the viewer's 👀 or reload: a mykplan tab in the background unless one is open or one was opened a moment ago
+function openAdpTab(): void {
+  const now = Date.now();
+  if (!shouldOpenAdp({ seen: gmGet<number>(ADP_TAB_KEY, 0), openedAt: gmGet<number>(ADP_OPENED_KEY, 0), now, fresh: ADP_TAB_FRESH_MS })) return;
+  gmSet(ADP_OPENED_KEY, now);
+  gmOpenTab(MYKPLAN_HOME);
+}
 // the live check of the contract with Fidelity (src/shared/contract.ts): the newest result per entry, for the panel and the viewer
 const CONTRACT_KEY = 'accounts.contract';
 function report(checked: string[], findings: Finding[]): Report {
@@ -533,7 +549,7 @@ function onPortfolio(): void {
 }
 
 // the login page renders its form a little after load: wait until a field shows before judging it
-const fieldsReady = (): boolean => !!document.querySelector('input');
+const fieldsReady = (): boolean => fieldsShown(document);
 
 // the sign-in page of Fidelity or of the ADP 401k: the saved login of that site is typed when it is allowed
 function onLogin(site: Site = 'fidelity'): void {
@@ -542,6 +558,7 @@ function onLogin(site: Site = 'fidelity'): void {
   const badge = mountBadge(VERSION, () => {}, loginHooks(site), site === 'adp' ? 'adp' : 'fidelity', panelHooks());
   followPanel(badge);
   badge.status('log in (or save the login under 🔑): reading starts after the login');
+  if (site === 'adp') beatAdpTab();
   // a sync asked while logged out: continue on Positions after this login
   if (site === 'fidelity' && freshCommand(gmGet<string | null>(COMMAND_KEY, null), Date.now())) {
     gmSet(RESUME_KEY, { at: Date.now() });
@@ -619,14 +636,13 @@ function onViewer(): void {
       gmSet(ADP_COMMAND_KEY, JSON.stringify({ mode: 'sync', at: Date.now() }));
       // a reload while 👀 is on and no mykplan tab is open opens one in the background: it takes the command on load
       // (owner 2026-11-30: "why we dont do a refresh for adp site on viewer refresh?")
-      if (fromThisPage(e) && gmGet<boolean>(WATCH_KEY, false) === true && Date.now() - gmGet<number>(ADP_TAB_KEY, 0) > ADP_TAB_FRESH_MS) gmOpenTab(MYKPLAN_HOME);
+      if (fromThisPage(e) && gmGet<boolean>(WATCH_KEY, false) === true) openAdpTab();
     }
     if (e.data.type === 'accounts:watch-set' && typeof e.data.on === 'boolean') {
       gmSet(WATCH_KEY, e.data.on);
       // 👀 on opens both sources (owner 2026-11-30: "by clicking on eyes I want to open both tabs"): the viewer opens
       // Fidelity, the script opens mykplan in the background when no mykplan tab is open
-      const seen = gmGet<number>(ADP_TAB_KEY, 0);
-      if (e.data.on && fromThisPage(e) && Date.now() - seen > ADP_TAB_FRESH_MS) gmOpenTab(MYKPLAN_HOME);
+      if (e.data.on && fromThisPage(e)) openAdpTab();
     }
     if (e.data.type === 'accounts:notify-set' && typeof e.data.on === 'boolean') gmSet(NOTIFY_KEY, e.data.on);
     if (e.data.type === 'accounts:request') { post('accounts:run', gmGet(RUN_KEY, null)); post('accounts:contract', gmGet(CONTRACT_KEY, null)); }
@@ -692,7 +708,7 @@ function onViewer(): void {
 // page code reads it (shared/rename.ts). A new key goes into this list (main-keys.test.ts checks it). The saved login
 // is the one key that is NOT moved: the password is never read outside the login form (login-guard.test.ts), so its
 // earlier copy is only dropped, unread, and the owner saves the login once more under 🔑
-export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, VIEWER_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY];
+export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, VIEWER_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY];
 gmMigrate(STORED_KEYS);
 gmDelete(`${EARLIER_NAME}.login`);
 // the panel's own "minimized" mark in the Fidelity page's localStorage
@@ -707,6 +723,7 @@ function onMykplan(): void {
     const badge = mountBadge(VERSION, () => {}, loginHooks('adp'), 'adp', panelHooks());
     followPanel(badge);
     badge.status('signing in to mykplan: the 401k read goes on after it');
+    beatAdpTab();
     return;
   }
   loginWorked('adp');
@@ -793,10 +810,7 @@ function onMykplan(): void {
   // 👀 on: the history again every hour while this tab is open
   setInterval(() => { if (watching()) void run(false); }, DUE_TICK_MS);
   // this tab is open: 👀 in the viewer does not open another one
-  const beat = () => gmSet(ADP_TAB_KEY, Date.now());
-  beat();
-  setInterval(beat, 60_000);
-  window.addEventListener('pagehide', () => gmDelete(ADP_TAB_KEY));
+  beatAdpTab();
 }
 
 if (location.hostname === 'mykplan.adp.com') onMykplan();
