@@ -6,8 +6,10 @@ import { buildDataset, type GridRow } from '../shared/parse';
 import { mergeDatasets, parseDataset, type Account } from '../shared/model';
 import { mountBadge, type Badge } from './badge';
 import { COMMAND_KEY, SYNC_AT_KEY, freshCommand, syncAllowed } from './command';
-import { DATASET_KEY, RUN_KEY, SHEETS_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, gmDelete, gmGet, gmMigrate, gmSet, gmWatch, notify } from './gm';
+import { ADP_KEY, DATASET_KEY, RUN_KEY, SHEETS_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, gmDelete, gmGet, gmMigrate, gmSet, gmWatch, notify } from './gm';
 import { EARLIER_NAME, migrateStorage } from '../shared/rename';
+import { SessionEnded, parseAdpStore, readHistory, type AdpStore } from '../shared/adp/mykplan';
+import { adpDue, mykplanPost } from './adp-sync';
 import { POSITIONS_URL } from './header';
 import { PAGE_TAG, askGrid, injectPageReader } from './inject';
 import { pagePost, readHistory } from './history-sync';
@@ -614,12 +616,52 @@ function onViewer(): void {
 // page code reads it (shared/rename.ts). A new key goes into this list (main-keys.test.ts checks it). The saved login
 // is the one key that is NOT moved: the password is never read outside the login form (login-guard.test.ts), so its
 // earlier copy is only dropped, unread, and the owner saves the login once more under 🔑
-export const STORED_KEYS: readonly string[] = [DATASET_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, VIEWER_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY];
+export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, VIEWER_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY];
 gmMigrate(STORED_KEYS);
 gmDelete(`${EARLIER_NAME}.login`);
 // the panel's own "minimized" mark in the Fidelity page's localStorage
 if (location.hostname === 'digital.fidelity.com') { try { migrateStorage(localStorage); } catch { /* not kept */ } }
 
-if (location.hostname === 'digital.fidelity.com' && isLoginPage(location.pathname)) onLogin();
+// the ADP 401k history on mykplan (owner 2026-11-30): read month by month, kept here, written to adp_mykplan_* tabs.
+// Writes go to the pinned spreadsheet only (pin.ts), like the Fidelity sets
+function onMykplan(): void {
+  let busy = false;
+  const badge = mountBadge(VERSION, (a) => { if (a === 'read') void run(true); }, null, 'adp');
+  const write = async (adp: AdpStore): Promise<void> => {
+    const g = usableHandoff(gmGet<string | null>(GOOGLE_KEY, null), Date.now());
+    if (!g || typeof GM_xmlhttpRequest !== 'function') { badge.sheets('sheets: waiting for ☁️ in the viewer (it hands over the Google sign-in)'); return; }
+    let step = pinFor(g.spreadsheetId);
+    if (step === 'adopt') { gmSet(PIN_KEY, allowPin(g.spreadsheetId)); step = 'write'; }
+    if (step !== 'write') { badge.sheets(`sheets: spreadsheet ${idTail(g.spreadsheetId)} waits for Allow on the panel of a Fidelity tab`); return; }
+    const done = await writeKept(['adp'], { ds: null, store: null, adp }, g, gmFetch(GM_xmlhttpRequest), { get: () => gmGet<KeptPrints | null>(PRINTS_KEY, null), set: (k) => { gmSet(PRINTS_KEY, k); } });
+    if (done.length) gmSet(SHEETS_KEY, JSON.stringify({ at: Date.now(), sets: done }));
+    badge.sheets(`sheets: ${done.length ? 'adp_mykplan_transactions written' : 'nothing new'} ${time()}`);
+  };
+  const run = async (asked: boolean) => {
+    if (busy) return;
+    const kept = parseAdpStore(gmGet<string>(ADP_KEY, ''));
+    if (!asked && kept && !adpDue(kept.at, Date.now())) {
+      badge.status(`401k history: ${kept.rows.length} rows through ${kept.through}, read ${new Date(kept.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} (⬇ reads again)`);
+      try { await write(kept); } catch (err) { badge.sheets(`!sheets: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200)); }
+      return;
+    }
+    busy = true;
+    try {
+      const post = mykplanPost(fetch, undefined, (from) => badge.status(`401k history: reading ${from.slice(0, 7)}…`));
+      const { store, months } = await readHistory(kept, nyClock(new Date()).day, post);
+      gmSet(ADP_KEY, JSON.stringify(store));
+      badge.status(`401k history: ${store.rows.length} rows through ${store.through} (${months} months read) · ${time()}`);
+      await write(store);
+    } catch (err) {
+      badge.status(err instanceof SessionEnded ? '!the mykplan session ended: log in again, the read goes on by itself' : `!401k history: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200));
+    } finally {
+      busy = false;
+    }
+  };
+  setTimeout(() => void run(false), 1500);
+}
+
+if (location.hostname === 'mykplan.adp.com') onMykplan();
+else if (location.hostname === 'digital.fidelity.com' && isLoginPage(location.pathname)) onLogin();
 else if (location.hostname === 'digital.fidelity.com') onPortfolio();
 else onViewer();

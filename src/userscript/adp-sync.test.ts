@@ -1,0 +1,29 @@
+/// <reference types="bun" />
+import { expect, test } from 'bun:test';
+import { ADP_GAP_MS, adpDue, mykplanAllowed, mykplanPost } from './adp-sync';
+
+test('only the history form is posted, with the page view state and the window', async () => {
+  expect(mykplanAllowed('/ParticipantSecure_Net/TransactionHistory.aspx')).toBe(true);
+  expect(mykplanAllowed('/ParticipantSecure_Net/Contributions.aspx')).toBe(false);
+  const calls: Array<{ url: string; method: string; body: string }> = [];
+  const fake = async (url: string, init?: RequestInit) => {
+    calls.push({ url, method: init?.method ?? 'GET', body: String(init?.body ?? '') });
+    return new Response(init?.method === 'POST' ? '<table>answer</table>' : '<input type="hidden" name="__VIEWSTATE" value="vs1">');
+  };
+  const seen: string[] = [];
+  const post = mykplanPost(fake as unknown as typeof fetch, 0, (a, b) => seen.push(`${a}..${b}`));
+  const r = await post('2026-10-01', '2026-10-31');
+  expect(r.html).toBe('<table>answer</table>');
+  expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual(['GET /ParticipantSecure_Net/TransactionHistory.aspx', 'POST /ParticipantSecure_Net/TransactionHistory.aspx']);
+  const body = new URLSearchParams(calls[1]!.body);
+  expect(body.get('__VIEWSTATE')).toBe('vs1');
+  expect(body.get('_ctl0:PageContent:TextBoxStartDate')).toBe('10/01/2026');
+  expect(seen).toEqual(['2026-10-01..2026-10-31']);
+});
+
+test('a page open reads again only after the gap', () => {
+  const now = Date.parse('2026-11-30T12:00:00Z');
+  expect(adpDue(undefined, now)).toBe(true);
+  expect(adpDue(new Date(now - ADP_GAP_MS + 1000).toISOString(), now)).toBe(false);
+  expect(adpDue(new Date(now - ADP_GAP_MS).toISOString(), now)).toBe(true);
+});

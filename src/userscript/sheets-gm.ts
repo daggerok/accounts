@@ -2,11 +2,9 @@
 // Writing the fidelity_* tabs from the Fidelity tab, the only writer of the sheet (one way data flow, shared/sheets/
 // sync.ts): the viewer hands over its Google token and the spreadsheet id through Tampermonkey storage after ☁️ and on
 // every silent renew; requests to sheets.googleapis.com go through GM_xmlhttpRequest (page CSP and CORS do not apply)
-import type { Dataset } from '../shared/model';
 import { SheetsClient, chunkPrintsOf, type ChunkPrint, type FetchLike } from '../shared/sheets/client';
-import { SET_TABS, fingerprint, markUpdated, pushBetas, pushPositions, pushSummary, pushTransactions, type DataSet } from '../shared/sheets/sync';
+import { SET_TABS, fingerprint, markUpdated, pushAdp, pushBetas, pushPositions, pushSummary, pushTransactions, type DataSet, type SetData } from '../shared/sheets/sync';
 import { TRANSACTIONS } from '../shared/sheets/tabs';
-import type { TxnStore } from '../shared/transactions';
 
 export const GOOGLE_KEY = 'accounts.google'; // JSON { token, expiresAt, spreadsheetId }
 export interface GoogleHandoff { token: string; expiresAt: number; spreadsheetId: string }
@@ -68,7 +66,7 @@ export type TabChunks = Partial<Record<string, ChunkPrint[]>>;
  * (sync.ts pushTransactions); `starting` is called right before a set is written, so the caller can drop what it keeps
  * about that set first: a write cut short (an error, the page left) must not leave prints that claim the new content
  */
-export async function writeSets(sets: readonly DataSet[], data: { ds: Dataset | null; store: TxnStore | null }, prints: Prints, g: GoogleHandoff, fetcher: FetchLike, log: (line: string) => void, more: { chunks?: TabChunks; starting?: (set: DataSet) => void } = {}): Promise<{ done: DataSet[]; prints: Prints; chunks: TabChunks }> {
+export async function writeSets(sets: readonly DataSet[], data: SetData, prints: Prints, g: GoogleHandoff, fetcher: FetchLike, log: (line: string) => void, more: { chunks?: TabChunks; starting?: (set: DataSet) => void } = {}): Promise<{ done: DataSet[]; prints: Prints; chunks: TabChunks }> {
   const client = new SheetsClient({
     fetch: fetcher,
     spreadsheetId: g.spreadsheetId,
@@ -95,6 +93,7 @@ export async function writeSets(sets: readonly DataSet[], data: { ds: Dataset | 
     if (set === 'positions') await pushPositions(client, data.ds!, log);
     if (set === 'transactions') chunks[TRANSACTIONS.name] = await pushTransactions(client, data.store!, log, chunkPrintsOf(chunks[TRANSACTIONS.name]));
     if (set === 'betas') await pushBetas(client, data.ds!, log);
+    if (set === 'adp') await pushAdp(client, data.adp!, log);
     next[set] = print;
     done.push(set);
     tabs = null; // the write may have added tabs
@@ -121,7 +120,7 @@ export interface KeptPrints { id?: string; prints?: Prints; chunks?: TabChunks }
  * on the way back) writes that tab whole next time and never trusts parts it may have changed. The new prints are
  * stored only after the whole run succeeded, as the set prints always were. Returns the sets written
  */
-export async function writeKept(sets: readonly DataSet[], data: { ds: Dataset | null; store: TxnStore | null }, g: GoogleHandoff, fetcher: FetchLike, storage: { get: () => KeptPrints | null; set: (k: KeptPrints) => void }): Promise<DataSet[]> {
+export async function writeKept(sets: readonly DataSet[], data: SetData, g: GoogleHandoff, fetcher: FetchLike, storage: { get: () => KeptPrints | null; set: (k: KeptPrints) => void }): Promise<DataSet[]> {
   const kept = storage.get() ?? {};
   const same = kept.id === g.spreadsheetId;
   const starting = (set: DataSet) => {

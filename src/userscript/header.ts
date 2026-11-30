@@ -4,6 +4,8 @@ export const PAGES_URL = 'https://daggerok.github.io/accounts/';
 export const PORTFOLIO_URL = 'https://digital.fidelity.com/ftgw/digital/portfolio/';
 export const POSITIONS_URL = 'https://digital.fidelity.com/ftgw/digital/portfolio/positions';
 export const LOGIN_URL = 'https://digital.fidelity.com/prgw/digital/login/';
+// the ADP 401k (owner 2026-11-30): its history page, read only (shared/adp/mykplan.ts)
+export const MYKPLAN_URL = 'https://mykplan.adp.com/ParticipantSecure_Net/';
 export const DEV_PORT = 1237;
 export const DEV_URL = `http://localhost:${DEV_PORT}/`;
 export const USERSCRIPT_FILE = 'accounts-sync.user.js';
@@ -19,12 +21,13 @@ export function userscriptHeader(version: string, dev = false): string {
     '// @name         fidelity-accounts sync',
     '// @namespace    https://github.com/daggerok/fidelity-accounts',
     `// @version      ${version}`,
-    '// @description  Reads your own Fidelity positions in your logged-in browser (read only) and hands them to the accounts viewer and your Google Sheet',
+    '// @description  Reads your own Fidelity positions and ADP 401k history in your logged-in browser (read only) and hands them to the accounts viewer and your Google Sheet',
     '// @author       daggerok',
     `// @homepageURL  ${PAGES_URL}`,
     ...(dev ? [] : [`// @updateURL    ${PAGES_URL}${USERSCRIPT_FILE}`, `// @downloadURL  ${PAGES_URL}${USERSCRIPT_FILE}`]),
     `// @match        ${PORTFOLIO_URL}*`,
     `// @match        ${LOGIN_URL}*`,
+    `// @match        ${MYKPLAN_URL}*`,
     `// @match        ${PAGES_URL}*`,
     ...(dev ? [`// @match        ${DEV_URL}*`] : []),
     '// @run-at       document-end',

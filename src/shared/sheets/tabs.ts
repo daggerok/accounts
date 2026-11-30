@@ -7,6 +7,7 @@ import { oldFieldNames, snakeCase } from '../snake';
 import { BETA_SOURCES, type BetaSource } from '../beta';
 import type { Account, Position } from '../model';
 import type { Txn } from '../transactions';
+import type { AdpTxn } from '../adp/mykplan';
 export type Cell = string | number | boolean;
 
 // text: as is; cents: integer (rounded); num: any finite number; bool: TRUE/FALSE; json: an array or object
@@ -297,6 +298,22 @@ export const BETAS = defineTab<BetaRow>('fidelity_betas', [
   { key: 'asOf', kind: 'text' },
 ], (r) => r.symbol);
 
+// the ADP 401k history from mykplan (shared/adp/mykplan.ts), rewritten as a whole after each read; the tab names of
+// another source start with it (owner 2026-11-30: "adp_mykplan_*"), the columns use the words of the other tabs
+export const ADP_TRANSACTIONS = defineTab<AdpTxn>('adp_mykplan_transactions', [
+  { key: 'date', kind: 'text' },
+  { key: 'payDate', as: 'pay_date', kind: 'text', optional: true },
+  { key: 'fund', as: 'fund_name', kind: 'text' },
+  { key: 'type', as: 'transaction_type', kind: 'text' },
+  { key: 'kind', as: 'category', kind: 'text' },
+  { key: 'source', kind: 'text', optional: true },
+  { key: 'quantity', kind: 'num', optional: true },
+  { key: 'price', kind: 'num', optional: true },
+  { key: 'net', as: 'net_amount', kind: 'num' },
+], (r) => key(r.date, r.fund, r.type, String(r.net)));
+// two paychecks of the same day and dollars are two rows
+ADP_TRANSACTIONS.repeats = true;
+
 // when each data set was last written (one row per set: summary, positions, transactions, betas): the viewer watches this
 // small tab and reads back only the sets that changed
 export interface UpdateRow { set: string; at: string }
@@ -305,4 +322,4 @@ export const UPDATES = defineTab<UpdateRow>('fidelity_updates', [
   { key: 'at', as: 'updated_at', kind: 'text' },
 ], (r) => r.set);
 
-export const TAB_NAMES = [ACCOUNTS.name, POSITIONS.name, BALANCES.name, WIDE_TAB, TRANSACTIONS.name, TXN_SYNCED.name, BETAS.name, UPDATES.name];
+export const TAB_NAMES = [ACCOUNTS.name, POSITIONS.name, BALANCES.name, WIDE_TAB, TRANSACTIONS.name, TXN_SYNCED.name, BETAS.name, UPDATES.name, ADP_TRANSACTIONS.name];
