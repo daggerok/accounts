@@ -30,7 +30,7 @@ export interface LoginHooks {
   auto: () => boolean;
 }
 
-// `site`: on mykplan (the ADP 401k) the panel only reads and tells: no 👀, no JSON and no Fidelity 🔑 login there
+// `site`: on mykplan (the ADP 401k) the same buttons with their 401k meaning
 export function mountBadge(version: string, onAction: (a: Action) => void, login: LoginHooks | null, site: 'fidelity' | 'adp' = 'fidelity'): Badge {
   const host = document.createElement('div');
   host.id = 'accounts-badge';
@@ -99,10 +99,9 @@ export function mountBadge(version: string, onAction: (a: Action) => void, login
   showSaved();
   if (!login) q('[data-login-line]').hidden = true;
   if (site === 'adp') {
-    q('[data-a="watch"]').hidden = true;
-    q('[data-a="json"]').hidden = true;
-    q('[data-a="notify"]').hidden = true;
+    q('[data-a="watch"]').title = 'Watch: read the 401k history again every hour while this tab is open (the same 👀 as the viewer)';
     q('[data-a="read"]').title = 'Read the 401k history now';
+    q('[data-a="json"]').title = 'Download the 401k history as JSON';
   }
   let openedFor = ''; // the spreadsheet a question last opened the panel for
   let remembered = false;
