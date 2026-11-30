@@ -88,7 +88,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
     <div className="-mb-4 gap-4 md:columns-2 lg:-mb-6 lg:gap-6 xl:columns-3" data-summary>
       {/* the last card of a column keeps its bottom margin; the negative one of this box takes it back, so the page ends
           at the cards and the footer alone is the gap under them */}
-      <Card id="balance" title={title} titleHint={titleHint} expand={balance.length >= 2 ? <BalanceChart series={balance} big /> : undefined}>
+      <Card id="balance" title={title} titleHint={titleHint} expand={<BalanceChart series={balance} big />}>
         {/* the balance and today's change on the left, the other facts in a compact table on the right (owner 2026-11-24:
             "move that part to top right"); on a narrow card they wrap under */}
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
@@ -119,9 +119,9 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
         <Toggle value={pr.moversBy} label={t('Sort movers by')} a={{ value: 'pct', text: '%', title: t('Movers by %') }} b={{ value: 'usd', text: '$', title: t('Movers by $') }}
           onChange={(v) => animate(() => setPrefs({ moversBy: v }))} />
         </span>
-      )} expand={mBig.top.length || mBig.bottom.length ? (
+      )} expand={(
         <div className="grid gap-6 md:grid-cols-2"><div><h3 className="mb-1 text-sm font-semibold gain">{t('Top')}</h3><MoversBig list={mBig.top} by={pr.moversBy} /></div><div><h3 className="mb-1 text-sm font-semibold loss">{t('Bottom')}</h3><MoversBig list={mBig.bottom} by={pr.moversBy} /></div></div>
-      ) : undefined}>
+      )}>
         <div ref={moversBox}>{m.top.length || m.bottom.length ? <Movers lists={[m.top, m.bottom]} at="card" /> : <Empty text={t('No price changes yet today')} />}</div>
       </Card>
 
@@ -155,13 +155,14 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
         </span>
       )}
         bigTools={divOrder('justify-end')}
-        expand={divs.length ? <DividendsTable rows={divs} ps={divPs} accounts={shownAccounts} /> : undefined}>
+        expand={<DividendsTable rows={divs} ps={divPs} accounts={shownAccounts} />}>
+        {/* the order on its own line under the title's line (owner 2026-11-27: the periods and the kinds stay beside the
+            title as they were, this line goes right under them): Dividends $ on the right is the default; several may
+            be chosen, the next one orders what the first left equal. It stays with no dividends in the window, like ⤢
+            (owner 2026-11-30: every control always shown, "so our plates will jump less") */}
+        {divOrder('mb-1 justify-end')}
         {divs.length ? (
           <>
-          {/* the order on its own line under the title's line (owner 2026-11-27: the periods and the kinds stay beside the
-              title as they were, this line goes right under them): Dividends $ on the right is the default; several may
-              be chosen, the next one orders what the first left equal */}
-          {divOrder('mb-1 justify-end')}
           <div ref={divsBox} className="flex flex-col divide-y divide-slate-100 dark:divide-slate-800">
             {divs.slice(0, divsN).map((p) => (
               <div key={p.symbol} className="flex items-center justify-between gap-3 py-1.5 text-sm" data-fit-row>
@@ -185,7 +186,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
         ) : <Empty text={t('No ex-dividend dates until {date}', { date: siteDate(divsUntil) })} />}
       </Card>
 
-      <Card id="near52" title={t('Near a 52-week high or low')} expand={n52.highs.length || n52.lows.length ? <RangeTable highs={n52.highs} lows={n52.lows} /> : undefined}>
+      <Card id="near52" title={t('Near a 52-week high or low')} expand={<RangeTable highs={n52.highs} lows={n52.lows} />}>
         {n52.highs.length || n52.lows.length ? (
           <div className="flex flex-col gap-2 text-sm">
             {/* no High: and Low: words (owner 2026-11-24): the tickers near a high are green, near a low red */}
