@@ -15,7 +15,7 @@ test('every Tampermonkey key of the script is in the list moved from the earlier
   const list = /export const STORED_KEYS: readonly string\[\] = \[([^\]]+)\]/.exec(read(join(__dirname, 'main.ts')))![1]!.split(',').map((s) => s.trim());
   expect(declared.size).toBeGreaterThan(20);
   // the saved login alone is not moved: its earlier copy is dropped unread
-  expect(Array.from(declared).filter((k) => list.indexOf(k) < 0)).toEqual(['LOGIN_KEY']);
+  expect(Array.from(declared).filter((k) => list.indexOf(k) < 0)).toEqual(['LOGIN_KEY', 'ADP_LOGIN_KEY']);
   expect(read(join(__dirname, 'main.ts'))).toContain('gmDelete(`${EARLIER_NAME}.login`);');
   expect(list.filter((k) => !declared.has(k))).toEqual([]);
 });

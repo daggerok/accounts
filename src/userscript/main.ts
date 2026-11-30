@@ -10,7 +10,7 @@ import { ADP_KEY, DATASET_KEY, RUN_KEY, SHEETS_KEY, TAX_KEY, TXNS_CHECKED_KEY, T
 import { EARLIER_NAME, migrateStorage } from '../shared/rename';
 import { SessionEnded, parseAdpStore, readAdpHistory, type AdpStore } from '../shared/adp/mykplan';
 import { adpDue, mykplanPost } from './adp-sync';
-import { POSITIONS_URL } from './header';
+import { MYKPLAN_HOME, POSITIONS_URL } from './header';
 import { PAGE_TAG, askGrid, injectPageReader } from './inject';
 import { pagePost, readHistory } from './history-sync';
 import { mergeHistory } from '../shared/history';
@@ -31,7 +31,7 @@ import { PIN_KEY, allowPin, declinePin, idTail, pinStep, readPin, type PinStep }
 import { DATA_SETS, type DataSet } from '../shared/sheets/sync';
 import { memoByRaw } from './memo';
 import { createSheetsQueue } from './sheets-queue';
-import { inFlow, isLoginPage, passwordRefused, planSignin, signinStep, type Login } from './signin';
+import { inFlow, isAdpSignin, isLoginPage, passwordRefused, planSignin, signinStep, type Login } from './signin';
 
 declare const GM_xmlhttpRequest: Parameters<typeof gmFetch>[0] | undefined;
 declare const __VERSION__: string;
@@ -46,6 +46,19 @@ const RESUME_KEY = 'accounts.resume'; // { at }: a sync asked while logged out, 
 const FLOW_KEY = 'accounts.loginFlowAt';
 const PASS_KEY = 'accounts.loginPassAt';
 const REFUSED_KEY = 'accounts.loginRefusedAt'; // the saved password was refused: no auto login until 🔑 Save
+// the same for the ADP 401k sign-in (owner 2026-11-30: "auth for mykplan ... similarly to what we have in fidelity")
+const ADP_LOGIN_KEY = 'accounts.adpLogin'; // { user, pass }: never leaves Tampermonkey storage
+const ADP_AUTO_KEY = 'accounts.adpAutoLogin';
+const ADP_RESUME_KEY = 'accounts.adpResume'; // { at }: a 401k read stopped by the end of the session, go on after the login
+const ADP_FLOW_KEY = 'accounts.adpLoginFlowAt';
+const ADP_PASS_KEY = 'accounts.adpLoginPassAt';
+const ADP_REFUSED_KEY = 'accounts.adpLoginRefusedAt';
+// the keys of each sign-in: Fidelity's and ADP's never mix
+type Site = 'fidelity' | 'adp';
+const KEYS: Record<Site, { login: string; auto: string; resume: string; flowAt: string; passAt: string; refused: string }> = {
+  fidelity: { login: LOGIN_KEY, auto: AUTO_KEY, resume: RESUME_KEY, flowAt: FLOW_KEY, passAt: PASS_KEY, refused: REFUSED_KEY },
+  adp: { login: ADP_LOGIN_KEY, auto: ADP_AUTO_KEY, resume: ADP_RESUME_KEY, flowAt: ADP_FLOW_KEY, passAt: ADP_PASS_KEY, refused: ADP_REFUSED_KEY },
+};
 const RESUME_MAX_AGE_MS = 30 * 60 * 1000;
 // the live check of the contract with Fidelity (src/shared/contract.ts): the newest result per entry, for the panel and the viewer
 const CONTRACT_KEY = 'accounts.contract';
@@ -76,13 +89,14 @@ function download(name: string, data: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-function loginHooks() {
+function loginHooks(site: Site = 'fidelity') {
+  const k = KEYS[site];
   return {
-    saved: () => gmGet<Login | null>(LOGIN_KEY, null)?.user ?? null,
-    save: (user: string, pass: string) => { gmSet(LOGIN_KEY, { user, pass }); gmDelete(REFUSED_KEY); },
-    forget: () => gmDelete(LOGIN_KEY),
-    auto: () => gmGet<boolean>(AUTO_KEY, true),
-    setAuto: (on: boolean) => gmSet(AUTO_KEY, on),
+    saved: () => gmGet<Login | null>(k.login, null)?.user ?? null,
+    save: (user: string, pass: string) => { gmSet(k.login, { user, pass }); gmDelete(k.refused); },
+    forget: () => gmDelete(k.login),
+    auto: () => gmGet<boolean>(k.auto, true),
+    setAuto: (on: boolean) => gmSet(k.auto, on),
   };
 }
 
@@ -499,49 +513,53 @@ function onPortfolio(): void {
 // the login page renders its form a little after load: wait until a field shows before judging it
 const fieldsReady = (): boolean => !!document.querySelector('input');
 
-function onLogin(): void {
-  const badge = mountBadge(VERSION, (a) => { if (a === 'read') location.href = POSITIONS_URL; }, loginHooks());
+// the sign-in page of Fidelity or of the ADP 401k: the saved login of that site is typed when it is allowed
+function onLogin(site: Site = 'fidelity'): void {
+  const k = KEYS[site];
+  const name = site === 'adp' ? 'ADP' : 'Fidelity';
+  const badge = mountBadge(VERSION, (a) => { if (a === 'read') location.href = site === 'adp' ? MYKPLAN_HOME : POSITIONS_URL; }, loginHooks(site), site === 'adp' ? 'adp' : 'fidelity');
   badge.status('log in (or save the login under 🔑): reading starts after the login');
   // a sync asked while logged out: continue on Positions after this login
-  if (freshCommand(gmGet<string | null>(COMMAND_KEY, null), Date.now())) {
+  if (site === 'fidelity' && freshCommand(gmGet<string | null>(COMMAND_KEY, null), Date.now())) {
     gmSet(RESUME_KEY, { at: Date.now() });
     gmDelete(COMMAND_KEY);
   }
-  const login = gmGet<Login | null>(LOGIN_KEY, null);
-  const resume = gmGet<{ at: number } | null>(RESUME_KEY, null);
-  const wanted = gmGet<boolean>(AUTO_KEY, true) || (!!resume && Date.now() - resume.at < RESUME_MAX_AGE_MS);
-  if (!login || !wanted || !isLoginPage(location.pathname)) return;
-  if (gmGet<number>(REFUSED_KEY, 0)) { badge.status('!the saved password was refused: log in yourself and save the new one under 🔑'); return; }
-  const first = { flowAt: gmGet<number>(FLOW_KEY, 0), passAt: gmGet<number>(PASS_KEY, 0) };
+  const login = gmGet<Login | null>(k.login, null);
+  const resume = gmGet<{ at: number } | null>(k.resume, null);
+  const wanted = gmGet<boolean>(k.auto, true) || (!!resume && Date.now() - resume.at < RESUME_MAX_AGE_MS);
+  if (!login || !wanted) return;
+  if (gmGet<number>(k.refused, 0)) { badge.status('!the saved password was refused: log in yourself and save the new one under 🔑'); return; }
+  const first = { flowAt: gmGet<number>(k.flowAt, 0), passAt: gmGet<number>(k.passAt, 0) };
   let tries = 0;
   let checkedRefusal = false;
   const timer = setInterval(() => {
     const now = Date.now();
     if (!fieldsReady() && ++tries < 60) return;
-    if (!fieldsReady()) { report(['login'], [{ id: 'login', level: 'error', problem: 'no input fields on the login page after 60 s' }]); clearInterval(timer); return; }
+    if (!fieldsReady()) { report(['login'], [{ id: 'login', level: 'error', problem: `no input fields on the ${name} login page after 60 s` }]); clearInterval(timer); return; }
     if (!checkedRefusal) {
       checkedRefusal = true;
       if (passwordRefused(document, first, now)) {
-        gmSet(REFUSED_KEY, now);
-        notify('accounts: saved password refused', 'Fidelity did not accept the saved login: log in yourself and save the new password under 🔑');
+        gmSet(k.refused, now);
+        notify('accounts: saved password refused', `${name} did not accept the saved login: log in yourself and save the new password under 🔑`);
         badge.status('!the saved password was refused: log in yourself and save the new one under 🔑');
         clearInterval(timer);
         return;
       }
     }
-    const marks = { flowAt: gmGet<number>(FLOW_KEY, 0), passAt: gmGet<number>(PASS_KEY, 0) };
+    const marks = { flowAt: gmGet<number>(k.flowAt, 0), passAt: gmGet<number>(k.passAt, 0) };
     const step = signinStep(document, login, { ...planSignin(marks, now), flow: inFlow(marks, now) });
-    if (step === 'filled-user') gmSet(FLOW_KEY, now);
+    if (step === 'filled-user') gmSet(k.flowAt, now);
     if (step === 'filled-pass') {
-      if (now - marks.flowAt >= 2 * 60 * 1000) gmSet(FLOW_KEY, now); // one-page form: the password step starts the flow
-      gmSet(PASS_KEY, now);
+      if (now - marks.flowAt >= 2 * 60 * 1000) gmSet(k.flowAt, now); // one-page form: the password step starts the flow
+      gmSet(k.passAt, now);
       badge.status('logging in with the saved login…');
     }
-    if (step === 'mfa') { notify('accounts: enter the code', 'Fidelity asks for a one-time code: type it, reading starts after the login'); badge.status('!type the one-time code: reading starts after the login'); }
+    if (step === 'mfa') { notify('accounts: enter the code', `${name} asks for a one-time code: type it, reading starts after the login`); badge.status('!type the one-time code: reading starts after the login'); }
     if (step === 'too-soon') badge.status('!an automatic login was tried less than 30 minutes ago: log in yourself (no lockout)');
     // not one password field with a user name (a change-password or reset form?): nothing typed; looked at again each
     // second while the page renders, until the 2 minutes are over
     if (step === 'not-login') badge.status('!this page is not a plain login form (one password field and a username): the saved login is not typed here');
+    // a two-step form (user name, then password) shows the password field on the same page: keep looking after the user name
     if (step === 'filled-pass' || step === 'mfa' || step === 'too-soon' || ++tries > 120) clearInterval(timer);
   }, 1000);
 }
@@ -616,7 +634,7 @@ function onViewer(): void {
 // page code reads it (shared/rename.ts). A new key goes into this list (main-keys.test.ts checks it). The saved login
 // is the one key that is NOT moved: the password is never read outside the login form (login-guard.test.ts), so its
 // earlier copy is only dropped, unread, and the owner saves the login once more under 🔑
-export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, VIEWER_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY];
+export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, VIEWER_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY];
 gmMigrate(STORED_KEYS);
 gmDelete(`${EARLIER_NAME}.login`);
 // the panel's own "minimized" mark in the Fidelity page's localStorage
@@ -626,7 +644,7 @@ if (location.hostname === 'digital.fidelity.com') { try { migrateStorage(localSt
 // Writes go to the pinned spreadsheet only (pin.ts), like the Fidelity sets
 function onMykplan(): void {
   let busy = false;
-  const badge = mountBadge(VERSION, (a) => { if (a === 'read') void run(true); }, null, 'adp');
+  const badge = mountBadge(VERSION, (a) => { if (a === 'read') void run(true); }, loginHooks('adp'), 'adp');
   const write = async (adp: AdpStore): Promise<void> => {
     const g = usableHandoff(gmGet<string | null>(GOOGLE_KEY, null), Date.now());
     if (!g || typeof GM_xmlhttpRequest !== 'function') { badge.sheets('sheets: waiting for ☁️ in the viewer (it hands over the Google sign-in)'); return; }
@@ -653,15 +671,24 @@ function onMykplan(): void {
       badge.status(`401k history: ${store.rows.length} rows through ${store.through} (${months} months read) · ${time()}`);
       await write(store);
     } catch (err) {
-      badge.status(err instanceof SessionEnded ? '!the mykplan session ended: log in again, the read goes on by itself' : `!401k history: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200));
+      if (err instanceof SessionEnded) {
+        // the read goes on after the next login (the saved 🔑 login signs in by itself when there is one)
+        gmSet(ADP_RESUME_KEY, { at: Date.now() });
+        badge.status('!the mykplan session ended: log in again, the read goes on by itself');
+        location.href = MYKPLAN_HOME;
+      } else badge.status(`!401k history: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200));
     } finally {
       busy = false;
     }
   };
-  setTimeout(() => void run(false), 1500);
+  // back from a sign-in that a stopped read asked for: read at once
+  const resume = gmGet<{ at: number } | null>(ADP_RESUME_KEY, null);
+  if (resume) gmDelete(ADP_RESUME_KEY);
+  setTimeout(() => void run(!!resume && Date.now() - resume.at < RESUME_MAX_AGE_MS), 1500);
 }
 
 if (location.hostname === 'mykplan.adp.com') onMykplan();
-else if (location.hostname === 'digital.fidelity.com' && isLoginPage(location.pathname)) onLogin();
+else if (location.hostname === 'online.adp.com' && isAdpSignin(location.pathname, location.search)) onLogin('adp');
+else if (location.hostname === 'digital.fidelity.com' && isLoginPage(location.pathname)) onLogin('fidelity');
 else if (location.hostname === 'digital.fidelity.com') onPortfolio();
 else onViewer();

@@ -20,7 +20,7 @@ test('the password is used only to type it into the login form', () => {
     ['userscript/signin.ts', /export interface Login \{ user: string; pass: string \}/], // its type
     ['userscript/signin.ts', /if \(!allow\.pass\)/], // a flag of the 30-minute rule, not the password
     ['userscript/signin.ts', /typeInto\(f\.pass, login\.pass\)/], // typed into Fidelity's login form
-    ['userscript/main.ts', /save: \(user: string, pass: string\) => \{ gmSet\(LOGIN_KEY, \{ user, pass \}\)/], // 🔑 Save into Tampermonkey storage
+    ['userscript/main.ts', /save: \(user: string, pass: string\) => \{ gmSet\(k\.login, \{ user, pass \}\)/], // 🔑 Save into Tampermonkey storage (Fidelity's or ADP's key)
     ['userscript/badge.ts', /save: \(user: string, pass: string\) => void;/], // the panel's Save hook type
   ];
   const uses = files(SRC).flatMap((f) => readFileSync(f, 'utf8').split('\n').map((line) => ({ f: f.slice(SRC.length + 1), line }))
@@ -31,12 +31,14 @@ test('the password is used only to type it into the login form', () => {
 
 test('the login key is read only for the login form and the panel; the viewer gets a boolean', () => {
   const main = readFileSync(join(SRC, 'userscript', 'main.ts'), 'utf8').split('\n');
-  const lines = main.filter((l) => /LOGIN_KEY/.test(l) && !/^const LOGIN_KEY/.test(l.trim()));
+  // every line that names a login key (Fidelity's LOGIN_KEY, ADP's ADP_LOGIN_KEY, or k.login of KEYS)
+  const lines = main.filter((l) => /LOGIN_KEY|k\.login\b/.test(l) && !/^const (ADP_)?LOGIN_KEY/.test(l.trim()));
   lines.forEach((l) => {
     const ok = /\?\.user \?\? null/.test(l) // the panel shows the masked user name
-      || /gmSet\(LOGIN_KEY, \{ user, pass \}\)/.test(l) // 🔑 Save
-      || /gmDelete\(LOGIN_KEY\)/.test(l) // 🔑 Forget
-      || /const login = gmGet<Login \| null>\(LOGIN_KEY, null\);/.test(l) // the login page, typed into the form
+      || /gmSet\(k\.login, \{ user, pass \}\)/.test(l) // 🔑 Save
+      || /gmDelete\(k\.login\)/.test(l) // 🔑 Forget
+      || /const login = gmGet<Login \| null>\(k\.login, null\);/.test(l) // the login page, typed into the form
+      || /^\s*(fidelity|adp): \{ login: (ADP_)?LOGIN_KEY, /.test(l) // the key of each site in KEYS
       || /saved: !!/.test(l); // the viewer: only whether one is saved
     if (!ok) throw new Error(`unexpected use of the login: ${l.trim()}`);
   });

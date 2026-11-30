@@ -6,6 +6,9 @@ export const POSITIONS_URL = 'https://digital.fidelity.com/ftgw/digital/portfoli
 export const LOGIN_URL = 'https://digital.fidelity.com/prgw/digital/login/';
 // the ADP 401k (owner 2026-11-30): its history page, read only (shared/adp/mykplan.ts)
 export const MYKPLAN_URL = 'https://mykplan.adp.com/ParticipantSecure_Net/';
+export const MYKPLAN_HOME = `${MYKPLAN_URL}participant/Home`;
+// the ADP sign-in the 401k sends to when its session ended: the saved 🔑 login of the 401k (signin.ts isAdpSignin)
+export const ADP_SIGNIN_URL = 'https://online.adp.com/signin/';
 export const DEV_PORT = 1237;
 export const DEV_URL = `http://localhost:${DEV_PORT}/`;
 export const USERSCRIPT_FILE = 'accounts-sync.user.js';
@@ -28,6 +31,7 @@ export function userscriptHeader(version: string, dev = false): string {
     `// @match        ${PORTFOLIO_URL}*`,
     `// @match        ${LOGIN_URL}*`,
     `// @match        ${MYKPLAN_URL}*`,
+    `// @match        ${ADP_SIGNIN_URL}*`,
     `// @match        ${PAGES_URL}*`,
     ...(dev ? [`// @match        ${DEV_URL}*`] : []),
     '// @run-at       document-end',

@@ -15,6 +15,7 @@ test('header: markers, version, matches, grants; localhost only in the dev build
   expect(h).toContain('@match        https://digital.fidelity.com/prgw/digital/login/*');
   expect(h).toContain('@match        https://daggerok.github.io/accounts/*');
   expect(h).toContain('@match        https://mykplan.adp.com/ParticipantSecure_Net/*');
+  expect(h).toContain('@match        https://online.adp.com/signin/*');
   expect(h).toContain('@updateURL    https://daggerok.github.io/accounts/accounts-sync.user.js');
   // the Tampermonkey identity is the earlier one: the script installs over the copy the owner has
   expect(h).toContain('@name         fidelity-accounts sync');
