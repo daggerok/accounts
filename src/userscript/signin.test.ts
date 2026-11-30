@@ -132,3 +132,23 @@ test('the saved 401k login is typed only on the 401k sign-in of ADP', async () =
   expect(isAdpSignin('/signin/v1/', '?APPID=WFNPortal&productId=x')).toBe(false);
   expect(isAdpSignin('/other/', '?APPID=401K')).toBe(false);
 });
+
+test('a sign-in that remembers the user: only the password field, the user named in the page', async () => {
+  const { signinStep } = await import('./signin');
+  // made-up user; ADP shows "User ID: <id>" as text and one password field (seen 2026-11-30)
+  const ALL = { user: true, pass: true };
+  const page = (id: string) => `<div><p>Hello.</p><p>User ID: ${id}</p><label>Password<input type="password" id="pw"></label><button type="button">Sign in</button></div>`;
+  const clicks: string[] = [];
+  document.body.innerHTML = page(LOGIN.user);
+  document.querySelector('button')!.addEventListener('click', () => clicks.push('sign in'));
+  expect(signinStep(document, LOGIN, ALL)).toBe('filled-pass');
+  expect((document.getElementById('pw') as HTMLInputElement).value).toBe(LOGIN.pass);
+  expect(clicks).toEqual(['sign in']);
+  // another user named: the password of the saved login is not typed there
+  document.body.innerHTML = page('somebody.else');
+  expect(signinStep(document, LOGIN, ALL)).toBe('not-login');
+  expect((document.getElementById('pw') as HTMLInputElement).value).toBe('');
+  // a part of a longer name is not the user
+  document.body.innerHTML = page(`${LOGIN.user}x`);
+  expect(signinStep(document, LOGIN, ALL)).toBe('not-login');
+});

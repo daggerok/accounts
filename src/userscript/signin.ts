@@ -62,7 +62,10 @@ export function signinStep(doc: Document, login: Login, allow: { user: boolean; 
   const f = findFields(doc);
   if (f.code) return 'mfa';
   if (f.pass && !f.pass.value) {
-    if (!loginShaped({ passwords: f.passwords, userShown: f.userShown, flow: allow.flow === true })) return 'not-login';
+    // a sign-in that remembers the user shows only the password field and names the user in its text ("User ID:
+    // maksim.k..." on ADP, seen 2026-11-30): that page asks for the saved login's own password
+    const named = namesUser(doc, login.user);
+    if (!loginShaped({ passwords: f.passwords, userShown: f.userShown, flow: allow.flow === true || named })) return 'not-login';
     if (!allow.pass) return 'too-soon';
     if (f.user && !f.user.value) typeInto(f.user, login.user);
     typeInto(f.pass, login.pass);
@@ -76,6 +79,24 @@ export function signinStep(doc: Document, login: Login, allow: { user: boolean; 
     return 'filled-user';
   }
   return 'nothing';
+}
+
+/**
+ * one of the page's texts names this user (case aside): the sign-in of a remembered user. Each text node on its own, so
+ * the words of the next element never run into the name ("someone" + "Password" is not "someonepassword")
+ */
+export function namesUser(doc: Document, user: string): boolean {
+  const u = user.trim().toLowerCase();
+  if (!u || !doc.body) return false;
+  const re = new RegExp(`(^|[^a-z0-9._@-])${u.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^a-z0-9._@-])`);
+  // the page and every open shadow root in it (ADP draws its sign-in with web components)
+  const roots: Array<Node> = [doc.body];
+  doc.body.querySelectorAll('*').forEach((el) => { if (el.shadowRoot) roots.push(el.shadowRoot); });
+  for (const root of roots) {
+    const walker = doc.createTreeWalker(root, 4 /* NodeFilter.SHOW_TEXT */);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) if (re.test((n.nodeValue ?? '').toLowerCase())) return true;
+  }
+  return false;
 }
 
 export const FLOW_MS = 2 * 60 * 1000;
