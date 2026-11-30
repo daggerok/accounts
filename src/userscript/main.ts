@@ -6,7 +6,7 @@ import { buildDataset, type GridRow } from '../shared/parse';
 import { mergeDatasets, parseDataset, type Account } from '../shared/model';
 import { maskUser, mountBadge, type Badge, type PanelHooks } from './badge';
 import { COMMAND_KEY, SYNC_AT_KEY, freshCommand, syncAllowed } from './command';
-import { ADP_KEY, DATASET_KEY, RUN_KEY, SHEETS_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, gmDelete, gmGet, gmMigrate, gmSet, gmWatch, notify } from './gm';
+import { ADP_KEY, DATASET_KEY, RUN_KEY, SHEETS_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, gmDelete, gmGet, gmMigrate, gmOpenTab, gmSet, gmWatch, notify } from './gm';
 import { EARLIER_NAME, migrateStorage } from '../shared/rename';
 import { SessionEnded, parseAdpStore, readAdpHistory, type AdpStore } from '../shared/adp/mykplan';
 import { adpDue, mykplanPost } from './adp-sync';
@@ -57,6 +57,9 @@ const ADP_COMMAND_KEY = 'accounts.adpCommand'; // the viewer's sync for an open 
 const ADP_ASK_GAP_MS = 10 * 60 * 1000;
 // the script's panel on the sites: open or minimized (false, the default), one switch for every tab and the viewer
 const PANEL_KEY = 'accounts.panelOpen';
+// an open mykplan tab says so every minute (ms of its last beat): 👀 opens one only when none is open
+const ADP_TAB_KEY = 'accounts.adpTabSeen';
+const ADP_TAB_FRESH_MS = 150_000;
 function panelHooks(): PanelHooks { return { open: () => gmGet<boolean>(PANEL_KEY, false) === true, setOpen: (on) => gmSet(PANEL_KEY, on) }; }
 function followPanel(badge: Badge): void { gmWatch(PANEL_KEY, (v) => badge.panelOpen(v === true)); }
 // the keys of each sign-in: Fidelity's and ADP's never mix
@@ -606,7 +609,13 @@ function onViewer(): void {
     // spreadsheet only (a page of this origin may post another id: it waits for Allow on Fidelity, pin.ts)
     if (e.data.type === 'accounts:google' && typeof e.data.json === 'string') { gmSet(GOOGLE_KEY, e.data.json); postPin(); }
     if (e.data.type === 'accounts:command' && e.data.mode === 'sync') { gmSet(COMMAND_KEY, JSON.stringify({ mode: 'sync', at: Date.now() })); gmSet(ADP_COMMAND_KEY, JSON.stringify({ mode: 'sync', at: Date.now() })); }
-    if (e.data.type === 'accounts:watch-set' && typeof e.data.on === 'boolean') gmSet(WATCH_KEY, e.data.on);
+    if (e.data.type === 'accounts:watch-set' && typeof e.data.on === 'boolean') {
+      gmSet(WATCH_KEY, e.data.on);
+      // 👀 on opens both sources (owner 2026-11-30: "by clicking on eyes I want to open both tabs"): the viewer opens
+      // Fidelity, the script opens mykplan in the background when no mykplan tab is open
+      const seen = gmGet<number>(ADP_TAB_KEY, 0);
+      if (e.data.on && e.source === window && Date.now() - seen > ADP_TAB_FRESH_MS) gmOpenTab(MYKPLAN_HOME);
+    }
     if (e.data.type === 'accounts:notify-set' && typeof e.data.on === 'boolean') gmSet(NOTIFY_KEY, e.data.on);
     if (e.data.type === 'accounts:request') { post('accounts:run', gmGet(RUN_KEY, null)); post('accounts:contract', gmGet(CONTRACT_KEY, null)); }
     // Full reset in the viewer: the script forgets its copy of the data, the last read and the Google token (the
@@ -671,7 +680,7 @@ function onViewer(): void {
 // page code reads it (shared/rename.ts). A new key goes into this list (main-keys.test.ts checks it). The saved login
 // is the one key that is NOT moved: the password is never read outside the login form (login-guard.test.ts), so its
 // earlier copy is only dropped, unread, and the owner saves the login once more under 🔑
-export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, VIEWER_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY];
+export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, VIEWER_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY];
 gmMigrate(STORED_KEYS);
 gmDelete(`${EARLIER_NAME}.login`);
 // the panel's own "minimized" mark in the Fidelity page's localStorage
@@ -751,6 +760,11 @@ function onMykplan(): void {
   gmWatch(ADP_COMMAND_KEY, takeAdpCommand);
   // 👀 on: the history again every hour while this tab is open
   setInterval(() => { if (watching()) void run(false); }, DUE_TICK_MS);
+  // this tab is open: 👀 in the viewer does not open another one
+  const beat = () => gmSet(ADP_TAB_KEY, Date.now());
+  beat();
+  setInterval(beat, 60_000);
+  window.addEventListener('pagehide', () => gmDelete(ADP_TAB_KEY));
 }
 
 if (location.hostname === 'mykplan.adp.com') onMykplan();

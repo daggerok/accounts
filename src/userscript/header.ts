@@ -43,6 +43,8 @@ export function userscriptHeader(version: string, dev = false): string {
     '// @grant        GM_notification',
     '// @grant        GM_xmlhttpRequest',
     '// @grant        GM_addElement',
+    // 👀 opens the 401k tab beside the Fidelity one (a page may open only one window per click)
+    '// @grant        GM_openInTab',
     '// @connect      sheets.googleapis.com',
     // the beta of each holding (beta-sync.ts): Fidelity's screeners and price history, reads only
     '// @connect      research2.fidelity.com',
