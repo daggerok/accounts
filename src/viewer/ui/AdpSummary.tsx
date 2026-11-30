@@ -5,10 +5,10 @@ import { fundInfo } from '../app/adp-fund';
 import { adpShown, type AdpSourceChip } from '../app/adp-sources';
 import { periodBounds } from '../app/derive';
 import { t } from '../app/i18n';
-import { BalanceChart, PeriodChangeRow } from './BalanceChart';
-import { BalanceHead, FactRow } from './BalanceHead';
+import { BalanceChart, PnlRows } from './BalanceChart';
+import { BalanceHead, FactRow, ReturnFacts } from './BalanceHead';
+import { returnFacts } from '../app/pnl';
 import { Card } from './Card';
-import { GainLoss } from './GainLoss';
 import { qty, usd } from './format';
 
 // ADP Summary (owner 2026-11-30): the 401k at a glance, from the history the script reads on mykplan. The balance is
@@ -34,19 +34,24 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
   // aside, for the period line and the total alike (owner 2026-11-30: "yes, do it for adp, so we will see right logic")
   const flows = useMemo(() => adpFlows(store.rows), [store]);
   const putIn = flows.reduce((sum, f) => (f.date <= asOf ? sum + f.net : sum), 0);
-  const gain = value - putIn;
+  const gain = Math.round((value - putIn) * 100) / 100;
+  // Total return = everything earned (the money put in set aside), Dividends = the fund's dividends and earnings of the
+  // whole plan, Growth = the rest (app/pnl.ts), as on Fidelity Summary
+  const dividends = useMemo(() => adpIn(store.rows, '0000-01-01', '9999-12-31').dividends, [store]);
+  const facts = returnFacts(read ? { change: gain, pct: putIn > 0 ? (gain / putIn) * 100 : null } : null, dividends);
   const noBalance = t('The balance comes with the next read on mykplan');
   return (
     <div className="-mb-4 gap-4 md:columns-2 lg:-mb-6 lg:gap-6 xl:columns-3" data-adp-summary>
       <Card id="adp-balance" title={t('ADP 401k')} expand={<BalanceChart series={series} of="adpPeriod" flows={flows} big empty={read ? undefined : noBalance} />}>
         {/* the same head as Fidelity Summary (BalanceHead); no Today line: the 401k has month ends and the last price day,
             no daily values (owner 2026-11-30: "Today is not applicable for ADP, but for period is"); the period line is the
-            gain without the money put in during it. The facts are Fidelity's in the same rows: Total gain/loss, Cost basis
-            (what was put in); no Cash (owner: "cash is not applicable for 401k"), the read time in the tabs bar */}
+            gain without the money put in during it, the chosen one then YTD and 1Y (PnlRows). The facts are Fidelity's in the
+            same rows: Total return, Growth, Dividends, Cost basis (what was put in) at the bottom; no Cash or Pending (owner:
+            "cash is not applicable for 401k"), the read time in the tabs bar */}
         <BalanceHead id="adp" value={read ? usd(value) : '--'}
-          lines={<PeriodChangeRow series={series} of="adpPeriod" flows={flows} />}
+          lines={<PnlRows series={series} of="adpPeriod" flows={flows} />}
           facts={<>
-            <FactRow name={t('Total gain/loss')}>{read ? <GainLoss usd={gain} pct={putIn > 0 ? (gain / putIn) * 100 : null} /> : '--'}</FactRow>
+            <ReturnFacts facts={facts} />
             <FactRow name={t('Cost basis')} hint={t('Contributions, rollovers and withdrawals up to the last balance')}>{usd(putIn)}</FactRow>
           </>} />
         <BalanceChart series={series} of="adpPeriod" flows={flows} empty={read ? undefined : noBalance} />

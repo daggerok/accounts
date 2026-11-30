@@ -1,0 +1,65 @@
+/// <reference types="bun" />
+/// <reference lib="esnext" />
+import { expect, test } from 'bun:test';
+import { combine, periodGain, type Period } from '../../shared/history';
+import type { Txn } from '../../shared/transactions';
+import { fidelityFlows, headPeriods, isFlow, paidIn, returnFacts } from './pnl';
+
+const ALL: Period[] = ['1D', 'MTD', '1M', '3M', '10M', 'YTD', '11M', '1Y', '2Y', 'All'];
+
+test('the chosen period first, then YTD and 1Y; with YTD or 1Y chosen the pair, the shorter first', () => {
+  expect(headPeriods('3M', ALL)).toEqual(['3M', 'YTD', '1Y']);
+  expect(headPeriods('All', ALL)).toEqual(['All', 'YTD', '1Y']);
+  expect(headPeriods('YTD', ALL)).toEqual(['YTD', '1Y']);
+  expect(headPeriods('1Y', ALL)).toEqual(['YTD', '1Y']);
+  // in January YTD is shorter than 1M: still the shorter first
+  expect(headPeriods('1Y', ['1D', 'YTD', '1M', '1Y', 'All'])).toEqual(['YTD', '1Y']);
+  // a history under a year has no 1Y
+  expect(headPeriods('3M', ['1D', '3M', 'YTD', 'All'])).toEqual(['3M', 'YTD']);
+  expect(headPeriods('1Y', ['1D', '3M', 'YTD', 'All'])).toEqual(['1Y', 'YTD']);
+});
+
+const txn = (account: string, date: string, cat: string, sub: string, mnemonic: string, net: number, cancelled = false): Txn =>
+  ({ account, date, cat, sub, mnemonic, dir: net > 0 ? 'D' : 'W', symbol: '', qty: 0, net, desc: '', cancelled });
+
+test('money in and out: deposits and transfers, not dividends, buys or cancelled rows', () => {
+  expect(isFlow(txn('A', '2026-01-02', 'X2', 'DP', 'ETF', 100))).toBe(true);
+  expect(isFlow(txn('A', '2026-01-02', 'X1', 'OC', 'TFR', -50))).toBe(true);
+  expect(isFlow(txn('A', '2026-01-02', 'X2', 'DP', 'ETF', 100, true))).toBe(false);
+  expect(isFlow(txn('A', '2026-01-02', 'DV', 'VP', 'DIV', 5))).toBe(false);
+  expect(isFlow(txn('A', '2026-01-02', 'IA', 'BY', 'BOT', -90))).toBe(false);
+});
+
+test('a new account is money put in, not a gain; a transfer between shown accounts cancels out', () => {
+  // made-up: A from Jan with 1000, B opens in March with 5000 moved from outside, then A sends B 200
+  const history = {
+    A: [{ date: '2026-01-02', value: 1000 }, { date: '2026-03-02', value: 1050 }, { date: '2026-04-01', value: 860 }],
+    B: [{ date: '2026-03-02', value: 5000 }, { date: '2026-04-01', value: 5300 }],
+  };
+  const rows = [
+    txn('A', '2026-03-20', 'X1', 'OC', 'TFR', -200), txn('B', '2026-03-20', 'X1', 'OC', 'TFR', 200),
+    txn('B', '2026-03-25', 'X2', 'DP', 'ETF', 50), txn('A', '2026-03-10', 'DV', 'VP', 'DIV', 10),
+    txn('B', '2026-03-02', 'X2', 'DP', 'ETF', 5000), // the deposit that opened B, on its first day: in its opening already
+  ];
+  const both = combine(history, ['A', 'B']);
+  const flows = fidelityFlows(history, ['A', 'B'], rows);
+  // All: 6160 now, 1000 + 5000 opened, 50 deposited: 110 earned
+  expect(periodGain(both, flows, 'All')!.change).toBe(110);
+  // A alone: its 200 sent away is money out, not a loss: 860 - 1000 + 200 = 60
+  expect(periodGain(history.A, fidelityFlows(history, ['A'], rows), 'All')!.change).toBe(60);
+});
+
+test('Total return, Dividends and Growth', () => {
+  expect(returnFacts({ change: 110, pct: 2 }, 30)).toEqual({ total: 110, pct: 2, dividends: 30, growth: 80 });
+  expect(returnFacts({ change: 110, pct: 2 }, null)).toEqual({ total: 110, pct: 2, dividends: null, growth: null });
+  expect(returnFacts(null, 30)).toEqual({ total: null, pct: null, dividends: 30, growth: null });
+});
+
+test('paid in: dividends and interest of the shown accounts, only once each one was read', () => {
+  const rows = [txn('A', '2026-02-01', 'DV', 'VP', 'DIV', 12), txn('B', '2026-02-01', 'DV', 'VP', 'DIV', 7), txn('A', '2026-02-02', 'X2', 'DP', 'ETF', 100)];
+  const store = { version: 1 as const, at: '', synced: { A: '2026-11-30' }, rows };
+  expect(paidIn(store, ['A'], '2026-11-30')).toBe(12);
+  expect(paidIn(store, ['A', 'B'], '2026-11-30')).toBeNull(); // B not read yet
+  expect(paidIn(null, ['A'], '2026-11-30')).toBeNull();
+});
+

@@ -121,15 +121,6 @@ export function periodSlice(series: Point[], period: Period): Point[] {
 
 export interface Change { from: Point; to: Point; change: number; pct: number | null }
 
-/** the change over a slice: last minus first (it includes deposits and withdrawals: a balance change, not a return) */
-export function changeOf(slice: Point[]): Change | null {
-  if (slice.length < 2) return null;
-  const from = slice[0]!;
-  const to = slice[slice.length - 1]!;
-  const change = Math.round((to.value - from.value) * 100) / 100;
-  return { from, to, change, pct: from.value > 0 ? (change / from.value) * 100 : null };
-}
-
 /**
  * The gain of a period with the money put in or taken out during it set aside (owner 2026-11-30, the 401k: "+6113%" was
  * the balance since the first month end, almost all of it contributions): end minus start minus the flows dated after
@@ -149,7 +140,6 @@ export function periodGain(series: Point[], flows: readonly { date: string; net:
 }
 
 /** the balance change of a period of a series; null when the series is too short */
-export const periodChange = (series: Point[], period: Period): Change | null => (series.length < 2 ? null : changeOf(periodSlice(series, period)));
 
 /** the value range a chart draws: a flat line gets 1 each way, then 5% of air on both sides */
 export function valueRange(values: number[]): { min: number; max: number } {

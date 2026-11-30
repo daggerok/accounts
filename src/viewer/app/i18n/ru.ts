@@ -29,10 +29,14 @@ export const RU: Record<string, string> = {
   'Contributions': 'Взносы',
   'This year': 'За год',
   'All time': 'За всё время',
-  'All-time balance change': 'баланс за всё время',
-  'All-time gain': 'прибыль за всё время',
+  'All-time': 'За всё время',
+  'Total return': 'Итоговый доход',
+  'Everything earned or lost: the balance minus the money put in': 'Всё заработанное или потерянное: баланс минус внесённые деньги',
+  'Growth': 'Рост',
+  'Total return without the dividends: what the prices added': 'Итоговый доход без дивидендов: что добавили цены',
+  'Dividends': 'Дивиденды',
+  'Dividends and interest paid in': 'Полученные дивиденды и проценты',
   'Contributions, rollovers and withdrawals up to the last balance': 'Взносы, переводы из других планов и снятия до последнего баланса',
-  '{period} gain': 'прибыль за {period}',
   'Fund': 'Фонд',
   'tracks the {index}': 'повторяет {index}',
   'Unit price': 'Цена пая',
@@ -138,7 +142,6 @@ export const RU: Record<string, string> = {
   // the words of the balance card are short on purpose: with longer ones the facts on its right dropped under the
   // balance while the English card kept them beside it (owner 2026-11-27: "ru must be as en"). Measured in the
   // browser: the facts are 231 px wide in Russian, 215 in English, and wrap at the same window widths
-  '{period} balance change': 'баланс за {period}',
   Today: 'Сегодня',
   'On average': 'В среднем',
   'received {received} of the planned {total}; still to come {coming}': 'получено {received} из плана {total}; ещё придёт {coming}',
