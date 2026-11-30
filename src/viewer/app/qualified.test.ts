@@ -78,7 +78,7 @@ test('every position gets the field: by its account, else by its ticker; cash is
   const shelters = new Map<string, Shelter | null>([['T1', null], ['R1', 'free']]);
   const ps = [pos('T1', 'AAA'), pos('R1', 'AAA'), pos('T1', 'ZZZ'), pos('T1', 'CASH', 'core'), pos('T1+R1', 'AAA'), pos('', 'ONLYR'), pos('R1', 'ONLYR')];
   const out = withQualified(ps, new Map([['AAA', { kind: 'yes' as const, yes: 2, no: 0 }]]), shelters, say);
-  expect(out.map((p) => p.fields[QUALIFIED_FIELD])).toEqual(['Qualified', 'Tax-free', 'No data', undefined, 'Qualified', 'Tax-free', 'Tax-free']);
+  expect<unknown[]>(out.map((p) => p.fields[QUALIFIED_FIELD])).toEqual(['Qualified', 'Tax-free', 'No data', undefined, 'Qualified', 'Tax-free', 'Tax-free']);
   expect(out[3]).toBe(ps[3]!);
   expect(ps[0]!.fields).toEqual({ a: 1 }); // the given position is not touched
   expect(holdersOf(ps, shelters).get('AAA')).toEqual([null, 'free']);
@@ -89,7 +89,7 @@ test('a security that pays no dividend carries no kind and no estimate, in any a
   const shelters = new Map<string, Shelter | null>([['T1', null], ['R1', 'free']]);
   const ps = [none('T1', 'NODIV'), none('R1', 'NODIV'), none('T1', 'PAIDONCE'), { ...none('T1', 'PAYS'), distRate: 1.2 }];
   const out = withQualified(ps, new Map([['PAIDONCE', { kind: 'yes' as const, yes: 1, no: 0 }]]), shelters, say);
-  expect(out.map((p) => p.fields[QUALIFIED_FIELD])).toEqual([undefined, undefined, 'Qualified', 'Likely qualified']);
+  expect<unknown[]>(out.map((p) => p.fields[QUALIFIED_FIELD])).toEqual([undefined, undefined, 'Qualified', 'Likely qualified']);
   expect(out[0]).toBe(ps[0]!);
   expect(paysDividend({})).toBe(false);
   expect(paysDividend({ dividendAmount: 0, distRate: 0, estAnnualIncome: 0 })).toBe(false);

@@ -64,7 +64,7 @@ const DEPOSITARY = /\b(ADR|ADS)\b|\bSPON(SORED)?\b|DEPOSITARY/i;
  * a real estate trust and for any other fund (option strategies, a yield of 5% or more, foreign stocks, bonds,
  * commodities: "ETFs usually likely non qualified"); nothing for a depositary receipt and for what is neither
  */
-export function guessQualified(p: Pick<Position, 'securityType' | 'securitySubType' | 'sector' | 'industry' | 'description' | 'distRate' | 'dividendAmount' | 'lastPrice' | 'paymentFrequency'> & { fields?: Position['fields'] }): Qualified | null {
+export function guessQualified(p: Partial<Pick<Position, 'securityType' | 'securitySubType' | 'sector' | 'industry' | 'description' | 'distRate' | 'dividendAmount' | 'lastPrice' | 'paymentFrequency'>> & { fields?: Position['fields'] }): Qualified | null {
   const name = p.description ?? '';
   if (/REIT|real estate investment trust/i.test(`${p.securitySubType ?? ''} ${p.industry ?? ''}`) || /^real estate$/i.test(p.sector ?? '')) return 'no';
   if (p.securityType === 'Equity') return DEPOSITARY.test(name) ? null : 'yes';

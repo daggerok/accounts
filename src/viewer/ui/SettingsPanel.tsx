@@ -6,7 +6,7 @@ import { readSections, saveSection, sectionOpen } from '../app/sections';
 import type { ThemeMode } from '../../shared/theme';
 import { GetStarted } from './GetStarted';
 import { ThemeLanguageSetting, WatchSetting } from './LookSettings';
-import { NotifySetting } from './NotifySetting';
+import { NotifySetting, PanelSetting } from './NotifySetting';
 import { PalettePicker } from './PalettePicker';
 import { Section } from './Section';
 import { SettingsTransfer } from './SettingsTransfer';
@@ -48,6 +48,7 @@ export function SettingsPanel({ userscript, done, fresh, expand, theme }: { user
         <PalettePicker />
         <WatchSetting userscript={userscript} />
         <NotifySetting userscript={userscript} />
+        <PanelSetting userscript={userscript} />
       </div>
     </Section>
     {/* one section a source (owner 2026-11-30: "section Fidelity and section ADP"): what belongs to that site, its saved

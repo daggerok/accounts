@@ -7,9 +7,9 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 beforeAll(() => GlobalRegistrator.register({ url: 'https://digital.fidelity.com/ftgw/digital/portfolio/positions' }));
 afterAll(() => GlobalRegistrator.unregister());
 
-test('panel: actions, minimize remembered, the login only masked, no login form', async () => {
+test('panel: actions, opens minimized, the login only masked, no login form', async () => {
   const { mountBadge, MIN_KEY, maskUser } = await import('./badge');
-  localStorage.removeItem(MIN_KEY);
+  localStorage.setItem(MIN_KEY, '0'); // an open panel remembered by an earlier version
   document.body.innerHTML = '';
   const actions: string[] = [];
   const attach = Element.prototype.attachShadow;
@@ -28,6 +28,13 @@ test('panel: actions, minimize remembered, the login only masked, no login form'
   expect(actions).toEqual(['json', 'notify']);
   // no read-now button: 👀 and a reload of the viewer bring new data
   expect(root.querySelector('[data-a="read"]')).toBeNull();
+  // watching: the blinking dot on 👀, no filled button
+  badge.watching(true);
+  expect(q('[data-a="watch"]').classList.contains('on')).toBe(true);
+  expect(q('[data-a="watch"]').style.background).toBe('');
+  expect(q('[data-a="watch"] .wd')).not.toBeNull();
+  badge.watching(false);
+  expect(q('[data-a="watch"]').classList.contains('on')).toBe(false);
   badge.notifying(true);
   expect(q('[data-a="notify"]').textContent).toBe('🔔');
   badge.notifying(false);
@@ -35,8 +42,12 @@ test('panel: actions, minimize remembered, the login only masked, no login form'
   badge.status('read: 3 accounts, 10 positions\n!sheets: 403');
   expect(q('.st').children.length).toBe(2);
   expect(q('.st .imp').textContent).toBe('sheets: 403');
+  // it opened minimized whatever was remembered, and the old key is gone
+  expect(q('.b').hidden).toBe(true);
+  expect(localStorage.getItem(MIN_KEY)).toBeNull();
+  q('[data-m="restore"]').click();
+  expect(q('.b').hidden).toBe(false);
   q('[data-m="minimize"]').click();
-  expect(localStorage.getItem(MIN_KEY)).toBe('1');
   expect(q('.ml').textContent).toBe('✓');
   q('[data-m="restore"]').click();
   // the login is set up in the viewer: the panel shows only its masked user name and has no form
@@ -45,10 +56,15 @@ test('panel: actions, minimize remembered, the login only masked, no login form'
   expect(root.querySelector('input[type=password]')).toBeNull();
   expect(root.querySelector('[data-m="login"]')).toBeNull();
 
-  // a spreadsheet that is not the pinned one: Allow or keep, only tails of ids; a minimized panel opens for the question
+  // a spreadsheet that is not the pinned one: Allow or keep, only tails of ids; a minimized panel stays minimized and
+  // shows "!" on its round icon (nothing opens it but a click)
   expect(q('[data-sheet-ask]').hidden).toBe(true);
   q('[data-m="minimize"]').click();
   badge.askSheet({ tail: '…bbbbbb', current: '…aaaaaa', declined: false });
+  expect(q('.b').hidden).toBe(true);
+  expect(q('.ml').textContent).toBe('!');
+  // the shared switch opens it (the viewer or another tab)
+  badge.panelOpen(true);
   expect(q('.b').hidden).toBe(false);
   expect(q('[data-sheet-ask]').hidden).toBe(false);
   expect(q('.ask-text').textContent).toBe('Write your data to spreadsheet …bbbbbb?');
