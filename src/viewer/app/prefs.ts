@@ -27,7 +27,8 @@ export interface Prefs {
   hidden: string[]; // positions columns switched off
   columnsV: number; // the columns list version seen: the columns added after it start hidden once (COLUMNS_V)
   columns: string[]; // the owner's order of the positions columns (src/viewer/app/columns.ts)
-  period: Period; // the balance chart's period
+  period: Period; // the balance chart's period of Fidelity Summary
+  adpPeriod: Period; // the same of ADP Summary: each page its own (owner 2026-11-30: "do not store same values for completly different pages")
   views: Record<string, 'bars' | 'pie'>; // each allocation card its own view (owner 2026-11-23: not one global switch)
   moversBy: 'pct' | 'usd'; // top and bottom movers by % or $
   moversOf: Kind; // the movers of every security, only ETFs or only stocks
@@ -35,7 +36,8 @@ export interface Prefs {
   dividendsOf: Kind; // the upcoming ex-dividend dates of every security, ETFs or stocks
   dividendsWindow: DivWindow; // how far the upcoming dividends look ahead
   dividendsSort: DivSort[]; // the order of the upcoming dividends, the first chosen first
-  activityPeriod: ActivityPeriod; // how far back the Activity page looks
+  activityPeriod: ActivityPeriod; // how far back the Fidelity Activity page looks
+  adpActivityPeriod: ActivityPeriod; // how far back ADP Activity looks
   accountSort: AccountSort; // the Accounts card order
   accountOrder: string[]; // the owner's own order of accounts (dragged in the accounts bar)
   groupOrder: string[]; // the owner's own order of groups (dragged as a whole)
@@ -44,7 +46,7 @@ export interface Prefs {
   adpHidden: AdpSourceChip[]; // the money-source chips of the ADP pages switched off (app/adp-sources.ts)
 }
 
-export const DEFAULT_PREFS: Prefs = { scope: 'all', tab: 'summary', sort: { key: 'todayGlPct', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), columnsV: 7, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', dividendsOf: 'all', activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, adpHidden: [] };
+export const DEFAULT_PREFS: Prefs = { scope: 'all', tab: 'summary', sort: { key: 'todayGlPct', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), columnsV: 7, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', dividendsOf: 'all', activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, adpHidden: [], adpPeriod: '1Y', adpActivityPeriod: asActivityPeriod(undefined) };
 const KEY = 'accounts.prefs';
 
 export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): Prefs {
@@ -66,6 +68,7 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
       columnsV: COLUMNS_V,
       columns: Array.isArray(p.columns) ? p.columns.filter((x): x is string => typeof x === 'string') : [],
       period: (ALL_PERIODS as readonly string[]).indexOf(periodAlias(String(p.period))) >= 0 ? (periodAlias(String(p.period)) as Period) : '1Y',
+      adpPeriod: (ALL_PERIODS as readonly string[]).indexOf(periodAlias(String(p.adpPeriod))) >= 0 ? (periodAlias(String(p.adpPeriod)) as Period) : '1Y',
       views: p.views && typeof p.views === 'object' && !Array.isArray(p.views) ? p.views : {},
       moversBy: p.moversBy === 'usd' ? 'usd' : 'pct',
       moversOf: asKind(p.moversOf),
@@ -74,6 +77,7 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
       dividendsWindow: asDivWindow(p.dividendsWindow),
       dividendsSort: asDivSorts(p.dividendsSort),
       activityPeriod: asActivityPeriod(p.activityPeriod),
+      adpActivityPeriod: asActivityPeriod(p.adpActivityPeriod),
       accountSort: (ACCOUNT_SORTS as readonly string[]).indexOf(String(p.accountSort)) >= 0 ? (p.accountSort as AccountSort) : 'mine',
       accountOrder: Array.isArray(p.accountOrder) ? p.accountOrder.filter((x): x is string => typeof x === 'string') : [],
       groupOrder: Array.isArray(p.groupOrder) ? p.groupOrder.filter((x): x is string => typeof x === 'string') : [],

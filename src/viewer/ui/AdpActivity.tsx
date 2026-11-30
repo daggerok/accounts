@@ -50,12 +50,12 @@ export const AdpActivity = memo(function AdpActivity({ store, hidden, today }: {
   // the newest first, as on Fidelity Activity
   // the rows of the money sources chosen in the navbar (app/adp-sources.ts)
   const all = useMemo(() => adpShown(store.rows.map((r, i): Row => ({ ...r, id: `${r.date}|${i}` })), hidden).reverse(), [store, hidden]);
-  const rows = useMemo(() => inPeriod(all, pr.activityPeriod, today), [all, pr.activityPeriod, today]);
+  const rows = useMemo(() => inPeriod(all, pr.adpActivityPeriod, today), [all, pr.adpActivityPeriod, today]);
   const cols = useMemo(() => COLS(rows), [rows]);
   const table = useTypedTable(cols, rows);
   const [drawn, setDrawn] = useState(ACTIVITY_PAGE);
   const found = table.rows.length;
-  const key = `${hidden.join()}|${pr.activityPeriod}|${JSON.stringify(table.control.filters)}|${table.control.sort?.key ?? ''}|${table.control.sort?.dir ?? ''}`;
+  const key = `${hidden.join()}|${pr.adpActivityPeriod}|${JSON.stringify(table.control.filters)}|${table.control.sort?.key ?? ''}|${table.control.sort?.dir ?? ''}`;
   useEffect(() => { setDrawn(ACTIVITY_PAGE); box.current?.scrollTo?.({ top: 0 }); }, [key]);
   const more = useRef<HTMLTableRowElement>(null);
   useEffect(() => {
@@ -81,8 +81,8 @@ export const AdpActivity = memo(function AdpActivity({ store, hidden, today }: {
           <span className="text-xs text-slate-500 dark:text-slate-400">{t('{n} rows', { n: found })} · {t('newest row {day}', { day: siteDate(store.rows[store.rows.length - 1]?.date ?? store.through) })}</span>
         </div>
         <span className="card-tools -my-1 ml-auto flex items-center gap-2">
-          <Pills items={ACTIVITY_PERIODS} value={pr.activityPeriod} label={t('Activity of the last')} labelOf={(p) => (p === 'All' ? t('All') : p)} className="justify-end"
-            onChange={(p) => animate(() => setPrefs({ activityPeriod: p }))} />
+          <Pills items={ACTIVITY_PERIODS} value={pr.adpActivityPeriod} label={t('Activity of the last')} labelOf={(p) => (p === 'All' ? t('All') : p)} className="justify-end"
+            onChange={(p) => animate(() => setPrefs({ adpActivityPeriod: p }))} />
         </span>
       </div>
       <div ref={box} className="-mx-2 min-h-0 overflow-auto" style={{ maxHeight: phone || fill === null ? undefined : fill - CARD_PAD }}>

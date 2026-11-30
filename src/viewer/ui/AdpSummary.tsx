@@ -39,13 +39,13 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
   const noBalance = t('The balance comes with the next read on mykplan');
   return (
     <div className="-mb-4 gap-4 md:columns-2 lg:-mb-6 lg:gap-6 xl:columns-3" data-adp-summary>
-      <Card id="adp-balance" title={t('ADP 401k')} expand={<BalanceChart series={series} big empty={read ? undefined : noBalance} />}>
+      <Card id="adp-balance" title={t('ADP 401k')} expand={<BalanceChart series={series} of="adpPeriod" big empty={read ? undefined : noBalance} />}>
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
           <div className="min-w-0">
             <div className="num text-4xl font-semibold tracking-tight">{read ? usd(value) : '--'}</div>
             <table className="text-sm"><tbody>
               {read && <tr><td className="whitespace-nowrap pr-3 text-slate-500 dark:text-slate-400" colSpan={2}>{t('as of {day}', { day: siteDate(asOf) })}</td></tr>}
-              <PeriodChangeRow series={series} />
+              <PeriodChangeRow series={series} of="adpPeriod" />
             </tbody></table>
           </div>
           <table className="text-xs" data-adp-facts><tbody className="[&_td]:py-0.5">
@@ -53,7 +53,7 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
             <Row name={t('Contributed')} value={usd(investedWhole)} />
           </tbody></table>
         </div>
-        <BalanceChart series={series} empty={read ? undefined : noBalance} />
+        <BalanceChart series={series} of="adpPeriod" empty={read ? undefined : noBalance} />
       </Card>
 
       {/* my contributions and the employer's: this year and since the plan began */}

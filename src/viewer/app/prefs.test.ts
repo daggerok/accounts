@@ -67,3 +67,12 @@ test('the columns added later start hidden once: by default and for a choice sav
   expect(load(JSON.stringify({ hidden: [], columnsV: 6 })).hidden).toEqual(['dripMinAdj']);
   expect(load(JSON.stringify({ hidden: [], columnsV: 7 })).hidden).toEqual([]);
 });
+
+test('ADP pages keep their own periods, apart from the Fidelity ones (owner 2026-11-30)', () => {
+  const p = load('{"period":"3M","activityPeriod":"1M","adpPeriod":"1Y","adpActivityPeriod":"All"}');
+  expect([p.period, p.adpPeriod, p.activityPeriod, p.adpActivityPeriod]).toEqual(['3M', '1Y', '1M', 'All']);
+  // nothing saved for the ADP pages yet: their defaults, never the Fidelity choice
+  const q = load('{"period":"3M","activityPeriod":"1M"}');
+  expect([q.adpPeriod, q.adpActivityPeriod]).toEqual([DEFAULT_PREFS.adpPeriod, DEFAULT_PREFS.adpActivityPeriod]);
+  expect(load('{"adpPeriod":"junk","adpActivityPeriod":"junk"}').adpPeriod).toBe('1Y');
+});
