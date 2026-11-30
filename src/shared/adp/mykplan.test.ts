@@ -37,6 +37,9 @@ test('the history read back from the sheet, and what rows add up to', () => {
   expect(store.rows[0]!.date).toBe('2026-10-09');
   expect(store.through).toBe('2026-10-20');
   expect(adpStoreFromRows([], 'at')).toBeNull();
+  // empty cells of the sheet come back missing: plain empty values, never undefined
+  const back = adpStoreFromRows([{ date: '2026-10-15', fund: 'F', type: 'Dividends and Earnings', kind: 'dividend', net: 2.1 }], 'at')!;
+  expect(back.rows[0]).toEqual({ date: '2026-10-15', payDate: '', fund: 'F', type: 'Dividends and Earnings', kind: 'dividend', source: '', quantity: 0, price: 0, net: 2.1 });
   expect(adpTotals(rows)).toEqual({ mine: 50, employer: 25, dividends: 2.1 });
 });
 
@@ -91,4 +94,6 @@ test('reading the months: an end after the last price day is asked again up to i
   await expect(readAdpHistory(null, '2023-05-20', async () => ({ url: 'https://online.adp.com/signin/v1/', html: '' }))).rejects.toBeInstanceOf(SessionEnded);
   expect(parseAdpStore(JSON.stringify(store))?.rows.length).toBe(6);
   expect(parseAdpStore('{"version":2}')).toBeNull();
+  // a cached copy with missing fields is cleaned
+  expect(parseAdpStore(JSON.stringify({ version: 1, at: 'x', through: 'y', rows: [{ date: '2026-10-15', net: 1 }] }))!.rows[0]).toMatchObject({ source: '', payDate: '', fund: '', type: '' });
 });
