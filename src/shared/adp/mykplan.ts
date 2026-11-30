@@ -178,8 +178,13 @@ export async function readAdpHistory(store: AdpStore | null, today: string, post
   return { store: { version: 1, at: now(), through: through || store?.through || addDays(from, -1), rows }, months };
 }
 
-/** the history as the viewer reads it back from adp_mykplan_transactions: `at` is when the sheet marked the set */
-export function adpStoreFromRows(rows: AdpTxn[], at: string): AdpStore | null {
+/**
+ * the history as the viewer reads it back from adp_mykplan_transactions: `at` is when the sheet marked the set. An
+ * empty cell comes back missing (no pay date, no source): every field gets its plain empty value, as the script wrote it
+ */
+const cleanRow = (r: Partial<AdpTxn>): AdpTxn => ({ date: r.date!, payDate: r.payDate ?? '', fund: r.fund ?? '', type: r.type ?? '', kind: r.kind ?? 'other', source: r.source ?? '', quantity: r.quantity ?? 0, price: r.price ?? 0, net: r.net ?? 0 });
+export function adpStoreFromRows(read: Array<Partial<AdpTxn>>, at: string): AdpStore | null {
+  const rows: AdpTxn[] = read.filter((r) => !!r.date).map(cleanRow);
   if (!rows.length) return null;
   const sorted = rows.slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   return { version: 1, at, through: sorted[sorted.length - 1]!.date, rows: sorted };
@@ -203,7 +208,8 @@ export function adpTotals(rows: readonly AdpTxn[]): { mine: number; employer: nu
 export function parseAdpStore(json: unknown): AdpStore | null {
   try {
     const s = typeof json === 'string' ? JSON.parse(json) : json;
-    return s && s.version === 1 && Array.isArray(s.rows) && typeof s.through === 'string' ? (s as AdpStore) : null;
+    // a copy cached before the rows were cleaned (0.1.46 viewer) may hold missing fields: cleaned here too
+    return s && s.version === 1 && Array.isArray(s.rows) && typeof s.through === 'string' ? { ...(s as AdpStore), rows: (s.rows as Array<Partial<AdpTxn>>).filter((r) => !!r?.date).map(cleanRow) } : null;
   } catch {
     return null;
   }
