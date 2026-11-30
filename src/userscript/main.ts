@@ -26,7 +26,7 @@ import { TRIP_KEY, backNow, freshTrip, pageName, tripFrom } from './trip';
 import { NOTICE_KEY, NOTICE_OK_MS, NOTIFY_KEY, VIEWER_BEAT_MS, VIEWER_KEY, makeNotice, viewerOnScreen, type NoticeLevel } from '../shared/notice';
 import { readAsOf, readSidebar } from './read';
 import { GOOGLE_KEY, gmFetch, handoffSheet, usableHandoff, setsAfterRead, writeKept, type KeptPrints } from './sheets-gm';
-import { NO_POSITIONS, NO_READER, SHEETS_WAITING, balancesRead, betasFailed, betasRead, fidelityChanged, jobFailed, positionsRead, say, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
+import { NO_POSITIONS, NO_READER, SHEETS_WAITING, balancesRead, betasFailed, betasRead, fidelityChanged, adpRead, jobFailed, positionsRead, say, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
 import { PIN_KEY, allowPin, declinePin, idTail, pinStep, readPin, type PinStep } from './pin';
 import { DATA_SETS, type DataSet } from '../shared/sheets/sync';
 import { memoByRaw } from './memo';
@@ -53,6 +53,8 @@ const ADP_RESUME_KEY = 'accounts.adpResume'; // { at }: a 401k read stopped by t
 const ADP_FLOW_KEY = 'accounts.adpLoginFlowAt';
 const ADP_PASS_KEY = 'accounts.adpLoginPassAt';
 const ADP_REFUSED_KEY = 'accounts.adpLoginRefusedAt';
+const ADP_COMMAND_KEY = 'accounts.adpCommand'; // the viewer's sync for an open mykplan tab (used once, 2 minutes)
+const ADP_ASK_GAP_MS = 10 * 60 * 1000;
 // the keys of each sign-in: Fidelity's and ADP's never mix
 type Site = 'fidelity' | 'adp';
 const KEYS: Record<Site, { login: string; auto: string; resume: string; flowAt: string; passAt: string; refused: string }> = {
@@ -100,6 +102,18 @@ function loginHooks(site: Site = 'fidelity') {
   };
 }
 
+// a finished job or an error, only while 🔔 is on: ONE notification (owner 2026-11-25: "why I have 2?", then "yes,
+// fix the double notifications"): the notice is always left for the viewer (it shows only fresh ones, as a popup), the
+// Tampermonkey notification goes out only when no viewer tab is on screen (its heartbeat, shared/notice.ts). The words
+// are plain sentences with their values (shared/notice-words.ts): the viewer says them in its language, the browser
+// notification in English. Fidelity and mykplan tabs use it alike
+function announceNotice(level: NoticeLevel, words: Word[]): void {
+  if (gmGet<boolean>(NOTIFY_KEY, false) !== true) return;
+  gmSet(NOTICE_KEY, makeNotice(level, words, Date.now()));
+  if (viewerOnScreen(gmGet<unknown>(VIEWER_KEY, null), Date.now())) return;
+  notify(level === 'error' ? 'accounts: error' : 'accounts', say(words), level === 'error' ? 0 : NOTICE_OK_MS);
+}
+
 function onPortfolio(): void {
   let lastRead = 0;
   let lastWrite = 0;
@@ -123,18 +137,13 @@ function onPortfolio(): void {
   // when the transactions were last read: the store's time or a later read that changed nothing (transactions-sync.ts)
   const txnsAt = () => lastTxnsRead(storedTxns(), gmGet<unknown>(TXNS_CHECKED_KEY, null));
   const notifying = () => gmGet<boolean>(NOTIFY_KEY, false) === true;
+  const announce = announceNotice;
   // a finished job or an error, only while 🔔 is on: ONE notification (owner 2026-11-25: "why I have 2?", then "yes,
   // fix the double notifications"): the notice is always left for the viewer (it shows only fresh ones, as a popup), the
   // Tampermonkey notification goes out only when no viewer tab is on screen (its heartbeat, shared/notice.ts)
   // The words are plain sentences with their values (shared/notice-words.ts; owner 2026-11-25: the glued panel lines
   // were "very low quality", and the popups "should support i18n"): the viewer says them in its language, the browser
   // notification in English
-  const announce = (level: NoticeLevel, words: Word[]) => {
-    if (!notifying()) return;
-    gmSet(NOTICE_KEY, makeNotice(level, words, Date.now()));
-    if (viewerOnScreen(gmGet<unknown>(VIEWER_KEY, null), Date.now())) return;
-    notify(level === 'error' ? 'accounts: error' : 'accounts', say(words), level === 'error' ? 0 : NOTICE_OK_MS);
-  };
   // the page to come back to after this visit of Positions (trip.ts)
   const trip = onPositions() ? freshTrip(gmGet<unknown>(TRIP_KEY, null), Date.now()) : null;
   if (!trip) gmDelete(TRIP_KEY);
@@ -591,7 +600,7 @@ function onViewer(): void {
     // the Google token after ☁️ and each silent renew: the Fidelity tab writes the fidelity_* tabs with it, to the pinned
     // spreadsheet only (a page of this origin may post another id: it waits for Allow on Fidelity, pin.ts)
     if (e.data.type === 'accounts:google' && typeof e.data.json === 'string') { gmSet(GOOGLE_KEY, e.data.json); postPin(); }
-    if (e.data.type === 'accounts:command' && e.data.mode === 'sync') gmSet(COMMAND_KEY, JSON.stringify({ mode: 'sync', at: Date.now() }));
+    if (e.data.type === 'accounts:command' && e.data.mode === 'sync') { gmSet(COMMAND_KEY, JSON.stringify({ mode: 'sync', at: Date.now() })); gmSet(ADP_COMMAND_KEY, JSON.stringify({ mode: 'sync', at: Date.now() })); }
     if (e.data.type === 'accounts:watch-set' && typeof e.data.on === 'boolean') gmSet(WATCH_KEY, e.data.on);
     if (e.data.type === 'accounts:notify-set' && typeof e.data.on === 'boolean') gmSet(NOTIFY_KEY, e.data.on);
     if (e.data.type === 'accounts:request') { post('accounts:run', gmGet(RUN_KEY, null)); post('accounts:contract', gmGet(CONTRACT_KEY, null)); }
@@ -653,7 +662,7 @@ function onViewer(): void {
 // page code reads it (shared/rename.ts). A new key goes into this list (main-keys.test.ts checks it). The saved login
 // is the one key that is NOT moved: the password is never read outside the login form (login-guard.test.ts), so its
 // earlier copy is only dropped, unread, and the owner saves the login once more under 🔑
-export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, VIEWER_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY];
+export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, VIEWER_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY];
 gmMigrate(STORED_KEYS);
 gmDelete(`${EARLIER_NAME}.login`);
 // the panel's own "minimized" mark in the Fidelity page's localStorage
@@ -663,20 +672,38 @@ if (location.hostname === 'digital.fidelity.com') { try { migrateStorage(localSt
 // Writes go to the pinned spreadsheet only (pin.ts), like the Fidelity sets
 function onMykplan(): void {
   let busy = false;
-  const badge = mountBadge(VERSION, (a) => { if (a === 'read') void run(true); }, loginHooks('adp'), 'adp');
-  const write = async (adp: AdpStore): Promise<void> => {
+  const watching = () => gmGet<boolean>(WATCH_KEY, false) === true;
+  const notifying = () => gmGet<boolean>(NOTIFY_KEY, false) === true;
+  // the same buttons as the viewer and the Fidelity panel (owner 2026-11-30: "same icons like viewer"): 👀 and 🔔 are
+  // the one switch each that the viewer shows; 👀 on: this tab reads the 401k history again every hour while it is open
+  const badge = mountBadge(VERSION, (a) => {
+    if (a === 'read') void run(true);
+    if (a === 'watch') gmSet(WATCH_KEY, !watching());
+    if (a === 'notify') gmSet(NOTIFY_KEY, !notifying());
+    if (a === 'json') { const saved = gmGet<string | null>(ADP_KEY, null); if (saved) download(`accounts-adp-401k-${new Date().toISOString().slice(0, 10)}.json`, saved); }
+  }, loginHooks('adp'), 'adp');
+  badge.watching(watching());
+  badge.notifying(notifying());
+  gmWatch(WATCH_KEY, () => badge.watching(watching()));
+  gmWatch(NOTIFY_KEY, () => badge.notifying(notifying()));
+  let lastAsked = 0;
+  const write = async (adp: AdpStore): Promise<boolean> => {
     const g = usableHandoff(gmGet<string | null>(GOOGLE_KEY, null), Date.now());
-    if (!g || typeof GM_xmlhttpRequest !== 'function') { badge.sheets('sheets: waiting for ☁️ in the viewer (it hands over the Google sign-in)'); return; }
+    if (!g || typeof GM_xmlhttpRequest !== 'function') { badge.sheets('sheets: waiting for ☁️ in the viewer (it hands over the Google sign-in)'); return false; }
     let step = pinFor(g.spreadsheetId);
     if (step === 'adopt') { gmSet(PIN_KEY, allowPin(g.spreadsheetId)); step = 'write'; }
-    if (step !== 'write') { badge.sheets(`sheets: spreadsheet ${idTail(g.spreadsheetId)} waits for Allow on the panel of a Fidelity tab`); return; }
+    if (step !== 'write') { badge.sheets(`sheets: spreadsheet ${idTail(g.spreadsheetId)} waits for Allow on the panel of a Fidelity tab`); return false; }
     const done = await writeKept(['adp'], { ds: null, store: null, adp }, g, gmFetch(GM_xmlhttpRequest), { get: () => gmGet<KeptPrints | null>(PRINTS_KEY, null), set: (k) => { gmSet(PRINTS_KEY, k); } });
     if (done.length) gmSet(SHEETS_KEY, JSON.stringify({ at: Date.now(), sets: done }));
     badge.sheets(`sheets: ${done.length ? 'adp_mykplan_transactions written' : 'nothing new'} ${time()}`);
+    return done.length > 0;
   };
   const run = async (asked: boolean) => {
     if (busy) return;
     const kept = parseAdpStore(gmGet<string>(ADP_KEY, ''));
+    // a read asked from the viewer (each reload) at most every 10 minutes: the 401k changes a few times a month
+    if (asked && kept && Date.now() - lastAsked < ADP_ASK_GAP_MS) return;
+    if (asked) lastAsked = Date.now();
     if (!asked && kept && !adpDue(kept.at, Date.now())) {
       badge.status(`401k history: ${kept.rows.length} rows through ${kept.through}, read ${new Date(kept.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} (⬇ reads again)`);
       try { await write(kept); } catch (err) { badge.sheets(`!sheets: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200)); }
@@ -688,7 +715,9 @@ function onMykplan(): void {
       const { store, months } = await readAdpHistory(kept, nyClock(new Date()).day, post);
       gmSet(ADP_KEY, JSON.stringify(store));
       badge.status(`401k history: ${store.rows.length} rows through ${store.through} (${months} months read) · ${time()}`);
-      await write(store);
+      const saved = await write(store);
+      const added = store.rows.length - (kept?.rows.length ?? 0);
+      if (!kept || added !== 0 || asked) announceNotice('ok', adpRead(store.rows.length, added, saved));
     } catch (err) {
       if (err instanceof SessionEnded && !resumed) {
         // a page load passes ADP's SSO pages that fetch cannot, and signs in with the saved login when there is one:
@@ -696,7 +725,7 @@ function onMykplan(): void {
         gmSet(ADP_RESUME_KEY, { at: Date.now() });
         badge.status('!the mykplan session ended: opening mykplan again, the read goes on by itself');
         location.href = MYKPLAN_HOME;
-      } else if (err instanceof SessionEnded) badge.status('!the mykplan session ended: log in to mykplan, then press ⬇'); else badge.status(`!401k history: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200));
+      } else if (err instanceof SessionEnded) { badge.status('!the mykplan session ended: log in to mykplan, then press ⬇'); announceNotice('error', jobFailed('adp', err)); } else { badge.status(`!401k history: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200)); announceNotice('error', jobFailed('adp', err)); }
     } finally {
       busy = false;
     }
@@ -706,6 +735,13 @@ function onMykplan(): void {
   if (resume) gmDelete(ADP_RESUME_KEY);
   const resumed = !!resume && Date.now() - resume.at < RESUME_MAX_AGE_MS;
   setTimeout(() => void run(resumed), 1500);
+  // a reload of the viewer asks this tab to read too (owner 2026-11-30: "will we login if logouted on my viewer refresh
+  // to read the data"): a session that ended opens mykplan again, which signs in with the saved login and reads on
+  const takeAdpCommand = (raw: unknown) => { if (freshCommand(raw, Date.now())) { gmDelete(ADP_COMMAND_KEY); void run(true); } };
+  takeAdpCommand(gmGet<string | null>(ADP_COMMAND_KEY, null));
+  gmWatch(ADP_COMMAND_KEY, takeAdpCommand);
+  // 👀 on: the history again every hour while this tab is open
+  setInterval(() => { if (watching()) void run(false); }, DUE_TICK_MS);
 }
 
 if (location.hostname === 'mykplan.adp.com') onMykplan();

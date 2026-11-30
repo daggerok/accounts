@@ -27,6 +27,10 @@ const K = {
   total: 'Total: {n}',
   txnsFailed: 'Failed transactions update',
   tax: 'Qualified dividends updated',
+  adp: '401k history updated',
+  adpSame: '401k history checked',
+  rows: 'Rows: {n}',
+  failAdp: 'Failed 401k history read',
   taxMarked: 'Payments marked: {n}',
   failTax: 'Failed qualified dividends read',
   accountsFailed: 'Accounts failed: {n}',
@@ -81,11 +85,16 @@ export const transactionsRead = (total: number, added: number, saved: boolean): 
 export const transactionsFailed = (accounts: number): Word[] => [line(K.txnsFailed), line(K.accountsFailed, { n: accounts })];
 /** the tax info of the year: how many dividend payments carry a qualified or non-qualified mark now */
 export const taxRead = (marked: number, saved: boolean): Word[] => (saved ? sheet(line(K.tax), line(K.taxMarked, { n: marked })) : [line(K.tax), line(K.taxMarked, { n: marked })]);
+/** the ADP 401k history read on mykplan: how many rows are new, how many there are */
+export const adpRead = (total: number, added: number, saved: boolean): Word[] => {
+  if (saved) return sheet(line(K.adp), line(K.added, { n: Math.max(0, added) }), line(K.rows, { n: total }));
+  return added !== 0 ? [line(K.adp), line(K.added, { n: Math.max(0, added) }), line(K.rows, { n: total })] : [line(K.adpSame), line(K.nothingNew), line(K.rows, { n: total })];
+};
 /** the betas of the held symbols */
 export const betasRead = (found: number, held: number, saved: boolean): Word[] => (saved ? sheet(line(K.betasOf, { found, held })) : [line(K.betas), line(K.found, { found, held })]);
 export const betasFailed = (found: number, held: number, parts: string[]): Word[] => [line(K.betasFailed), line(K.found, { found, held }), line(K.failedParts, { parts: parts.join(', ') })];
 
-const FAIL = { positions: K.failPositions, balances: K.failBalances, transactions: K.failTransactions, betas: K.failBetas, page: K.failPage, tax: K.failTax } as const;
+const FAIL = { positions: K.failPositions, balances: K.failBalances, transactions: K.failTransactions, betas: K.failBetas, page: K.failPage, tax: K.failTax, adp: K.failAdp } as const;
 /** a job that threw */
 export const jobFailed = (job: keyof typeof FAIL, err: unknown): Word[] => [line(FAIL[job]), line(K.reason, { error: why(err) })];
 /** Fidelity's page or answers no longer look as this version expects (contract.ts ids) */
