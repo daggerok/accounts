@@ -1,21 +1,19 @@
 /// <reference lib="esnext" />
 import { memo, useMemo } from 'react';
-import { adpHoldings, adpIn, adpSeries, type AdpStore } from '../../shared/adp/mykplan';
+import { adpFlows, adpHoldings, adpIn, adpSeries, type AdpStore } from '../../shared/adp/mykplan';
 import { fundInfo } from '../app/adp-fund';
 import { adpShown, type AdpSourceChip } from '../app/adp-sources';
 import { periodBounds } from '../app/derive';
 import { t } from '../app/i18n';
 import { BalanceChart, PeriodChangeRow } from './BalanceChart';
+import { BalanceHead, FactRow } from './BalanceHead';
 import { Card } from './Card';
 import { GainLoss } from './GainLoss';
-import { qty, siteDate, usd } from './format';
+import { qty, usd } from './format';
 
 // ADP Summary (owner 2026-11-30): the 401k at a glance, from the history the script reads on mykplan. The balance is
 // the funds' value at the end of each month read and on the last price day (owner: the chart by month ends and today,
 // no daily series); contributions by source, the dividends and earnings, the result, and the fund with its documents
-const Row = ({ name, value, strong }: { name: string; value: string; strong?: boolean }) => (
-  <tr><td className="pr-4 text-slate-500 dark:text-slate-400">{name}</td><td className={`num text-right ${strong ? 'font-semibold' : 'font-medium'}`}>{value}</td></tr>
-);
 
 export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { store: AdpStore; hidden: readonly AdpSourceChip[]; today: string }) {
   const series = useMemo(() => adpSeries(store), [store]);
@@ -24,7 +22,6 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
   // the balance is the whole 401k (mykplan gives it per fund, not per source); the contributions and the earnings
   // follow the money sources chosen in the navbar (app/adp-sources.ts)
   const rows = useMemo(() => adpShown(store.rows, hidden), [store, hidden]);
-  const whole = useMemo(() => adpIn(store.rows, '0000-01-01', '9999-12-31'), [store]);
   const all = useMemo(() => adpIn(rows, '0000-01-01', '9999-12-31'), [rows]);
   const year = useMemo(() => adpIn(rows, b.year[0], b.year[1]), [rows, b.year[0]]);
   const quarter = useMemo(() => adpIn(rows, b.quarter[0], b.quarter[1]), [rows, b.quarter[0]]);
@@ -33,26 +30,26 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
   const read = series.length > 0;
   const value = read ? series[series.length - 1]!.value : 0;
   const asOf = read ? series[series.length - 1]!.date : store.through;
-  const investedWhole = whole.roth + whole.pretax + whole.employer;
-  const gain = value - investedWhole;
+  // the money that came in or left (contributions, rollovers, withdrawals) up to the last balance: the gain sets it
+  // aside, for the period line and the total alike (owner 2026-11-30: "yes, do it for adp, so we will see right logic")
+  const flows = useMemo(() => adpFlows(store.rows), [store]);
+  const putIn = flows.reduce((sum, f) => (f.date <= asOf ? sum + f.net : sum), 0);
+  const gain = value - putIn;
   const noBalance = t('The balance comes with the next read on mykplan');
   return (
     <div className="-mb-4 gap-4 md:columns-2 lg:-mb-6 lg:gap-6 xl:columns-3" data-adp-summary>
-      <Card id="adp-balance" title={t('ADP 401k')} expand={<BalanceChart series={series} of="adpPeriod" big empty={read ? undefined : noBalance} />}>
-        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
-          <div className="min-w-0">
-            <div className="num text-4xl font-semibold tracking-tight">{read ? usd(value) : '--'}</div>
-            <table className="text-sm"><tbody>
-              {read && <tr><td className="whitespace-nowrap pr-3 text-slate-500 dark:text-slate-400" colSpan={2}>{t('as of {day}', { day: siteDate(asOf) })}</td></tr>}
-              <PeriodChangeRow series={series} of="adpPeriod" />
-            </tbody></table>
-          </div>
-          <table className="text-xs" data-adp-facts><tbody className="[&_td]:py-0.5">
-            <tr><td className="pr-4 text-slate-500 dark:text-slate-400">{t('Total gain/loss')}</td><td className="text-right font-medium">{read ? <GainLoss usd={gain} pct={investedWhole > 0 ? (gain / investedWhole) * 100 : null} /> : '--'}</td></tr>
-            <Row name={t('Contributed')} value={usd(investedWhole)} />
-          </tbody></table>
-        </div>
-        <BalanceChart series={series} of="adpPeriod" empty={read ? undefined : noBalance} />
+      <Card id="adp-balance" title={t('ADP 401k')} expand={<BalanceChart series={series} of="adpPeriod" flows={flows} big empty={read ? undefined : noBalance} />}>
+        {/* the same head as Fidelity Summary (BalanceHead); no Today line: the 401k has month ends and the last price day,
+            no daily values (owner 2026-11-30: "Today is not applicable for ADP, but for period is"); the period line is the
+            gain without the money put in during it. The facts are Fidelity's in the same rows: Total gain/loss, Cost basis
+            (what was put in); no Cash (owner: "cash is not applicable for 401k"), the read time in the tabs bar */}
+        <BalanceHead id="adp" value={read ? usd(value) : '--'}
+          lines={<PeriodChangeRow series={series} of="adpPeriod" flows={flows} />}
+          facts={<>
+            <FactRow name={t('Total gain/loss')}>{read ? <GainLoss usd={gain} pct={putIn > 0 ? (gain / putIn) * 100 : null} /> : '--'}</FactRow>
+            <FactRow name={t('Cost basis')} hint={t('Contributions, rollovers and withdrawals up to the last balance')}>{usd(putIn)}</FactRow>
+          </>} />
+        <BalanceChart series={series} of="adpPeriod" flows={flows} empty={read ? undefined : noBalance} />
       </Card>
 
       {/* my contributions and the employer's: this year, quarter and month and since the plan began (owner 2026-11-30: "add
@@ -95,9 +92,9 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
               <div className="font-medium">{info?.name ?? h.fund}</div>
               {info && <div className="text-xs text-slate-500 dark:text-slate-400">{info.kind} · {t('tracks the {index}', { index: info.benchmark })} · ISIN {info.isin}</div>}
               <table className="text-xs"><tbody className="[&_td]:py-0.5">
-                <Row name={t('Units')} value={qty(h.quantity)} />
-                <Row name={t('Unit price')} value={usd(h.price)} />
-                <Row name={t('Value')} value={usd(h.value)} strong />
+                <FactRow name={t('Units')}>{qty(h.quantity)}</FactRow>
+                <FactRow name={t('Unit price')}>{usd(h.price)}</FactRow>
+                <FactRow name={t('Value')} strong>{usd(h.value)}</FactRow>
               </tbody></table>
               {info && <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">{info.docs.map((d) => <a key={d.url} href={d.url} target="_blank" rel="noreferrer" className="underline decoration-dotted hover:text-slate-900 dark:hover:text-slate-200">{d.label}</a>)}</div>}
             </div>

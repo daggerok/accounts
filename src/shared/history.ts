@@ -124,6 +124,24 @@ export function changeOf(slice: Point[]): Change | null {
   return { from, to, change, pct: from.value > 0 ? (change / from.value) * 100 : null };
 }
 
+/**
+ * The gain of a period with the money put in or taken out during it set aside (owner 2026-11-30, the 401k: "+6113%" was
+ * the balance since the first month end, almost all of it contributions): end minus start minus the flows dated after
+ * the start up to the end; the percent over the start plus what was put in. All starts from nothing, so it equals the
+ * balance minus everything put in up to the last point. `flows`: dated amounts, minus = out
+ */
+export function periodGain(series: Point[], flows: readonly { date: string; net: number }[], period: Period): Change | null {
+  const slice = periodSlice(series, period);
+  if (slice.length < 2) return null;
+  const to = slice[slice.length - 1]!;
+  const from = period === 'All' ? { date: '', value: 0 } : slice[0]!;
+  let put = 0;
+  for (const f of flows) if (f.date > from.date && f.date <= to.date) put += f.net;
+  const change = Math.round((to.value - from.value - put) * 100) / 100;
+  const base = from.value + Math.max(0, put);
+  return { from, to, change, pct: base > 0 ? (change / base) * 100 : null };
+}
+
 /** the balance change of a period of a series; null when the series is too short */
 export const periodChange = (series: Point[], period: Period): Change | null => (series.length < 2 ? null : changeOf(periodSlice(series, period)));
 

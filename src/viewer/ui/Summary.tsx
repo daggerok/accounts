@@ -3,6 +3,7 @@ import type { Account, Dataset } from '../../shared/model';
 import { ACCOUNT_SORTS, movers, ofKind, payoutTotal, sortAccounts, sortDividends, toggleDivSort, yieldNote, DIV_SORTS, DIV_WINDOWS, type AccountSort, type DivSort } from '../app/derive';
 import { MOVERS_MAX, accountBetas, dividendsView, incomeView, summaryBase } from '../app/summary';
 import { BalanceChart, PeriodChangeRow } from './BalanceChart';
+import { BalanceHead, ChangeRow, FactRow } from './BalanceHead';
 import { animate } from './animate';
 import { memo, useMemo } from 'react';
 import { GainLoss } from './GainLoss';
@@ -89,27 +90,18 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
       {/* the last card of a column keeps its bottom margin; the negative one of this box takes it back, so the page ends
           at the cards and the footer alone is the gap under them */}
       <Card id="balance" title={title} titleHint={titleHint} expand={<BalanceChart series={balance} big />}>
-        {/* the balance and today's change on the left, the other facts in a compact table on the right (owner 2026-11-24:
-            "move that part to top right"); on a narrow card they wrap under */}
-        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
-          <div className="min-w-0">
-            <div className="num text-4xl font-semibold tracking-tight">{usd(tot.balance)}</div>
-            {/* Today and the period's change as a table with no borders (owner 2026-11-24): values in one column, words in
-                the next */}
-            <table className="text-sm"><tbody>
-              <tr><td className="whitespace-nowrap pr-3"><GainLoss usd={tot.todayGl} pct={tot.todayGlPct} /></td><td className="text-slate-500 dark:text-slate-400">{t('Today')}</td></tr>
-              <PeriodChangeRow series={balance} />
-            </tbody></table>
-          </div>
-          <table className="text-xs" data-balance-facts>
-            <tbody className="[&_td]:py-0.5">
-              <tr><td className="pr-4 text-slate-500 dark:text-slate-400">{t('Total gain/loss')}</td><td className="text-right font-medium"><GainLoss usd={tot.totalGl} pct={tot.totalGlPct} /></td></tr>
-              <tr><td className="pr-4 text-slate-500 dark:text-slate-400">{t('Cost basis')}</td><td className="num text-right font-medium">{usd(tot.costBasis)}</td></tr>
-              <tr><td className="pr-4 text-slate-500 dark:text-slate-400">{t('Cash (core)')}</td><td className="num text-right font-medium">{usd(tot.cash)}</td></tr>
-              {tot.pending !== 0 && <tr><td className="pr-4 text-slate-500 dark:text-slate-400">{t('Pending activity')}</td><td className="num text-right font-medium" title={t('Not settled yet: buys, sells and transfers in progress')}>{signedUsd(tot.pending)}</td></tr>}
-            </tbody>
-          </table>
-        </div>
+        {/* the balance, Today and the period's change on the left, the other facts on the right (BalanceHead) */}
+        <BalanceHead id="fidelity" value={usd(tot.balance)}
+          lines={<>
+            <ChangeRow usd={tot.todayGl} pct={tot.todayGlPct} text={t('Today')} />
+            <PeriodChangeRow series={balance} />
+          </>}
+          facts={<>
+            <FactRow name={t('Total gain/loss')}><GainLoss usd={tot.totalGl} pct={tot.totalGlPct} /></FactRow>
+            <FactRow name={t('Cost basis')}>{usd(tot.costBasis)}</FactRow>
+            <FactRow name={t('Cash (core)')}>{usd(tot.cash)}</FactRow>
+            {tot.pending !== 0 && <FactRow name={t('Pending activity')} hint={t('Not settled yet: buys, sells and transfers in progress')}>{signedUsd(tot.pending)}</FactRow>}
+          </>} />
         <BalanceChart series={balance} />
       </Card>
 

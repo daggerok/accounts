@@ -277,7 +277,7 @@ export function App() {
               </div>
               </EdgeScrollRow>
               {/* on a phone it stands on its own line under the pages, in the middle (owner 2026-11-29) */}
-              <span className="text-xs leading-none text-slate-500 max-sm:basis-full max-sm:text-center dark:text-slate-400" data-scope-title>{t('As of {at}', { at: readTime(ds.builtAt, language) })}</span>
+              <span className="text-xs leading-none text-slate-500 max-sm:basis-full max-sm:text-center dark:text-slate-400" data-scope-title>{t('As of {at}', { at: readTime(adpPage && adp ? adp.at : ds.builtAt, language) })}</span>
             </div>
             </div>
           )}

@@ -251,6 +251,11 @@ export function adpHoldings(store: AdpStore): AdpBalance[] {
   return bal.filter((b) => b.date === last && b.value > 0);
 }
 
+/** the money that came into or left the plan (contributions, rollovers and transfers, withdrawals), not what it earned
+ * (dividends, fees): set aside from the period gain of ADP Summary (shared/history.ts periodGain) */
+export const adpFlows = (rows: readonly AdpTxn[]): Array<{ date: string; net: number }> =>
+  rows.filter((r) => r.kind === 'contribution' || r.kind === 'withdrawal' || r.kind === 'transferIn' || r.kind === 'transferOut').map((r) => ({ date: r.date, net: r.net }));
+
 /** what the rows of [from, to] add up to: my contributions by source, the employer's, dividends and earnings */
 export function adpIn(rows: readonly AdpTxn[], from: string, to: string): { roth: number; pretax: number; employer: number; dividends: number } {
   let roth = 0;
