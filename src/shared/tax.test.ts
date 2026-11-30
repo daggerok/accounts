@@ -33,6 +33,10 @@ test('the marks: dated payment lines of box 1B and 1C, sums and other boxes left
 test('an account that is not taxed as it is paid: tax-free or tax-deferred', () => {
   expect(shelterOf({ type: 'ROTH IRA', group: 'Retirement' })).toBe('free');
   expect(shelterOf({ type: 'HSA' })).toBe('free');
+  // the type says only IRA, the name the owner gave says Roth: tax-free, not tax-deferred
+  expect(shelterOf({ type: 'IRA', group: 'Retirement', name: 'Demo ROTH IRA' })).toBe('free');
+  expect(shelterOf({ group: 'Retirement', name: 'Demo Roth' })).toBe('free');
+  expect(shelterOf({ type: 'Brokerage', group: 'Investment', name: 'Stocks' })).toBeNull();
   expect(shelterOf({ type: 'Traditional IRA', group: 'Retirement' })).toBe('deferred');
   expect(shelterOf({ group: 'Retirement' })).toBe('deferred');
   expect(shelterOf({ type: '401(k)' })).toBe('deferred');

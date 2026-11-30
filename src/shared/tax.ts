@@ -24,12 +24,14 @@ export const taxKey = (account: string, day: string, cusip: string): string => `
  * what it earns), `deferred` for the other retirement accounts (taxed when the money is taken out); null for a taxable one
  */
 export type Shelter = 'free' | 'deferred';
-export function shelterOf(a: { type?: string; group?: string }): Shelter | null {
-  const words = `${a.type ?? ''} ${a.group ?? ''}`;
+// The account's own name counts too: Fidelity's type of a Roth may say only "IRA" while the owner's name says "ROTH IRA"
+// (owner 2026-11-29: a Roth read as tax-deferred, "tax deferred is the traditional IRA, a Roth is zero taxes")
+export function shelterOf(a: { type?: string; group?: string; name?: string }): Shelter | null {
+  const words = `${a.type ?? ''} ${a.group ?? ''} ${a.name ?? ''}`;
   if (/\bROTH\b|\bHSA\b|health savings|\b529\b/i.test(words)) return 'free';
   return /\b(IRA|401\s*\(?K\)?|403\s*\(?B\)?|SEP|KEOGH)\b|retire/i.test(words) ? 'deferred' : null;
 }
-export const taxable = (a: { type?: string; group?: string }): boolean => shelterOf(a) === null;
+export const taxable = (a: { type?: string; group?: string; name?: string }): boolean => shelterOf(a) === null;
 
 /**
  * The years to ask for now, oldest first: the current one always (it grows and may be reclassified); the last one too

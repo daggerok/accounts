@@ -64,17 +64,22 @@ export function symbolTaxHint(symbol: string, q: QualifiedOf | undefined, holder
   return say("{symbol}: {yes} qualified and {no} non-qualified dividend payments, by Fidelity's tax info; this year's are preliminary until the 1099", { symbol, yes: q.yes, no: q.no });
 }
 
+/** a security that pays a dividend, as far as Fidelity's grid tells: an amount, a rate, an income estimate or an ex date */
+export const paysDividend = (p: Pick<Position, 'dividendAmount' | 'distRate' | 'estAnnualIncome' | 'exDate'>): boolean =>
+  (p.dividendAmount ?? 0) > 0 || (p.distRate ?? 0) > 0 || (p.estAnnualIncome ?? 0) > 0 || !!p.exDate;
+
 /** the field of a position the Positions column reads (app/position-columns.ts qualifiedDiv) */
 export const QUALIFIED_FIELD = 'dividends_qualified';
 /**
  * The positions with that field filled, never empty: a position of a sheltered account says so, any other what its
  * ticker's marked payments say, or an estimate when it has none. A merged line (one ticker over several accounts) carries no single account: it takes
- * the accounts that hold the ticker. Cash and pending rows are left alone
+ * the accounts that hold the ticker. Cash and pending rows are left alone, and so is a security that pays no dividend
+ * and never paid one here (owner 2026-11-29: "Amazon has no dividends, nothing should be there"): no kind, no estimate
  */
 export function withQualified(ps: Position[], by: Map<string, QualifiedOf>, shelters: Map<string, Shelter | null>, say: Say): Position[] {
   const holders = holdersOf(ps, shelters);
   return ps.map((p) => {
-    if (p.kind !== 'position') return p;
+    if (p.kind !== 'position' || (!by.has(p.symbol) && !paysDividend(p))) return p;
     const own = shelters.has(p.account) ? [shelters.get(p.account) ?? null] : holders.get(p.symbol) ?? [];
     return { ...p, fields: { ...p.fields, [QUALIFIED_FIELD]: symbolTaxText(by.get(p.symbol), own, say, guessQualified(p)) } };
   });
