@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { TRIP_MAX_MS, TRIP_STALE_MS, backNow, freshTrip, pageName, tripFrom } from './trip';
+import { TRIP_MAX_MS, TRIP_STALE_MS, backNow, freshTrip, pageName, tripFrom, tripOfPositions } from './trip';
 
 const SUMMARY = 'https://digital.fidelity.com/ftgw/digital/portfolio/summary';
 
@@ -35,4 +35,12 @@ test('back after the read once nothing runs, or after 3 minutes anyway', () => {
 test('page name for the panel', () => {
   expect(pageName(SUMMARY)).toBe('summary');
   expect(pageName('https://digital.fidelity.com/')).toBe('portfolio');
+});
+
+test('after the script logged in, Positions goes on to the Summary; a kept trip wins', () => {
+  const now = 1_000_000_000;
+  expect(tripOfPositions(null, true, now)).toEqual({ from: SUMMARY, at: now });
+  expect(tripOfPositions(null, false, now)).toBeNull();
+  const activity = 'https://digital.fidelity.com/ftgw/digital/portfolio/activity';
+  expect(tripOfPositions({ from: activity, at: now - 1000 }, true, now)).toEqual({ from: activity, at: now - 1000 });
 });

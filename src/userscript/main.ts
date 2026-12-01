@@ -25,7 +25,7 @@ const GRID_CHECKS = ['grid.api', 'grid.rowTypes', 'grid.fields', 'grid.dates', '
 import { FORCE_READ_MS, WATCH_KEY, WATCH_REFRESH_MS, acceptRead, findRefreshButton, sheetsDue } from './watch';
 import { DUE_TICK_MS, historyDue, marketOpen, nyClock, taxDue, txnsPlan } from './schedule';
 import { READS_KEY, accountsHere, markRead, oldestRead, readsOf, type ReadKind } from './here';
-import { TRIP_KEY, backNow, freshTrip, pageName, tripFrom } from './trip';
+import { TRIP_KEY, backNow, pageName, tripFrom, tripOfPositions } from './trip';
 import { NOTICE_KEY, NOTIFY_KEY, makeNotice, type NoticeLevel } from '../shared/notice';
 import { readAsOf, readSidebar } from './read';
 import { GOOGLE_KEY, gmFetch, handoffSheet, usableHandoff, setsAfterRead, writeKept, type KeptPrints } from './sheets-gm';
@@ -176,7 +176,10 @@ function onPortfolio(): void {
   // plain sentences with their values (shared/notice-words.ts; owner 2026-11-25: the glued panel lines were "very low
   // quality", and the popups "should support i18n"): the viewer says them in its language
   // the page to come back to after this visit of Positions (trip.ts)
-  const trip = onPositions() ? freshTrip(gmGet<unknown>(TRIP_KEY, null), Date.now()) : null;
+  // right after the script's own login (its mark, used below): read and go on to the Summary
+  const resumeMark = gmGet<{ at: number } | null>(RESUME_KEY, null);
+  const resumed = !!resumeMark && Date.now() - resumeMark.at < RESUME_MAX_AGE_MS;
+  const trip = onPositions() ? tripOfPositions(gmGet<unknown>(TRIP_KEY, null), resumed, Date.now()) : null;
   if (!trip) gmDelete(TRIP_KEY);
   const back = trip ? ` · back to ${pageName(trip.from)}` : '';
 
@@ -547,11 +550,10 @@ function onPortfolio(): void {
   };
   takeCommand(gmGet<string | null>(COMMAND_KEY, null));
   gmWatch(COMMAND_KEY, takeCommand);
-  // back after a login with a sync waiting
-  const resume = gmGet<{ at: number } | null>(RESUME_KEY, null);
-  if (resume) {
+  // back after the script's login (or a login with a sync waiting): read Positions, then the Summary
+  if (resumeMark) {
     gmDelete(RESUME_KEY);
-    if (Date.now() - resume.at < RESUME_MAX_AGE_MS) goPositions();
+    if (resumed) goPositions();
   }
 }
 
@@ -606,6 +608,8 @@ function onLogin(site: Site = 'fidelity'): void {
     if (step === 'filled-pass') {
       if (now - marks.flowAt >= 2 * 60 * 1000) gmSet(k.flowAt, now); // one-page form: the password step starts the flow
       gmSet(k.passAt, now);
+      // Fidelity: after the login read the positions and end on the Summary (onPortfolio)
+      if (site === 'fidelity') gmSet(RESUME_KEY, { at: now });
       badge.status('logging in with the saved login…');
       watchRefusal();
     }
