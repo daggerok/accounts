@@ -27,8 +27,8 @@ test('the exports: one ticker a line, TradingView sections, CSV with a header, a
   const rows = watchlist(PS, A, 'stock');
   expect(watchlistTxt(rows)).toBe('BRK/B\nAAA\n');
   expect(tradingViewTxt('All accounts, Stocks', rows)).toBe('###All accounts  Stocks\nBRK.B,AAA\n');
-  expect(watchlistCsv(rows)).toBe('Symbol,Name,Type,Market cap,Accounts\nBRK/B,BRK/B DEMO,Stock,1000,Joint\nAAA,AAA DEMO,Stock,500,Joint; Roth\n');
-  expect(watchlistCsv([{ symbol: 'Q', name: 'A, "B"', kind: 'other', accounts: [] }])).toBe('Symbol,Name,Type,Market cap,Accounts\nQ,"A, ""B""",Other,,\n');
+  expect(watchlistCsv(rows)).toBe('Symbol,Name,Market cap,Type,Accounts\nBRK/B,BRK/B DEMO,1000,Stock,Joint\nAAA,AAA DEMO,500,Stock,Joint; Roth\n');
+  expect(watchlistCsv([{ symbol: 'Q', name: 'A, "B"', kind: 'other', accounts: [] }])).toBe('Symbol,Name,Market cap,Type,Accounts\nQ,"A, ""B""",,Other,\n');
   expect(watchlistFile('All accounts · Stocks', '2026-12-01', 'txt', true)).toBe('accounts-watchlist-all-accounts-stocks-tradingview-2026-12-01.txt');
   expect(watchlistFile('', '2026-12-01', 'csv')).toBe('accounts-watchlist-all-2026-12-01.csv');
 });

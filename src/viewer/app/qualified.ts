@@ -2,6 +2,7 @@
 // How a dividend is taxed, shown wherever a dividend is (owner 2026-11-28: on Summary, on Positions "according to a
 // history" and on Activity) and never left empty (owner 2026-11-29: "we must have always values"): the mark Fidelity's
 // tax info put on the payment (shared/tax.ts), or the reason there is none. One place for the words of all three pages
+import type { TaxSide } from './pair';
 import type { Position } from '../../shared/model';
 import type { Qualified, QualifiedOf, Shelter } from '../../shared/tax';
 import { yieldRate } from './derive';
@@ -40,6 +41,15 @@ export function symbolTax(q: QualifiedOf | undefined, holders: ReadonlyArray<She
   if (guess === 'yes') return 'likelyYes';
   // paid, and never as qualified: likely not, whatever the security is
   return guess === 'no' || q ? 'likelyNo' : 'none';
+}
+/**
+ * The side of a security's dividends on the reports' Qualified and Ordinary filter (owner 2026-12-01), whoever holds it:
+ * qualified (marked, or likely), ordinary (likely: only non-qualified payments, or what the security is), null when
+ * there is nothing to say (no dividend history, nothing to estimate from)
+ */
+export function taxSide(q: QualifiedOf | undefined, guess: Qualified | null): TaxSide | null {
+  const kind = symbolTax(q, [null], guess);
+  return kind === 'yes' || kind === 'likelyYes' ? 'qualified' : kind === 'likelyNo' ? 'ordinary' : null;
 }
 export function symbolTaxText(q: QualifiedOf | undefined, holders: ReadonlyArray<Shelter | null>, say: Say, guess: Qualified | null = null): string {
   const kind = symbolTax(q, holders, guess);

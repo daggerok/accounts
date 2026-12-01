@@ -1,17 +1,16 @@
 import { t } from '../app/i18n';
-import { kindOn, toggleKind, type Kind } from '../app/derive';
-import { PILL_GAP, pillClass, pillStyle } from './Pills';
+import type { Kind } from '../app/derive';
+import type { TaxPick } from '../app/pair';
+import { TwoPills } from './TwoPills';
 
 // ETFs and Stocks for any card (owner 2026-11-24: movers, income, ex-dividend dates; no All; the pills of the Accounts
 // order): each pill switches on and off on its own, both on or both off shows every security
 export function KindFilter({ value, label, onChange }: { value: Kind; label: string; onChange: (k: Kind) => void }) {
-  const pill = (k: 'etf' | 'stock', text: string) => (
-    <button type="button" aria-pressed={kindOn(value, k)} className={pillClass(kindOn(value, k))} style={pillStyle(kindOn(value, k))} onClick={() => onChange(toggleKind(value, k))}>{text}</button>
-  );
-  return (
-    <div role="group" aria-label={label} data-kind-filter={value} className={`flex flex-none items-center ${PILL_GAP}`} title={t('Both on or both off: every security')}>
-      {pill('etf', t('ETFs'))}
-      {pill('stock', t('Stocks'))}
-    </div>
-  );
+  return <TwoPills name="kind" value={value} a={{ key: 'etf', text: t('ETFs') }} b={{ key: 'stock', text: t('Stocks') }} label={label} title={t('Both on or both off: every security')} onChange={onChange} />;
+}
+
+// Qualified and Ordinary on the reports (owner 2026-12-01): a security by how its dividends are taxed (app/qualified.ts),
+// both on or both off shows every security, also one with no dividend
+export function TaxFilter({ value, label, onChange }: { value: TaxPick; label: string; onChange: (k: TaxPick) => void }) {
+  return <TwoPills name="tax" value={value} a={{ key: 'qualified', text: t('Qualified') }} b={{ key: 'ordinary', text: t('Ordinary') }} label={label} title={t('Both on or both off: every security; Qualified and Ordinary include the estimates (likely)')} onChange={onChange} />;
 }

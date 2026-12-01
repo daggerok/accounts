@@ -1,5 +1,6 @@
 /// <reference lib="esnext" />
 // Numbers the screens show for the chosen scope (all accounts, a group, one account), computed from the dataset only
+import { pairOn, togglePair } from './pair';
 import type { Account, Dataset, Position } from '../../shared/model';
 import { incomeReceived, type TxnStore } from '../../shared/transactions';
 import type { Scope } from './prefs';
@@ -185,13 +186,9 @@ export function estAnnualOf(kind: Kind, accountsEstimate: number, ps: Position[]
   return kind === 'etf' || kind === 'stock' ? securities(ofKind(ps, kind)).reduce((x, p) => x + (p.estAnnualIncome ?? 0), 0) : accountsEstimate;
 }
 /** is the ETFs or the Stocks box ticked */
-export const kindOn = (value: Kind, k: 'etf' | 'stock'): boolean => value === 'all' || value === k;
-/** one box switched on or off, the other kept (owner 2026-11-24: both or none shows all) */
-export function toggleKind(value: Kind, k: 'etf' | 'stock'): Kind {
-  const on = { etf: kindOn(value, 'etf'), stock: kindOn(value, 'stock') };
-  on[k] = !on[k];
-  return on.etf && on.stock ? 'all' : on.etf ? 'etf' : on.stock ? 'stock' : 'none';
-}
+export const kindOn = (value: Kind, k: 'etf' | 'stock'): boolean => pairOn(value, k);
+/** one box switched on or off, the other kept (owner 2026-11-24: both or none shows all); the rule of every pair (app/pair.ts) */
+export const toggleKind = (value: Kind, k: 'etf' | 'stock'): Kind => togglePair(value, k, 'etf', 'stock');
 /** a saved filter value, anything unknown is both ticked */
 export const asKind = (v: unknown): Kind => (v === 'none' || v === 'etf' || v === 'stock' ? v : 'all');
 

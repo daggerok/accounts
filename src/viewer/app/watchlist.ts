@@ -39,10 +39,10 @@ export const watchlistTxt = (rows: readonly WatchRow[]): string => rows.map((r) 
 export const tradingViewTxt = (title: string, rows: readonly WatchRow[]): string =>
   `###${title.replace(/[,\n#]/g, ' ').trim()}\n${rows.map((r) => r.symbol.replace('/', '.')).join(',')}\n`;
 const cell = (v: string): string => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-/** the table as CSV with a header: Symbol, Name, Type, Market cap, Accounts */
+/** the table as CSV with a header: Symbol, Name, Market cap, Type, Accounts (the table's order) */
 export function watchlistCsv(rows: readonly WatchRow[]): string {
   const type = { etf: 'ETF', stock: 'Stock', other: 'Other' } as const;
-  return ['Symbol,Name,Type,Market cap,Accounts'].concat(rows.map((r) => [r.symbol, r.name, type[r.kind], r.marketCap === undefined ? '' : String(r.marketCap), r.accounts.join('; ')].map(cell).join(','))).join('\n') + '\n';
+  return ['Symbol,Name,Market cap,Type,Accounts'].concat(rows.map((r) => [r.symbol, r.name, r.marketCap === undefined ? '' : String(r.marketCap), type[r.kind], r.accounts.join('; ')].map(cell).join(','))).join('\n') + '\n';
 }
 /** the file name: the app, the list's name in lower case with dashes, the day */
 export const watchlistFile = (title: string, day: string, ext: 'txt' | 'csv', tradingView = false): string =>
