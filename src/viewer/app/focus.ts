@@ -52,10 +52,19 @@ export function focusQuietly(el: HTMLElement | null | undefined, byPointer: bool
   if (!el) return;
   if (byPointer) {
     el.setAttribute(QUIET_FOCUS, '');
-    el.addEventListener('blur', () => el.removeAttribute(QUIET_FOCUS), { once: true });
+    // quiet until the focus goes to something else on the page: the browser window losing the focus (another app, a
+    // screenshot) blurs the element too and gives the focus back to it later, then with the ring (owner 2026-12-01: "after
+    // I click zoom and then esc to close we should not see it ever"); `quietEnds` tells the two apart
+    const off = () => {
+      if (!quietEnds(document.activeElement === el)) { el.addEventListener('blur', off, { once: true }); return; }
+      el.removeAttribute(QUIET_FOCUS);
+    };
+    el.addEventListener('blur', off, { once: true });
   }
   el.focus({ preventScroll: true });
 }
+/** a blur ends the quiet focus only when the focus left for another element; `stillActive`: the page still has it as its focus (the window lost the focus, not the element) */
+export const quietEnds = (stillActive: boolean): boolean => !stillActive;
 /** how the last thing on the page was done: true after a press of a pointer, false after Tab, Enter or Space */
 let pointerLast = false;
 export const lastWasPointer = (): boolean => pointerLast;
