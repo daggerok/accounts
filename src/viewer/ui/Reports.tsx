@@ -14,6 +14,7 @@ import { animate } from './animate';
 import { Card } from './Card';
 import { KindFilter, TaxFilter } from './KindFilter';
 import { MenuButton, type MenuItem } from './MenuButton';
+import { GROUP_GAP } from './Pills';
 import { QualifiedTag } from './QualifiedTag';
 import { useStore } from './useStore';
 import { useSymbolTax, useTaxSide } from './useSymbolTax';
@@ -48,7 +49,9 @@ export const Reports = memo(function Reports({ ds, accounts, title, today }: { d
   // the list's name: the shown accounts, and ETFs or Stocks when one of them is chosen
   const kindWord = KIND_WORD()[kind];
   const name = kindWord ? `${title}, ${kindWord}` : title;
-  const props = { ps, accounts, name, today, tools: (exp: React.ReactNode) => <span className="flex flex-wrap items-center justify-end gap-2">{filters}{pick}{exp}</span> };
+  // three groups apart by the app's gutter, in the owner's order (2026-12-01): the report menu with its Export, ETFs
+  // Stocks, then Qualified Ordinary (the dividends' own)
+  const props = { ps, accounts, name, today, tools: (exp: React.ReactNode) => <span className={`flex flex-wrap items-center justify-end ${GROUP_GAP}`}><span className="flex items-center gap-2">{pick}{exp}</span>{filters}</span> };
   return (
     <div className="-mb-4 lg:-mb-6" data-reports={report}>
       {report === 'investments' ? <InvestmentsReport {...props} /> : report === 'dividends' ? <DividendsReport {...props} /> : report === 'drips' ? <DripsReport {...props} /> : <WatchlistReport {...props} />}

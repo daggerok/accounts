@@ -8,6 +8,9 @@ import { EdgeScrollRow } from './EdgeScrollRow';
 // 6-7.8:1). `hit`: a taller invisible hit area on touch screens (index.css)
 export const pillClass = (on: boolean, dense = false): string => `hit whitespace-nowrap rounded-full ${dense ? 'px-1.5' : 'px-2.5'} py-0.5 text-xs font-medium transition-colors ${on ? 'text-white dark:text-slate-900' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'}`;
 export const PILL_GAP = 'gap-1';
+/** between groups of controls of one place: the app's gutter, as between the cards (owner 2026-12-01: "add our theme app
+ * spacing" between the report's filters, its menu and Export) */
+export const GROUP_GAP = 'gap-x-4 gap-y-2 lg:gap-x-6';
 export const pillStyle = (on: boolean): React.CSSProperties | undefined => (on ? { background: 'var(--brand)' } : undefined);
 
 // A row of pill buttons, one chosen (the balance periods, the Accounts order): the chosen pill is filled with the brand
@@ -24,7 +27,9 @@ export function Pills<T extends string>({ items, value, label, labelOf, onChange
   if (dense && edges) {
     return (
       <EdgeScrollRow label={label} items="[role=radio]" prevLabel={t('Previous periods')} nextLabel={t('Next periods')} reveal="[aria-checked=true]" revealKey={value} className={className}>
-        <div className={`flex flex-none ${PILL_GAP}`} role="radiogroup" aria-label={label} data-pills>{pills}</div>
+        {/* as wide as the row at least, the pills spread over it when they fit (owner 2026-12-01: "if we have such a wide
+            view please spread all the values for the 100% plate width"); a row too narrow for them scrolls as before */}
+        <div className={`flex min-w-full flex-none justify-between ${PILL_GAP}`} role="radiogroup" aria-label={label} data-pills>{pills}</div>
       </EdgeScrollRow>
     );
   }
