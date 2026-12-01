@@ -163,6 +163,17 @@ export function valueRange(values: number[]): { min: number; max: number } {
 }
 
 /**
+ * The value lines of a chart, top to bottom: the highest and the lowest value of the series and the middle, so the
+ * bottom line reads the first point of a growing series (owner 2026-12-01: "why we start not from beginning", the
+ * bottom label read more than the first point: the lines stood 0.5% of the span inside the values)
+ */
+export function chartLevels(values: number[]): number[] {
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  return max === min ? [max] : [max, (max + min) / 2, min];
+}
+
+/**
  * `n` evenly spaced values along a line (linear between its points), so two lines of different lengths can be blended
  * point by point: the chart morphs from one period to the next (owner 2026-11-24: "smoother than a strict change")
  */
