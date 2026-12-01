@@ -89,3 +89,11 @@ export function mayLead(raw: unknown, me: string, now: number, fresh = ADP_LEAD_
   const l = raw as Partial<Lead> | null;
   return !l || typeof l.id !== 'string' || typeof l.at !== 'number' || l.id === me || now - l.at >= fresh || l.at > now;
 }
+
+/**
+ * A half-dead mykplan session (owner 2026-12-01: "can u fix cases if sessions was expired?"): signed in, yet the history
+ * answers an empty last price day and mykplan's own pages its GlobalError ("Close your browser and try again", seen
+ * 2026-11-30). The tab goes through mykplan's entry for a fresh session at most once in REENTER_GAP_MS, then waits
+ */
+export const REENTER_GAP_MS = 60 * 60 * 1000;
+export const mayReenter = (lastAt: unknown, now: number): boolean => typeof lastAt !== 'number' || lastAt > now || now - lastAt >= REENTER_GAP_MS;

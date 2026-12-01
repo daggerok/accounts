@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { ADP_GAP_MS, ADP_LEAD_FRESH_MS, ADP_OPEN_GAP_MS, RESUME_TRIES, adpAsk, mayLead, adpDue, authPage, mykplanAllowed, mykplanPost, nextResume, resumeTries, shouldOpenAdp } from './adp-sync';
+import { ADP_GAP_MS, ADP_LEAD_FRESH_MS, REENTER_GAP_MS, mayReenter, ADP_OPEN_GAP_MS, RESUME_TRIES, adpAsk, mayLead, adpDue, authPage, mykplanAllowed, mykplanPost, nextResume, resumeTries, shouldOpenAdp } from './adp-sync';
 
 test('only the history form is posted, with the page view state and the window', async () => {
   expect(mykplanAllowed('/ParticipantSecure_Net/TransactionHistory.aspx')).toBe(true);
@@ -81,4 +81,12 @@ test('one working ADP tab: the lead is taken when free, stale or own, never from
   expect(mayLead({ id: 'b', at: now - ADP_LEAD_FRESH_MS }, 'a', now)).toBe(true); // b stopped beating
   expect(mayLead({ id: 'b', at: now + 60_000 }, 'a', now)).toBe(true); // a time from the future is no lead
   expect(mayLead('junk', 'a', now)).toBe(true);
+});
+
+test('a fresh mykplan session is tried at most once an hour', () => {
+  const now = 10 * REENTER_GAP_MS;
+  expect(mayReenter(undefined, now)).toBe(true);
+  expect(mayReenter(now - 60_000, now)).toBe(false);
+  expect(mayReenter(now - REENTER_GAP_MS, now)).toBe(true);
+  expect(mayReenter(now + 60_000, now)).toBe(true); // a time from the future does not block
 });
