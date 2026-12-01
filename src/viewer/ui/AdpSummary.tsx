@@ -32,7 +32,7 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
   // each span's sums once (owner 2026-12-01: MTD QTD YTD 1Y All, each card shows the spans chosen on it)
   const sums = useMemo(() => new Map((['MTD', 'QTD', 'YTD', '1Y', 'All'] as const).map((s) => { const [from, to] = spanBounds(s, today); return [s, adpIn(rows, from, to)] as const; })), [rows, today]);
   const pr = useStore(prefs);
-  const taxes = useMemo(() => taxSlices(sums.get('All')!, { roth: t('Roth'), pretax: t('Pre-tax'), employer: t('Employer') }), [sums]);
+  const taxes = useMemo(() => taxSlices(sums.get('All')!, { roth: t('Roth, tax-free'), pretax: t('Pre-tax, tax-deferred'), employer: t('Employer, tax-deferred') }), [sums]);
   const contribSpans = shownSpans(pr.adpContribSpans);
   const incomeSpans = shownSpans(pr.adpIncomeSpans);
   const chips = (key: 'adpContribSpans' | 'adpIncomeSpans') => <SpanPills place="right" value={pr[key]} label={t('Time spans of the card')} onChange={(v: Span[]) => animate(() => setPrefs({ [key]: v }))} />;
@@ -87,15 +87,13 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
       </div>
 
       <div className="gap-4 md:columns-2 lg:gap-6 xl:columns-1">
-      {/* the funds held now as an allocation, a donut or bars like Fidelity's allocation cards, first at the right (owner
-          2026-12-01: "move plate fund on top", "rename Fund to allocation ... table and donut view"); under it each fund
-          with its official documents (owner: "official info from official site of that fund") */}
-      <Card id="adp-allocation" title={t('Allocation by fund')} tools={<ViewSwitch id="adp-allocation" />} expand={<AllocationBig id="adp-allocation" slices={slices} />}>
-        <Allocation id="adp-allocation" slices={slices} />
-        {holdings.map((h) => {
-          const info = fundInfo(h.fund);
-          return (
-            <div key={h.fund} className="flex flex-col gap-2 text-sm" data-adp-fund>
+      {/* the fund held now, and its official documents, first at the right (owner 2026-12-01: "move plate fund on top";
+          its facts "is not allocation"); (owner: "official info from official site of that fund") */}
+      {holdings.map((h) => {
+        const info = fundInfo(h.fund);
+        return (
+          <Card key={h.fund} id={`adp-fund-${h.fund}`} title={t('Fund')}>
+            <div className="flex flex-col gap-2 text-sm" data-adp-fund>
               <div className="font-medium">{info?.name ?? h.fund}</div>
               {info && <div className="text-xs text-slate-500 dark:text-slate-400">{info.kind} · {t('tracks the {index}', { index: info.benchmark })} · ISIN {info.isin}</div>}
               <table className="text-xs"><tbody className="[&_td]:py-0.5">
@@ -105,13 +103,20 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
               </tbody></table>
               {info && <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">{info.docs.map((d) => <a key={d.url} href={d.url} target="_blank" rel="noreferrer" className="underline decoration-dotted hover:text-slate-900 dark:hover:text-slate-200">{d.label}</a>)}</div>}
             </div>
-          );
-        })}
+          </Card>
+        );
+      })}
+
+      {/* the funds held now as an allocation, a donut or bars like Fidelity's allocation cards (owner 2026-12-01: "rename
+          Fund to allocation ... table and donut view") */}
+      <Card id="adp-allocation" title={t('Allocation by fund')} tools={<ViewSwitch id="adp-allocation" />} expand={<AllocationBig id="adp-allocation" slices={slices} />}>
+        <Allocation id="adp-allocation" slices={slices} />
       </Card>
 
 
-      {/* everything put in since the plan began by how it is taxed: Roth, pre-tax, the employer's (owner 2026-12-01:
-          "Allocation by fund and Allocation by Tax"), the sources chosen in the navbar */}
+      {/* the money put in since the plan began by its tax advantage: my Roth money tax-free, my pre-tax money and the
+          employer's tax-deferred (owner 2026-12-01: "what we have allocated from money perspective by tax advantage"); the
+          sources chosen in the navbar */}
       <Card id="adp-tax" title={t('Allocation by tax')} tools={<ViewSwitch id="adp-tax" />} expand={<AllocationBig id="adp-tax" slices={taxes} />}>
         <Allocation id="adp-tax" slices={taxes} />
       </Card>
