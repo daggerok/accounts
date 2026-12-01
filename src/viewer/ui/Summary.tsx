@@ -227,7 +227,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
         {/* the dividends of this year that Fidelity's tax info lists as qualified, out of all it lists (owner 2026-11-28);
             only the taxable accounts are listed, and every kind of security: the ETFs and Stocks chips do not cut it */}
         {qualifiedYear.yes + qualifiedYear.no > 0 && (
-          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400" title={t("Dividends paid this year in the shown taxable accounts, by Fidelity's tax info: qualified out of qualified and non-qualified together; preliminary until the 1099")} data-income-qualified>
+          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400" title={t("Dividends paid this year in the shown taxable accounts, by Fidelity's tax info: qualified out of qualified and ordinary together; preliminary until the 1099")} data-income-qualified>
             {t('Qualified dividends this year')}: <span className="num font-medium text-slate-700 dark:text-slate-200">{usd(qualifiedYear.yes)}</span> <span className="num">({pct((qualifiedYear.yes / (qualifiedYear.yes + qualifiedYear.no)) * 100)})</span> {t('of')} <span className="num">{usd(qualifiedYear.yes + qualifiedYear.no)}</span>
           </p>
         )}
