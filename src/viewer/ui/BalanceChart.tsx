@@ -40,7 +40,11 @@ export function PnlRows({ series, of = 'period', flows, exact }: { series: Point
 // zoomed copy (the card's ⤢, top right like on every card): taller, with every period.
 // The line above the zoomed chart is the chosen period's P&L, the money put in or taken out set aside; the card shows
 // the P&L lines under the balance (PnlRows)
-export function BalanceChart({ series, big, empty, of = 'period', flows, exact }: { series: Point[]; big?: boolean; empty?: string; of?: PeriodPref; flows: Flows; exact?: Exact }) {
+// `tall`: the chart's own height in pixels when its card fills the page (ADP Summary on a wide screen)
+/** the chart's height on a card */
+export const CARD_CHART_HEIGHT = 180;
+
+export function BalanceChart({ series, big, empty, of = 'period', flows, exact, tall }: { series: Point[]; big?: boolean; empty?: string; of?: PeriodPref; flows: Flows; exact?: Exact; tall?: number }) {
   const pr = useStore(prefs);
   // only the periods the series covers, then All; a chosen period the series does not cover draws All
   const period = shownPeriod(series, pr[of]);
@@ -55,7 +59,7 @@ export function BalanceChart({ series, big, empty, of = 'period', flows, exact }
       labelOf={(p) => (p === 'All' ? t('All') : periodLabel(p))} dense edges onChange={(p) => setPrefs({ [of]: p })} />
   );
   const head = ch && <div className="text-sm"><GainLoss usd={ch.change} pct={ch.pct} /> <span className="text-slate-500 dark:text-slate-400">{text}</span></div>;
-  const height = big ? Math.round(Math.min(560, (typeof window === 'undefined' ? 800 : window.innerHeight) * 0.6)) : 180;
+  const height = big ? Math.round(Math.min(560, (typeof window === 'undefined' ? 800 : window.innerHeight) * 0.6)) : tall ?? CARD_CHART_HEIGHT;
   return (
     <div className="flex flex-col gap-2" data-balance-chart={big ? 'big' : 'card'}>
       {big && head}
