@@ -174,6 +174,22 @@ export function chartLevels(values: number[]): number[] {
 }
 
 /**
+ * The x grid of a chart: the points under its inner vertical lines, the plot cut into sections about as wide as its value
+ * lines are apart (owner 2026-12-01: "add sections for x axes with approx same grid size as we have on y"), each at
+ * least `minGap` px so the dates under them never meet; none when the plot is too narrow. `count`: points in the series
+ */
+export function chartColumns(count: number, plotWidth: number, rowGap: number, minGap = 110): number[] {
+  if (count < 3 || plotWidth <= 0 || rowGap <= 0) return [];
+  const n = Math.min(Math.max(1, Math.round(plotWidth / rowGap)), Math.floor(plotWidth / minGap), count - 1);
+  const out: number[] = [];
+  for (let k = 1; k < n; k++) {
+    const i = Math.round((k / n) * (count - 1));
+    if (out[out.length - 1] !== i) out.push(i);
+  }
+  return out;
+}
+
+/**
  * `n` evenly spaced values along a line (linear between its points), so two lines of different lengths can be blended
  * point by point: the chart morphs from one period to the next (owner 2026-11-24: "smoother than a strict change")
  */

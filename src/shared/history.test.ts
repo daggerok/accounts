@@ -2,7 +2,7 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { ALL_PERIODS, chartLevels, periodAlias, periodGain, periodLabel, periodsFor, shownPeriod, resample, valueRange, combine, mergeHistory, parseBalanceHistory, periodSlice, type Period, type Point } from './history';
+import { ALL_PERIODS, chartColumns, chartLevels, periodAlias, periodGain, periodLabel, periodsFor, shownPeriod, resample, valueRange, combine, mergeHistory, parseBalanceHistory, periodSlice, type Period, type Point } from './history';
 
 // weekdays only, like market closes, from 2025-10-15 to 2026-11-20 (a Friday), value = day number
 function closes(from: string, to: string): Point[] {
@@ -153,4 +153,13 @@ test('days on a series of month ends start at the last month end, and sort among
 test('the value lines of a chart: the highest, the middle and the lowest value; one line for a flat series', () => {
   expect(chartLevels([100, 150, 900])).toEqual([900, 500, 100]);
   expect(chartLevels([5, 5])).toEqual([5]);
+});
+
+test('the x grid: sections about as wide as the value lines are apart, never closer than the dates need', () => {
+  // 900 px plot, value lines 150 px apart: 6 sections, 5 inner lines over 61 points
+  expect(chartColumns(61, 900, 150)).toEqual([10, 20, 30, 40, 50]);
+  // a card's 400 px plot with lines 70 px apart: 6 by the rows, but 110 px for the dates leaves 3 sections
+  expect(chartColumns(31, 400, 70)).toEqual([10, 20]);
+  expect(chartColumns(2, 900, 150)).toEqual([]);
+  expect(chartColumns(61, 100, 150)).toEqual([]);
 });

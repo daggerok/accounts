@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { chartLevels, resample, valueRange, type Point } from '../../shared/history';
+import { chartColumns, chartLevels, resample, valueRange, type Point } from '../../shared/history';
 import { shortUsd, siteDate, usd } from './format';
 
 // A light SVG line chart in the Fidelity look: the line with a soft fill, three value levels on the right, the first and
@@ -63,6 +63,9 @@ export function LineChart({ points, height = 220, up }: { points: Point[]; heigh
     : points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join('');
   const area = `${line}L${(pad.l + w).toFixed(1)},${pad.t + h}L${pad.l},${pad.t + h}Z`;
   const color = up ? 'var(--gain)' : 'var(--loss)';
+  // the x grid: inner lines about as far apart as the value lines, a date under each (chartColumns)
+  const rowGap = levels.length > 1 ? y(levels[1]!) - y(levels[0]!) : h / 2;
+  const columns = chartColumns(points.length, w, rowGap);
   const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     const i = Math.round(((e.clientX - r.left - pad.l) / w) * (points.length - 1));
@@ -85,6 +88,12 @@ export function LineChart({ points, height = 220, up }: { points: Point[]; heigh
           <g key={v}>
             <line x1={pad.l} x2={pad.l + w} y1={y(v)} y2={y(v)} stroke="currentColor" strokeOpacity="0.15" strokeDasharray="4 4" />
             <text x={width} y={y(v) + 4} fontSize="11" textAnchor="end" fill="currentColor" fillOpacity="0.6" data-level>{shortUsd(v)}</text>
+          </g>
+        ))}
+        {columns.map((i) => (
+          <g key={`x${i}`}>
+            <line x1={x(i)} x2={x(i)} y1={pad.t} y2={pad.t + h} stroke="currentColor" strokeOpacity="0.15" strokeDasharray="4 4" />
+            <text x={x(i)} y={height - 6} fontSize="11" textAnchor="middle" fill="currentColor" fillOpacity="0.6" data-column>{siteDate(points[i]!.date)}</text>
           </g>
         ))}
         <path d={area} fill="url(#fa-fill)" />
