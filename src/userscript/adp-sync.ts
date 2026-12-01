@@ -77,3 +77,15 @@ export const ADP_OPEN_GAP_MS = 5 * 60 * 1000;
  */
 export const shouldOpenAdp = (s: { seen: number; openedAt: number; now: number; fresh: number }): boolean =>
   s.now - s.seen > s.fresh && s.now - s.openedAt > ADP_OPEN_GAP_MS;
+
+/**
+ * One working ADP tab (owner 2026-11-30: "lets keep a single page then"): among the open mykplan and ADP sign-in tabs
+ * one leads (reads, takes the viewer's asks, signs in), the others wait. A tab may take the lead when nobody holds it,
+ * when the holder stopped beating (closed, crashed: ADP_LEAD_FRESH_MS) or when it holds it itself
+ */
+export const ADP_LEAD_FRESH_MS = 150_000;
+export interface Lead { id: string; at: number }
+export function mayLead(raw: unknown, me: string, now: number, fresh = ADP_LEAD_FRESH_MS): boolean {
+  const l = raw as Partial<Lead> | null;
+  return !l || typeof l.id !== 'string' || typeof l.at !== 'number' || l.id === me || now - l.at >= fresh || l.at > now;
+}

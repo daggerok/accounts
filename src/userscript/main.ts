@@ -10,7 +10,7 @@ import { COMMAND_KEY, SYNC_AT_KEY, freshCommand, syncAllowed } from './command';
 import { ADP_KEY, DATASET_KEY, RUN_KEY, SHEETS_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, gmDelete, gmGet, gmMigrate, gmOpenTab, gmSet, gmWatch } from './gm';
 import { EARLIER_NAME, migrateStorage } from '../shared/rename';
 import { SessionEnded, parseAdpStore, readAdpHistory, type AdpStore } from '../shared/adp/mykplan';
-import { adpAsk, adpDue, authPage, shouldOpenAdp, mykplanPost, nextResume, resumeTries } from './adp-sync';
+import { adpAsk, adpDue, authPage, mayLead, shouldOpenAdp, type Lead, mykplanPost, nextResume, resumeTries } from './adp-sync';
 import { MYKPLAN_HOME, POSITIONS_URL } from './header';
 import { PAGE_TAG, askGrid, injectPageReader } from './inject';
 import { pagePost, readHistory } from './history-sync';
@@ -63,6 +63,7 @@ const ADP_RELOAD_KEY = 'accounts.adpReload'; // { at }: the tab reloaded for a r
 const PANEL_KEY = 'accounts.panelOpen';
 // an open mykplan tab says so every minute (ms of its last beat): 👀 opens one only when none is open
 const ADP_TAB_KEY = 'accounts.adpTabSeen';
+const ADP_LEAD_KEY = 'accounts.adpLead'; // { id, at }: the one ADP tab that works (adp-sync.ts mayLead)
 const ADP_TAB_FRESH_MS = 150_000;
 function panelHooks(): PanelHooks { return { open: () => gmGet<boolean>(PANEL_KEY, false) === true, setOpen: (on) => gmSet(PANEL_KEY, on) }; }
 function followPanel(badge: Badge): void { gmWatch(PANEL_KEY, (v) => badge.panelOpen(v === true)); }
@@ -87,11 +88,26 @@ const loginWorked = (site: Site): void => {
 };
 // a tab of the 401k is open: mykplan, its SSO pages and the ADP sign-in each beat, so the viewer does not open another
 // one while the sign-in waits (owner 2026-11-30: "new windows opening for mykplan without login each time I do refresh")
-function beatAdpTab(): void {
+// and among them one leads (owner 2026-11-30: "lets keep a single page then"): it claims the lead on load, checks it
+// half a second later (two tabs that loaded together: the last writer keeps it) and every 30 s, and gives it up when
+// the page goes; a waiting tab takes over once the lead is free or stale. `onLead` hears each change of this tab's role
+const ADP_ME = Math.random().toString(36).slice(2);
+const adpLeads = (): boolean => gmGet<Lead | null>(ADP_LEAD_KEY, null)?.id === ADP_ME;
+function beatAdpTab(onLead?: (lead: boolean) => void): void {
   const beat = () => gmSet(ADP_TAB_KEY, Date.now());
   beat();
   setInterval(beat, 60_000);
-  window.addEventListener('pagehide', () => gmDelete(ADP_TAB_KEY));
+  let was: boolean | null = null;
+  const claim = () => {
+    const now = Date.now();
+    if (mayLead(gmGet<unknown>(ADP_LEAD_KEY, null), ADP_ME, now)) gmSet(ADP_LEAD_KEY, { id: ADP_ME, at: now });
+  };
+  // the first check only sets the role (the page's own start does the first read); a later change is told
+  const check = () => { const lead = adpLeads(); if (lead !== was) { const before = was; was = lead; if (before !== null) onLead?.(lead); } };
+  claim();
+  setTimeout(check, 500);
+  setInterval(() => { claim(); check(); }, 30_000);
+  window.addEventListener('pagehide', () => { gmDelete(ADP_TAB_KEY); if (adpLeads()) gmDelete(ADP_LEAD_KEY); });
 }
 // the viewer's 👀 or reload: a mykplan tab in the background unless one is open or one was opened a moment ago
 function openAdpTab(): void {
@@ -602,6 +618,8 @@ function onLogin(site: Site = 'fidelity'): void {
       checkedRefusal = true;
       if (passwordRefused(document, first, now)) { refused(now); clearInterval(timer); return; }
     }
+    // ADP: only the working tab signs in; another ADP tab on the sign-in waits (its turn comes if that one goes)
+    if (site === 'adp' && !adpLeads()) { badge.status('another ADP tab signs in: this one waits'); return; }
     const marks = { flowAt: gmGet<number>(k.flowAt, 0), passAt: gmGet<number>(k.passAt, 0) };
     const step = signinStep(document, login, { ...planSignin(marks, now), flow: inFlow(marks, now) });
     if (step === 'filled-user') gmSet(k.flowAt, now);
@@ -715,7 +733,7 @@ function onViewer(): void {
 // page code reads it (shared/rename.ts). A new key goes into this list (main-keys.test.ts checks it). The saved login
 // is the one key that is NOT moved: the password is never read outside the login form (login-guard.test.ts), so its
 // earlier copy is only dropped, unread, and the owner saves the login once more under 🔑
-export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY];
+export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY, ADP_LEAD_KEY];
 gmMigrate(STORED_KEYS);
 gmDelete(`${EARLIER_NAME}.login`);
 // the panel's own "minimized" mark in the Fidelity page's localStorage
@@ -734,6 +752,9 @@ function onMykplan(): void {
     return;
   }
   loginWorked('adp');
+  // this tab is open (👀 in the viewer does not open another one) and, if no other ADP tab works, the working one; a tab
+  // that takes over later reads at once and takes an ask left waiting
+  beatAdpTab((lead) => { if (lead) { void run(false); takeAdpCommand(gmGet<string | null>(ADP_COMMAND_KEY, null), true); } });
   let busy = false;
   let again = false; // a read asked while one runs: one more right after it, so the newest ask is never lost
   const watching = () => gmGet<boolean>(WATCH_KEY, false) === true;
@@ -762,6 +783,7 @@ function onMykplan(): void {
     return done.length > 0;
   };
   const run = async (asked: boolean) => {
+    if (!adpLeads()) { badge.status('another mykplan tab reads the 401k: this one waits'); return; }
     if (busy) { if (asked) again = true; return; }
     const kept = parseAdpStore(gmGet<string>(ADP_KEY, ''));
     // every ask of the viewer (each reload) reads: a read goes on from the last month kept, a few requests (owner
@@ -805,7 +827,8 @@ function onMykplan(): void {
   // to read the data"): an open tab reloads first, like Fidelity, and reads after the load; a session that ended opens
   // mykplan again, which signs in with the saved login and reads on
   const takeAdpCommand = (raw: unknown, justLoaded: boolean) => {
-    if (!freshCommand(raw, Date.now())) return;
+    // the working tab takes the ask; a waiting one leaves it for that tab
+    if (!freshCommand(raw, Date.now()) || !adpLeads()) return;
     gmDelete(ADP_COMMAND_KEY);
     const next = adpAsk({ justLoaded, busy });
     if (next === 'read') void run(true);
@@ -816,8 +839,6 @@ function onMykplan(): void {
   gmWatch(ADP_COMMAND_KEY, (raw) => takeAdpCommand(raw, false));
   // 👀 on: the history again every hour while this tab is open
   setInterval(() => { if (watching()) void run(false); }, DUE_TICK_MS);
-  // this tab is open: 👀 in the viewer does not open another one
-  beatAdpTab();
 }
 
 if (location.hostname === 'mykplan.adp.com') onMykplan();
