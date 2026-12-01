@@ -35,7 +35,7 @@ import { PIN_KEY, allowPin, declinePin, idTail, pinStep, readPin, type PinStep }
 import { DATA_SETS, type DataSet } from '../shared/sheets/sync';
 import { memoByRaw } from './memo';
 import { createSheetsQueue } from './sheets-queue';
-import { fieldsShown, inFlow, isAdpSignin, refusalShown, isLoginPage, passwordRefused, planSignin, signinStep, type Login } from './signin';
+import { fieldsShown, focusBackDue, inFlow, isAdpSignin, refusalShown, isLoginPage, passwordRefused, planSignin, signinStep, surfaceNow, type Login } from './signin';
 
 declare const GM_xmlhttpRequest: Parameters<typeof gmFetch>[0] | undefined;
 declare const __VERSION__: string;
@@ -65,6 +65,10 @@ const PANEL_KEY = 'accounts.panelOpen';
 // an open mykplan tab says so every minute (ms of its last beat): 👀 opens one only when none is open
 const ADP_TAB_KEY = 'accounts.adpTabSeen';
 const ADP_REENTER_KEY = 'accounts.adpReenterAt'; // when the tab last went through mykplan's entry for a fresh session
+// a hidden sign-in came to the front {at, site}; the viewer tab seen last {id, at}; a login that ended: focus back {at}
+const SURFACED_KEY = 'accounts.surfaced';
+const VIEWER_SEEN_KEY = 'accounts.viewerSeen';
+const FOCUS_BACK_KEY = 'accounts.focusBack';
 const ADP_LEAD_KEY = 'accounts.adpLead'; // { id, at }: the one ADP tab that works (adp-sync.ts mayLead)
 const ADP_TAB_FRESH_MS = 150_000;
 function panelHooks(): PanelHooks { return { open: () => gmGet<boolean>(PANEL_KEY, false) === true, setOpen: (on) => gmSet(PANEL_KEY, on) }; }
@@ -84,6 +88,10 @@ const loginId = (site: Site): string => (site === 'adp' ? 'adp.login' : 'login')
 const loginWorked = (site: Site): void => {
   gmDelete(KEYS[site].flowAt);
   gmDelete(KEYS[site].passAt);
+  // the sign-in had come to the front by itself: the viewer seen last takes the focus back (onViewer)
+  const surfaced = gmGet<{ at: number; site: Site } | null>(SURFACED_KEY, null);
+  if (surfaced && surfaced.site === site && focusBackDue(surfaced, Date.now())) gmSet(FOCUS_BACK_KEY, { at: Date.now() });
+  if (surfaced && surfaced.site === site) gmDelete(SURFACED_KEY);
   // the site is open: a no-form finding of its sign-in is over
   const prev = gmGet<string>(CONTRACT_KEY, '');
   if (prev.indexOf(`"${loginId(site)}"`) >= 0) report([loginId(site)], []);
@@ -635,6 +643,13 @@ function onLogin(site: Site = 'fidelity'): void {
       if (refusalShown(document)) { clearInterval(w); refused(Date.now()); } else if (++n >= 20) clearInterval(w);
     }, 1000);
   };
+  // a hidden tab draws no form: come to the front when the saved login would be typed now (signin.ts surfaceNow)
+  const marks0 = { flowAt: gmGet<number>(k.flowAt, 0), passAt: gmGet<number>(k.passAt, 0) };
+  if (surfaceNow(document.hidden, planSignin(marks0, Date.now()))) {
+    gmSet(SURFACED_KEY, { at: Date.now(), site });
+    badge.status('signing in with the saved login: this tab came to the front, the viewer comes back after it');
+    try { window.focus(); } catch { /* no window.focus grant: the owner opens the tab */ }
+  }
   let tries = 0;
   let checkedRefusal = false;
   let toldNotLogin = false; // the not-a-login-form notice once a page, not each second
@@ -676,6 +691,16 @@ function onLogin(site: Site = 'fidelity'): void {
 // Viewer page (GitHub Pages or the dev server): mark the page and hand over the data, now and on every change
 function onViewer(): void {
   document.documentElement.dataset.accountsUserscript = VERSION;
+  // the viewer tab seen last takes the focus back after a sign-in that came to the front by itself (onLogin, loginWorked)
+  const me = Math.random().toString(36).slice(2);
+  const seen = () => { if (!document.hidden) gmSet(VIEWER_SEEN_KEY, { id: me, at: Date.now() }); };
+  seen();
+  document.addEventListener('visibilitychange', seen);
+  window.addEventListener('focus', seen);
+  gmWatch(FOCUS_BACK_KEY, (raw) => {
+    const last = gmGet<{ id: string } | null>(VIEWER_SEEN_KEY, null);
+    if (focusBackDue(raw as { at: number } | null, Date.now()) && last?.id === me) { try { window.focus(); } catch { /* no grant */ } }
+  });
   const post = (type: string, json: unknown) => { if (typeof json === 'string') window.postMessage({ type, json }, location.origin); };
   // `chosen`: the owner switched 👀 on or off at least once (here, on the Fidelity badge or in the viewer); the viewer
   // then never switches it on by itself (owner 2026-11-24: "do not want if it was disabled previously")
@@ -765,7 +790,7 @@ function onViewer(): void {
 // page code reads it (shared/rename.ts). A new key goes into this list (main-keys.test.ts checks it). The saved login
 // is the one key that is NOT moved: the password is never read outside the login form (login-guard.test.ts), so its
 // earlier copy is only dropped, unread, and the owner saves the login once more under 🔑
-export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY, ADP_LEAD_KEY, ADP_REENTER_KEY];
+export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY, ADP_LEAD_KEY, ADP_REENTER_KEY, SURFACED_KEY, VIEWER_SEEN_KEY, FOCUS_BACK_KEY];
 gmMigrate(STORED_KEYS);
 gmDelete(`${EARLIER_NAME}.login`);
 // the panel's own "minimized" mark in the Fidelity page's localStorage
