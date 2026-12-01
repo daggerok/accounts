@@ -26,3 +26,15 @@ export const FUNDS: FundInfo[] = [{
 
 /** what is known of a fund by the name mykplan prints, or null */
 export const fundInfo = (name: string): FundInfo | null => FUNDS.find((f) => f.match.test(name)) ?? null;
+
+/**
+ * The 401k by fund as the slices of an allocation chart (owner 2026-12-01: the Fund card renamed Allocation, "similarly
+ * to fidelity has table and donut view"): each fund held at the last balance, by its official name when known, the
+ * largest first, its share of the whole
+ */
+export function adpSlices(holdings: ReadonlyArray<{ fund: string; value: number }>): Array<{ name: string; value: number; pct: number }> {
+  const total = holdings.reduce((sum, h) => sum + h.value, 0);
+  return holdings
+    .map((h) => ({ name: fundInfo(h.fund)?.name ?? h.fund, value: h.value, pct: total > 0 ? (h.value / total) * 100 : 0 }))
+    .sort((a, b) => b.value - a.value);
+}
