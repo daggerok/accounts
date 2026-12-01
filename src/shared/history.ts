@@ -97,11 +97,23 @@ const utc = (s: string) => new Date(`${s}T00:00:00Z`);
  * YTD = the last close before the week (Monday), month, quarter or year began. A series shorter than the period
  * starts at its first point
  */
+// the days a daily series may lack between two closes and still count n closes as n days (a weekend and a holiday)
+const DAYS_SLACK = 5;
 export function periodSlice(series: Point[], period: Period): Point[] {
   if (series.length < 2 || period === 'All') return series.slice();
   const lastDate = series[series.length - 1]!.date;
   const nd = /^(\d+)D$/.exec(period);
-  if (nd) return series.slice(Math.max(0, series.length - 1 - Number(nd[1])));
+  if (nd) {
+    // n closes back, but never earlier than the last close a few days before n days back: a daily series gets its n
+    // closes (weekends and a holiday fit in the slack), a series of month ends (the 401k) gets its last month end, not
+    // n months (owner 2026-11-30: 3D sat between QTD and 2M on ADP and showed three months)
+    const n = Number(nd[1]);
+    const byCount = Math.max(0, series.length - 1 - n);
+    const floor = addDays(lastDate, -(n + DAYS_SLACK));
+    let byDate = 0;
+    for (let i = series.length - 2; i >= 0; i--) { if (series[i]!.date <= floor) { byDate = i; break; } }
+    return series.slice(Math.max(byCount, Math.min(byDate, series.length - 2)));
+  }
   let before: string; // base = the last point with date < before
   const d = utc(lastDate);
   if (period === 'WTD') before = addDays(lastDate, -((d.getUTCDay() + 6) % 7));
