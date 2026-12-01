@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { AUTH_WAIT, adpFlows, errorText, adpHoldings, adpIn, adpSeries, parseWindow, adpStoreFromRows, adpTotals, FIRST_MONTH, SessionEnded, earliestDay, hiddenFields, historyFields, isoDay, kindOf, lastPriceDay, num, parseAdpStore, parseHistory, readAdpHistory, replaceFrom, startOf, usDay, type AdpStore, type AdpTxn } from './mykplan';
+import { AUTH_WAIT, NoPriceDay, adpFlows, errorText, noPriceDay, adpHoldings, adpIn, adpSeries, parseWindow, adpStoreFromRows, adpTotals, FIRST_MONTH, SessionEnded, earliestDay, hiddenFields, historyFields, isoDay, kindOf, lastPriceDay, num, parseAdpStore, parseHistory, readAdpHistory, replaceFrom, startOf, usDay, type AdpStore, type AdpTxn } from './mykplan';
 
 // made-up funds and amounts in the page's shape: 12 cells a row, the fund on the first row of its block
 const row = (fund: string, date: string, pay: string, type: string, units: string, price: string, amount: string) =>
@@ -158,4 +158,14 @@ test('an error page with no date rule is asked once more; twice in a row says wh
   // an error page about the session is the end of the session: the tab signs in again and reads on
   const gone = '<html><body><p>Your session has expired. Please log in again.</p></body></html>';
   await expect(readAdpHistory(before, '2026-10-31', async () => ({ url: ERR, html: gone }), () => 'now')).rejects.toBeInstanceOf(SessionEnded);
+});
+
+test('no last price day on the site for now: the read waits, nothing is replaced', async () => {
+  // the words seen live 2026-11-30 (the date left empty), in the page's heading
+  const empty = '<html><body><h2>The ending date must be prior to or equal to the last price date: . 12:00:00 AM.</h2></body></html>';
+  expect(noPriceDay(empty)).toBe(true);
+  expect(noPriceDay('<h2>The ending date must be prior to or equal to the last price date: 11/27/2026</h2>')).toBe(false);
+  expect(noPriceDay('<p>An unexpected error has occurred.</p>')).toBe(false);
+  const before: AdpStore = { version: 1, at: 'x', through: '2026-10-31', balances: [{ date: '2026-10-31', fund: 'F', quantity: 1, price: 1, value: 1 }], rows: [] };
+  await expect(readAdpHistory(before, '2026-11-30', async () => ({ url: 'https://mykplan.adp.com/ParticipantSecure_Net/ErrorP.aspx', html: empty }), () => 'now')).rejects.toBeInstanceOf(NoPriceDay);
 });
