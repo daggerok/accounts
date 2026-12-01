@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { ADP_GAP_MS, ADP_OPEN_GAP_MS, RESUME_TRIES, adpAsk, adpDue, authPage, mykplanAllowed, mykplanPost, nextResume, resumeTries, shouldOpenAdp } from './adp-sync';
+import { ADP_GAP_MS, ADP_LEAD_FRESH_MS, ADP_OPEN_GAP_MS, RESUME_TRIES, adpAsk, mayLead, adpDue, authPage, mykplanAllowed, mykplanPost, nextResume, resumeTries, shouldOpenAdp } from './adp-sync';
 
 test('only the history form is posted, with the page view state and the window', async () => {
   expect(mykplanAllowed('/ParticipantSecure_Net/TransactionHistory.aspx')).toBe(true);
@@ -71,4 +71,14 @@ test('a mykplan tab is opened only when no ADP tab beats and none was opened in 
   // one opened 2 minutes ago that never beat (a page without the script): not again
   expect(shouldOpenAdp({ seen: 0, openedAt: now - 120_000, now, fresh })).toBe(false);
   expect(shouldOpenAdp({ seen: 0, openedAt: now - ADP_OPEN_GAP_MS - 1, now, fresh })).toBe(true);
+});
+
+test('one working ADP tab: the lead is taken when free, stale or own, never from a live other tab', () => {
+  const now = 10 * ADP_LEAD_FRESH_MS;
+  expect(mayLead(null, 'a', now)).toBe(true);
+  expect(mayLead({ id: 'a', at: now - 1000 }, 'a', now)).toBe(true);
+  expect(mayLead({ id: 'b', at: now - 1000 }, 'a', now)).toBe(false);
+  expect(mayLead({ id: 'b', at: now - ADP_LEAD_FRESH_MS }, 'a', now)).toBe(true); // b stopped beating
+  expect(mayLead({ id: 'b', at: now + 60_000 }, 'a', now)).toBe(true); // a time from the future is no lead
+  expect(mayLead('junk', 'a', now)).toBe(true);
 });
