@@ -32,7 +32,7 @@ function Bars({ slices, all }: { slices: Slice[]; all?: boolean }) {
     <div className={all ? 'gap-8 md:columns-2 [&>div]:mb-2 [&>div]:break-inside-avoid' : 'flex flex-col gap-2'}>
       {(all ? slices : slices.slice(0, 8)).map((s) => (
         <div key={s.name} className="text-sm">
-          <div className="flex justify-between gap-3"><span className="truncate">{s.name}</span><span className="num text-slate-500 dark:text-slate-400">{usd(s.value)} · {pct(s.pct)}</span></div>
+          <div className="flex justify-between gap-3"><span className="truncate">{s.name}{s.note && <span className="ml-2 text-slate-500 dark:text-slate-400">{s.note}</span>}</span><span className="num text-slate-500 dark:text-slate-400">{usd(s.value)} · {pct(s.pct)}</span></div>
           <div className="mt-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-1.5 rounded-full" style={{ width: `${Math.max(1, s.pct)}%`, background: 'var(--brand)' }} /></div>
         </div>
       ))}
@@ -43,16 +43,17 @@ function Bars({ slices, all }: { slices: Slice[]; all?: boolean }) {
 // the big views of the cards
 // the zoomed card follows its own toggle (owner 2026-11-24 bug: bars had no effect in the big window): bars = every
 // slice as a bar, donut = the donut and the full table
-const SLICE_COLS = (): (TypedColumn<Slice> & HeadColumn)[] => [
+const SLICE_COLS = (noted: boolean): (TypedColumn<Slice> & HeadColumn)[] => [
   { key: 'name', label: t('Name'), text: (s) => s.name },
+  ...(noted ? [{ key: 'note', label: t('Tax'), text: (s: Slice) => s.note ?? '' }] : []),
   { key: 'value', label: t('Value'), text: (s) => usd(s.value), value: (s) => s.value },
   { key: 'pct', label: t('% of total'), text: (s) => pct(s.pct), value: (s) => s.pct },
 ];
 
 function AllocationTable({ slices }: { slices: Slice[] }) {
   return (
-    <ZoomTable cols={SLICE_COLS()} rows={slices} name="allocation-table" className="w-full text-sm [&_td]:px-2"
-      row={(s) => <tr key={s.name} className="border-b border-slate-100 dark:border-slate-800"><td className="py-1.5">{s.name}</td><td className="num py-1.5 text-right">{usd(s.value)}</td><td className="num py-1.5 text-right text-slate-500 dark:text-slate-400">{pct(s.pct)}</td></tr>} />
+    <ZoomTable cols={SLICE_COLS(slices.some((s) => !!s.note))} rows={slices} name="allocation-table" className="w-full text-sm [&_td]:px-2"
+      row={(s) => <tr key={s.name} className="border-b border-slate-100 dark:border-slate-800"><td className="py-1.5">{s.name}</td>{slices.some((x) => !!x.note) && <td className="py-1.5 text-slate-500 dark:text-slate-400">{s.note ?? ''}</td>}<td className="num py-1.5 text-right">{usd(s.value)}</td><td className="num py-1.5 text-right text-slate-500 dark:text-slate-400">{pct(s.pct)}</td></tr>} />
   );
 }
 

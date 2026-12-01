@@ -5,7 +5,7 @@ import { pct, usd } from './format';
 // look). Colors follow the categorical palette in a fixed order (dataviz skill, validated on our light and dark card
 // surfaces); past 7 slices the rest folds into "Other"; the legend names every slice with its share, so identity is
 // never color alone (three light-mode hues sit under 3:1 contrast); 2px card-colored gaps between slices; hover tells
-export interface DonutSlice { name: string; value: number; pct: number }
+export interface DonutSlice { name: string; value: number; pct: number; note?: string }
 
 const SLOTS = 7;
 
@@ -40,6 +40,7 @@ export function Donut({ slices, otherName }: { slices: DonutSlice[]; otherName: 
     return { d: arc(a0, a1), i };
   });
   const h = hover === null ? null : list[hover]!;
+  const noted = list.some((s) => !!s.note);
   return (
     <div className="flex flex-wrap items-center gap-4" data-donut>
       <svg viewBox="0 0 140 140" width="140" height="140" className="flex-none" onPointerLeave={() => setHover(null)}>
@@ -51,13 +52,15 @@ export function Donut({ slices, otherName }: { slices: DonutSlice[]; otherName: 
           <text x="70" y="74" textAnchor="middle" fontSize="13" fontWeight="600" fill="currentColor">{pct(h.pct)}</text>
         )}
       </svg>
-      <ul className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+      {/* slices with a note: the legend is a table, name, note and share each in a column of its own (subgrid rows) */}
+      <ul className={`min-w-0 flex-1 gap-y-1 text-sm ${noted ? 'grid grid-cols-[auto_auto_minmax(0,1fr)_auto] gap-x-2' : 'flex flex-col'}`}>
         {list.map((s, i) => (
-          <li key={s.name} className={`flex items-center gap-2 rounded px-1 ${hover === i ? 'bg-slate-100 dark:bg-slate-800' : ''}`}
+          <li key={s.name} className={`${noted ? 'col-span-full grid grid-cols-subgrid' : 'flex gap-2'} items-center rounded px-1 ${hover === i ? 'bg-slate-100 dark:bg-slate-800' : ''}`}
             onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)} title={`${s.name}: ${usd(s.value)} · ${pct(s.pct)}`}>
             <span className="size-2.5 flex-none rounded-full" style={{ background: color(i, list.length, folded) }} />
             <span className="min-w-0 flex-1 truncate">{s.name}</span>
-            <span className="num text-slate-500 dark:text-slate-400">{pct(s.pct)}</span>
+            {noted && <span className="truncate text-slate-500 dark:text-slate-400">{s.note ?? ''}</span>}
+            <span className="num text-right text-slate-500 dark:text-slate-400">{pct(s.pct)}</span>
           </li>
         ))}
       </ul>

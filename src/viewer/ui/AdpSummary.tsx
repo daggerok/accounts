@@ -32,7 +32,7 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
   // each span's sums once (owner 2026-12-01: MTD QTD YTD 1Y All, each card shows the spans chosen on it)
   const sums = useMemo(() => new Map((['MTD', 'QTD', 'YTD', '1Y', 'All'] as const).map((s) => { const [from, to] = spanBounds(s, today); return [s, adpIn(rows, from, to)] as const; })), [rows, today]);
   const pr = useStore(prefs);
-  const taxes = useMemo(() => taxSlices(sums.get('All')!, { roth: t('Roth, tax-free'), pretax: t('Pre-tax, tax-deferred'), employer: t('Employer, tax-deferred') }), [sums]);
+  const taxes = useMemo(() => taxSlices(sums.get('All')!, { roth: t('Roth'), pretax: t('Pre-tax'), employer: t('Employer') }, { free: t('Tax-free'), deferred: t('Tax-deferred') }), [sums]);
   const contribSpans = shownSpans(pr.adpContribSpans);
   const incomeSpans = shownSpans(pr.adpIncomeSpans);
   const chips = (key: 'adpContribSpans' | 'adpIncomeSpans') => <SpanPills place="right" value={pr[key]} label={t('Time spans of the card')} onChange={(v: Span[]) => animate(() => setPrefs({ [key]: v }))} />;
@@ -99,10 +99,13 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
               {info && <div className="text-xs text-slate-500 dark:text-slate-400">{info.kind} · {t('tracks the {index}', { index: info.benchmark })} · ISIN {info.isin}</div>}
               {/* one row under its heads, to take less room (owner 2026-12-01: "header Units, Unit price and Value and then
                   next row is actual values") */}
-              <table className="w-full text-xs" data-adp-fund-row><thead><tr className="text-slate-500 dark:text-slate-400 [&>th]:font-normal">
-                <th className="text-left">{t('Units')}</th><th className="text-right">{t('Unit price')}</th><th className="text-right">{t('Value')}</th>
+              {/* a strip of three facts, not a table to compare down (one row): three equal thirds, the edges at the card's
+                  edges like the money tables under it, Unit price in the very middle, each head aligned as its value (owner
+                  2026-12-01: "make middle column be actually in middle", then asked UI/UX how it is better) */}
+              <table className="w-full table-fixed whitespace-nowrap text-xs" data-adp-fund-row><colgroup><col className="w-1/3" /><col className="w-1/3" /><col className="w-1/3" /></colgroup><thead><tr className="text-slate-500 dark:text-slate-400 [&>th]:font-normal">
+                <th className="text-left">{t('Units')}</th><th className="text-center">{t('Unit price')}</th><th className="text-right">{t('Value')}</th>
               </tr></thead><tbody><tr className="num [&>td]:pt-0.5">
-                <td className="text-left">{qty(h.quantity)}</td><td className="text-right">{usd(h.price)}</td><td className="text-right font-semibold">{usd(h.value)}</td>
+                <td className="text-left">{qty(h.quantity)}</td><td className="text-center">{usd(h.price)}</td><td className="text-right font-semibold">{usd(h.value)}</td>
               </tr></tbody></table>
               {info && <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">{info.docs.map((d) => <a key={d.url} href={d.url} target="_blank" rel="noreferrer" className="underline decoration-dotted hover:text-slate-900 dark:hover:text-slate-200">{d.label}</a>)}</div>}
             </div>

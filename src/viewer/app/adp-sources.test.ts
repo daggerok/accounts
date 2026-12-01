@@ -36,7 +36,8 @@ test('only the rows of the shown chips stay; a stored list is cleaned', () => {
 });
 
 test('the contributions by tax: Roth, pre-tax and the employer, the largest first, nothing for an empty one', () => {
-  const s = taxSlices({ roth: 60, pretax: 0, employer: 40 }, { roth: 'Roth', pretax: 'Pre-tax', employer: 'Employer' });
-  expect(s.map((x) => [x.name, x.pct])).toEqual([['Roth', 60], ['Employer', 40]]);
-  expect(taxSlices({ roth: 0, pretax: 0, employer: 0 }, { roth: 'R', pretax: 'P', employer: 'E' })).toEqual([]);
+  const notes = { free: 'Tax-free', deferred: 'Tax-deferred' };
+  const s = taxSlices({ roth: 60, pretax: 0, employer: 40 }, { roth: 'Roth', pretax: 'Pre-tax', employer: 'Employer' }, notes);
+  expect(s.map((x) => [x.name, x.note, x.pct])).toEqual([['Roth', 'Tax-free', 60], ['Employer', 'Tax-deferred', 40]]);
+  expect(taxSlices({ roth: 0, pretax: 0, employer: 0 }, { roth: 'R', pretax: 'P', employer: 'E' }, notes)).toEqual([]);
 });

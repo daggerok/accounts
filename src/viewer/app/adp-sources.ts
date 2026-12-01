@@ -39,10 +39,11 @@ export const adpShown = <T extends Pick<AdpTxn, 'kind' | 'source'>>(rows: readon
  * Allocation by fund and Allocation by Tax"): my Roth money (taxed now, free later), my pre-tax money and the employer's
  * (taxed when taken out), each with its share of all three; `names`: the words of the three, the largest first
  */
-export function taxSlices(v: { roth: number; pretax: number; employer: number }, names: { roth: string; pretax: string; employer: string }): Array<{ name: string; value: number; pct: number }> {
+export function taxSlices(v: { roth: number; pretax: number; employer: number }, names: { roth: string; pretax: string; employer: string }, notes: { free: string; deferred: string }): Array<{ name: string; value: number; pct: number; note: string }> {
   const total = v.roth + v.pretax + v.employer;
+  // the advantage in a column of its own (owner 2026-12-01: "Roth column then tax-free column then percentage")
   return (['roth', 'pretax', 'employer'] as const)
-    .map((k) => ({ name: names[k], value: v[k], pct: total > 0 ? (v[k] / total) * 100 : 0 }))
+    .map((k) => ({ name: names[k], note: k === 'roth' ? notes.free : notes.deferred, value: v[k], pct: total > 0 ? (v[k] / total) * 100 : 0 }))
     .filter((s) => s.value > 0)
     .sort((a, b) => b.value - a.value);
 }
