@@ -6,7 +6,7 @@ import { EdgeScrollRow } from './EdgeScrollRow';
 // from its neighbours than two filled ones); rows keep one 4 px gap. The chosen pill is white on the brand colour in the
 // light theme and dark on it in the dark one, where the brand colour is light (white on it was 2.3-3.0:1, slate-900 is
 // 6-7.8:1). `hit`: a taller invisible hit area on touch screens (index.css)
-export const pillClass = (on: boolean, dense = false): string => `hit rounded-full ${dense ? 'px-1.5' : 'px-2.5'} py-0.5 text-xs font-medium transition-colors ${on ? 'text-white dark:text-slate-900' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'}`;
+export const pillClass = (on: boolean, dense = false): string => `hit whitespace-nowrap rounded-full ${dense ? 'px-1.5' : 'px-2.5'} py-0.5 text-xs font-medium transition-colors ${on ? 'text-white dark:text-slate-900' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'}`;
 export const PILL_GAP = 'gap-1';
 export const pillStyle = (on: boolean): React.CSSProperties | undefined => (on ? { background: 'var(--brand)' } : undefined);
 

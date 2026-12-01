@@ -2,7 +2,7 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { adpFlows, adpHoldings, adpIn, adpSeries, type AdpStore } from '../../shared/adp/mykplan';
 import { adpSlices, fundInfo } from '../app/adp-fund';
-import { adpShown, type AdpSourceChip } from '../app/adp-sources';
+import { adpShown, taxSlices, type AdpSourceChip } from '../app/adp-sources';
 import { t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
 import { shownSpans, spanBounds, type Span } from '../app/spans';
@@ -32,9 +32,10 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
   // each span's sums once (owner 2026-12-01: MTD QTD YTD 1Y All, each card shows the spans chosen on it)
   const sums = useMemo(() => new Map((['MTD', 'QTD', 'YTD', '1Y', 'All'] as const).map((s) => { const [from, to] = spanBounds(s, today); return [s, adpIn(rows, from, to)] as const; })), [rows, today]);
   const pr = useStore(prefs);
+  const taxes = useMemo(() => taxSlices(sums.get('All')!, { roth: t('Roth'), pretax: t('Pre-tax'), employer: t('Employer') }), [sums]);
   const contribSpans = shownSpans(pr.adpContribSpans);
   const incomeSpans = shownSpans(pr.adpIncomeSpans);
-  const chips = (key: 'adpContribSpans' | 'adpIncomeSpans') => <SpanPills value={pr[key]} label={t('Time spans of the card')} onChange={(v: Span[]) => animate(() => setPrefs({ [key]: v }))} />;
+  const chips = (key: 'adpContribSpans' | 'adpIncomeSpans') => <SpanPills place="right" value={pr[key]} label={t('Time spans of the card')} onChange={(v: Span[]) => animate(() => setPrefs({ [key]: v }))} />;
   // no balance read yet (a script before 0.1.51, or the first read still running): no $0.00 and -100%, a hint instead
   const read = series.length > 0;
   const value = read ? series[series.length - 1]!.value : 0;
@@ -89,7 +90,7 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
       {/* the funds held now as an allocation, a donut or bars like Fidelity's allocation cards, first at the right (owner
           2026-12-01: "move plate fund on top", "rename Fund to allocation ... table and donut view"); under it each fund
           with its official documents (owner: "official info from official site of that fund") */}
-      <Card id="adp-allocation" title={t('Allocation')} tools={<ViewSwitch id="adp-allocation" />} expand={<AllocationBig id="adp-allocation" slices={slices} />}>
+      <Card id="adp-allocation" title={t('Allocation by fund')} tools={<ViewSwitch id="adp-allocation" />} expand={<AllocationBig id="adp-allocation" slices={slices} />}>
         <Allocation id="adp-allocation" slices={slices} />
         {holdings.map((h) => {
           const info = fundInfo(h.fund);
@@ -109,18 +110,29 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
       </Card>
 
 
+      {/* everything put in since the plan began by how it is taxed: Roth, pre-tax, the employer's (owner 2026-12-01:
+          "Allocation by fund and Allocation by Tax"), the sources chosen in the navbar */}
+      <Card id="adp-tax" title={t('Allocation by tax')} tools={<ViewSwitch id="adp-tax" />} expand={<AllocationBig id="adp-tax" slices={taxes} />}>
+        <Allocation id="adp-tax" slices={taxes} />
+      </Card>
+
       {/* my contributions and the employer's: this month, quarter and year, the last year and since the plan began
           (owner 2026-11-30: "add this Q and this M"), the shortest first (owner: "use proper order MTD QTD YTD All time");
           the spans chosen on the chips at the right (owner 2026-12-01) */}
-      <Card id="adp-contributions" title={t('Contributions')} tools={chips('adpContribSpans')}>
+      <Card id="adp-contributions" title={t('Contributions')} lead={chips('adpContribSpans')}>
         {(() => {
           const cols = contribSpans.map((s) => ({ k: s, name: spanName(s), v: sums.get(s)! }));
           type Sums = (typeof cols)[number]['v'];
           const line = (name: string, of: (v: Sums) => number, strong?: boolean) => (
             <tr className={strong ? 'font-semibold' : ''}><td className={strong ? '' : 'text-slate-500 dark:text-slate-400'}>{name}</td>{cols.map((c) => <td key={c.k} className="num pl-3 text-right">{usd(of(c.v))}</td>)}</tr>
           );
+          // a narrow card (a phone, a tablet's column, the third column) turns the table: the spans as rows, the sources as
+          // columns, four sums a line fit 300 px (owner 2026-12-01: "make sure it will properly work on mobile, tablets");
+          // the card's own width decides (a container query), not the window's
+          const parts = [{ k: 'roth', name: t('Roth'), of: (v: Sums) => v.roth }, { k: 'pretax', name: t('Pre-tax'), of: (v: Sums) => v.pretax }, { k: 'employer', name: t('Employer'), of: (v: Sums) => v.employer }, { k: 'total', name: t('Total'), of: (v: Sums) => v.roth + v.pretax + v.employer }];
           return (
-            <div className="overflow-x-auto">
+            <div className="@container">
+            <div className="overflow-x-auto @max-md:hidden">
               <table className="w-full whitespace-nowrap text-sm" data-adp-contributions><thead><tr className="text-xs text-slate-500 dark:text-slate-400"><th className="text-left font-normal" />{cols.map((c) => <th key={c.k} className="pl-3 text-right font-normal">{c.name}</th>)}</tr></thead>
                 <tbody className="[&_td]:py-0.5">
                   {line(t('Roth'), (v) => v.roth)}
@@ -129,12 +141,19 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
                   {line(t('Total'), (v) => v.roth + v.pretax + v.employer, true)}
                 </tbody></table>
             </div>
+            <div className="overflow-x-auto @md:hidden">
+              <table className="w-full whitespace-nowrap text-xs" data-adp-contributions-narrow><thead><tr className="text-slate-500 dark:text-slate-400"><th className="text-left font-normal" />{parts.map((p) => <th key={p.k} className="pl-2 text-right font-normal">{p.name}</th>)}</tr></thead>
+                <tbody className="[&_td]:py-0.5">
+                  {cols.map((c) => <tr key={c.k}><td className="text-slate-500 dark:text-slate-400">{c.name}</td>{parts.map((p) => <td key={p.k} className={`num pl-2 text-right ${p.k === 'total' ? 'font-semibold' : ''}`}>{usd(p.of(c.v))}</td>)}</tr>)}
+                </tbody></table>
+            </div>
+            </div>
           );
         })()}
       </Card>
 
       {/* the fund's dividends and earnings, reinvested in it (the fund pays no cash) */}
-      <Card id="adp-income" title={t('Dividends and earnings')} tools={chips('adpIncomeSpans')}>
+      <Card id="adp-income" title={t('Dividends and earnings')} lead={chips('adpIncomeSpans')}>
         <div className="flex flex-wrap justify-between gap-x-6 gap-y-3" data-adp-income>
           {incomeSpans.map((s) => ({ k: s, name: spanName(s), v: sums.get(s)!.dividends })).map((x) => (
             <div key={x.k} className="flex-auto"><div className="text-xs text-slate-500 dark:text-slate-400">{x.name}</div><div className="num text-xl font-semibold">{usd(x.v)}</div></div>

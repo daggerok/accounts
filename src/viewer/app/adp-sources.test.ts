@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { adpShown, allSources, asAdpHidden, onlySource, sourceChip, toggleSource } from './adp-sources';
+import { adpShown, allSources, asAdpHidden, onlySource, sourceChip, taxSlices, toggleSource } from './adp-sources';
 
 // made-up rows, no real amounts
 const ROWS = [
@@ -33,4 +33,10 @@ test('only the rows of the shown chips stay; a stored list is cleaned', () => {
   expect(adpShown(ROWS, []).length).toBe(ROWS.length);
   expect(asAdpHidden(['other', 'nope', 3, 'roth'])).toEqual(['roth', 'other']);
   expect(asAdpHidden('roth')).toEqual([]);
+});
+
+test('the contributions by tax: Roth, pre-tax and the employer, the largest first, nothing for an empty one', () => {
+  const s = taxSlices({ roth: 60, pretax: 0, employer: 40 }, { roth: 'Roth', pretax: 'Pre-tax', employer: 'Employer' });
+  expect(s.map((x) => [x.name, x.pct])).toEqual([['Roth', 60], ['Employer', 40]]);
+  expect(taxSlices({ roth: 0, pretax: 0, employer: 0 }, { roth: 'R', pretax: 'P', employer: 'E' })).toEqual([]);
 });
