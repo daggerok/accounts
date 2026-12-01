@@ -132,3 +132,14 @@ test('one thing has one name in every tab, the names of fidelity_positions_all',
   [A, P, B, T, S, BT, U].forEach((tab) => { expect(tab.earlier).toHaveLength(1); expect(tab.earlier![0]).toHaveLength(tab.columns.length); });
   expect(T.earlier![0]).toEqual(['account', 'date', 'mnemonic', 'cat', 'sub', 'dir', 'symbol', 'qty', 'net', 'desc', 'cancelled', 'price', 'cusip', 'qualified']);
 });
+
+test('investment results round-trip through fidelity_performance and go into the shown dataset', async () => {
+  const { perfRows, perfFromRows } = await import('../performance');
+  // made-up flows of one account
+  const perf = { asOf: '2026-11-27', accounts: { X1: { YTD: { start: '2026-01-01', end: '2026-11-27', begin: 100, endBalance: 1300, deposits: 1100, withdrawals: 0, dividends: 10, interest: 0, fees: 0, market: 90, gain: 100 } } } };
+  const rows = perfRows(perf);
+  expect(rows).toEqual([{ account: 'X1', period: 'YTD', asOf: '2026-11-27', ...perf.accounts.X1.YTD }]);
+  expect(perfFromRows(rows)).toEqual(perf);
+  const ds = datasetFromTabs(null, { accounts: [{ number: 'X1', name: 'A', group: 'G', balance: 1300, todayGl: 0, todayGlPct: 0, asOf: '2026-11-30T00:00:00.000Z' }], performance: rows });
+  expect(ds?.performance).toEqual(perf);
+});

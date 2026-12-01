@@ -3,6 +3,7 @@
 // shared/sheets/tabs.ts). Row 1 is the header in snake_case, cells go out as RAW (numbers as numbers, ISO dates and
 // account numbers as text), rows come back as UNFORMATTED_VALUE and text is parsed too (a hand-edited cell must not
 // break a read)
+import type { PerfRow } from '../performance';
 import { oldFieldNames, snakeCase } from '../snake';
 import { BETA_SOURCES, type BetaSource } from '../beta';
 import type { Account, Position } from '../model';
@@ -298,6 +299,24 @@ export const BETAS = defineTab<BetaRow>('fidelity_betas', [
   { key: 'asOf', kind: 'text' },
 ], (r) => r.symbol);
 
+// Fidelity's own investment results per account and standard period (shared/performance.ts), rewritten after each read
+export const PERFORMANCE = defineTab<PerfRow>('fidelity_performance', [
+  { key: 'account', as: 'account_number', kind: 'text' },
+  { key: 'period', kind: 'text' },
+  { key: 'start', as: 'start_date', kind: 'text' },
+  { key: 'end', as: 'end_date', kind: 'text' },
+  { key: 'begin', as: 'begin_balance', kind: 'num' },
+  { key: 'endBalance', as: 'end_balance', kind: 'num' },
+  { key: 'deposits', kind: 'num' },
+  { key: 'withdrawals', kind: 'num' },
+  { key: 'dividends', kind: 'num' },
+  { key: 'interest', kind: 'num' },
+  { key: 'fees', kind: 'num' },
+  { key: 'market', as: 'market_change', kind: 'num' },
+  { key: 'gain', as: 'gain_loss', kind: 'num' },
+  { key: 'asOf', as: 'as_of', kind: 'text' },
+], (r) => key(r.account, r.period));
+
 // the ADP 401k history from mykplan (shared/adp/mykplan.ts), rewritten as a whole after each read; the tab names of
 // another source start with it (owner 2026-11-30: "adp_mykplan_*"), the columns use the words of the other tabs
 export const ADP_TRANSACTIONS = defineTab<AdpTxn>('adp_mykplan_transactions', [
@@ -330,4 +349,4 @@ export const UPDATES = defineTab<UpdateRow>('fidelity_updates', [
   { key: 'at', as: 'updated_at', kind: 'text' },
 ], (r) => r.set);
 
-export const TAB_NAMES = [ACCOUNTS.name, POSITIONS.name, BALANCES.name, WIDE_TAB, TRANSACTIONS.name, TXN_SYNCED.name, BETAS.name, UPDATES.name, ADP_TRANSACTIONS.name, ADP_BALANCES.name];
+export const TAB_NAMES = [ACCOUNTS.name, POSITIONS.name, BALANCES.name, WIDE_TAB, TRANSACTIONS.name, TXN_SYNCED.name, BETAS.name, PERFORMANCE.name, UPDATES.name, ADP_TRANSACTIONS.name, ADP_BALANCES.name];

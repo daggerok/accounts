@@ -3,7 +3,7 @@
 import { expect, test } from 'bun:test';
 import { combine, periodGain, type Period } from '../../shared/history';
 import type { Txn } from '../../shared/transactions';
-import { fidelityFlows, headPeriods, isFlow, isShareTransfer, paidIn, returnFacts } from './pnl';
+import { fidelityFacts, fidelityFlows, fidelityPnl, headPeriods, isFlow, isShareTransfer, paidIn, returnFacts } from './pnl';
 
 const ALL: Period[] = ['1D', 'MTD', '1M', '3M', '10M', 'YTD', '11M', '1Y', '2Y', 'All'];
 
@@ -79,3 +79,16 @@ test('IRA contributions are money in; shares moved in from another broker count 
   expect(periodGain(history.A, flows, 'All')!.change).toBe(100);
 });
 
+test("Fidelity's own results win for its periods; the others and a missing read keep the estimate", () => {
+  // made-up flows of one account
+  const f = (gain: number, div: number) => ({ start: '2026-01-01', end: '2026-11-27', begin: 1000, endBalance: 2000, deposits: 900, withdrawals: 0, dividends: div, interest: 2, fees: 0, market: gain - div, gain });
+  const perf = { asOf: '2026-11-27', accounts: { A: { YTD: f(100, 10), LIFE: f(150, 20) } } };
+  const pnl = fidelityPnl(perf, ['A']);
+  expect(pnl('YTD')!.change).toBe(100);
+  expect(pnl('All')!.change).toBe(150); // All = Fidelity's life of the account
+  expect(pnl('3M')).toBeNull(); // not read
+  expect(pnl('2W')).toBeNull(); // a period Fidelity does not have
+  expect(fidelityFacts(perf, ['A'])).toEqual({ total: 150, pct: (150 / 1900) * 100, dividends: 22, growth: 128 });
+  expect(fidelityFacts(undefined, ['A'])).toBeNull();
+  expect(fidelityFacts(perf, ['A', 'B'])).toBeNull(); // an account without its results
+});

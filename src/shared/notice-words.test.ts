@@ -2,7 +2,7 @@
 /// <reference lib="esnext" />
 import { describe, expect, test } from 'bun:test';
 import { freshNotice, makeNotice } from './notice';
-import { NOTICE_KEYS, NOTICE_LINES, NO_POSITIONS, NO_READER, SHEETS_WAITING, adpSiteDown, balancesRead, loginNotForm, loginTooSoon, betasFailed, betasRead, fidelityChanged, jobFailed, lines, positionsRead, say, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, wordsOf } from './notice-words';
+import { NOTICE_KEYS, NOTICE_LINES, NO_POSITIONS, NO_READER, SHEETS_WAITING, adpSiteDown, balancesRead, loginNotForm, loginTooSoon, perfRead, betasFailed, betasRead, fidelityChanged, jobFailed, lines, positionsRead, say, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, wordsOf } from './notice-words';
 import { RU } from '../viewer/app/i18n/ru';
 
 describe('notification words', () => {
@@ -27,7 +27,7 @@ describe('notification words', () => {
   });
 
   test('no line is glued from several things and no notice is longer than the popup holds', () => {
-    const all = [positionsRead(6, 1090, true), balancesRead(6, 6, true), transactionsRead(10, 1, true), transactionsFailed(2), adpSiteDown('noPrice'), adpSiteDown('trouble'), loginTooSoon('ADP'), loginNotForm('ADP'), betasRead(1, 2, true), betasFailed(1, 2, ['betas.etf']), jobFailed('page', 'x'), fidelityChanged(['POSITION.qty is gone', 'a', 'b', 'c', 'd', 'e']), SHEETS_WAITING, sheetsFailed('x'), sheetWaitsAllow('…abc123'), NO_READER, NO_POSITIONS];
+    const all = [positionsRead(6, 1090, true), balancesRead(6, 6, true), transactionsRead(10, 1, true), transactionsFailed(2), adpSiteDown('noPrice'), adpSiteDown('trouble'), loginTooSoon('ADP'), loginNotForm('ADP'), perfRead(6, '2026-11-27', true), perfRead(6, '2026-11-27', false), jobFailed('performance', 'x'), betasRead(1, 2, true), betasFailed(1, 2, ['betas.etf']), jobFailed('page', 'x'), fidelityChanged(['POSITION.qty is gone', 'a', 'b', 'c', 'd', 'e']), SHEETS_WAITING, sheetsFailed('x'), sheetWaitsAllow('…abc123'), NO_READER, NO_POSITIONS];
     all.forEach((w) => {
       expect(w.length).toBeLessThanOrEqual(NOTICE_LINES);
       expect(wordsOf(JSON.parse(JSON.stringify(w)))).not.toBeNull();

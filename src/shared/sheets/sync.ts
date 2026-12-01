@@ -7,17 +7,18 @@
 // wide fidelity_positions_all, written only), transactions = fidelity_transactions + fidelity_transactions_synced.
 // betas = fidelity_betas (shared/beta.ts, a daily run of their own).
 // Accounts, positions, transactions and betas are the state now (rewritten), balances_daily is history (upsert by date|account)
+import { perfFromRows, perfRows, type PerfRow } from '../performance';
 import type { Betas } from '../beta';
 import { DATASET_VERSION, parseDataset, type Account, type Dataset } from '../model';
 import type { Txn, TxnStore } from '../transactions';
 import type { AdpBalance, AdpStore, AdpTxn } from '../adp/mykplan';
 import { statusOf, type ChunkPrint, type SheetsClient } from './client';
 import type { TabSpec } from './tabs';
-import { ACCOUNTS, ADP_BALANCES, ADP_TRANSACTIONS, BALANCES, BETAS, POSITIONS, TRANSACTIONS, TXN_SYNCED, UPDATES, WIDE_FIRST, WIDE_TAB, growHeader, wideSpec, type BalanceRow, type BetaRow, type PositionRow, type TxnSyncedRow, type UpdateRow } from './tabs';
+import { ACCOUNTS, ADP_BALANCES, ADP_TRANSACTIONS, BALANCES, BETAS, PERFORMANCE, POSITIONS, TRANSACTIONS, TXN_SYNCED, UPDATES, WIDE_FIRST, WIDE_TAB, growHeader, wideSpec, type BalanceRow, type BetaRow, type PositionRow, type TxnSyncedRow, type UpdateRow } from './tabs';
 
 // adp: the ADP 401k history, written from a mykplan tab (owner 2026-11-30)
-export type DataSet = 'summary' | 'positions' | 'transactions' | 'betas' | 'adp';
-export const DATA_SETS: readonly DataSet[] = ['summary', 'positions', 'transactions', 'betas', 'adp'];
+export type DataSet = 'summary' | 'positions' | 'transactions' | 'betas' | 'adp' | 'performance';
+export const DATA_SETS: readonly DataSet[] = ['summary', 'positions', 'transactions', 'betas', 'adp', 'performance'];
 /** what the script holds for the sets: the Fidelity copy, its transactions and the ADP history */
 export interface SetData { ds: Dataset | null; store: TxnStore | null; adp?: AdpStore | null }
 /** the tabs each set writes: a set whose tab is gone from the spreadsheet is written again whatever its print says */
@@ -27,6 +28,7 @@ export const SET_TABS: Record<DataSet, string[]> = {
   transactions: [TRANSACTIONS.name, TXN_SYNCED.name],
   betas: [BETAS.name],
   adp: [ADP_TRANSACTIONS.name, ADP_BALANCES.name],
+  performance: [PERFORMANCE.name],
 };
 
 /** the signal the Fidelity tab leaves after a write: when, and which sets the sheet has new */
@@ -131,6 +133,13 @@ export async function pushBetas(client: SheetsClient, ds: Dataset, log: Log): Pr
   log(`${BETAS.name}: ${r.written} rows`);
 }
 
+/** Fidelity's investment results: one row per account and period */
+export async function pushPerformance(client: SheetsClient, ds: Dataset, log: Log): Promise<void> {
+  if (!ds.performance) return;
+  const r = await client.writeAll(PERFORMANCE, perfRows(ds.performance));
+  log(`${PERFORMANCE.name}: ${r.written} rows`);
+}
+
 /**
  * A short print of a set's content, to skip a write that would change nothing (owner 2026-11-24: signal "when anything
  * useful was sent, not just empty try"). The read time is left out: accounts carry it in asOf, a refresh of a closed
@@ -149,6 +158,10 @@ export function fingerprint(set: DataSet, data: SetData): string | null {
     if (!betas || !Object.keys(betas).length) return null;
     // the run day is left out like the read time: the same betas the next day are not written again
     json = JSON.stringify(betaRows(betas).map(({ asOf: _asOf, ...b }) => b));
+  } else if (set === 'performance') {
+    const perf = data.ds?.performance;
+    if (!perf || !Object.keys(perf.accounts).length) return null;
+    json = JSON.stringify(perfRows(perf));
   } else if (set === 'adp') {
     if (!data.adp?.rows.length) return null;
     json = JSON.stringify([data.adp.rows, data.adp.balances ?? []]);
@@ -185,7 +198,7 @@ export function changedSets(sheet: Partial<Record<DataSet, string>>, seen: Parti
 }
 
 /** what the viewer reads back for some sets; a set left out stays undefined */
-export interface SheetTabs { accounts?: Account[]; positions?: PositionRow[]; days?: BalanceRow[]; txns?: Txn[]; synced?: TxnSyncedRow[]; betas?: BetaRow[]; adp?: AdpTxn[]; adpBalances?: AdpBalance[] }
+export interface SheetTabs { accounts?: Account[]; positions?: PositionRow[]; days?: BalanceRow[]; txns?: Txn[]; synced?: TxnSyncedRow[]; betas?: BetaRow[]; adp?: AdpTxn[]; adpBalances?: AdpBalance[]; performance?: PerfRow[] }
 /** the rows of a tab; a tab not created yet (400 "Unable to parse range") reads as empty, other errors surface */
 export async function readTab<T>(client: Pick<SheetsClient, 'readRows'>, spec: TabSpec<T>): Promise<T[]> {
   try {
@@ -203,6 +216,7 @@ export async function readSets(client: Pick<SheetsClient, 'readRows'>, sets: rea
     sets.includes('positions') ? readTab(client, POSITIONS).then((p) => { out.positions = p; }) : null,
     sets.includes('transactions') ? Promise.all([readTab(client, TRANSACTIONS), readTab(client, TXN_SYNCED)]).then(([t, s]) => { out.txns = t; out.synced = s; }) : null,
     sets.includes('betas') ? readTab(client, BETAS).then((b) => { out.betas = b; }) : null,
+    sets.includes('performance') ? readTab(client, PERFORMANCE).then((p) => { out.performance = p; }) : null,
     sets.includes('adp') ? Promise.all([readTab(client, ADP_TRANSACTIONS), readTab(client, ADP_BALANCES)]).then(([a, b]) => { out.adp = a; out.adpBalances = b; }) : null,
   ]);
   return out;
@@ -227,9 +241,11 @@ export function datasetFromTabs(prev: Dataset | null, tabs: SheetTabs): Dataset 
   const read = tabs.betas ? betasFromRows(tabs.betas) : undefined;
   const betas = read && Object.keys(read).length ? read : prev?.betas;
   const betasAt = read && Object.keys(read).length ? tabs.betas!.reduce((m, b) => (b.asOf > m ? b.asOf : m), '') || prev?.betasAt : prev?.betasAt;
+  const perfRead = tabs.performance ? perfFromRows(tabs.performance) : undefined;
+  const performance = perfRead ?? prev?.performance;
   const times = (tabs.accounts ?? []).map((a) => a.asOf).concat((tabs.positions ?? []).map((p) => p.asOf), prev ? [prev.builtAt] : []).filter(Boolean);
   const builtAt = times.reduce((m, x) => (x > m ? x : m), '') || new Date().toISOString();
-  return parseDataset(JSON.stringify({ version: DATASET_VERSION, builtAt, asOf: null, accounts, positions, warnings: [], history, betas, betasAt }));
+  return parseDataset(JSON.stringify({ version: DATASET_VERSION, builtAt, asOf: null, accounts, positions, warnings: [], history, betas, betasAt, performance, performanceAt: perfRead ? prev?.performanceAt ?? builtAt : prev?.performanceAt }));
 }
 
 /** the transactions store from its two tabs, or null when the history was never written */
