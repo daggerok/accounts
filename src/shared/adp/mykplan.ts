@@ -167,6 +167,14 @@ export function replaceFrom(rows: AdpTxn[], from: string, fresh: AdpTxn[]): AdpT
 /** posts one window and answers its page and the address it ended on */
 export type PostWindow = (from: string, to: string) => Promise<{ url: string; html: string }>;
 export class SessionEnded extends Error { constructor() { super('the mykplan session ended: log in to mykplan again'); } }
+/**
+ * mykplan has no last price day for now: every history query answers "The ending date must be prior to or equal to
+ * the last price date: . 12:00:00 AM." with the date empty (seen live 2026-11-30 in the evening, every month alike; its
+ * nightly update of prices?). Nothing is wrong with the read: it waits for the next ask or the hourly read
+ */
+export class NoPriceDay extends Error { constructor() { super('mykplan gives no last price day right now (its nightly update?): the 401k read waits'); } }
+/** the date rule's answer with the date left empty */
+export const noPriceDay = (html: string): boolean => /last price date\s*:?\s*\.?\s*(12:00:00\s*AM)?\s*\.?\s*(<|$)/i.test(html) && !lastPriceDay(html);
 // the session is gone or waits for the browser: a sign-in, a timeout page, ADP's SSO pages that only a real page load
 // passes ("This page is used to hold your data while you are being authorized", the "Federation Redirector"; seen live
 // 2026-11-30: every fetch answered them for a while, and an answer without the table looked like a month with nothing)
@@ -196,6 +204,7 @@ export async function readAdpHistory(store: AdpStore | null, today: string, post
       page = await post(a, b);
       if (signedOut(page.url, page.html)) throw new SessionEnded();
     }
+    if (/ErrorP/i.test(page.url) && noPriceDay(page.html)) throw new NoPriceDay();
     const last = /ErrorP/i.test(page.url) ? lastPriceDay(page.html) : '';
     if (last) {
       if (last < a) break; // nothing priced in this window yet
