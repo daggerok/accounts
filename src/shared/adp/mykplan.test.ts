@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { AUTH_WAIT, NoPriceDay, adpFlows, errorText, noPriceDay, adpHoldings, adpIn, adpSeries, parseWindow, adpStoreFromRows, adpTotals, FIRST_MONTH, SessionEnded, earliestDay, hiddenFields, historyFields, isoDay, kindOf, lastPriceDay, num, parseAdpStore, parseHistory, readAdpHistory, replaceFrom, startOf, usDay, type AdpStore, type AdpTxn } from './mykplan';
+import { AUTH_WAIT, NoPriceDay, SiteTrouble, adpFlows, errorText, noPriceDay, adpHoldings, adpIn, adpSeries, parseWindow, adpStoreFromRows, adpTotals, FIRST_MONTH, SessionEnded, earliestDay, hiddenFields, historyFields, isoDay, kindOf, lastPriceDay, num, parseAdpStore, parseHistory, readAdpHistory, replaceFrom, startOf, usDay, type AdpStore, type AdpTxn } from './mykplan';
 
 // made-up funds and amounts in the page's shape: 12 cells a row, the fund on the first row of its block
 const row = (fund: string, date: string, pay: string, type: string, units: string, price: string, amount: string) =>
@@ -168,4 +168,12 @@ test('no last price day on the site for now: the read waits, nothing is replaced
   expect(noPriceDay('<p>An unexpected error has occurred.</p>')).toBe(false);
   const before: AdpStore = { version: 1, at: 'x', through: '2026-10-31', balances: [{ date: '2026-10-31', fund: 'F', quantity: 1, price: 1, value: 1 }], rows: [] };
   await expect(readAdpHistory(before, '2026-11-30', async () => ({ url: 'https://mykplan.adp.com/ParticipantSecure_Net/ErrorP.aspx', html: empty }), () => 'now')).rejects.toBeInstanceOf(NoPriceDay);
+});
+
+test("mykplan's own trouble page (GlobalError.aspx) is asked once more, then the read waits", async () => {
+  const before: AdpStore = { version: 1, at: 'x', through: '2026-10-31', balances: [{ date: '2026-10-31', fund: 'F', quantity: 1, price: 1, value: 1 }], rows: [] };
+  const url = 'https://mykplan.adp.com/participantsecure_net/GlobalError.aspx?aspxerrorpath=/ParticipantSecure_Net/TransactionHistory.aspx';
+  let n = 0;
+  await expect(readAdpHistory(before, '2026-10-31', async () => { n++; return { url, html: '<p>An error occurred while processing this request.</p>' }; }, () => 'now')).rejects.toBeInstanceOf(SiteTrouble);
+  expect(n).toBe(2);
 });

@@ -9,7 +9,7 @@ import { maskUser, mountBadge, type Badge, type PanelHooks } from './badge';
 import { COMMAND_KEY, SYNC_AT_KEY, freshCommand, syncAllowed } from './command';
 import { ADP_KEY, DATASET_KEY, RUN_KEY, SHEETS_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, gmDelete, gmGet, gmMigrate, gmOpenTab, gmSet, gmWatch } from './gm';
 import { EARLIER_NAME, migrateStorage } from '../shared/rename';
-import { NoPriceDay, SessionEnded, parseAdpStore, readAdpHistory, type AdpStore } from '../shared/adp/mykplan';
+import { NoPriceDay, SessionEnded, SiteTrouble, parseAdpStore, readAdpHistory, type AdpStore } from '../shared/adp/mykplan';
 import { adpAsk, adpDue, authPage, mayLead, shouldOpenAdp, type Lead, mykplanPost, nextResume, resumeTries } from './adp-sync';
 import { MYKPLAN_HOME, POSITIONS_URL } from './header';
 import { PAGE_TAG, askGrid, injectPageReader } from './inject';
@@ -810,7 +810,7 @@ function onMykplan(): void {
         gmSet(ADP_RESUME_KEY, trip);
         badge.status('!the mykplan session ended: opening mykplan again, the read goes on by itself');
         location.href = MYKPLAN_HOME;
-      } else if (err instanceof NoPriceDay) {
+      } else if (err instanceof NoPriceDay || err instanceof SiteTrouble) {
         // the site's side, not an error of the read: said on the panel only, the kept history stays, the next ask or the
         // hourly read tries again (owner 2026-11-30: "we must fix that", the red notice came on every ask)
         badge.status(`401k history: ${err.message} · ${time()}`);

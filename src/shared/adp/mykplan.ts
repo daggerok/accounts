@@ -173,6 +173,12 @@ export class SessionEnded extends Error { constructor() { super('the mykplan ses
  * nightly update of prices?). Nothing is wrong with the read: it waits for the next ask or the hourly read
  */
 export class NoPriceDay extends Error { constructor() { super('mykplan gives no last price day right now (its nightly update?): the 401k read waits'); } }
+/**
+ * mykplan's own trouble page (GlobalError.aspx: "An error occurred while processing this request. Close your browser and
+ * try again."; seen 2026-11-30 on its own balance pages too): the site's side, the read waits as for NoPriceDay
+ */
+export const GLOBAL_ERROR = /GlobalError\.aspx/i;
+export class SiteTrouble extends Error { constructor() { super('mykplan answers its own error page right now (its side): the 401k read waits'); } }
 /** the date rule's answer with the date left empty */
 export const noPriceDay = (html: string): boolean => /last price date\s*:?\s*\.?\s*(12:00:00\s*AM)?\s*\.?\s*(<|$)/i.test(html) && !lastPriceDay(html);
 // the session is gone or waits for the browser: a sign-in, a timeout page, ADP's SSO pages that only a real page load
@@ -214,7 +220,7 @@ export async function readAdpHistory(store: AdpStore | null, today: string, post
     }
     // an error page that names no date rule: asked once more (the site fails now and then; two tabs posting the form of
     // one session at once did too, owner 2026-11-30: "mykplan answered an error page for 2026-10-01..2026-10-31")
-    if (/ErrorP/i.test(page.url) && !parseWindow(page.html)) {
+    if ((/ErrorP/i.test(page.url) || GLOBAL_ERROR.test(page.url)) && !parseWindow(page.html)) {
       if (SESSION_WORDS.test(errorText(page.html))) throw new SessionEnded();
       page = await post(a, b);
       if (signedOut(page.url, page.html) || (/ErrorP/i.test(page.url) && SESSION_WORDS.test(errorText(page.html)))) throw new SessionEnded();
@@ -222,6 +228,7 @@ export async function readAdpHistory(store: AdpStore | null, today: string, post
     const win = parseWindow(page.html);
     const rows = win ? win.rows : null;
     if (win) win.ends.forEach((e) => ends.push({ date: b, ...e }));
+    if (rows === null && GLOBAL_ERROR.test(page.url)) throw new SiteTrouble();
     if (rows === null && /ErrorP/i.test(page.url)) throw new Error(`mykplan answered an error page for ${a}..${b}: ${errorText(page.html)}`);
     // a month after the first one that had the table always has it (its beginning and ending balance at least), and so
     // does a month with stored rows: an answer without it there is not "nothing happened", and nothing read so far may
