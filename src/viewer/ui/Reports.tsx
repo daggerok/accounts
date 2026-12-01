@@ -14,6 +14,7 @@ import { animate } from './animate';
 import { Card } from './Card';
 import { KindFilter, TaxFilter } from './KindFilter';
 import { MenuButton, type MenuItem } from './MenuButton';
+import { spread } from './spread';
 import { GROUP_GAP } from './Pills';
 import { QualifiedTag } from './QualifiedTag';
 import { useStore } from './useStore';
@@ -92,21 +93,24 @@ function WatchlistReport({ ps, accounts, name, today, tools }: Props) {
           {/* Market cap before Type (owner 2026-12-01: "switch Type and Market cap columns positions"), then the kind of
               the dividends, named Dividends, before Type (owner: "switch columns Type and Qualified, rename Qualified into
               Dividends") */}
-          <thead><tr className="text-xs text-slate-500 dark:text-slate-400 [&>th]:px-2 [&>th]:pb-1 [&>th]:font-medium">
-            <th className="text-left">{t('Symbol')}</th><th className="text-left">{t('Name')}</th><th className="text-right">{t('Market cap')}</th><th className="text-left">{t('Dividends')}</th><th className="text-left">{t('Type')}</th><th className="text-right">{t('Accounts')}</th>
+          {/* even gaps between the columns (ui/spread.tsx) */}
+          <thead><tr className={`text-xs text-slate-500 dark:text-slate-400 [&>th]:px-2 [&>th]:pb-1 [&>th]:font-medium`}>
+            {spread([<th key="s" className="text-left">{t('Symbol')}</th>, <th key="n" className="text-left">{t('Name')}</th>, <th key="c" className="text-right">{t('Market cap')}</th>, <th key="d" className="text-left">{t('Dividends')}</th>, <th key="t" className="text-left">{t('Type')}</th>, <th key="a" className="text-right">{t('Accounts')}</th>], true)}
           </tr></thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {rows.map((r) => {
               const p = bySymbol.get(r.symbol);
               return (
-                <tr key={r.symbol} className="[&>td]:px-2 [&>td]:py-1.5">
-                  <td className="font-semibold">{r.symbol}</td>
-                  <td className="max-w-[24rem] truncate text-slate-600 dark:text-slate-300" title={r.name}>{r.name}</td>
-                  <td className="num text-right">{r.marketCapText ?? ''}</td>
-                  <td>{p ? <QualifiedTag {...taxOf(p)} /> : ''}</td>
-                  <td>{type[r.kind]}</td>
-                  {/* the last column ends at the card's right edge, so the table reads across the whole width (owner 2026-12-01) */}
-                  <td className="text-right text-slate-600 dark:text-slate-300">{r.accounts.join(', ')}</td>
+                <tr key={r.symbol} className={`[&>td]:px-2 [&>td]:py-1.5`}>
+                  {spread([
+                    <td key="s" className="font-semibold">{r.symbol}</td>,
+                    <td key="n" className="max-w-[24rem] truncate text-slate-600 dark:text-slate-300" title={r.name}>{r.name}</td>,
+                    <td key="c" className="num text-right">{r.marketCapText ?? ''}</td>,
+                    <td key="d">{p ? <QualifiedTag {...taxOf(p)} /> : ''}</td>,
+                    <td key="t">{type[r.kind]}</td>,
+                    // the last column ends at the card's right edge, so the table reads across the whole width (owner 2026-12-01)
+                    <td key="a" className="text-right text-slate-600 dark:text-slate-300">{r.accounts.join(', ')}</td>,
+                  ])}
                 </tr>
               );
             })}
