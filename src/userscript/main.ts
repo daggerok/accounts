@@ -29,7 +29,7 @@ import { TRIP_KEY, backNow, pageName, tripFrom, tripOfPositions } from './trip';
 import { NOTICE_KEY, NOTIFY_KEY, makeNotice, type NoticeLevel, type NoticeSite } from '../shared/notice';
 import { readAsOf, readSidebar } from './read';
 import { GOOGLE_KEY, gmFetch, handoffSheet, usableHandoff, setsAfterRead, writeKept, type KeptPrints } from './sheets-gm';
-import { NO_POSITIONS, NO_READER, SHEETS_WAITING, balancesRead, betasFailed, betasRead, fidelityChanged, adpRead, adpSiteDown, codeAsked, loginRefused, jobFailed, positionsRead, say, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
+import { NO_POSITIONS, NO_READER, SHEETS_WAITING, balancesRead, betasFailed, betasRead, fidelityChanged, adpRead, adpSiteDown, codeAsked, loginNotForm, loginRefused, loginTooSoon, jobFailed, positionsRead, say, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
 import { PIN_KEY, allowPin, declinePin, idTail, pinStep, readPin, type PinStep } from './pin';
 import { DATA_SETS, type DataSet } from '../shared/sheets/sync';
 import { memoByRaw } from './memo';
@@ -610,6 +610,7 @@ function onLogin(site: Site = 'fidelity'): void {
   };
   let tries = 0;
   let checkedRefusal = false;
+  let toldNotLogin = false; // the not-a-login-form notice once a page, not each second
   const timer = setInterval(() => {
     const now = Date.now();
     if (!fieldsReady() && ++tries < 60) return;
@@ -618,8 +619,9 @@ function onLogin(site: Site = 'fidelity'): void {
       checkedRefusal = true;
       if (passwordRefused(document, first, now)) { refused(now); clearInterval(timer); return; }
     }
-    // ADP: only the working tab signs in; another ADP tab on the sign-in waits (its turn comes if that one goes)
-    if (site === 'adp' && !adpLeads()) { badge.status('another ADP tab signs in: this one waits'); return; }
+    // any tab on the sign-in may sign in: the attempt marks shared by every tab (planSignin) already let one password go
+    // per 30 minutes, so two tabs never both type it. Waiting for the working tab here left the sign-in alone while that
+    // tab did nothing (owner 2026-12-01: "looks like adp cannot login")
     const marks = { flowAt: gmGet<number>(k.flowAt, 0), passAt: gmGet<number>(k.passAt, 0) };
     const step = signinStep(document, login, { ...planSignin(marks, now), flow: inFlow(marks, now) });
     if (step === 'filled-user') gmSet(k.flowAt, now);
@@ -632,10 +634,13 @@ function onLogin(site: Site = 'fidelity'): void {
       watchRefusal();
     }
     if (step === 'mfa') { announceNotice('error', codeAsked(name), site); badge.status('!type the one-time code: reading starts after the login'); }
-    if (step === 'too-soon') badge.status('!an automatic login was tried less than 30 minutes ago: log in yourself (no lockout)');
+    if (step === 'too-soon') { badge.status('!an automatic login was tried less than 30 minutes ago: log in yourself (no lockout)'); announceNotice('error', loginTooSoon(name), site); }
     // not one password field with a user name (a change-password or reset form?): nothing typed; looked at again each
     // second while the page renders, until the 2 minutes are over
-    if (step === 'not-login') badge.status('!this page is not a plain login form (one password field and a username): the saved login is not typed here');
+    if (step === 'not-login') {
+      badge.status('!this page is not a plain login form (one password field and a username): the saved login is not typed here');
+      if (!toldNotLogin) { toldNotLogin = true; announceNotice('error', loginNotForm(name), site); }
+    }
     // a two-step form (user name, then password) shows the password field on the same page: keep looking after the user name
     if (step === 'filled-pass' || step === 'mfa' || step === 'too-soon' || ++tries > 120) clearInterval(timer);
   }, 1000);
