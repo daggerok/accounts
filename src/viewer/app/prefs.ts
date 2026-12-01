@@ -9,6 +9,7 @@ import { cleanFilters, cleanTypes, type ColumnType } from '../../shared/typed-co
 import { DEFAULT_HIDDEN, NEW_COLUMNS_BY_V } from './position-columns';
 import { asActivityPeriod, type ActivityPeriod } from './activity';
 import { asAdpHidden, type AdpSourceChip } from './adp-sources';
+import { SPANS, asSpans, type Span } from './spans';
 import { ACCOUNT_SORTS, DEFAULT_DIV_SORTS, asDivSorts, asDivWindow, asKind, type AccountSort, type DivSort, type DivWindow, type Kind } from './derive';
 
 // the pages, the Fidelity ones first; the ADP 401k page shows once its history is there (owner 2026-11-30)
@@ -52,9 +53,12 @@ export interface Prefs {
   collapsed: string[]; // folded groups in the accounts bar, '*' = All accounts folded
   merge: boolean; // Positions of several accounts as one line per ticker (app/merge.ts)
   adpHidden: AdpSourceChip[]; // the money-source chips of the ADP pages switched off (app/adp-sources.ts)
+  // the time spans each ADP Summary card shows, its own choice (owner 2026-12-01, app/spans.ts)
+  adpContribSpans: Span[];
+  adpIncomeSpans: Span[];
 }
 
-export const DEFAULT_PREFS: Prefs = { scope: 'all', tab: 'summary', sort: { key: 'todayGlPct', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), columnsV: 7, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', dividendsOf: 'all', activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpPeriod: '1Y', adpActivityPeriod: asActivityPeriod(undefined) };
+export const DEFAULT_PREFS: Prefs = { scope: 'all', tab: 'summary', sort: { key: 'todayGlPct', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), columnsV: 7, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', dividendsOf: 'all', activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', adpActivityPeriod: asActivityPeriod(undefined) };
 const KEY = 'accounts.prefs';
 
 export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): Prefs {
@@ -95,6 +99,8 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
       collapsed: Array.isArray(p.collapsed) ? p.collapsed.filter((x): x is string => typeof x === 'string') : [],
       merge: p.merge === true,
       adpHidden: asAdpHidden(p.adpHidden),
+      adpContribSpans: asSpans(p.adpContribSpans),
+      adpIncomeSpans: asSpans(p.adpIncomeSpans),
       sort: p.sort && typeof p.sort.key === 'string' && (p.sort.dir === 1 || p.sort.dir === -1) ? p.sort : DEFAULT_PREFS.sort,
     };
   } catch {

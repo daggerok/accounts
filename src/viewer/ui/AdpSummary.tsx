@@ -3,13 +3,17 @@ import { memo, useMemo } from 'react';
 import { adpFlows, adpHoldings, adpIn, adpSeries, type AdpStore } from '../../shared/adp/mykplan';
 import { fundInfo } from '../app/adp-fund';
 import { adpShown, type AdpSourceChip } from '../app/adp-sources';
-import { periodBounds } from '../app/derive';
 import { t } from '../app/i18n';
+import { prefs, setPrefs } from '../app/prefs';
+import { shownSpans, spanBounds, type Span } from '../app/spans';
 import { BalanceChart, PnlRows } from './BalanceChart';
 import { BalanceHead, FactRow, ReturnFacts } from './BalanceHead';
 import { returnFacts } from '../app/pnl';
 import { Card } from './Card';
 import { qty, usd } from './format';
+import { SpanPills, spanName } from './SpanPills';
+import { animate } from './animate';
+import { useStore } from './useStore';
 
 // ADP Summary (owner 2026-11-30): the 401k at a glance, from the history the script reads on mykplan. The balance is
 // the funds' value at the end of each month read and on the last price day (owner: the chart by month ends and today,
@@ -18,14 +22,15 @@ import { qty, usd } from './format';
 export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { store: AdpStore; hidden: readonly AdpSourceChip[]; today: string }) {
   const series = useMemo(() => adpSeries(store), [store]);
   const holdings = useMemo(() => adpHoldings(store), [store]);
-  const b = periodBounds(today);
   // the balance is the whole 401k (mykplan gives it per fund, not per source); the contributions and the earnings
   // follow the money sources chosen in the navbar (app/adp-sources.ts)
   const rows = useMemo(() => adpShown(store.rows, hidden), [store, hidden]);
-  const all = useMemo(() => adpIn(rows, '0000-01-01', '9999-12-31'), [rows]);
-  const year = useMemo(() => adpIn(rows, b.year[0], b.year[1]), [rows, b.year[0]]);
-  const quarter = useMemo(() => adpIn(rows, b.quarter[0], b.quarter[1]), [rows, b.quarter[0]]);
-  const month = useMemo(() => adpIn(rows, b.month[0], b.month[1]), [rows, b.month[0]]);
+  // each span's sums once (owner 2026-12-01: MTD QTD YTD 1Y All, each card shows the spans chosen on it)
+  const sums = useMemo(() => new Map((['MTD', 'QTD', 'YTD', '1Y', 'All'] as const).map((s) => { const [from, to] = spanBounds(s, today); return [s, adpIn(rows, from, to)] as const; })), [rows, today]);
+  const pr = useStore(prefs);
+  const contribSpans = shownSpans(pr.adpContribSpans);
+  const incomeSpans = shownSpans(pr.adpIncomeSpans);
+  const chips = (key: 'adpContribSpans' | 'adpIncomeSpans') => <SpanPills value={pr[key]} label={t('Time spans of the card')} onChange={(v: Span[]) => animate(() => setPrefs({ [key]: v }))} />;
   // no balance read yet (a script before 0.1.51, or the first read still running): no $0.00 and -100%, a hint instead
   const read = series.length > 0;
   const value = read ? series[series.length - 1]!.value : 0;
@@ -57,12 +62,14 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
         <BalanceChart series={series} of="adpPeriod" flows={flows} empty={read ? undefined : noBalance} />
       </Card>
 
-      {/* my contributions and the employer's: this year, quarter and month and since the plan began (owner 2026-11-30: "add
-          this Q and this M"), the shortest first (owner: "use proper order MTD QTD YTD All time") */}
-      <Card id="adp-contributions" title={t('Contributions')}>
+      {/* my contributions and the employer's: this month, quarter and year, the last year and since the plan began
+          (owner 2026-11-30: "add this Q and this M"), the shortest first (owner: "use proper order MTD QTD YTD All time");
+          the spans chosen on the chips after the title (owner 2026-12-01) */}
+      <Card id="adp-contributions" title={t('Contributions')} lead={chips('adpContribSpans')}>
         {(() => {
-          const cols = [{ k: 'M', name: t('MTD'), v: month }, { k: 'Q', name: t('QTD'), v: quarter }, { k: 'Y', name: t('YTD'), v: year }, { k: 'A', name: t('All time'), v: all }];
-          const line = (name: string, of: (v: typeof all) => number, strong?: boolean) => (
+          const cols = contribSpans.map((s) => ({ k: s, name: spanName(s), v: sums.get(s)! }));
+          type Sums = (typeof cols)[number]['v'];
+          const line = (name: string, of: (v: Sums) => number, strong?: boolean) => (
             <tr className={strong ? 'font-semibold' : ''}><td className={strong ? '' : 'text-slate-500 dark:text-slate-400'}>{name}</td>{cols.map((c) => <td key={c.k} className="num pl-3 text-right">{usd(of(c.v))}</td>)}</tr>
           );
           return (
@@ -80,9 +87,9 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
       </Card>
 
       {/* the fund's dividends and earnings, reinvested in it (the fund pays no cash) */}
-      <Card id="adp-income" title={t('Dividends and earnings')}>
+      <Card id="adp-income" title={t('Dividends and earnings')} lead={chips('adpIncomeSpans')}>
         <div className="flex flex-wrap justify-between gap-x-6 gap-y-3" data-adp-income>
-          {[{ k: 'M', name: t('MTD'), v: month.dividends }, { k: 'Q', name: t('QTD'), v: quarter.dividends }, { k: 'Y', name: t('YTD'), v: year.dividends }, { k: 'A', name: t('All time'), v: all.dividends }].map((x) => (
+          {incomeSpans.map((s) => ({ k: s, name: spanName(s), v: sums.get(s)!.dividends })).map((x) => (
             <div key={x.k} className="flex-auto"><div className="text-xs text-slate-500 dark:text-slate-400">{x.name}</div><div className="num text-xl font-semibold">{usd(x.v)}</div></div>
           ))}
         </div>
