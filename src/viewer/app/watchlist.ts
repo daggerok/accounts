@@ -30,14 +30,37 @@ export function watchlist(ps: readonly Position[], accounts: readonly Account[],
   return Array.from(by.values()).sort((a, b) => (b.marketCap ?? -1) - (a.marketCap ?? -1) || (a.symbol < b.symbol ? -1 : 1));
 }
 
+/**
+ * The tickers that need a second spelling in a watchlist (scio-examples' BuildFidelityAccountsWatchlistScioApp and
+ * fidelity-reports `TICKER_ALIASES`; owner 2026-12-01: "watch list is not producing anymore BRK.B from NYSE, instead we
+ * see BRKB which is from BYMA"): Fidelity writes BRKB, TradingView finds that on BYMA and the NYSE share as BRK.B; a few
+ * foreign names need their US exchange. Both spellings go out, as in the earlier apps
+ */
+export const TICKER_ALIASES: Record<string, readonly string[]> = {
+  BRKB: ['BRKB', 'BRK.B'], 'BRK.B': ['BRKB', 'BRK.B'], 'BRK/B': ['BRKB', 'BRK.B'],
+  TTE: ['TTE', 'NYSE:TTE'], 'NYSE:TTE': ['TTE', 'NYSE:TTE'],
+  BNS: ['BNS', 'NYSE:BNS'], 'NYSE:BNS': ['BNS', 'NYSE:BNS'],
+  PTC: ['PTC', 'NASDAQ:PTC'], 'NASDAQ:PTC': ['PTC', 'NASDAQ:PTC'],
+  OR: ['OR', 'NYSE:OR'], 'NYSE:OR': ['OR', 'NYSE:OR'],
+  MC: ['MC', 'NYSE:MC'], 'NYSE:MC': ['MC', 'NYSE:MC'],
+  AMP: ['AMP', 'NYSE:AMP'], 'NYSE:AMP': ['AMP', 'NYSE:AMP'],
+};
+/** the tickers of an export in the list's order, each with its aliases, every spelling once; a Fidelity class share with
+ * a slash is a dot (BRK/B -> BRK.B) */
+export function exportTickers(rows: readonly WatchRow[]): string[] {
+  const out: string[] = [];
+  rows.forEach((r) => (TICKER_ALIASES[r.symbol] ?? [r.symbol.replace('/', '.')]).forEach((t) => { if (!out.includes(t)) out.push(t); }));
+  return out;
+}
+
 /** one ticker a line: the watchlist text of fidelity-reports, the import of most brokerages */
-export const watchlistTxt = (rows: readonly WatchRow[]): string => rows.map((r) => `${r.symbol}\n`).join('');
+export const watchlistTxt = (rows: readonly WatchRow[]): string => exportTickers(rows).map((t) => `${t}\n`).join('');
 /**
  * TradingView's watchlist import: a section line "###<name>" and the tickers after it, comma separated (its Import list
  * takes a .txt like this). A Fidelity class share with a slash is a dot there (BRK/B -> BRK.B)
  */
 export const tradingViewTxt = (title: string, rows: readonly WatchRow[]): string =>
-  `###${title.replace(/[,\n#]/g, ' ').trim()}\n${rows.map((r) => r.symbol.replace('/', '.')).join(',')}\n`;
+  `###${title.replace(/[,\n#]/g, ' ').trim()}\n${exportTickers(rows).join(',')}\n`;
 const cell = (v: string): string => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
 /** the table as CSV with a header: Symbol, Name, Market cap, Type, Accounts (the table's order) */
 export function watchlistCsv(rows: readonly WatchRow[]): string {
