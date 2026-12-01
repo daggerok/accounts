@@ -38,6 +38,7 @@ export const RU: Record<string, string> = {
   'Dividends and interest paid in': 'Полученные дивиденды и проценты',
   'Contributions, rollovers and withdrawals up to the last balance': 'Взносы, переводы из других планов и снятия до последнего баланса',
   'Fund': 'Фонд',
+  'Dividends in': 'Дивиденды в',
   'Allocation by fund': 'Распределение по фондам',
   'Allocation by tax': 'Распределение по налогам',
   'Roth, tax-free': 'Roth, без налога',
