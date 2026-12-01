@@ -25,8 +25,13 @@ import { transactions } from '../app/data';
 import { qualifiedTotals, taxable } from '../../shared/tax';
 import { QualifiedTag } from './QualifiedTag';
 import { useSymbolTax } from './useSymbolTax';
+import { INCOME_SPANS, shownSpans, type Span } from '../app/spans';
+import { SpanPills } from './SpanPills';
 import { lang, t } from '../app/i18n';
 import { maskAccount, pct, qty, signedUsd, siteDate, usd, usd0 } from './format';
+
+// the Income tiles' and chips' words: received this month / the month's total
+const INCOME_NAME = (): Partial<Record<Span, string>> => ({ MTD: t('MTD / M'), QTD: t('QTD / Q'), YTD: t('YTD / Y') });
 
 // a line of tickers in one colour, the commas plain
 function Tickers({ symbols, tone, title }: { symbols: string[]; tone: 'gain' | 'loss'; title: string }) {
@@ -198,11 +203,14 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
           calendar year, quarter and month (received and still to come), with a bar of the received share. Received so far
           is `--` and the bar an empty track until the transactions history is read; the total is the dividends from each
           position's pay date stepped by its frequency (incomeIn); Fidelity's own annual estimate in the bottom line */}
-      <Card id="income" title={t('Income')} tools={<KindFilter value={pr.incomeOf} label={t('Income of')} onChange={(v) => animate(() => setPrefs({ incomeOf: v }))} />}>
+      {/* which of the three show: the span chips between the title and ETFs Stocks (owner 2026-12-01: "Multiselections
+          MTD/M QTD/Q YTD/Y chips so we will control what we wanna see") */}
+      <Card id="income" title={t('Income')} lead={<SpanPills value={pr.incomeSpans} of={INCOME_SPANS} labelOf={(s) => INCOME_NAME()[s] ?? s} label={t('Time spans of the card')} onChange={(v) => animate(() => setPrefs({ incomeSpans: v }))} />}
+        tools={<KindFilter value={pr.incomeOf} label={t('Income of')} onChange={(v) => animate(() => setPrefs({ incomeOf: v }))} />}>
         {/* the tiles take the width their numbers need, never cut (owner 2026-11-24: "values without ...", the year wider);
             the total is in whole dollars; on a narrow card they wrap */}
         <div className="flex flex-wrap justify-between gap-x-6 gap-y-3" data-income>
-          {[{ key: 'M', name: t('MTD / M'), v: incM }, { key: 'Q', name: t('QTD / Q'), v: incQ }, { key: 'Y', name: t('YTD / Y'), v: incY }].map(({ key, name, v }) => (
+          {shownSpans(pr.incomeSpans, INCOME_SPANS).map((span) => ({ key: span[0]!, name: INCOME_NAME()[span] ?? span, v: span === 'MTD' ? incM : span === 'QTD' ? incQ : incY })).map(({ key, name, v }) => (
             // received so far is a fact only the transactions history gives (owner 2026-11-24: the estimate from today's
             // shares overstated it): -- until it is read; the total is the plan at today's holdings
             <div key={key} className="flex-auto" data-income-period={key} title={v.received === null ? t('planned {total} at today\'s holdings; still to come {coming}', { total: usd(v.planned), coming: usd(v.coming) }) : t('received {received} of the planned {total}; still to come {coming}', { received: usd(v.received), total: usd(v.planned), coming: usd(v.coming) })}>

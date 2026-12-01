@@ -1,21 +1,24 @@
 /// <reference lib="esnext" />
-// The time spans of the ADP Summary's Contributions and Dividends and earnings cards (owner 2026-12-01: "a panel for
-// timeframes with multiselection MTD QTD YTD 1Y All, so if we selected only YTD and All we should see only two"): each
-// chip on and off on its own, the shown ones always in this order, shortest first; none on shows every span, as the
-// ETFs and Stocks chips do (app/pair.ts). Each card keeps its own choice
+// The time spans of a card (owner 2026-12-01: "a panel for timeframes with multiselection MTD QTD YTD 1Y All, so if we
+// selected only YTD and All we should see only two"; ADP Summary's Contributions and Dividends and earnings, Fidelity
+// Summary's Income with MTD QTD YTD only): each chip on and off on its own, the shown ones always in this order,
+// shortest first; none on shows every span of the card, as the ETFs and Stocks chips do (app/pair.ts). Each card keeps
+// its own choice. `of`: the spans a card offers
 import { periodBounds } from './derive';
 
 export const SPANS = ['MTD', 'QTD', 'YTD', '1Y', 'All'] as const;
 export type Span = (typeof SPANS)[number];
 
 /** a saved choice back to spans in their order: anything else is dropped, no saved value is every span */
-export const asSpans = (x: unknown): Span[] => (Array.isArray(x) ? SPANS.filter((s) => x.indexOf(s) >= 0) : SPANS.slice());
+export const asSpans = (x: unknown, of: readonly Span[] = SPANS): Span[] => (Array.isArray(x) ? of.filter((s) => x.indexOf(s) >= 0) : of.slice());
 
 /** a click on a chip: on -> off, off -> on, the result in the spans' order */
-export const toggleSpan = (on: readonly Span[], s: Span): Span[] => SPANS.filter((x) => (x === s ? on.indexOf(x) < 0 : on.indexOf(x) >= 0));
+export const toggleSpan = (on: readonly Span[], s: Span, of: readonly Span[] = SPANS): Span[] => of.filter((x) => (x === s ? on.indexOf(x) < 0 : on.indexOf(x) >= 0));
 
-/** the spans drawn: the chosen ones, or every span when none is chosen */
-export const shownSpans = (on: readonly Span[]): Span[] => (on.length ? SPANS.filter((s) => on.indexOf(s) >= 0) : SPANS.slice());
+/** the spans drawn: the chosen ones, or every span of the card when none is chosen */
+export const shownSpans = (on: readonly Span[], of: readonly Span[] = SPANS): Span[] => (on.length ? of.filter((s) => on.indexOf(s) >= 0) : of.slice());
+/** the spans of Fidelity Summary's Income: this month, quarter and year */
+export const INCOME_SPANS: readonly Span[] = ['MTD', 'QTD', 'YTD'];
 
 /**
  * The days of a span, ISO from and to, both included: the calendar month, quarter and year of today (their ends lie
