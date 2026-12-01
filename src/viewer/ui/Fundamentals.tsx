@@ -11,7 +11,8 @@ import { Zoom } from './Zoom';
 export function FundamentalsCell({ p, empty }: { p: Position; empty: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const from = useRef<HTMLButtonElement>(null);
-  const frame = fundamentalsFrame(p);
+  // the page in this viewer's theme at the moment the window opens
+  const frame = fundamentalsFrame(p, open && typeof document !== 'undefined' && document.documentElement.classList.contains('dark'));
   const page = fundamentalsUrl(p);
   if (!frame || !page) {
     return fundamentalsLater(p)
