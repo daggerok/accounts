@@ -614,6 +614,7 @@ export const RU: Record<string, string> = {
   'Reinvested': 'Реинвестировано',
   'Left as cash': 'Осталось деньгами',
   'Qualified': 'Квалифицированный',
+  'How the dividends are taxed: qualified or not by the payments of this year, tax-free in a Roth account, likely when no payment was seen yet': 'Как облагаются дивиденды: квалифицированные или нет по выплатам этого года, без налога на счёте Roth, вероятно - если выплат ещё не было',
   'of': 'из',
   'Non-qualified': 'Неквалифицированный',
   'Tax-free': 'Без налога',
