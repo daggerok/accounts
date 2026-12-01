@@ -274,11 +274,19 @@ export function adpTotals(rows: readonly AdpTxn[]): { mine: number; employer: nu
   return { mine: c(mine), employer: c(employer), dividends: c(dividends) };
 }
 
-/** the plan's value over time: the funds' ending balances summed per day, oldest first */
+/**
+ * The plan's value over time: the funds' ending balances summed per day, oldest first. It starts at $0 the day before
+ * the first money came in (owner 2026-12-01: "start the ADP chart from $0"): the first balance is a month end, weeks
+ * after the first contribution, and the line began there as if the plan had always held that much
+ */
 export function adpSeries(store: AdpStore): Array<{ date: string; value: number }> {
   const by = new Map<string, number>();
   (store.balances ?? []).forEach((b) => by.set(b.date, (by.get(b.date) ?? 0) + b.value));
-  return Array.from(by.keys()).sort().map((date) => ({ date, value: Math.round(by.get(date)! * 100) / 100 }));
+  const out = Array.from(by.keys()).sort().map((date) => ({ date, value: Math.round(by.get(date)! * 100) / 100 }));
+  const first = store.rows.reduce((d, r) => ((r.kind === 'contribution' || r.kind === 'transferIn') && (!d || r.date < d) ? r.date : d), '');
+  if (!out.length || !first || first > out[0]!.date) return out;
+  const before = new Date(Date.parse(`${first}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  return [{ date: before, value: 0 }].concat(out);
 }
 
 /** the funds held at the newest balance day (a fund sold out ends at zero and is left out) */
