@@ -136,3 +136,16 @@ test('periods go shortest first by the series last day: a to-date period moves b
   expect(jan.indexOf('YTD')).toBeLessThan(jan.indexOf('1M'));
 });
 
+test('days on a series of month ends start at the last month end, and sort among the short periods', () => {
+  // made-up month ends of a 401k, the last on the last price day
+  const m: Point[] = ['2026-07-31', '2026-08-31', '2026-09-30', '2026-10-31', '2026-11-27'].map((date, i) => ({ date, value: 100 + i }));
+  expect(periodSlice(m, '1D')[0]!.date).toBe('2026-10-31');
+  expect(periodSlice(m, '3D')[0]!.date).toBe('2026-10-31'); // not Aug 31: three points back are three months
+  const order = periodsFor(m);
+  expect(order.indexOf('3D')).toBeLessThan(order.indexOf('1W'));
+  expect(order.indexOf('3D')).toBeGreaterThan(order.indexOf('1D'));
+  expect(order.indexOf('3D')).toBeLessThan(order.indexOf('QTD'));
+  // a daily series keeps n closes: Monday's 3D starts on the Wednesday before
+  const d = closes('2026-11-02', '2026-11-30'); // last = Mon 2026-11-30
+  expect(periodSlice(d, '3D')[0]!.date).toBe('2026-11-25');
+});
