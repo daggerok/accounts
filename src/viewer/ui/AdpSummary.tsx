@@ -97,11 +97,13 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
             <div className="flex flex-col gap-2 text-sm" data-adp-fund>
               <div className="font-medium">{info?.name ?? h.fund}</div>
               {info && <div className="text-xs text-slate-500 dark:text-slate-400">{info.kind} · {t('tracks the {index}', { index: info.benchmark })} · ISIN {info.isin}</div>}
-              <table className="text-xs"><tbody className="[&_td]:py-0.5">
-                <FactRow name={t('Units')}>{qty(h.quantity)}</FactRow>
-                <FactRow name={t('Unit price')}>{usd(h.price)}</FactRow>
-                <FactRow name={t('Value')} strong>{usd(h.value)}</FactRow>
-              </tbody></table>
+              {/* one row under its heads, to take less room (owner 2026-12-01: "header Units, Unit price and Value and then
+                  next row is actual values") */}
+              <table className="w-full text-xs" data-adp-fund-row><thead><tr className="text-slate-500 dark:text-slate-400 [&>th]:font-normal">
+                <th className="text-left">{t('Units')}</th><th className="text-right">{t('Unit price')}</th><th className="text-right">{t('Value')}</th>
+              </tr></thead><tbody><tr className="num [&>td]:pt-0.5">
+                <td className="text-left">{qty(h.quantity)}</td><td className="text-right">{usd(h.price)}</td><td className="text-right font-semibold">{usd(h.value)}</td>
+              </tr></tbody></table>
               {info && <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">{info.docs.map((d) => <a key={d.url} href={d.url} target="_blank" rel="noreferrer" className="underline decoration-dotted hover:text-slate-900 dark:hover:text-slate-200">{d.label}</a>)}</div>}
             </div>
           </Card>
