@@ -30,12 +30,17 @@ const near3 = (x: number): number => Math.round(x * 1000) / 1000;
 /** Fidelity's market cap words to the money in them: "Large cap ($234.93B)" -> "234.93B" (fidelity-reports formatMarketCap) */
 export const capOf = (text: string | undefined): string => /\$\s*([\d,.]+\s*[KMBT]?)/i.exec(text ?? '')?.[1]?.replace(/\s/g, '') ?? '';
 
-/** the multiples to show: kept while some position needs it, stopping after the first one every position needs */
-export function activeMultiples(needs: ReadonlyArray<readonly number[]>): number[] {
+/**
+ * The steps to show (fidelity-reports `activeColumnLabels`), indexes into each position's list of what it still needs:
+ * kept while some position needs at least `min`, stopping after the first one no position has reached yet. Dividends
+ * keeps any cent, Investments a step worth a $1 order
+ */
+export function activeMultiples(needs: ReadonlyArray<readonly number[]>, min = 0.01): number[] {
   const kept: number[] = [];
-  for (let i = 0; i < DIVIDEND_MULTIPLIERS.length; i++) {
+  const steps = needs.reduce((n, d) => Math.max(n, d.length), 0);
+  for (let i = 0; i < steps; i++) {
     const values = needs.map((d) => d[i]!);
-    if (values.some((v) => v > 0)) {
+    if (values.some((v) => v >= min)) {
       kept.push(i);
       if (!values.some((v) => v === 0)) break;
     }
