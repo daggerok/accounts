@@ -35,11 +35,15 @@ export const taxable = (a: { type?: string; group?: string; name?: string }): bo
 
 /**
  * The years to ask for now, oldest first: the current one always (it grows and may be reclassified); the last one too
- * while its 1099 may still change (January to March) or when an account lacks it; each older year since `first` once
+ * while its 1099 may still change (every day January to March), then on the 1st and the 15th of each month for a
+ * corrected 1099 (owner 2026-12-01: a payment that turns qualified or non-qualified later must be shown "as soon as we
+ * know"), or when an account lacks it; each older year since `first` once. A read replaces that year's marks
+ * (mergeMarks) and the rows take the new ones (markQualified), so a changed mark shows on the next read
  */
 export function yearsToRead(first: number, today: string, accounts: ReadonlyArray<{ number: string }>, have: Record<string, number[]>): number[] {
   const now = Number(today.slice(0, 4));
-  const early = Number(today.slice(5, 7)) <= 3;
+  const day = Number(today.slice(8, 10));
+  const early = Number(today.slice(5, 7)) <= 3 || day === 1 || day === 15;
   const out: number[] = [];
   for (let y = Math.min(first, now); y <= now; y++) {
     const kept = accounts.every((a) => (have[a.number] ?? []).indexOf(y) >= 0);

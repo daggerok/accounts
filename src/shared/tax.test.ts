@@ -88,6 +88,11 @@ test('the years to read: this year always, an earlier one once, the last one aga
   expect(yearsToRead(2024, '2026-11-29', a, { T1: [2024, 2025, 2026], T2: [2024] })).toEqual([2025, 2026]);
   expect(yearsToRead(2024, '2027-02-10', a, { T1: [2024, 2025, 2026], T2: [2024, 2025, 2026] })).toEqual([2026, 2027]);
   expect(yearsToRead(2028, '2026-11-29', a, {})).toEqual([2026]);
+  // a corrected 1099 after March: the last year again on the 1st and the 15th
+  const all = { T1: [2024, 2025, 2026], T2: [2024, 2025, 2026] };
+  expect(yearsToRead(2024, '2026-12-01', a, all)).toEqual([2025, 2026]);
+  expect(yearsToRead(2024, '2026-12-15', a, all)).toEqual([2025, 2026]);
+  expect(yearsToRead(2024, '2026-12-02', a, all)).toEqual([2026]);
 });
 
 test('per ticker and in dollars', () => {
