@@ -99,3 +99,13 @@ export function mayLead(raw: unknown, me: string, now: number, fresh = ADP_LEAD_
  */
 export const REENTER_GAP_MS = 60 * 60 * 1000;
 export const mayReenter = (lastAt: unknown, now: number): boolean => typeof lastAt !== 'number' || lastAt > now || now - lastAt >= REENTER_GAP_MS;
+
+/** mykplan's page after an idle session timed out ("Log Off", ParticipantNonSecure_Net/ISITimeout.html) */
+export const isAdpTimeout = (pathname: string): boolean => /^\/ParticipantNonSecure_Net\/ISITimeout\.html$/i.test(pathname);
+/**
+ * What the timed-out tab does (owner 2026-12-01: "if session expired we need to open from scratch and login"): mykplan's
+ * entry again, so its sign-in types the saved login and the read goes on, when there is a reason to read: a fresh ask of
+ * the viewer (a reload), or 👀 on and the hourly read due. Otherwise it waits on the page: signing in only to time out
+ * again would bring the sign-in to the front for nothing
+ */
+export const timeoutNext = (s: { asked: boolean; watching: boolean; due: boolean }): 'enter' | 'wait' => (s.asked || (s.watching && s.due) ? 'enter' : 'wait');

@@ -10,7 +10,7 @@ import { COMMAND_KEY, SYNC_AT_KEY, freshCommand, syncAllowed } from './command';
 import { ADP_KEY, DATASET_KEY, RUN_KEY, SHEETS_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, gmDelete, gmGet, gmMigrate, gmOpenTab, gmSet, gmWatch } from './gm';
 import { EARLIER_NAME, migrateStorage } from '../shared/rename';
 import { NoPriceDay, SessionEnded, SiteTrouble, parseAdpStore, readAdpHistory, type AdpStore } from '../shared/adp/mykplan';
-import { adpAsk, adpDue, authPage, mayLead, mayReenter, shouldOpenAdp, type Lead, mykplanPost, nextResume, resumeTries } from './adp-sync';
+import { adpAsk, adpDue, authPage, isAdpTimeout, mayLead, mayReenter, shouldOpenAdp, timeoutNext, type Lead, mykplanPost, nextResume, resumeTries } from './adp-sync';
 import { MYKPLAN_ENTRY, MYKPLAN_HOME, POSITIONS_URL } from './header';
 import { PAGE_TAG, askGrid, injectPageReader } from './inject';
 import { pagePost, readHistory } from './history-sync';
@@ -910,7 +910,32 @@ function onMykplan(): void {
   setInterval(() => { if (watching()) void run(false); }, DUE_TICK_MS);
 }
 
-if (location.hostname === 'mykplan.adp.com') onMykplan();
+// mykplan's Log Off page of a timed-out session: back through the entry when a read is wanted (adp-sync.ts timeoutNext)
+function onAdpTimeout(): void {
+  const badge = mountBadge(VERSION, () => {}, loginHooks('adp'), 'adp', panelHooks());
+  followPanel(badge);
+  badge.status('mykplan ended the session for inactivity: signing in again on the next read (a reload of the viewer, or 👀 hourly)');
+  // an ADP tab is open: the viewer does not open another one, and this one takes the asks
+  beatAdpTab();
+  let gone = false;
+  const check = (asked: boolean) => {
+    if (gone) return;
+    const kept = parseAdpStore(gmGet<string>(ADP_KEY, ''));
+    const watching = gmGet<boolean>(WATCH_KEY, false) === true;
+    if (timeoutNext({ asked, watching, due: !kept || adpDue(kept.at, Date.now()) }) !== 'enter') return;
+    gone = true;
+    // the ask stays for the signed-in page (takeAdpCommand on load); the resume mark lets the sign-in and the read go on
+    gmSet(ADP_RESUME_KEY, nextResume(0, Date.now()));
+    badge.status('signing in to mykplan again for a read…');
+    location.href = MYKPLAN_ENTRY;
+  };
+  check(!!freshCommand(gmGet<string | null>(ADP_COMMAND_KEY, null), Date.now()));
+  gmWatch(ADP_COMMAND_KEY, (raw) => check(!!freshCommand(raw, Date.now())));
+  setInterval(() => check(false), DUE_TICK_MS);
+}
+
+if (location.hostname === 'mykplan.adp.com' && isAdpTimeout(location.pathname)) onAdpTimeout();
+else if (location.hostname === 'mykplan.adp.com') onMykplan();
 else if (location.hostname === 'online.adp.com' && isAdpSignin(location.pathname, location.search)) onLogin('adp');
 else if (location.hostname === 'digital.fidelity.com' && isLoginPage(location.pathname)) onLogin('fidelity');
 else if (location.hostname === 'digital.fidelity.com') onPortfolio();
