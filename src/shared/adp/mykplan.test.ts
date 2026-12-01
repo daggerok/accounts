@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { AUTH_WAIT, adpFlows, adpHoldings, adpIn, adpSeries, parseWindow, adpStoreFromRows, adpTotals, FIRST_MONTH, SessionEnded, earliestDay, hiddenFields, historyFields, isoDay, kindOf, lastPriceDay, num, parseAdpStore, parseHistory, readAdpHistory, replaceFrom, startOf, usDay, type AdpStore, type AdpTxn } from './mykplan';
+import { AUTH_WAIT, adpFlows, errorText, adpHoldings, adpIn, adpSeries, parseWindow, adpStoreFromRows, adpTotals, FIRST_MONTH, SessionEnded, earliestDay, hiddenFields, historyFields, isoDay, kindOf, lastPriceDay, num, parseAdpStore, parseHistory, readAdpHistory, replaceFrom, startOf, usDay, type AdpStore, type AdpTxn } from './mykplan';
 
 // made-up funds and amounts in the page's shape: 12 cells a row, the fund on the first row of its block
 const row = (fund: string, date: string, pay: string, type: string, units: string, price: string, amount: string) =>
@@ -136,4 +136,26 @@ test('the flows of the 401k are the money in and out, not what it earned', () =>
   const row = (kind: AdpTxn['kind'], net: number) => ({ date: '2026-01-15', payDate: '', fund: 'F', type: '', kind, source: '' as const, quantity: 0, price: 0, net });
   const flows = adpFlows([row('contribution', 100), row('transferOut', -40), row('transferIn', 40), row('dividend', 5), row('fee', -1), row('withdrawal', -30)]);
   expect(flows.map((f) => f.net)).toEqual([100, -40, 40, -30]);
+});
+
+test('an error page with no date rule is asked once more; twice in a row says what the page said', async () => {
+  const ERR = 'https://mykplan.adp.com/ParticipantSecure_Net/ErrorPage.aspx';
+  const OK = 'https://mykplan.adp.com/ParticipantSecure_Net/TransactionHistoryPrint.aspx';
+  // the read starts in October (the last month end kept is Oct 31)
+  const before: AdpStore = { version: 1, at: 'x', through: '2026-10-31', balances: [{ date: '2026-10-31', fund: 'F', quantity: 1, price: 1, value: 1 }], rows: [] };
+  // made-up error page of the site
+  const bad = '<html><head><script>x()</script></head><body><h1>Oops</h1><p>An unexpected error has occurred. Please try again later.</p></body></html>';
+  const asked: string[] = [];
+  await readAdpHistory(before, '2026-10-31', async (from, to) => {
+    asked.push(`${from}..${to}`);
+    return asked.length === 1 ? { url: ERR, html: bad } : { url: OK, html: from === '2026-10-01' ? OCT : page([]) };
+  }, () => 'now');
+  // the first window asked twice (the error, then its answer), the read went on
+  expect(asked[0]).toBe(asked[1]!);
+  expect(asked[asked.length - 1]).toBe('2026-10-01..2026-10-31');
+  await expect(readAdpHistory(before, '2026-10-31', async () => ({ url: ERR, html: bad }), () => 'now')).rejects.toThrow('An unexpected error has occurred.');
+  expect(errorText('<body><p>Just a page</p></body>')).toBe('Just a page');
+  // an error page about the session is the end of the session: the tab signs in again and reads on
+  const gone = '<html><body><p>Your session has expired. Please log in again.</p></body></html>';
+  await expect(readAdpHistory(before, '2026-10-31', async () => ({ url: ERR, html: gone }), () => 'now')).rejects.toBeInstanceOf(SessionEnded);
 });
