@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 // A button that opens a short list of actions under itself (Export and Import in ⚙️ Settings, owner 2026-11-27).
 // A click on an item, a click elsewhere or Esc closes it; ArrowDown and ArrowUp walk the items
@@ -8,6 +8,15 @@ export interface MenuItem { key: string; label: string; hint?: string }
 export function MenuButton({ label, title, items, active, onPick, name }: { label: string; title?: string; items: MenuItem[]; active?: boolean; onPick: (key: string) => void; name: string }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  // the list hangs from the button's left edge, or from its right edge when that would leave the window (owner
+  // 2026-12-01: the Export of a report at the right end of its card was cut off)
+  const [right, setRight] = useState(false);
+  useLayoutEffect(() => {
+    if (!open) { setRight(false); return; }
+    const r = menu.current?.getBoundingClientRect();
+    if (r && r.right > (window.innerWidth || document.documentElement.clientWidth) - 8) setRight(true);
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
@@ -30,7 +39,7 @@ export function MenuButton({ label, title, items, active, onPick, name }: { labe
         {label}
       </button>
       {open && (
-        <div role="menu" className="absolute left-0 top-full z-30 mt-1 min-w-56 rounded-lg border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-600 dark:bg-slate-800">
+        <div ref={menu} role="menu" className={`absolute ${right ? 'right-0' : 'left-0'} top-full z-30 mt-1 min-w-56 rounded-lg border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-600 dark:bg-slate-800`} data-align={right ? 'right' : 'left'}>
           {items.map((it) => (
             <button key={it.key} type="button" role="menuitem" data-menu-item={it.key} onClick={() => { setOpen(false); onPick(it.key); }}
               className="block w-full rounded-md px-3 py-2 text-left text-xs hover:bg-slate-100 focus:bg-slate-100 focus:outline-none dark:hover:bg-slate-700 dark:focus:bg-slate-700">

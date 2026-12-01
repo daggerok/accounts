@@ -82,7 +82,7 @@ const FIELD_LABEL = (): Record<string, [string, string]> => ({
   volatility10: [t('Volatility 10D'), t('Volatility (10 day)')], volatility60: [t('Volatility 60D'), t('Volatility (60 day)')], volatility90: [t('Volatility 90D'), t('Volatility (90 day)')], volatility120: [t('Volatility 120D'), t('Volatility (120 day)')],
   prevShortInterest: [t('Prior short'), t('Previous short interest')], industryGroup: [t('Industry group'), t('Industry group')],
   news: [t('News'), t('Latest news headline')], holdingType: [t('Holding'), t('Holding type')], loaned: [t('Loaned'), t('Shares on loan')],
-  qualifiedDiv: [t('Qualified'), t("How this position's dividends are taxed. In a Roth or HSA account: Tax-free; in another retirement account: Tax-deferred. Else Qualified once Fidelity's tax info marks one of the security's payments qualified. Until then an estimate: Likely qualified for a US common stock and a plain US stock fund, Ordinary (non-qualified) for real estate trusts and other funds. No data: nothing to estimate from. Empty: the security pays no dividend")],
+  qualifiedDiv: [t('Qualified'), t("How this position's dividends are taxed. In a Roth or HSA account: Tax-free; in another retirement account: Tax-deferred. Else Qualified once Fidelity's tax info marks one of the security's payments qualified. Until then an estimate: Likely qualified for a US common stock and a plain US stock fund, Likely ordinary (non-qualified) for real estate trusts and other funds. No data: nothing to estimate from. Empty: the security pays no dividend")],
   cusip: [t('CUSIP'), t('CUSIP')], securityType: [t('Type'), t('Security type')], optionable: [t('Optionable'), t('Optionable')], currency: [t('Currency'), t('Currency')],
 });
 const fieldCols = (): Col[] => {
