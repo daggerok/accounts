@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { adpFlows, adpHoldings, adpIn, adpSeries, type AdpStore } from '../../shared/adp/mykplan';
-import { fundInfo } from '../app/adp-fund';
+import { adpSlices, fundInfo } from '../app/adp-fund';
 import { adpShown, type AdpSourceChip } from '../app/adp-sources';
 import { t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
@@ -9,6 +9,7 @@ import { shownSpans, spanBounds, type Span } from '../app/spans';
 import { BalanceChart, CARD_CHART_HEIGHT, PnlRows } from './BalanceChart';
 import { BalanceHead, FactRow, ReturnFacts } from './BalanceHead';
 import { returnFacts } from '../app/pnl';
+import { Allocation, AllocationBig, ViewSwitch } from './Allocation';
 import { Card } from './Card';
 import { qty, usd } from './format';
 import { SpanPills, spanName } from './SpanPills';
@@ -24,6 +25,7 @@ import { useMedia } from './useMedia';
 export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { store: AdpStore; hidden: readonly AdpSourceChip[]; today: string }) {
   const series = useMemo(() => adpSeries(store), [store]);
   const holdings = useMemo(() => adpHoldings(store), [store]);
+  const slices = useMemo(() => adpSlices(holdings), [holdings]);
   // the balance is the whole 401k (mykplan gives it per fund, not per source); the contributions and the earnings
   // follow the money sources chosen in the navbar (app/adp-sources.ts)
   const rows = useMemo(() => adpShown(store.rows, hidden), [store, hidden]);
@@ -84,12 +86,15 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
       </div>
 
       <div className="gap-4 md:columns-2 lg:gap-6 xl:columns-1">
-      {/* the fund held now, and its official documents, first at the right (owner 2026-12-01: "move plate fund on top"); (owner: "official info from official site of that fund") */}
-      {holdings.map((h) => {
-        const info = fundInfo(h.fund);
-        return (
-          <Card key={h.fund} id={`adp-fund-${h.fund}`} title={t('Fund')}>
-            <div className="flex flex-col gap-2 text-sm" data-adp-fund>
+      {/* the funds held now as an allocation, a donut or bars like Fidelity's allocation cards, first at the right (owner
+          2026-12-01: "move plate fund on top", "rename Fund to allocation ... table and donut view"); under it each fund
+          with its official documents (owner: "official info from official site of that fund") */}
+      <Card id="adp-allocation" title={t('Allocation')} tools={<ViewSwitch id="adp-allocation" />} expand={<AllocationBig id="adp-allocation" slices={slices} />}>
+        <Allocation id="adp-allocation" slices={slices} />
+        {holdings.map((h) => {
+          const info = fundInfo(h.fund);
+          return (
+            <div key={h.fund} className="flex flex-col gap-2 text-sm" data-adp-fund>
               <div className="font-medium">{info?.name ?? h.fund}</div>
               {info && <div className="text-xs text-slate-500 dark:text-slate-400">{info.kind} · {t('tracks the {index}', { index: info.benchmark })} · ISIN {info.isin}</div>}
               <table className="text-xs"><tbody className="[&_td]:py-0.5">
@@ -99,9 +104,9 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
               </tbody></table>
               {info && <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">{info.docs.map((d) => <a key={d.url} href={d.url} target="_blank" rel="noreferrer" className="underline decoration-dotted hover:text-slate-900 dark:hover:text-slate-200">{d.label}</a>)}</div>}
             </div>
-          </Card>
-        );
-      })}
+          );
+        })}
+      </Card>
 
 
       {/* my contributions and the employer's: this month, quarter and year, the last year and since the plan began
