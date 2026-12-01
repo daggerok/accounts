@@ -123,6 +123,20 @@ export function parseWindow(html: string): { rows: AdpTxn[]; ends: Array<{ fund:
   return { rows: out, ends };
 }
 
+/**
+ * What an error page of mykplan says, for the notice: the first sentence that reads like an error (error, unable,
+ * cannot, invalid, try again...), else the page's first words; at most 140 characters
+ */
+export function errorText(html: string): string {
+  const body = (/<body[^>]*>([\s\S]*)<\/body>/i.exec(html)?.[1] ?? html).replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, ' ');
+  const text = decode(body.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+  const said = /[^.!?]*(error|unable|cannot|can not|invalid|try again|not available|problem)[^.!?]*[.!?]?/i.exec(text)?.[0].trim();
+  return (said || text).slice(0, 140);
+}
+
+/** an error page that says the session is over: a sign-in on the way and the read goes on (main.ts onMykplan) */
+export const SESSION_WORDS = /session|expired|timed? ?out|log ?(in|on) again|sign ?in again|re-?authenticat/i;
+
 /** the last price day an error page names ("... last price date: 11/27/2026"), or '' */
 export function lastPriceDay(html: string): string {
   const m = /last price date[^0-9]{0,20}(\d{1,2}\/\d{1,2}\/\d{4})/i.exec(decode(html.replace(/<[^>]+>/g, ' ')));
@@ -189,10 +203,17 @@ export async function readAdpHistory(store: AdpStore | null, today: string, post
       page = await post(a, b);
       if (signedOut(page.url, page.html)) throw new SessionEnded();
     }
+    // an error page that names no date rule: asked once more (the site fails now and then; two tabs posting the form of
+    // one session at once did too, owner 2026-11-30: "mykplan answered an error page for 2026-10-01..2026-10-31")
+    if (/ErrorP/i.test(page.url) && !parseWindow(page.html)) {
+      if (SESSION_WORDS.test(errorText(page.html))) throw new SessionEnded();
+      page = await post(a, b);
+      if (signedOut(page.url, page.html) || (/ErrorP/i.test(page.url) && SESSION_WORDS.test(errorText(page.html)))) throw new SessionEnded();
+    }
     const win = parseWindow(page.html);
     const rows = win ? win.rows : null;
     if (win) win.ends.forEach((e) => ends.push({ date: b, ...e }));
-    if (rows === null && /ErrorP/i.test(page.url)) throw new Error(`mykplan answered an error page for ${a}..${b}`);
+    if (rows === null && /ErrorP/i.test(page.url)) throw new Error(`mykplan answered an error page for ${a}..${b}: ${errorText(page.html)}`);
     // a month after the first one that had the table always has it (its beginning and ending balance at least), and so
     // does a month with stored rows: an answer without it there is not "nothing happened", and nothing read so far may
     // replace the stored rows. Months before the first activity have no table (seen live: May and June 2023)
