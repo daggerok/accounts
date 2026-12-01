@@ -4,6 +4,7 @@ import type { Account, Dataset, Position } from '../../shared/model';
 import { ofKind } from '../app/derive';
 import { dividendTable, dividendsCsv } from '../app/dividends-report';
 import { dripTable, dripsCsv } from '../app/drips-report';
+import { investmentTable, investmentsCsv } from '../app/investments-report';
 import { t } from '../app/i18n';
 import { pairKeeps } from '../app/pair';
 import { REPORTS, prefs, setPrefs, type Report } from '../app/prefs';
@@ -18,11 +19,11 @@ import { useStore } from './useStore';
 import { useSymbolTax, useTaxSide } from './useSymbolTax';
 
 // Fidelity Reports (owner 2026-12-01: the reports of fidelity-reports, built from the positions this viewer already has,
-// no files): Watchlist, Dividends, DRIPs. The navbar's account chips choose the accounts; every report has its own ETFs
+// no files): Watchlist, Investments, Dividends, DRIPs. The navbar's account chips choose the accounts; every report has its own ETFs
 // and Stocks, Qualified and Ordinary filters, the report is chosen in a dropdown right before ⬇ Export (owner), and each
 // exports its table
 const KIND_WORD = (): Record<string, string> => ({ etf: t('ETFs'), stock: t('Stocks') });
-const REPORT_NAME = (): Record<Report, string> => ({ watchlist: t('Watchlist'), dividends: t('Dividends'), drips: 'DRIPs' });
+const REPORT_NAME = (): Record<Report, string> => ({ watchlist: t('Watchlist'), investments: t('Investments'), dividends: t('Dividends'), drips: 'DRIPs' });
 
 export const Reports = memo(function Reports({ ds, accounts, title, today }: { ds: Dataset; accounts: Account[]; title: string; today: string }) {
   const pr = useStore(prefs);
@@ -50,7 +51,7 @@ export const Reports = memo(function Reports({ ds, accounts, title, today }: { d
   const props = { ps, accounts, name, today, tools: (exp: React.ReactNode) => <span className="flex flex-wrap items-center justify-end gap-2">{filters}{pick}{exp}</span> };
   return (
     <div className="-mb-4 lg:-mb-6" data-reports={report}>
-      {report === 'dividends' ? <DividendsReport {...props} /> : report === 'drips' ? <DripsReport {...props} /> : <WatchlistReport {...props} />}
+      {report === 'investments' ? <InvestmentsReport {...props} /> : report === 'dividends' ? <DividendsReport {...props} /> : report === 'drips' ? <DripsReport {...props} /> : <WatchlistReport {...props} />}
     </div>
   );
 });
@@ -118,6 +119,46 @@ function AccountTable({ account, n, children }: { account: Account; n: number; c
       <h3 className="text-sm font-semibold">{account.name} <span className="font-normal text-slate-500 dark:text-slate-400">{t('{n} positions', { n })}</span></h3>
       <div className="-mx-2 overflow-x-auto"><table className="w-full whitespace-nowrap text-sm">{children}</table></div>
     </section>
+  );
+}
+
+/**
+ * Investments: per shown account, how much more to put in so a position's cost basis reaches $2, $3 ... $100
+ * (app/investments-report.ts, the report of fidelity-reports); a table an account, the columns its own steps
+ */
+function InvestmentsReport({ ps, accounts, today, tools }: Props) {
+  const tables = useMemo(() => accounts.map((a) => investmentTable(a, ps)).filter((x) => x.lines.length > 0), [accounts, ps]);
+  const taxOf = useSymbolTax(accounts, ps);
+  const bySymbol = useMemo(() => new Map(ps.map((p) => [p.symbol, p] as [string, Position])), [ps]);
+  const exportAs = (k: string) => { if (k === 'csv') saveFile(`accounts-investments-${today}.csv`, investmentsCsv(tables), 'text/csv'); };
+  return (
+    <Card id="investments-report" title={t('Investments')} tools={tools(
+      <MenuButton name="investments-export" label={`⬇ ${t('Export')}`} title={t('The report as a file')} onPick={exportAs}
+        items={[{ key: 'csv', label: 'CSV', hint: t('Every shown account in one file, an Account column first') }]} />,
+    )}>
+      <p className="text-sm text-slate-500 dark:text-slate-400" data-investments-note>{t('How much more to put in so a position costs $2, $3 ... $100 in all: the dollars, then the shares to buy at the last price, rounded up. Only the steps some position still needs a $1 order for; the smallest need first, then the largest market cap')}</p>
+      {tables.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">{t('Every position of the shown accounts costs $100 or more')}</p>}
+      {tables.map((tb) => (
+        <AccountTable key={tb.account.number} account={tb.account} n={tb.lines.length}>
+          <thead><tr className={HEAD}>
+            <th className="!text-left">{t('Symbol')}</th><th className="!text-left">{t('Qualified')}</th><th>{t('Current $')}</th><th>{t('Costs $')}</th><th>{t('Shares')}</th><th>{t('Market cap')}</th>
+            {tb.steps.flatMap((n) => [<th key={`${n}$`}>{t('${n} Diff', { n })}</th>, <th key={`${n}s`}>{t('${n} Shares Diff', { n })}</th>])}
+          </tr></thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            {tb.lines.map((l) => {
+              const p = bySymbol.get(l.symbol);
+              return (
+                <tr key={l.symbol} className="num [&>td]:px-2 [&>td]:py-1.5 [&>td]:text-right">
+                  <td className="!text-left font-semibold">{l.symbol}</td><td className="!text-left">{p ? <QualifiedTag {...taxOf(p, tb.account)} /> : ''}</td>
+                  <td>{money(l.value)}</td><td>{money(l.cost)}</td><td>{l.shares.toFixed(3)}</td><td>{l.marketCapText}</td>
+                  {l.diffs.flatMap((d, i) => [<td key={`${i}$`} className={d === 0 ? 'text-slate-400' : ''}>{money(d)}</td>, <td key={`${i}s`} className={d === 0 ? 'text-slate-400' : ''}>{l.diffShares[i]!.toFixed(3)}</td>])}
+                </tr>
+              );
+            })}
+          </tbody>
+        </AccountTable>
+      ))}
+    </Card>
   );
 }
 
