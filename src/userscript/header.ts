@@ -11,6 +11,9 @@ export const SIGNIN_URL = 'https://digital.fidelity.com/prgw/digital/signin/';
 // the ADP 401k (owner 2026-11-30): its history page, read only (shared/adp/mykplan.ts)
 export const MYKPLAN_URL = 'https://mykplan.adp.com/ParticipantSecure_Net/';
 export const MYKPLAN_HOME = `${MYKPLAN_URL}participant/Home`;
+// mykplan's own entry after ADP's sign-in (the returnURL of the 401k sign-in): it builds a fresh mykplan session from the
+// ADP sign-in, or sends to the sign-in when that is over too (seen 2026-11-30)
+export const MYKPLAN_ENTRY = 'https://mykplan.adp.com/SecureRetirementRouting/login.aspx';
 // the ADP sign-in the 401k sends to when its session ended: the saved 🔑 login of the 401k (signin.ts isAdpSignin)
 export const ADP_SIGNIN_URL = 'https://online.adp.com/signin/';
 export const DEV_PORT = 1237;
