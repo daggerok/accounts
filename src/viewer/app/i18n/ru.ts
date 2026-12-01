@@ -39,6 +39,8 @@ export const RU: Record<string, string> = {
   'Contributions, rollovers and withdrawals up to the last balance': 'Взносы, переводы из других планов и снятия до последнего баланса',
   'Fund': 'Фонд',
   'Dividends in': 'Дивиденды в',
+  'Dividends in %': 'Дивиденды в %',
+  'Dividends in $': 'Дивиденды в $',
   'Fund allocation': 'Распределение по фондам',
   'Tax allocation': 'Распределение по налогам',
   'tracks the {index}': 'повторяет {index}',

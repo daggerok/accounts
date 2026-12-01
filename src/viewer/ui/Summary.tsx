@@ -81,12 +81,12 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
   const divSize = divSizeOf(pr.dividendsSort, pr.dividendsSize);
   // the order pills: on their own line in the card, and in the full view before the periods (owner 2026-11-27: "we must
   // have them to see to the left before existing chips"); there the table keeps this order until a column is sorted
-  // Dividends is one order chip; its unit, $ or %, a choice of one at the line's other end (owner 2026-12-01: options
-  // and chips apart, derive.ts DivChip)
+  // Dividends is one order chip (derive.ts DivChip); the line under the title's: how far ahead (a choice of one) on the
+  // left, the order chips on the right (owner 2026-12-01: "intervals move below"); the unit $ or % is the % $ switch by ⤢
   const divOrder = (className: string) => (
     <div className={`flex flex-wrap items-center justify-between gap-2 ${className}`} data-div-order>
-      <Pills items={['payout', 'yield'] as const} value={divSize} label={t('Dividends in')} labelOf={(k) => (k === 'payout' ? '$' : '%')}
-        onChange={(k) => animate(() => { const p = prefs.get(); setPrefs({ dividendsSize: k, dividendsSort: setDivSize(p.dividendsSort, k) }); })} />
+      <Pills items={DIV_WINDOWS} value={pr.dividendsWindow} label={t('Ex-dividend dates until')} labelOf={(w) => w}
+        onChange={(w) => animate(() => setPrefs({ dividendsWindow: w }))} />
       <OrderPills items={DIV_CHIPS} value={divChips(pr.dividendsSort)} label={t('Sort dividends by')} labelOf={(k) => divChipName[k]} className="justify-end"
         onToggle={(k) => animate(() => { const p = prefs.get(); setPrefs({ dividendsSort: toggleDivChip(p.dividendsSort, k, divSizeOf(p.dividendsSort, p.dividendsSize)) }); })} />
     </div>
@@ -122,12 +122,12 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
         <BalanceChart series={balance} flows={flows} exact={exact} />
       </Card>
 
-      {/* the % or $ choice in the middle, the ETFs Stocks chips at the right: a choice of one and a set of chips stand
-          apart (owner 2026-12-01: "separate options and multiselections") */}
+      {/* the ETFs Stocks chips in the middle, the % $ switch by ⤢: a choice of one and a set of chips stand apart, the
+          same on Upcoming dividends (owner 2026-12-01: "separate options and multiselections", "switch these buttons groups") */}
       <Card id="movers" title={t('Your top and bottom movers')}
-        lead={<HeadGroup place="middle" name="movers-by"><Toggle value={pr.moversBy} label={t('Sort movers by')} a={{ value: 'pct', text: '%', title: t('Movers by %') }} b={{ value: 'usd', text: '$', title: t('Movers by $') }}
-          onChange={(v) => animate(() => setPrefs({ moversBy: v }))} /></HeadGroup>}
-        tools={<KindFilter value={pr.moversOf} label={t('Movers of')} onChange={(v) => animate(() => setPrefs({ moversOf: v }))} />} expand={(
+        lead={<HeadGroup place="middle" name="movers-of"><KindFilter value={pr.moversOf} label={t('Movers of')} onChange={(v) => animate(() => setPrefs({ moversOf: v }))} /></HeadGroup>}
+        tools={<Toggle value={pr.moversBy} label={t('Sort movers by')} a={{ value: 'pct', text: '%', title: t('Movers by %') }} b={{ value: 'usd', text: '$', title: t('Movers by $') }}
+          onChange={(v) => animate(() => setPrefs({ moversBy: v }))} />} expand={(
         <div className="grid gap-6 md:grid-cols-2"><div><h3 className="mb-1 text-sm font-semibold gain">{t('Top')}</h3><MoversBig list={mBig.top} by={pr.moversBy} /></div><div><h3 className="mb-1 text-sm font-semibold loss">{t('Bottom')}</h3><MoversBig list={mBig.bottom} by={pr.moversBy} /></div></div>
       )}>
         <div ref={moversBox}>{m.top.length || m.bottom.length ? <Movers lists={[m.top, m.bottom]} at="card" /> : <Empty text={t('No price changes yet today')} />}</div>
@@ -153,12 +153,12 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
         </div>
       </Card>
 
-      {/* how far ahead, a choice of one in the middle, apart from the ETFs and Stocks chips at the right (owner 2026-11-24:
-          like the Balance periods, MTD by default; 2026-12-01: "separate options and multiselections") */}
+      {/* like Movers (owner 2026-12-01: "this is inconsistent"): ETFs Stocks in the middle, the % $ switch of the Dividends
+          order chip by ⤢, how far ahead on the line below (MTD by default) */}
       <Card id="dividends" title={t('Upcoming dividends')}
-        lead={<HeadGroup place="middle" name="div-window"><Pills items={DIV_WINDOWS} value={pr.dividendsWindow} label={t('Ex-dividend dates until')} labelOf={(w) => w}
-          onChange={(w) => animate(() => setPrefs({ dividendsWindow: w }))} /></HeadGroup>}
-        tools={<KindFilter value={pr.dividendsOf} label={t('Ex-dividend dates of')} onChange={(v) => animate(() => setPrefs({ dividendsOf: v }))} />}
+        lead={<HeadGroup place="middle" name="div-of"><KindFilter value={pr.dividendsOf} label={t('Ex-dividend dates of')} onChange={(v) => animate(() => setPrefs({ dividendsOf: v }))} /></HeadGroup>}
+        tools={<Toggle value={divSize === 'yield' ? 'pct' : 'usd'} label={t('Dividends in')} a={{ value: 'pct', text: '%', title: t('Dividends in %') }} b={{ value: 'usd', text: '$', title: t('Dividends in $') }}
+          onChange={(v) => animate(() => { const k = v === 'pct' ? 'yield' : 'payout'; const p = prefs.get(); setPrefs({ dividendsSize: k, dividendsSort: setDivSize(p.dividendsSort, k) }); })} />}
         bigTools={divOrder('')}
         expand={<DividendsTable rows={divs} ps={divPs} accounts={shownAccounts} />}>
         {/* the order on its own line under the title's line (owner 2026-11-27: the periods and the kinds stay beside the
