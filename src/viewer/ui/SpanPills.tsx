@@ -1,6 +1,7 @@
 /// <reference lib="esnext" />
 import { t } from '../app/i18n';
 import { SPANS, toggleSpan, type Span } from '../app/spans';
+import { HeadGroup } from './HeadGroup';
 import { PILL_GAP, pillClass, pillStyle } from './Pills';
 
 /** a span's name over its number in the card: the chips say MTD ... All, the columns MTD ... All time */
@@ -15,7 +16,7 @@ export const spanName = (s: Span): string => ({ MTD: t('MTD'), QTD: t('QTD'), YT
 export function SpanPills({ value, label, onChange, of = SPANS, labelOf, place }: { value: readonly Span[]; label: string; onChange: (v: Span[]) => void; of?: readonly Span[]; labelOf?: (s: Span) => string; place?: 'middle' | 'right' }) {
   const group = <SpanGroup value={value} label={label} onChange={onChange} of={of} labelOf={labelOf} />;
   if (!place) return group;
-  return <div className={`flex flex-1 gap-1 ${place === 'middle' ? 'justify-center' : 'justify-end'} max-sm:order-last max-sm:basis-full max-sm:justify-end`} data-span-line={place}>{group}</div>;
+  return <HeadGroup place={place} name="spans">{group}</HeadGroup>;
 }
 
 function SpanGroup({ value, label, onChange, of, labelOf }: { value: readonly Span[]; label: string; onChange: (v: Span[]) => void; of: readonly Span[]; labelOf?: (s: Span) => string }) {

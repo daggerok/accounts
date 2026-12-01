@@ -318,6 +318,22 @@ export function toggleDivSort(sorts: DivSort[], key: DivSort): DivSort[] {
   if (sorts.indexOf(key) >= 0) { const left = sorts.filter((k) => k !== key); return left.length ? left : NO_DIV_SORTS.slice(); }
   return isSize(key) && sorts.some(isSize) ? sorts.map((k) => (isSize(k) ? key : k)) : sorts.concat(key);
 }
+/**
+ * The order chips as the owner sees them (owner 2026-12-01: "why these are not option but chips styled?"): the size of
+ * the dividend is ONE chip, Dividends, among the order chips; whether it is in dollars or percent is a choice of one
+ * apart from them (`DivSize`). A chip set in the click order; `size` stands where the size sort is
+ */
+export type DivChip = 'payDate' | 'exDate' | 'frequency' | 'size';
+export const DIV_CHIPS: readonly DivChip[] = ['payDate', 'exDate', 'frequency', 'size'];
+export type DivSize = 'payout' | 'yield';
+export const divChips = (sorts: readonly DivSort[]): DivChip[] => sorts.map((k) => (isSize(k) ? 'size' : (k as DivChip)));
+/** the unit the size is in: the one in the order, else the last one chosen (`kept`) */
+export const divSizeOf = (sorts: readonly DivSort[], kept: DivSize): DivSize => (sorts.find(isSize) as DivSize | undefined) ?? kept;
+/** a click on an order chip; the Dividends chip adds the size in the chosen unit */
+export const toggleDivChip = (sorts: DivSort[], chip: DivChip, size: DivSize): DivSort[] => toggleDivSort(sorts, chip === 'size' ? divSizeOf(sorts, size) : chip);
+/** the $ or % choice: the size in the order, if there, changes its unit in its place */
+export const setDivSize = (sorts: readonly DivSort[], size: DivSize): DivSort[] => sorts.map((k) => (isSize(k) ? size : k));
+export const asDivSize = (v: unknown): DivSize => (v === 'yield' ? 'yield' : 'payout');
 // bigger first; a row without the number goes last
 const bigFirst = (a: number | undefined, b: number | undefined): number => {
   const x = a !== undefined && Number.isFinite(a), y = b !== undefined && Number.isFinite(b);

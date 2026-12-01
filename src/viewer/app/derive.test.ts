@@ -6,7 +6,7 @@ import { ROWS, SIDEBAR } from '../../shared/fixtures/grid';
 import type { Account, Position } from '../../shared/model';
 import { buildDataset } from '../../shared/parse';
 import { sortPositions } from './position-columns';
-import { dripMin, asKind, ALL_FOLD, toggleFold, moveAccount, moveGroup, stepMove, orderAccounts, sortAccounts, scopeOf, toggleAccount, accountsIn, allocation, groupsOf, movers, near52, positionsIn, rangeRows, payoutParts, payDatesIn, securitiesBySymbol, incomeFacts, kindOf, ofKind, toggleKind, kindOn, estAnnualOf, addMonths, localToday, incomeIn, periodBounds, rangePos, totalsOf, upcomingDividends, payoutTotal, weightedRate, adjustedDrip, rowDripAdj, rowDripAdjUsd, yieldNote, sortDividends, toggleDivSort, asDivSorts, validScope, dripGap, perPayment, windowEnd, asDivWindow, symbolDrip, dripToBuy, scopeTitle, dripMinAdj, dripMinAdjUsd } from './derive';
+import { dripMin, asKind, ALL_FOLD, toggleFold, moveAccount, moveGroup, stepMove, orderAccounts, sortAccounts, scopeOf, toggleAccount, accountsIn, allocation, groupsOf, movers, near52, positionsIn, rangeRows, payoutParts, payDatesIn, securitiesBySymbol, incomeFacts, kindOf, ofKind, toggleKind, kindOn, estAnnualOf, addMonths, localToday, incomeIn, periodBounds, rangePos, totalsOf, upcomingDividends, payoutTotal, weightedRate, adjustedDrip, rowDripAdj, rowDripAdjUsd, yieldNote, sortDividends, toggleDivSort, asDivSorts, divChips, divSizeOf, toggleDivChip, setDivSize, asDivSize, validScope, dripGap, perPayment, windowEnd, asDivWindow, symbolDrip, dripToBuy, scopeTitle, dripMinAdj, dripMinAdjUsd } from './derive';
 
 const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: 't' });
 
@@ -527,4 +527,18 @@ test('a rate of several positions is weighed by their value, a position without 
   expect(weightedRate([p(500, 3), p(500, 1)], (x) => x.distRate)).toBe(2);
   expect(weightedRate([], (x) => x.distRate)).toBeUndefined();
   expect(weightedRate([p(5000, 9, 9, 'core')], (x) => x.distRate)).toBeUndefined(); // only cash: no security to weigh
+});
+
+test('the dividends order chips: one Dividends chip, its unit $ or % chosen apart', () => {
+  expect(divChips(['frequency', 'yield'])).toEqual(['frequency', 'size']);
+  expect(divSizeOf(['frequency', 'yield'], 'payout')).toBe('yield');
+  expect(divSizeOf(['frequency'], 'yield')).toBe('yield');
+  // Dividends on: the size in the kept unit, after the chosen ones; off: taken out
+  expect(toggleDivChip(['frequency'], 'size', 'yield')).toEqual(['frequency', 'yield']);
+  expect(toggleDivChip(['frequency', 'payout'], 'size', 'yield')).toEqual(['frequency']);
+  expect(toggleDivChip(['payout'], 'exDate', 'payout')).toEqual(['payout', 'exDate']);
+  // the unit changes in its place; with no size in the order nothing moves
+  expect(setDivSize(['payout', 'exDate'], 'yield')).toEqual(['yield', 'exDate']);
+  expect(setDivSize(['exDate'], 'yield')).toEqual(['exDate']);
+  expect([asDivSize('yield'), asDivSize('x')]).toEqual(['yield', 'payout']);
 });
