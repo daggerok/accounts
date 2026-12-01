@@ -29,7 +29,7 @@ import { TRIP_KEY, backNow, pageName, tripFrom, tripOfPositions } from './trip';
 import { NOTICE_KEY, NOTIFY_KEY, makeNotice, type NoticeLevel } from '../shared/notice';
 import { readAsOf, readSidebar } from './read';
 import { GOOGLE_KEY, gmFetch, handoffSheet, usableHandoff, setsAfterRead, writeKept, type KeptPrints } from './sheets-gm';
-import { NO_POSITIONS, NO_READER, SHEETS_WAITING, balancesRead, betasFailed, betasRead, fidelityChanged, adpRead, codeAsked, loginRefused, jobFailed, positionsRead, say, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
+import { NO_POSITIONS, NO_READER, SHEETS_WAITING, balancesRead, betasFailed, betasRead, fidelityChanged, adpRead, adpSiteDown, codeAsked, loginRefused, jobFailed, positionsRead, say, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
 import { PIN_KEY, allowPin, declinePin, idTail, pinStep, readPin, type PinStep } from './pin';
 import { DATA_SETS, type DataSet } from '../shared/sheets/sync';
 import { memoByRaw } from './memo';
@@ -814,6 +814,7 @@ function onMykplan(): void {
         // the site's side, not an error of the read: said on the panel only, the kept history stays, the next ask or the
         // hourly read tries again (owner 2026-11-30: "we must fix that", the red notice came on every ask)
         badge.status(`401k history: ${err.message} · ${time()}`);
+        announceNotice('error', adpSiteDown(err instanceof NoPriceDay ? 'noPrice' : 'trouble'));
       } else if (err instanceof SessionEnded) { badge.status('!the mykplan session keeps ending: log in to mykplan, then reload the viewer'); announceNotice('error', jobFailed('adp', err)); } else { badge.status(`!401k history: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200)); announceNotice('error', jobFailed('adp', err)); }
     } finally {
       busy = false;
