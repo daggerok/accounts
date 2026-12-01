@@ -93,7 +93,7 @@ function WatchlistReport({ ps, accounts, name, today, tools }: Props) {
               the dividends, named Dividends, before Type (owner: "switch columns Type and Qualified, rename Qualified into
               Dividends") */}
           <thead><tr className="text-xs text-slate-500 dark:text-slate-400 [&>th]:px-2 [&>th]:pb-1 [&>th]:font-medium">
-            <th className="text-left">{t('Symbol')}</th><th className="text-left">{t('Name')}</th><th className="text-right">{t('Market cap')}</th><th className="text-left">{t('Dividends')}</th><th className="text-left">{t('Type')}</th><th className="text-left">{t('Accounts')}</th>
+            <th className="text-left">{t('Symbol')}</th><th className="text-left">{t('Name')}</th><th className="text-right">{t('Market cap')}</th><th className="text-left">{t('Dividends')}</th><th className="text-left">{t('Type')}</th><th className="text-right">{t('Accounts')}</th>
           </tr></thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {rows.map((r) => {
@@ -105,7 +105,8 @@ function WatchlistReport({ ps, accounts, name, today, tools }: Props) {
                   <td className="num text-right">{r.marketCapText ?? ''}</td>
                   <td>{p ? <QualifiedTag {...taxOf(p)} /> : ''}</td>
                   <td>{type[r.kind]}</td>
-                  <td className="text-slate-600 dark:text-slate-300">{r.accounts.join(', ')}</td>
+                  {/* the last column ends at the card's right edge, so the table reads across the whole width (owner 2026-12-01) */}
+                  <td className="text-right text-slate-600 dark:text-slate-300">{r.accounts.join(', ')}</td>
                 </tr>
               );
             })}
