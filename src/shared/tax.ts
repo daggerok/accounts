@@ -126,14 +126,37 @@ export function parseTaxStore(json: unknown): TaxStore | null {
 
 /** how a symbol's dividends were taxed, from the marked payments: all qualified, none, or some of each */
 export type QualifiedKind = 'yes' | 'no' | 'mixed';
-export interface QualifiedOf { kind: QualifiedKind; yes: number; no: number }
+/** `held`: the non-qualified payments made after the shares sat in the account HELD_DAYS or more, so the holding period
+ * could not be the reason: the security pays ordinary dividends for sure */
+export interface QualifiedOf { kind: QualifiedKind; yes: number; no: number; held: number }
+/**
+ * A dividend is qualified only for shares held more than 60 days within the 121 days around the ex date: a payment that
+ * comes 121 days or more after the account first had the security passed that test, unless the shares were sold and
+ * bought back (owner 2026-12-01: "likely only for the stuff we recently bought ... or qualification holding period is
+ * not yet reached")
+ */
+export const HELD_DAYS = 121;
+const DAY_MS = 86_400_000;
 /** per ticker, over the marked payments of these rows (every account: the kind belongs to the security) */
 export function qualifiedBySymbol(rows: readonly Txn[]): Map<string, QualifiedOf> {
+  // the first day each account had each security: its earliest row of any kind (a buy, a transfer in, a payment)
+  const first = new Map<string, string>();
+  rows.forEach((r) => {
+    if (!r.symbol || r.cancelled) return;
+    const k = `${r.account}|${r.symbol}`;
+    const d = first.get(k);
+    if (!d || r.date < d) first.set(k, r.date);
+  });
   const out = new Map<string, QualifiedOf>();
   rows.forEach((r) => {
     if (!r.qualified || !r.symbol || r.cancelled) return;
-    const cur = out.get(r.symbol) ?? { kind: r.qualified, yes: 0, no: 0 };
-    if (r.qualified === 'yes') cur.yes += 1; else cur.no += 1;
+    const cur = out.get(r.symbol) ?? { kind: r.qualified, yes: 0, no: 0, held: 0 };
+    if (r.qualified === 'yes') cur.yes += 1;
+    else {
+      cur.no += 1;
+      const since = first.get(`${r.account}|${r.symbol}`) ?? r.date;
+      if ((Date.parse(r.date) - Date.parse(since)) / DAY_MS >= HELD_DAYS) cur.held += 1;
+    }
     cur.kind = cur.yes && cur.no ? 'mixed' : cur.yes ? 'yes' : 'no';
     out.set(r.symbol, cur);
   });

@@ -2,14 +2,17 @@
 import { useCallback, useMemo } from 'react';
 import type { Account, Position } from '../../shared/model';
 import { qualifiedBySymbol, shelterOf } from '../../shared/tax';
-import { goodTax, guessQualified, holdersOf, symbolTax, symbolTaxHint, symbolTaxText, taxSide } from '../app/qualified';
+import { goodTax, guessQualified, holdersOf, paysDividend, symbolTax, symbolTaxHint, symbolTaxText, taxSide } from '../app/qualified';
 import type { TaxSide } from '../app/pair';
 import { transactions } from '../app/data';
 import { t } from '../app/i18n';
 import { useStore } from './useStore';
 
 export interface SymbolTaxTag { text: string; hint: string; good: boolean }
-type Taxed = Parameters<typeof guessQualified>[0] & { symbol: string };
+type Taxed = Parameters<typeof guessQualified>[0] & Partial<Pick<Position, 'estAnnualIncome' | 'exDate'>> & { symbol: string };
+/** a security that pays no dividend and never paid one here: no word at all (owner 2026-11-29: "Amazon has no dividends,
+ * nothing should be there"; the reports showed an estimate for it, owner 2026-12-01) */
+const noDividend = (p: Taxed, q: unknown): boolean => !q && !paysDividend(p);
 
 /**
  * How a ticker's dividends are taxed, one rule for every place that shows it (owner 2026-11-30: the Upcoming dividends
@@ -24,6 +27,7 @@ export function useSymbolTax(accounts: readonly Account[], ps: readonly Position
   return useCallback((p: Taxed, only?: Account): SymbolTaxTag => {
     const own = only ? [shelterOf(only)] : holders.get(p.symbol) ?? [];
     const q = qualified.get(p.symbol);
+    if (noDividend(p, q)) return { text: '', hint: '', good: false };
     const guess = guessQualified(p);
     return { text: symbolTaxText(q, own, t, guess), hint: symbolTaxHint(p.symbol, q, own, t, guess), good: goodTax(symbolTax(q, own, guess)) };
   }, [qualified, holders]);
@@ -33,5 +37,5 @@ export function useSymbolTax(accounts: readonly Account[], ps: readonly Position
 export function useTaxSide(): (p: Taxed) => TaxSide | null {
   const txns = useStore(transactions);
   const qualified = useMemo(() => qualifiedBySymbol(txns?.rows ?? []), [txns]);
-  return useCallback((p: Taxed) => taxSide(qualified.get(p.symbol), guessQualified(p)), [qualified]);
+  return useCallback((p: Taxed) => (noDividend(p, qualified.get(p.symbol)) ? null : taxSide(qualified.get(p.symbol), guessQualified(p))), [qualified]);
 }

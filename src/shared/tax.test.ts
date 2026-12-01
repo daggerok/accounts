@@ -93,9 +93,9 @@ test('the years to read: this year always, an earlier one once, the last one aga
 test('per ticker and in dollars', () => {
   const rows = [txn({ qualified: 'yes', net: 2 }), txn({ date: '2026-06-02', qualified: 'yes', net: 3 }), txn({ symbol: 'BBB', qualified: 'no', net: 5 }), txn({ symbol: 'CCC', qualified: 'yes', net: 1 }), txn({ symbol: 'CCC', qualified: 'no', net: 1, account: 'T2' }), txn({ symbol: 'DDD' })];
   const by = qualifiedBySymbol(rows);
-  expect(by.get('AAA')).toEqual({ kind: 'yes', yes: 2, no: 0 });
-  expect(by.get('BBB')).toEqual({ kind: 'no', yes: 0, no: 1 });
-  expect(by.get('CCC')).toEqual({ kind: 'mixed', yes: 1, no: 1 });
+  expect(by.get('AAA')).toEqual({ kind: 'yes', yes: 2, no: 0, held: 0 });
+  expect(by.get('BBB')).toEqual({ kind: 'no', yes: 0, no: 1, held: 0 });
+  expect(by.get('CCC')).toEqual({ kind: 'mixed', yes: 1, no: 1, held: 0 });
   expect(by.has('DDD')).toBe(false);
   expect(qualifiedTotals(rows, new Set(['T1']), '2026-01-01', '2026-12-31')).toEqual({ yes: 6, no: 5 });
   expect(qualifiedTotals(rows, new Set(['T1']), '2026-06-01', '2026-12-31')).toEqual({ yes: 3, no: 0 });
@@ -106,4 +106,15 @@ test('the stored tax info is read back or refused', () => {
   expect(parseTaxStore(JSON.stringify({ version: 1, year: 2026, at: 'x', marks: {} }))).toBeNull(); // the first shape: read anew
   expect(parseTaxStore('{"version":2}')).toBeNull();
   expect(parseTaxStore('nope')).toBeNull();
+});
+
+test('a non-qualified payment 121 days or more after the account first had the security counts as held', () => {
+  const rows = [
+    txn({ symbol: 'OLD', date: '2026-01-02', mnemonic: 'BOT', cat: 'BY', sub: 'OC' }),
+    txn({ symbol: 'OLD', date: '2026-05-04', qualified: 'no' }), // 122 days later
+    txn({ symbol: 'NEW', date: '2026-04-01', mnemonic: 'BOT', cat: 'BY', sub: 'OC' }),
+    txn({ symbol: 'NEW', date: '2026-05-04', qualified: 'no' }), // 33 days later: the holding period may not have passed
+  ];
+  const by = qualifiedBySymbol(rows);
+  expect([by.get('OLD')!.held, by.get('NEW')!.held]).toEqual([1, 0]);
 });
