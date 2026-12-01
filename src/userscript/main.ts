@@ -111,9 +111,9 @@ function beatAdpTab(onLead?: (lead: boolean) => void): void {
   window.addEventListener('pagehide', () => { gmDelete(ADP_TAB_KEY); if (adpLeads()) gmDelete(ADP_LEAD_KEY); });
 }
 // the viewer's 👀 or reload: a mykplan tab in the background unless one is open or one was opened a moment ago
-function openAdpTab(): void {
+function openAdpTab(asked = false): void {
   const now = Date.now();
-  if (!shouldOpenAdp({ seen: gmGet<number>(ADP_TAB_KEY, 0), openedAt: gmGet<number>(ADP_OPENED_KEY, 0), now, fresh: ADP_TAB_FRESH_MS })) return;
+  if (!shouldOpenAdp({ seen: gmGet<number>(ADP_TAB_KEY, 0), openedAt: gmGet<number>(ADP_OPENED_KEY, 0), now, fresh: ADP_TAB_FRESH_MS, asked })) return;
   gmSet(ADP_OPENED_KEY, now);
   gmOpenTab(MYKPLAN_HOME);
 }
@@ -685,7 +685,7 @@ function onViewer(): void {
       gmSet(WATCH_KEY, e.data.on);
       // 👀 on opens both sources (owner 2026-11-30: "by clicking on eyes I want to open both tabs"): the viewer opens
       // Fidelity, the script opens mykplan in the background when no mykplan tab is open
-      if (e.data.on && fromThisPage(e)) openAdpTab();
+      if (e.data.on && fromThisPage(e)) openAdpTab(true);
     }
     if (e.data.type === 'accounts:notify-set' && typeof e.data.on === 'boolean') gmSet(NOTIFY_KEY, e.data.on);
     if (e.data.type === 'accounts:request') { post('accounts:run', gmGet(RUN_KEY, null)); post('accounts:contract', gmGet(CONTRACT_KEY, null)); }

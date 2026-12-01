@@ -71,6 +71,9 @@ test('a mykplan tab is opened only when no ADP tab beats and none was opened in 
   // one opened 2 minutes ago that never beat (a page without the script): not again
   expect(shouldOpenAdp({ seen: 0, openedAt: now - 120_000, now, fresh })).toBe(false);
   expect(shouldOpenAdp({ seen: 0, openedAt: now - ADP_OPEN_GAP_MS - 1, now, fresh })).toBe(true);
+  // the owner pressed 👀: a tab opened by a reload a moment ago (and since closed) does not stop it; a live tab does
+  expect(shouldOpenAdp({ seen: 0, openedAt: now - 120_000, now, fresh, asked: true })).toBe(true);
+  expect(shouldOpenAdp({ seen: now - 60_000, openedAt: 0, now, fresh, asked: true })).toBe(false);
 });
 
 test('one working ADP tab: the lead is taken when free, stale or own, never from a live other tab', () => {

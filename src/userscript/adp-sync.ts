@@ -75,8 +75,10 @@ export const ADP_OPEN_GAP_MS = 5 * 60 * 1000;
  * beat in the last `fresh` ms (mykplan, its SSO pages and the ADP sign-in all beat) and none was opened in the last
  * ADP_OPEN_GAP_MS (owner 2026-11-30: "new windows opening for mykplan without login each time I do refresh on viewer")
  */
-export const shouldOpenAdp = (s: { seen: number; openedAt: number; now: number; fresh: number }): boolean =>
-  s.now - s.seen > s.fresh && s.now - s.openedAt > ADP_OPEN_GAP_MS;
+// `asked`: the owner pressed 👀 now: a tab opened a moment ago by a reload does not stop it, only a live ADP tab does
+// (owner 2026-12-01: "when I closed fidelity and adp pages, after I clicked watch icon - only fidelity page has opened")
+export const shouldOpenAdp = (s: { seen: number; openedAt: number; now: number; fresh: number; asked?: boolean }): boolean =>
+  s.now - s.seen > s.fresh && (s.asked === true || s.now - s.openedAt > ADP_OPEN_GAP_MS);
 
 /**
  * One working ADP tab (owner 2026-11-30: "lets keep a single page then"): among the open mykplan and ADP sign-in tabs
