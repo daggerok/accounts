@@ -139,6 +139,6 @@ describe('fidelity_transactions in parts, prints kept per spreadsheet (writeKept
 });
 
 test('a read that is a job offers every set to the sheet, a quiet read of the watch only what it read', () => {
-  expect(setsAfterRead(true)).toEqual(['summary', 'positions', 'transactions', 'betas']);
+  expect(setsAfterRead(true)).toEqual(['summary', 'positions', 'transactions', 'betas', 'performance']);
   expect(setsAfterRead(false)).toEqual(['summary', 'positions']);
 });

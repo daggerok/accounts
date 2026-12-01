@@ -5,6 +5,7 @@
 import { BALANCE_HISTORY_URL, parseBalanceHistory, type History } from '../shared/history';
 import { TRANSACTIONS_HEADERS, TRANSACTIONS_URL } from '../shared/transactions';
 import { TAX_DETAIL_URL } from '../shared/tax';
+import { PERF_FLOW_URL } from '../shared/performance';
 import type { Account } from '../shared/model';
 
 export type Post = (url: string, body: unknown) => Promise<unknown>;
@@ -23,11 +24,13 @@ export async function readHistory(accounts: Account[], have: History | undefined
 }
 
 /**
- * same-origin POST with the owner's session; only three reads are allowed: BalanceHistory (the Summary chart's data),
+ * same-origin POST with the owner's session; only four reads are allowed: BalanceHistory (the Summary chart's data),
  * the transactions history (the Activity page's data, with the page's own appId and appName headers) and the tax info
  * detail of the year (the Tax Info YTD page's data: which dividends are qualified)
  */
-const ALLOWED: Record<string, Record<string, string>> = { [BALANCE_HISTORY_URL]: {}, [TRANSACTIONS_URL]: { ...TRANSACTIONS_HEADERS }, [TAX_DETAIL_URL]: {} };
+// and since 2026-12-01 the Performance page's Balance change data (owner: "yes I'm allow it", Fidelity's own investment
+// results per account and period)
+const ALLOWED: Record<string, Record<string, string>> = { [BALANCE_HISTORY_URL]: {}, [TRANSACTIONS_URL]: { ...TRANSACTIONS_HEADERS }, [TAX_DETAIL_URL]: {}, [PERF_FLOW_URL]: {} };
 export const pagePost: Post = async (url, body) => {
   const extra = ALLOWED[url];
   if (!extra) throw new Error(`not allowed: ${url}`);

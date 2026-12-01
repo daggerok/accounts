@@ -21,13 +21,15 @@ export type PeriodPref = 'period' | 'adpPeriod';
  * The P&L lines under the balance, rows of the card's Today table (owner 2026-11-24: under Today, aligned): the chosen
  * period, then YTD and 1Y (app/pnl.ts headPeriods, owner 2026-11-30)
  */
-export function PnlRows({ series, of = 'period', flows }: { series: Point[]; of?: PeriodPref; flows: Flows }) {
+// `exact`: the site's own P&L of a period when it has one (Fidelity's investment results), else the estimate from the flows
+export type Exact = (p: Period) => { change: number; pct: number | null } | null;
+export function PnlRows({ series, of = 'period', flows, exact }: { series: Point[]; of?: PeriodPref; flows: Flows; exact?: Exact }) {
   const pr = useStore(prefs);
   const chosen = shownPeriod(series, pr[of]);
   return (
     <>
       {headPeriods(chosen, periodsFor(series)).map((p) => {
-        const ch = periodGain(series, flows, p);
+        const ch = exact?.(p) ?? periodGain(series, flows, p);
         return ch ? <ChangeRow key={p} usd={ch.change} pct={ch.pct} text={pnlText(p, true)} period={p === chosen} /> : null;
       })}
     </>
@@ -38,12 +40,12 @@ export function PnlRows({ series, of = 'period', flows }: { series: Point[]; of?
 // zoomed copy (the card's ⤢, top right like on every card): taller, with every period.
 // The line above the zoomed chart is the chosen period's P&L, the money put in or taken out set aside; the card shows
 // the P&L lines under the balance (PnlRows)
-export function BalanceChart({ series, big, empty, of = 'period', flows }: { series: Point[]; big?: boolean; empty?: string; of?: PeriodPref; flows: Flows }) {
+export function BalanceChart({ series, big, empty, of = 'period', flows, exact }: { series: Point[]; big?: boolean; empty?: string; of?: PeriodPref; flows: Flows; exact?: Exact }) {
   const pr = useStore(prefs);
   // only the periods the series covers, then All; a chosen period the series does not cover draws All
   const period = shownPeriod(series, pr[of]);
   const slice = periodSlice(series, period);
-  const ch = periodGain(series, flows, period);
+  const ch = exact?.(period) ?? periodGain(series, flows, period);
   const text = pnlText(period);
   const up = (ch?.change ?? 0) >= 0;
   // every period on the card and in the zoom, in an EdgeScrollRow: what does not fit scrolls sideways, the fading side

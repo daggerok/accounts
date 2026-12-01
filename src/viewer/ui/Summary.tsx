@@ -4,7 +4,7 @@ import { ACCOUNT_SORTS, movers, ofKind, payoutTotal, sortAccounts, sortDividends
 import { MOVERS_MAX, accountBetas, dividendsView, incomeView, summaryBase } from '../app/summary';
 import { BalanceChart, PnlRows } from './BalanceChart';
 import { BalanceHead, ChangeRow, FactRow, ReturnFacts } from './BalanceHead';
-import { fidelityFlows, paidIn, returnFacts } from '../app/pnl';
+import { fidelityFacts, fidelityFlows, fidelityPnl, paidIn, returnFacts } from '../app/pnl';
 import { periodGain } from '../../shared/history';
 import { animate } from './animate';
 import { memo, useMemo } from 'react';
@@ -55,7 +55,9 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
   // Dividends = paid in, Growth = the rest (app/pnl.ts)
   const numbers = useMemo(() => accounts.map((a) => a.number), [accounts]);
   const flows = useMemo(() => fidelityFlows(ds.history, numbers, txns?.rows ?? []), [ds.history, numbers, txns]);
-  const facts = useMemo(() => returnFacts(periodGain(balance, flows, 'All'), paidIn(txns, numbers, today)), [balance, flows, txns, numbers, today]);
+  // Fidelity's own investment results when read (shared/performance.ts), else the estimate from the history
+  const exact = useMemo(() => fidelityPnl(ds.performance, numbers), [ds.performance, numbers]);
+  const facts = useMemo(() => fidelityFacts(ds.performance, numbers) ?? returnFacts(periodGain(balance, flows, 'All'), paidIn(txns, numbers, today)), [ds.performance, balance, flows, txns, numbers, today]);
   const moverPs = useMemo(() => ofKind(ps, pr.moversOf), [ps, pr.moversOf]);
   // on a big screen the movers and the dividends show as many rows as fit above the footer (useFitRows)
   const [moversBox, moversN] = useFitRows(5, MOVERS_MAX, 2, `${pr.moversBy}-${pr.moversOf}-${moverPs.length}`, 2);
@@ -90,13 +92,13 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
     <div className="-mb-4 gap-4 md:columns-2 lg:-mb-6 lg:gap-6 xl:columns-3" data-summary>
       {/* the last card of a column keeps its bottom margin; the negative one of this box takes it back, so the page ends
           at the cards and the footer alone is the gap under them */}
-      <Card id="balance" title={title} titleHint={titleHint} expand={<BalanceChart series={balance} flows={flows} big />}>
+      <Card id="balance" title={title} titleHint={titleHint} expand={<BalanceChart series={balance} flows={flows} exact={exact} big />}>
         {/* the balance with Today and the P&L lines on the left, the facts on the right (BalanceHead); every P&L sets the
             deposits and transfers aside (app/pnl.ts; owner 2026-11-30: "no needs to see a balance change Fidelity") */}
         <BalanceHead id="fidelity" value={usd(tot.balance)}
           lines={<>
             <ChangeRow usd={tot.todayGl} pct={tot.todayGlPct} text={t('Today')} />
-            <PnlRows series={balance} flows={flows} />
+            <PnlRows series={balance} flows={flows} exact={exact} />
           </>}
           facts={<>
             <ReturnFacts facts={facts} />
@@ -104,7 +106,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
             <FactRow name={t('Cash (core)')}>{usd(tot.cash)}</FactRow>
             {tot.pending !== 0 && <FactRow name={t('Pending activity')} hint={t('Not settled yet: buys, sells and transfers in progress')}>{signedUsd(tot.pending)}</FactRow>}
           </>} />
-        <BalanceChart series={balance} flows={flows} />
+        <BalanceChart series={balance} flows={flows} exact={exact} />
       </Card>
 
       <Card id="movers" title={t('Your top and bottom movers')} tools={(

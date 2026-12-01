@@ -14,6 +14,7 @@ import { adpAsk, adpDue, authPage, mayLead, mayReenter, shouldOpenAdp, type Lead
 import { MYKPLAN_ENTRY, MYKPLAN_HOME, POSITIONS_URL } from './header';
 import { PAGE_TAG, askGrid, injectPageReader } from './inject';
 import { pagePost, readHistory } from './history-sync';
+import { PERF_FLOW_URL, parsePerf, perfDue, perfRequest } from '../shared/performance';
 import { mergeHistory } from '../shared/history';
 import { parseTxnStore, type TxnStore } from '../shared/transactions';
 import { TAX_DETAIL_URL, markQualified, mergeMarks, parseTaxDetail, parseTaxStore, taxRequest, withYear, yearsToRead, type TaxStore } from '../shared/tax';
@@ -29,7 +30,7 @@ import { TRIP_KEY, backNow, pageName, tripFrom, tripOfPositions } from './trip';
 import { NOTICE_KEY, NOTIFY_KEY, makeNotice, type NoticeLevel, type NoticeSite } from '../shared/notice';
 import { readAsOf, readSidebar } from './read';
 import { GOOGLE_KEY, gmFetch, handoffSheet, usableHandoff, setsAfterRead, writeKept, type KeptPrints } from './sheets-gm';
-import { NO_POSITIONS, NO_READER, SHEETS_WAITING, balancesRead, betasFailed, betasRead, fidelityChanged, adpRead, adpSiteDown, codeAsked, loginNotForm, loginRefused, loginTooSoon, jobFailed, positionsRead, say, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
+import { NO_POSITIONS, NO_READER, SHEETS_WAITING, balancesRead, betasFailed, betasRead, fidelityChanged, adpRead, adpSiteDown, perfRead, codeAsked, loginNotForm, loginRefused, loginTooSoon, jobFailed, positionsRead, say, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
 import { PIN_KEY, allowPin, declinePin, idTail, pinStep, readPin, type PinStep } from './pin';
 import { DATA_SETS, type DataSet } from '../shared/sheets/sync';
 import { memoByRaw } from './memo';
@@ -458,6 +459,30 @@ function onPortfolio(): void {
     }
   };
 
+  // Fidelity's investment results (shared/performance.ts): once a day, per account, the Performance page's own request
+  let perfTried = 0;
+  const syncPerformance = async () => {
+    if (Date.now() - perfTried < 60 * 60 * 1000) return;
+    perfTried = Date.now();
+    try {
+      const stored = storedDataset();
+      const mine = here();
+      if (!stored || !mine.length) return;
+      badge.status('investment results: reading…');
+      const fresh = parsePerf(await pagePost(PERF_FLOW_URL, perfRequest(mine)));
+      const n = Object.keys(fresh.accounts).length;
+      if (!n) throw new Error('the answer named no account');
+      const latest = storedDataset() ?? stored;
+      gmSet(DATASET_KEY, JSON.stringify({ ...latest, performance: { asOf: fresh.asOf, accounts: { ...(latest.performance?.accounts ?? {}), ...fresh.accounts } }, performanceAt: new Date().toISOString() }));
+      const saved = await saveSets(['performance']);
+      badge.status(`investment results: ${n} accounts, as of ${fresh.asOf} · ${time()}`);
+      announce('ok', perfRead(n, fresh.asOf, saved));
+    } catch (err) {
+      badge.status(`!investment results: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200));
+      announce('error', jobFailed('performance', err));
+    }
+  };
+
   // the API reads, one after the other when schedule.ts says they are due: on any portfolio page (they need no grid),
   // a few seconds after it opens, after each read of the grid and every 5 minutes while the page stays open
   let dueBusy = false;
@@ -474,6 +499,7 @@ function onPortfolio(): void {
       // after the transactions: the marks go on rows that have their CUSIP
       if (taxDue(readAt('tax'), new Date())) await syncTax();
       if (betasDue(storedDataset(), new Date())) await syncBetas();
+      if (perfDue(storedDataset(), new Date())) await syncPerformance();
     } finally {
       dueBusy = false;
     }

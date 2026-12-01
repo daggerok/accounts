@@ -6,6 +6,7 @@
 // the rest of it
 import type { History, Period } from '../../shared/history';
 import { incomeReceived, type Txn, type TxnStore } from '../../shared/transactions';
+import { perfChange, perfOf, type Performance, type PerfPeriod } from '../../shared/performance';
 
 export type Flow = { date: string; net: number };
 
@@ -79,4 +80,20 @@ export function returnFacts(total: { change: number; pct: number | null } | null
 export function paidIn(store: TxnStore | null, accounts: readonly string[], today: string): number | null {
   if (!store || !accounts.length || accounts.some((n) => !store.synced[n])) return null;
   return incomeReceived(store.rows, new Set(accounts), '', today);
+}
+
+// our periods that Fidelity's investment results have (All = its life of the accounts)
+const FIDELITY_PERIOD: Partial<Record<Period, PerfPeriod>> = { '1M': '1M', '3M': '3M', YTD: 'YTD', '1Y': '1Y', '3Y': '3Y', '5Y': '5Y', '10Y': '10Y', All: 'LIFE' };
+/**
+ * Fidelity's own P&L of a period for the shown accounts, when it has that period (owner 2026-12-01: "go ahead with
+ * fidelity performance P&L"); null for the others, which keep the estimate from the history (periodGain)
+ */
+export const fidelityPnl = (perf: Performance | undefined, accounts: readonly string[]) => (p: Period): { change: number; pct: number | null } | null => {
+  const fp = FIDELITY_PERIOD[p];
+  return fp ? perfChange(perfOf(perf, accounts, fp)) : null;
+};
+/** the facts from Fidelity's life of the accounts: Total return, Dividends (dividends and interest), Growth; null without it */
+export function fidelityFacts(perf: Performance | undefined, accounts: readonly string[]): ReturnType<typeof returnFacts> | null {
+  const life = perfOf(perf, accounts, 'LIFE');
+  return life ? returnFacts(perfChange(life), Math.round((life.dividends + life.interest) * 100) / 100) : null;
 }
