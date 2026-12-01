@@ -2,15 +2,29 @@
 // The Fundamentals column of Positions (owner 2026-12-01: "opening a ticker fundamentals from our investments gh page"):
 // a stock opens its ticker page in the Stocks tab of the investments site (#stocks/ticker=<T>, the shell hands it to
 // Stocks). Fidelity writes a class share with a slash (BRK/B), Stocks with a dash like SEC (BRK-B). The ETFs hub has no
-// ticker page yet, so an ETF or a fund gets no link
+// ticker page yet, so an ETF or a fund gets no link (a dimmed arrow, owner 2026-12-01). The page opens in a window over
+// Positions (owner: "render it right inside our positions page on top of it like we zoomed our plates"): the Stocks app
+// itself in a frame, `#ticker=<T>`; the same origin as this viewer, GitHub Pages sends no frame refusal
 import type { Position } from '../../shared/model';
 import { kindOf } from './derive';
 
 export const INVESTMENTS_URL = 'https://daggerok.github.io/investments/';
+export const STOCKS_URL = 'https://daggerok.github.io/Stocks/';
 
 /** the ticker page of a stock on the investments site, or null (not a stock, no ticker) */
 export function fundamentalsUrl(p: Pick<Position, 'symbol' | 'securityType' | 'securitySubType'>): string | null {
+  const t = tickerOf(p);
+  return t && kindOf(p as Position) === 'stock' ? `${INVESTMENTS_URL}#stocks/ticker=${t}` : null;
+}
+/** the same page as the Stocks app alone, for the window over Positions, or null */
+export function fundamentalsFrame(p: Pick<Position, 'symbol' | 'securityType' | 'securitySubType'>): string | null {
+  const t = tickerOf(p);
+  return t && kindOf(p as Position) === 'stock' ? `${STOCKS_URL}#ticker=${t}` : null;
+}
+/** a security with a ticker but no page yet (an ETF, a fund): the column shows a dimmed arrow */
+export const fundamentalsLater = (p: Pick<Position, 'symbol' | 'securityType' | 'securitySubType' | 'kind'>): boolean =>
+  p.kind === 'position' && !!tickerOf(p) && kindOf(p as Position) !== 'stock';
+function tickerOf(p: Pick<Position, 'symbol'>): string {
   const symbol = (p.symbol ?? '').trim().replace(/\*+$/, '');
-  if (!symbol || kindOf(p as Position) !== 'stock') return null;
-  return `${INVESTMENTS_URL}#stocks/ticker=${encodeURIComponent(symbol.replace(/[/.]/g, '-'))}`;
+  return symbol ? encodeURIComponent(symbol.replace(/[/.]/g, '-')) : '';
 }

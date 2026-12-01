@@ -29,7 +29,8 @@ export function cspFor(html: string): string {
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: https://*.googleusercontent.com",
     `connect-src ${CONNECT.join(' ')}`,
-    'frame-src https://accounts.google.com',
+    // the Stocks app's ticker page in the Fundamentals window of Positions (app/fundamentals.ts)
+    'frame-src https://accounts.google.com https://daggerok.github.io/Stocks/',
     "base-uri 'self'",
     "form-action 'none'",
   ].join('; ');
