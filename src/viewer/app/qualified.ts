@@ -34,10 +34,12 @@ export const taxKindText = (kind: TaxKind, say: Say): string => say(WORDS[kind])
  *   what the security is, and the same estimate when it never paid here
  * - nothing to estimate from: no data
  */
-export type SymbolTax = Exclude<TaxKind, 'no'> | 'likelyYes' | 'likelyNo';
+export type SymbolTax = TaxKind | 'likelyYes' | 'likelyNo';
 export function symbolTax(q: QualifiedOf | undefined, holders: ReadonlyArray<Shelter | null>, guess: Qualified | null = null): SymbolTax {
   if (holders.length && holders.every((h) => h !== null)) return holders.every((h) => h === 'free') ? 'free' : 'deferred';
   if (q && q.yes > 0) return 'yes';
+  // non-qualified although the shares were held long enough: ordinary for sure, no estimate (owner 2026-12-01)
+  if (q && q.held > 0) return 'no';
   if (guess === 'yes') return 'likelyYes';
   // paid, and never as qualified: likely not, whatever the security is
   return guess === 'no' || q ? 'likelyNo' : 'none';
@@ -49,7 +51,7 @@ export function symbolTax(q: QualifiedOf | undefined, holders: ReadonlyArray<She
  */
 export function taxSide(q: QualifiedOf | undefined, guess: Qualified | null): TaxSide | null {
   const kind = symbolTax(q, [null], guess);
-  return kind === 'yes' || kind === 'likelyYes' ? 'qualified' : kind === 'likelyNo' ? 'ordinary' : null;
+  return kind === 'yes' || kind === 'likelyYes' ? 'qualified' : kind === 'likelyNo' || kind === 'no' ? 'ordinary' : null;
 }
 export function symbolTaxText(q: QualifiedOf | undefined, holders: ReadonlyArray<Shelter | null>, say: Say, guess: Qualified | null = null): string {
   const kind = symbolTax(q, holders, guess);
@@ -95,6 +97,7 @@ export function symbolTaxHint(symbol: string, q: QualifiedOf | undefined, holder
   if (kind === 'deferred') return say('{symbol} is held only in retirement accounts: its dividends are taxed when the money is taken out, not as they are paid', { symbol });
   if (kind === 'yes') return say("{symbol}: {yes} of its {n} dividend payments are qualified by Fidelity's tax info, and one is enough to know; this year's are preliminary until the 1099", { symbol, yes: q!.yes, n: paid });
   if (kind === 'likelyYes') return say("{symbol}: an estimate. Fidelity's tax info marks none of its {n} dividend payments qualified yet; a US common stock and a plain US stock fund usually pay qualified dividends once the shares are held long enough", { symbol, n: paid });
+  if (kind === 'no') return say("{symbol}: {n} of its dividend payments are non-qualified by Fidelity's tax info although the shares were held 121 days or more before them, so the holding period was not the reason: it pays ordinary dividends", { symbol, n: q!.held });
   if (kind === 'likelyNo') return say("{symbol}: an estimate. Fidelity's tax info marks none of its {n} dividend payments qualified yet; real estate trusts and funds with option strategies, a yield of 5% or more, foreign stocks, bonds or commodities usually pay non-qualified dividends", { symbol, n: paid });
   return say("{symbol}: Fidelity's tax info lists no dividend payment of it yet", { symbol });
 }
