@@ -169,4 +169,15 @@ export function passwordRefused(doc: Document, marks: { flowAt: number; passAt: 
 export const isLoginPage = (pathname: string): boolean => /^\/prgw\/digital\/(login|signin)\//.test(pathname);
 // the ADP sign-in of the 401k only (online.adp.com/signin/v1/?APPID=401K...): the same page signs in to other ADP
 // products, where the saved 401k login is never typed (mykplan-adp review 2026-11-22)
-export const isAdpSignin = (pathname: string, search: string): boolean => /^\/signin\//.test(pathname) && /[?&]APPID=401K(&|$)/i.test(search);
+export const isAdpSignin = (pathname: string, search: string): boolean => /^\/signin\//.test(pathname) && /[?&]APPID=401K(_[A-Z0-9]+)?(&|$)/i.test(search);
+
+/**
+ * A sign-in in a background tab waits for nothing that ever comes: the page draws its form only while it is seen (owner
+ * 2026-12-01: "as soon as I selected that tab and haven't done anything else - it did login"). So a hidden sign-in page
+ * that would type the saved login now comes to the front (Tampermonkey's window.focus); `plan`: planSignin of now
+ */
+export const surfaceNow = (hidden: boolean, plan: Record<string, boolean>): boolean => hidden && Object.values(plan).some(Boolean);
+/** how long after a sign-in came to the front the login counts as the one that took the focus away from the viewer */
+export const FOCUS_BACK_MS = 5 * 60 * 1000;
+/** a sign-in that came to the front (`mark`) ended in a signed-in page: the viewer that was seen last takes the focus back */
+export const focusBackDue = (mark: { at: number } | null | undefined, now: number): boolean => !!mark && now - mark.at >= 0 && now - mark.at < FOCUS_BACK_MS;

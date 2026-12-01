@@ -207,3 +207,20 @@ test('a refusal is what the page says: an alert with the words, in a web compone
   document.body.innerHTML = '<input type="password"><div style="display:none"><div role="alert">Incorrect password</div></div>';
   expect(refusalShown(document)).toBe(false);
 });
+
+test('the 401k sign-in also under an APPID with a suffix, as a session end brings it (401K_E1)', async () => {
+  const { isAdpSignin } = await import('./signin');
+  expect(isAdpSignin('/signin/v1/', '?APPID=401K_E1&productId=x')).toBe(true);
+  expect(isAdpSignin('/signin/v1/', '?APPID=401K')).toBe(true);
+  expect(isAdpSignin('/signin/v1/', '?APPID=WFNPortal')).toBe(false);
+});
+
+test('a hidden sign-in that would type now comes to the front; the viewer takes the focus back after the login', async () => {
+  const { surfaceNow, focusBackDue, FOCUS_BACK_MS } = await import('./signin');
+  expect(surfaceNow(true, { user: true, pass: false })).toBe(true);
+  expect(surfaceNow(true, { user: false, pass: false })).toBe(false); // too soon: nothing to type, no focus taken
+  expect(surfaceNow(false, { user: true, pass: true })).toBe(false); // already seen
+  expect(focusBackDue({ at: 1000 }, 1000 + FOCUS_BACK_MS - 1)).toBe(true);
+  expect(focusBackDue({ at: 1000 }, 1000 + FOCUS_BACK_MS)).toBe(false);
+  expect(focusBackDue(null, 5)).toBe(false);
+});
