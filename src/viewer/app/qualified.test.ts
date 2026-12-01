@@ -19,15 +19,18 @@ test('a payment always says what it is for the taxes', () => {
   expect((['yes', 'no', 'free', 'deferred', 'pending', 'interest', 'none'] as const).map((k) => taxKindText(k, say))).toEqual(['Qualified', 'Ordinary', 'Tax-free', 'Tax-deferred', 'Pending', 'Interest', 'No data']);
 });
 
-test('a security among its holders: one qualified payment settles it, only non-qualified ones do not', () => {
-  const mixed = { kind: 'mixed' as const, yes: 3, no: 1 };
-  const onlyNo = { kind: 'no' as const, yes: 0, no: 2 };
-  expect(symbolTax({ kind: 'yes', yes: 4, no: 0 }, [null, 'free'])).toBe('yes');
-  expect(symbolTaxText(mixed, [null], say)).toBe('Qualified');
-  expect(symbolTaxText(mixed, [null], say, 'no')).toBe('Qualified'); // the fact beats the estimate
+test('a security among its holders: all payments qualified settle it, a mix is likely as the bigger part', () => {
+  const mixed = { kind: 'mixed' as const, yes: 3, no: 1, held: 0 };
+  const onlyNo = { kind: 'no' as const, yes: 0, no: 2, held: 0 };
+  expect(symbolTax({ kind: 'yes', yes: 4, no: 0, held: 0 }, [null, 'free'])).toBe('yes');
+  expect(symbolTaxText({ kind: 'yes', yes: 4, no: 0, held: 0 }, [null], say, 'no')).toBe('Qualified'); // the fact beats the estimate
+  expect(symbolTaxText(mixed, [null], say)).toBe('Likely qualified');
+  expect(symbolTaxText({ kind: 'mixed', yes: 1, no: 3, held: 2 }, [null], say, 'yes')).toBe('Likely ordinary');
   expect(symbolTaxText(mixed, ['free', 'free'], say)).toBe('Tax-free');
   expect(symbolTaxText(mixed, ['free', 'deferred'], say)).toBe('Tax-deferred');
-  expect(symbolTaxText(mixed, [], say)).toBe('Qualified'); // holders not known: the history speaks
+  expect(symbolTaxText(mixed, [], say)).toBe('Likely qualified'); // holders not known: the history speaks
+  // non-qualified although held 121 days or more: ordinary for sure
+  expect(symbolTaxText({ kind: 'no', yes: 0, no: 2, held: 1 }, [null], say, 'yes')).toBe('Ordinary');
   // paid only as non-qualified: a US stock may just not have been held long enough yet
   expect(symbolTaxText(onlyNo, [null], say, 'yes')).toBe('Likely qualified');
   expect(symbolTaxText(onlyNo, [null], say, 'no')).toBe('Likely ordinary');
@@ -37,7 +40,8 @@ test('a security among its holders: one qualified payment settles it, only non-q
   expect(symbolTaxText(undefined, [null], say, 'no')).toBe('Likely ordinary');
   expect(symbolTaxText(undefined, [null], say)).toBe('No data');
   expect(symbolTaxText(undefined, ['free'], say, 'yes')).toBe('Tax-free');
-  expect(symbolTaxHint('AAA', mixed, [null], say)).toContain('AAA: 3 of its 4 dividend payments are qualified');
+  expect(symbolTaxHint('AAA', mixed, [null], say)).toContain('AAA: 3 of its 4 dividend payments are qualified by Fidelity\'s tax info and 1 non-qualified');
+  expect(symbolTaxHint('AAA', { kind: 'yes', yes: 4, no: 0, held: 0 }, [null], say)).toContain('AAA: all 4 of its dividend payments are qualified');
   expect(symbolTaxHint('AAA', mixed, ['free'], say)).toContain('tax-free accounts');
   expect(symbolTaxHint('AAA', undefined, [null], say)).toContain('lists no dividend payment');
   expect(symbolTaxHint('AAA', onlyNo, [null], say, 'yes')).toContain("an estimate. Fidelity's tax info marks none of its 2 dividend payments qualified");
@@ -77,7 +81,7 @@ test('every position gets the field: by its account, else by its ticker; cash is
   const pos = (account: string, symbol: string, kind: Position['kind'] = 'position'): Position => ({ account, kind, symbol, description: '', dividendAmount: 0.5, fields: { a: 1 } });
   const shelters = new Map<string, Shelter | null>([['T1', null], ['R1', 'free']]);
   const ps = [pos('T1', 'AAA'), pos('R1', 'AAA'), pos('T1', 'ZZZ'), pos('T1', 'CASH', 'core'), pos('T1+R1', 'AAA'), pos('', 'ONLYR'), pos('R1', 'ONLYR')];
-  const out = withQualified(ps, new Map([['AAA', { kind: 'yes' as const, yes: 2, no: 0 }]]), shelters, say);
+  const out = withQualified(ps, new Map([['AAA', { kind: 'yes' as const, yes: 2, no: 0, held: 0 }]]), shelters, say);
   expect<unknown[]>(out.map((p) => p.fields[QUALIFIED_FIELD])).toEqual(['Qualified', 'Tax-free', 'No data', undefined, 'Qualified', 'Tax-free', 'Tax-free']);
   expect(out[3]).toBe(ps[3]!);
   expect(ps[0]!.fields).toEqual({ a: 1 }); // the given position is not touched
@@ -88,7 +92,7 @@ test('a security that pays no dividend carries no kind and no estimate, in any a
   const none = (account: string, symbol: string): Position => ({ account, kind: 'position', symbol, description: '', securityType: 'Equity', fields: {} });
   const shelters = new Map<string, Shelter | null>([['T1', null], ['R1', 'free']]);
   const ps = [none('T1', 'NODIV'), none('R1', 'NODIV'), none('T1', 'PAIDONCE'), { ...none('T1', 'PAYS'), distRate: 1.2 }];
-  const out = withQualified(ps, new Map([['PAIDONCE', { kind: 'yes' as const, yes: 1, no: 0 }]]), shelters, say);
+  const out = withQualified(ps, new Map([['PAIDONCE', { kind: 'yes' as const, yes: 1, no: 0, held: 0 }]]), shelters, say);
   expect<unknown[]>(out.map((p) => p.fields[QUALIFIED_FIELD])).toEqual([undefined, undefined, 'Qualified', 'Likely qualified']);
   expect(out[0]).toBe(ps[0]!);
   expect(paysDividend({})).toBe(false);
@@ -98,7 +102,8 @@ test('a security that pays no dividend carries no kind and no estimate, in any a
 });
 
 test('the side of a security on the reports: qualified when marked or likely, ordinary when likely not, else none', () => {
-  expect(taxSide({ yes: 1, no: 3 } as Parameters<typeof taxSide>[0], 'no')).toBe('qualified');
+  expect(taxSide({ yes: 3, no: 1 } as Parameters<typeof taxSide>[0], 'no')).toBe('qualified');
+  expect(taxSide({ yes: 1, no: 3 } as Parameters<typeof taxSide>[0], 'yes')).toBe('ordinary'); // the bigger part
   expect(taxSide(undefined, 'yes')).toBe('qualified');
   expect(taxSide({ yes: 0, no: 2 } as Parameters<typeof taxSide>[0], null)).toBe('ordinary');
   expect(taxSide(undefined, 'no')).toBe('ordinary');
