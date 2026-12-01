@@ -62,6 +62,9 @@ function Popup({ n, leaving, onLeave }: { n: Notice; leaving: boolean; onLeave: 
         {/* only the title is bright, the data under it a step quieter (owner 2026-11-26: "bright color only for title, for
             data it can be a little bit less bright"): slate-900 or white for the first line, slate-600 or slate-300 for the
             rest (7.5:1 and 12:1 on the popup's surface); a notice of one plain line is all title */}
+        {/* whom it is about, above the title (owner 2026-11-30: "make sure that when we see any notifications we know
+            what they are related to Fidelity or ADP"); the viewer's own notices name no site */}
+        {n.site && <span className="text-[0.6875rem] font-semibold uppercase tracking-wide" style={{ color: accent }} data-notice-site={n.site}>{n.site === 'adp' ? t('ADP 401k') : 'Fidelity'}</span>}
         {rows.map((row, i) => <span key={i} className={i === 0 ? `text-slate-900 dark:text-white ${n.words ? 'font-bold' : ''}` : 'text-slate-600 dark:text-slate-300'}>{row}</span>)}
       </span>
       {/* the same ✕ as the ⤢ windows: the line icon and the corner button of ui/icons.tsx (owner 2026-11-25) */}

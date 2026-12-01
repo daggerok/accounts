@@ -26,7 +26,7 @@ import { FORCE_READ_MS, WATCH_KEY, WATCH_REFRESH_MS, acceptRead, findRefreshButt
 import { DUE_TICK_MS, historyDue, marketOpen, nyClock, taxDue, txnsPlan } from './schedule';
 import { READS_KEY, accountsHere, markRead, oldestRead, readsOf, type ReadKind } from './here';
 import { TRIP_KEY, backNow, pageName, tripFrom, tripOfPositions } from './trip';
-import { NOTICE_KEY, NOTIFY_KEY, makeNotice, type NoticeLevel } from '../shared/notice';
+import { NOTICE_KEY, NOTIFY_KEY, makeNotice, type NoticeLevel, type NoticeSite } from '../shared/notice';
 import { readAsOf, readSidebar } from './read';
 import { GOOGLE_KEY, gmFetch, handoffSheet, usableHandoff, setsAfterRead, writeKept, type KeptPrints } from './sheets-gm';
 import { NO_POSITIONS, NO_READER, SHEETS_WAITING, balancesRead, betasFailed, betasRead, fidelityChanged, adpRead, adpSiteDown, codeAsked, loginRefused, jobFailed, positionsRead, say, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
@@ -159,9 +159,9 @@ function loginHooks(site: Site = 'fidelity') {
 // a finished job or an error, only while 🔔 is on: left for the viewer, which shows fresh ones as a popup in its own
 // language (shared/notice-words.ts). No browser notification (owner 2026-11-30: "we dont want to see chrome
 // notification, we need only inside viewer app notifications"). Fidelity and mykplan tabs use it alike
-function announceNotice(level: NoticeLevel, words: Word[]): void {
+function announceNotice(level: NoticeLevel, words: Word[], site: NoticeSite): void {
   if (gmGet<boolean>(NOTIFY_KEY, false) !== true) return;
-  gmSet(NOTICE_KEY, makeNotice(level, words, Date.now()));
+  gmSet(NOTICE_KEY, makeNotice(level, words, Date.now(), site));
 }
 
 function onPortfolio(): void {
@@ -187,7 +187,7 @@ function onPortfolio(): void {
   // when the transactions were last read: the store's time or a later read that changed nothing (transactions-sync.ts)
   const txnsAt = () => lastTxnsRead(storedTxns(), gmGet<unknown>(TXNS_CHECKED_KEY, null));
   const notifying = () => gmGet<boolean>(NOTIFY_KEY, false) === true;
-  const announce = announceNotice;
+  const announce = (level: NoticeLevel, words: Word[]) => announceNotice(level, words, 'fidelity');
   // a finished job or an error, only while 🔔 is on: left for the viewer, a popup there (announceNotice). The words are
   // plain sentences with their values (shared/notice-words.ts; owner 2026-11-25: the glued panel lines were "very low
   // quality", and the popups "should support i18n"): the viewer says them in its language
@@ -597,7 +597,7 @@ function onLogin(site: Site = 'fidelity'): void {
   const first = { flowAt: gmGet<number>(k.flowAt, 0), passAt: gmGet<number>(k.passAt, 0) };
   const refused = (now: number) => {
     gmSet(k.refused, now);
-    announceNotice('error', loginRefused(name));
+    announceNotice('error', loginRefused(name), site);
     badge.status('!the saved password was refused: log in yourself and save the new one in ⚙️ of the viewer');
   };
   // ADP answers a wrong password on the same page (no reload): its error is looked for for 20 s after Sign in; a page
@@ -631,7 +631,7 @@ function onLogin(site: Site = 'fidelity'): void {
       badge.status('logging in with the saved login…');
       watchRefusal();
     }
-    if (step === 'mfa') { announceNotice('error', codeAsked(name)); badge.status('!type the one-time code: reading starts after the login'); }
+    if (step === 'mfa') { announceNotice('error', codeAsked(name), site); badge.status('!type the one-time code: reading starts after the login'); }
     if (step === 'too-soon') badge.status('!an automatic login was tried less than 30 minutes ago: log in yourself (no lockout)');
     // not one password field with a user name (a change-password or reset form?): nothing typed; looked at again each
     // second while the page renders, until the 2 minutes are over
@@ -801,7 +801,7 @@ function onMykplan(): void {
       badge.status(`401k history: ${store.rows.length} rows through ${store.through} (${months} months read) · ${time()}`);
       const saved = await write(store);
       const added = store.rows.length - (kept?.rows.length ?? 0);
-      if (!kept || added !== 0 || asked) announceNotice('ok', adpRead(store.rows.length, added, saved));
+      if (!kept || added !== 0 || asked) announceNotice('ok', adpRead(store.rows.length, added, saved), 'adp');
     } catch (err) {
       const trip = err instanceof SessionEnded ? nextResume(tries, Date.now()) : null;
       if (trip) {
@@ -814,8 +814,8 @@ function onMykplan(): void {
         // the site's side, not an error of the read: said on the panel only, the kept history stays, the next ask or the
         // hourly read tries again (owner 2026-11-30: "we must fix that", the red notice came on every ask)
         badge.status(`401k history: ${err.message} · ${time()}`);
-        announceNotice('error', adpSiteDown(err instanceof NoPriceDay ? 'noPrice' : 'trouble'));
-      } else if (err instanceof SessionEnded) { badge.status('!the mykplan session keeps ending: log in to mykplan, then reload the viewer'); announceNotice('error', jobFailed('adp', err)); } else { badge.status(`!401k history: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200)); announceNotice('error', jobFailed('adp', err)); }
+        announceNotice('error', adpSiteDown(err instanceof NoPriceDay ? 'noPrice' : 'trouble'), 'adp');
+      } else if (err instanceof SessionEnded) { badge.status('!the mykplan session keeps ending: log in to mykplan, then reload the viewer'); announceNotice('error', jobFailed('adp', err), 'adp'); } else { badge.status(`!401k history: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200)); announceNotice('error', jobFailed('adp', err), 'adp'); }
     } finally {
       busy = false;
       if (again) { again = false; void run(true); }
