@@ -125,6 +125,7 @@ test('a form shown again after our password is a refused password; only the Fide
   document.body.innerHTML = '<input autocomplete="one-time-code">';
   expect(passwordRefused(document, { flowAt: now - 120_000, passAt: now - 60_000 }, now)).toBe(false);
   expect(isLoginPage('/prgw/digital/login/full-page')).toBe(true);
+  expect(isLoginPage('/prgw/digital/signin/retail')).toBe(true); // the newer address, seen 2026-11-30
   expect(isLoginPage('/ftgw/digital/portfolio/positions')).toBe(false);
   expect(isLoginPage('')).toBe(false);
 });

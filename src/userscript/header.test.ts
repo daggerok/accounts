@@ -13,6 +13,7 @@ test('header: markers, version, matches, grants; localhost only in the dev build
   expect(h).toContain('@version      1.2.3');
   expect(h).toContain('@match        https://digital.fidelity.com/ftgw/digital/portfolio/*');
   expect(h).toContain('@match        https://digital.fidelity.com/prgw/digital/login/*');
+  expect(h).toContain('@match        https://digital.fidelity.com/prgw/digital/signin/*');
   expect(h).toContain('@match        https://daggerok.github.io/accounts/*');
   expect(h).toContain('@match        https://mykplan.adp.com/ParticipantSecure_Net/*');
   expect(h).toContain('@match        https://online.adp.com/signin/*');

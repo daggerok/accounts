@@ -4,6 +4,9 @@ export const PAGES_URL = 'https://daggerok.github.io/accounts/';
 export const PORTFOLIO_URL = 'https://digital.fidelity.com/ftgw/digital/portfolio/';
 export const POSITIONS_URL = 'https://digital.fidelity.com/ftgw/digital/portfolio/positions';
 export const LOGIN_URL = 'https://digital.fidelity.com/prgw/digital/login/';
+// Fidelity's newer sign-in address, the same form (seen 2026-11-30: /prgw/digital/signin/retail?AuthRedUrl=...): the
+// script did not run there at all, so the saved login was never typed
+export const SIGNIN_URL = 'https://digital.fidelity.com/prgw/digital/signin/';
 // the ADP 401k (owner 2026-11-30): its history page, read only (shared/adp/mykplan.ts)
 export const MYKPLAN_URL = 'https://mykplan.adp.com/ParticipantSecure_Net/';
 export const MYKPLAN_HOME = `${MYKPLAN_URL}participant/Home`;
@@ -30,6 +33,7 @@ export function userscriptHeader(version: string, dev = false): string {
     ...(dev ? [] : [`// @updateURL    ${PAGES_URL}${USERSCRIPT_FILE}`, `// @downloadURL  ${PAGES_URL}${USERSCRIPT_FILE}`]),
     `// @match        ${PORTFOLIO_URL}*`,
     `// @match        ${LOGIN_URL}*`,
+    `// @match        ${SIGNIN_URL}*`,
     `// @match        ${MYKPLAN_URL}*`,
     `// @match        ${ADP_SIGNIN_URL}*`,
     `// @match        ${PAGES_URL}*`,
