@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { resample, valueRange, type Point } from '../../shared/history';
+import { chartLevels, resample, valueRange, type Point } from '../../shared/history';
 import { shortUsd, siteDate, usd } from './format';
 
 // A light SVG line chart in the Fidelity look: the line with a soft fill, three value levels on the right, the first and
@@ -48,7 +48,7 @@ export function LineChart({ points, height = 220, up }: { points: Point[]; heigh
   }, [shape]);
   if (points.length < 2) return <div ref={box} style={{ height }} />;
   const { min, max } = valueRange(points.map((p) => p.value));
-  const levels = [max - (max - min) * 0.05, (max + min) / 2, min + (max - min) * 0.05];
+  const levels = chartLevels(points.map((p) => p.value));
   // the value labels end at the right edge of the box, where the card's other numbers end (owner 2026-11-27: the gap to
   // the card's side was wider than everywhere else): their column is as wide as the longest label (11 px digits are
   // about 6.4 px each) plus 8 px to the plot

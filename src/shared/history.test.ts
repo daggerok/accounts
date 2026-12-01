@@ -2,7 +2,7 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { ALL_PERIODS, periodAlias, periodGain, periodLabel, periodsFor, shownPeriod, resample, valueRange, combine, mergeHistory, parseBalanceHistory, periodSlice, type Period, type Point } from './history';
+import { ALL_PERIODS, chartLevels, periodAlias, periodGain, periodLabel, periodsFor, shownPeriod, resample, valueRange, combine, mergeHistory, parseBalanceHistory, periodSlice, type Period, type Point } from './history';
 
 // weekdays only, like market closes, from 2025-10-15 to 2026-11-20 (a Friday), value = day number
 function closes(from: string, to: string): Point[] {
@@ -148,4 +148,9 @@ test('days on a series of month ends start at the last month end, and sort among
   // a daily series keeps n closes: Monday's 3D starts on the Wednesday before
   const d = closes('2026-11-02', '2026-11-30'); // last = Mon 2026-11-30
   expect(periodSlice(d, '3D')[0]!.date).toBe('2026-11-25');
+});
+
+test('the value lines of a chart: the highest, the middle and the lowest value; one line for a flat series', () => {
+  expect(chartLevels([100, 150, 900])).toEqual([900, 500, 100]);
+  expect(chartLevels([5, 5])).toEqual([5]);
 });
