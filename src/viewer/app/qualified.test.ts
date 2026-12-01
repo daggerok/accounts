@@ -16,7 +16,7 @@ test('a payment always says what it is for the taxes', () => {
   // the account decides first: a Roth pays no tax whatever Fidelity's mark says
   expect(paymentTax({ ...div, qualified: 'no' }, 'free')).toBe('free');
   expect(paymentTax({ ...div, pending: true }, 'deferred')).toBe('deferred');
-  expect((['yes', 'no', 'free', 'deferred', 'pending', 'interest', 'none'] as const).map((k) => taxKindText(k, say))).toEqual(['Qualified', 'Non-qualified', 'Tax-free', 'Tax-deferred', 'Pending', 'Interest', 'No data']);
+  expect((['yes', 'no', 'free', 'deferred', 'pending', 'interest', 'none'] as const).map((k) => taxKindText(k, say))).toEqual(['Qualified', 'Ordinary', 'Tax-free', 'Tax-deferred', 'Pending', 'Interest', 'No data']);
 });
 
 test('a security among its holders: one qualified payment settles it, only non-qualified ones do not', () => {
@@ -30,11 +30,11 @@ test('a security among its holders: one qualified payment settles it, only non-q
   expect(symbolTaxText(mixed, [], say)).toBe('Qualified'); // holders not known: the history speaks
   // paid only as non-qualified: a US stock may just not have been held long enough yet
   expect(symbolTaxText(onlyNo, [null], say, 'yes')).toBe('Likely qualified');
-  expect(symbolTaxText(onlyNo, [null], say, 'no')).toBe('Likely non-qualified');
-  expect(symbolTaxText(onlyNo, [null], say, null)).toBe('Likely non-qualified');
+  expect(symbolTaxText(onlyNo, [null], say, 'no')).toBe('Ordinary');
+  expect(symbolTaxText(onlyNo, [null], say, null)).toBe('Ordinary');
   // never paid here: the estimate alone, or no data
   expect(symbolTaxText(undefined, [null], say, 'yes')).toBe('Likely qualified');
-  expect(symbolTaxText(undefined, [null], say, 'no')).toBe('Likely non-qualified');
+  expect(symbolTaxText(undefined, [null], say, 'no')).toBe('Ordinary');
   expect(symbolTaxText(undefined, [null], say)).toBe('No data');
   expect(symbolTaxText(undefined, ['free'], say, 'yes')).toBe('Tax-free');
   expect(symbolTaxHint('AAA', mixed, [null], say)).toContain('AAA: 3 of its 4 dividend payments are qualified');

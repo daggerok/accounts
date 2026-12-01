@@ -35,7 +35,7 @@ const COLS = (rows: Row[]): (TypedColumn<Row> & HeadColumn)[] => [
   { key: 'account', label: t('Account'), text: accountText, choices: choicesOf(rows, accountText) },
   { key: 'date', label: t('Date'), text: (r) => siteDate(r.date) },
   { key: 'kind', label: t('Type'), text: kindText, choices: choicesOf(rows, kindText) },
-  { key: 'qualified', label: t('Qualified'), hint: t("What the payment is for the taxes. Qualified or Non-qualified: as Fidelity's tax info lists the dividend (this year's are preliminary until the 1099). Tax-free: paid in a Roth or HSA account. Tax-deferred: paid in another retirement account. Pending: not paid yet. Interest: taxed as ordinary income. No data: Fidelity's tax info does not list it yet"), text: qualifiedText, choices: choicesOf(rows, qualifiedText) },
+  { key: 'qualified', label: t('Qualified'), hint: t("What the payment is for the taxes. Qualified or Ordinary (non-qualified, taxed as ordinary income): as Fidelity's tax info lists the dividend (this year's are preliminary until the 1099). Tax-free: paid in a Roth or HSA account. Tax-deferred: paid in another retirement account. Pending: not paid yet. Interest: taxed as ordinary income. No data: Fidelity's tax info does not list it yet"), text: qualifiedText, choices: choicesOf(rows, qualifiedText) },
   { key: 'amount', label: t('Paid'), hint: t('The dividend or the interest paid into the account'), text: (r) => usd(r.amount), value: (r) => r.amount },
   { key: 'dripShares', label: t('DRIP shares'), hint: t('The shares the payment bought by DRIP that day; empty: it bought none, the payment was too small or DRIP is off'), text: (r) => (r.drip ? qty(r.drip.shares) : ''), value: (r) => r.drip?.shares },
   { key: 'dripPrice', label: t('DRIP price'), hint: t('The price of a share in the DRIP buy, as Fidelity gives it; empty for an older small buy whose price cannot be worked out'), text: (r) => (r.drip ? usd(r.drip.price) : ''), value: (r) => r.drip?.price },
@@ -94,7 +94,7 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
             <span><span className="text-slate-500 dark:text-slate-400">{t('Reinvested')}</span> <span className="num font-semibold">{usd(totals.reinvested)}</span></span>
             <span><span className="text-slate-500 dark:text-slate-400">{t('Left as cash')}</span> <span className="num font-semibold">{usd(totals.cash)}</span></span>
             {/* only when a line carries the mark (the tax info of the year was read) */}
-            {totals.qualified + totals.nonQualified > 0 && <span data-activity-qualified><span className="text-slate-500 dark:text-slate-400">{t('Qualified')}</span> <span className="num font-semibold">{usd(totals.qualified)}</span> <span className="text-slate-500 dark:text-slate-400">{t('Non-qualified')}</span> <span className="num font-semibold">{usd(totals.nonQualified)}</span></span>}
+            {totals.qualified + totals.nonQualified > 0 && <span data-activity-qualified><span className="text-slate-500 dark:text-slate-400">{t('Qualified')}</span> <span className="num font-semibold">{usd(totals.qualified)}</span> <span className="text-slate-500 dark:text-slate-400">{t('Ordinary')}</span> <span className="num font-semibold">{usd(totals.nonQualified)}</span></span>}
             <span className="text-xs text-slate-500 dark:text-slate-400">{t('{n} payments', { n: table.rows.length })}</span>
           </div>
           {/* the rows scroll in their own box that reaches the footer; on a phone the whole page scrolls instead */}

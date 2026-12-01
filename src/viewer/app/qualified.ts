@@ -19,7 +19,9 @@ export function paymentTax(line: { qualified?: Qualified; pending: boolean; kind
   if (line.qualified) return line.qualified;
   return line.kind === 'interest' ? 'interest' : 'none';
 }
-const WORDS: Record<TaxKind, string> = { yes: 'Qualified', no: 'Non-qualified', free: 'Tax-free', deferred: 'Tax-deferred', pending: 'Pending', interest: 'Interest', none: 'No data' };
+// a non-qualified dividend is named Ordinary, what it is taxed as (owner 2026-12-01: "instead of using Likely
+// non-qualified or Non-qualified, use Ordinary"), the estimate too
+const WORDS: Record<TaxKind, string> = { yes: 'Qualified', no: 'Ordinary', free: 'Tax-free', deferred: 'Tax-deferred', pending: 'Pending', interest: 'Interest', none: 'No data' };
 export const taxKindText = (kind: TaxKind, say: Say): string => say(WORDS[kind]);
 
 /**
@@ -42,7 +44,7 @@ export function symbolTax(q: QualifiedOf | undefined, holders: ReadonlyArray<She
 export function symbolTaxText(q: QualifiedOf | undefined, holders: ReadonlyArray<Shelter | null>, say: Say, guess: Qualified | null = null): string {
   const kind = symbolTax(q, holders, guess);
   if (kind === 'likelyYes') return say('Likely qualified');
-  if (kind === 'likelyNo') return say('Likely non-qualified');
+  if (kind === 'likelyNo') return say('Ordinary');
   return taxKindText(kind, say);
 }
 /** qualified, tax-free or likely qualified: the kinds drawn in the gain colour */
