@@ -651,6 +651,7 @@ export const RU: Record<string, string> = {
   'of': 'из',
   Ordinary: 'Обычный',
   'Likely ordinary': 'Вероятно обычный',
+  '{symbol} pays no dividend': '{symbol} не платит дивидендов',
   "{symbol}: {n} of its dividend payments are non-qualified by Fidelity's tax info although the shares were held 121 days or more before them, so the holding period was not the reason: it pays ordinary dividends": '{symbol}: {n} выплат дивидендов по налоговой информации Fidelity неквалифицированные, хотя бумага была на счёте 121 день или дольше до них, то есть дело не в сроке владения: дивиденды обычные',
   'Securities of the report': 'Бумаги отчёта',
   'Dividends of the report': 'Дивиденды отчёта',

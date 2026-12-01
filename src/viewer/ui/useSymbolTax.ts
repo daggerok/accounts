@@ -10,8 +10,9 @@ import { useStore } from './useStore';
 
 export interface SymbolTaxTag { text: string; hint: string; good: boolean }
 type Taxed = Parameters<typeof guessQualified>[0] & Partial<Pick<Position, 'estAnnualIncome' | 'exDate'>> & { symbol: string };
-/** a security that pays no dividend and never paid one here: no word at all (owner 2026-11-29: "Amazon has no dividends,
- * nothing should be there"; the reports showed an estimate for it, owner 2026-12-01) */
+/** a security that pays no dividend and never paid one here: -- instead of a word (owner 2026-11-29: "Amazon has no
+ * dividends, nothing should be there"; 2026-12-01: "if there were no payments at all then there are no dividends, and
+ * we use --"; a dividend expected but not received or not marked by Fidelity yet stays Likely until the tax info marks it) */
 const noDividend = (p: Taxed, q: unknown): boolean => !q && !paysDividend(p);
 
 /**
@@ -27,7 +28,7 @@ export function useSymbolTax(accounts: readonly Account[], ps: readonly Position
   return useCallback((p: Taxed, only?: Account): SymbolTaxTag => {
     const own = only ? [shelterOf(only)] : holders.get(p.symbol) ?? [];
     const q = qualified.get(p.symbol);
-    if (noDividend(p, q)) return { text: '', hint: '', good: false };
+    if (noDividend(p, q)) return { text: '--', hint: t('{symbol} pays no dividend', { symbol: p.symbol }), good: false };
     const guess = guessQualified(p);
     return { text: symbolTaxText(q, own, t, guess), hint: symbolTaxHint(p.symbol, q, own, t, guess), good: goodTax(symbolTax(q, own, guess)) };
   }, [qualified, holders]);
