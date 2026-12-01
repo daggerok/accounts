@@ -75,7 +75,10 @@ function WatchlistReport({ ps, accounts, name, today, tools }: Props) {
   const type = { etf: t('ETF'), stock: t('Stock'), other: t('Other') } as const;
   const bySymbol = useMemo(() => new Map(ps.map((p) => [p.symbol, p] as [string, Position])), [ps]);
   return (
-    <Card id="watchlist" title={t('Watchlist')} titleHint={name} tools={tools(
+    // how many tickers and what is left out, right after the title (owner 2026-12-01)
+    <Card id="watchlist" title={t('Watchlist')} titleHint={name}
+      lead={<span className="text-sm text-slate-500 dark:text-slate-400" data-watchlist-count>{t('{n} tickers of {name}, the largest market cap first; the cash core and SGOV are left out', { n: rows.length, name })}</span>}
+      tools={tools(
       <MenuButton name="watchlist-export" label={copied ? `✓ ${t('Copied')}` : `⬇ ${t('Export')}`} title={t('The watchlist as a file or in the clipboard')} onPick={exportAs}
         items={[
           { key: 'txt', label: t('Text, one ticker a line'), hint: t('For a brokerage watchlist import') },
@@ -84,12 +87,13 @@ function WatchlistReport({ ps, accounts, name, today, tools }: Props) {
           { key: 'copy', label: t('Copy the tickers'), hint: t('One ticker a line, into the clipboard') },
         ]} />,
     )}>
-      <p className="text-sm text-slate-500 dark:text-slate-400" data-watchlist-count>{t('{n} tickers of {name}, the largest market cap first; the cash core and SGOV are left out', { n: rows.length, name })}</p>
       <div className="-mx-2 overflow-x-auto">
         <table className="w-full whitespace-nowrap text-sm" data-watchlist>
-          {/* Market cap before Type (owner 2026-12-01: "switch Type and Market cap columns positions") */}
+          {/* Market cap before Type (owner 2026-12-01: "switch Type and Market cap columns positions"), then the kind of
+              the dividends, named Dividends, before Type (owner: "switch columns Type and Qualified, rename Qualified into
+              Dividends") */}
           <thead><tr className="text-xs text-slate-500 dark:text-slate-400 [&>th]:px-2 [&>th]:pb-1 [&>th]:font-medium">
-            <th className="text-left">{t('Symbol')}</th><th className="text-left">{t('Name')}</th><th className="text-right">{t('Market cap')}</th><th className="text-left">{t('Type')}</th><th className="text-left">{t('Qualified')}</th><th className="text-left">{t('Accounts')}</th>
+            <th className="text-left">{t('Symbol')}</th><th className="text-left">{t('Name')}</th><th className="text-right">{t('Market cap')}</th><th className="text-left">{t('Dividends')}</th><th className="text-left">{t('Type')}</th><th className="text-left">{t('Accounts')}</th>
           </tr></thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {rows.map((r) => {
@@ -99,8 +103,8 @@ function WatchlistReport({ ps, accounts, name, today, tools }: Props) {
                   <td className="font-semibold">{r.symbol}</td>
                   <td className="max-w-[24rem] truncate text-slate-600 dark:text-slate-300" title={r.name}>{r.name}</td>
                   <td className="num text-right">{r.marketCapText ?? ''}</td>
-                  <td>{type[r.kind]}</td>
                   <td>{p ? <QualifiedTag {...taxOf(p)} /> : ''}</td>
+                  <td>{type[r.kind]}</td>
                   <td className="text-slate-600 dark:text-slate-300">{r.accounts.join(', ')}</td>
                 </tr>
               );
