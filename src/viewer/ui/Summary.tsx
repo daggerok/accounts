@@ -22,9 +22,9 @@ import { RangeTable } from './RangeTable';
 import { prefs, setPrefs } from '../app/prefs';
 import { useStore } from './useStore';
 import { transactions } from '../app/data';
-import { qualifiedBySymbol, qualifiedTotals, shelterOf, taxable } from '../../shared/tax';
-import { goodTax, guessQualified, holdersOf, symbolTax, symbolTaxHint, symbolTaxText } from '../app/qualified';
+import { qualifiedTotals, taxable } from '../../shared/tax';
 import { QualifiedTag } from './QualifiedTag';
+import { useSymbolTax } from './useSymbolTax';
 import { lang, t } from '../app/i18n';
 import { maskAccount, pct, qty, signedUsd, siteDate, usd, usd0 } from './format';
 
@@ -77,16 +77,10 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
       onToggle={(k) => animate(() => setPrefs({ dividendsSort: toggleDivSort(prefs.get().dividendsSort, k) }))} />
   );
   // how each ticker's dividends were taxed this year, and the year's dollars of the shown accounts (shared/tax.ts)
-  const qualified = useMemo(() => qualifiedBySymbol(txns?.rows ?? []), [txns]);
   const qualifiedYear = useMemo(() => qualifiedTotals(txns?.rows ?? [], new Set(accounts.filter(taxable).map((a) => a.number)), `${today.slice(0, 4)}-01-01`, today), [txns, accounts, today]);
-  // who holds each ticker among the shown accounts: held only in Roth accounts it is tax-free whatever the history says
-  const holders = useMemo(() => holdersOf(ps, new Map(accounts.map((a) => [a.number, shelterOf(a)] as [string, ReturnType<typeof shelterOf>]))), [ps, accounts]);
-  const taxTag = (p: Parameters<typeof guessQualified>[0] & { symbol: string }) => {
-    const own = holders.get(p.symbol) ?? [];
-    const q = qualified.get(p.symbol);
-    const guess = guessQualified(p);
-    return <QualifiedTag text={symbolTaxText(q, own, t, guess)} hint={symbolTaxHint(p.symbol, q, own, t, guess)} good={goodTax(symbolTax(q, own, guess))} className="ml-2" />;
-  };
+  // the word after a ticker, the same rule as the ⤢ table's Qualified column (useSymbolTax)
+  const symbolTaxOf = useSymbolTax(accounts, ps);
+  const taxTag = (p: Parameters<typeof symbolTaxOf>[0]) => <QualifiedTag {...symbolTaxOf(p)} className="ml-2" />;
   const [divsBox, divsN] = useFitRows(8, divs.length, 1, `${pr.dividendsWindow}-${pr.dividendsOf}-${divs.length}`, 3);
   // Fidelity's annual estimate: the accounts' own for All (cash interest in it), the positions' sum for ETFs or Stocks
   const { Y: incY, Q: incQ, M: incM, estAnnual } = useMemo(() => incomeView(txns, accounts, ps, pr.incomeOf, today, tot.estAnnualIncome), [txns, accounts, ps, pr.incomeOf, today, tot.estAnnualIncome]);

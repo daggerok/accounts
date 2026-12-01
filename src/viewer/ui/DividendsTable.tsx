@@ -4,7 +4,10 @@ import type { Account, Position } from '../../shared/model';
 import type { TypedColumn } from '../../shared/typed-columns';
 import { payoutParts, payoutTotal, securitiesBySymbol, symbolDrip, dripToBuy, type Drip, type PayoutPart, type Upcoming } from '../app/derive';
 import { t } from '../app/i18n';
+import { choicesOf } from '../../shared/choice-filter';
 import { DRIP_HINT, DRIP_USD_HINT, DripValue } from './Drip';
+import { QualifiedTag } from './QualifiedTag';
+import { useSymbolTax, type SymbolTaxTag } from './useSymbolTax';
 import type { HeadColumn } from './TypedHead';
 import { ZOOM_HEAD, ZoomTable } from './ZoomTable';
 import { maskAccount, qty, signedQty, signedUsd, siteDate, usd } from './format';
@@ -13,8 +16,8 @@ import { maskAccount, qty, signedQty, signedUsd, siteDate, usd } from './format'
 // per symbol, and when it sits in several accounts one line per account under it, named, in the Accounts card order;
 // To you is the last column, on the right (owner 2026-11-24)
 // The total follows the filters: it sums the rows left
-interface DivRow { u: Upcoming; parts: PayoutPart[]; drip: Drip | null; one: Account | null }
-const DIV_COLS = (): (TypedColumn<DivRow> & HeadColumn)[] => [
+interface DivRow { u: Upcoming; parts: PayoutPart[]; drip: Drip | null; one: Account | null; tax: SymbolTaxTag }
+const DIV_COLS = (rows: DivRow[]): (TypedColumn<DivRow> & HeadColumn)[] => [
   { key: 'symbol', label: t('Symbol'), text: (r) => `${r.u.symbol} ${r.u.description}` },
   // every account that holds it, so an account's name finds its symbols
   { key: 'account', label: t('Account'), text: (r) => r.parts.map((p) => p.account.name).join(' ') },
@@ -25,6 +28,8 @@ const DIV_COLS = (): (TypedColumn<DivRow> & HeadColumn)[] => [
   { key: 'drip', label: 'DRIP', hint: DRIP_HINT(), text: (r) => signedQty(r.drip?.shares), value: (r) => r.drip?.shares },
   { key: 'dripUsd', label: 'DRIP $', hint: DRIP_USD_HINT(), text: (r) => signedUsd(r.drip?.usd), value: (r) => r.drip?.usd },
   { key: 'frequency', label: t('Frequency'), text: (r) => r.u.paymentFrequency ?? '' },
+  // how its dividends are taxed, the card's word (owner 2026-11-30: "why we dont see here what is qualified?"), a pick list
+  { key: 'qualified', label: t('Qualified'), hint: t('How the dividends are taxed: qualified or not by the payments of this year, tax-free in a Roth account, likely when no payment was seen yet'), text: (r) => r.tax.text, choices: choicesOf(rows, (r) => r.tax.text) },
   { key: 'payout', label: t('To you'), text: (r) => usd(r.u.payout), value: (r) => r.u.payout },
 ];
 
@@ -32,20 +37,22 @@ export function DividendsTable({ rows, ps, accounts }: { rows: Upcoming[]; ps: P
   // the rows are split by account once per list, not on every filter keystroke, over one symbol map (500 rows times
   // every account filtered all the securities again, ~30 ms a keystroke)
   const bySymbol = useMemo(() => securitiesBySymbol(ps), [ps]);
-  const all = useMemo(() => rows.map((u): DivRow => { const parts = payoutParts(bySymbol, accounts, u); return { u, parts, drip: symbolDrip(parts), one: parts.length === 1 ? parts[0]!.account : null }; }), [rows, bySymbol, accounts]);
+  const taxOf = useSymbolTax(accounts, ps);
+  const all = useMemo(() => rows.map((u): DivRow => { const parts = payoutParts(bySymbol, accounts, u); return { u, parts, drip: symbolDrip(parts), one: parts.length === 1 ? parts[0]!.account : null, tax: taxOf(u) }; }), [rows, bySymbol, accounts, taxOf]);
+  const cols = useMemo(() => DIV_COLS(all), [all]);
   // its cells are padded wider than the other ⤢ tables (px-3), the head too, and the head stays on top while it scrolls
   return (
-    <ZoomTable cols={DIV_COLS()} rows={all} name="dividends-table" className="w-full whitespace-nowrap text-sm [&_td]:px-3 [&_td]:py-1.5"
+    <ZoomTable cols={cols} rows={all} name="dividends-table" className="w-full whitespace-nowrap text-sm [&_td]:px-3 [&_td]:py-1.5"
       head={`sticky top-0 z-10 ${ZOOM_HEAD}`} th="px-3 pt-2 pb-1 align-bottom font-medium" filterTh="min-w-[6.5rem] px-3 pb-2 font-normal"
       body={(shown, noMatch) => {
         const toBuy = dripToBuy(shown.map((r) => r.drip));
         return (
           <>
             <tbody>
-              <tr className="border-t border-slate-200 font-semibold dark:border-slate-700"><td colSpan={6}>{t('Total')} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">{t('{n} payouts', { n: shown.length })}</span></td><td /><td className="num text-right" title={t('to buy so every listed dividend reinvests')}>{toBuy ? <DripValue value={toBuy} as="usd" /> : ''}</td><td /><td className="num text-right">{usd(payoutTotal(shown.map((r) => r.u)))}</td></tr>
+              <tr className="border-t border-slate-200 font-semibold dark:border-slate-700"><td colSpan={6}>{t('Total')} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">{t('{n} payouts', { n: shown.length })}</span></td><td /><td className="num text-right" title={t('to buy so every listed dividend reinvests')}>{toBuy ? <DripValue value={toBuy} as="usd" /> : ''}</td><td /><td /><td className="num text-right">{usd(payoutTotal(shown.map((r) => r.u)))}</td></tr>
               {noMatch}
             </tbody>
-            {shown.map(({ u: r, parts, drip, one }) => (
+            {shown.map(({ u: r, parts, drip, one, tax }) => (
               <tbody key={r.symbol} className="border-t border-slate-100 dark:border-slate-800">
                 <tr>
                   <td><span className="font-semibold">{r.symbol}</span> <span className="inline-block max-w-[22rem] truncate align-bottom text-xs text-slate-500 dark:text-slate-400" title={r.description}>{r.description}</span></td>
@@ -57,6 +64,7 @@ export function DividendsTable({ rows, ps, accounts }: { rows: Upcoming[]; ps: P
                   <td className="num text-right">{drip ? <DripValue value={drip.shares} as="shares" /> : '--'}</td>
                   <td className="num text-right">{drip ? <DripValue value={drip.usd} as="usd" /> : '--'}</td>
                   <td className="text-right">{r.paymentFrequency ?? ''}</td>
+                  <td><QualifiedTag {...tax} /></td>
                   <td className="num text-right font-medium">{usd(r.payout)}</td>
                 </tr>
                 {!one && parts.map((p) => (
@@ -68,6 +76,7 @@ export function DividendsTable({ rows, ps, accounts }: { rows: Upcoming[]; ps: P
                     <td className="num text-right">{p.drip ? <DripValue value={p.drip.shares} as="shares" /> : ''}</td>
                     <td className="num text-right">{p.drip ? <DripValue value={p.drip.usd} as="usd" /> : ''}</td>
                     <td />
+                    <td><QualifiedTag {...taxOf(r, p.account)} /></td>
                     <td className="num text-right">{usd(p.payout)}</td>
                   </tr>
                 ))}
