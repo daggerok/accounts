@@ -3,6 +3,7 @@
 export const PAGES_URL = 'https://daggerok.github.io/accounts/';
 export const PORTFOLIO_URL = 'https://digital.fidelity.com/ftgw/digital/portfolio/';
 export const POSITIONS_URL = 'https://digital.fidelity.com/ftgw/digital/portfolio/positions';
+export const SUMMARY_URL = 'https://digital.fidelity.com/ftgw/digital/portfolio/summary';
 export const LOGIN_URL = 'https://digital.fidelity.com/prgw/digital/login/';
 // Fidelity's newer sign-in address, the same form (seen 2026-11-30: /prgw/digital/signin/retail?AuthRedUrl=...): the
 // script did not run there at all, so the saved login was never typed
