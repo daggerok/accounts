@@ -33,3 +33,16 @@ export const allSources = (hidden: readonly AdpSourceChip[]): AdpSourceChip[] =>
 /** the rows of the shown chips */
 export const adpShown = <T extends Pick<AdpTxn, 'kind' | 'source'>>(rows: readonly T[], hidden: readonly AdpSourceChip[]): T[] =>
   hidden.length ? rows.filter((r) => hidden.indexOf(sourceChip(r)) < 0) : rows.slice();
+
+/**
+ * The contributions by how they are taxed as allocation slices (owner 2026-12-01: "my contributions allocation ...
+ * Allocation by fund and Allocation by Tax"): my Roth money (taxed now, free later), my pre-tax money and the employer's
+ * (taxed when taken out), each with its share of all three; `names`: the words of the three, the largest first
+ */
+export function taxSlices(v: { roth: number; pretax: number; employer: number }, names: { roth: string; pretax: string; employer: string }): Array<{ name: string; value: number; pct: number }> {
+  const total = v.roth + v.pretax + v.employer;
+  return (['roth', 'pretax', 'employer'] as const)
+    .map((k) => ({ name: names[k], value: v[k], pct: total > 0 ? (v[k] / total) * 100 : 0 }))
+    .filter((s) => s.value > 0)
+    .sort((a, b) => b.value - a.value);
+}
