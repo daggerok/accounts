@@ -87,7 +87,8 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
       </div>
 
       <div className="gap-4 md:columns-2 lg:gap-6 xl:columns-1">
-      {/* the fund held now, and its official documents, first at the right (owner 2026-12-01: "move plate fund on top";
+      {/* the right column in the owner's order (2026-12-01): Fund, Contributions, Dividends and earnings, Allocation by
+          tax, Allocation by fund. The fund held now, and its official documents (owner: "move plate fund on top";
           its facts "is not allocation"); (owner: "official info from official site of that fund") */}
       {holdings.map((h) => {
         const info = fundInfo(h.fund);
@@ -106,20 +107,6 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
           </Card>
         );
       })}
-
-      {/* the funds held now as an allocation, a donut or bars like Fidelity's allocation cards (owner 2026-12-01: "rename
-          Fund to allocation ... table and donut view") */}
-      <Card id="adp-allocation" title={t('Allocation by fund')} tools={<ViewSwitch id="adp-allocation" />} expand={<AllocationBig id="adp-allocation" slices={slices} />}>
-        <Allocation id="adp-allocation" slices={slices} />
-      </Card>
-
-
-      {/* the money put in since the plan began by its tax advantage: my Roth money tax-free, my pre-tax money and the
-          employer's tax-deferred (owner 2026-12-01: "what we have allocated from money perspective by tax advantage"); the
-          sources chosen in the navbar */}
-      <Card id="adp-tax" title={t('Allocation by tax')} tools={<ViewSwitch id="adp-tax" />} expand={<AllocationBig id="adp-tax" slices={taxes} />}>
-        <Allocation id="adp-tax" slices={taxes} />
-      </Card>
 
       {/* my contributions and the employer's: this month, quarter and year, the last year and since the plan began
           (owner 2026-11-30: "add this Q and this M"), the shortest first (owner: "use proper order MTD QTD YTD All time");
@@ -164,6 +151,19 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
             <div key={x.k} className="flex-auto"><div className="text-xs text-slate-500 dark:text-slate-400">{x.name}</div><div className="num text-xl font-semibold">{usd(x.v)}</div></div>
           ))}
         </div>
+      </Card>
+
+      {/* the money put in since the plan began by its tax advantage: my Roth money tax-free, my pre-tax money and the
+          employer's tax-deferred (owner 2026-12-01: "what we have allocated from money perspective by tax advantage"); the
+          sources chosen in the navbar */}
+      <Card id="adp-tax" title={t('Allocation by tax')} tools={<ViewSwitch id="adp-tax" />} expand={<AllocationBig id="adp-tax" slices={taxes} />}>
+        <Allocation id="adp-tax" slices={taxes} />
+      </Card>
+
+      {/* the funds held now as an allocation, a donut or bars like Fidelity's allocation cards (owner 2026-12-01: "rename
+          Fund to allocation ... table and donut view") */}
+      <Card id="adp-allocation" title={t('Allocation by fund')} tools={<ViewSwitch id="adp-allocation" />} expand={<AllocationBig id="adp-allocation" slices={slices} />}>
+        <Allocation id="adp-allocation" slices={slices} />
       </Card>
 
       </div>
