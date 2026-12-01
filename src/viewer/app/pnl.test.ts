@@ -3,7 +3,7 @@
 import { expect, test } from 'bun:test';
 import { combine, periodGain, type Period } from '../../shared/history';
 import type { Txn } from '../../shared/transactions';
-import { fidelityFlows, headPeriods, isFlow, paidIn, returnFacts } from './pnl';
+import { fidelityFlows, headPeriods, isFlow, isShareTransfer, paidIn, returnFacts } from './pnl';
 
 const ALL: Period[] = ['1D', 'MTD', '1M', '3M', '10M', 'YTD', '11M', '1Y', '2Y', 'All'];
 
@@ -61,5 +61,21 @@ test('paid in: dividends and interest of the shown accounts, only once each one 
   expect(paidIn(store, ['A'], '2026-11-30')).toBe(12);
   expect(paidIn(store, ['A', 'B'], '2026-11-30')).toBeNull(); // B not read yet
   expect(paidIn(null, ['A'], '2026-11-30')).toBeNull();
+});
+
+test('IRA contributions are money in; shares moved in from another broker count at the day balance change', () => {
+  expect(isFlow(txn('A', '2026-01-02', 'IA', 'OC', 'CYC', 7500))).toBe(true);
+  expect(isFlow(txn('A', '2026-01-02', 'IA', 'OC', 'PYC', 7000))).toBe(true);
+  expect(isFlow(txn('A', '2026-01-02', 'IA', 'OC', 'DIV', 0))).toBe(false);
+  const shares = (date: string, qty: number): Txn => ({ ...txn('A', date, 'ZZ', 'BY', 'TFR', 0), qty, symbol: 'X' });
+  expect(isShareTransfer(shares('2026-03-02', 10))).toBe(true);
+  expect(isShareTransfer({ ...shares('2026-03-02', 10), net: -5 })).toBe(false);
+  // made-up: A starts at 1000; on Mar 2 shares come in and 400 cash is deposited, the balance goes to 4400; then +100
+  const history = { A: [{ date: '2026-02-27', value: 1000 }, { date: '2026-03-02', value: 4400 }, { date: '2026-04-01', value: 4500 }] };
+  const rows = [shares('2026-03-02', 10), shares('2026-03-02', 5), txn('A', '2026-03-02', 'X2', 'DP', 'ETF', 400), txn('A', '2026-03-10', 'IA', 'OC', 'CYC', 0)];
+  const flows = fidelityFlows(history, ['A'], rows);
+  // the opening 1000, the deposit 400, the shares 4400 - 1000 - 400 = 3000 (one flow for the day, not one per row)
+  expect(flows.map((f) => f.net).sort((a, b) => a - b)).toEqual([0, 400, 1000, 3000]);
+  expect(periodGain(history.A, flows, 'All')!.change).toBe(100);
 });
 
