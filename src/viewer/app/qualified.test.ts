@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test';
 import type { Position } from '../../shared/model';
 import type { Shelter } from '../../shared/tax';
-import { QUALIFIED_FIELD, paysDividend, goodTax, guessQualified, holdersOf, paymentTax, symbolTax, symbolTaxHint, symbolTaxText, taxKindText, withQualified } from './qualified';
+import { QUALIFIED_FIELD, paysDividend, goodTax, guessQualified, holdersOf, paymentTax, symbolTax, symbolTaxHint, symbolTaxText, taxKindText, taxSide, withQualified } from './qualified';
 
 const say = (key: string, params?: Record<string, string | number>): string => key.replace(/\{(\w+)\}/g, (_, k: string) => String(params?.[k] ?? ''));
 
@@ -95,4 +95,12 @@ test('a security that pays no dividend carries no kind and no estimate, in any a
   expect(paysDividend({ dividendAmount: 0, distRate: 0, estAnnualIncome: 0 })).toBe(false);
   expect(paysDividend({ exDate: '2026-12-01' })).toBe(true);
   expect(paysDividend({ estAnnualIncome: 3 })).toBe(true);
+});
+
+test('the side of a security on the reports: qualified when marked or likely, ordinary when likely not, else none', () => {
+  expect(taxSide({ yes: 1, no: 3 } as Parameters<typeof taxSide>[0], 'no')).toBe('qualified');
+  expect(taxSide(undefined, 'yes')).toBe('qualified');
+  expect(taxSide({ yes: 0, no: 2 } as Parameters<typeof taxSide>[0], null)).toBe('ordinary');
+  expect(taxSide(undefined, 'no')).toBe('ordinary');
+  expect(taxSide(undefined, null)).toBeNull();
 });

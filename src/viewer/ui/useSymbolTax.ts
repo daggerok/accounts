@@ -2,7 +2,8 @@
 import { useCallback, useMemo } from 'react';
 import type { Account, Position } from '../../shared/model';
 import { qualifiedBySymbol, shelterOf } from '../../shared/tax';
-import { goodTax, guessQualified, holdersOf, symbolTax, symbolTaxHint, symbolTaxText } from '../app/qualified';
+import { goodTax, guessQualified, holdersOf, symbolTax, symbolTaxHint, symbolTaxText, taxSide } from '../app/qualified';
+import type { TaxSide } from '../app/pair';
 import { transactions } from '../app/data';
 import { t } from '../app/i18n';
 import { useStore } from './useStore';
@@ -26,4 +27,11 @@ export function useSymbolTax(accounts: readonly Account[], ps: readonly Position
     const guess = guessQualified(p);
     return { text: symbolTaxText(q, own, t, guess), hint: symbolTaxHint(p.symbol, q, own, t, guess), good: goodTax(symbolTax(q, own, guess)) };
   }, [qualified, holders]);
+}
+
+/** the side of a security for the reports' Qualified and Ordinary filter, whoever holds it (app/qualified.ts taxSide) */
+export function useTaxSide(): (p: Taxed) => TaxSide | null {
+  const txns = useStore(transactions);
+  const qualified = useMemo(() => qualifiedBySymbol(txns?.rows ?? []), [txns]);
+  return useCallback((p: Taxed) => taxSide(qualified.get(p.symbol), guessQualified(p)), [qualified]);
 }

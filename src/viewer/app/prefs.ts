@@ -2,6 +2,7 @@
 // What the owner picked in the interface, remembered per browser until reset (owner 2026-11-23: "if other tab was
 // opened or dark theme was selected - we must use user selection until reset"): the account or group shown, the main
 // tab, the positions sort, column filters and hidden columns. The theme and the language keep their own keys
+import { asPair, type TaxPick } from './pair';
 import { ALL_PERIODS, periodAlias, type Period } from '../../shared/history';
 import { createStore } from '../../shared/store';
 import { cleanFilters, cleanTypes, type ColumnType } from '../../shared/typed-columns';
@@ -14,7 +15,7 @@ import { ACCOUNT_SORTS, DEFAULT_DIV_SORTS, asDivSorts, asDivWindow, asKind, type
 export const MAIN_TABS = ['summary', 'positions', 'activity', 'reports', 'adpSummary', 'adpActivity'] as const;
 export type MainTab = (typeof MAIN_TABS)[number];
 // the reports of the Fidelity Reports page (owner 2026-12-01: Watchlist, then Dividends)
-export const REPORTS = ['watchlist', 'dividends'] as const;
+export const REPORTS = ['watchlist', 'dividends', 'drips'] as const;
 export type Report = (typeof REPORTS)[number];
 
 // 'all', 'none', 'group:<name>', 'account:<number>' or 'set:<number>,<number>'
@@ -40,7 +41,9 @@ export interface Prefs {
   dividendsWindow: DivWindow; // how far the upcoming dividends look ahead
   dividendsSort: DivSort[]; // the order of the upcoming dividends, the first chosen first
   activityPeriod: ActivityPeriod; // how far back the Fidelity Activity page looks
-  watchlistOf: Kind; // the Fidelity Reports watchlist: every security, only ETFs or only stocks
+  // each report's own filters (owner 2026-12-01): ETFs and Stocks, Qualified and Ordinary (app/pair.ts)
+  reportOf: Partial<Record<Report, Kind>>;
+  reportTax: Partial<Record<Report, TaxPick>>;
   report: Report; // the report shown on the Fidelity Reports page
   adpActivityPeriod: ActivityPeriod; // how far back ADP Activity looks
   accountSort: AccountSort; // the Accounts card order
@@ -51,7 +54,7 @@ export interface Prefs {
   adpHidden: AdpSourceChip[]; // the money-source chips of the ADP pages switched off (app/adp-sources.ts)
 }
 
-export const DEFAULT_PREFS: Prefs = { scope: 'all', tab: 'summary', sort: { key: 'todayGlPct', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), columnsV: 7, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', dividendsOf: 'all', activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, watchlistOf: 'all', report: 'watchlist', adpHidden: [], adpPeriod: '1Y', adpActivityPeriod: asActivityPeriod(undefined) };
+export const DEFAULT_PREFS: Prefs = { scope: 'all', tab: 'summary', sort: { key: 'todayGlPct', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), columnsV: 7, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', dividendsOf: 'all', activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: {}, reportTax: {}, report: 'watchlist', adpHidden: [], adpPeriod: '1Y', adpActivityPeriod: asActivityPeriod(undefined) };
 const KEY = 'accounts.prefs';
 
 export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): Prefs {
@@ -79,7 +82,8 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
       moversOf: asKind(p.moversOf),
       incomeOf: asKind(p.incomeOf),
       dividendsOf: asKind(p.dividendsOf),
-      watchlistOf: asKind(p.watchlistOf),
+      reportOf: Object.fromEntries(REPORTS.map((r) => [r, asKind((p.reportOf as Record<string, unknown> | undefined)?.[r])])),
+      reportTax: Object.fromEntries(REPORTS.map((r) => [r, asPair((p.reportTax as Record<string, unknown> | undefined)?.[r], 'qualified', 'ordinary')])),
       report: (REPORTS as readonly string[]).indexOf(String(p.report)) >= 0 ? (p.report as Report) : 'watchlist',
       dividendsWindow: asDivWindow(p.dividendsWindow),
       dividendsSort: asDivSorts(p.dividendsSort),
