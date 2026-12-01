@@ -177,3 +177,12 @@ test("mykplan's own trouble page (GlobalError.aspx) is asked once more, then the
   await expect(readAdpHistory(before, '2026-10-31', async () => { n++; return { url, html: '<p>An error occurred while processing this request.</p>' }; }, () => 'now')).rejects.toBeInstanceOf(SiteTrouble);
   expect(n).toBe(2);
 });
+
+test('the plan value starts at $0 the day before the first money came in', () => {
+  const r = (date: string, kind: AdpTxn['kind']): AdpTxn => ({ date, payDate: '', fund: 'F', type: '', kind, source: '', quantity: 1, price: 1, net: 100 });
+  const store: AdpStore = { version: 1, at: 'x', through: '2023-08-31', rows: [r('2023-07-18', 'contribution'), r('2023-07-05', 'contribution')], balances: [{ date: '2023-07-31', fund: 'F', quantity: 2, price: 100.5, value: 201 }] };
+  expect(adpSeries(store)).toEqual([{ date: '2023-07-04', value: 0 }, { date: '2023-07-31', value: 201 }]);
+  // no money row before the first balance (a history read from the middle): no zero
+  expect(adpSeries({ ...store, rows: [r('2023-08-05', 'contribution')] })).toEqual([{ date: '2023-07-31', value: 201 }]);
+  expect(adpSeries({ ...store, balances: [] })).toEqual([]);
+});
