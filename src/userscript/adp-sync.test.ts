@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { ADP_GAP_MS, ADP_LEAD_FRESH_MS, REENTER_GAP_MS, mayReenter, ADP_OPEN_GAP_MS, RESUME_TRIES, adpAsk, mayLead, adpDue, authPage, mykplanAllowed, mykplanPost, nextResume, resumeTries, shouldOpenAdp } from './adp-sync';
+import { ADP_GAP_MS, ADP_LEAD_FRESH_MS, REENTER_GAP_MS, mayReenter, ADP_OPEN_GAP_MS, RESUME_TRIES, adpAsk, mayLead, adpDue, authPage, mykplanAllowed, mykplanPost, nextResume, resumeTries, shouldOpenAdp, isAdpTimeout, timeoutNext } from './adp-sync';
 
 test('only the history form is posted, with the page view state and the window', async () => {
   expect(mykplanAllowed('/ParticipantSecure_Net/TransactionHistory.aspx')).toBe(true);
@@ -92,4 +92,13 @@ test('a fresh mykplan session is tried at most once an hour', () => {
   expect(mayReenter(now - 60_000, now)).toBe(false);
   expect(mayReenter(now - REENTER_GAP_MS, now)).toBe(true);
   expect(mayReenter(now + 60_000, now)).toBe(true); // a time from the future does not block
+});
+
+test('the timed-out tab goes to the entry when a read is wanted, else waits on the Log Off page', () => {
+  expect(isAdpTimeout('/ParticipantNonSecure_Net/ISITimeout.html')).toBe(true);
+  expect(isAdpTimeout('/ParticipantSecure_Net/participant/Home')).toBe(false);
+  expect(timeoutNext({ asked: true, watching: false, due: false })).toBe('enter');
+  expect(timeoutNext({ asked: false, watching: true, due: true })).toBe('enter');
+  expect(timeoutNext({ asked: false, watching: true, due: false })).toBe('wait');
+  expect(timeoutNext({ asked: false, watching: false, due: true })).toBe('wait');
 });
