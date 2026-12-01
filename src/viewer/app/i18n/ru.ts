@@ -195,8 +195,8 @@ export const RU: Record<string, string> = {
   'Near the high': 'Возле максимума',
   'Near the low': 'Возле минимума',
   'Nothing within 3% of its 52-week high or low': 'Нет бумаг в пределах 3% от 52-недельного максимума или минимума',
-  'Allocation by sector': 'Распределение по секторам',
-  'Allocation by security type': 'Распределение по типам бумаг',
+  'Sector allocation': 'Распределение по секторам',
+  'Security type allocation': 'Распределение по типам бумаг',
 
   // positions
   Symbol: 'Тикер',

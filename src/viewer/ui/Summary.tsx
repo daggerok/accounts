@@ -201,8 +201,8 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
         ) : <Empty text={t('Nothing within 3% of its 52-week high or low')} />}
       </Card>
 
-      <Card id="sector" title={t('Allocation by sector')} tools={<ViewSwitch id="sector" />} expand={<AllocationBig id="sector" slices={sectors} />}><Allocation id="sector" slices={sectors} /></Card>
-      <Card id="type" title={t('Allocation by security type')} tools={<ViewSwitch id="type" />} expand={<AllocationBig id="type" slices={types} />}><Allocation id="type" slices={types} /></Card>
+      <Card id="sector" title={t('Sector allocation')} tools={<ViewSwitch id="sector" />} expand={<AllocationBig id="sector" slices={sectors} />}><Allocation id="sector" slices={sectors} /></Card>
+      <Card id="type" title={t('Security type allocation')} tools={<ViewSwitch id="type" />} expand={<AllocationBig id="type" slices={types} />}><Allocation id="type" slices={types} /></Card>
       {/* MTD / M | QTD / Q | YTD / Y, the shortest first (owner 2026-11-30: "use proper order MTD QTD YTD All time"): each is meant to show received so far / the total of the current
           calendar year, quarter and month (received and still to come), with a bar of the received share. Received so far
           is `--` and the bar an empty track until the transactions history is read; the total is the dividends from each
