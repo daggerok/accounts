@@ -46,7 +46,11 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
   const facts = returnFacts(read ? { change: gain, pct: putIn > 0 ? (gain / putIn) * 100 : null } : null, dividends);
   const noBalance = t('The balance comes with the next read on mykplan');
   return (
-    <div className="-mb-4 gap-4 md:columns-2 lg:-mb-6 lg:gap-6 xl:columns-3" data-adp-summary>
+    // the chart on two thirds of the width, every other card one below another in the third (owner 2026-12-01: "for
+    // chart we can take 2/3 of the columns ... all other plates ... one below another to the right"); a narrower window:
+    // the chart on top, the rest in two columns or one under it
+    <div className="-mb-4 lg:-mb-6 xl:grid xl:grid-cols-3 xl:items-start xl:gap-6" data-adp-summary>
+      <div className="xl:col-span-2">
       <Card id="adp-balance" title={t('ADP 401k')} expand={<BalanceChart series={series} of="adpPeriod" flows={flows} big empty={read ? undefined : noBalance} />}>
         {/* the same head as Fidelity Summary (BalanceHead); no Today line: the 401k has month ends and the last price day,
             no daily values (owner 2026-11-30: "Today is not applicable for ADP, but for period is"); the period line is the
@@ -61,11 +65,14 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
           </>} />
         <BalanceChart series={series} of="adpPeriod" flows={flows} empty={read ? undefined : noBalance} />
       </Card>
+      </div>
+
+      <div className="gap-4 md:columns-2 lg:gap-6 xl:columns-1">
 
       {/* my contributions and the employer's: this month, quarter and year, the last year and since the plan began
           (owner 2026-11-30: "add this Q and this M"), the shortest first (owner: "use proper order MTD QTD YTD All time");
-          the spans chosen on the chips after the title (owner 2026-12-01) */}
-      <Card id="adp-contributions" title={t('Contributions')} lead={chips('adpContribSpans')}>
+          the spans chosen on the chips at the right (owner 2026-12-01) */}
+      <Card id="adp-contributions" title={t('Contributions')} tools={chips('adpContribSpans')}>
         {(() => {
           const cols = contribSpans.map((s) => ({ k: s, name: spanName(s), v: sums.get(s)! }));
           type Sums = (typeof cols)[number]['v'];
@@ -87,7 +94,7 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
       </Card>
 
       {/* the fund's dividends and earnings, reinvested in it (the fund pays no cash) */}
-      <Card id="adp-income" title={t('Dividends and earnings')} lead={chips('adpIncomeSpans')}>
+      <Card id="adp-income" title={t('Dividends and earnings')} tools={chips('adpIncomeSpans')}>
         <div className="flex flex-wrap justify-between gap-x-6 gap-y-3" data-adp-income>
           {incomeSpans.map((s) => ({ k: s, name: spanName(s), v: sums.get(s)!.dividends })).map((x) => (
             <div key={x.k} className="flex-auto"><div className="text-xs text-slate-500 dark:text-slate-400">{x.name}</div><div className="num text-xl font-semibold">{usd(x.v)}</div></div>
@@ -113,6 +120,7 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
           </Card>
         );
       })}
+      </div>
     </div>
   );
 });

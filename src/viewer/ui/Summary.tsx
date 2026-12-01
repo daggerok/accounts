@@ -203,10 +203,12 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
           calendar year, quarter and month (received and still to come), with a bar of the received share. Received so far
           is `--` and the bar an empty track until the transactions history is read; the total is the dividends from each
           position's pay date stepped by its frequency (incomeIn); Fidelity's own annual estimate in the bottom line */}
-      {/* which of the three show: the span chips between the title and ETFs Stocks (owner 2026-12-01: "Multiselections
-          MTD/M QTD/Q YTD/Y chips so we will control what we wanna see") */}
-      <Card id="income" title={t('Income')} lead={<SpanPills value={pr.incomeSpans} of={INCOME_SPANS} labelOf={(s) => INCOME_NAME()[s] ?? s} label={t('Time spans of the card')} onChange={(v) => animate(() => setPrefs({ incomeSpans: v }))} />}
-        tools={<KindFilter value={pr.incomeOf} label={t('Income of')} onChange={(v) => animate(() => setPrefs({ incomeOf: v }))} />}>
+      {/* which of the three show: the span chips at the right before ETFs Stocks (owner 2026-12-01: "Multiselections
+          MTD/M QTD/Q YTD/Y chips so we will control what we wanna see", chips "should be located on the right side") */}
+      <Card id="income" title={t('Income')} tools={<>
+        <SpanPills value={pr.incomeSpans} of={INCOME_SPANS} labelOf={(s) => INCOME_NAME()[s] ?? s} label={t('Time spans of the card')} onChange={(v) => animate(() => setPrefs({ incomeSpans: v }))} />
+        <KindFilter value={pr.incomeOf} label={t('Income of')} onChange={(v) => animate(() => setPrefs({ incomeOf: v }))} />
+      </>}>
         {/* the tiles take the width their numbers need, never cut (owner 2026-11-24: "values without ...", the year wider);
             the total is in whole dollars; on a narrow card they wrap */}
         <div className="flex flex-wrap justify-between gap-x-6 gap-y-3" data-income>
