@@ -70,8 +70,8 @@ export function applySettings(settings: Record<string, string>, storage: Writes)
 export const fileName = (day: string): string => `${FILE_APP}-settings-${day}.json`;
 
 /** hands the file to the browser's own download */
-export function saveFile(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+export function saveFile(name: string, text: string, type = 'application/json'): void {
+  const url = URL.createObjectURL(new Blob([text], { type }));
   const a = document.createElement('a');
   a.href = url;
   a.download = name;
