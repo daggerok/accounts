@@ -13,7 +13,8 @@ test('a stock opens its ticker page in the Stocks tab of the investments site; a
 });
 
 test('the window shows the Stocks app alone; an ETF or a fund waits for its page', () => {
-  expect(fundamentalsFrame({ symbol: 'BRK/B', securityType: 'Equity' })).toBe('https://daggerok.github.io/Stocks/#ticker=BRK-B');
+  expect(fundamentalsFrame({ symbol: 'BRK/B', securityType: 'Equity' })).toBe('https://daggerok.github.io/Stocks/?embed=1&theme=light#ticker=BRK-B');
+  expect(fundamentalsFrame({ symbol: 'KO', securityType: 'Equity' }, true)).toBe('https://daggerok.github.io/Stocks/?embed=1&theme=dark#ticker=KO');
   expect(fundamentalsFrame({ symbol: 'VOO', securityType: 'Exchange Traded' })).toBeNull();
   expect(fundamentalsLater({ symbol: 'VOO', securityType: 'Exchange Traded', kind: 'position' })).toBe(true);
   expect(fundamentalsLater({ symbol: 'AAPL', securityType: 'Equity', kind: 'position' })).toBe(false);
