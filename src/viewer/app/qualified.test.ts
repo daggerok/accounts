@@ -30,11 +30,11 @@ test('a security among its holders: one qualified payment settles it, only non-q
   expect(symbolTaxText(mixed, [], say)).toBe('Qualified'); // holders not known: the history speaks
   // paid only as non-qualified: a US stock may just not have been held long enough yet
   expect(symbolTaxText(onlyNo, [null], say, 'yes')).toBe('Likely qualified');
-  expect(symbolTaxText(onlyNo, [null], say, 'no')).toBe('Ordinary');
-  expect(symbolTaxText(onlyNo, [null], say, null)).toBe('Ordinary');
+  expect(symbolTaxText(onlyNo, [null], say, 'no')).toBe('Likely ordinary');
+  expect(symbolTaxText(onlyNo, [null], say, null)).toBe('Likely ordinary');
   // never paid here: the estimate alone, or no data
   expect(symbolTaxText(undefined, [null], say, 'yes')).toBe('Likely qualified');
-  expect(symbolTaxText(undefined, [null], say, 'no')).toBe('Ordinary');
+  expect(symbolTaxText(undefined, [null], say, 'no')).toBe('Likely ordinary');
   expect(symbolTaxText(undefined, [null], say)).toBe('No data');
   expect(symbolTaxText(undefined, ['free'], say, 'yes')).toBe('Tax-free');
   expect(symbolTaxHint('AAA', mixed, [null], say)).toContain('AAA: 3 of its 4 dividend payments are qualified');
