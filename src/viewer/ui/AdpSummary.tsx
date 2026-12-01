@@ -1,12 +1,12 @@
 /// <reference lib="esnext" />
-import { memo, useMemo } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { adpFlows, adpHoldings, adpIn, adpSeries, type AdpStore } from '../../shared/adp/mykplan';
 import { fundInfo } from '../app/adp-fund';
 import { adpShown, type AdpSourceChip } from '../app/adp-sources';
 import { t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
 import { shownSpans, spanBounds, type Span } from '../app/spans';
-import { BalanceChart, PnlRows } from './BalanceChart';
+import { BalanceChart, CARD_CHART_HEIGHT, PnlRows } from './BalanceChart';
 import { BalanceHead, FactRow, ReturnFacts } from './BalanceHead';
 import { returnFacts } from '../app/pnl';
 import { Card } from './Card';
@@ -14,6 +14,8 @@ import { qty, usd } from './format';
 import { SpanPills, spanName } from './SpanPills';
 import { animate } from './animate';
 import { useStore } from './useStore';
+import { useFill } from './useFill';
+import { useMedia } from './useMedia';
 
 // ADP Summary (owner 2026-11-30): the 401k at a glance, from the history the script reads on mykplan. The balance is
 // the funds' value at the end of each month read and on the last price day (owner: the chart by month ends and today,
@@ -45,12 +47,26 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
   const dividends = useMemo(() => adpIn(store.rows, '0000-01-01', '9999-12-31').dividends, [store]);
   const facts = returnFacts(read ? { change: gain, pct: putIn > 0 ? (gain / putIn) * 100 : null } : null, dividends);
   const noBalance = t('The balance comes with the next read on mykplan');
+  // on a wide screen the chart's card reaches down to the footer (owner 2026-12-01: "I want to see my chart takes whole
+  // page high"): the chart takes what the card's head and period chips leave of the room (useFill); a narrower window
+  // keeps the card's usual chart
+  const wide = useMedia('(min-width: 1280px)');
+  const left = useRef<HTMLDivElement>(null);
+  const { fill } = useFill(left, wide);
+  const [rest, setRest] = useState(0); // the card's height without its chart
+  const tall = wide && fill && rest ? Math.max(CARD_CHART_HEIGHT, fill - rest) : undefined;
+  useLayoutEffect(() => {
+    const card = left.current?.firstElementChild as HTMLElement | null | undefined;
+    if (!card || !wide) return;
+    const r = Math.round(card.getBoundingClientRect().height - (tall ?? CARD_CHART_HEIGHT));
+    if (Math.abs(r - rest) > 1) setRest(r);
+  });
   return (
     // the chart on two thirds of the width, every other card one below another in the third (owner 2026-12-01: "for
     // chart we can take 2/3 of the columns ... all other plates ... one below another to the right"); a narrower window:
     // the chart on top, the rest in two columns or one under it
     <div className="-mb-4 lg:-mb-6 xl:grid xl:grid-cols-3 xl:items-start xl:gap-6" data-adp-summary>
-      <div className="xl:col-span-2">
+      <div ref={left} className="xl:col-span-2">
       <Card id="adp-balance" title={t('ADP 401k')} expand={<BalanceChart series={series} of="adpPeriod" flows={flows} big empty={read ? undefined : noBalance} />}>
         {/* the same head as Fidelity Summary (BalanceHead); no Today line: the 401k has month ends and the last price day,
             no daily values (owner 2026-11-30: "Today is not applicable for ADP, but for period is"); the period line is the
@@ -63,11 +79,30 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
             <ReturnFacts facts={facts} />
             <FactRow name={t('Cost basis')} hint={t('Contributions, rollovers and withdrawals up to the last balance')}>{usd(putIn)}</FactRow>
           </>} />
-        <BalanceChart series={series} of="adpPeriod" flows={flows} empty={read ? undefined : noBalance} />
+        <BalanceChart series={series} of="adpPeriod" flows={flows} empty={read ? undefined : noBalance} tall={tall} />
       </Card>
       </div>
 
       <div className="gap-4 md:columns-2 lg:gap-6 xl:columns-1">
+      {/* the fund held now, and its official documents, first at the right (owner 2026-12-01: "move plate fund on top"); (owner: "official info from official site of that fund") */}
+      {holdings.map((h) => {
+        const info = fundInfo(h.fund);
+        return (
+          <Card key={h.fund} id={`adp-fund-${h.fund}`} title={t('Fund')}>
+            <div className="flex flex-col gap-2 text-sm" data-adp-fund>
+              <div className="font-medium">{info?.name ?? h.fund}</div>
+              {info && <div className="text-xs text-slate-500 dark:text-slate-400">{info.kind} · {t('tracks the {index}', { index: info.benchmark })} · ISIN {info.isin}</div>}
+              <table className="text-xs"><tbody className="[&_td]:py-0.5">
+                <FactRow name={t('Units')}>{qty(h.quantity)}</FactRow>
+                <FactRow name={t('Unit price')}>{usd(h.price)}</FactRow>
+                <FactRow name={t('Value')} strong>{usd(h.value)}</FactRow>
+              </tbody></table>
+              {info && <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">{info.docs.map((d) => <a key={d.url} href={d.url} target="_blank" rel="noreferrer" className="underline decoration-dotted hover:text-slate-900 dark:hover:text-slate-200">{d.label}</a>)}</div>}
+            </div>
+          </Card>
+        );
+      })}
+
 
       {/* my contributions and the employer's: this month, quarter and year, the last year and since the plan began
           (owner 2026-11-30: "add this Q and this M"), the shortest first (owner: "use proper order MTD QTD YTD All time");
@@ -102,24 +137,6 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
         </div>
       </Card>
 
-      {/* the fund held now, and its official documents (owner: "official info from official site of that fund") */}
-      {holdings.map((h) => {
-        const info = fundInfo(h.fund);
-        return (
-          <Card key={h.fund} id={`adp-fund-${h.fund}`} title={t('Fund')}>
-            <div className="flex flex-col gap-2 text-sm" data-adp-fund>
-              <div className="font-medium">{info?.name ?? h.fund}</div>
-              {info && <div className="text-xs text-slate-500 dark:text-slate-400">{info.kind} · {t('tracks the {index}', { index: info.benchmark })} · ISIN {info.isin}</div>}
-              <table className="text-xs"><tbody className="[&_td]:py-0.5">
-                <FactRow name={t('Units')}>{qty(h.quantity)}</FactRow>
-                <FactRow name={t('Unit price')}>{usd(h.price)}</FactRow>
-                <FactRow name={t('Value')} strong>{usd(h.value)}</FactRow>
-              </tbody></table>
-              {info && <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">{info.docs.map((d) => <a key={d.url} href={d.url} target="_blank" rel="noreferrer" className="underline decoration-dotted hover:text-slate-900 dark:hover:text-slate-200">{d.label}</a>)}</div>}
-            </div>
-          </Card>
-        );
-      })}
       </div>
     </div>
   );
