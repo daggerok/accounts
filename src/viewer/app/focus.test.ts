@@ -2,7 +2,7 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { chipActivates, chipStep, rovingIndex, trapIndex } from './focus';
+import { chipActivates, chipStep, quietEnds, rovingIndex, trapIndex } from './focus';
 
 test('Tab and Shift+Tab wrap around inside a window and bring an outside focus in', () => {
   expect(trapIndex(3, 2, false)).toBe(0);
@@ -39,4 +39,9 @@ test('Alt+Left and Alt+Right move a chip only with Alt alone and only when they 
   expect(chipStep('ArrowRight', true, false)).toBeNull();
   expect(chipStep('ArrowUp', true, true)).toBeNull();
   expect(chipStep('Enter', true, true)).toBeNull();
+});
+
+test('a quiet focus stays quiet when the browser window loses the focus and gets it back', () => {
+  expect(quietEnds(true)).toBe(false);
+  expect(quietEnds(false)).toBe(true);
 });
