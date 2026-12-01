@@ -73,7 +73,7 @@ html.dark[data-palette='blue'] { --brand: #60a5fa; --brand-soft: #172554; --bran
      the left one and takes the free room of its line */
   .card-head{column-gap:.25rem;justify-content:flex-end}
   .card-head>h2{margin-right:auto;padding-right:.5rem}
-  .card-head .card-tools,.card-head .card-tools>span,.card-head [data-pills],.card-head [data-pair],.card-head [data-spans]{display:contents}
+  .card-head .card-tools,.card-head .card-tools>span,.card-head [data-pair],.card-head [data-spans]{display:contents}
   /* a card with a corner button (⤢): the button comes first, on the title's line at the opposite end, and the chips
      start on the next line (owner 2026-11-27: "X should be in opposite side and it prio"). `order` places them: the
      title, the button, an empty full line as the break, then the chips */

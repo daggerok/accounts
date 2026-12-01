@@ -13,8 +13,17 @@ export const PILL_GAP = 'gap-1';
 export const GROUP_GAP = 'gap-x-4 gap-y-2 lg:gap-x-6';
 export const pillStyle = (on: boolean): React.CSSProperties | undefined => (on ? { background: 'var(--brand)' } : undefined);
 
-// A row of pill buttons, one chosen (the balance periods, the Accounts order): the chosen pill is filled with the brand
-// colour, like Fidelity's 1M YTD 1Y 3Y. One component for every such row (rules/reusable-components.md)
+/**
+ * A choice of one looks like the % $ switch (ui/Toggle.tsx), not like the chips (owner 2026-12-01: "why we haven't styled
+ * these buttons as option ... now it looks like multiselect which is not true"): one shared track, the chosen segment a
+ * raised thumb, the others plain text on the track. The same weight in both states, so the track never changes width;
+ * the hit areas do not spill on the neighbour segment (`--hit-x: 0`)
+ */
+export const TRACK = 'rounded-xl bg-slate-100 p-0.5 [--hit-x:0px] dark:bg-slate-800';
+export const segmentClass = (on: boolean, dense = false): string => `hit whitespace-nowrap rounded-full ${dense ? 'px-1.5' : 'px-2.5'} py-0.5 text-xs font-medium transition-colors ${on ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-600 dark:text-white' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'}`;
+
+// A row of options, one chosen (the balance periods, the Accounts order, the Upcoming dividends window), drawn as a track
+// with a thumb (TRACK, segmentClass). One component for every such row (rules/reusable-components.md)
 // `dense`: one line for a long row (the periods, owner 2026-11-24: "single line only", never on top of each other): tight
 // pills spread over the width with at least 2 px between them; a row wider than its box scrolls sideways
 // `edges`: a dense row too long for a phone (the 25 periods of the balance chart, on the card and in its ⤢ copy) scrolls in an EdgeScrollRow, whose
@@ -22,19 +31,19 @@ export const pillStyle = (on: boolean): React.CSSProperties | undefined => (on ?
 export function Pills<T extends string>({ items, value, label, labelOf, onChange, className = '', dense = false, edges = false }: { items: readonly T[]; value: T; label: string; labelOf: (v: T) => string; onChange: (v: T) => void; className?: string; dense?: boolean; edges?: boolean }) {
   const pills = items.map((v) => (
     <button key={v} type="button" role="radio" aria-checked={v === value} onClick={() => onChange(v)}
-      className={`${dense ? 'flex-none ' : ''}${pillClass(v === value, dense)}`} style={pillStyle(v === value)}>{labelOf(v)}</button>
+      className={`${dense ? 'flex-none ' : ''}${segmentClass(v === value, dense)}`}>{labelOf(v)}</button>
   ));
   if (dense && edges) {
     return (
       <EdgeScrollRow label={label} items="[role=radio]" prevLabel={t('Previous periods')} nextLabel={t('Next periods')} reveal="[aria-checked=true]" revealKey={value} className={className}>
         {/* as wide as the row at least, the pills spread over it when they fit (owner 2026-12-01: "if we have such a wide
             view please spread all the values for the 100% plate width"); a row too narrow for them scrolls as before */}
-        <div className={`flex min-w-full flex-none justify-between ${PILL_GAP}`} role="radiogroup" aria-label={label} data-pills>{pills}</div>
+        <div className={`flex min-w-full flex-none justify-between ${TRACK}`} role="radiogroup" aria-label={label} data-pills>{pills}</div>
       </EdgeScrollRow>
     );
   }
   return (
-    <div className={`flex ${PILL_GAP} ${dense ? 'hit-room scrollbar-hidden flex-nowrap overflow-x-auto' : 'flex-wrap'} ${className}`} role="radiogroup" aria-label={label} data-pills>
+    <div className={`flex w-fit max-w-full ${TRACK} ${dense ? 'hit-room scrollbar-hidden flex-nowrap overflow-x-auto' : 'flex-wrap'} ${className}`} role="radiogroup" aria-label={label} data-pills>
       {pills}
     </div>
   );
