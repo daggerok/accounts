@@ -224,3 +224,17 @@ test('a hidden sign-in that would type now comes to the front; the viewer takes 
   expect(focusBackDue({ at: 1000 }, 1000 + FOCUS_BACK_MS)).toBe(false);
   expect(focusBackDue(null, 5)).toBe(false);
 });
+
+test('a typed password counts only when Sign in is pressed; a disabled button sends nothing', async () => {
+  const { pressTyped } = await import('./signin');
+  document.body.innerHTML = '<form><input type="password" value="x"><button type="submit" disabled>Sign in</button></form>';
+  let sent = 0;
+  expect(pressTyped(document, () => { sent += 1; })).toBe(false);
+  expect(sent).toBe(0);
+  document.querySelector('button')!.removeAttribute('disabled');
+  let clicked = 0;
+  document.querySelector('button')!.addEventListener('click', (e) => { e.preventDefault(); clicked += 1; });
+  expect(pressTyped(document, () => { sent += 1; })).toBe(true);
+  expect([sent, clicked]).toEqual([1, 1]);
+  document.body.innerHTML = '';
+});

@@ -35,7 +35,7 @@ import { PIN_KEY, allowPin, declinePin, idTail, pinStep, readPin, type PinStep }
 import { DATA_SETS, type DataSet } from '../shared/sheets/sync';
 import { memoByRaw } from './memo';
 import { createSheetsQueue } from './sheets-queue';
-import { fieldsShown, focusBackDue, inFlow, isAdpSignin, refusalShown, isLoginPage, passwordRefused, planSignin, signinStep, surfaceNow, type Login } from './signin';
+import { fieldsShown, focusBackDue, inFlow, isAdpSignin, refusalShown, isLoginPage, passwordRefused, planSignin, pressTyped, signinStep, surfaceNow, type Login } from './signin';
 
 declare const GM_xmlhttpRequest: Parameters<typeof gmFetch>[0] | undefined;
 declare const __VERSION__: string;
@@ -159,7 +159,7 @@ function loginHooks(site: Site = 'fidelity') {
   const k = KEYS[site];
   return {
     saved: () => gmGet<Login | null>(k.login, null)?.user ?? null,
-    save: (user: string, pass: string) => { gmSet(k.login, { user, pass }); gmDelete(k.refused); },
+    save: (user: string, pass: string) => { gmSet(k.login, { user, pass }); gmDelete(k.refused); gmDelete(k.flowAt); gmDelete(k.passAt); }, // a new Save clears the marks of earlier attempts
     forget: () => gmDelete(k.login),
     auto: () => gmGet<boolean>(k.auto, true),
     setAuto: (on: boolean) => gmSet(k.auto, on),
@@ -652,6 +652,21 @@ function onLogin(site: Site = 'fidelity'): void {
   }
   let tries = 0;
   let checkedRefusal = false;
+  // the password typed on this page, and Sign in pressed: only the press counts for the 30 minutes (signin.ts pressTyped)
+  let typed = false;
+  let sentDone = false;
+  let typedTicks = 0;
+  const sent = (marks: { flowAt: number; passAt: number }) => {
+    if (sentDone) return;
+    sentDone = true;
+    const at = Date.now();
+    if (at - marks.flowAt >= 2 * 60 * 1000) gmSet(k.flowAt, at); // one-page form: the password step starts the flow
+    gmSet(k.passAt, at);
+    // Fidelity: after the login read the positions and end on the Summary (onPortfolio)
+    if (site === 'fidelity') gmSet(RESUME_KEY, { at });
+    badge.status('logging in with the saved login…');
+    watchRefusal();
+  };
   let toldNotLogin = false; // the not-a-login-form notice once a page, not each second
   const timer = setInterval(() => {
     const now = Date.now();
@@ -665,15 +680,22 @@ function onLogin(site: Site = 'fidelity'): void {
     // per 30 minutes, so two tabs never both type it. Waiting for the working tab here left the sign-in alone while that
     // tab did nothing (owner 2026-12-01: "looks like adp cannot login")
     const marks = { flowAt: gmGet<number>(k.flowAt, 0), passAt: gmGet<number>(k.passAt, 0) };
-    const step = signinStep(document, login, { ...planSignin(marks, now), flow: inFlow(marks, now) });
+    // the password typed: Sign in pressed on this tick or a later one; only a press counts as an attempt (pressTyped)
+    if (typed) {
+      // the first 3 s belong to pressWhenEnabled of the typing step: one press, never two
+      if (!sentDone) {
+        typedTicks += 1;
+        if (typedTicks > 3) pressTyped(document, () => sent(marks));
+        if (!sentDone && typedTicks >= 60) { clearInterval(timer); badge.status('!the password was typed but Sign in never became active: nothing was sent, press it yourself'); }
+      } else clearInterval(timer);
+      return;
+    }
+    const step = signinStep(document, login, { ...planSignin(marks, now), flow: inFlow(marks, now) }, () => sent(marks));
     if (step === 'filled-user') gmSet(k.flowAt, now);
     if (step === 'filled-pass') {
-      if (now - marks.flowAt >= 2 * 60 * 1000) gmSet(k.flowAt, now); // one-page form: the password step starts the flow
-      gmSet(k.passAt, now);
-      // Fidelity: after the login read the positions and end on the Summary (onPortfolio)
-      if (site === 'fidelity') gmSet(RESUME_KEY, { at: now });
-      badge.status('logging in with the saved login…');
-      watchRefusal();
+      typed = true;
+      if (!sentDone) badge.status('the saved password is typed: Sign in is pressed as soon as it is active…');
+      return;
     }
     if (step === 'mfa') { announceNotice('error', codeAsked(name), site); badge.status('!type the one-time code: reading starts after the login'); }
     if (step === 'too-soon') { badge.status('!an automatic login was tried less than 30 minutes ago: log in yourself (no lockout)'); announceNotice('error', loginTooSoon(name), site); }
@@ -684,7 +706,7 @@ function onLogin(site: Site = 'fidelity'): void {
       if (!toldNotLogin) { toldNotLogin = true; announceNotice('error', loginNotForm(name), site); }
     }
     // a two-step form (user name, then password) shows the password field on the same page: keep looking after the user name
-    if (step === 'filled-pass' || step === 'mfa' || step === 'too-soon' || ++tries > 120) clearInterval(timer);
+    if (step === 'mfa' || step === 'too-soon' || ++tries > 120) clearInterval(timer);
   }, 1000);
 }
 

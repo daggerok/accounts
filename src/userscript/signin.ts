@@ -74,18 +74,32 @@ const disabled = (b: HTMLElement) => (b as HTMLButtonElement).disabled === true 
  * Press a button now when it is enabled, else as soon as it is, for up to 3 s: ADP's Sign in stays disabled until its
  * web component has taken the typed password, which happens a moment after the input event (seen 2026-11-30)
  */
-export function pressWhenEnabled(b: HTMLElement, waitMs = 3000, stepMs = 100): void {
-  if (!disabled(b)) { b.click(); return; }
+export function pressWhenEnabled(b: HTMLElement, onPressed: () => void = () => {}, waitMs = 3000, stepMs = 100): void {
+  if (!disabled(b)) { b.click(); onPressed(); return; }
   const until = Date.now() + waitMs;
   const timer = setInterval(() => {
-    if (!disabled(b)) { clearInterval(timer); b.click(); } else if (Date.now() > until) clearInterval(timer);
+    if (!disabled(b)) { clearInterval(timer); b.click(); onPressed(); } else if (Date.now() > until) clearInterval(timer);
   }, stepMs);
+}
+
+/**
+ * The password is in its field but Sign in was not pressed yet (the button stayed disabled while the page was hidden or
+ * still taking the typing in): press it now if it is enabled. True when it was pressed (owner 2026-12-01: "our logins
+ * aren't work": an attempt was counted for the 30 minutes although nothing was sent, so every tab then said too soon)
+ */
+export function pressTyped(doc: Document, onPressed: () => void): boolean {
+  const f = findFields(doc);
+  if (!f.pass || !f.pass.value || !f.passSubmit || disabled(f.passSubmit)) return false;
+  f.passSubmit.click();
+  onPressed();
+  return true;
 }
 
 // allow: what this page may do now (decided by the caller from the Tampermonkey storage marks, see planSignin):
 // the user name once per 30 minutes, the password once per flow, right after its user name step; `flow`: this flow typed
 // the user name on the page before (inFlow)
-export function signinStep(doc: Document, login: Login, allow: { user: boolean; pass: boolean; flow?: boolean }): SigninStep {
+// `onSent`: called once Sign in was really pressed after the password was typed; only then does the attempt count
+export function signinStep(doc: Document, login: Login, allow: { user: boolean; pass: boolean; flow?: boolean }, onSent: () => void = () => {}): SigninStep {
   const f = findFields(doc);
   if (f.code) return 'mfa';
   if (f.pass && !f.pass.value) {
@@ -96,7 +110,7 @@ export function signinStep(doc: Document, login: Login, allow: { user: boolean; 
     if (!allow.pass) return 'too-soon';
     if (f.user && !f.user.value) typeInto(f.user, login.user);
     typeInto(f.pass, login.pass);
-    if (f.passSubmit) pressWhenEnabled(f.passSubmit);
+    if (f.passSubmit) pressWhenEnabled(f.passSubmit, onSent); else onSent();
     return 'filled-pass';
   }
   if (f.user && !f.user.value) {
