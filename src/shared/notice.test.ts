@@ -32,3 +32,14 @@ test('a click elsewhere on the page closes a popup only after its first 2 second
   expect(clickCloses(false, 0)).toBe(false);
   expect(clickCloses(true, 60_000)).toBe(false); // on the popup itself
 });
+
+test('a notice says whom it is about, kept through the bridge; the same words of another site are another notice', () => {
+  const now = 5_000_000;
+  const raw = makeNotice('error', 'x', now, 'adp');
+  expect(freshNotice(raw, now)?.site).toBe('adp');
+  expect(freshNotice(makeNotice('ok', 'x', now), now)?.site).toBeUndefined();
+  expect(freshNotice(JSON.stringify({ at: now, level: 'ok', text: 'x', site: 'bank' }), now)?.site).toBeUndefined();
+  const a = freshNotice(makeNotice('error', 'x', now, 'fidelity'), now)!;
+  const b = freshNotice(raw, now)!;
+  expect(pushNotice([a], b)).toHaveLength(2);
+});

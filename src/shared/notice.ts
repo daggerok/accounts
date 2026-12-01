@@ -23,11 +23,15 @@ export const NOTICE_MAX_AGE_MS = 60_000; // an older notice is not shown when a 
 export type NoticeLevel = 'ok' | 'error';
 // `text`: the notice in English (a viewer older than the words); `words`: its sentences
 // as keys with values (notice-words.ts), so the viewer says it in its own language
-export interface Notice { at: number; level: NoticeLevel; text: string; words?: Word[] }
+// `site`: whom the notice is about, shown on it (owner 2026-11-30: "make sure that when we see any notifications we know
+// what they are related to Fidelity or ADP")
+export type NoticeSite = 'fidelity' | 'adp';
+export interface Notice { at: number; level: NoticeLevel; text: string; words?: Word[]; site?: NoticeSite }
 
-export function makeNotice(level: NoticeLevel, what: string | readonly Word[], at: number): string {
-  if (typeof what === 'string') return JSON.stringify({ at, level, text: what.slice(0, 300) });
-  return JSON.stringify({ at, level, text: say(what).slice(0, 300), words: what });
+export function makeNotice(level: NoticeLevel, what: string | readonly Word[], at: number, site?: NoticeSite): string {
+  const of = site ? { site } : {};
+  if (typeof what === 'string') return JSON.stringify({ at, level, text: what.slice(0, 300), ...of });
+  return JSON.stringify({ at, level, text: say(what).slice(0, 300), words: what, ...of });
 }
 
 /**
@@ -35,7 +39,7 @@ export function makeNotice(level: NoticeLevel, what: string | readonly Word[], a
  * its place (owner 2026-11-26: two reads in a row stacked the same error twice)
  */
 export function pushNotice(list: readonly Notice[], n: Notice, max = 3): Notice[] {
-  return list.filter((x) => x.level !== n.level || x.text !== n.text).concat(n).slice(-max);
+  return list.filter((x) => x.level !== n.level || x.text !== n.text || x.site !== n.site).concat(n).slice(-max);
 }
 
 /** a notice worth showing now: well formed and fresh */
@@ -46,7 +50,8 @@ export function freshNotice(raw: unknown, now: number): Notice | null {
     if (typeof n.at !== 'number' || (n.level !== 'ok' && n.level !== 'error') || typeof n.text !== 'string' || !n.text) return null;
     if (!(now - n.at >= 0 && now - n.at < NOTICE_MAX_AGE_MS)) return null;
     const words = wordsOf(n.words);
-    return words ? { at: n.at, level: n.level, text: n.text, words } : { at: n.at, level: n.level, text: n.text };
+    const site = n.site === 'fidelity' || n.site === 'adp' ? { site: n.site } : {};
+    return words ? { at: n.at, level: n.level, text: n.text, words, ...site } : { at: n.at, level: n.level, text: n.text, ...site };
   } catch {
     return null;
   }
