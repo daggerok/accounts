@@ -24,9 +24,22 @@ export function headPeriods(chosen: Period, available: readonly Period[]): Perio
   return [chosen].concat(pair);
 }
 
-/** an electronic funds transfer (X2/DP) or a transfer between accounts (X1/OC TFR): money in or out, not a result */
+/**
+ * Money in or out, not a result: an electronic funds transfer (X2/DP), a transfer of cash between accounts (X1/OC TFR),
+ * an IRA contribution for this year or the last (IA/OC CYC, PYC; seen on the owner's IRAs 2026-11-30, missed at first:
+ * "these numbers are logically incorrect")
+ */
 export const isFlow = (t: Pick<Txn, 'cat' | 'sub' | 'mnemonic' | 'cancelled'>): boolean =>
-  !t.cancelled && ((t.cat === 'X2' && t.sub === 'DP') || (t.cat === 'X1' && t.sub === 'OC' && t.mnemonic === 'TFR'));
+  !t.cancelled && ((t.cat === 'X2' && t.sub === 'DP') || (t.cat === 'X1' && t.sub === 'OC' && t.mnemonic === 'TFR')
+    || (t.cat === 'IA' && t.sub === 'OC' && (t.mnemonic === 'CYC' || t.mnemonic === 'PYC')));
+
+/**
+ * Shares moved in or out with no cash (ZZ/BY or ZZ/SL TFR, "TRANSFERRED FROM ..." from another broker): the row carries
+ * no dollars, so their value is the day's balance change less the cash flows of that day (the market's move of that one
+ * day stays in it). Seen 2026-11-30: one account got shares worth about $31k this way three days after its first value
+ */
+export const isShareTransfer = (t: Pick<Txn, 'cat' | 'sub' | 'mnemonic' | 'cancelled' | 'net' | 'qty'>): boolean =>
+  !t.cancelled && t.cat === 'ZZ' && (t.sub === 'BY' || t.sub === 'SL') && t.mnemonic === 'TFR' && t.net === 0 && t.qty !== 0;
 
 /**
  * The money that came into or left the shown Fidelity accounts: each account's first daily value is its opening (the
@@ -35,16 +48,23 @@ export const isFlow = (t: Pick<Txn, 'cat' | 'sub' | 'mnemonic' | 'cancelled'>): 
  */
 export function fidelityFlows(history: History | undefined, accounts: readonly string[], rows: readonly Txn[]): Flow[] {
   const out: Flow[] = [];
-  const first = new Map<string, string>();
   accounts.forEach((n) => {
-    const p = history?.[n]?.[0];
-    if (!p) return;
-    first.set(n, p.date);
+    const h = history?.[n];
+    const p = h?.[0];
+    if (!h || !p) return;
     out.push({ date: p.date, net: p.value });
-  });
-  rows.forEach((t) => {
-    const since = first.get(t.account);
-    if (since && t.date > since && isFlow(t)) out.push({ date: t.date, net: t.net });
+    const mine = rows.filter((t) => t.account === n && t.date > p.date);
+    const cash = mine.filter(isFlow);
+    cash.forEach((t) => out.push({ date: t.date, net: t.net }));
+    // each day shares came in or went out: the balance change of that day less its cash flows
+    Array.from(new Set(mine.filter(isShareTransfer).map((t) => t.date))).sort().forEach((day) => {
+      const i = h.findIndex((q) => q.date >= day);
+      if (i <= 0) return;
+      const prev = h[i - 1]!;
+      const at = h[i]!;
+      const moved = cash.filter((t) => t.date > prev.date && t.date <= at.date).reduce((s, t) => s + t.net, 0);
+      out.push({ date: at.date, net: Math.round((at.value - prev.value - moved) * 100) / 100 });
+    });
   });
   return out;
 }
