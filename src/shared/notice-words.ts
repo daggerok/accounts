@@ -54,6 +54,10 @@ const K = {
   codeAsked: '{site} asks for a one-time code',
   codeType: 'Type it there: reading starts after the login',
   refused: '{site} did not accept the saved password',
+  tooSoon: '{site}: the saved login was tried less than 30 minutes ago',
+  tooSoonFix: 'Log in yourself this time (no lockout)',
+  notForm: '{site}: the sign-in page does not look like a login form',
+  notFormFix: 'The saved login is not typed there: log in yourself',
   refusedFix: 'Log in yourself and save the new one in ⚙️ Settings',
   sheetsWaiting: 'Not saved to Google Sheets yet',
   connect: 'Connect Google with ☁️ in the viewer',
@@ -120,6 +124,9 @@ export const fidelityChanged = (problems: readonly string[]): Word[] =>
 /** a sign-in that needs the owner: a one-time code, or a saved password the site refused (in the viewer only) */
 export const codeAsked = (site: string): Word[] => [line(K.codeAsked, { site }), line(K.codeType)];
 export const loginRefused = (site: string): Word[] => [line(K.refused, { site }), line(K.refusedFix)];
+/** why the saved login was not typed (owner 2026-12-01: the panel is folded, so the reason has to reach the viewer) */
+export const loginTooSoon = (site: string): Word[] => [line(K.tooSoon, { site }), line(K.tooSoonFix)];
+export const loginNotForm = (site: string): Word[] => [line(K.notForm, { site }), line(K.notFormFix)];
 export const SHEETS_WAITING: Word[] = [line(K.sheetsWaiting), line(K.connect)];
 export const sheetsFailed = (err: unknown): Word[] => [line(K.sheetsFailed), line(K.reason, { error: why(err) })];
 export const sheetWaitsAllow = (tail: string): Word[] => [line(K.sheetWaits), line(K.sheetTail, { tail }), line(K.sheetAllow)];
