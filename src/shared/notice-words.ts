@@ -31,6 +31,10 @@ const K = {
   adpSame: '401k history checked',
   rows: 'Rows: {n}',
   failAdp: 'Failed 401k history read',
+  adpDown: 'mykplan is not answering (its side)',
+  adpNoPrice: 'It gives no last price day right now (its nightly update?)',
+  adpTrouble: 'It shows its own error page: "An error occurred while processing this request"',
+  adpLater: 'Nothing is wrong with the app: the 401k is read again on the next reload',
   taxMarked: 'Payments marked: {n}',
   failTax: 'Failed qualified dividends read',
   accountsFailed: 'Accounts failed: {n}',
@@ -92,6 +96,11 @@ export const transactionsFailed = (accounts: number, reasons: string[] = []): Wo
 /** the tax info of the year: how many dividend payments carry a qualified or non-qualified mark now */
 export const taxRead = (marked: number, saved: boolean): Word[] => (saved ? sheet(line(K.tax), line(K.taxMarked, { n: marked })) : [line(K.tax), line(K.taxMarked, { n: marked })]);
 /** the ADP 401k history read on mykplan: how many rows are new, how many there are */
+/**
+ * A known trouble of mykplan itself, told as such (owner 2026-11-30: "lets make our app recognize that so we will know
+ * that this is not some unknown issue"): what the site does and that the read comes back by itself
+ */
+export const adpSiteDown = (why: 'noPrice' | 'trouble'): Word[] => [line(K.adpDown), line(why === 'noPrice' ? K.adpNoPrice : K.adpTrouble), line(K.adpLater)];
 export const adpRead = (total: number, added: number, saved: boolean): Word[] => {
   if (saved) return sheet(line(K.adp), line(K.added, { n: Math.max(0, added) }), line(K.rows, { n: total }));
   return added !== 0 ? [line(K.adp), line(K.added, { n: Math.max(0, added) }), line(K.rows, { n: total })] : [line(K.adpSame), line(K.nothingNew), line(K.rows, { n: total })];
