@@ -16,6 +16,7 @@ import { PHONE_EDGE, PHONE_SYMBOL_W, columnWidth, nameRoom, phoneColumnWidth } f
 import { RangeBar } from './RangeBar';
 import { Zoom } from './Zoom';
 import { CellScroll } from './CellScroll';
+import { fundamentalsUrl } from '../app/fundamentals';
 import { DRIP_ADJ_HINT, DRIP_ADJ_USD_HINT, DRIP_HINT, DRIP_MIN_ADJ_HINT, DRIP_MIN_ADJ_USD_HINT, DRIP_MIN_HINT, DRIP_MIN_USD_HINT, DRIP_USD_HINT, DripValue } from './Drip';
 import { ColumnPicker } from './ColumnPicker';
 import { shownKeys } from '../app/columns';
@@ -108,6 +109,8 @@ export const COLUMNS = (): Col[] => [
   // has the plain name. The keys keep their first meaning (drip = the calculation, dripAdj = the
   // order), so saved views stay as they are. A merged line adds up each account's order; Min. DRIP is the threshold,
   // from the last price and the dividend only, so static. What shows by default: app/position-columns.ts DEFAULT_HIDDEN
+  // a stock's ticker page on the investments site, in a new tab (owner 2026-12-01; app/fundamentals.ts)
+  { key: 'fundamentals', merge: 'static', label: t('Fundamentals'), group: OURS(), hint: t('Opens the ticker page in the Stocks tab of the investments site, in a new tab; stocks only, the ETFs hub has no ticker page yet'), cell: (p) => { const url = fundamentalsUrl(p); return url ? <a href={url} target="_blank" rel="noreferrer" className="underline decoration-dotted hover:text-[var(--brand)]" title={t('Fundamentals of {symbol}', { symbol: p.symbol })} data-fundamentals>{t('View')} ↗</a> : DASH; } },
   { key: 'dripMinUsd', merge: 'static', label: t('Non-adj. min. DRIP $'), group: OURS(), hint: DRIP_MIN_USD_HINT(), cell: (p) => dripOf(p, (d) => <DripValue value={d.usd} as="usd" min />, dripMin) },
   { key: 'dripMinAdjUsd', merge: 'static', label: t('Min. DRIP $'), group: OURS(), hint: DRIP_MIN_ADJ_USD_HINT(), cell: (p) => { const v = dripMinAdjUsd(p); return v === null ? DASH : <DripValue value={v} as="usd" min />; } },
   { key: 'dripMin', merge: 'static', label: t('Non-adj. min. DRIP'), group: OURS(), hint: DRIP_MIN_HINT(), cell: (p) => dripOf(p, (d) => <DripValue value={d.shares} as="shares" min />, dripMin) },

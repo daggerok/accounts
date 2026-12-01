@@ -2,6 +2,7 @@
 // What every Positions column shows as text and the exact number behind it: the input of the type detection, the typed
 // sort and the column filters (src/shared/typed-columns.ts). The table draws its cells itself (colours, the range bar);
 // a column with no entry here reads its own field of the position, so a new column sorts and filters with no extra code
+import { fundamentalsUrl } from './fundamentals';
 import type { Position } from '../../shared/model';
 import { parseCellValue } from '../../shared/filter-engine';
 import { columnTypes, sortRows, type ColumnType, type TypedColumn } from '../../shared/typed-columns';
@@ -142,6 +143,8 @@ const inRange = (p: Position): number | undefined => { const r = rangePos(p); re
 const CELLS: Record<string, Cell> = {
   // the ticker first, so the order is by ticker; the name is in it for the search (owner 2026-11-24: symbol or name)
   symbol: { text: (p) => `${p.symbol} ${p.description}`.trim() },
+  // filtered and sorted by whether there is a ticker page: "stocks" for a link, empty for none (app/fundamentals.ts)
+  fundamentals: { text: (p) => (fundamentalsUrl(p) ? 'stocks' : '') },
   drip: num((p) => rowDrip(p)?.shares, signedQty),
   dripUsd: num((p) => rowDrip(p)?.usd, signedUsd),
   dripMin: num((p) => dripMin(p)?.shares, qty),
