@@ -8,7 +8,7 @@ import { TONE_CLASS, TONE_COLOR } from './taxTone';
  * The tax block of an Income tile (owner 2026-12-02: the plain lines were "not good looking"; design by the Fable UI/UX
  * review): a thin bar of Received by tax kind, then a mini table, one row a line of `taxLines`: a colour mark, the name,
  * the dollars at the right, the share small after them. Colours as gains and losses (ui/taxTone.ts: Tax-free green,
- * Qualified the strong text colour, Ordinary red), the neutral kinds one grey at three strengths; Taxable is a subtotal with a hollow mark, its
+ * Qualified the strong text colour, Ordinary amber), the neutral kinds one grey at three strengths; Taxable is a subtotal with a hollow mark, its
  * parts indented and quiet. Each part is its own subgrid row of the tile, so the same line of every tile stays level
  */
 const soft = (p: number): string => `color-mix(in srgb, var(--s-other) ${p}%, transparent)`;
