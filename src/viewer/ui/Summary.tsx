@@ -266,14 +266,15 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
             // holdings. Every line says in words what its number is, and its tooltip how it is counted (owner 2026-12-02:
             // "make the Income labels clearer with tooltips")
             <div key={key} className="grid grid-rows-subgrid" style={{ gridRow: `span ${5 + taxRows.length}` }} data-income-period={key}>
-              {/* the expected total on the line of the dollars, right of them, when the tile is wide enough (owner 2026-12-02:
-                  "move 2nd line aside to the right of dollar amount ... read it like from left to right"), else under them;
-                  two small lines beside the dollars were tried: three tiles of ~190 px have no room for them either */}
-              <div className="flex flex-wrap items-baseline gap-x-1.5 pt-3">
+              {/* the expected total in two small lines right of the dollars, as tall as them (owner 2026-12-02: "of ... expected
+                  monthly to be on a right side like in two lines to the right of big dollar amount"): the dollars size with
+                  the tile (container query) so three tiles of ~190 px hold both; a tile still too narrow (a phone) wraps the
+                  two lines under the dollars */}
+              <div className="@container flex flex-wrap items-center gap-x-1 pt-3" data-income-head>
                 <span className="num whitespace-nowrap">{v.received === null
-                ? <span className="text-xl font-semibold text-slate-400 sm:text-2xl" title={t('Needs the transactions history: update the script (the button in the navbar), then open Fidelity once')}>--</span>
-                : <span className="text-xl font-semibold sm:text-2xl" title={words.receivedHint}>{usd(v.received)}</span>}</span>
-                <span className="text-xs text-slate-500 dark:text-slate-400" title={t('Expected for the whole period: received so far plus {coming} still to come from the positions held today, by their next pay dates', { coming: usd(v.coming) })} data-income-expected>{t('of {total}', { total: usd0(v.planned) })} {words.expected}</span>
+                ? <span className="text-[clamp(1.125rem,10cqw,1.5rem)] font-semibold text-slate-400" title={t('Needs the transactions history: update the script (the button in the navbar), then open Fidelity once')}>--</span>
+                : <span className="text-[clamp(1.125rem,10cqw,1.5rem)] font-semibold" title={words.receivedHint}>{usd(v.received)}</span>}</span>
+                <span className="flex flex-col whitespace-nowrap text-[11px] leading-[14px] text-slate-500 dark:text-slate-400" title={t('Expected for the whole period: received so far plus {coming} still to come from the positions held today, by their next pay dates', { coming: usd(v.coming) })} data-income-expected><span className="num">{t('of {total}', { total: usd0(v.planned) })}</span><span>{words.expected}</span></span>
               </div>
               {/* progress of the facts towards the expected total */}
               <div className="mt-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800" title={t('The share of the expected total already received')}><div className="h-1.5 rounded-full transition-[width] duration-300" style={{ width: `${v.received !== null && v.planned > 0 ? Math.min(100, (v.received / v.planned) * 100) : 0}%`, background: 'var(--brand)' }} /></div>
