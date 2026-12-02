@@ -60,7 +60,7 @@ export interface Prefs {
   adpIncomeSpans: Span[];
 }
 
-export const DEFAULT_PREFS: Prefs = { scope: 'all', tab: 'summary', sort: { key: 'todayGlPct', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), columnsV: 8, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', adpActivityPeriod: asActivityPeriod(undefined) };
+export const DEFAULT_PREFS: Prefs = { scope: 'all', tab: 'summary', sort: { key: 'marketCap', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), columnsV: 9, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', adpActivityPeriod: asActivityPeriod(undefined) };
 const KEY = 'accounts.prefs';
 
 export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): Prefs {
@@ -105,7 +105,7 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
       adpContribSpans: asSpans(p.adpContribSpans),
       incomeSpans: asSpans(p.incomeSpans, INCOME_SPANS),
       adpIncomeSpans: asSpans(p.adpIncomeSpans),
-      sort: p.sort && typeof p.sort.key === 'string' && (p.sort.dir === 1 || p.sort.dir === -1) ? p.sort : DEFAULT_PREFS.sort,
+      sort: savedSort(p.sort, p.columnsV),
     };
   } catch {
     return DEFAULT_PREFS;
@@ -113,7 +113,17 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
 }
 
 /** the version of the Positions columns list; a lower stored one hides the columns that came after it */
-export const COLUMNS_V = 8;
+export const COLUMNS_V = 9;
+/**
+ * The positions sort starts by Market cap, the largest first (owner 2026-12-02: "lets use market cap by default as a sort
+ * order"); a sort saved before version 9 gets it once, a sort chosen after that is kept
+ */
+export const SORT_DEFAULT_V = 9;
+export function savedSort(sort: unknown, v: unknown): Prefs['sort'] {
+  const seen = typeof v === 'number' ? v : 1;
+  const s = sort as Prefs['sort'] | null | undefined;
+  return seen >= SORT_DEFAULT_V && s && typeof s.key === 'string' && (s.dir === 1 || s.dir === -1) ? { key: s.key, dir: s.dir } : DEFAULT_PREFS.sort;
+}
 /** a view saved before a version of FIRST_COLUMNS_BY_V: those columns shown and first in the order (an empty order is the default one, which has them first) */
 export function withFirstColumns(hidden: string[], columns: string[], v: unknown): { hidden: string[]; columns: string[] } {
   const seen = typeof v === 'number' ? v : 1;
