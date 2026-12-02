@@ -225,10 +225,11 @@ test('income facts: received from the transactions, planned adds what still come
   const synced = Object.fromEntries(accts.map((a) => [a.number, '2026-11-24']));
   const store = { version: 1 as const, at: 'x', synced, rows: [row(accts[0]!.number, '2026-10-05', 0.62), row(accts[0]!.number, '2026-12-01', 99)] };
   const q = incomeFacts(store, accts, ps, 'all', '2026-10-01', '2026-12-31', '2026-11-24');
-  expect(q).toEqual({ received: 0.62, coming: 0, planned: 0.62 }); // the December row is after today
+  expect({ ...q, tax: undefined }).toEqual({ received: 0.62, coming: 0, planned: 0.62, tax: undefined }); // the December row is after today
+  expect(q.tax ? q.tax.free + q.tax.deferred + q.tax.qualified + q.tax.ordinary + q.tax.interest + q.tax.unmarked : null).toBe(0.62); // every received cent in one tax part
   const next = incomeFacts(store, accts, ps, 'all', '2027-01-01', '2027-03-31', '2026-11-24');
   expect(next.coming).toBe(0.63);
-  expect(incomeFacts({ ...store, synced: {} }, accts, ps, 'all', '2026-10-01', '2026-12-31', '2026-11-24')).toEqual({ received: null, coming: 0, planned: 0.63 }); // the October payment at today's shares
+  expect(incomeFacts({ ...store, synced: {} }, accts, ps, 'all', '2026-10-01', '2026-12-31', '2026-11-24')).toEqual({ received: null, coming: 0, planned: 0.63, tax: null }); // the October payment at today's shares
   expect(incomeFacts(null, accts, ps, 'all', '2026-10-01', '2026-12-31', '2026-11-24').received).toBeNull();
   expect(incomeFacts(store, accts, ps, 'etf', '2026-10-01', '2026-12-31', '2026-11-24').received).toBe(0); // AAAA is not held as an ETF
 });

@@ -22,7 +22,8 @@ import { RangeTable } from './RangeTable';
 import { prefs, setPrefs } from '../app/prefs';
 import { useStore } from './useStore';
 import { transactions } from '../app/data';
-import { qualifiedTotals, taxable } from '../../shared/tax';
+import { shareOf, taxLines, taxableOf, type IncomeTax, type TaxLine as TaxLineKey } from '../app/income-tax';
+import { IncomeTaxLine } from './IncomeTaxLine';
 import { QualifiedTag } from './QualifiedTag';
 import { useSymbolTax } from './useSymbolTax';
 import { INCOME_SPANS, shownSpans, type Span } from '../app/spans';
@@ -34,6 +35,21 @@ import { maskAccount, pct, qty, signedUsd, siteDate, usd, usd0 } from './format'
 
 // the Income tiles' and chips' words: received this month / the month's total
 const INCOME_NAME = (): Partial<Record<Span, string>> => ({ MTD: t('MTD / M'), QTD: t('QTD / Q'), YTD: t('YTD / Y') });
+
+// one tax line of an Income tile: its words, the dollars, the share and how it is counted
+function TaxLine({ line, tax, received }: { line: TaxLineKey; tax: IncomeTax | null; received: number | null }) {
+  const marked = tax ? tax.qualified + tax.ordinary : 0;
+  const taxable = tax ? taxableOf(tax) : null;
+  switch (line) {
+    case 'free': return <IncomeTaxLine line={line} name={t('Tax-free')} usd={tax && tax.free} share={tax && shareOf(tax.free, received ?? 0)} hint={t('Paid into Roth, HSA and 529 accounts: no tax on it. The share is of Received')} />;
+    case 'deferred': return <IncomeTaxLine line={line} name={t('Tax-deferred')} usd={tax && tax.deferred} share={tax && shareOf(tax.deferred, received ?? 0)} hint={t('Paid into traditional IRA and other retirement accounts: taxed only when taken out. The share is of Received')} />;
+    case 'taxable': return <IncomeTaxLine line={line} name={t('Taxable')} usd={taxable} share={tax && shareOf(taxable ?? 0, received ?? 0)} hint={t('Paid into the taxable accounts: Qualified, Ordinary, Interest and Not marked yet together. The share is of Received')} />;
+    case 'qualified': return <IncomeTaxLine sub line={line} name={t('Qualified')} usd={tax && tax.qualified} share={tax && shareOf(tax.qualified, marked)} hint={t("Taxable dividends Fidelity's tax info marks qualified: taxed at the lower long-term rate. The share is of the taxable dividends Fidelity has marked, Qualified and Ordinary together; preliminary until the 1099")} />;
+    case 'ordinary': return <IncomeTaxLine sub line={line} name={t('Ordinary')} usd={tax && tax.ordinary} share={tax && shareOf(tax.ordinary, marked)} hint={t("Taxable dividends Fidelity's tax info marks non-qualified: taxed as ordinary income. The share is of the taxable dividends Fidelity has marked, Qualified and Ordinary together; preliminary until the 1099")} />;
+    case 'interest': return <IncomeTaxLine sub line={line} name={t('Interest')} usd={tax && tax.interest} hint={t('Interest in the taxable accounts: taxed as ordinary income')} />;
+    case 'unmarked': return <IncomeTaxLine sub line={line} name={t('Not marked yet')} usd={tax && tax.unmarked} hint={t("Taxable dividends Fidelity's tax info does not list yet: it marks a payment some days after it, so they move to Qualified or Ordinary later")} />;
+  }
+}
 
 // the words of an Income tile: what the big number is, the average line (the year has none) and their tooltips
 interface IncomeWords { received: string; receivedHint: string; average: string; averageHint: string }
@@ -101,13 +117,14 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
     </div>
   );
   // how each ticker's dividends were taxed this year, and the year's dollars of the shown accounts (shared/tax.ts)
-  const qualifiedYear = useMemo(() => qualifiedTotals(txns?.rows ?? [], new Set(accounts.filter(taxable).map((a) => a.number)), `${today.slice(0, 4)}-01-01`, today), [txns, accounts, today]);
   // the word after a ticker, the same rule as the ⤢ table's Qualified column (useSymbolTax)
   const symbolTaxOf = useSymbolTax(accounts, ps);
   const taxTag = (p: Parameters<typeof symbolTaxOf>[0]) => <QualifiedTag {...symbolTaxOf(p)} className="ml-2" />;
   const [divsBox, divsN] = useFitRows(8, divs.length, 1, `${pr.dividendsWindow}-${pr.dividendsOf}-${divs.length}`, 3);
   // Fidelity's annual estimate: the accounts' own for All (cash interest in it), the positions' sum for ETFs or Stocks
   const { Y: incY, Q: incQ, M: incM, estAnnual } = useMemo(() => incomeView(txns, accounts, ps, pr.incomeOf, today, tot.estAnnualIncome), [txns, accounts, ps, pr.incomeOf, today, tot.estAnnualIncome]);
+  // the tax lines every Income tile shows, the same for all of them so their rows stay level (app/income-tax.ts)
+  const taxRows = useMemo(() => taxLines(accounts, [incM, incQ, incY].map((v) => v.tax).filter((x): x is IncomeTax => x !== null)), [accounts, incM, incQ, incY]);
   // each card's numbers and the data version they came from: a card glows when new data changed it (app/pulse.ts)
   // the positions' read time for the cards made of positions; Income also waits for the transactions (app/pulse.ts loading)
   const mark = (...parts: unknown[]): PulseMark => ({ key: pulseKey(...parts), version: ds.builtAt, site: 'fidelity' });
@@ -238,7 +255,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
             // shares overstated it): -- until it is read; the expected total is received + still to come at today's
             // holdings. Every line says in words what its number is, and its tooltip how it is counted (owner 2026-12-02:
             // "make the Income labels clearer with tooltips")
-            <div key={key} className="row-span-6 grid grid-rows-subgrid" data-income-period={key}>
+            <div key={key} className="grid grid-rows-subgrid" style={{ gridRow: `span ${6 + taxRows.length}` }} data-income-period={key}>
               <div className="pt-3 text-xs text-slate-500 dark:text-slate-400" title={words.receivedHint}>{words.received}</div>
               <div className="num whitespace-nowrap">{v.received === null
                 ? <span className="text-xl font-semibold text-slate-400 sm:text-2xl" title={t('Needs the transactions history: update the script (the button in the navbar), then open Fidelity once')}>--</span>
@@ -250,6 +267,11 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
                   line keeps its share level with the others */}
               <div className="mt-1 text-xs text-slate-500 dark:text-slate-400" title={words.averageHint}>{words.average ? <>{words.average}: <span className="num">{usd(estAnnual / (key === 'Q' ? 4 : 12))}</span></> : '\u00a0'}</div>
               <div className="text-xs text-slate-500 dark:text-slate-400" title={t('The expected total of the period divided by the balance of the shown accounts today')}>{tot.balance > 0 ? t('Expected = {pct} of the balance', { pct: pct((v.planned / tot.balance) * 100) }) : ''}</div>
+              {/* the received money by tax (owner 2026-12-02: "separate off of this tax free and then qualified/non
+                  qualified will be more significant ... for all sections in income plate"): the sheltered parts and
+                  Taxable as shares of Received, Qualified and Ordinary as shares of the taxable dividends Fidelity has
+                  marked, so the two add up to 100% */}
+              {taxRows.map((line, i) => <div key={line} className={i === 0 ? 'mt-2' : ''}><TaxLine line={line} tax={v.tax} received={v.received} /></div>)}
             </div>
           ))}
         </div>
@@ -257,13 +279,6 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
             invisible on a touch screen */}
         {incY.received === null && incQ.received === null && incM.received === null && (
           <p className="text-xs text-slate-500 dark:text-slate-400" data-income-hint>{t('Needs the transactions history: update the script (the button in the navbar), then open Fidelity once')}</p>
-        )}
-        {/* the dividends of this year that Fidelity's tax info lists as qualified, out of all it lists (owner 2026-11-28);
-            only the taxable accounts are listed, and every kind of security: the ETFs and Stocks chips do not cut it */}
-        {qualifiedYear.yes + qualifiedYear.no > 0 && (
-          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400" title={t("Only the dividends of this year that Fidelity's tax info already marks as qualified or ordinary, in the shown taxable accounts. Interest, payments into Roth and IRA accounts (no 1099) and payments Fidelity has not marked yet are not in it, so the sum is smaller than Received this year; preliminary until the 1099")} data-income-qualified>
-            {t('Qualified dividends this year')}: <span className="num font-medium text-slate-700 dark:text-slate-200">{usd(qualifiedYear.yes)}</span> <span className="num">({pct((qualifiedYear.yes / (qualifiedYear.yes + qualifiedYear.no)) * 100)})</span> {t('of {total} marked for tax by Fidelity', { total: usd(qualifiedYear.yes + qualifiedYear.no) })}
-          </p>
         )}
       </Card>
     </div>

@@ -3,6 +3,7 @@
 import { pairOn, togglePair } from './pair';
 import type { Account, Dataset, Position } from '../../shared/model';
 import { incomeReceived, type TxnStore } from '../../shared/transactions';
+import { incomeTax, type IncomeTax } from './income-tax';
 import type { Scope } from './prefs';
 import { addDays, addMonths } from '../../shared/dates';
 import { perYear } from '../../shared/typed-columns';
@@ -605,15 +606,17 @@ export function rangeRows(ps: Position[]): RangeRow[] {
  * history (null until every shown account was read); planned = received + what still comes at today's holdings.
  * ETFs or Stocks keep the rows whose symbol is held as that kind; a symbol no longer held counts for every security only
  */
-export interface IncomeFacts { received: number | null; coming: number; planned: number }
+// `tax`: the received money by how it is taxed (app/income-tax.ts), null until the history is read
+export interface IncomeFacts { received: number | null; coming: number; planned: number; tax: IncomeTax | null }
 export function incomeFacts(store: TxnStore | null, accounts: Account[], ps: Position[], kind: Kind, from: string, to: string, today: string): IncomeFacts {
   const est = incomeIn(ofKind(ps, kind), from, to, today);
   const coming = est.coming;
   const nums = accounts.map((a) => a.number);
   // no facts yet: the plan is the whole period at today's holdings, as before the history was read
-  if (!store || !nums.length || nums.some((n) => !store.synced[n])) return { received: null, coming, planned: est.total };
+  if (!store || !nums.length || nums.some((n) => !store.synced[n])) return { received: null, coming, planned: est.total, tax: null };
   const kinds = new Map(securities(ps).map((p) => [p.symbol, kindOf(p)] as [string, ReturnType<typeof kindOf>]));
   const keep = kind === 'etf' || kind === 'stock' ? (t: { symbol: string }) => kinds.get(t.symbol) === kind : () => true;
-  const received = incomeReceived(store.rows, new Set(nums), from, today < to ? today : to, keep);
-  return { received, coming, planned: Math.round((received + coming) * 100) / 100 };
+  const until = today < to ? today : to;
+  const received = incomeReceived(store.rows, new Set(nums), from, until, keep);
+  return { received, coming, planned: Math.round((received + coming) * 100) / 100, tax: incomeTax(store.rows, accounts, from, until, keep) };
 }

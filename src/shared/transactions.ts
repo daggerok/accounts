@@ -115,6 +115,8 @@ export function replaceWindow(rows: Txn[], account: string, from: string, to: st
 
 /** dividends and interest paid into the accounts in [from, to]: cash in (D) of the DV category, not cancelled */
 export const isIncome = (t: Txn): boolean => t.cat === 'DV' && t.dir === 'D' && !t.cancelled;
+/** interest, not a dividend: Fidelity's INT, or a description that starts with INTEREST */
+export const isInterest = (t: Txn): boolean => t.mnemonic === 'INT' || /^\s*INTEREST\b/i.test(t.desc);
 export function incomeReceived(rows: Txn[], accounts: Set<string>, from: string, to: string, keep: (t: Txn) => boolean = () => true): number {
   const sum = rows.reduce((s, t) => (accounts.has(t.account) && t.date >= from && t.date <= to && isIncome(t) && keep(t) ? s + t.net : s), 0);
   return Math.round(sum * 100) / 100;
