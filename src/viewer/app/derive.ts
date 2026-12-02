@@ -182,10 +182,6 @@ export function kindOf(p: Position): 'etf' | 'stock' | 'other' {
 export type Kind = 'all' | 'none' | 'etf' | 'stock';
 export const ofKind = (ps: Position[], kind: Kind): Position[] => (kind === 'etf' || kind === 'stock' ? ps.filter((p) => kindOf(p) === kind) : ps);
 
-/** Fidelity's annual income estimate for a filter: the accounts' own (cash interest in it) for every security, the positions' sum for ETFs or Stocks */
-export function estAnnualOf(kind: Kind, accountsEstimate: number, ps: Position[]): number {
-  return kind === 'etf' || kind === 'stock' ? securities(ofKind(ps, kind)).reduce((x, p) => x + (p.estAnnualIncome ?? 0), 0) : accountsEstimate;
-}
 /** is the ETFs or the Stocks box ticked */
 export const kindOn = (value: Kind, k: 'etf' | 'stock'): boolean => pairOn(value, k);
 /** one box switched on or off, the other kept (owner 2026-11-24: both or none shows all); the rule of every pair (app/pair.ts) */
@@ -636,26 +632,39 @@ export function rangeRows(ps: Position[]): RangeRow[] {
 // `tax`: the received money by how it is taxed (app/income-tax.ts), null until the history is read
 export interface IncomeFacts { received: number | null; coming: number; planned: number; tax: IncomeTax | null }
 /**
- * The median money of a full calendar year (owner 2026-12-02: "where we will have more than 1 full year of data, we can
- * use Average year", then "lets maybe use not average but median as its more correct" and "then we can include 1 full
- * year for 2025 already"): the years from the one of the first payment to the last one before this, each with the money
- * of all shown accounts; the median of their sums (two in the middle: their mean), so a first year paid only in part
- * pulls the result less than in an average. null while the first payment is in this year, or until every shown
- * account's history is read. The ETFs and Stocks chips keep what Income keeps
+ * The median money of a calendar month, quarter or year (owner 2026-12-02: "lets maybe use not average but median as its
+ * more correct", "include 1 full year for 2025 already", then "use median for month and quarter too"): the periods
+ * from the one of the first payment to the last one that is over, each with the money of all shown accounts; the
+ * median of their sums (two in the middle: their mean), so a first period paid only in part pulls the result less than
+ * in an average. null while the first payment is in the current period, or until every shown account's history is
+ * read. The ETFs and Stocks chips keep what Income keeps
  */
-export function yearMedian(store: TxnStore | null, accounts: Account[], ps: Position[], kind: Kind, today: string): { usd: number; from: number; to: number } | null {
+export type MedianSpan = 'M' | 'Q' | 'Y';
+export interface PeriodMedian { usd: number; from: string; to: string; n: number }
+const SPAN_MONTHS: Record<MedianSpan, number> = { M: 1, Q: 3, Y: 12 };
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const periodName = (span: MedianSpan, y: number, m: number): string => (span === 'Y' ? String(y) : span === 'Q' ? `Q${(m + 2) / 3} ${y}` : `${MONTH_NAMES[m - 1]} ${y}`);
+export function incomeMedian(store: TxnStore | null, accounts: Account[], ps: Position[], kind: Kind, today: string, span: MedianSpan): PeriodMedian | null {
   const nums = accounts.map((a) => a.number);
   if (!store || !nums.length || nums.some((n) => !store.synced[n])) return null;
   const shown = new Set(nums);
   const keep = kindKeep(ps, kind);
   const first = store.rows.reduce((m, t) => (shown.has(t.account) && isIncome(t) && t.net !== 0 && keep(t) && (!m || t.date < m) ? t.date : m), '');
   if (!first) return null;
-  const from = Number(first.slice(0, 4));
-  const to = Number(today.slice(0, 4)) - 1;
-  if (to < from) return null;
+  const step = SPAN_MONTHS[span];
+  const startOf = (d: string): [number, number] => [Number(d.slice(0, 4)), Math.floor((Number(d.slice(5, 7)) - 1) / step) * step + 1];
+  const iso = (y: number, m: number, day: number): string => new Date(Date.UTC(y, m - 1, day)).toISOString().slice(0, 10);
+  let [y, m] = startOf(first);
+  const [cy, cm] = startOf(today);
   const sums: number[] = [];
-  for (let y = from; y <= to; y++) sums.push(incomeReceived(store.rows, shown, `${y}-01-01`, `${y}-12-31`, keep));
-  return { usd: median(sums), from, to };
+  const names: string[] = [];
+  while (y < cy || (y === cy && m < cm)) {
+    sums.push(incomeReceived(store.rows, shown, iso(y, m, 1), iso(y, m + step, 0), keep));
+    names.push(periodName(span, y, m));
+    m += step;
+    if (m > 12) { m -= 12; y += 1; }
+  }
+  return sums.length ? { usd: median(sums), from: names[0]!, to: names[names.length - 1]!, n: sums.length } : null;
 }
 /** the middle of some numbers (two in the middle: their mean), to the cent */
 export function median(xs: readonly number[]): number {
