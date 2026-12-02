@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test';
 import type { Position } from '../../shared/model';
 import type { Shelter } from '../../shared/tax';
-import { QUALIFIED_FIELD, paysDividend, goodTax, guessQualified, holdersOf, paymentTax, symbolTax, symbolTaxHint, symbolTaxText, taxKindText, taxSide, withQualified } from './qualified';
+import { QUALIFIED_FIELD, paysDividend, goodTax, guessQualified, holdersOf, paymentTax, symbolTax, symbolTaxHint, symbolTaxText, taxKindText, taxSide, withQualified, unmarkedEstimate } from './qualified';
 
 const say = (key: string, params?: Record<string, string | number>): string => key.replace(/\{(\w+)\}/g, (_, k: string) => String(params?.[k] ?? ''));
 
@@ -108,4 +108,18 @@ test('the side of a security on the reports: qualified when marked or likely, or
   expect(taxSide({ yes: 0, no: 2 } as Parameters<typeof taxSide>[0], null)).toBe('ordinary');
   expect(taxSide(undefined, 'no')).toBe('ordinary');
   expect(taxSide(undefined, null)).toBeNull();
+});
+
+test('a payment Fidelity has not marked yet takes the estimate of its security', () => {
+  const div = { pending: false, kind: 'dividend' as const };
+  const allYes = { kind: 'yes' as const, yes: 6, no: 0, held: 0 };
+  expect(unmarkedEstimate(allYes, null)).toBe('likelyYes');
+  expect(unmarkedEstimate({ kind: 'no', yes: 0, no: 3, held: 2 }, 'yes')).toBe('likelyNo');
+  expect(unmarkedEstimate(undefined, 'no')).toBe('likelyNo');
+  expect(unmarkedEstimate(undefined, null)).toBeNull();
+  expect(paymentTax(div, null, 'likelyYes')).toBe('likelyYes');
+  expect(paymentTax({ ...div, qualified: 'no' }, null, 'likelyYes')).toBe('no'); // the mark wins
+  expect(paymentTax(div, 'free', 'likelyYes')).toBe('free');
+  expect(paymentTax({ ...div, kind: 'interest' }, null, 'likelyYes')).toBe('interest');
+  expect(taxKindText('likelyYes', say)).toBe('Likely qualified');
 });

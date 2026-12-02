@@ -13,16 +13,26 @@ type Say = (key: string, params?: Record<string, string | number>) => string;
  * its roth ... not empty value"); else pending, interest, qualified or non-qualified by Fidelity's mark, and `none` when
  * Fidelity lists no such payment (its tax info of that year was not read yet, or it is not a dividend of form 1099-DIV)
  */
-export type TaxKind = 'yes' | 'no' | 'free' | 'deferred' | 'pending' | 'interest' | 'none';
-export function paymentTax(line: { qualified?: Qualified; pending: boolean; kind: 'dividend' | 'interest' }, shelter: Shelter | null): TaxKind {
+export type TaxKind = 'yes' | 'no' | 'free' | 'deferred' | 'pending' | 'interest' | 'none' | 'likelyYes' | 'likelyNo';
+/**
+ * `estimate`: the security's word when Fidelity's tax info has not marked this payment yet (a payment of today or of a
+ * year not read): what its other payments and what it is say (owner 2026-12-01: "why we have no data", "I definitely
+ * bought these long time ago"), Likely qualified or Likely ordinary until the mark comes
+ */
+export function paymentTax(line: { qualified?: Qualified; pending: boolean; kind: 'dividend' | 'interest' }, shelter: Shelter | null, estimate: 'likelyYes' | 'likelyNo' | null = null): TaxKind {
   if (shelter) return shelter;
   if (line.pending) return 'pending';
   if (line.qualified) return line.qualified;
-  return line.kind === 'interest' ? 'interest' : 'none';
+  return line.kind === 'interest' ? 'interest' : estimate ?? 'none';
+}
+/** the estimate for an unmarked payment of a security: from its marked payments (symbolTax) or what it is; null: nothing to say */
+export function unmarkedEstimate(q: QualifiedOf | undefined, guess: Qualified | null): 'likelyYes' | 'likelyNo' | null {
+  const kind = symbolTax(q, [null], guess);
+  return kind === 'yes' || kind === 'likelyYes' ? 'likelyYes' : kind === 'no' || kind === 'likelyNo' ? 'likelyNo' : null;
 }
 // a non-qualified dividend is named Ordinary, what it is taxed as (owner 2026-12-01: "instead of using Likely
 // non-qualified or Non-qualified, use Ordinary"), the estimate Likely ordinary (owner: "Likely ordinary is fine")
-const WORDS: Record<TaxKind, string> = { yes: 'Qualified', no: 'Ordinary', free: 'Tax-free', deferred: 'Tax-deferred', pending: 'Pending', interest: 'Interest', none: 'No data' };
+const WORDS: Record<TaxKind, string> = { yes: 'Qualified', no: 'Ordinary', free: 'Tax-free', deferred: 'Tax-deferred', pending: 'Pending', interest: 'Interest', none: 'No data', likelyYes: 'Likely qualified', likelyNo: 'Likely ordinary' };
 export const taxKindText = (kind: TaxKind, say: Say): string => say(WORDS[kind]);
 
 /**
@@ -34,7 +44,7 @@ export const taxKindText = (kind: TaxKind, say: Say): string => say(WORDS[kind])
  *   what the security is, and the same estimate when it never paid here
  * - nothing to estimate from: no data
  */
-export type SymbolTax = TaxKind | 'likelyYes' | 'likelyNo';
+export type SymbolTax = TaxKind;
 export function symbolTax(q: QualifiedOf | undefined, holders: ReadonlyArray<Shelter | null>, guess: Qualified | null = null): SymbolTax {
   if (holders.length && holders.every((h) => h !== null)) return holders.every((h) => h === 'free') ? 'free' : 'deferred';
   // some payments qualified and some not: likely as the bigger part (owner 2026-12-01: "if some portion is qualified and
