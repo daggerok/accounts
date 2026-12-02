@@ -1,5 +1,6 @@
 /// <reference lib="esnext" />
 import { themeIcon, themeTitle, type ThemeMode } from '../../shared/theme';
+import { Eyes } from './Eyes';
 import { awaiting, notifyOn, panelOpen, runState, setNotify, setPanelOpen, setWatch, watching } from '../app/data';
 import { LANG_FLAGS, lang, setLang, t } from '../app/i18n';
 import { mergeOn, toggleMerge } from '../app/merge';
@@ -52,7 +53,7 @@ export function WatchButton({ userscript }: { userscript: string | null }) {
     // while the reload's fresh read is on its way the eyes blink twice and look left and right (owner 2026-12-02), the dot
     // stays still; between reads the dot pulses as before ("blink blue dot only in between our refreshes")
     <button type="button" className="tb" data-watch={watch ? 'on' : 'off'} data-awaiting={waiting ? 'on' : undefined} aria-busy={waiting || undefined} disabled={!userscript} title={waiting ? `${t('Waiting for the fresh read of the Fidelity tab')}\n${text}` : text} aria-label={text} aria-pressed={watch} onClick={() => setWatch(!watch)}>
-      <span className="relative inline-flex"><span className={waiting ? 'eyes-wait' : undefined}>👀</span>{watch && <span className={`absolute -right-1 -top-1 size-2 rounded-full bg-[var(--brand-ring)] ${waiting ? '' : 'animate-pulse'}`} />}</span>
+      <span className="relative inline-flex"><Eyes moving={waiting} />{watch && <span className={`absolute -right-1 -top-1 size-2 rounded-full bg-[var(--brand-ring)] ${waiting ? '' : 'animate-pulse'}`} />}</span>
     </button>
   );
 }
