@@ -707,6 +707,7 @@ export const RU: Record<string, string> = {
   'Interest in the taxable accounts: taxed as ordinary income': 'Проценты на облагаемых счетах: налог как с обычного дохода',
   "Taxable dividends Fidelity's tax info does not list yet: it marks a payment some days after it, so they move to Qualified or Ordinary later": 'Облагаемые дивиденды, которых ещё нет в налоговых данных Fidelity: он отмечает выплату через несколько дней, потом они перейдут в квалифицированные или обычные',
   "The payouts by tax: Tax-free and Tax-deferred by the account they go to; in a taxable account Qualified or Ordinary by how Fidelity marked the ticker's payments, else by what the security is (estimates included); No data when there is nothing to tell": 'Выплаты по налогам: без налога и с отложенным налогом - по счёту, на который они придут; на облагаемом счёте квалифицированные или обычные - по тому, как Fidelity отметил выплаты этого тикера, иначе по тому, что это за бумага (с оценками); нет данных, когда сказать нечего',
+  'Waiting for the fresh read of the Fidelity tab': 'Ждём свежие данные из вкладки Fidelity',
   'Received this month': 'Получено в этом месяце',
   'Received this quarter': 'Получено в этом квартале',
   'Received this year': 'Получено в этом году',
