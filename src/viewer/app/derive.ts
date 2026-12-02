@@ -209,7 +209,7 @@ export function sortAccounts(accounts: Account[], by: AccountSort, betaOf: (numb
 
 /**
  * `note`: a word of the slice in a column of its own after the name (Tax allocation: Tax-free, Tax-deferred);
- * `outside`: not one of the card's own kind, shown under the chart (Sector allocation: ETF, Mutual Fund, Cash)
+ * `outside`: not of the card's own kind, the one Other slice of Sector allocation (funds, cash)
  */
 export interface Slice { name: string; value: number; pct: number; note?: string; outside?: boolean }
 

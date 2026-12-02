@@ -22,32 +22,12 @@ export function ViewSwitch({ id }: { id: string }) {
   );
 }
 
-// the slices that are not of the card's kind (`outside`: a fund, cash in the Sector card) leave the chart and stand
-// under it in a quiet list of their own, a hollow mark each, their shares of the whole (owner 2026-12-02: "its not a
-// sector ... let move it below the sectors info")
-const inner = (slices: Slice[]): Slice[] => slices.filter((s) => !s.outside);
-function Outside({ slices }: { slices: Slice[] }) {
-  const out = slices.filter((s) => s.outside);
-  if (!out.length) return null;
-  return (
-    <div className="mt-3 border-t border-slate-100 pt-2 text-sm dark:border-slate-800" data-allocation-outside>
-      <div className="mb-1 px-1 text-xs text-slate-500 dark:text-slate-400">{t('Not sectors')}</div>
-      <ul className="flex flex-col gap-y-1">
-        {out.map((s) => (
-          <li key={s.name} className="flex items-center gap-2 px-1" title={`${s.name}: ${usd(s.value)} · ${pct(s.pct)}`}>
-            <span className="size-2.5 flex-none rounded-full border border-slate-400 dark:border-slate-500" />
-            <span className="min-w-0 flex-1 truncate text-slate-600 dark:text-slate-300">{s.name}</span>
-            <span className="num text-right text-slate-500 dark:text-slate-400">{pct(s.pct)}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
+// the Other slice of what is not of the card's kind (`outside`) says Other in the page's language
+const named = (slices: Slice[]): Slice[] => slices.map((s) => (s.outside ? { ...s, name: t('Other') } : s));
 
 export function Allocation({ id, slices }: { id: string; slices: Slice[] }) {
   const pr = useStore(prefs);
-  return <>{viewOf(pr.views, id) === 'pie' ? <Donut slices={inner(slices)} otherName={t('Other')} /> : <Bars slices={inner(slices)} />}<Outside slices={slices} /></>;
+  return viewOf(pr.views, id) === 'pie' ? <Donut slices={named(slices)} otherName={t('Other')} /> : <Bars slices={named(slices)} />;
 }
 
 function Bars({ slices, all }: { slices: Slice[]; all?: boolean }) {
@@ -82,11 +62,11 @@ function AllocationTable({ slices }: { slices: Slice[] }) {
 
 export function AllocationBig({ id, slices }: { id: string; slices: Slice[] }) {
   const pr = useStore(prefs);
-  if (viewOf(pr.views, id) !== 'pie') return <><Bars slices={inner(slices)} all /><Outside slices={slices} /></>;
+  if (viewOf(pr.views, id) !== 'pie') return <Bars slices={named(slices)} all />;
   return (
     <div className="grid items-start gap-6 md:grid-cols-2">
-      <div><Donut slices={inner(slices)} otherName={t('Other')} /><Outside slices={slices} /></div>
-      <AllocationTable slices={slices} />
+      <Donut slices={named(slices)} otherName={t('Other')} />
+      <AllocationTable slices={named(slices)} />
     </div>
   );
 }
