@@ -5,7 +5,7 @@ import { ROWS, SIDEBAR } from '../../shared/fixtures/grid';
 import { accountBreakdown } from '../../shared/beta';
 import { combine } from '../../shared/history';
 import { buildDataset } from '../../shared/parse';
-import { allocation, estAnnualOf, incomeFacts, near52, ofKind, periodBounds, positionsIn, totalsOf, upcomingDividends, windowEnd, yearAverage } from './derive';
+import { allocation, estAnnualOf, incomeFacts, near52, ofKind, periodBounds, positionsIn, totalsOf, upcomingDividends, windowEnd, yearMedian } from './derive';
 import { accountBetas, dividendsView, incomeView, sectorAllocation, summaryBase, typeName } from './summary';
 
 const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: 't' });
@@ -29,7 +29,7 @@ test('the Summary parts give what the cards worked out inline before', () => {
       const store = { version: 1 as const, at: 'x', synced: Object.fromEntries(accounts.map((a) => [a.number, today])), rows: [] };
       [null, store].forEach((txns) => {
         const facts = (x: [string, string]) => incomeFacts(txns, accounts, ps, kind, x[0], x[1], today);
-        expect(incomeView(txns, accounts, ps, kind, today, base.tot.estAnnualIncome)).toEqual({ Y: facts(b.year), Q: facts(b.quarter), M: facts(b.month), estAnnual: estAnnualOf(kind, base.tot.estAnnualIncome, ps), avgYear: yearAverage(txns, accounts, ps, kind, today) });
+        expect(incomeView(txns, accounts, ps, kind, today, base.tot.estAnnualIncome)).toEqual({ Y: facts(b.year), Q: facts(b.quarter), M: facts(b.month), estAnnual: estAnnualOf(kind, base.tot.estAnnualIncome, ps), medianYear: yearMedian(txns, accounts, ps, kind, today) });
       });
     });
     const betas = accountBetas(ps, accounts, ds.betas);
