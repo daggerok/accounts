@@ -18,11 +18,11 @@ const BAR = ['free', 'deferred', 'qualified', 'ordinary', 'interest', 'unmarked'
 const WORDS = (): Record<TaxLine, [string, string]> => ({
   free: [t('Tax-free'), t('Paid into Roth, HSA and 529 accounts: no tax on it. The share is of Received')],
   deferred: [t('Tax-deferred'), t('Paid into traditional IRA and other retirement accounts: taxed only when taken out. The share is of Received')],
-  taxable: [t('Taxable'), t('Paid into the taxable accounts: Qualified, Ordinary, Interest and Not yet defined together. The share is of Received')],
+  taxable: [t('Taxable'), t('Paid into the taxable accounts: Qualified, Ordinary, Interest and Undefined together. The share is of Received')],
   qualified: [t('Qualified'), t("Taxable dividends Fidelity's tax info marks qualified: taxed at the lower long-term rate. The share is of the taxable dividends Fidelity has marked, Qualified and Ordinary together; preliminary until the 1099")],
   ordinary: [t('Ordinary'), t("Taxable dividends Fidelity's tax info marks non-qualified: taxed as ordinary income. The share is of the taxable dividends Fidelity has marked, Qualified and Ordinary together; preliminary until the 1099")],
   interest: [t('Interest'), t('Interest in the taxable accounts: taxed as ordinary income')],
-  unmarked: [t('Not yet defined'), t("Taxable dividends Fidelity's tax info does not list yet: it marks a payment some days after it, so they move to Qualified or Ordinary later")],
+  unmarked: [t('Undefined'), t("Taxable dividends Fidelity's tax info does not list yet: it marks a payment some days after it, so they move to Qualified or Ordinary later")],
 });
 
 /** Received by tax kind, left to right; a segment's width is its share of Received (its tooltip says so) */

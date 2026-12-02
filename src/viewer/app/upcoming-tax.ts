@@ -11,7 +11,7 @@ import type { TaxSide } from './pair';
  * qualified or ordinary by the ticker (Fidelity's marks, else the estimate, app/qualified.ts taxSide), unknown when
  * there is nothing to tell
  */
-// the paid side adds Interest and Not yet defined (app/paid-dividends.ts), in this order
+// the paid side adds Interest and Undefined (app/paid-dividends.ts), in this order
 export type UpcomingPart = 'free' | 'deferred' | 'qualified' | 'ordinary' | 'interest' | 'unmarked' | 'unknown';
 export const UPCOMING_PARTS: readonly UpcomingPart[] = ['free', 'deferred', 'qualified', 'ordinary', 'unknown'];
 export function upcomingTax(divs: readonly Upcoming[], ps: Position[] | Map<string, Position[]>, accounts: Account[], sideOf: (u: Upcoming) => TaxSide | null): Array<{ part: UpcomingPart; usd: number }> {
@@ -28,4 +28,4 @@ export function upcomingTax(divs: readonly Upcoming[], ps: Position[] | Map<stri
 }
 
 /** the words of a part, as the tax tags say them */
-export const PART_WORDS: Record<UpcomingPart, string> = { free: 'Tax-free', deferred: 'Tax-deferred', qualified: 'Qualified', ordinary: 'Ordinary', interest: 'Interest', unmarked: 'Not yet defined', unknown: 'No data' };
+export const PART_WORDS: Record<UpcomingPart, string> = { free: 'Tax-free', deferred: 'Tax-deferred', qualified: 'Qualified', ordinary: 'Ordinary', interest: 'Interest', unmarked: 'Undefined', unknown: 'No data' };
