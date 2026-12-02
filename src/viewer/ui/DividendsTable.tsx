@@ -7,7 +7,9 @@ import { t } from '../app/i18n';
 import { choicesOf } from '../../shared/choice-filter';
 import { DRIP_HINT, DRIP_USD_HINT, DripValue } from './Drip';
 import { QualifiedTag } from './QualifiedTag';
-import { useSymbolTax, type SymbolTaxTag } from './useSymbolTax';
+import { useSymbolTax, useTaxSide, type SymbolTaxTag } from './useSymbolTax';
+import { upcomingTax } from '../app/upcoming-tax';
+import { TaxSplitRow } from './TaxSplit';
 import type { HeadColumn } from './TypedHead';
 import { ZOOM_HEAD, ZoomTable } from './ZoomTable';
 import { maskAccount, qty, signedQty, signedUsd, siteDate, usd } from './format';
@@ -38,6 +40,7 @@ export function DividendsTable({ rows, ps, accounts }: { rows: Upcoming[]; ps: P
   // every account filtered all the securities again, ~30 ms a keystroke)
   const bySymbol = useMemo(() => securitiesBySymbol(ps), [ps]);
   const taxOf = useSymbolTax(accounts, ps);
+  const sideOf = useTaxSide();
   const all = useMemo(() => rows.map((u): DivRow => { const parts = payoutParts(bySymbol, accounts, u); return { u, parts, drip: symbolDrip(parts), one: parts.length === 1 ? parts[0]!.account : null, tax: taxOf(u) }; }), [rows, bySymbol, accounts, taxOf]);
   const cols = useMemo(() => DIV_COLS(all), [all]);
   // its cells are padded wider than the other ⤢ tables (px-3), the head too, and the head stays on top while it scrolls
@@ -50,6 +53,8 @@ export function DividendsTable({ rows, ps, accounts }: { rows: Upcoming[]; ps: P
           <>
             <tbody>
               <tr className="border-t border-slate-200 font-semibold dark:border-slate-700"><td colSpan={6}>{t('Total')} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">{t('{n} payouts', { n: shown.length })}</span></td><td /><td className="num text-right" title={t('to buy so every listed dividend reinvests')}>{toBuy ? <DripValue value={toBuy} as="usd" /> : ''}</td><td /><td /><td className="num text-right">{usd(payoutTotal(shown.map((r) => r.u)))}</td></tr>
+              {/* the total by tax, as on the card (app/upcoming-tax.ts) */}
+              <TaxSplitRow parts={upcomingTax(shown.map((r) => r.u), bySymbol, accounts, sideOf)} span={6} before={4} />
               {noMatch}
             </tbody>
             {shown.map(({ u: r, parts, drip, one, tax }) => (

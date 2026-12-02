@@ -25,7 +25,9 @@ import { transactions } from '../app/data';
 import { shareOf, taxLines, taxableOf, type IncomeTax, type TaxLine as TaxLineKey } from '../app/income-tax';
 import { IncomeTaxLine } from './IncomeTaxLine';
 import { QualifiedTag } from './QualifiedTag';
-import { useSymbolTax } from './useSymbolTax';
+import { useSymbolTax, useTaxSide } from './useSymbolTax';
+import { upcomingTax } from '../app/upcoming-tax';
+import { TaxSplit } from './TaxSplit';
 import { INCOME_SPANS, shownSpans, type Span } from '../app/spans';
 import { SpanPills } from './SpanPills';
 import { pulseKey, type PulseMark } from '../app/pulse';
@@ -102,6 +104,8 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
   const { ps: divPs, until: divsUntil, divs: divsFound } = useMemo(() => dividendsView(ps, pr.dividendsOf, pr.dividendsWindow, today), [ps, pr.dividendsOf, pr.dividendsWindow, today]);
   // in the chosen order: one or several of dollars, yield, frequency, ex date, pay date (app/derive.ts sortDividends)
   const divs = useMemo(() => sortDividends(divsFound, pr.dividendsSort, today), [divsFound, pr.dividendsSort, today]);
+  const sideOf = useTaxSide();
+  const divTax = useMemo(() => upcomingTax(divs, divPs, accounts, sideOf), [divs, divPs, accounts, sideOf]);
   const divChipName: Record<DivChip, string> = { size: t('Dividends'), frequency: t('Frequency'), exDate: t('Ex. date'), payDate: t('Payout date') };
   const divSize = divSizeOf(pr.dividendsSort, pr.dividendsSize);
   // the order pills: on their own line in the card, and in the full view before the periods (owner 2026-11-27: "we must
@@ -212,9 +216,13 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
             ))}
             {/* the total at the bottom, as the last row (owner 2026-11-27; it was the first since 2026-11-24) */}
             {/* DRIP only in the ⤢ table (owner 2026-11-24: "hide DRIP on plate and show only in zoomed view") */}
-            <div className="flex items-center justify-between gap-3 py-1.5 text-sm" data-dividends-total>
-              <div><span className="font-semibold">{t('Total')}</span> <span className="text-xs text-slate-500 dark:text-slate-400">{t('{n} payouts', { n: divs.length })}</span></div>
-              <div className="num font-semibold">{usd(payoutTotal(divs))}</div>
+            {/* its second line: the total by tax, only the parts with money (owner 2026-12-02, app/upcoming-tax.ts) */}
+            <div className="py-1.5 text-sm" data-dividends-total>
+              <div className="flex items-center justify-between gap-3">
+                <div><span className="font-semibold">{t('Total')}</span> <span className="text-xs text-slate-500 dark:text-slate-400">{t('{n} payouts', { n: divs.length })}</span></div>
+                <div className="num font-semibold">{usd(payoutTotal(divs))}</div>
+              </div>
+              <TaxSplit parts={divTax} />
             </div>
           </div>
           </>
