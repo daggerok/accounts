@@ -36,6 +36,19 @@ export function mergeHistory(prev: History | undefined, next: History | undefine
 }
 
 /** the sum of several accounts by date: an account counts from its first point on, its last value carried over gaps */
+/**
+ * A series that starts at $0 the day before its first value (owner 2026-12-01: "first what I've opened was Roth IRA,
+ * but when I opened it it was zero, so 7k appeared only after first contribution"): Fidelity's BalanceHistory has no
+ * day with a zero balance, so it began at the first deposit as if the money had always been there. Nothing is added to
+ * an empty series or one that starts at zero already
+ */
+export function withZeroStart(series: Point[]): Point[] {
+  const first = series[0];
+  if (!first || first.value === 0) return series;
+  const before = new Date(Date.parse(`${first.date}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  return [{ date: before, value: 0 }].concat(series);
+}
+
 export function combine(history: History | undefined, accounts: string[]): Point[] {
   const series = accounts.map((a) => history?.[a] ?? []).filter((s) => s.length);
   if (!series.length) return [];
