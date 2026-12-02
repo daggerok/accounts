@@ -2,7 +2,7 @@
 // Numbers the screens show for the chosen scope (all accounts, a group, one account), computed from the dataset only
 import { pairOn, togglePair } from './pair';
 import type { Account, Dataset, Position } from '../../shared/model';
-import { incomeReceived, type TxnStore } from '../../shared/transactions';
+import { incomeReceived, isIncome, type TxnStore } from '../../shared/transactions';
 import { incomeTax, type IncomeTax } from './income-tax';
 import type { Scope } from './prefs';
 import { addDays, addMonths } from '../../shared/dates';
@@ -635,6 +635,33 @@ export function rangeRows(ps: Position[]): RangeRow[] {
  */
 // `tax`: the received money by how it is taxed (app/income-tax.ts), null until the history is read
 export interface IncomeFacts { received: number | null; coming: number; planned: number; tax: IncomeTax | null }
+/**
+ * The average money a full calendar year brought (owner 2026-12-02: "where we will have more than 1 full year of data,
+ * we can use Average year", "but I would start 1 full year for all accounts"): a year counts as full when every shown
+ * account with payments paid through it, so the years after the latest first payment of the accounts and before this
+ * one; null until there is one, or until every shown account's history is read. The ETFs and Stocks chips keep what
+ * Income keeps
+ */
+export function yearAverage(store: TxnStore | null, accounts: Account[], ps: Position[], kind: Kind, today: string): { usd: number; from: number; to: number } | null {
+  const nums = accounts.map((a) => a.number);
+  if (!store || !nums.length || nums.some((n) => !store.synced[n])) return null;
+  const shown = new Set(nums);
+  const keep = kindKeep(ps, kind);
+  const firsts = new Map<string, string>();
+  store.rows.forEach((t) => {
+    if (!shown.has(t.account) || !isIncome(t) || t.net === 0 || !keep(t)) return;
+    const f = firsts.get(t.account);
+    if (!f || t.date < f) firsts.set(t.account, t.date);
+  });
+  if (!firsts.size) return null;
+  const from = Math.max(...Array.from(firsts.values()).map((d) => Number(d.slice(0, 4)))) + 1;
+  const to = Number(today.slice(0, 4)) - 1;
+  if (to < from) return null;
+  let sum = 0;
+  for (let y = from; y <= to; y++) sum += incomeReceived(store.rows, shown, `${y}-01-01`, `${y}-12-31`, keep);
+  return { usd: Math.round((sum / (to - from + 1)) * 100) / 100, from, to };
+}
+
 /** the payments the ETFs or Stocks chips keep: of a ticker held as that kind; All keeps every one, sold tickers too */
 export function kindKeep(ps: Position[], kind: Kind): (t: { symbol: string }) => boolean {
   if (kind !== 'etf' && kind !== 'stock') return () => true;

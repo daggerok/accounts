@@ -6,7 +6,7 @@ import { ROWS, SIDEBAR } from '../../shared/fixtures/grid';
 import type { Account, Position } from '../../shared/model';
 import { buildDataset } from '../../shared/parse';
 import { sortPositions } from './position-columns';
-import { dripMin, asKind, ALL_FOLD, toggleFold, moveAccount, moveGroup, stepMove, orderAccounts, sortAccounts, scopeOf, toggleAccount, accountsIn, allocation, groupsOf, movers, near52, positionsIn, rangeRows, payoutParts, payDatesIn, securitiesBySymbol, incomeFacts, kindOf, ofKind, toggleKind, kindOn, estAnnualOf, addMonths, localToday, incomeIn, periodBounds, rangePos, totalsOf, upcomingDividends, payoutTotal, weightedRate, adjustedDrip, rowDripAdj, rowDripAdjUsd, yieldNote, sortDividends, toggleDivSort, asDivSorts, divChips, divSizeOf, toggleDivChip, setDivSize, asDivSize, validScope, dripGap, perPayment, windowEnd, asDivWindow, symbolDrip, dripToBuy, scopeTitle, dripMinAdj, dripMinAdjUsd } from './derive';
+import { yearAverage, dripMin, asKind, ALL_FOLD, toggleFold, moveAccount, moveGroup, stepMove, orderAccounts, sortAccounts, scopeOf, toggleAccount, accountsIn, allocation, groupsOf, movers, near52, positionsIn, rangeRows, payoutParts, payDatesIn, securitiesBySymbol, incomeFacts, kindOf, ofKind, toggleKind, kindOn, estAnnualOf, addMonths, localToday, incomeIn, periodBounds, rangePos, totalsOf, upcomingDividends, payoutTotal, weightedRate, adjustedDrip, rowDripAdj, rowDripAdjUsd, yieldNote, sortDividends, toggleDivSort, asDivSorts, divChips, divSizeOf, toggleDivChip, setDivSize, asDivSize, validScope, dripGap, perPayment, windowEnd, asDivWindow, symbolDrip, dripToBuy, scopeTitle, dripMinAdj, dripMinAdjUsd } from './derive';
 
 const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: 't' });
 
@@ -545,4 +545,26 @@ test('the dividends order chips: one Dividends chip, its unit $ or % chosen apar
   expect(setDivSize(['payout', 'exDate'], 'yield')).toEqual(['yield', 'exDate']);
   expect(setDivSize(['exDate'], 'yield')).toEqual(['exDate']);
   expect([asDivSize('yield'), asDivSize('x')]).toEqual(['yield', 'payout']);
+});
+
+test('average year: the full calendar years between the year of the first payment and this one', () => {
+  const acct = { number: 'A1', name: 'Demo', group: 'Investment', asOf: '' };
+  const row = (date: string, net: number) => ({ account: 'A1', date, mnemonic: 'DIV', cat: 'DV', sub: 'VP', dir: 'D', symbol: 'KO', qty: 0, net, desc: '', cancelled: false });
+  const store = (rows: ReturnType<typeof row>[]) => ({ version: 1 as const, at: 'x', synced: { A1: '2026-12-02' }, rows });
+  // first payment in 2024: 2025 is the only full year
+  expect(yearAverage(store([row('2024-06-01', 50), row('2025-03-01', 100), row('2025-09-01', 20), row('2026-03-01', 999)]), [acct], [], 'all', '2026-12-02')).toEqual({ usd: 120, from: 2025, to: 2025 });
+  // two full years: their average
+  expect(yearAverage(store([row('2023-06-01', 5), row('2024-01-10', 100), row('2025-01-10', 200)]), [acct], [], 'all', '2026-12-02')).toEqual({ usd: 150, from: 2024, to: 2025 });
+  // first payment last year: no full year yet; nothing read yet: none
+  expect(yearAverage(store([row('2025-06-01', 50)]), [acct], [], 'all', '2026-12-02')).toBeNull();
+  expect(yearAverage({ ...store([row('2023-06-01', 5)]), synced: {} }, [acct], [], 'all', '2026-12-02')).toBeNull();
+});
+
+test('average year: a year is full only when every shown account with payments paid through it', () => {
+  const accts = [{ number: 'A1', name: 'Old', group: 'Investment', asOf: '' }, { number: 'A2', name: 'New', group: 'Investment', asOf: '' }, { number: 'A3', name: 'Cash only', group: 'Investment', asOf: '' }];
+  const row = (account: string, date: string, net: number) => ({ account, date, mnemonic: 'DIV', cat: 'DV', sub: 'VP', dir: 'D', symbol: 'KO', qty: 0, net, desc: '', cancelled: false });
+  const synced = { A1: '2026-12-02', A2: '2026-12-02', A3: '2026-12-02' };
+  const rows = [row('A1', '2022-05-01', 10), row('A1', '2024-05-01', 100), row('A1', '2025-05-01', 100), row('A2', '2024-02-01', 40), row('A2', '2025-02-01', 60)];
+  // A2 started in 2024, so only 2025 is full for both; A3 never paid and does not hold it back
+  expect(yearAverage({ version: 1, at: 'x', synced, rows }, accts, [], 'all', '2026-12-02')).toEqual({ usd: 160, from: 2025, to: 2025 });
 });

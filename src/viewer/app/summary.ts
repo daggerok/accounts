@@ -7,7 +7,7 @@ import type { Account, Dataset, Position } from '../../shared/model';
 import type { TxnStore } from '../../shared/transactions';
 import { accountBreakdown, type BetaBreakdown } from '../../shared/beta';
 import { combine, type Point, withZeroStart } from '../../shared/history';
-import { allocation, estAnnualOf, incomeFacts, near52, ofKind, periodBounds, positionsIn, totalsOf, upcomingDividends, windowEnd, type DivWindow, type IncomeFacts, type Kind, type Slice, type Totals, type Upcoming } from './derive';
+import { allocation, estAnnualOf, incomeFacts, near52, ofKind, periodBounds, positionsIn, totalsOf, upcomingDividends, windowEnd, yearAverage, type DivWindow, type IncomeFacts, type Kind, type Slice, type Totals, type Upcoming } from './derive';
 
 /** the most movers a list shows: the ⤢ window, and the most rows a card grows to (useFitRows) */
 export const MOVERS_MAX = 20;
@@ -54,11 +54,11 @@ export function dividendsView(ps: Position[], kind: Kind, window: DivWindow, tod
 }
 
 /** the Income card: the year, the quarter and the month, and Fidelity's annual estimate for the kind chosen */
-export interface IncomeView { Y: IncomeFacts; Q: IncomeFacts; M: IncomeFacts; estAnnual: number }
+export interface IncomeView { Y: IncomeFacts; Q: IncomeFacts; M: IncomeFacts; estAnnual: number; avgYear: ReturnType<typeof yearAverage> }
 export function incomeView(txns: TxnStore | null, accounts: Account[], ps: Position[], kind: Kind, today: string, accountsEstimate: number): IncomeView {
   const bounds = periodBounds(today);
   const facts = (b: [string, string]) => incomeFacts(txns, accounts, ps, kind, b[0], b[1], today);
-  return { Y: facts(bounds.year), Q: facts(bounds.quarter), M: facts(bounds.month), estAnnual: estAnnualOf(kind, accountsEstimate, ps) };
+  return { Y: facts(bounds.year), Q: facts(bounds.quarter), M: facts(bounds.month), estAnnual: estAnnualOf(kind, accountsEstimate, ps), avgYear: yearAverage(txns, accounts, ps, kind, today) };
 }
 
 /** each account's beta from its positions' sizes with the positions behind it, by account number (the Accounts card) */
