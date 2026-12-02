@@ -6,7 +6,7 @@ import { TONE_CLASS, partTone } from './taxTone';
 
 type Parts = ReadonlyArray<{ part: UpcomingPart; usd: number }>;
 const HINT = (): string => t('The payouts by tax: Tax-free and Tax-deferred by the account they go to; in a taxable account Qualified or Ordinary by how Fidelity marked the ticker\'s payments, else by what the security is (estimates included); No data when there is nothing to tell');
-/** "Tax-free / Qualified / Ordinary" or "$4.00 / $46.00 / $34.10": only the parts that have money, each in its tax colour
+/** "Tax-free / Qualified / Ordinary" or "$1.00 / $2.00 / $3.00": only the parts that have money, each in its tax colour
  * (owner 2026-12-02: the colours of the allocation slices), the slashes quiet */
 function Split({ parts, text }: { parts: Parts; text: (p: Parts[number]) => string }) {
   return <>{parts.map((p, i) => <span key={p.part}>{i > 0 && ' / '}<span className={TONE_CLASS[partTone(p.part)]} data-tax-part={p.part}>{text(p)}</span></span>)}</>;
