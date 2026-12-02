@@ -161,13 +161,13 @@ details.setup[open] > summary .chev{transform:rotate(90deg)}
 .zzz>span{display:inline-block;animation:zzz 3s cubic-bezier(.4,0,.6,1) infinite}
 @media (prefers-reduced-motion:reduce){.zzz>span{animation:none}}
 /* a sleeping eye checks once a minute (owner 2026-12-02: "each minute it can open one of eye just in case to check and
-   then sleep again", "do it with a normal speed", "when its opened his eye blue dot should not be"): the right one opens
-   at a blink's speed (0.15 s), stays open 1.5 s, shuts as fast; its lid line and the Zzz are hidden meanwhile. The three
-   start together with the sleeping look, so they stay in step */
-@keyframes eye-peek{0%,95%,98%,100%{opacity:0;transform:scaleY(.1)}95.25%,97.75%{opacity:1;transform:none}}
-@keyframes eye-lid{0%,95%,98%,100%{opacity:1}95.1%,97.9%{opacity:0}}
-@keyframes zzz-away{0%,94.8%,98.2%,100%{opacity:1}95%,98%{opacity:0}}
-.eye-peek{transform-box:fill-box;transform-origin:center;opacity:0;animation:eye-peek 60s linear infinite}
+   then sleep again", "when its opened his eye blue dot should not be", then "slowly open and slowly close eye ... when we want to check"): the right
+   one opens in 0.8 s, stays open 1.4 s, shuts in 0.8 s; its lid line and the Zzz are hidden meanwhile. The three start
+   together with the sleeping look, so they stay in step */
+@keyframes eye-peek{0%,94%,99.2%,100%{opacity:0;transform:scaleY(.1)}94.1%{opacity:1;transform:scaleY(.1)}95.4%,97.8%{opacity:1;transform:none}99.1%{opacity:1;transform:scaleY(.1)}}
+@keyframes eye-lid{0%,94%,99.2%,100%{opacity:1}94.1%,99.1%{opacity:0}}
+@keyframes zzz-away{0%,93.6%,99.6%,100%{opacity:1}94%,99.2%{opacity:0}}
+.eye-peek{transform-box:fill-box;transform-origin:center;opacity:0;animation:eye-peek 60s ease-in-out infinite}
 .eye-lid{animation:eye-lid 60s linear infinite}
 .zzz{animation:zzz-away 60s linear infinite}
 @media (prefers-reduced-motion:reduce){.eye-peek,.eye-lid,.zzz{animation:none}}

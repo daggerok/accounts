@@ -14,15 +14,19 @@ export type EyesMode = 'open' | 'moving' | 'sleeping';
 export function Eyes({ mode }: { mode: EyesMode }) {
   return (
     <svg viewBox="0 0 24 18" width="1.35em" height="1em" aria-hidden className={mode === 'moving' ? 'eyes-wait' : undefined} data-eyes={mode}>
-      {[7, 17].map((cx) => (mode === 'sleeping'
+      {mode === 'sleeping'
         ? (
-          <g key={cx}>
-            {/* a shut eye: the lid's lower edge, curved down, in the button's text colour */}
-            <path className={cx === 17 ? 'eye-lid' : undefined} d={`M ${cx - 4.4} 9.6 Q ${cx} 13.4 ${cx + 4.4} 9.6`} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" />
-            {cx === 17 && <OpenEye cx={cx} className="eye-peek" />}
+          <g key="asleep">
+            <g>
+              {[7, 17].map((cx) => (
+                // a shut eye: the lid's lower edge, curved down, in the button's text colour
+                <path key={cx} className={cx === 17 ? 'eye-lid' : undefined} d={`M ${cx - 4.4} 9.6 Q ${cx} 13.4 ${cx + 4.4} 9.6`} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" />
+              ))}
+            </g>
+            <OpenEye cx={17} className="eye-peek" />
           </g>
         )
-        : <OpenEye key={cx} cx={cx} className="eye" />))}
+        : <g key="awake">{[7, 17].map((cx) => <OpenEye key={cx} cx={cx} className="eye" />)}</g>}
     </svg>
   );
 }
