@@ -11,10 +11,11 @@ import type { TaxSide } from './pair';
  * qualified or ordinary by the ticker (Fidelity's marks, else the estimate, app/qualified.ts taxSide), unknown when
  * there is nothing to tell
  */
-export type UpcomingPart = 'free' | 'deferred' | 'qualified' | 'ordinary' | 'unknown';
+// the paid side adds Interest and Not marked yet (app/paid-dividends.ts), in this order
+export type UpcomingPart = 'free' | 'deferred' | 'qualified' | 'ordinary' | 'interest' | 'unmarked' | 'unknown';
 export const UPCOMING_PARTS: readonly UpcomingPart[] = ['free', 'deferred', 'qualified', 'ordinary', 'unknown'];
 export function upcomingTax(divs: readonly Upcoming[], ps: Position[] | Map<string, Position[]>, accounts: Account[], sideOf: (u: Upcoming) => TaxSide | null): Array<{ part: UpcomingPart; usd: number }> {
-  const sum: Record<UpcomingPart, number> = { free: 0, deferred: 0, qualified: 0, ordinary: 0, unknown: 0 };
+  const sum: Record<UpcomingPart, number> = { free: 0, deferred: 0, qualified: 0, ordinary: 0, interest: 0, unmarked: 0, unknown: 0 };
   divs.forEach((u) => {
     const side = sideOf(u);
     payoutParts(ps, accounts, u).forEach((p) => {
@@ -27,4 +28,4 @@ export function upcomingTax(divs: readonly Upcoming[], ps: Position[] | Map<stri
 }
 
 /** the words of a part, as the tax tags say them */
-export const PART_WORDS: Record<UpcomingPart, string> = { free: 'Tax-free', deferred: 'Tax-deferred', qualified: 'Qualified', ordinary: 'Ordinary', unknown: 'No data' };
+export const PART_WORDS: Record<UpcomingPart, string> = { free: 'Tax-free', deferred: 'Tax-deferred', qualified: 'Qualified', ordinary: 'Ordinary', interest: 'Interest', unmarked: 'Not marked yet', unknown: 'No data' };
