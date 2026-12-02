@@ -5,7 +5,25 @@
 // config {clientId, spreadsheetId, email}, never the token. Nothing here logs the token
 import { statusOf } from './client';
 
-export const SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
+// spreadsheets, and the account's email (owner 2026-12-02: "ask for google auth only when its really needed? and not so
+// often?"): the email goes back to Google as the login_hint of every silent renewal, so a browser signed in to several
+// Google accounts is not shown the account chooser each hour (twitter's way, its gis.ts SCOPES)
+export const SCOPE = ['https://www.googleapis.com/auth/spreadsheets', 'openid', 'email'].join(' ');
+const USERINFO = 'https://www.googleapis.com/oauth2/v3/userinfo';
+/** the saved email as a login_hint; the old marker "consented" (no real email) gives none */
+export const hintOf = (email: string): string | undefined => (/^[^@\s]+@[^@\s]+$/.test(email.trim()) ? email.trim() : undefined);
+/** the signed-in account's email from Google's userinfo, '' when it cannot be read */
+export async function accountEmail(fetchFn: (url: string, init: RequestInit) => Promise<Response>, token: string): Promise<string> {
+  try {
+    const r = await fetchFn(USERINFO, { headers: { Authorization: `Bearer ${token}` } });
+    if (!r.ok) return '';
+    const p = (await r.json()) as { email?: unknown };
+    return typeof p.email === 'string' ? p.email : '';
+  } catch { return ''; }
+}
+/** a token with less than this left is renewed at the owner's next click or key, while the page is open */
+export const RENEW_BEFORE_MS = 15 * 60 * 1000;
+export const renewDue = (expiresAt: number, now: number): boolean => expiresAt - now < RENEW_BEFORE_MS;
 export const CONFIG_KEY = 'accounts-gs-config';
 const GIS_SRC = 'https://accounts.google.com/gsi/client';
 // a token with less than this left is renewed before use
@@ -244,7 +262,7 @@ export class GoogleAuth {
       const client = g.accounts.oauth2.initTokenClient({
         client_id: clientId,
         scope: SCOPE,
-        login_hint: cfg.email || undefined,
+        login_hint: hintOf(cfg.email),
         callback: (r) => {
           if (r.error) return reject(new Error(SIGN_IN_ERROR + ': ' + (r.error_description || r.error)));
           if (!r.access_token) return reject(new Error(SIGN_IN_ERROR + ' returned no access token'));
