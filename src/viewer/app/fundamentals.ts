@@ -18,12 +18,13 @@ export function fundamentalsUrl(p: Pick<Position, 'symbol' | 'securityType' | 's
 }
 /**
  * The same page as the Stocks app's embed mode, for the window over Positions, or null: only the ticker page over the
- * whole frame, in this viewer's theme (Stocks `?embed=1&theme=`, owner 2026-12-01: "make Stocks ticker page embed mode
- * for the fundamentals window")
+ * whole frame, in this viewer's theme and language (Stocks `?embed=1&theme=&lang=`, owner 2026-12-01: "make Stocks
+ * ticker page embed mode for the fundamentals window"; 2026-12-02: "why we see russian lang on opened modal when our lang
+ * is en?", the frame followed the language saved in Stocks)
  */
-export function fundamentalsFrame(p: Pick<Position, 'symbol' | 'securityType' | 'securitySubType'>, dark = false): string | null {
+export function fundamentalsFrame(p: Pick<Position, 'symbol' | 'securityType' | 'securitySubType'>, dark = false, language: 'en' | 'ru' = 'en'): string | null {
   const t = tickerOf(p);
-  return t && kindOf(p as Position) === 'stock' ? `${STOCKS_URL}?embed=1&theme=${dark ? 'dark' : 'light'}#ticker=${t}` : null;
+  return t && kindOf(p as Position) === 'stock' ? `${STOCKS_URL}?embed=1&theme=${dark ? 'dark' : 'light'}&lang=${language}#ticker=${t}` : null;
 }
 /** a security with a ticker but no page yet (an ETF, a fund): the column shows a dimmed arrow */
 export const fundamentalsLater = (p: Pick<Position, 'symbol' | 'securityType' | 'securitySubType' | 'kind'>): boolean =>
