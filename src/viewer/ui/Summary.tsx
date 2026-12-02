@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 import type { Account, Dataset } from '../../shared/model';
-import { ACCOUNT_SORTS, movers, ofKind, payoutTotal, sortAccounts, sortDividends, yieldNote, DIV_CHIPS, DIV_WINDOWS, DIV_WHEN, PAST_WINDOWS, windowStart, divChips, divSizeOf, setDivSize, toggleDivChip, type AccountSort, type DivChip } from '../app/derive';
+import { ACCOUNT_SORTS, movers, ofKind, payoutTotal, sortAccounts, sortDividends, yieldNote, DIV_CHIPS, DIV_WINDOWS, DIV_WHEN, PAST_WINDOWS, windowStart, divChips, divSizeOf, setDivSize, toggleDivChip, type AccountSort, type DivChip, type MedianSpan } from '../app/derive';
 import { MOVERS_MAX, accountBetas, dividendsView, incomeView, summaryBase } from '../app/summary';
 import { BalanceChart, PnlRows } from './BalanceChart';
 import { BalanceHead, ChangeRow, FactRow, ReturnFacts } from './BalanceHead';
@@ -41,12 +41,13 @@ import { maskAccount, pct, qty, signedUsd, siteDate, usd, usd0 } from './format'
 const INCOME_NAME = (): Partial<Record<Span, string>> => ({ MTD: t('MTD / M'), QTD: t('QTD / Q'), YTD: t('YTD / Y') });
 
 // the words of an Income tile: the period of the estimated total after the big number (owner 2026-12-02: "... expected
-// monthly ... so we will have -1 line", then "instead of expected we can use estimated as shorter version of it: est."), the average line (the year's is the median of its calendar years, yearMedian; none before there is one) and their tooltips
-interface IncomeWords { expected: string; receivedHint: string; average: string; averageHint: string }
-const INCOME_TILE = (): Record<'M' | 'Q' | 'Y', IncomeWords> => ({
-  M: { expected: t('est. monthly'), receivedHint: t('Dividends and interest paid into the shown accounts since the 1st of the month, from the transactions history'), average: t('Average month'), averageHint: t("Fidelity's estimate of the yearly income at today's holdings, divided by 12. Months when the quarterly payers pay (March, June, September, December for most) are above it, the others below") },
-  Q: { expected: t('est. quarterly'), receivedHint: t('Dividends and interest paid into the shown accounts since the quarter began, from the transactions history'), average: t('Average quarter'), averageHint: t("Fidelity's estimate of the yearly income at today's holdings, divided by 4") },
-  Y: { expected: t('est. yearly'), receivedHint: t('Dividends and interest paid into the shown accounts since January 1, from the transactions history'), average: t('Median year'), averageHint: '' },
+// monthly ... so we will have -1 line", then "instead of expected we can use estimated as shorter version of it: est."), the median line (of the finished months, quarters or years since the first payment, incomeMedian; empty before
+// one is finished) and their tooltips
+interface IncomeWords { expected: string; receivedHint: string; median: string; periods: string }
+const INCOME_TILE = (): Record<MedianSpan, IncomeWords> => ({
+  M: { expected: t('est. monthly'), receivedHint: t('Dividends and interest paid into the shown accounts since the 1st of the month, from the transactions history'), median: t('Median month'), periods: t('months') },
+  Q: { expected: t('est. quarterly'), receivedHint: t('Dividends and interest paid into the shown accounts since the quarter began, from the transactions history'), median: t('Median quarter'), periods: t('quarters') },
+  Y: { expected: t('est. yearly'), receivedHint: t('Dividends and interest paid into the shown accounts since January 1, from the transactions history'), median: t('Median year'), periods: t('years') },
 });
 
 // a line of tickers in one colour, the commas plain
@@ -128,7 +129,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
   const taxTag = (p: Parameters<typeof symbolTaxOf>[0]) => <QualifiedTag {...symbolTaxOf(p)} className="ml-2" />;
   const [divsBox, divsN] = useFitRows(8, past ? pastRows.length : divs.length, 1, `${pr.dividendsWhen}-${pr.dividendsWindow}-${pr.dividendsPastWindow}-${pr.dividendsOf}-${past ? pastRows.length : divs.length}`, 3);
   // Fidelity's annual estimate: the accounts' own for All (cash interest in it), the positions' sum for ETFs or Stocks
-  const { Y: incY, Q: incQ, M: incM, estAnnual, medianYear } = useMemo(() => incomeView(txns, accounts, ps, pr.incomeOf, today, tot.estAnnualIncome), [txns, accounts, ps, pr.incomeOf, today, tot.estAnnualIncome]);
+  const { Y: incY, Q: incQ, M: incM, medians } = useMemo(() => incomeView(txns, accounts, ps, pr.incomeOf, today), [txns, accounts, ps, pr.incomeOf, today]);
   // the tax lines every Income tile shows, the same for all of them so their rows stay level (app/income-tax.ts)
   const taxRows = useMemo(() => taxLines(accounts, [incM, incQ, incY].map((v) => v.tax).filter((x): x is IncomeTax => x !== null)), [accounts, incM, incQ, incY]);
   // each card's numbers and the data version they came from: a card glows when new data changed it (app/pulse.ts)
@@ -260,7 +261,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
             expected total is in whole dollars. No row gap (a subgrid takes it between its own lines): the label's top
             padding parts the wrapped tiles, the -mt-3 takes it back on the first row */}
         <div className="-mt-3 grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-x-4" data-income>
-          {shownSpans(pr.incomeSpans, INCOME_SPANS).map((span) => ({ key: span[0]!, words: INCOME_TILE()[span[0] as 'M' | 'Q' | 'Y'], v: span === 'MTD' ? incM : span === 'QTD' ? incQ : incY })).map(({ key, words, v }) => (
+          {shownSpans(pr.incomeSpans, INCOME_SPANS).map((span) => ({ key: span[0]!, words: INCOME_TILE()[span[0] as MedianSpan], med: medians[span[0] as MedianSpan], v: span === 'MTD' ? incM : span === 'QTD' ? incQ : incY })).map(({ key, words, med, v }) => (
             // received so far is a fact only the transactions history gives (owner 2026-11-24: the estimate from today's
             // shares overstated it): -- until it is read; the expected total is received + still to come at today's
             // holdings. Every line says in words what its number is, and its tooltip how it is counted (owner 2026-12-02:
@@ -280,7 +281,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
               <div className="mt-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800" title={t('The share of the expected total already received')}><div className="h-1.5 rounded-full transition-[width] duration-300" style={{ width: `${v.received !== null && v.planned > 0 ? Math.min(100, (v.received / v.planned) * 100) : 0}%`, background: 'var(--brand)' }} /></div>
               {/* the average first, then the share of the balance (owner 2026-11-24); the year has no average, an empty
                   line keeps its share level with the others */}
-              <div className="mt-1 text-xs text-slate-500 dark:text-slate-400" title={key === 'Y' ? (medianYear ? (medianYear.from === medianYear.to ? t('The money of the calendar year {year} in the transactions history (this year is not over yet)', { year: medianYear.from }) : t('The median of the calendar years {from} to {to} in the transactions history: the middle year, so a first year paid only in part pulls it less than an average (this year is not over yet)', { from: medianYear.from, to: medianYear.to })) : t('Shows once the transactions history has a year before this one')): words.averageHint}>{key === 'Y' ? (medianYear ? <>{words.average}: <span className="num">{usd(medianYear.usd)}</span></> : '\u00a0') : words.average ? <>{words.average}: <span className="num">{usd(estAnnual / (key === 'Q' ? 4 : 12))}</span></> : '\u00a0'}</div>
+              <div className="mt-1 text-xs text-slate-500 dark:text-slate-400" title={med ? (med.n === 1 ? t('The money of {from} in the transactions history (the current one is not over yet)', { from: med.from }) : t('The median of {n} {periods} from {from} to {to} in the transactions history: the middle one, so a first one paid only in part pulls it less than an average (the current one is not over yet)', { n: med.n, periods: words.periods, from: med.from, to: med.to })) : t('Shows once the transactions history has a finished one')} data-income-median>{med ? <>{words.median}: <span className="num">{usd(med.usd)}</span></> : '\u00a0'}</div>
               <div className="text-xs text-slate-500 dark:text-slate-400" title={t('The expected total of the period divided by the balance of the shown accounts today')}>{tot.balance > 0 ? t('Est. = {pct} of the balance', { pct: pct((v.planned / tot.balance) * 100) }) : ''}</div>
               {/* the received money by tax (owner 2026-12-02: "separate off of this tax free and then qualified/non
                   qualified will be more significant ... for all sections in income plate"): the sheltered parts and

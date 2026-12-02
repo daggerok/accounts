@@ -6,7 +6,7 @@ import { ROWS, SIDEBAR } from '../../shared/fixtures/grid';
 import type { Account, Position } from '../../shared/model';
 import { buildDataset } from '../../shared/parse';
 import { sortPositions } from './position-columns';
-import { median, yearMedian, dripMin, asKind, ALL_FOLD, toggleFold, moveAccount, moveGroup, stepMove, orderAccounts, sortAccounts, scopeOf, toggleAccount, accountsIn, allocation, groupsOf, movers, near52, positionsIn, rangeRows, payoutParts, payDatesIn, securitiesBySymbol, incomeFacts, kindOf, ofKind, toggleKind, kindOn, estAnnualOf, addMonths, localToday, incomeIn, periodBounds, rangePos, totalsOf, upcomingDividends, payoutTotal, weightedRate, adjustedDrip, rowDripAdj, rowDripAdjUsd, yieldNote, sortDividends, toggleDivSort, asDivSorts, divChips, divSizeOf, toggleDivChip, setDivSize, asDivSize, validScope, dripGap, perPayment, windowEnd, asDivWindow, symbolDrip, dripToBuy, scopeTitle, dripMinAdj, dripMinAdjUsd } from './derive';
+import { median, incomeMedian, dripMin, asKind, ALL_FOLD, toggleFold, moveAccount, moveGroup, stepMove, orderAccounts, sortAccounts, scopeOf, toggleAccount, accountsIn, allocation, groupsOf, movers, near52, positionsIn, rangeRows, payoutParts, payDatesIn, securitiesBySymbol, incomeFacts, kindOf, ofKind, toggleKind, kindOn, addMonths, localToday, incomeIn, periodBounds, rangePos, totalsOf, upcomingDividends, payoutTotal, weightedRate, adjustedDrip, rowDripAdj, rowDripAdjUsd, yieldNote, sortDividends, toggleDivSort, asDivSorts, divChips, divSizeOf, toggleDivChip, setDivSize, asDivSize, validScope, dripGap, perPayment, windowEnd, asDivWindow, symbolDrip, dripToBuy, scopeTitle, dripMinAdj, dripMinAdjUsd } from './derive';
 
 const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: 't' });
 
@@ -154,15 +154,6 @@ describe('toggleFold', () => {
 test('localToday is the date in local time, not UTC', () => {
   expect(localToday(new Date(2026, 10, 30, 21, 30))).toBe('2026-11-30');
   expect(localToday(new Date(2026, 0, 5, 0, 10))).toBe('2026-01-05');
-});
-
-test('estAnnualOf: both pills on or off use the accounts estimate, one pill sums its positions', () => {
-  const q = (securityType: string, estAnnualIncome: number) => ({ account: 'A', kind: 'position' as const, symbol: 'X', description: '', securityType, estAnnualIncome, fields: {} });
-  const ps = [q('Exchange Traded', 10), q('Equity', 5)] as Position[];
-  expect(estAnnualOf('all', 99, ps)).toBe(99);
-  expect(estAnnualOf('none', 99, ps)).toBe(99);
-  expect(estAnnualOf('etf', 99, ps)).toBe(10);
-  expect(estAnnualOf('stock', 99, ps)).toBe(5);
 });
 
 test('asKind keeps a known kind and falls back to all', () => {
@@ -547,19 +538,24 @@ test('the dividends order chips: one Dividends chip, its unit $ or % chosen apar
   expect([asDivSize('yield'), asDivSize('x')]).toEqual(['yield', 'payout']);
 });
 
-test('median year: the calendar years from the one of the first payment to the last one before this', () => {
+test('median of a month, quarter or year: the periods from the one of the first payment to the last one that is over', () => {
   const acct = { number: 'A1', name: 'Demo', group: 'Investment', asOf: '' };
   const late = { number: 'A2', name: 'Late', group: 'Investment', asOf: '' };
   const row = (account: string, date: string, net: number) => ({ account, date, mnemonic: 'DIV', cat: 'DV', sub: 'VP', dir: 'D', symbol: 'KO', qty: 0, net, desc: '', cancelled: false });
   const store = (rows: ReturnType<typeof row>[]) => ({ version: 1 as const, at: 'x', synced: { A1: '2026-12-02', A2: '2026-12-02' }, rows });
-  // first payment in late 2025: 2025 counts already (owner: "include 1 full year for 2025 already"); this year does not
-  expect(yearMedian(store([row('A1', '2025-11-01', 50), row('A1', '2026-03-01', 999)]), [acct], [], 'all', '2026-12-02')).toEqual({ usd: 50, from: 2025, to: 2025 });
+  const s = store([row('A1', '2025-11-01', 50), row('A1', '2026-03-01', 999)]);
+  // the year: 2025 counts already (owner: "include 1 full year for 2025 already"); this year does not
+  expect(incomeMedian(s, [acct], [], 'all', '2026-12-02', 'Y')).toEqual({ usd: 50, from: '2025', to: '2025', n: 1 });
   // on 2027-01-01 two years: the median of two is their mean
-  expect(yearMedian(store([row('A1', '2025-11-01', 50), row('A1', '2026-03-01', 150)]), [acct], [], 'all', '2027-01-01')).toEqual({ usd: 100, from: 2025, to: 2026 });
-  // three years: the middle one, the small first year does not pull it
-  expect(yearMedian(store([row('A1', '2023-12-01', 5), row('A1', '2024-06-01', 300), row('A2', '2025-06-01', 200)]), [acct, late], [], 'all', '2026-12-02')).toEqual({ usd: 200, from: 2023, to: 2025 });
-  // the first payment this year: none; nothing read yet: none
-  expect(yearMedian(store([row('A1', '2026-06-01', 50)]), [acct], [], 'all', '2026-12-02')).toBeNull();
-  expect(yearMedian({ ...store([row('A1', '2023-06-01', 5)]), synced: {} }, [acct], [], 'all', '2026-12-02')).toBeNull();
+  expect(incomeMedian(store([row('A1', '2025-11-01', 50), row('A1', '2026-03-01', 150)]), [acct], [], 'all', '2027-01-01', 'Y')).toEqual({ usd: 100, from: '2025', to: '2026', n: 2 });
+  // three years: the middle one, a small first year does not pull it
+  expect(incomeMedian(store([row('A1', '2023-12-01', 5), row('A1', '2024-06-01', 300), row('A2', '2025-06-01', 200)]), [acct, late], [], 'all', '2026-12-02', 'Y')).toEqual({ usd: 200, from: '2023', to: '2025', n: 3 });
+  // quarters Q4 2025 to Q3 2026: 50, 999, 0, 0 -> (0 + 50) / 2
+  expect(incomeMedian(s, [acct], [], 'all', '2026-12-02', 'Q')).toEqual({ usd: 25, from: 'Q4 2025', to: 'Q3 2026', n: 4 });
+  // months Nov 2025 to Nov 2026: 13 months, 11 of them empty -> 0
+  expect(incomeMedian(s, [acct], [], 'all', '2026-12-02', 'M')).toEqual({ usd: 0, from: 'Nov 2025', to: 'Nov 2026', n: 13 });
+  // the first payment in the current period: none; nothing read yet: none
+  expect(incomeMedian(store([row('A1', '2026-12-01', 50)]), [acct], [], 'all', '2026-12-02', 'M')).toBeNull();
+  expect(incomeMedian({ ...s, synced: {} }, [acct], [], 'all', '2026-12-02', 'Y')).toBeNull();
   expect([median([3, 1, 2]), median([1, 4]), median([1.005, 2])]).toEqual([2, 2.5, 1.5]);
 });

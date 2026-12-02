@@ -7,7 +7,7 @@ import type { Account, Dataset, Position } from '../../shared/model';
 import type { TxnStore } from '../../shared/transactions';
 import { accountBreakdown, type BetaBreakdown } from '../../shared/beta';
 import { combine, type Point, withZeroStart } from '../../shared/history';
-import { allocation, estAnnualOf, incomeFacts, near52, ofKind, periodBounds, positionsIn, totalsOf, upcomingDividends, windowEnd, yearMedian, type DivWindow, type IncomeFacts, type Kind, type Slice, type Totals, type Upcoming } from './derive';
+import { allocation, incomeFacts, near52, ofKind, periodBounds, positionsIn, totalsOf, upcomingDividends, windowEnd, incomeMedian, type MedianSpan, type PeriodMedian, type DivWindow, type IncomeFacts, type Kind, type Slice, type Totals, type Upcoming } from './derive';
 
 /** the most movers a list shows: the ⤢ window, and the most rows a card grows to (useFitRows) */
 export const MOVERS_MAX = 20;
@@ -53,12 +53,12 @@ export function dividendsView(ps: Position[], kind: Kind, window: DivWindow, tod
   return { ps: kept, until, divs: upcomingDividends(kept, today, until) };
 }
 
-/** the Income card: the year, the quarter and the month, and Fidelity's annual estimate for the kind chosen */
-export interface IncomeView { Y: IncomeFacts; Q: IncomeFacts; M: IncomeFacts; estAnnual: number; medianYear: ReturnType<typeof yearMedian> }
-export function incomeView(txns: TxnStore | null, accounts: Account[], ps: Position[], kind: Kind, today: string, accountsEstimate: number): IncomeView {
+/** the Income card: the year, the quarter and the month, and the median of each from the history */
+export interface IncomeView { Y: IncomeFacts; Q: IncomeFacts; M: IncomeFacts; medians: Record<MedianSpan, PeriodMedian | null> }
+export function incomeView(txns: TxnStore | null, accounts: Account[], ps: Position[], kind: Kind, today: string): IncomeView {
   const bounds = periodBounds(today);
   const facts = (b: [string, string]) => incomeFacts(txns, accounts, ps, kind, b[0], b[1], today);
-  return { Y: facts(bounds.year), Q: facts(bounds.quarter), M: facts(bounds.month), estAnnual: estAnnualOf(kind, accountsEstimate, ps), medianYear: yearMedian(txns, accounts, ps, kind, today) };
+  return { Y: facts(bounds.year), Q: facts(bounds.quarter), M: facts(bounds.month), medians: { M: incomeMedian(txns, accounts, ps, kind, today, 'M'), Q: incomeMedian(txns, accounts, ps, kind, today, 'Q'), Y: incomeMedian(txns, accounts, ps, kind, today, 'Y') } };
 }
 
 /** each account's beta from its positions' sizes with the positions behind it, by account number (the Accounts card) */
