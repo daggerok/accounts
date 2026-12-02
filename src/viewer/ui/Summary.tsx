@@ -40,12 +40,13 @@ import { maskAccount, pct, qty, signedUsd, siteDate, usd, usd0 } from './format'
 // the Income tiles' and chips' words: received this month / the month's total
 const INCOME_NAME = (): Partial<Record<Span, string>> => ({ MTD: t('MTD / M'), QTD: t('QTD / Q'), YTD: t('YTD / Y') });
 
-// the words of an Income tile: what the big number is, the average line (the year has none) and their tooltips
-interface IncomeWords { received: string; receivedHint: string; average: string; averageHint: string }
+// the words of an Income tile: the period of the expected total after the big number (owner 2026-12-02: "... expected
+// monthly ... so we will have -1 line"), the average line (the year has none) and their tooltips
+interface IncomeWords { expected: string; receivedHint: string; average: string; averageHint: string }
 const INCOME_TILE = (): Record<'M' | 'Q' | 'Y', IncomeWords> => ({
-  M: { received: t('Received this month'), receivedHint: t('Dividends and interest paid into the shown accounts since the 1st of the month, from the transactions history'), average: t('Average month'), averageHint: t("Fidelity's estimate of the yearly income at today's holdings, divided by 12. Months when the quarterly payers pay (March, June, September, December for most) are above it, the others below") },
-  Q: { received: t('Received this quarter'), receivedHint: t('Dividends and interest paid into the shown accounts since the quarter began, from the transactions history'), average: t('Average quarter'), averageHint: t("Fidelity's estimate of the yearly income at today's holdings, divided by 4") },
-  Y: { received: t('Received this year'), receivedHint: t('Dividends and interest paid into the shown accounts since January 1, from the transactions history'), average: '', averageHint: '' },
+  M: { expected: t('expected monthly'), receivedHint: t('Dividends and interest paid into the shown accounts since the 1st of the month, from the transactions history'), average: t('Average month'), averageHint: t("Fidelity's estimate of the yearly income at today's holdings, divided by 12. Months when the quarterly payers pay (March, June, September, December for most) are above it, the others below") },
+  Q: { expected: t('expected quarterly'), receivedHint: t('Dividends and interest paid into the shown accounts since the quarter began, from the transactions history'), average: t('Average quarter'), averageHint: t("Fidelity's estimate of the yearly income at today's holdings, divided by 4") },
+  Y: { expected: t('expected yearly'), receivedHint: t('Dividends and interest paid into the shown accounts since January 1, from the transactions history'), average: '', averageHint: '' },
 });
 
 // a line of tickers in one colour, the commas plain
@@ -264,12 +265,16 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
             // shares overstated it): -- until it is read; the expected total is received + still to come at today's
             // holdings. Every line says in words what its number is, and its tooltip how it is counted (owner 2026-12-02:
             // "make the Income labels clearer with tooltips")
-            <div key={key} className="grid grid-rows-subgrid" style={{ gridRow: `span ${7 + taxRows.length}` }} data-income-period={key}>
-              <div className="pt-3 text-xs text-slate-500 dark:text-slate-400" title={words.receivedHint}>{words.received}</div>
-              <div className="num whitespace-nowrap">{v.received === null
+            <div key={key} className="grid grid-rows-subgrid" style={{ gridRow: `span ${5 + taxRows.length}` }} data-income-period={key}>
+              {/* the expected total on the line of the dollars, right of them, when the tile is wide enough (owner 2026-12-02:
+                  "move 2nd line aside to the right of dollar amount ... read it like from left to right"), else under them;
+                  two small lines beside the dollars were tried: three tiles of ~190 px have no room for them either */}
+              <div className="flex flex-wrap items-baseline gap-x-1.5 pt-3">
+                <span className="num whitespace-nowrap">{v.received === null
                 ? <span className="text-xl font-semibold text-slate-400 sm:text-2xl" title={t('Needs the transactions history: update the script (the button in the navbar), then open Fidelity once')}>--</span>
-                : <span className="text-xl font-semibold sm:text-2xl" title={words.receivedHint}>{usd(v.received)}</span>}</div>
-              <div className="text-xs text-slate-500 dark:text-slate-400" title={t('Expected for the whole period: received so far plus {coming} still to come from the positions held today, by their next pay dates', { coming: usd(v.coming) })} data-income-expected>{t('of {total} expected', { total: usd0(v.planned) })}</div>
+                : <span className="text-xl font-semibold sm:text-2xl" title={words.receivedHint}>{usd(v.received)}</span>}</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400" title={t('Expected for the whole period: received so far plus {coming} still to come from the positions held today, by their next pay dates', { coming: usd(v.coming) })} data-income-expected>{t('of {total}', { total: usd0(v.planned) })} {words.expected}</span>
+              </div>
               {/* progress of the facts towards the expected total */}
               <div className="mt-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800" title={t('The share of the expected total already received')}><div className="h-1.5 rounded-full transition-[width] duration-300" style={{ width: `${v.received !== null && v.planned > 0 ? Math.min(100, (v.received / v.planned) * 100) : 0}%`, background: 'var(--brand)' }} /></div>
               {/* the average first, then the share of the balance (owner 2026-11-24); the year has no average, an empty

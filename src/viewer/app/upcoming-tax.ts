@@ -6,7 +6,7 @@ import type { TaxSide } from './pair';
 
 /**
  * The upcoming payouts by how they will be taxed (owner 2026-12-02: a second line under Total, "Tax-free / Qualified /
- * Ordinary" and "$4 / $46 / $34.1"; a part with nothing in it is left out, "if there were no Qualified ... then Tax-free
+ * Ordinary" and their dollars; a part with nothing in it is left out, "if there were no Qualified ... then Tax-free
  * / Ordinary"). Each account's own share of a payout: tax-free or tax-deferred by the account; in a taxable account
  * qualified or ordinary by the ticker (Fidelity's marks, else the estimate, app/qualified.ts taxSide), unknown when
  * there is nothing to tell
