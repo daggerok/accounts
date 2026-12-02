@@ -28,14 +28,15 @@ export const segmentClass = (on: boolean, dense = false): string => `hit whitesp
 // pills spread over the width with at least 2 px between them; a row wider than its box scrolls sideways
 // `edges`: a dense row too long for a phone (the 25 periods of the balance chart, on the card and in its ⤢ copy) scrolls in an EdgeScrollRow, whose
 // fading sides and ‹ › tell that more pills hide there
-export function Pills<T extends string>({ items, value, label, labelOf, onChange, className = '', dense = false, edges = false }: { items: readonly T[]; value: T; label: string; labelOf: (v: T) => string; onChange: (v: T) => void; className?: string; dense?: boolean; edges?: boolean }) {
+// `storeKey`: an edge-scrolled row keeps its scroll position across reloads (EdgeScrollRow)
+export function Pills<T extends string>({ items, value, label, labelOf, onChange, className = '', dense = false, edges = false, storeKey }: { items: readonly T[]; value: T; label: string; labelOf: (v: T) => string; onChange: (v: T) => void; className?: string; dense?: boolean; edges?: boolean; storeKey?: string }) {
   const pills = items.map((v) => (
     <button key={v} type="button" role="radio" aria-checked={v === value} onClick={() => onChange(v)}
       className={`${dense ? 'flex-none ' : ''}${segmentClass(v === value, dense)}`}>{labelOf(v)}</button>
   ));
   if (dense && edges) {
     return (
-      <EdgeScrollRow label={label} items="[role=radio]" prevLabel={t('Previous periods')} nextLabel={t('Next periods')} reveal="[aria-checked=true]" revealKey={value} className={className}>
+      <EdgeScrollRow label={label} items="[role=radio]" storeKey={storeKey} prevLabel={t('Previous periods')} nextLabel={t('Next periods')} reveal="[aria-checked=true]" revealKey={value} className={className}>
         {/* as wide as the row at least, the pills spread over it when they fit (owner 2026-12-01: "if we have such a wide
             view please spread all the values for the 100% plate width"); a row too narrow for them scrolls as before */}
         <div className={`flex min-w-full flex-none justify-between ${TRACK}`} role="radiogroup" aria-label={label} data-pills>{pills}</div>

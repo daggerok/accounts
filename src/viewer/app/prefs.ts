@@ -135,7 +135,7 @@ prefs.subscribe(() => {
 export const setPrefs = (p: Partial<Prefs>): void => prefs.set({ ...prefs.get(), ...p });
 
 // what "Reset view" clears: the look and the remembered choices, never the setup (owner 2026-11-23)
-export const VIEW_KEYS = [KEY, 'accounts.strip-scroll', 'accounts-theme', 'accounts-palette', 'accounts.lang', 'accounts-panel-settings', 'accounts-settings-sections', 'accounts.watch', 'accounts.notify', 'accounts.panel-open'];
+export const VIEW_KEYS = [KEY, 'accounts.strip-scroll', 'accounts.periods-scroll.period', 'accounts.periods-scroll.period.big', 'accounts.periods-scroll.adpPeriod', 'accounts.periods-scroll.adpPeriod.big', 'accounts-theme', 'accounts-palette', 'accounts.lang', 'accounts-panel-settings', 'accounts-settings-sections', 'accounts.watch', 'accounts.notify', 'accounts.panel-open'];
 
 /** Reset view: account, tab, sort, columns, theme, language and open panels back to their defaults; the page reloads */
 export function resetView(storage: Pick<Storage, 'removeItem'> | undefined = globalThis.localStorage, reload: () => void = () => location.reload()): void {

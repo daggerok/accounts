@@ -56,7 +56,8 @@ export function BalanceChart({ series, big, empty, of = 'period', flows, exact, 
   // with ‹ › says more are there and the chosen period is brought into view (owner 2026-11-28)
   const chips = (
     <Pills items={periodsFor(series)} value={period} label={t('Period')}
-      labelOf={(p) => (p === 'All' ? t('All') : periodLabel(p))} dense edges onChange={(p) => setPrefs({ [of]: p })} />
+      labelOf={(p) => (p === 'All' ? t('All') : periodLabel(p))} dense edges onChange={(p) => setPrefs({ [of]: p })}
+      storeKey={`accounts.periods-scroll.${of}${big ? '.big' : ''}`} />
   );
   const head = ch && <div className="text-sm"><GainLoss usd={ch.change} pct={ch.pct} /> <span className="text-slate-500 dark:text-slate-400">{text}</span></div>;
   const height = big ? Math.round(Math.min(560, (typeof window === 'undefined' ? 800 : window.innerHeight) * 0.6)) : tall ?? CARD_CHART_HEIGHT;
