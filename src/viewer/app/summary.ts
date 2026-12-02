@@ -18,15 +18,18 @@ export interface SummaryBase { tot: Totals; ps: Position[]; n52: { highs: Positi
 export const typeName = (type: string | undefined): string | undefined => (type === 'Exchange Traded' ? 'ETF' : type);
 
 /**
- * The sectors first, each largest first, then what is not a sector (owner 2026-12-02: "other cash and ETF its not a
- * sector ... let move it below the sectors info", "sort first by sectors and then by non sectors"): a fund, cash or a
- * security without a sector, by its security type, marked `outside`. Every share is of the whole, so both lists add up
- * to 100%
+ * The sectors, largest first, then one Other slice for everything that is not a sector (owner 2026-12-02: "other cash
+ * and ETF its not a sector", then "just use Others for all these": the Security type card shows them already): funds,
+ * cash and securities without a sector together, marked `outside` and named by the card (the Donut folds its small
+ * sectors into the same Other). Every share is of the whole
  */
 export function sectorAllocation(ps: Position[]): Slice[] {
-  const all = allocation(ps, (p) => (p.sector ? `s:${p.sector}` : `o:${typeName(p.securityType) ?? ''}`));
-  const named = all.map((x) => (x.name.startsWith('s:') ? { ...x, name: x.name.slice(2) } : x.name.startsWith('o:') ? { ...x, name: x.name.slice(2) || 'Other', outside: true } : { ...x, outside: true }));
-  return named.filter((x) => !x.outside).concat(named.filter((x) => x.outside));
+  const all = allocation(ps, (p) => (p.sector ? `s:${p.sector}` : 'o'));
+  const sectors = all.filter((x) => x.name.startsWith('s:')).map((x) => ({ ...x, name: x.name.slice(2) }));
+  const rest = all.filter((x) => !x.name.startsWith('s:'));
+  const value = rest.reduce((v, x) => v + x.value, 0);
+  const total = all.reduce((v, x) => v + x.value, 0);
+  return rest.length ? sectors.concat({ name: 'Other', value, pct: total > 0 ? (value / total) * 100 : 0, outside: true }) : sectors;
 }
 
 export function summaryBase(ds: Dataset, accounts: Account[]): SummaryBase {
