@@ -50,10 +50,10 @@ export function WatchButton({ userscript }: { userscript: string | null }) {
     ? t('Watching Fidelity: Positions refresh every 10 minutes while the market is open and the numbers here follow (last read {at}). Click to stop', { at: run?.at ? clockTime(run.at, language) : '—' })
     : t('Watch: opens Fidelity on Positions and keeps the numbers here live while markets are open (read only)');
   return (
-    // while the reload's fresh read is on its way the eyes blink twice and look left and right (owner 2026-12-02), the dot
-    // stays still; between reads the dot pulses as before ("blink blue dot only in between our refreshes")
+    // while the reload's fresh read is on its way the eyes blink and look left and right (owner 2026-12-02) and the dot is
+    // hidden ("hide blue dot when our eyes are working"); once the read is in the eyes rest and the dot pulses again
     <button type="button" className="tb" data-watch={watch ? 'on' : 'off'} data-awaiting={waiting ? 'on' : undefined} aria-busy={waiting || undefined} disabled={!userscript} title={waiting ? `${t('Waiting for the fresh read of the Fidelity tab')}\n${text}` : text} aria-label={text} aria-pressed={watch} onClick={() => setWatch(!watch)}>
-      <span className="relative inline-flex"><Eyes moving={waiting} />{watch && <span className={`absolute -right-1 -top-1 size-2 rounded-full bg-[var(--brand-ring)] ${waiting ? '' : 'animate-pulse'}`} />}</span>
+      <span className="relative inline-flex"><Eyes moving={waiting} />{watch && !waiting && <span className="absolute -right-1 -top-1 size-2 animate-pulse rounded-full bg-[var(--brand-ring)]" data-watch-dot />}</span>
     </button>
   );
 }
