@@ -12,7 +12,8 @@ import { ChoiceFilter } from './ChoiceFilter';
 // `wrap`: a narrow column whose extras may go to a second line (the Positions Symbol column, 120 px)
 // `choices`: the values to pick from a list by the column's name (ui/ChoiceFilter.tsx); the picks go into its filter text
 // `noFilter`: a column with nothing to filter by (an action like Fund.'s ↗): no input under its name
-export interface HeadColumn { key: string; label: string; hint?: string; wrap?: boolean; choices?: readonly string[]; noFilter?: boolean }
+// `center`: the name and the values in the middle of the column (a one-letter column such as F)
+export interface HeadColumn { key: string; label: string; hint?: string; wrap?: boolean; choices?: readonly string[]; noFilter?: boolean; center?: boolean }
 
 /** what a table hands its head: the state and what a click or typing does to it (useTypedTable, or Positions from prefs) */
 export interface TableControl {
@@ -124,11 +125,11 @@ export function TypedHead({ cols, control, className, th = '', filterTh = '', ex
               {/* every name starts at the left edge of its column, like Symbol, its lines aligned left like Fidelity ("Est.
                   annual" / "income"), and may take two lines; the type badge lives in the filter input under it (owner
                   2026-11-28, it stood at the right of the name since 2026-11-25) */}
-              <div className={`flex items-end gap-1 ${c.wrap ? 'flex-wrap' : ''}`}>
+              <div className={`flex items-end gap-1 ${c.wrap ? 'flex-wrap' : ''} ${c.center ? 'justify-center' : ''}`}>
                 {extras[c.key]}
                 {/* pb-0.5: the name's last line stands on the middle line of the 18 px type badge (and of the columns icon in
                     Positions), not 2 px under it: measured in the browser, the name box is 13.2 px and all are bottom-aligned */}
-                <button type="button" className="min-w-0 cursor-pointer whitespace-normal pb-0.5 text-left font-[inherit] hover:text-[var(--brand-strong)]"
+                <button type="button" className={`min-w-0 cursor-pointer whitespace-normal pb-0.5 ${c.center ? 'text-center' : 'text-left'} font-[inherit] hover:text-[var(--brand-strong)]`}
                   title={c.hint ?? t('Sort by {name}', { name: c.label })} onClick={() => control.onSort(c.key)} data-sort={c.key}>{c.label}{arrow(control.sort, c.key)}</button>
                 {c.choices && c.choices.length > 0 && <ChoiceFilter label={c.label} choices={c.choices} value={control.filters[c.key] ?? ''} onChange={(v) => control.onFilter(c.key, v)} />}
               </div>

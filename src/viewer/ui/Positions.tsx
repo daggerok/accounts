@@ -34,7 +34,7 @@ import { DASH, bigUsd, maskAccount, pct, qty, signedPct, signedUsd, signedUsdPct
 // Fidelity's. Columns are chosen in a window like the ⤢ of the cards and remembered. Every column has a detected type,
 // sorts by it and has a filter under its name (owner 2026-11-24; TypedHead, what a column reads: app/position-columns.ts)
 // `merge`: how the column joins a ticker's rows of several accounts when merge is on (app/merge.ts), chosen with the column
-interface Col { key: string; label: string; group: string; merge: MergeKind; hint?: string; noFilter?: boolean; cell: (p: Position) => React.ReactNode; total?: (ps: Position[], a: Account[]) => React.ReactNode; weighed?: boolean }
+interface Col { key: string; label: string; group: string; merge: MergeKind; hint?: string; noFilter?: boolean; center?: boolean; full?: string; cell: (p: Position) => React.ReactNode; total?: (ps: Position[], a: Account[]) => React.ReactNode; weighed?: boolean }
 
 const sum = (ps: Position[], f: (p: Position) => number | undefined) => ps.reduce((s, p) => s + (f(p) ?? 0), 0);
 // a total with nothing to weigh stays empty, not "--": the row is a total, not a position
@@ -113,7 +113,8 @@ export const COLUMNS = (): Col[] => [
   // from the last price and the dividend only, so static. What shows by default: app/position-columns.ts DEFAULT_HIDDEN
   // a stock's ticker page of the Stocks app, in a window over Positions; an ETF's arrow dimmed (owner 2026-12-01; ui/Fundamentals.tsx)
   // first and short (owner 2026-12-02: "fundamentals as a first column and name it Fund. to save some space while tooltip should be clear")
-  { key: 'fundamentals', merge: 'static', noFilter: true, label: t('Fund.'), group: OURS(), hint: t('Fund. = Fundamentals: the ↗ of a stock opens its ticker page of the Stocks app (fundamentals, statements, peers, DCF) in a window over Positions, with a link to the same page in a new tab; the ↗ of an ETF or a fund is dimmed until the ETFs hub has a ticker page'), cell: (p) => <FundamentalsCell p={p} empty={DASH} /> },
+  // one letter, as narrow as it gets (owner 2026-12-02: "instead of Fund. -> F ... arrows should stay below F"); the full name in the columns list
+  { key: 'fundamentals', merge: 'static', noFilter: true, center: true, label: 'F', full: t('F (Fundamentals)'), group: OURS(), hint: t('F = Fundamentals: the ↗ of a stock opens its ticker page of the Stocks app (fundamentals, statements, peers, DCF) in a window over Positions, with a link to the same page in a new tab; the ↗ of an ETF or a fund is dimmed until the ETFs hub has a ticker page'), cell: (p) => <FundamentalsCell p={p} empty={DASH} /> },
   { key: 'dripMinUsd', merge: 'static', label: t('Non-adj. min. DRIP $'), group: OURS(), hint: DRIP_MIN_USD_HINT(), cell: (p) => dripOf(p, (d) => <DripValue value={d.usd} as="usd" min />, dripMin) },
   { key: 'dripMinAdjUsd', merge: 'static', label: t('Min. DRIP $'), group: OURS(), hint: DRIP_MIN_ADJ_USD_HINT(), cell: (p) => { const v = dripMinAdjUsd(p); return v === null ? DASH : <DripValue value={v} as="usd" min />; } },
   { key: 'dripMin', merge: 'static', label: t('Non-adj. min. DRIP'), group: OURS(), hint: DRIP_MIN_HINT(), cell: (p) => dripOf(p, (d) => <DripValue value={d.shares} as="shares" min />, dripMin) },
@@ -201,7 +202,7 @@ const measureValue = (text: string): number => {
 // its widest value among the positions, `sorted` says the sort arrow stands in its head
 const width = (c: { key: string; label: string; noFilter?: boolean }, phone = 0, widest = 0, sorted = false): number => (phone
   ? (WIDE[c.key] ? Math.round(WIDE[c.key]! * 0.62) : phone)
-  : columnWidth({ head: nameRoom(c.label, nameWidth, sorted ? ARROW : 0) + HEAD_PAD, value: widest, fixed: WIDE[c.key], min: c.noFilter ? 0 : undefined }));
+  : columnWidth({ head: nameRoom(c.label, nameWidth, sorted ? ARROW : 0) + HEAD_PAD, value: c.noFilter ? 0 : widest, fixed: WIDE[c.key], min: c.noFilter ? 0 : undefined }));
 const SYMBOL = 'symbol';
 // what a total of found rows shows: the columns that add up or are worked out from sums, when they hold money or percents
 const TOTALLED: MergeKind[] = ['sum', 'recomputed'];
@@ -225,7 +226,7 @@ const Cols = memo(function Cols({ cols, phone, needs }: { cols: { key: string; l
 // columns (new with the language too), the sort, the filters or the counts change
 const PositionsHead = memo(function PositionsHead({ cols, control, tableWidth, phone, needs, shown, total, on, showCols, colsButton, onCols }: { cols: Col[]; control: TableControl; tableWidth: number; phone: number; needs: Needs; shown: number; total: number; on: number; showCols: boolean; colsButton: React.RefObject<HTMLButtonElement | null>; onCols: (open: boolean) => void }) {
   const head: HeadColumn[] = [{ key: SYMBOL, label: t('Symbol'), wrap: true }];
-  cols.forEach((c) => head.push({ key: c.key, label: c.label, hint: c.hint, noFilter: c.noFilter }));
+  cols.forEach((c) => head.push({ key: c.key, label: c.label, hint: c.hint, noFilter: c.noFilter, center: c.center }));
   return (
     <table className={`pos-table border-separate border-spacing-0 text-sm ${phone ? 'compact' : ''}`} style={{ tableLayout: 'fixed', width: tableWidth, minWidth: '100%' }}>
       <Cols cols={cols} phone={phone} needs={needs} />
@@ -321,7 +322,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
       </> }));
       secs.forEach((p) => out.push({ key: `${at}-${p.symbol}`, cls: '', cells: () => <>
         <td><div className="font-semibold">{p.symbol}</div><CellScroll className="text-xs text-slate-500 dark:text-slate-400">{p.description}</CellScroll></td>
-        {cols.map((c) => <td key={c.key}>{c.cell(p)}</td>)}
+        {cols.map((c) => <td key={c.key} className={c.center ? '!text-center' : undefined}>{c.cell(p)}</td>)}
       </> }));
       if (!filtered) own.filter((p) => p.kind === 'pending').forEach((p) => out.push({ key: `${at}-p`, cls: '', cells: () => <><td>{t('Pending activity')}</td>{cols.map((c) => <td key={c.key}>{c.key === 'currentValue' ? signedUsd(p.currentValue) : ''}</td>)}</> }));
     };
