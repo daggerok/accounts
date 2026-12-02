@@ -2,7 +2,7 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { ALL_PERIODS, chartColumns, chartLevels, periodAlias, periodGain, periodLabel, periodsFor, shownPeriod, resample, valueRange, combine, mergeHistory, parseBalanceHistory, periodSlice, type Period, type Point } from './history';
+import { ALL_PERIODS, chartColumns, chartLevels, periodAlias, withZeroStart, periodGain, periodLabel, periodsFor, shownPeriod, resample, valueRange, combine, mergeHistory, parseBalanceHistory, periodSlice, type Period, type Point } from './history';
 
 // weekdays only, like market closes, from 2025-10-15 to 2026-11-20 (a Friday), value = day number
 function closes(from: string, to: string): Point[] {
@@ -162,4 +162,12 @@ test('the x grid: sections about as wide as the value lines are apart, never clo
   expect(chartColumns(31, 400, 70)).toEqual([10, 20]);
   expect(chartColumns(2, 900, 150)).toEqual([]);
   expect(chartColumns(61, 100, 150)).toEqual([]);
+});
+
+test('a balance series starts at $0 the day before its first value; an empty or zero-start series stays', () => {
+  expect(withZeroStart([{ date: '2025-10-15', value: 700 }, { date: '2025-10-16', value: 710 }])).toEqual([{ date: '2025-10-14', value: 0 }, { date: '2025-10-15', value: 700 }, { date: '2025-10-16', value: 710 }]);
+  expect(withZeroStart([{ date: '2026-03-01', value: 5 }])[0]).toEqual({ date: '2026-02-28', value: 0 });
+  expect(withZeroStart([])).toEqual([]);
+  const zero = [{ date: '2025-01-02', value: 0 }, { date: '2025-01-03', value: 1 }];
+  expect(withZeroStart(zero)).toBe(zero);
 });

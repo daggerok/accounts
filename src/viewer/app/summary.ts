@@ -6,7 +6,7 @@
 import type { Account, Dataset, Position } from '../../shared/model';
 import type { TxnStore } from '../../shared/transactions';
 import { accountBreakdown, type BetaBreakdown } from '../../shared/beta';
-import { combine, type Point } from '../../shared/history';
+import { combine, type Point, withZeroStart } from '../../shared/history';
 import { allocation, estAnnualOf, incomeFacts, near52, ofKind, periodBounds, positionsIn, totalsOf, upcomingDividends, windowEnd, type DivWindow, type IncomeFacts, type Kind, type Slice, type Totals, type Upcoming } from './derive';
 
 /** the most movers a list shows: the ⤢ window, and the most rows a card grows to (useFitRows) */
@@ -22,7 +22,8 @@ export function summaryBase(ds: Dataset, accounts: Account[]): SummaryBase {
     n52: near52(ps),
     sectors: allocation(ps, (p) => p.sector || p.securityType),
     types: allocation(ps, (p) => p.securityType),
-    balance: combine(ds.history, accounts.map((a) => a.number)),
+    // from $0 the day before the first balance: an account opens empty (history.ts withZeroStart)
+    balance: withZeroStart(combine(ds.history, accounts.map((a) => a.number))),
   };
 }
 
