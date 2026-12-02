@@ -636,30 +636,33 @@ export function rangeRows(ps: Position[]): RangeRow[] {
 // `tax`: the received money by how it is taxed (app/income-tax.ts), null until the history is read
 export interface IncomeFacts { received: number | null; coming: number; planned: number; tax: IncomeTax | null }
 /**
- * The average money a full calendar year brought (owner 2026-12-02: "where we will have more than 1 full year of data,
- * we can use Average year", "but I would start 1 full year for all accounts"): a year counts as full when every shown
- * account with payments paid through it, so the years after the latest first payment of the accounts and before this
- * one; null until there is one, or until every shown account's history is read. The ETFs and Stocks chips keep what
- * Income keeps
+ * The median money of a full calendar year (owner 2026-12-02: "where we will have more than 1 full year of data, we can
+ * use Average year", then "lets maybe use not average but median as its more correct" and "then we can include 1 full
+ * year for 2025 already"): the years from the one of the first payment to the last one before this, each with the money
+ * of all shown accounts; the median of their sums (two in the middle: their mean), so a first year paid only in part
+ * pulls the result less than in an average. null while the first payment is in this year, or until every shown
+ * account's history is read. The ETFs and Stocks chips keep what Income keeps
  */
-export function yearAverage(store: TxnStore | null, accounts: Account[], ps: Position[], kind: Kind, today: string): { usd: number; from: number; to: number } | null {
+export function yearMedian(store: TxnStore | null, accounts: Account[], ps: Position[], kind: Kind, today: string): { usd: number; from: number; to: number } | null {
   const nums = accounts.map((a) => a.number);
   if (!store || !nums.length || nums.some((n) => !store.synced[n])) return null;
   const shown = new Set(nums);
   const keep = kindKeep(ps, kind);
-  const firsts = new Map<string, string>();
-  store.rows.forEach((t) => {
-    if (!shown.has(t.account) || !isIncome(t) || t.net === 0 || !keep(t)) return;
-    const f = firsts.get(t.account);
-    if (!f || t.date < f) firsts.set(t.account, t.date);
-  });
-  if (!firsts.size) return null;
-  const from = Math.max(...Array.from(firsts.values()).map((d) => Number(d.slice(0, 4)))) + 1;
+  const first = store.rows.reduce((m, t) => (shown.has(t.account) && isIncome(t) && t.net !== 0 && keep(t) && (!m || t.date < m) ? t.date : m), '');
+  if (!first) return null;
+  const from = Number(first.slice(0, 4));
   const to = Number(today.slice(0, 4)) - 1;
   if (to < from) return null;
-  let sum = 0;
-  for (let y = from; y <= to; y++) sum += incomeReceived(store.rows, shown, `${y}-01-01`, `${y}-12-31`, keep);
-  return { usd: Math.round((sum / (to - from + 1)) * 100) / 100, from, to };
+  const sums: number[] = [];
+  for (let y = from; y <= to; y++) sums.push(incomeReceived(store.rows, shown, `${y}-01-01`, `${y}-12-31`, keep));
+  return { usd: median(sums), from, to };
+}
+/** the middle of some numbers (two in the middle: their mean), to the cent */
+export function median(xs: readonly number[]): number {
+  const s = xs.slice().sort((x, y) => x - y);
+  const m = Math.floor(s.length / 2);
+  const v = s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
+  return Math.round(v * 100) / 100;
 }
 
 /** the payments the ETFs or Stocks chips keep: of a ticker held as that kind; All keeps every one, sold tickers too */
