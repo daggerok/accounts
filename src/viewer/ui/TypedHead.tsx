@@ -11,7 +11,8 @@ import { ChoiceFilter } from './ChoiceFilter';
 // row of filter inputs. The rules are src/shared/typed-columns.ts over the workspace filter engine; this only draws
 // `wrap`: a narrow column whose extras may go to a second line (the Positions Symbol column, 120 px)
 // `choices`: the values to pick from a list by the column's name (ui/ChoiceFilter.tsx); the picks go into its filter text
-export interface HeadColumn { key: string; label: string; hint?: string; wrap?: boolean; choices?: readonly string[] }
+// `noFilter`: a column with nothing to filter by (an action like Fund.'s ↗): no input under its name
+export interface HeadColumn { key: string; label: string; hint?: string; wrap?: boolean; choices?: readonly string[]; noFilter?: boolean }
 
 /** what a table hands its head: the state and what a click or typing does to it (useTypedTable, or Positions from prefs) */
 export interface TableControl {
@@ -138,8 +139,8 @@ export function TypedHead({ cols, control, className, th = '', filterTh = '', ex
       <tr data-filter-row>
         {cols.map((c) => (
           <th key={c.key} className={filterTh} data-col={c.key}>
-            <FilterInput name={c.key} label={c.label} value={control.filters[c.key] ?? ''} type={control.types[c.key] ?? 'string'} onChange={(v) => control.onFilter(c.key, v)} {...inputs[c.key]}
-              badge={<TypeBadge type={control.types[c.key] ?? 'string'} detected={control.detected[c.key] ?? 'string'} onClick={(reset) => control.onType(c.key, reset)} />} />
+            {!c.noFilter && <FilterInput name={c.key} label={c.label} value={control.filters[c.key] ?? ''} type={control.types[c.key] ?? 'string'} onChange={(v) => control.onFilter(c.key, v)} {...inputs[c.key]}
+              badge={<TypeBadge type={control.types[c.key] ?? 'string'} detected={control.detected[c.key] ?? 'string'} onClick={(reset) => control.onType(c.key, reset)} />} />}
           </th>
         ))}
       </tr>

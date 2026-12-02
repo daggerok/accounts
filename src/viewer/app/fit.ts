@@ -36,7 +36,8 @@ export const phoneColumnWidth = (boxWidth: number): number => Math.max(60, Math.
  */
 export const COLUMN_MIN = 84;
 // no upper limit: a text is shown whole, however long (owner 2026-11-28: "we will see as much as we can")
-export const columnWidth = (need: { head: number; value: number; fixed?: number }): number => Math.ceil(Math.max(COLUMN_MIN, need.head, need.value, need.fixed ?? 0));
+// `min`: the least width, COLUMN_MIN for the filter input; a column with no filter (Fund.) passes 0 and takes only what it shows
+export const columnWidth = (need: { head: number; value: number; fixed?: number; min?: number }): number => Math.ceil(Math.max(need.min ?? COLUMN_MIN, need.head, need.value, need.fixed ?? 0));
 
 /**
  * The room a column's name needs in the head when it may take two lines (owner 2026-11-28: "its %, not absolute dollar
