@@ -11,6 +11,7 @@ import { BalanceHead, FactRow, ReturnFacts } from './BalanceHead';
 import { returnFacts } from '../app/pnl';
 import { Allocation, AllocationBig, ViewSwitch } from './Allocation';
 import { Card } from './Card';
+import { pulseKey, type PulseMark } from '../app/pulse';
 import { qty, usd } from './format';
 import { SpanPills, spanName } from './SpanPills';
 import { animate } from './animate';
@@ -50,6 +51,8 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
   const dividends = useMemo(() => adpIn(store.rows, '0000-01-01', '9999-12-31').dividends, [store]);
   const facts = returnFacts(read ? { change: gain, pct: putIn > 0 ? (gain / putIn) * 100 : null } : null, dividends);
   const noBalance = t('The balance comes with the next read on mykplan');
+  // each card glows when a new read of the 401k changed its numbers (app/pulse.ts)
+  const mark = (...parts: unknown[]): PulseMark => ({ key: pulseKey(...parts), version: store.at });
   // on a wide screen the chart's card reaches down to the footer (owner 2026-12-01: "I want to see my chart takes whole
   // page high"): the chart takes what the card's head and period chips leave of the room (useFill); a narrower window
   // keeps the card's usual chart
@@ -70,7 +73,7 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
     // the chart on top, the rest in two columns or one under it
     <div className="-mb-4 lg:-mb-6 xl:grid xl:grid-cols-3 xl:items-start xl:gap-6" data-adp-summary>
       <div ref={left} className="xl:col-span-2">
-      <Card id="adp-balance" title={t('ADP 401k')} expand={<BalanceChart series={series} of="adpPeriod" flows={flows} big empty={read ? undefined : noBalance} />}>
+      <Card id="adp-balance" pulse={mark(value, gain)} title={t('ADP 401k')} expand={<BalanceChart series={series} of="adpPeriod" flows={flows} big empty={read ? undefined : noBalance} />}>
         {/* the same head as Fidelity Summary (BalanceHead); no Today line: the 401k has month ends and the last price day,
             no daily values (owner 2026-11-30: "Today is not applicable for ADP, but for period is"); the period line is the
             gain without the money put in during it, the chosen one then YTD and 1Y (PnlRows). The facts are Fidelity's in the
@@ -93,7 +96,7 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
       {holdings.map((h) => {
         const info = fundInfo(h.fund);
         return (
-          <Card key={h.fund} id={`adp-fund-${h.fund}`} title={t('Fund')}>
+          <Card key={h.fund} id={`adp-fund-${h.fund}`} pulse={mark(h.quantity, h.price, h.value)} title={t('Fund')}>
             <div className="flex flex-col gap-2 text-sm" data-adp-fund>
               <div className="font-medium">{info?.name ?? h.fund}</div>
               {info && <div className="text-xs text-slate-500 dark:text-slate-400">{info.kind} · {t('tracks the {index}', { index: info.benchmark })} · ISIN {info.isin}</div>}
@@ -116,7 +119,7 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
       {/* my contributions and the employer's: this month, quarter and year, the last year and since the plan began
           (owner 2026-11-30: "add this Q and this M"), the shortest first (owner: "use proper order MTD QTD YTD All time");
           the spans chosen on the chips at the right (owner 2026-12-01) */}
-      <Card id="adp-contributions" title={t('Contributions')} lead={chips('adpContribSpans')}>
+      <Card id="adp-contributions" pulse={mark(Array.from(sums.values()))} title={t('Contributions')} lead={chips('adpContribSpans')}>
         {(() => {
           const cols = contribSpans.map((s) => ({ k: s, name: spanName(s), v: sums.get(s)! }));
           type Sums = (typeof cols)[number]['v'];
@@ -150,7 +153,7 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
       </Card>
 
       {/* the fund's dividends and earnings, reinvested in it (the fund pays no cash) */}
-      <Card id="adp-income" title={t('Dividends and earnings')} lead={chips('adpIncomeSpans')}>
+      <Card id="adp-income" pulse={mark(Array.from(sums.values()).map((v) => v.dividends))} title={t('Dividends and earnings')} lead={chips('adpIncomeSpans')}>
         <div className="flex flex-wrap justify-between gap-x-6 gap-y-3" data-adp-income>
           {incomeSpans.map((s) => ({ k: s, name: spanName(s), v: sums.get(s)!.dividends })).map((x) => (
             <div key={x.k} className="flex-auto"><div className="text-xs text-slate-500 dark:text-slate-400">{x.name}</div><div className="num text-xl font-semibold">{usd(x.v)}</div></div>
@@ -161,13 +164,13 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
       {/* the money put in since the plan began by its tax advantage: my Roth money tax-free, my pre-tax money and the
           employer's tax-deferred (owner 2026-12-01: "what we have allocated from money perspective by tax advantage"); the
           sources chosen in the navbar */}
-      <Card id="adp-tax" title={t('Tax allocation')} tools={<ViewSwitch id="adp-tax" />} expand={<AllocationBig id="adp-tax" slices={taxes} />}>
+      <Card id="adp-tax" pulse={mark(taxes)} title={t('Tax allocation')} tools={<ViewSwitch id="adp-tax" />} expand={<AllocationBig id="adp-tax" slices={taxes} />}>
         <Allocation id="adp-tax" slices={taxes} />
       </Card>
 
       {/* the funds held now as an allocation, a donut or bars like Fidelity's allocation cards (owner 2026-12-01: "rename
           Fund to allocation ... table and donut view") */}
-      <Card id="adp-allocation" title={t('Fund allocation')} tools={<ViewSwitch id="adp-allocation" />} expand={<AllocationBig id="adp-allocation" slices={slices} />}>
+      <Card id="adp-allocation" pulse={mark(slices)} title={t('Fund allocation')} tools={<ViewSwitch id="adp-allocation" />} expand={<AllocationBig id="adp-allocation" slices={slices} />}>
         <Allocation id="adp-allocation" slices={slices} />
       </Card>
 

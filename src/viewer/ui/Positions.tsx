@@ -17,6 +17,8 @@ import { RangeBar } from './RangeBar';
 import { Zoom } from './Zoom';
 import { CellScroll } from './CellScroll';
 import { FundamentalsCell } from './Fundamentals';
+import { usePulse } from './usePulse';
+import { pulseKey } from '../app/pulse';
 import { DRIP_ADJ_HINT, DRIP_ADJ_USD_HINT, DRIP_HINT, DRIP_MIN_ADJ_HINT, DRIP_MIN_ADJ_USD_HINT, DRIP_MIN_HINT, DRIP_MIN_USD_HINT, DRIP_USD_HINT, DripValue } from './Drip';
 import { ColumnPicker } from './ColumnPicker';
 import { shownKeys } from '../app/columns';
@@ -271,6 +273,8 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   const shelters = useMemo(() => new Map(ds.accounts.map((a) => [a.number, shelterOf(a)] as [string, ReturnType<typeof shelterOf>])), [ds.accounts]);
   const all = useMemo(() => withQualified(positionsIn(ds, accounts), qualified, shelters, t), [ds, accounts, qualified, shelters]);
   const several = accounts.length > 1;
+  // the table glows when a new read changed the shown positions (app/pulse.ts)
+  const pulseOn = usePulse({ key: useMemo(() => pulseKey(all.map((p) => [p.account, p.symbol, p.quantity, p.lastPrice])), [all]), version: ds.builtAt });
   // merge (owner 2026-11-25): with several accounts shown and the switch next to the Positions tab on, one line per
   // ticker; everything below (types, filters, sort, the count, the row window) works on these lines
   const merging = mergeOn(pr.merge, accounts.length);
@@ -447,7 +451,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
       </Zoom>
       {/* one rounded box: the header table on top, the rows below it in their own scroll box, so the vertical scrollbar
           runs beside the rows only; both tables share the column widths, and both keep a scrollbar gutter so they line up */}
-      <div ref={wrap} className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700" style={{ height: fill ?? '70vh' }} data-positions-box>
+      <div ref={wrap} data-pulse={pulseOn ? 'on' : undefined} className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700" style={{ height: fill ?? '70vh' }} data-positions-box>
         {/* head-scroll: clipped with a mouse, a sideways swipe scrolls it on a touch screen (index.css) */}
         <div ref={headBox} className="head-scroll flex-none bg-white [scrollbar-gutter:stable] dark:bg-[#0f172a]" data-positions-head>
           <PositionsHead cols={cols} control={control} tableWidth={tableWidth} phone={phone} needs={needs} shown={shown.length} total={total} on={on} showCols={showCols} colsButton={colsButton} onCols={setShowCols} />

@@ -18,6 +18,8 @@ import { useFill } from './useFill';
 import { PHONE_QUERY, useMedia } from './useMedia';
 import { useStore } from './useStore';
 import { useTypedTable } from './useTypedTable';
+import { usePulse } from './usePulse';
+import { pulseKey } from '../app/pulse';
 
 // The Activity page (owner 2026-11-28): for now the dividends and the interest of the shown accounts, ONE line a
 // payment: what was paid and, beside it, what it bought by DRIP (shares, price, dollars) or that it bought nothing. The
@@ -74,9 +76,11 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
     return () => io.disconnect();
   }, [found, drawn < found]);
   const totals = useMemo(() => payTotals(table.rows), [table.rows]);
+  // the box glows when a new transactions read brought new payments (app/pulse.ts)
+  const glowing = usePulse({ key: pulseKey(all.length, all[0]?.date, payTotals(all).paid), version: store?.at ?? '' });
   const cell = (key: string) => `px-2 py-1.5 ${RIGHT.indexOf(key) >= 0 ? 'num text-right' : 'text-left'}`;
   return (
-    <section className="card flex min-h-0 flex-col gap-3" data-activity>
+    <section className="card flex min-h-0 flex-col gap-3" data-activity data-pulse={glowing ? 'on' : undefined}>
       <div className="card-head flex flex-wrap items-center gap-x-3 gap-y-2">
         <h2 className="text-lg font-semibold" style={{ color: 'var(--brand)' }}>{t('Dividends and interest')}</h2>
         <span className="card-tools -my-1 ml-auto flex items-center gap-2">

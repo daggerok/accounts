@@ -1,4 +1,6 @@
 /// <reference lib="esnext" />
+import { usePulse } from './usePulse';
+import { pulseKey } from '../app/pulse';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { adpTotals, type AdpStore, type AdpTxn } from '../../shared/adp/mykplan';
 import type { TypedColumn } from '../../shared/typed-columns';
@@ -66,11 +68,13 @@ export const AdpActivity = memo(function AdpActivity({ store, hidden, today }: {
     return () => io.disconnect();
   }, [found, drawn < found]);
   const totals = useMemo(() => adpTotals(table.rows), [table.rows]);
+  // the box glows when a new 401k read brought new rows (app/pulse.ts)
+  const glowing = usePulse({ key: pulseKey(store.rows.length, store.through), version: store.at });
   const cell = (k: string) => `px-2 py-1.5 ${RIGHT.indexOf(k) >= 0 ? 'num text-right' : 'text-left'}`;
   const kind = KIND_NAME();
   const src = SOURCE_NAME();
   return (
-    <section className="card flex min-h-0 flex-col gap-3" data-adp-activity>
+    <section className="card flex min-h-0 flex-col gap-3" data-adp-activity data-pulse={glowing ? 'on' : undefined}>
       <div className="card-head flex flex-wrap items-center gap-x-3 gap-y-2">
         <h2 className="text-lg font-semibold" style={{ color: 'var(--brand)' }}>{t('401k history')}</h2>
         {/* the totals on the title's line, between the title and the periods (owner 2026-11-30) */}
