@@ -2,13 +2,13 @@
 import { useCallback, useMemo } from 'react';
 import type { Account, Position } from '../../shared/model';
 import { qualifiedBySymbol, shelterOf } from '../../shared/tax';
-import { goodTax, guessQualified, holdersOf, paysDividend, symbolTax, symbolTaxHint, symbolTaxText, taxSide } from '../app/qualified';
+import { taxTone, type TaxTone, guessQualified, holdersOf, paysDividend, symbolTax, symbolTaxHint, symbolTaxText, taxSide } from '../app/qualified';
 import type { TaxSide } from '../app/pair';
 import { transactions } from '../app/data';
 import { t } from '../app/i18n';
 import { useStore } from './useStore';
 
-export interface SymbolTaxTag { text: string; hint: string; good: boolean }
+export interface SymbolTaxTag { text: string; hint: string; tone: TaxTone }
 type Taxed = Parameters<typeof guessQualified>[0] & Partial<Pick<Position, 'estAnnualIncome' | 'exDate'>> & { symbol: string };
 /** a security that pays no dividend and never paid one here: -- instead of a word (owner 2026-11-29: "Amazon has no
  * dividends, nothing should be there"; 2026-12-01: "if there were no payments at all then there are no dividends, and
@@ -28,9 +28,9 @@ export function useSymbolTax(accounts: readonly Account[], ps: readonly Position
   return useCallback((p: Taxed, only?: Account): SymbolTaxTag => {
     const own = only ? [shelterOf(only)] : holders.get(p.symbol) ?? [];
     const q = qualified.get(p.symbol);
-    if (noDividend(p, q)) return { text: '--', hint: t('{symbol} pays no dividend', { symbol: p.symbol }), good: false };
+    if (noDividend(p, q)) return { text: '--', hint: t('{symbol} pays no dividend', { symbol: p.symbol }), tone: 'plain' };
     const guess = guessQualified(p);
-    return { text: symbolTaxText(q, own, t, guess), hint: symbolTaxHint(p.symbol, q, own, t, guess), good: goodTax(symbolTax(q, own, guess)) };
+    return { text: symbolTaxText(q, own, t, guess), hint: symbolTaxHint(p.symbol, q, own, t, guess), tone: taxTone(symbolTax(q, own, guess)) };
   }, [qualified, holders]);
 }
 

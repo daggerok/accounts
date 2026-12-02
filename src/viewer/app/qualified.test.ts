@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test';
 import type { Position } from '../../shared/model';
 import type { Shelter } from '../../shared/tax';
-import { QUALIFIED_FIELD, paysDividend, goodTax, guessQualified, holdersOf, paymentTax, symbolTax, symbolTaxHint, symbolTaxText, taxKindText, taxSide, withQualified } from './qualified';
+import { QUALIFIED_FIELD, paysDividend, taxTone, guessQualified, holdersOf, paymentTax, symbolTax, symbolTaxHint, symbolTaxText, taxKindText, taxSide, withQualified } from './qualified';
 
 const say = (key: string, params?: Record<string, string | number>): string => key.replace(/\{(\w+)\}/g, (_, k: string) => String(params?.[k] ?? ''));
 
@@ -45,8 +45,9 @@ test('a security among its holders: all payments qualified settle it, a mix is l
   expect(symbolTaxHint('AAA', mixed, ['free'], say)).toContain('tax-free accounts');
   expect(symbolTaxHint('AAA', undefined, [null], say)).toContain('lists no dividend payment');
   expect(symbolTaxHint('AAA', onlyNo, [null], say, 'yes')).toContain("an estimate. Fidelity's tax info marks none of its 2 dividend payments qualified");
-  expect(goodTax(symbolTax(undefined, [null], 'yes'))).toBe(true);
-  expect(goodTax(symbolTax(onlyNo, [null], null))).toBe(false);
+  expect(taxTone(symbolTax(undefined, [null], 'yes'))).toBe('qualified');
+  expect(taxTone(symbolTax(onlyNo, [null], null))).toBe('ordinary');
+  expect((['free', 'deferred', 'none', 'interest', 'yes', 'no'] as const).map(taxTone)).toEqual(['free', 'plain', 'plain', 'plain', 'qualified', 'ordinary']);
 });
 
 test('the estimate from what a security is', () => {

@@ -6,7 +6,7 @@ import { accountBreakdown } from '../../shared/beta';
 import { combine } from '../../shared/history';
 import { buildDataset } from '../../shared/parse';
 import { allocation, estAnnualOf, incomeFacts, near52, ofKind, periodBounds, positionsIn, totalsOf, upcomingDividends, windowEnd } from './derive';
-import { accountBetas, dividendsView, incomeView, summaryBase } from './summary';
+import { accountBetas, dividendsView, incomeView, summaryBase, typeName } from './summary';
 
 const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: 't' });
 const today = '2026-11-20';
@@ -41,4 +41,8 @@ test('the dividends window: the payouts until the end of the month by default, t
   const ps = positionsIn(ds, ds.accounts);
   expect(dividendsView(ps, 'all', 'DTM', today).until).toBe('2026-11-30');
   expect(dividendsView(ps, 'all', '1Q', today).until).toBe('2027-02-20');
+});
+
+test('the allocation cards name Exchange Traded as ETF, other types as Fidelity does', () => {
+  expect(['Exchange Traded', 'Equity', 'Mutual Fund', undefined].map(typeName)).toEqual(['ETF', 'Equity', 'Mutual Fund', undefined]);
 });

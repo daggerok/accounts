@@ -47,11 +47,11 @@ function TaxLine({ line, tax, received }: { line: TaxLineKey; tax: IncomeTax | n
   switch (line) {
     case 'free': return <IncomeTaxLine line={line} name={t('Tax-free')} usd={tax && tax.free} share={tax && shareOf(tax.free, received ?? 0)} hint={t('Paid into Roth, HSA and 529 accounts: no tax on it. The share is of Received')} />;
     case 'deferred': return <IncomeTaxLine line={line} name={t('Tax-deferred')} usd={tax && tax.deferred} share={tax && shareOf(tax.deferred, received ?? 0)} hint={t('Paid into traditional IRA and other retirement accounts: taxed only when taken out. The share is of Received')} />;
-    case 'taxable': return <IncomeTaxLine line={line} name={t('Taxable')} usd={taxable} share={tax && shareOf(taxable ?? 0, received ?? 0)} hint={t('Paid into the taxable accounts: Qualified, Ordinary, Interest and Not marked yet together. The share is of Received')} />;
+    case 'taxable': return <IncomeTaxLine line={line} name={t('Taxable')} usd={taxable} share={tax && shareOf(taxable ?? 0, received ?? 0)} hint={t('Paid into the taxable accounts: Qualified, Ordinary, Interest and Not yet defined together. The share is of Received')} />;
     case 'qualified': return <IncomeTaxLine sub line={line} name={t('Qualified')} usd={tax && tax.qualified} share={tax && shareOf(tax.qualified, marked)} hint={t("Taxable dividends Fidelity's tax info marks qualified: taxed at the lower long-term rate. The share is of the taxable dividends Fidelity has marked, Qualified and Ordinary together; preliminary until the 1099")} />;
     case 'ordinary': return <IncomeTaxLine sub line={line} name={t('Ordinary')} usd={tax && tax.ordinary} share={tax && shareOf(tax.ordinary, marked)} hint={t("Taxable dividends Fidelity's tax info marks non-qualified: taxed as ordinary income. The share is of the taxable dividends Fidelity has marked, Qualified and Ordinary together; preliminary until the 1099")} />;
     case 'interest': return <IncomeTaxLine sub line={line} name={t('Interest')} usd={tax && tax.interest} hint={t('Interest in the taxable accounts: taxed as ordinary income')} />;
-    case 'unmarked': return <IncomeTaxLine sub line={line} name={t('Not marked yet')} usd={tax && tax.unmarked} hint={t("Taxable dividends Fidelity's tax info does not list yet: it marks a payment some days after it, so they move to Qualified or Ordinary later")} />;
+    case 'unmarked': return <IncomeTaxLine sub line={line} name={t('Not yet defined')} usd={tax && tax.unmarked} hint={t("Taxable dividends Fidelity's tax info does not list yet: it marks a payment some days after it, so they move to Qualified or Ordinary later")} />;
   }
 }
 

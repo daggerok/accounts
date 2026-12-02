@@ -61,8 +61,13 @@ export function symbolTaxText(q: QualifiedOf | undefined, holders: ReadonlyArray
   if (kind === 'likelyNo') return say('Likely ordinary');
   return taxKindText(kind, say);
 }
-/** qualified, tax-free or likely qualified: the kinds drawn in the gain colour */
-export const goodTax = (kind: SymbolTax): boolean => kind === 'yes' || kind === 'free' || kind === 'likelyYes';
+/**
+ * The colour of a tax kind (owner 2026-12-02: "qualified color like financials/mutual fund and ordinary as
+ * communication services/exchange traded on our Allocations places"): qualified (sure or likely) in the slice colour
+ * --s4, ordinary (sure or likely) in --s2, tax-free in the gain colour, the rest quiet (ui/taxTone.ts draws it)
+ */
+export type TaxTone = 'free' | 'qualified' | 'ordinary' | 'plain';
+export const taxTone = (kind: SymbolTax): TaxTone => (kind === 'free' ? 'free' : kind === 'yes' || kind === 'likelyYes' ? 'qualified' : kind === 'no' || kind === 'likelyNo' ? 'ordinary' : 'plain');
 
 // a fund that pays out of option premiums, bonds, commodities or a hedge: ordinary income, not qualified dividends
 const ORDINARY_FUND = /derivative income|hedged|option|covered call|buy-?write|premium income|commodit|bond|treasury|muni|preferred|loan|credit|money market|currency|leveraged|inverse|trading|real estate/i;
