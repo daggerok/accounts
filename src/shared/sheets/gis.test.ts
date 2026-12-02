@@ -3,7 +3,7 @@
 /// <reference lib="esnext" />
 import { afterEach, describe, expect, test } from 'bun:test';
 import { SheetsError } from './client';
-import { CONFIG_KEY, GoogleAuth, authFailed, loadConfig, mask, maskSpreadsheetUrl, parseSpreadsheetId, saveConfig, type Gis, type GsConfig } from './gis';
+import { CONFIG_KEY, GoogleAuth, SCOPE, accountEmail, authFailed, hintOf, loadConfig, mask, maskSpreadsheetUrl, parseSpreadsheetId, renewDue, saveConfig, type Gis, type GsConfig } from './gis';
 
 // placeholders only: no real client id, spreadsheet id or token anywhere in tests
 const SHEET_ID = 'sheet_ID-0123456789abcdef';
@@ -181,5 +181,36 @@ describe('authFailed', () => {
     expect(authFailed(new Error('Google Identity Services failed to load (blocked or offline?)'))).toBe(false);
     expect(authFailed('nope')).toBe(false);
     expect(authFailed(null)).toBe(false);
+  });
+});
+
+describe('fewer Google windows (owner 2026-12-02)', () => {
+  test('the login_hint is the saved email; the old marker "consented" gives none', async () => {
+    const hints: Array<string | undefined> = [];
+    const gis: Gis = { accounts: { oauth2: {
+      initTokenClient: (o) => ({ requestAccessToken: () => { hints.push(o.login_hint); setTimeout(() => o.callback({ access_token: 't', expires_in: 3600 }), 0); } }),
+      revoke: () => { /* nothing */ },
+    } } };
+    const config = (email: string) => (): GsConfig => ({ clientId: 'client.example', spreadsheetId: SHEET_ID, email });
+    await new GoogleAuth({ config: config('me@example.com'), gis: async () => gis }).connect();
+    await new GoogleAuth({ config: config('consented'), gis: async () => gis }).connect();
+    expect(hints).toEqual(['me@example.com', undefined]);
+    expect([hintOf(' me@example.com '), hintOf('consented'), hintOf(''), hintOf('a@b@c')]).toEqual(['me@example.com', undefined, undefined, undefined]);
+    expect(SCOPE.split(' ')).toEqual(['https://www.googleapis.com/auth/spreadsheets', 'openid', 'email']);
+  });
+
+  test("the account's email from userinfo, '' on any failure", async () => {
+    const seen: string[] = [];
+    const ok = async (url: string, init: RequestInit) => { seen.push(url + ' ' + String((init.headers as Record<string, string>).Authorization)); return new Response(JSON.stringify({ email: 'me@example.com' })); };
+    expect(await accountEmail(ok, 'tok')).toBe('me@example.com');
+    expect(seen).toEqual(['https://www.googleapis.com/oauth2/v3/userinfo Bearer tok']);
+    expect(await accountEmail(async () => new Response('no', { status: 401 }), 'old')).toBe('');
+    expect(await accountEmail(async () => { throw new Error('offline'); }, 'tok')).toBe('');
+    expect(await accountEmail(async () => new Response(JSON.stringify({})), 'tok')).toBe('');
+  });
+
+  test('a renewal is due in the last 15 minutes of a token', () => {
+    const now = 1_000_000;
+    expect([renewDue(now + 16 * 60_000, now), renewDue(now + 14 * 60_000, now), renewDue(now - 1, now)]).toEqual([false, true, true]);
   });
 });

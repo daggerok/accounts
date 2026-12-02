@@ -5,7 +5,7 @@
 // fidelity_updates marks newer. The sheet is watched with a small read of fidelity_updates every 10 minutes while the page
 // is visible (Google sends no change events to a browser) and at once when the script signals a write
 import { SheetsClient } from '../../shared/sheets/client';
-import { GoogleAuth, authFailed, loadConfig, parseSpreadsheetId, saveConfig } from '../../shared/sheets/gis';
+import { GoogleAuth, accountEmail, authFailed, hintOf, loadConfig, parseSpreadsheetId, renewDue, saveConfig } from '../../shared/sheets/gis';
 import { DATA_SETS, changedSets, datasetFromTabs, parseSignal, readSets, readUpdates, txnStoreFromTabs, type DataSet } from '../../shared/sheets/sync';
 import { createStore } from '../../shared/store';
 import { accept, acceptAdp, acceptTxns, cacheRestored, clearData, dataset, requestSync } from './data';
@@ -37,7 +37,7 @@ export const sheets = createStore<SheetsState>({ connected: false, busy: false, 
 const add = (line: string) => sheets.set((s) => ({ ...s, log: [...s.log.slice(-50), `${new Date().toLocaleTimeString()} ${line}`] }));
 const client = () => new SheetsClient({ fetch: window.fetch.bind(window), getToken: auth.getter(), spreadsheetId: loadConfig().spreadsheetId });
 
-// the token for the userscript; renewed silently every 10 minutes while connected
+// the token for the userscript, handed over after every renewal
 export function handOff(): void {
   saveToken();
   const tok = auth.peek();
@@ -45,29 +45,54 @@ export function handOff(): void {
   if (!tok || !spreadsheetId) return;
   window.postMessage({ type: 'accounts:google', json: JSON.stringify({ token: tok.value, expiresAt: tok.expiresAt, spreadsheetId }) }, location.origin);
 }
+// The token is renewed only when it is about to run out and only at the owner's next click or key on the page (owner
+// 2026-12-02: "ask for google auth only when its really needed? and not so often?"): a renewal opens Google's window,
+// which a browser blocks without a gesture, so a renewal on a timer failed in the background and brought ☁️ back each
+// hour. With the email as login_hint the window closes by itself. A renewal that fails means the sign-in is gone: ☁️
+// comes back in the navbar, so the "press ☁️" of the banner has a button to press
 let renewTimer: ReturnType<typeof setInterval> | null = null;
+let armed = false;
+function renewOnNextGesture(doc: Document = document): void {
+  if (armed) return;
+  armed = true;
+  const go = (): void => {
+    doc.removeEventListener('pointerdown', go, true);
+    doc.removeEventListener('keydown', go, true);
+    armed = false;
+    if (!sheets.get().connected) return;
+    void auth.get(true).then(handOff, (err: unknown) => {
+      sheets.set((st) => ({ ...st, connected: false, error: t('could not renew the Google token: {error}; press ☁️', { error: err instanceof Error ? err.message : String(err) }) }));
+    });
+  };
+  doc.addEventListener('pointerdown', go, true);
+  doc.addEventListener('keydown', go, true);
+}
 function keepFresh(): void {
   if (renewTimer) return;
   renewTimer = setInterval(() => {
-    if (!sheets.get().connected) return;
     const tok = auth.peek();
-    // a failed renew means the sign-in is gone: ☁️ comes back in the navbar (it shows only while not connected), so the
-    // "press ☁️" of the banner has a button to press
-    void auth.get(!!tok && tok.expiresAt - Date.now() < 15 * 60 * 1000).then(handOff, (err: unknown) => {
-      sheets.set((st) => ({ ...st, connected: false, error: t('could not renew the Google token: {error}; press ☁️', { error: err instanceof Error ? err.message : String(err) }) }));
-    });
-  }, 10 * 60 * 1000);
+    if (sheets.get().connected && tok && renewDue(tok.expiresAt, Date.now())) renewOnNextGesture();
+  }, 60 * 1000);
 }
 
 export async function connectGoogle(): Promise<void> {
   try {
     await auth.connect();
-    // the "consented once" mark: the next connects of this browser ask Google silently, no consent screen again
+    // the "consented once" mark until the account's email is read (connected): the next connects ask Google silently
     if (!loadConfig().email) saveConfig({ email: 'consented' });
     await connected(t('connected to Google'));
   } catch (err) {
     sheets.set((s) => ({ ...s, connected: false, error: err instanceof Error ? err.message : String(err) }));
   }
+}
+
+// the account's email, read once with a token that has the email scope (an older one answers 401 and nothing changes):
+// the login_hint of every silent renewal from then on
+async function rememberEmail(): Promise<void> {
+  const tok = auth.peek();
+  if (!tok || hintOf(loadConfig().email)) return;
+  const email = await accountEmail(window.fetch.bind(window), tok.value);
+  if (email) saveConfig({ email });
 }
 
 async function connected(line: string): Promise<void> {
@@ -78,6 +103,7 @@ async function connected(line: string): Promise<void> {
     await cacheRestored();
     sheets.set((s) => ({ ...s, connected: true, error: null }));
     add(line);
+    void rememberEmail();
     handOff();
     keepFresh();
     watchSheet();
