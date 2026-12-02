@@ -11,7 +11,8 @@ import { LIST_ROW, SortableList } from './SortableList';
 // One grid for both halves (owner 2026-11-24: "geometrically in sync"): the same header row, boxes of the same height
 // starting on the same line, every row LIST_ROW (SortableList, the list on the right uses it too) tall with the same
 // padding, every checkbox on one vertical line; the explanations of our columns are tooltips, so no row grows
-export interface PickColumn { key: string; label: string; group: string; hint?: string }
+// `full`: the name in this list when the table's head shows a short one (F -> F (Fundamentals))
+export interface PickColumn { key: string; label: string; group: string; hint?: string; full?: string }
 
 const HEAD = 'flex h-8 items-center justify-between gap-2';
 const BOX = 'flex h-[min(60vh,32rem)] flex-col gap-1 overflow-auto rounded-xl border border-slate-200 p-2 text-sm dark:border-slate-700';
@@ -67,7 +68,7 @@ export function ColumnPicker({ cols, order, hidden, defaultHidden, onChange, fir
                 {g.cols.map((c) => (
                   <label key={c.key} className={LIST_ROW} title={c.hint}>
                     <input type="checkbox" checked={hidden.indexOf(c.key) < 0} onChange={(e) => setHidden(toggleKeys(hidden, [c.key], e.target.checked))} />
-                    <span className="truncate">{c.label}</span>
+                    <span className="truncate">{c.full ?? c.label}</span>
                   </label>
                 ))}
               </div>
@@ -84,12 +85,12 @@ export function ColumnPicker({ cols, order, hidden, defaultHidden, onChange, fir
         <div className={BOX}>
           {/* Symbol always comes first, as on Fidelity */}
           <div className={`${LIST_ROW} text-slate-500 dark:text-slate-400`}><input type="checkbox" checked disabled aria-label={t('Symbol')} /><span className="flex-1">{t('Symbol')}</span></div>
-          <SortableList keys={shown} label={(k) => byKey.get(k)?.label ?? k}
+          <SortableList keys={shown} label={(k) => byKey.get(k)?.full ?? byKey.get(k)?.label ?? k}
             onMove={(keys) => onChange({ columns: orderAfterDrag(all, order, hidden, keys) })}
             row={(k) => (
               <label className="flex min-w-0 items-center gap-2" title={byKey.get(k)?.hint}>
                 <input type="checkbox" checked onChange={() => setHidden(toggleKeys(hidden, [k], false))} />
-                <span className="truncate">{byKey.get(k)?.label ?? k}</span>
+                <span className="truncate">{byKey.get(k)?.full ?? byKey.get(k)?.label ?? k}</span>
               </label>
             )} />
         </div>
