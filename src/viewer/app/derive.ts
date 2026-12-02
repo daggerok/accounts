@@ -256,15 +256,39 @@ export function upcomingDividends(ps: Position[], today: string, last = addDays(
  * default; then 3M named 1Q): to the end of this month, a month from today, to the end of this quarter, three months
  * (one quarter) from today
  */
-export const DIV_WINDOWS = ['MTD', '1M', 'QTD', '1Q'] as const;
+// ahead of today they are DTM and DTQ, to the end of the month or the quarter (owner 2026-12-02: "MTD for upcoming
+// period doesnt make sense so it must be DTM instead"); a saved MTD or QTD becomes DTM or DTQ
+export const DIV_WINDOWS = ['DTM', '1M', 'DTQ', '1Q'] as const;
 export type DivWindow = (typeof DIV_WINDOWS)[number];
-export const asDivWindow = (v: unknown): DivWindow => (v === '3M' ? '1Q' : (DIV_WINDOWS as readonly unknown[]).indexOf(v) >= 0 ? (v as DivWindow) : 'MTD');
+const OLD_WINDOWS: Record<string, DivWindow> = { MTD: 'DTM', QTD: 'DTQ', '3M': '1Q' };
+export const asDivWindow = (v: unknown): DivWindow => OLD_WINDOWS[String(v)] ?? ((DIV_WINDOWS as readonly unknown[]).indexOf(v) >= 0 ? (v as DivWindow) : 'DTM');
 export function windowEnd(today: string, w: DivWindow): string {
   if (w === '1M') return addMonths(today, 1);
   if (w === '1Q') return addMonths(today, 3);
   const b = periodBounds(today);
-  return w === 'MTD' ? b.month[1] : b.quarter[1];
+  return w === 'DTM' ? b.month[1] : b.quarter[1];
 }
+
+/**
+ * The paid side of the card (owner 2026-12-02: "for Past period we can have MTD which will have actual data for already
+ * past pay dates, so it will tell us that amount of money was payed already"): from the first day of the month or the
+ * quarter, or a month or three back, up to today
+ */
+export const PAST_WINDOWS = ['MTD', '1M', 'QTD', '1Q'] as const;
+export type PastWindow = (typeof PAST_WINDOWS)[number];
+export const asPastWindow = (v: unknown): PastWindow => ((PAST_WINDOWS as readonly unknown[]).indexOf(v) >= 0 ? (v as PastWindow) : 'MTD');
+export function windowStart(today: string, w: PastWindow): string {
+  if (w === '1M') return addDays(addMonths(today, -1), 1);
+  if (w === '1Q') return addDays(addMonths(today, -3), 1);
+  const b = periodBounds(today);
+  return w === 'MTD' ? b.month[0] : b.quarter[0];
+}
+/** Upcoming or Past on the dividends card */
+export const DIV_WHEN = ['upcoming', 'past'] as const;
+export type DivWhen = (typeof DIV_WHEN)[number];
+export const asDivWhen = (v: unknown): DivWhen => (v === 'past' ? 'past' : 'upcoming');
+/** one order of the dividend rows, for the paid ones too (app/paid-dividends.ts) */
+export const compareDividends = (s: DivSort, a: Upcoming, b: Upcoming, today: string): number => DIV_ORDER[s](a, b, today);
 
 /**
  * What a dividend row says after its ticker (owner 2026-11-27: "TICKER % / payments a year, for example AU 5.59% / 4"):
@@ -608,14 +632,19 @@ export function rangeRows(ps: Position[]): RangeRow[] {
  */
 // `tax`: the received money by how it is taxed (app/income-tax.ts), null until the history is read
 export interface IncomeFacts { received: number | null; coming: number; planned: number; tax: IncomeTax | null }
+/** the payments the ETFs or Stocks chips keep: of a ticker held as that kind; All keeps every one, sold tickers too */
+export function kindKeep(ps: Position[], kind: Kind): (t: { symbol: string }) => boolean {
+  if (kind !== 'etf' && kind !== 'stock') return () => true;
+  const kinds = new Map(securities(ps).map((p) => [p.symbol, kindOf(p)] as [string, ReturnType<typeof kindOf>]));
+  return (t) => kinds.get(t.symbol) === kind;
+}
 export function incomeFacts(store: TxnStore | null, accounts: Account[], ps: Position[], kind: Kind, from: string, to: string, today: string): IncomeFacts {
   const est = incomeIn(ofKind(ps, kind), from, to, today);
   const coming = est.coming;
   const nums = accounts.map((a) => a.number);
   // no facts yet: the plan is the whole period at today's holdings, as before the history was read
   if (!store || !nums.length || nums.some((n) => !store.synced[n])) return { received: null, coming, planned: est.total, tax: null };
-  const kinds = new Map(securities(ps).map((p) => [p.symbol, kindOf(p)] as [string, ReturnType<typeof kindOf>]));
-  const keep = kind === 'etf' || kind === 'stock' ? (t: { symbol: string }) => kinds.get(t.symbol) === kind : () => true;
+  const keep = kindKeep(ps, kind);
   const until = today < to ? today : to;
   const received = incomeReceived(store.rows, new Set(nums), from, until, keep);
   return { received, coming, planned: Math.round((received + coming) * 100) / 100, tax: incomeTax(store.rows, accounts, from, until, keep) };
