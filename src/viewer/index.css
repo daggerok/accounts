@@ -148,10 +148,10 @@ details.setup[open] > summary .chev{transform:rotate(90deg)}
 /* the 👀 (ui/Eyes.tsx) while the reload's fresh read is on its way (owner 2026-12-02: "blink and they are watching to
    the left, then blink again and they are watching to the right then blink and watching forward and blink blink and
    watching forward and repeat"): one 6 s round of five blinks; the pupils move while the lids are shut (their
-   keyframes step in the middle of a blink). The pupil rests a bit left like the emoji, so forward is +1px; no motion
+   keyframes step in the middle of a blink). The pupil rests at the left like the emoji, so forward is +1.8px; no motion
    for a reduced-motion setting, only dimmed */
 @keyframes eyes-blink{0%,4%,25%,29%,50%,54%,72%,76%,80%,84%,100%{transform:none}2%,27%,52%,74%,82%{transform:scaleY(.1)}}
-@keyframes eyes-look{0%,1.9%{transform:translateX(1px)}2%,26.9%{transform:translateX(-.8px)}27%,51.9%{transform:translateX(2.8px)}52%,100%{transform:translateX(1px)}}
+@keyframes eyes-look{0%,1.9%{transform:translateX(1.8px)}2%,26.9%{transform:translateX(-.2px)}27%,51.9%{transform:translateX(3.6px)}52%,100%{transform:translateX(1.8px)}}
 .eyes-wait .eye{transform-box:fill-box;transform-origin:center;animation:eyes-blink 6s ease-in-out infinite}
 .eyes-wait .pupil{transform-box:fill-box;animation:eyes-look 6s linear infinite}
 @media (prefers-reduced-motion:reduce){.eyes-wait .eye,.eyes-wait .pupil{animation:none}.eyes-wait{opacity:.6}}
