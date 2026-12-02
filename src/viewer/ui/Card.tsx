@@ -3,6 +3,8 @@ import { useRef, useState } from 'react';
 import { t } from '../app/i18n';
 import { CORNER_BUTTON, ExpandIcon } from './icons';
 import { Zoom } from './Zoom';
+import { usePulse } from './usePulse';
+import type { PulseMark } from '../app/pulse';
 
 // A card of the Summary: the title in the brand colour, its tools and ⤢. Each card is as tall as its content and the cards
 // pack into columns (owner 2026-11-23: plates sized by their content, a shorter page on desktop)
@@ -10,11 +12,13 @@ import { Zoom } from './Zoom';
 // makes sense, more rows and details there)
 // `lead` sits right after the title, `tools` at the top right corner; `bigTools` only in the full view, before the
 // tools: what the card itself shows in its body and the full view has no room for there (the Upcoming dividends order)
-export function Card({ id, title, titleHint, children, tools, lead, expand, bigTools }: { id: string; title: string; titleHint?: string; children: React.ReactNode; tools?: React.ReactNode; lead?: React.ReactNode; expand?: React.ReactNode; bigTools?: React.ReactNode }) {
+// `pulse`: what the card shows and the data version it came from: the border glows when new data changed it (app/pulse.ts)
+export function Card({ id, title, titleHint, children, tools, lead, expand, bigTools, pulse }: { id: string; title: string; titleHint?: string; children: React.ReactNode; tools?: React.ReactNode; lead?: React.ReactNode; expand?: React.ReactNode; bigTools?: React.ReactNode; pulse?: PulseMark }) {
   const [open, setOpen] = useState(false);
+  const glowing = usePulse(pulse);
   const box = useRef<HTMLElement>(null);
   return (
-    <section ref={box} className="card mb-4 lg:mb-6 flex w-full break-inside-avoid flex-col gap-3" style={{ viewTransitionName: `card-${id}` } as React.CSSProperties} data-card={id}>
+    <section ref={box} className="card mb-4 lg:mb-6 flex w-full break-inside-avoid flex-col gap-3" style={{ viewTransitionName: `card-${id}` } as React.CSSProperties} data-card={id} data-pulse={glowing ? 'on' : undefined}>
       {/* on a phone the chips start on the title's line, right after it, and run on to the next lines (owner 2026-11-27:
           "start chips on the same line after Accounts with our spacing"); index.css .card-head */}
       <div className="card-head flex flex-wrap items-center gap-x-3 gap-y-2">

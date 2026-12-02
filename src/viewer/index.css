@@ -141,6 +141,10 @@ details.setup[open] > summary .chev{transform:rotate(90deg)}
 .dark .acct-tab.on{border-color:#e2e8f0;background:#0f172a}
 .card{border-radius:1rem;border:1px solid #e2e8f0;background:#fff;padding:1.25rem 1.5rem;min-width:0}
 .dark .card{border-color:#334155;background:#0f172a}
+/* new numbers arrived: three soft glows of the border in the brand colour (app/pulse.ts, owner 2026-12-01) */
+@keyframes card-pulse{0%,100%{box-shadow:0 0 0 0 transparent}45%{box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 55%,transparent),0 0 18px color-mix(in srgb,var(--brand) 30%,transparent)}}
+[data-pulse=on]{animation:card-pulse .9s ease-in-out 3}
+@media (prefers-reduced-motion:reduce){[data-pulse=on]{animation:card-pulse 2.7s ease-in-out 1}}
 .main-tab{padding:0;font-weight:500;color:#64748b;white-space:nowrap}
 .main-tab:hover{color:#0f172a}
 .main-tab.on{color:var(--brand)}

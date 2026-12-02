@@ -1,0 +1,18 @@
+/// <reference lib="esnext" />
+// A card that got new numbers says so (owner 2026-12-01: "show more pronouncedly when something has been changed ... few
+// smooth border highlights on the plate where new data arrived", "where data wasn't updated we don't need to highlight"):
+// a card hands its mark, what it shows (`key`) and the version of the data it came from (`version`: the read time of the
+// positions, the transactions or the 401k); it glows only when a new version brought a different `key`. A filter or an
+// order switched by the owner changes the key with the same version: no glow; the first draw never glows
+
+export interface PulseMark { key: string; version: string }
+
+export function shouldPulse(prev: PulseMark | null, next: PulseMark): boolean {
+  return !!prev && prev.version !== next.version && prev.key !== next.key;
+}
+
+/** a short text of what a card shows: rounded numbers and names, stable for equal content */
+export const pulseKey = (...parts: unknown[]): string => JSON.stringify(parts, (_k, v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v));
+
+/** how long a card glows: three soft pulses */
+export const PULSE_MS = 2700;

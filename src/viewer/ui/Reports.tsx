@@ -15,6 +15,7 @@ import { Card } from './Card';
 import { KindFilter, TaxFilter } from './KindFilter';
 import { MenuButton, type MenuItem } from './MenuButton';
 import { spread } from './spread';
+import { pulseKey } from '../app/pulse';
 import { GROUP_GAP } from './Pills';
 import { QualifiedTag } from './QualifiedTag';
 import { useStore } from './useStore';
@@ -52,7 +53,7 @@ export const Reports = memo(function Reports({ ds, accounts, title, today }: { d
   const name = kindWord ? `${title}, ${kindWord}` : title;
   // three groups apart by the app's gutter, in the owner's order (2026-12-01): the report menu with its Export, ETFs
   // Stocks, then Qualified Ordinary (the dividends' own)
-  const props = { ps, accounts, name, today, tools: (exp: React.ReactNode) => <span className={`flex flex-wrap items-center justify-end ${GROUP_GAP}`}><span className="flex items-center gap-2">{pick}{exp}</span>{filters}</span> };
+  const props = { ps, accounts, name, today, version: ds.builtAt, tools: (exp: React.ReactNode) => <span className={`flex flex-wrap items-center justify-end ${GROUP_GAP}`}><span className="flex items-center gap-2">{pick}{exp}</span>{filters}</span> };
   return (
     <div className="-mb-4 lg:-mb-6" data-reports={report}>
       {report === 'investments' ? <InvestmentsReport {...props} /> : report === 'dividends' ? <DividendsReport {...props} /> : report === 'drips' ? <DripsReport {...props} /> : <WatchlistReport {...props} />}
@@ -60,10 +61,11 @@ export const Reports = memo(function Reports({ ds, accounts, title, today }: { d
   );
 });
 
-type Props = { ps: Position[]; accounts: Account[]; name: string; today: string; tools: (exp: React.ReactNode) => React.ReactNode };
+// `version`: the read time of the positions: a report glows when a new read changed its lines (app/pulse.ts)
+type Props = { ps: Position[]; accounts: Account[]; name: string; today: string; version: string; tools: (exp: React.ReactNode) => React.ReactNode };
 
 /** the watchlist: every held ticker of the shown accounts once (app/watchlist.ts) */
-function WatchlistReport({ ps, accounts, name, today, tools }: Props) {
+function WatchlistReport({ ps, accounts, name, today, version, tools }: Props) {
   const rows = useMemo(() => watchlist(ps, accounts, 'all'), [ps, accounts]);
   const taxOf = useSymbolTax(accounts, ps);
   const [copied, setCopied] = useState(false);
@@ -77,7 +79,7 @@ function WatchlistReport({ ps, accounts, name, today, tools }: Props) {
   const bySymbol = useMemo(() => new Map(ps.map((p) => [p.symbol, p] as [string, Position])), [ps]);
   return (
     // how many tickers and what is left out, right after the title (owner 2026-12-01)
-    <Card id="watchlist" title={t('Watchlist')} titleHint={name}
+    <Card id="watchlist" pulse={{ key: pulseKey(rows.map((r) => [r.symbol, r.marketCap])), version }} title={t('Watchlist')} titleHint={name}
       lead={<span className="text-sm text-slate-500 dark:text-slate-400" data-watchlist-count>{t('{n} tickers of {name}, the largest market cap first; the cash core and SGOV are left out', { n: rows.length, name })}</span>}
       tools={tools(
       <MenuButton name="watchlist-export" label={copied ? `✓ ${t('Copied')}` : `⬇ ${t('Export')}`} title={t('The watchlist as a file or in the clipboard')} onPick={exportAs}
@@ -138,13 +140,13 @@ function AccountTable({ account, n, children }: { account: Account; n: number; c
  * Investments: per shown account, how much more to put in so a position's cost basis reaches $2, $3 ... $100
  * (app/investments-report.ts, the report of fidelity-reports); a table an account, the columns its own steps
  */
-function InvestmentsReport({ ps, accounts, today, tools }: Props) {
+function InvestmentsReport({ ps, accounts, today, version, tools }: Props) {
   const tables = useMemo(() => accounts.map((a) => investmentTable(a, ps)).filter((x) => x.lines.length > 0), [accounts, ps]);
   const taxOf = useSymbolTax(accounts, ps);
   const bySymbol = useMemo(() => new Map(ps.map((p) => [p.symbol, p] as [string, Position])), [ps]);
   const exportAs = (k: string) => { if (k === 'csv') saveFile(`accounts-investments-${today}.csv`, investmentsCsv(tables), 'text/csv'); };
   return (
-    <Card id="investments-report" title={t('Investments')} tools={tools(
+    <Card id="investments-report" pulse={{ key: pulseKey(tables), version }} title={t('Investments')} tools={tools(
       <MenuButton name="investments-export" label={`⬇ ${t('Export')}`} title={t('The report as a file')} onPick={exportAs}
         items={[{ key: 'csv', label: 'CSV', hint: t('Every shown account in one file, an Account column first') }]} />,
     )}>
@@ -178,13 +180,13 @@ function InvestmentsReport({ ps, accounts, today, tools }: Props) {
  * Dividends: per shown account, how much more to put in so one payment buys 0.001 share, 2x, 3x ... (app/dividends-report.ts,
  * the report of fidelity-reports); a table an account, the columns its own multiples
  */
-function DividendsReport({ ps, accounts, today, tools }: Props) {
+function DividendsReport({ ps, accounts, today, version, tools }: Props) {
   const tables = useMemo(() => accounts.map((a) => dividendTable(a, ps)).filter((x) => x.lines.length > 0), [accounts, ps]);
   const taxOf = useSymbolTax(accounts, ps);
   const bySymbol = useMemo(() => new Map(ps.map((p) => [p.symbol, p] as [string, Position])), [ps]);
   const exportAs = (k: string) => { if (k === 'csv') saveFile(`accounts-dividends-${today}.csv`, dividendsCsv(tables), 'text/csv'); };
   return (
-    <Card id="dividends-report" title={t('Dividends')} tools={tools(
+    <Card id="dividends-report" pulse={{ key: pulseKey(tables), version }} title={t('Dividends')} tools={tools(
       <MenuButton name="dividends-export" label={`⬇ ${t('Export')}`} title={t('The report as a file')} onPick={exportAs}
         items={[{ key: 'csv', label: 'CSV', hint: t('Every shown account in one file, an Account column first') }]} />,
     )}>
@@ -217,13 +219,13 @@ function DividendsReport({ ps, accounts, today, tools }: Props) {
 }
 
 /** DRIPs: per shown account, the positions that do not reinvest yet and what they need (app/drips-report.ts) */
-function DripsReport({ ps, accounts, today, tools }: Props) {
+function DripsReport({ ps, accounts, today, version, tools }: Props) {
   const tables = useMemo(() => accounts.map((a) => dripTable(a, ps, today)).filter((x) => x.lines.length > 0), [accounts, ps, today]);
   const taxOf = useSymbolTax(accounts, ps);
   const bySymbol = useMemo(() => new Map(ps.map((p) => [p.symbol, p] as [string, Position])), [ps]);
   const exportAs = (k: string) => { if (k === 'csv') saveFile(`accounts-drips-${today}.csv`, dripsCsv(tables), 'text/csv'); };
   return (
-    <Card id="drips-report" title="DRIPs" tools={tools(
+    <Card id="drips-report" pulse={{ key: pulseKey(tables), version }} title="DRIPs" tools={tools(
       <MenuButton name="drips-export" label={`⬇ ${t('Export')}`} title={t('The report as a file')} onPick={exportAs}
         items={[{ key: 'csv', label: 'CSV', hint: t('Every shown account in one file, an Account column first') }]} />,
     )}>
