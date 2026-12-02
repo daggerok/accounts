@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { ADP_GAP_MS, ADP_LEAD_FRESH_MS, REENTER_GAP_MS, mayReenter, ADP_OPEN_GAP_MS, RESUME_TRIES, adpAsk, mayLead, adpDue, authPage, mykplanAllowed, mykplanPost, nextResume, resumeTries, shouldOpenAdp, isAdpTimeout, timeoutNext } from './adp-sync';
+import { ADP_GAP_MS, ADP_LEAD_FRESH_MS, REENTER_GAP_MS, mayReenter, ADP_OPEN_GAP_MS, RESUME_TRIES, adpAsk, mayLead, adpDue, authPage, mykplanAllowed, mykplanPost, nextResume, resumeTries, shouldOpenTab, isAdpTimeout, timeoutNext } from './adp-sync';
 
 test('only the history form is posted, with the page view state and the window', async () => {
   expect(mykplanAllowed('/ParticipantSecure_Net/TransactionHistory.aspx')).toBe(true);
@@ -65,15 +65,15 @@ test('a read asked by the viewer: read on a fresh page, after a running read, el
 test('a mykplan tab is opened only when no ADP tab beats and none was opened in the last 5 minutes', () => {
   const now = 100 * ADP_OPEN_GAP_MS;
   const fresh = 150_000;
-  expect(shouldOpenAdp({ seen: 0, openedAt: 0, now, fresh })).toBe(true);
+  expect(shouldOpenTab({ seen: 0, openedAt: 0, now, fresh })).toBe(true);
   // a tab beat a minute ago (mykplan or the ADP sign-in): none opened
-  expect(shouldOpenAdp({ seen: now - 60_000, openedAt: 0, now, fresh })).toBe(false);
+  expect(shouldOpenTab({ seen: now - 60_000, openedAt: 0, now, fresh })).toBe(false);
   // one opened 2 minutes ago that never beat (a page without the script): not again
-  expect(shouldOpenAdp({ seen: 0, openedAt: now - 120_000, now, fresh })).toBe(false);
-  expect(shouldOpenAdp({ seen: 0, openedAt: now - ADP_OPEN_GAP_MS - 1, now, fresh })).toBe(true);
+  expect(shouldOpenTab({ seen: 0, openedAt: now - 120_000, now, fresh })).toBe(false);
+  expect(shouldOpenTab({ seen: 0, openedAt: now - ADP_OPEN_GAP_MS - 1, now, fresh })).toBe(true);
   // the owner pressed 👀: a tab opened by a reload a moment ago (and since closed) does not stop it; a live tab does
-  expect(shouldOpenAdp({ seen: 0, openedAt: now - 120_000, now, fresh, asked: true })).toBe(true);
-  expect(shouldOpenAdp({ seen: now - 60_000, openedAt: 0, now, fresh, asked: true })).toBe(false);
+  expect(shouldOpenTab({ seen: 0, openedAt: now - 120_000, now, fresh, asked: true })).toBe(true);
+  expect(shouldOpenTab({ seen: now - 60_000, openedAt: 0, now, fresh, asked: true })).toBe(false);
 });
 
 test('one working ADP tab: the lead is taken when free, stale or own, never from a live other tab', () => {
