@@ -718,6 +718,7 @@ export const RU: Record<string, string> = {
   'Upcoming': 'Будущие',
   'Dividends since': 'Дивы с',
   'Past dividends': 'Прошлые дивы',
+  'Not sectors': 'Не секторы',
   'Received this month': 'Получено за мес.',
   'Received this quarter': 'Получено за кварт.',
   'Received this year': 'Получено за год',

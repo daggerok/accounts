@@ -207,8 +207,11 @@ export function sortAccounts(accounts: Account[], by: AccountSort, betaOf: (numb
   return accounts.slice().sort((a, b) => v(b) - v(a));
 }
 
-/** `note`: a word of the slice in a column of its own after the name (Tax allocation: Tax-free, Tax-deferred) */
-export interface Slice { name: string; value: number; pct: number; note?: string }
+/**
+ * `note`: a word of the slice in a column of its own after the name (Tax allocation: Tax-free, Tax-deferred);
+ * `outside`: not one of the card's own kind, shown under the chart (Sector allocation: ETF, Mutual Fund, Cash)
+ */
+export interface Slice { name: string; value: number; pct: number; note?: string; outside?: boolean }
 
 /** value by a field (sector, security type), largest first; cash is its own slice */
 export function allocation(ps: Position[], by: (p: Position) => string | undefined): Slice[] {

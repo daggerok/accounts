@@ -6,7 +6,7 @@ import { accountBreakdown } from '../../shared/beta';
 import { combine } from '../../shared/history';
 import { buildDataset } from '../../shared/parse';
 import { allocation, estAnnualOf, incomeFacts, near52, ofKind, periodBounds, positionsIn, totalsOf, upcomingDividends, windowEnd } from './derive';
-import { accountBetas, dividendsView, incomeView, summaryBase, typeName } from './summary';
+import { accountBetas, dividendsView, incomeView, sectorAllocation, summaryBase, typeName } from './summary';
 
 const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: 't' });
 const today = '2026-11-20';
@@ -17,7 +17,7 @@ test('the Summary parts give what the cards worked out inline before', () => {
     const base = summaryBase(ds, accounts);
     expect(base).toEqual({
       tot: totalsOf(accounts), ps, n52: near52(ps),
-      sectors: allocation(ps, (p) => p.sector || p.securityType), types: allocation(ps, (p) => p.securityType),
+      sectors: sectorAllocation(ps), types: allocation(ps, (p) => typeName(p.securityType)),
       balance: combine(ds.history, accounts.map((a) => a.number)),
     });
     (['all', 'etf', 'stock', 'none'] as const).forEach((kind) => {
@@ -45,4 +45,11 @@ test('the dividends window: the payouts until the end of the month by default, t
 
 test('the allocation cards name Exchange Traded as ETF, other types as Fidelity does', () => {
   expect(['Exchange Traded', 'Equity', 'Mutual Fund', undefined].map(typeName)).toEqual(['ETF', 'Equity', 'Mutual Fund', undefined]);
+});
+
+test('sector allocation: the sectors first, largest first, then what is not a sector (funds, cash), marked outside', () => {
+  const pos = (symbol: string, currentValue: number, o: Partial<import('../../shared/model').Position>) => ({ account: 'A', kind: 'position' as const, symbol, description: '', currentValue, fields: {}, ...o });
+  const ps = [pos('VOO', 500, { securityType: 'Exchange Traded' }), pos('KO', 100, { securityType: 'Equity', sector: 'Consumer staples' }), pos('MSFT', 300, { securityType: 'Equity', sector: 'Information technology' }), pos('FXAIX', 50, { securityType: 'Mutual Fund' }), { ...pos('SPAXX', 50, {}), kind: 'core' as const }];
+  const s = sectorAllocation(ps);
+  expect(s.map((x) => [x.name, x.pct, !!x.outside])).toEqual([['Information technology', 30, false], ['Consumer staples', 10, false], ['ETF', 50, true], ['Mutual Fund', 5, true], ['Cash', 5, true]]);
 });
