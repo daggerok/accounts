@@ -5,7 +5,8 @@
 // positions, the transactions or the 401k); it glows only when a new version brought a different `key`. A filter or an
 // order switched by the owner changes the key with the same version: no glow; the first draw never glows
 
-export interface PulseMark { key: string; version: string }
+// `site`: whose data it is, for the notice that tells what glowed (app/pulse-notice.ts)
+export interface PulseMark { key: string; version: string; site?: 'fidelity' | 'adp' }
 
 /**
  * A version may join several sources with '|' (the positions read time, the transactions read time). A source that is

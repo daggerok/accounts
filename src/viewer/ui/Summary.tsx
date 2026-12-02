@@ -102,8 +102,8 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
   const { Y: incY, Q: incQ, M: incM, estAnnual } = useMemo(() => incomeView(txns, accounts, ps, pr.incomeOf, today, tot.estAnnualIncome), [txns, accounts, ps, pr.incomeOf, today, tot.estAnnualIncome]);
   // each card's numbers and the data version they came from: a card glows when new data changed it (app/pulse.ts)
   // the positions' read time for the cards made of positions; Income also waits for the transactions (app/pulse.ts loading)
-  const mark = (...parts: unknown[]): PulseMark => ({ key: pulseKey(...parts), version: ds.builtAt });
-  const markTx = (...parts: unknown[]): PulseMark => ({ key: pulseKey(...parts), version: `${ds.builtAt}|${txns?.at ?? ''}` });
+  const mark = (...parts: unknown[]): PulseMark => ({ key: pulseKey(...parts), version: ds.builtAt, site: 'fidelity' });
+  const markTx = (...parts: unknown[]): PulseMark => ({ key: pulseKey(...parts), version: `${ds.builtAt}|${txns?.at ?? ''}`, site: 'fidelity' });
 
   return (
     // the space between cards equals the space from the screen edge to the navbar: 16 px, 24 px from lg (owner 2026-11-24)
