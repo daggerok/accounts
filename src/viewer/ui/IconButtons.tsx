@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 import { themeIcon, themeTitle, type ThemeMode } from '../../shared/theme';
-import { notifyOn, panelOpen, runState, setNotify, setPanelOpen, setWatch, watching } from '../app/data';
+import { awaiting, notifyOn, panelOpen, runState, setNotify, setPanelOpen, setWatch, watching } from '../app/data';
 import { LANG_FLAGS, lang, setLang, t } from '../app/i18n';
 import { mergeOn, toggleMerge } from '../app/merge';
 import { prefs, setPrefs } from '../app/prefs';
@@ -42,14 +42,17 @@ export function LangButton() {
  */
 export function WatchButton({ userscript }: { userscript: string | null }) {
   const watch = useStore(watching);
+  const waiting = useStore(awaiting);
   const run = useStore(runState);
   const language = useStore(lang);
   const text = !userscript ? t('Install the script first (🚀 Get started)') : watch
     ? t('Watching Fidelity: Positions refresh every 10 minutes while the market is open and the numbers here follow (last read {at}). Click to stop', { at: run?.at ? clockTime(run.at, language) : '—' })
     : t('Watch: opens Fidelity on Positions and keeps the numbers here live while markets are open (read only)');
   return (
-    <button type="button" className="tb" data-watch={watch ? 'on' : 'off'} disabled={!userscript} title={text} aria-label={text} aria-pressed={watch} onClick={() => setWatch(!watch)}>
-      <span className="relative inline-flex">👀{watch && <span className="absolute -right-1 -top-1 size-2 animate-pulse rounded-full bg-[var(--brand-ring)]" />}</span>
+    // while the reload's fresh read is on its way the eyes blink twice and look left and right (owner 2026-12-02), the dot
+    // stays still; between reads the dot pulses as before ("blink blue dot only in between our refreshes")
+    <button type="button" className="tb" data-watch={watch ? 'on' : 'off'} data-awaiting={waiting ? 'on' : undefined} aria-busy={waiting || undefined} disabled={!userscript} title={waiting ? `${t('Waiting for the fresh read of the Fidelity tab')}\n${text}` : text} aria-label={text} aria-pressed={watch} onClick={() => setWatch(!watch)}>
+      <span className="relative inline-flex"><span className={waiting ? 'eyes-wait' : undefined}>👀</span>{watch && <span className={`absolute -right-1 -top-1 size-2 rounded-full bg-[var(--brand-ring)] ${waiting ? '' : 'animate-pulse'}`} />}</span>
     </button>
   );
 }

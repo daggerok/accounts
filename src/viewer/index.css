@@ -145,6 +145,11 @@ details.setup[open] > summary .chev{transform:rotate(90deg)}
 @keyframes card-pulse{0%,100%{box-shadow:0 0 0 0 transparent}45%{box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 55%,transparent),0 0 18px color-mix(in srgb,var(--brand) 30%,transparent)}}
 [data-pulse=on]{animation:card-pulse 1.6s ease-in-out 3}
 @media (prefers-reduced-motion:reduce){[data-pulse=on]{animation:card-pulse 4.8s ease-in-out 1}}
+/* the 👀 while the reload's fresh read is on its way (owner 2026-12-02: "2 blinks", "and then watch left and right and
+   repeat"): two quick blinks, a look left, a look right, a short rest; no motion for a reduced-motion setting, only dimmed */
+@keyframes eyes-wait{0%,16%,88%,100%{transform:none}4%,12%{transform:scaleY(.1)}8%{transform:scaleY(1)}30%,44%{transform:translateX(-3px)}58%,74%{transform:translateX(3px)}}
+.eyes-wait{display:inline-block;transform-origin:center;animation:eyes-wait 3.2s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.eyes-wait{animation:none;opacity:.6}}
 .main-tab{padding:0;font-weight:500;color:#64748b;white-space:nowrap}
 .main-tab:hover{color:#0f172a}
 .main-tab.on{color:var(--brand)}

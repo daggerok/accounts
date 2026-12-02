@@ -12,6 +12,7 @@ import { freshNotice, pushNotice, type Notice } from '../../shared/notice';
 import { POSITIONS_URL, MYKPLAN_HOME } from '../../userscript/header';
 import { cacheGet, cacheSet } from './cache';
 import { t } from './i18n';
+import { AWAIT_MS, awaitingNow } from './awaiting';
 
 export type Source = 'sheets' | 'cache';
 export interface DataState { ds: Dataset | null; source: Source | null; error: string | null }
@@ -20,6 +21,8 @@ export const dataset = createStore<DataState>({ ds: null, source: null, error: n
 // the last read in the Fidelity tab: { status, at, accounts, positions, message }
 export interface RunState { status: string; at: number; accounts?: number; positions?: number; message?: string | null }
 export const runState = createStore<RunState | null>(null);
+// true while the viewer waits for the fresh read its reload asked the script for (app/awaiting.ts): the 👀 blinks
+export const awaiting = createStore<boolean>(false);
 // a Fidelity login saved in the script (only "yes or no" crosses the bridge, never the login itself)
 export const loginSaved = createStore<boolean | null>(null);
 // 👀 Watch on or off, only by the owner's hand (owner 2026-11-24: no pause by the clock, set and unset by me): kept in
@@ -187,7 +190,16 @@ export function startData(): void {
   // an open Fidelity tab presses its own Refresh Positions (a read) and the new copy follows in a few seconds. No age
   // rule: the read time says nothing about Fidelity's numbers, and Fidelity's "As of" label keeps the page load time
   // after Refresh Positions (seen live 2026-11-24), so neither can tell a stale copy
-  setTimeout(() => { if (document.documentElement.dataset.accountsUserscript) requestSync(); }, 1500);
+  setTimeout(() => { if (document.documentElement.dataset.accountsUserscript) { requestSync(); waitForRead(Date.now()); } }, 1500);
+}
+
+// from the reload's sync until a dataset read after it is shown, or AWAIT_MS
+function waitForRead(since: number): void {
+  const check = (): void => { awaiting.set(awaitingNow(since, dataset.get().ds?.builtAt, Date.now())); };
+  check();
+  if (!awaiting.get()) return;
+  const stop = dataset.subscribe(() => { check(); if (!awaiting.get()) stop(); });
+  setTimeout(() => { check(); stop(); }, AWAIT_MS);
 }
 
 
