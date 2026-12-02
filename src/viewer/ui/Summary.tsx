@@ -22,8 +22,8 @@ import { RangeTable } from './RangeTable';
 import { prefs, setPrefs } from '../app/prefs';
 import { useStore } from './useStore';
 import { transactions } from '../app/data';
-import { shareOf, taxLines, taxableOf, type IncomeTax, type TaxLine as TaxLineKey } from '../app/income-tax';
-import { IncomeTaxLine } from './IncomeTaxLine';
+import { taxLines, type IncomeTax } from '../app/income-tax';
+import { IncomeTaxBar, IncomeTaxRow } from './IncomeTaxSplit';
 import { QualifiedTag } from './QualifiedTag';
 import { useSymbolTax, useTaxSide } from './useSymbolTax';
 import { upcomingTax } from '../app/upcoming-tax';
@@ -39,21 +39,6 @@ import { maskAccount, pct, qty, signedUsd, siteDate, usd, usd0 } from './format'
 
 // the Income tiles' and chips' words: received this month / the month's total
 const INCOME_NAME = (): Partial<Record<Span, string>> => ({ MTD: t('MTD / M'), QTD: t('QTD / Q'), YTD: t('YTD / Y') });
-
-// one tax line of an Income tile: its words, the dollars, the share and how it is counted
-function TaxLine({ line, tax, received }: { line: TaxLineKey; tax: IncomeTax | null; received: number | null }) {
-  const marked = tax ? tax.qualified + tax.ordinary : 0;
-  const taxable = tax ? taxableOf(tax) : null;
-  switch (line) {
-    case 'free': return <IncomeTaxLine line={line} name={t('Tax-free')} usd={tax && tax.free} share={tax && shareOf(tax.free, received ?? 0)} hint={t('Paid into Roth, HSA and 529 accounts: no tax on it. The share is of Received')} />;
-    case 'deferred': return <IncomeTaxLine line={line} name={t('Tax-deferred')} usd={tax && tax.deferred} share={tax && shareOf(tax.deferred, received ?? 0)} hint={t('Paid into traditional IRA and other retirement accounts: taxed only when taken out. The share is of Received')} />;
-    case 'taxable': return <IncomeTaxLine line={line} name={t('Taxable')} usd={taxable} share={tax && shareOf(taxable ?? 0, received ?? 0)} hint={t('Paid into the taxable accounts: Qualified, Ordinary, Interest and Not yet defined together. The share is of Received')} />;
-    case 'qualified': return <IncomeTaxLine sub line={line} name={t('Qualified')} usd={tax && tax.qualified} share={tax && shareOf(tax.qualified, marked)} hint={t("Taxable dividends Fidelity's tax info marks qualified: taxed at the lower long-term rate. The share is of the taxable dividends Fidelity has marked, Qualified and Ordinary together; preliminary until the 1099")} />;
-    case 'ordinary': return <IncomeTaxLine sub line={line} name={t('Ordinary')} usd={tax && tax.ordinary} share={tax && shareOf(tax.ordinary, marked)} hint={t("Taxable dividends Fidelity's tax info marks non-qualified: taxed as ordinary income. The share is of the taxable dividends Fidelity has marked, Qualified and Ordinary together; preliminary until the 1099")} />;
-    case 'interest': return <IncomeTaxLine sub line={line} name={t('Interest')} usd={tax && tax.interest} hint={t('Interest in the taxable accounts: taxed as ordinary income')} />;
-    case 'unmarked': return <IncomeTaxLine sub line={line} name={t('Not yet defined')} usd={tax && tax.unmarked} hint={t("Taxable dividends Fidelity's tax info does not list yet: it marks a payment some days after it, so they move to Qualified or Ordinary later")} />;
-  }
-}
 
 // the words of an Income tile: what the big number is, the average line (the year has none) and their tooltips
 interface IncomeWords { received: string; receivedHint: string; average: string; averageHint: string }
@@ -279,7 +264,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
             // shares overstated it): -- until it is read; the expected total is received + still to come at today's
             // holdings. Every line says in words what its number is, and its tooltip how it is counted (owner 2026-12-02:
             // "make the Income labels clearer with tooltips")
-            <div key={key} className="grid grid-rows-subgrid" style={{ gridRow: `span ${6 + taxRows.length}` }} data-income-period={key}>
+            <div key={key} className="grid grid-rows-subgrid" style={{ gridRow: `span ${7 + taxRows.length}` }} data-income-period={key}>
               <div className="pt-3 text-xs text-slate-500 dark:text-slate-400" title={words.receivedHint}>{words.received}</div>
               <div className="num whitespace-nowrap">{v.received === null
                 ? <span className="text-xl font-semibold text-slate-400 sm:text-2xl" title={t('Needs the transactions history: update the script (the button in the navbar), then open Fidelity once')}>--</span>
@@ -295,7 +280,8 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
                   qualified will be more significant ... for all sections in income plate"): the sheltered parts and
                   Taxable as shares of Received, Qualified and Ordinary as shares of the taxable dividends Fidelity has
                   marked, so the two add up to 100% */}
-              {taxRows.map((line, i) => <div key={line} className={i === 0 ? 'mt-2' : ''}><TaxLine line={line} tax={v.tax} received={v.received} /></div>)}
+              <IncomeTaxBar tax={v.tax} received={v.received} />
+              {taxRows.map((line, i) => <IncomeTaxRow key={line} line={line} tax={v.tax} received={v.received} first={i === 0} />)}
             </div>
           ))}
         </div>
