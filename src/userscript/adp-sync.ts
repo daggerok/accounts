@@ -71,13 +71,14 @@ export const adpAsk = (s: { justLoaded: boolean; busy: boolean }): AdpAsk => (s.
 /** how long after opening a mykplan tab no other one is opened, whatever that tab shows (a sign-in, a code to type) */
 export const ADP_OPEN_GAP_MS = 5 * 60 * 1000;
 /**
- * The viewer opens a mykplan tab in the background (👀 on, or a reload with 👀 on) only when no ADP tab of this script
+ * The viewer opens a mykplan tab, and the same way a Fidelity Positions tab (owner 2026-12-01: after a reload only the
+ * 401k tab came back), in the background (👀 on, or a reload with 👀 on) only when no tab of that site of this script
  * beat in the last `fresh` ms (mykplan, its SSO pages and the ADP sign-in all beat) and none was opened in the last
  * ADP_OPEN_GAP_MS (owner 2026-11-30: "new windows opening for mykplan without login each time I do refresh on viewer")
  */
 // `asked`: the owner pressed 👀 now: a tab opened a moment ago by a reload does not stop it, only a live ADP tab does
 // (owner 2026-12-01: "when I closed fidelity and adp pages, after I clicked watch icon - only fidelity page has opened")
-export const shouldOpenAdp = (s: { seen: number; openedAt: number; now: number; fresh: number; asked?: boolean }): boolean =>
+export const shouldOpenTab = (s: { seen: number; openedAt: number; now: number; fresh: number; asked?: boolean }): boolean =>
   s.now - s.seen > s.fresh && (s.asked === true || s.now - s.openedAt > ADP_OPEN_GAP_MS);
 
 /**

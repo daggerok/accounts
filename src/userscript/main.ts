@@ -10,7 +10,7 @@ import { COMMAND_KEY, SYNC_AT_KEY, freshCommand, syncAllowed } from './command';
 import { ADP_KEY, DATASET_KEY, RUN_KEY, SHEETS_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, gmDelete, gmGet, gmMigrate, gmOpenTab, gmSet, gmWatch } from './gm';
 import { EARLIER_NAME, migrateStorage } from '../shared/rename';
 import { NoPriceDay, SessionEnded, SiteTrouble, parseAdpStore, readAdpHistory, type AdpStore } from '../shared/adp/mykplan';
-import { adpAsk, adpDue, authPage, isAdpTimeout, mayLead, mayReenter, shouldOpenAdp, timeoutNext, type Lead, mykplanPost, nextResume, resumeTries } from './adp-sync';
+import { adpAsk, adpDue, authPage, isAdpTimeout, mayLead, mayReenter, shouldOpenTab, timeoutNext, type Lead, mykplanPost, nextResume, resumeTries } from './adp-sync';
 import { MYKPLAN_ENTRY, MYKPLAN_HOME, POSITIONS_URL } from './header';
 import { PAGE_TAG, askGrid, injectPageReader } from './inject';
 import { pagePost, readHistory } from './history-sync';
@@ -64,6 +64,10 @@ const ADP_RELOAD_KEY = 'accounts.adpReload'; // { at }: the tab reloaded for a r
 const PANEL_KEY = 'accounts.panelOpen';
 // an open mykplan tab says so every minute (ms of its last beat): 👀 opens one only when none is open
 const ADP_TAB_KEY = 'accounts.adpTabSeen';
+// the same for Fidelity (owner 2026-12-01: after a reload only the 401k tab came back): a Fidelity tab of the script beats,
+// and a reload of the viewer with 👀 on opens Positions in the background when none does
+const FIDELITY_TAB_KEY = 'accounts.fidelityTabSeen';
+const FIDELITY_OPENED_KEY = 'accounts.fidelityOpenedAt';
 const ADP_REENTER_KEY = 'accounts.adpReenterAt'; // when the tab last went through mykplan's entry for a fresh session
 // a hidden sign-in came to the front {at, site}; the viewer tab seen last {id, at}; a login that ended: focus back {at}
 const SURFACED_KEY = 'accounts.surfaced';
@@ -120,9 +124,20 @@ function beatAdpTab(onLead?: (lead: boolean) => void): void {
   window.addEventListener('pagehide', () => { gmDelete(ADP_TAB_KEY); if (adpLeads()) gmDelete(ADP_LEAD_KEY); });
 }
 // the viewer's 👀 or reload: a mykplan tab in the background unless one is open or one was opened a moment ago
+function beatFidelityTab(): void {
+  const beat = () => gmSet(FIDELITY_TAB_KEY, Date.now());
+  beat();
+  setInterval(beat, 60_000);
+}
+function openFidelityTab(): void {
+  const now = Date.now();
+  if (!shouldOpenTab({ seen: gmGet<number>(FIDELITY_TAB_KEY, 0), openedAt: gmGet<number>(FIDELITY_OPENED_KEY, 0), now, fresh: ADP_TAB_FRESH_MS })) return;
+  gmSet(FIDELITY_OPENED_KEY, now);
+  gmOpenTab(POSITIONS_URL);
+}
 function openAdpTab(asked = false): void {
   const now = Date.now();
-  if (!shouldOpenAdp({ seen: gmGet<number>(ADP_TAB_KEY, 0), openedAt: gmGet<number>(ADP_OPENED_KEY, 0), now, fresh: ADP_TAB_FRESH_MS, asked })) return;
+  if (!shouldOpenTab({ seen: gmGet<number>(ADP_TAB_KEY, 0), openedAt: gmGet<number>(ADP_OPENED_KEY, 0), now, fresh: ADP_TAB_FRESH_MS, asked })) return;
   gmSet(ADP_OPENED_KEY, now);
   gmOpenTab(MYKPLAN_HOME);
 }
@@ -175,6 +190,7 @@ function announceNotice(level: NoticeLevel, words: Word[], site: NoticeSite): vo
 }
 
 function onPortfolio(): void {
+  beatFidelityTab();
   let lastRead = 0;
   let lastWrite = 0;
   let asked = false; // the next copy of the grid was asked for (a command of the viewer): taken at once, the sheet written at once
@@ -618,7 +634,7 @@ function onLogin(site: Site = 'fidelity'): void {
   const badge = mountBadge(VERSION, () => {}, loginHooks(site), site === 'adp' ? 'adp' : 'fidelity', panelHooks());
   followPanel(badge);
   badge.status('log in (or save the login under 🔑): reading starts after the login');
-  if (site === 'adp') beatAdpTab();
+  if (site === 'adp') beatAdpTab(); else beatFidelityTab();
   // a sync asked while logged out: continue on Positions after this login
   if (site === 'fidelity' && freshCommand(gmGet<string | null>(COMMAND_KEY, null), Date.now())) {
     gmSet(RESUME_KEY, { at: Date.now() });
@@ -752,7 +768,7 @@ function onViewer(): void {
       gmSet(ADP_COMMAND_KEY, JSON.stringify({ mode: 'sync', at: Date.now() }));
       // a reload while 👀 is on and no mykplan tab is open opens one in the background: it takes the command on load
       // (owner 2026-11-30: "why we dont do a refresh for adp site on viewer refresh?")
-      if (fromThisPage(e) && gmGet<boolean>(WATCH_KEY, false) === true) openAdpTab();
+      if (fromThisPage(e) && gmGet<boolean>(WATCH_KEY, false) === true) { openAdpTab(); openFidelityTab(); }
     }
     if (e.data.type === 'accounts:watch-set' && typeof e.data.on === 'boolean') {
       gmSet(WATCH_KEY, e.data.on);
@@ -812,7 +828,7 @@ function onViewer(): void {
 // page code reads it (shared/rename.ts). A new key goes into this list (main-keys.test.ts checks it). The saved login
 // is the one key that is NOT moved: the password is never read outside the login form (login-guard.test.ts), so its
 // earlier copy is only dropped, unread, and the owner saves the login once more under 🔑
-export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY, ADP_LEAD_KEY, ADP_REENTER_KEY, SURFACED_KEY, VIEWER_SEEN_KEY, FOCUS_BACK_KEY];
+export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY, ADP_LEAD_KEY, ADP_REENTER_KEY, SURFACED_KEY, VIEWER_SEEN_KEY, FOCUS_BACK_KEY, FIDELITY_TAB_KEY, FIDELITY_OPENED_KEY];
 gmMigrate(STORED_KEYS);
 gmDelete(`${EARLIER_NAME}.login`);
 // the panel's own "minimized" mark in the Fidelity page's localStorage
