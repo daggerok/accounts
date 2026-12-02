@@ -2,7 +2,7 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { COLUMNS_V, DEFAULT_PREFS, loadPrefs } from './prefs';
+import { COLUMNS_V, DEFAULT_PREFS, loadPrefs, withFirstColumns } from './prefs';
 import { NEW_COLUMNS_BY_V, NEW_COLUMN_KEYS } from './position-columns';
 
 const load = (json: string | null) => loadPrefs({ getItem: () => json });
@@ -75,4 +75,12 @@ test('ADP pages keep their own periods, apart from the Fidelity ones (owner 2026
   const q = load('{"period":"3M","activityPeriod":"1M"}');
   expect([q.adpPeriod, q.adpActivityPeriod]).toEqual([DEFAULT_PREFS.adpPeriod, DEFAULT_PREFS.adpActivityPeriod]);
   expect(load('{"adpPeriod":"junk","adpActivityPeriod":"junk"}').adpPeriod).toBe('1Y');
+});
+
+test('a view saved before version 8 gets Fund. shown and first; a later or default view is left as it is', () => {
+  expect(withFirstColumns(['fundamentals', 'sector'], ['drip', 'fundamentals', 'sector'], 7)).toEqual({ hidden: ['sector'], columns: ['fundamentals', 'drip', 'sector'] });
+  expect(withFirstColumns([], [], 7)).toEqual({ hidden: [], columns: [] }); // the default order has it first already
+  expect(withFirstColumns(['fundamentals'], ['drip'], 8)).toEqual({ hidden: ['fundamentals'], columns: ['drip'] });
+  const old = load(JSON.stringify({ hidden: ['fundamentals'], columns: ['drip', 'symbol'], columnsV: 7 }));
+  expect([old.hidden.indexOf('fundamentals'), old.columns[0]]).toEqual([-1, 'fundamentals']);
 });
