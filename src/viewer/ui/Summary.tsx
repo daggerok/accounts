@@ -1,5 +1,6 @@
 /// <reference lib="esnext" />
-import type { Account, Dataset } from '../../shared/model';
+import type { Account, Dataset, Position } from '../../shared/model';
+import { FundamentalsLink, hasFundamentals } from './Fundamentals';
 import { ACCOUNT_SORTS, movers, ofKind, payoutTotal, sortAccounts, sortDividends, yieldNote, DIV_CHIPS, DIV_WINDOWS, DIV_WHEN, PAST_WINDOWS, windowStart, divChips, divSizeOf, setDivSize, toggleDivChip, type AccountSort, type DivChip, type MedianSpan } from '../app/derive';
 import { MOVERS_MAX, accountBetas, dividendsView, incomeView, summaryBase } from '../app/summary';
 import { BalanceChart, PnlRows } from './BalanceChart';
@@ -51,10 +52,18 @@ const INCOME_TILE = (): Record<MedianSpan, IncomeWords> => ({
 });
 
 // a line of tickers in one colour, the commas plain
-function Tickers({ symbols, tone, title }: { symbols: string[]; tone: 'gain' | 'loss'; title: string }) {
+// a stock's ticker opens its Fundamentals window (owner 2026-12-02), an ETF's stays plain text
+function Tickers({ ps, tone, title }: { ps: Position[]; tone: 'gain' | 'loss'; title: string }) {
+  const one = Array.from(new Map(ps.map((p) => [p.symbol, p] as [string, Position])).values());
   return (
     <div title={title} data-tickers={tone}>
-      {Array.from(new Set(symbols)).map((s, i) => <span key={s}>{i > 0 && <span className="text-slate-400">, </span>}<span className={`${tone} font-medium`}>{s}</span></span>)}
+      {one.map((p, i) => (
+        <span key={p.symbol}>{i > 0 && <span className="text-slate-400">, </span>}
+          {hasFundamentals(p)
+            ? <FundamentalsLink p={p} className={`${tone} font-medium underline decoration-dotted underline-offset-2 hover:decoration-solid`}>{p.symbol}</FundamentalsLink>
+            : <span className={`${tone} font-medium`}>{p.symbol}</span>}
+        </span>
+      ))}
     </div>
   );
 }
@@ -232,16 +241,6 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
         ) : <Empty text={t('No ex-dividend dates until {date}', { date: siteDate(divsUntil) })} />}
       </Card>
 
-      <Card id="near52" pulse={mark(n52.highs.map((p) => p.symbol), n52.lows.map((p) => p.symbol))} title={t('Near a 52-week high or low')} expand={<RangeTable highs={n52.highs} lows={n52.lows} />}>
-        {n52.highs.length || n52.lows.length ? (
-          <div className="flex flex-col gap-2 text-sm">
-            {/* no High: and Low: words (owner 2026-11-24): the tickers near a high are green, near a low red */}
-            {n52.highs.length > 0 && <Tickers symbols={n52.highs.map((p) => p.symbol)} tone="gain" title={t('Near its 52-week high')} />}
-            {n52.lows.length > 0 && <Tickers symbols={n52.lows.map((p) => p.symbol)} tone="loss" title={t('Near its 52-week low')} />}
-          </div>
-        ) : <Empty text={t('Nothing within 3% of its 52-week high or low')} />}
-      </Card>
-
       <Card id="sector" pulse={mark(sectors.map((x) => [x.name, x.value]))} title={t('Sector allocation')} tools={<ViewSwitch id="sector" />} expand={<AllocationBig id="sector" slices={sectors} />}><Allocation id="sector" slices={sectors} /></Card>
       <Card id="type" pulse={mark(types.map((x) => [x.name, x.value]))} title={t('Security type allocation')} tools={<ViewSwitch id="type" />} expand={<AllocationBig id="type" slices={types} />}><Allocation id="type" slices={types} /></Card>
       {/* MTD / M | QTD / Q | YTD / Y, the shortest first (owner 2026-11-30: "use proper order MTD QTD YTD All time"): each is meant to show received so far / the total of the current
@@ -297,6 +296,17 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
         {incY.received === null && incQ.received === null && incM.received === null && (
           <p className="text-xs text-slate-500 dark:text-slate-400" data-income-hint>{t('Needs the transactions history: update the script (the button in the navbar), then open Fidelity once')}</p>
         )}
+      </Card>
+
+      {/* under Income (owner 2026-12-02: "move Near a 52-week high or low below Income") */}
+      <Card id="near52" pulse={mark(n52.highs.map((p) => p.symbol), n52.lows.map((p) => p.symbol))} title={t('Near a 52-week high or low')} expand={<RangeTable highs={n52.highs} lows={n52.lows} />}>
+        {n52.highs.length || n52.lows.length ? (
+          <div className="flex flex-col gap-2 text-sm">
+            {/* no High: and Low: words (owner 2026-11-24): the tickers near a high are green, near a low red */}
+            {n52.highs.length > 0 && <Tickers ps={n52.highs} tone="gain" title={t('Near its 52-week high')} />}
+            {n52.lows.length > 0 && <Tickers ps={n52.lows} tone="loss" title={t('Near its 52-week low')} />}
+          </div>
+        ) : <Empty text={t('Nothing within 3% of its 52-week high or low')} />}
       </Card>
     </div>
   );
