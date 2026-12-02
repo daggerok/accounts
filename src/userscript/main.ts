@@ -12,6 +12,7 @@ import { EARLIER_NAME, migrateStorage } from '../shared/rename';
 import { NoPriceDay, SessionEnded, SiteTrouble, parseAdpStore, readAdpHistory, type AdpStore } from '../shared/adp/mykplan';
 import { adpAsk, adpDue, authPage, isAdpTimeout, mayLead, mayReenter, shouldOpenTab, timeoutNext, type Lead, mykplanPost, nextResume, resumeTries } from './adp-sync';
 import { MYKPLAN_ENTRY, MYKPLAN_HOME, POSITIONS_URL } from './header';
+import { NEWEST_KEY, versionStep } from './version-sync';
 import { PAGE_TAG, askGrid, injectPageReader } from './inject';
 import { pagePost, readHistory } from './history-sync';
 import { PERF_FLOW_URL, parsePerf, perfDue, perfRequest } from '../shared/performance';
@@ -828,7 +829,7 @@ function onViewer(): void {
 // page code reads it (shared/rename.ts). A new key goes into this list (main-keys.test.ts checks it). The saved login
 // is the one key that is NOT moved: the password is never read outside the login form (login-guard.test.ts), so its
 // earlier copy is only dropped, unread, and the owner saves the login once more under 🔑
-export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY, ADP_LEAD_KEY, ADP_REENTER_KEY, SURFACED_KEY, VIEWER_SEEN_KEY, FOCUS_BACK_KEY, FIDELITY_TAB_KEY, FIDELITY_OPENED_KEY];
+export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY, ADP_LEAD_KEY, ADP_REENTER_KEY, SURFACED_KEY, VIEWER_SEEN_KEY, FOCUS_BACK_KEY, FIDELITY_TAB_KEY, FIDELITY_OPENED_KEY, NEWEST_KEY];
 gmMigrate(STORED_KEYS);
 gmDelete(`${EARLIER_NAME}.login`);
 // the panel's own "minimized" mark in the Fidelity page's localStorage
@@ -971,6 +972,26 @@ function onAdpTimeout(): void {
   gmWatch(ADP_COMMAND_KEY, (raw) => check(!!freshCommand(raw, Date.now())));
   setInterval(() => check(false), DUE_TICK_MS);
 }
+
+// an older copy of the script in an open tab reloads once a newer one runs anywhere (version-sync.ts); a sign-in page
+// never reloads (it would lose the login it is typing)
+function followNewestScript(): void {
+  const signin = (location.hostname === 'online.adp.com' && isAdpSignin(location.pathname, location.search))
+    || (location.hostname === 'digital.fidelity.com' && isLoginPage(location.pathname));
+  const RELOADED = 'accounts.reloadedForScript';
+  const reloadedFor = (): string | null => { try { return sessionStorage.getItem(RELOADED); } catch { return null; } };
+  const act = () => {
+    const step = versionStep({ mine: VERSION, seen: gmGet<string | null>(NEWEST_KEY, null), reloadable: !signin, reloadedFor: reloadedFor() });
+    if (step === 'write') gmSet(NEWEST_KEY, VERSION);
+    if (step === 'reload') {
+      try { sessionStorage.setItem(RELOADED, gmGet<string>(NEWEST_KEY, '')); } catch { /* no session storage: one reload anyway */ }
+      location.reload();
+    }
+  };
+  act();
+  gmWatch(NEWEST_KEY, () => act());
+}
+followNewestScript();
 
 if (location.hostname === 'mykplan.adp.com' && isAdpTimeout(location.pathname)) onAdpTimeout();
 else if (location.hostname === 'mykplan.adp.com') onMykplan();
