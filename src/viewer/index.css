@@ -9,10 +9,10 @@
 
 
 html, body { margin: 0; }
-:root { --gain: #15803d; --loss: #dc2626; --strong: #0f172a; --brand: #368727; --card-bg: #ffffff;
+:root { --gain: #15803d; --loss: #dc2626; --strong: #0f172a; --warn: #d97706; --brand: #368727; --card-bg: #ffffff;
   /* categorical slots, fixed order (dataviz skill reference palette, validated on #ffffff and #0f172a) */
   --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --s6: #008300; --s7: #6250d6; --s8: #e34948; --s-other: #94a3b8; }
-:root.dark { --gain: #4ade80; --loss: #f87171; --strong: #f1f5f9; --brand: #6abf4b; --card-bg: #0f172a;
+:root.dark { --gain: #4ade80; --loss: #f87171; --strong: #f1f5f9; --warn: #fbbf24; --brand: #6abf4b; --card-bg: #0f172a;
   --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #0ca30c; --s7: #9085e9; --s8: #e66767; --s-other: #64748b; }
 /* color palettes (src/shared/theme PALETTES): the accent of everything that is ours, set on html[data-palette] before the
    first paint. green is the default above and below; indigo is gex's Indigo Desk, blue the investments blue.
