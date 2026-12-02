@@ -4,7 +4,7 @@
 // (DRIP) as two rows; here they are ONE line: what was paid, and beside it what the payment bought, or nothing when it
 // was too small to buy 0.001 share. More kinds of activity (trades, transfers, contributions) come later
 import { addDays, addMonths } from '../../shared/dates';
-import type { Txn } from '../../shared/transactions';
+import { isInterest, type Txn } from '../../shared/transactions';
 
 export type PayKind = 'dividend' | 'interest';
 /** one payment and what it bought. `amount`: the money paid; `drip`: the reinvestment of that day, or null */
@@ -27,7 +27,6 @@ export interface PayLine {
 // DV = dividend or interest (Fidelity's category), paid in (D) or spent on the reinvestment buy (W, RIN or sub RN)
 const isPay = (t: Txn): boolean => t.cat === 'DV' && t.dir === 'D';
 const isReinvest = (t: Txn): boolean => t.mnemonic === 'RIN' || t.sub === 'RN' || (t.cat === 'DV' && t.dir === 'W');
-const isInterest = (t: Txn): boolean => t.mnemonic === 'INT' || /^\s*INTEREST\b/i.test(t.desc);
 // "DIV OF $0.08 PENDING REINVESTMENT as of 2026-11-27 EATON CORPORATION PLC (ETN) (Cash)": the amount is in the words
 const PENDING = /^\s*DIV OF \$([\d,]*\.?\d+) PENDING\b/i;
 const pendingAmount = (t: Txn): number | undefined => { const m = PENDING.exec(t.desc); return m ? Number(m[1]!.replace(/,/g, '')) : undefined; };

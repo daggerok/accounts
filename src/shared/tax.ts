@@ -166,14 +166,3 @@ export function qualifiedBySymbol(rows: readonly Txn[]): Map<string, QualifiedOf
   });
   return out;
 }
-
-/** the dollars of the marked payments of some accounts in [from, to]: qualified, non-qualified */
-export function qualifiedTotals(rows: readonly Txn[], accounts: Set<string>, from: string, to: string): { yes: number; no: number } {
-  let yes = 0;
-  let no = 0;
-  rows.forEach((r) => {
-    if (!r.qualified || r.cancelled || !accounts.has(r.account) || r.date < from || r.date > to) return;
-    if (r.qualified === 'yes') yes += r.net; else no += r.net;
-  });
-  return { yes: Math.round(yes * 100) / 100, no: Math.round(no * 100) / 100 };
-}

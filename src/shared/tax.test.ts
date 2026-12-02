@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
 import type { Txn } from './transactions';
-import { markQualified, mergeMarks, parseTaxDetail, parseTaxStore, qualifiedBySymbol, qualifiedTotals, shelterOf, taxKey, taxRequest, taxable, withYear, yearsToRead } from './tax';
+import { markQualified, mergeMarks, parseTaxDetail, parseTaxStore, qualifiedBySymbol, shelterOf, taxKey, taxRequest, taxable, withYear, yearsToRead } from './tax';
 
 // made-up accounts, securities and amounts
 const item = (boxNumber: string, recordType: string, cusip: string | null, entryDate: string | null, transactionAmount = '1.00') => ({ boxNumber, recordType, cusip, entryDate, transactionAmount, formType: '1099-DIV' });
@@ -102,8 +102,6 @@ test('per ticker and in dollars', () => {
   expect(by.get('BBB')).toEqual({ kind: 'no', yes: 0, no: 1, held: 0 });
   expect(by.get('CCC')).toEqual({ kind: 'mixed', yes: 1, no: 1, held: 0 });
   expect(by.has('DDD')).toBe(false);
-  expect(qualifiedTotals(rows, new Set(['T1']), '2026-01-01', '2026-12-31')).toEqual({ yes: 6, no: 5 });
-  expect(qualifiedTotals(rows, new Set(['T1']), '2026-06-01', '2026-12-31')).toEqual({ yes: 3, no: 0 });
 });
 
 test('the stored tax info is read back or refused', () => {
