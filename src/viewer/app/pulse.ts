@@ -7,12 +7,18 @@
 
 export interface PulseMark { key: string; version: string }
 
+/**
+ * A version may join several sources with '|' (the positions read time, the transactions read time). A source that is
+ * still missing (an empty part) is loading, not old: its first arrival after a page load is not new data (owner
+ * 2026-12-02: after a reload Income always glowed, as the transactions came from the cache a moment after the positions)
+ */
+const loading = (version: string): boolean => version.split('|').some((part) => !part);
 export function shouldPulse(prev: PulseMark | null, next: PulseMark): boolean {
-  return !!prev && prev.version !== next.version && prev.key !== next.key;
+  return !!prev && !loading(prev.version) && prev.version !== next.version && prev.key !== next.key;
 }
 
 /** a short text of what a card shows: rounded numbers and names, stable for equal content */
 export const pulseKey = (...parts: unknown[]): string => JSON.stringify(parts, (_k, v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v));
 
-/** how long a card glows: three soft pulses */
-export const PULSE_MS = 2700;
+/** how long a card glows: three soft, slow pulses of 1.6 s (owner 2026-12-02: "a little bit slower and longer") */
+export const PULSE_MS = 4800;

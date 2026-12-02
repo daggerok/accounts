@@ -101,8 +101,9 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
   // Fidelity's annual estimate: the accounts' own for All (cash interest in it), the positions' sum for ETFs or Stocks
   const { Y: incY, Q: incQ, M: incM, estAnnual } = useMemo(() => incomeView(txns, accounts, ps, pr.incomeOf, today, tot.estAnnualIncome), [txns, accounts, ps, pr.incomeOf, today, tot.estAnnualIncome]);
   // each card's numbers and the data version they came from: a card glows when new data changed it (app/pulse.ts)
-  const version = `${ds.builtAt}|${txns?.at ?? ''}`;
-  const mark = (...parts: unknown[]): PulseMark => ({ key: pulseKey(...parts), version });
+  // the positions' read time for the cards made of positions; Income also waits for the transactions (app/pulse.ts loading)
+  const mark = (...parts: unknown[]): PulseMark => ({ key: pulseKey(...parts), version: ds.builtAt });
+  const markTx = (...parts: unknown[]): PulseMark => ({ key: pulseKey(...parts), version: `${ds.builtAt}|${txns?.at ?? ''}` });
 
   return (
     // the space between cards equals the space from the screen edge to the navbar: 16 px, 24 px from lg (owner 2026-11-24)
@@ -215,7 +216,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
           2026-12-01: "Multiselections MTD/M QTD/Q YTD/Y chips so we will control what we wanna see", "these should be
           viewed separately ... in a middle"); on a phone a line of their own under the title's, at the right edge like
           every line of chips */}
-      <Card id="income" pulse={mark(incM, incQ, incY)} title={t('Income')}
+      <Card id="income" pulse={markTx(incM, incQ, incY)} title={t('Income')}
         lead={<SpanPills place="middle" value={pr.incomeSpans} of={INCOME_SPANS} labelOf={(s) => INCOME_NAME()[s] ?? s} label={t('Time spans of the card')} onChange={(v) => animate(() => setPrefs({ incomeSpans: v }))} />}
         tools={<KindFilter value={pr.incomeOf} label={t('Income of')} onChange={(v) => animate(() => setPrefs({ incomeOf: v }))} />}>
         {/* the tiles take the width their numbers need, never cut (owner 2026-11-24: "values without ...", the year wider);
