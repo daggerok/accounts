@@ -15,7 +15,7 @@ import type { PulseMark } from '../app/pulse';
 // `pulse`: what the card shows and the data version it came from: the border glows when new data changed it (app/pulse.ts)
 export function Card({ id, title, titleHint, children, tools, lead, expand, bigTools, pulse }: { id: string; title: string; titleHint?: string; children: React.ReactNode; tools?: React.ReactNode; lead?: React.ReactNode; expand?: React.ReactNode; bigTools?: React.ReactNode; pulse?: PulseMark }) {
   const [open, setOpen] = useState(false);
-  const glowing = usePulse(pulse);
+  const glowing = usePulse(pulse, title);
   const box = useRef<HTMLElement>(null);
   return (
     <section ref={box} className="card mb-4 lg:mb-6 flex w-full break-inside-avoid flex-col gap-3" style={{ viewTransitionName: `card-${id}` } as React.CSSProperties} data-card={id} data-pulse={glowing ? 'on' : undefined}>

@@ -77,7 +77,7 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
   }, [found, drawn < found]);
   const totals = useMemo(() => payTotals(table.rows), [table.rows]);
   // the box glows when a new transactions read brought new payments (app/pulse.ts)
-  const glowing = usePulse({ key: pulseKey(all.length, all[0]?.date, payTotals(all).paid), version: store?.at ?? '' });
+  const glowing = usePulse({ key: pulseKey(all.length, all[0]?.date, payTotals(all).paid), version: store?.at ?? '', site: 'fidelity' }, t('Fidelity Activity'));
   const cell = (key: string) => `px-2 py-1.5 ${RIGHT.indexOf(key) >= 0 ? 'num text-right' : 'text-left'}`;
   return (
     <section className="card flex min-h-0 flex-col gap-3" data-activity data-pulse={glowing ? 'on' : undefined}>

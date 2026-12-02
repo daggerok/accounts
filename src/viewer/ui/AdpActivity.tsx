@@ -69,7 +69,7 @@ export const AdpActivity = memo(function AdpActivity({ store, hidden, today }: {
   }, [found, drawn < found]);
   const totals = useMemo(() => adpTotals(table.rows), [table.rows]);
   // the box glows when a new 401k read brought new rows (app/pulse.ts)
-  const glowing = usePulse({ key: pulseKey(store.rows.length, store.through), version: store.at });
+  const glowing = usePulse({ key: pulseKey(store.rows.length, store.through), version: store.at, site: 'adp' }, t('ADP Activity'));
   const cell = (k: string) => `px-2 py-1.5 ${RIGHT.indexOf(k) >= 0 ? 'num text-right' : 'text-left'}`;
   const kind = KIND_NAME();
   const src = SOURCE_NAME();

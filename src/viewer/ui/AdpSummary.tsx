@@ -52,7 +52,7 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
   const facts = returnFacts(read ? { change: gain, pct: putIn > 0 ? (gain / putIn) * 100 : null } : null, dividends);
   const noBalance = t('The balance comes with the next read on mykplan');
   // each card glows when a new read of the 401k changed its numbers (app/pulse.ts)
-  const mark = (...parts: unknown[]): PulseMark => ({ key: pulseKey(...parts), version: store.at });
+  const mark = (...parts: unknown[]): PulseMark => ({ key: pulseKey(...parts), version: store.at, site: 'adp' });
   // on a wide screen the chart's card reaches down to the footer (owner 2026-12-01: "I want to see my chart takes whole
   // page high"): the chart takes what the card's head and period chips leave of the room (useFill); a narrower window
   // keeps the card's usual chart

@@ -275,7 +275,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   const all = useMemo(() => withQualified(positionsIn(ds, accounts), qualified, shelters, t), [ds, accounts, qualified, shelters]);
   const several = accounts.length > 1;
   // the table glows when a new read changed the shown positions (app/pulse.ts)
-  const pulseOn = usePulse({ key: useMemo(() => pulseKey(all.map((p) => [p.account, p.symbol, p.quantity, p.lastPrice])), [all]), version: ds.builtAt });
+  const pulseOn = usePulse({ key: useMemo(() => pulseKey(all.map((p) => [p.account, p.symbol, p.quantity, p.lastPrice])), [all]), version: ds.builtAt, site: 'fidelity' }, t('Fidelity Positions'));
   // merge (owner 2026-11-25): with several accounts shown and the switch next to the Positions tab on, one line per
   // ticker; everything below (types, filters, sort, the count, the row window) works on these lines
   const merging = mergeOn(pr.merge, accounts.length);
