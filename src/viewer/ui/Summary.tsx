@@ -35,6 +35,14 @@ import { maskAccount, pct, qty, signedUsd, siteDate, usd, usd0 } from './format'
 // the Income tiles' and chips' words: received this month / the month's total
 const INCOME_NAME = (): Partial<Record<Span, string>> => ({ MTD: t('MTD / M'), QTD: t('QTD / Q'), YTD: t('YTD / Y') });
 
+// the words of an Income tile: what the big number is, the average line (the year has none) and their tooltips
+interface IncomeWords { received: string; receivedHint: string; average: string; averageHint: string }
+const INCOME_TILE = (): Record<'M' | 'Q' | 'Y', IncomeWords> => ({
+  M: { received: t('Received this month'), receivedHint: t('Dividends and interest paid into the shown accounts since the 1st of the month, from the transactions history'), average: t('Average month'), averageHint: t("Fidelity's estimate of the yearly income at today's holdings, divided by 12. Months when the quarterly payers pay (March, June, September, December for most) are above it, the others below") },
+  Q: { received: t('Received this quarter'), receivedHint: t('Dividends and interest paid into the shown accounts since the quarter began, from the transactions history'), average: t('Average quarter'), averageHint: t("Fidelity's estimate of the yearly income at today's holdings, divided by 4") },
+  Y: { received: t('Received this year'), receivedHint: t('Dividends and interest paid into the shown accounts since January 1, from the transactions history'), average: '', averageHint: '' },
+});
+
 // a line of tickers in one colour, the commas plain
 function Tickers({ symbols, tone, title }: { symbols: string[]; tone: 'gain' | 'loss'; title: string }) {
   return (
@@ -219,23 +227,29 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
       <Card id="income" pulse={markTx(incM, incQ, incY)} title={t('Income')}
         lead={<SpanPills place="middle" value={pr.incomeSpans} of={INCOME_SPANS} labelOf={(s) => INCOME_NAME()[s] ?? s} label={t('Time spans of the card')} onChange={(v) => animate(() => setPrefs({ incomeSpans: v }))} />}
         tools={<KindFilter value={pr.incomeOf} label={t('Income of')} onChange={(v) => animate(() => setPrefs({ incomeOf: v }))} />}>
-        {/* the tiles take the width their numbers need, never cut (owner 2026-11-24: "values without ...", the year wider);
-            the total is in whole dollars; on a narrow card they wrap */}
-        <div className="flex flex-wrap justify-between gap-x-6 gap-y-3" data-income>
-          {shownSpans(pr.incomeSpans, INCOME_SPANS).map((span) => ({ key: span[0]!, name: INCOME_NAME()[span] ?? span, v: span === 'MTD' ? incM : span === 'QTD' ? incQ : incY })).map(({ key, name, v }) => (
+        {/* the shown tiles side by side in equal columns, every line of a tile level with the same line of the others
+            (subgrid rows): a label that wraps moves the whole row down, never one tile; a column is never narrower than a
+            big number, so on a phone the year goes under the month (owner 2026-11-24: "values without ..."); the
+            expected total is in whole dollars. No row gap (a subgrid takes it between its own lines): the label's top
+            padding parts the wrapped tiles, the -mt-3 takes it back on the first row */}
+        <div className="-mt-3 grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-x-4" data-income>
+          {shownSpans(pr.incomeSpans, INCOME_SPANS).map((span) => ({ key: span[0]!, words: INCOME_TILE()[span[0] as 'M' | 'Q' | 'Y'], v: span === 'MTD' ? incM : span === 'QTD' ? incQ : incY })).map(({ key, words, v }) => (
             // received so far is a fact only the transactions history gives (owner 2026-11-24: the estimate from today's
-            // shares overstated it): -- until it is read; the total is the plan at today's holdings
-            <div key={key} className="flex-auto" data-income-period={key} title={v.received === null ? t('planned {total} at today\'s holdings; still to come {coming}', { total: usd(v.planned), coming: usd(v.coming) }) : t('received {received} of the planned {total}; still to come {coming}', { received: usd(v.received), total: usd(v.planned), coming: usd(v.coming) })}>
-              <div className="text-xs text-slate-500 dark:text-slate-400">{name}</div>
+            // shares overstated it): -- until it is read; the expected total is received + still to come at today's
+            // holdings. Every line says in words what its number is, and its tooltip how it is counted (owner 2026-12-02:
+            // "make the Income labels clearer with tooltips")
+            <div key={key} className="row-span-6 grid grid-rows-subgrid" data-income-period={key}>
+              <div className="pt-3 text-xs text-slate-500 dark:text-slate-400" title={words.receivedHint}>{words.received}</div>
               <div className="num whitespace-nowrap">{v.received === null
                 ? <span className="text-xl font-semibold text-slate-400 sm:text-2xl" title={t('Needs the transactions history: update the script (the button in the navbar), then open Fidelity once')}>--</span>
-                : <span className="text-xl font-semibold sm:text-2xl">{usd(v.received)}</span>} <span className="text-sm text-slate-500 dark:text-slate-400">/ {usd0(v.planned)}</span></div>
-              {/* progress of the facts towards the plan */}
-              <div className="mt-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-1.5 rounded-full transition-[width] duration-300" style={{ width: `${v.received !== null && v.planned > 0 ? Math.min(100, (v.received / v.planned) * 100) : 0}%`, background: 'var(--brand)' }} /></div>
-              {/* On average first, then the share of the balance (owner 2026-11-24); the year has no average, an empty line
-                  keeps its share level with the others */}
-              <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{key === 'Y' ? '\u00a0' : <>{t('On average')}: <span className="num">{usd(estAnnual / (key === 'Q' ? 4 : 12))}</span></>}</div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">{tot.balance > 0 ? t('{pct} of the balance', { pct: pct((v.planned / tot.balance) * 100) }) : ''}</div>
+                : <span className="text-xl font-semibold sm:text-2xl" title={words.receivedHint}>{usd(v.received)}</span>}</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400" title={t('Expected for the whole period: received so far plus {coming} still to come from the positions held today, by their next pay dates', { coming: usd(v.coming) })} data-income-expected>{t('of {total} expected', { total: usd0(v.planned) })}</div>
+              {/* progress of the facts towards the expected total */}
+              <div className="mt-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800" title={t('The share of the expected total already received')}><div className="h-1.5 rounded-full transition-[width] duration-300" style={{ width: `${v.received !== null && v.planned > 0 ? Math.min(100, (v.received / v.planned) * 100) : 0}%`, background: 'var(--brand)' }} /></div>
+              {/* the average first, then the share of the balance (owner 2026-11-24); the year has no average, an empty
+                  line keeps its share level with the others */}
+              <div className="mt-1 text-xs text-slate-500 dark:text-slate-400" title={words.averageHint}>{words.average ? <>{words.average}: <span className="num">{usd(estAnnual / (key === 'Q' ? 4 : 12))}</span></> : '\u00a0'}</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400" title={t('The expected total of the period divided by the balance of the shown accounts today')}>{tot.balance > 0 ? t('Expected = {pct} of the balance', { pct: pct((v.planned / tot.balance) * 100) }) : ''}</div>
             </div>
           ))}
         </div>
@@ -247,8 +261,8 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
         {/* the dividends of this year that Fidelity's tax info lists as qualified, out of all it lists (owner 2026-11-28);
             only the taxable accounts are listed, and every kind of security: the ETFs and Stocks chips do not cut it */}
         {qualifiedYear.yes + qualifiedYear.no > 0 && (
-          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400" title={t("Dividends paid this year in the shown taxable accounts, by Fidelity's tax info: qualified out of qualified and ordinary together; preliminary until the 1099")} data-income-qualified>
-            {t('Qualified dividends this year')}: <span className="num font-medium text-slate-700 dark:text-slate-200">{usd(qualifiedYear.yes)}</span> <span className="num">({pct((qualifiedYear.yes / (qualifiedYear.yes + qualifiedYear.no)) * 100)})</span> {t('of')} <span className="num">{usd(qualifiedYear.yes + qualifiedYear.no)}</span>
+          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400" title={t("Only the dividends of this year that Fidelity's tax info already marks as qualified or ordinary, in the shown taxable accounts. Interest, payments into Roth and IRA accounts (no 1099) and payments Fidelity has not marked yet are not in it, so the sum is smaller than Received this year; preliminary until the 1099")} data-income-qualified>
+            {t('Qualified dividends this year')}: <span className="num font-medium text-slate-700 dark:text-slate-200">{usd(qualifiedYear.yes)}</span> <span className="num">({pct((qualifiedYear.yes / (qualifiedYear.yes + qualifiedYear.no)) * 100)})</span> {t('of {total} marked for tax by Fidelity', { total: usd(qualifiedYear.yes + qualifiedYear.no) })}
           </p>
         )}
       </Card>
