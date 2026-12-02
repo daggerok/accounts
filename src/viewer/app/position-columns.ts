@@ -102,6 +102,11 @@ export const NEW_COLUMNS_BY_V: Record<number, string[]> = {
   // owner 2026-11-27: the shares of the adjusted threshold
   7: ['dripMinAdj'],
 };
+/**
+ * The columns that move to the front, shown, for a view saved before that version (owner 2026-12-02: "by default I want
+ * to see fundamentals as a first column and name it Fund.")
+ */
+export const FIRST_COLUMNS_BY_V: Record<number, string[]> = { 8: ['fundamentals'] };
 export const NEW_COLUMN_KEYS: string[] = Object.keys(NEW_COLUMNS_BY_V).map(Number).sort((a, b) => a - b).reduce<string[]>((all, v) => all.concat(NEW_COLUMNS_BY_V[v]!), []);
 /**
  * What a new browser hides (owner 2026-11-27: "Adj will be used for regular columns ... Non-adj ... which we won't be

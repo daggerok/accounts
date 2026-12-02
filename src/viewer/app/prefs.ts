@@ -6,7 +6,7 @@ import { asPair, type TaxPick } from './pair';
 import { ALL_PERIODS, periodAlias, type Period } from '../../shared/history';
 import { createStore } from '../../shared/store';
 import { cleanFilters, cleanTypes, type ColumnType } from '../../shared/typed-columns';
-import { DEFAULT_HIDDEN, NEW_COLUMNS_BY_V } from './position-columns';
+import { DEFAULT_HIDDEN, FIRST_COLUMNS_BY_V, NEW_COLUMNS_BY_V } from './position-columns';
 import { asActivityPeriod, type ActivityPeriod } from './activity';
 import { asAdpHidden, type AdpSourceChip } from './adp-sources';
 import { INCOME_SPANS, SPANS, asSpans, type Span } from './spans';
@@ -60,7 +60,7 @@ export interface Prefs {
   adpIncomeSpans: Span[];
 }
 
-export const DEFAULT_PREFS: Prefs = { scope: 'all', tab: 'summary', sort: { key: 'todayGlPct', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), columnsV: 7, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', adpActivityPeriod: asActivityPeriod(undefined) };
+export const DEFAULT_PREFS: Prefs = { scope: 'all', tab: 'summary', sort: { key: 'todayGlPct', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), columnsV: 8, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', adpActivityPeriod: asActivityPeriod(undefined) };
 const KEY = 'accounts.prefs';
 
 export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): Prefs {
@@ -78,9 +78,9 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
       // the columns added later start hidden once, for a choice saved before them (owner 2026-11-24: all of Fidelity's
       // columns, the table keeps the owner's view)
       // no choice saved at all: the defaults of a new browser
-      hidden: Array.isArray(p.hidden) ? withNewColumns(p.hidden.filter((x): x is string => typeof x === 'string'), p.columnsV) : DEFAULT_HIDDEN.slice(),
+      hidden: Array.isArray(p.hidden) ? withFirstColumns(withNewColumns(p.hidden.filter((x): x is string => typeof x === 'string'), p.columnsV), [], p.columnsV).hidden : DEFAULT_HIDDEN.slice(),
       columnsV: COLUMNS_V,
-      columns: Array.isArray(p.columns) ? p.columns.filter((x): x is string => typeof x === 'string') : [],
+      columns: Array.isArray(p.columns) ? withFirstColumns([], p.columns.filter((x): x is string => typeof x === 'string'), p.columnsV).columns : [],
       period: (ALL_PERIODS as readonly string[]).indexOf(periodAlias(String(p.period))) >= 0 ? (periodAlias(String(p.period)) as Period) : '1Y',
       adpPeriod: (ALL_PERIODS as readonly string[]).indexOf(periodAlias(String(p.adpPeriod))) >= 0 ? (periodAlias(String(p.adpPeriod)) as Period) : '1Y',
       views: p.views && typeof p.views === 'object' && !Array.isArray(p.views) ? p.views : {},
@@ -113,7 +113,14 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
 }
 
 /** the version of the Positions columns list; a lower stored one hides the columns that came after it */
-export const COLUMNS_V = 7;
+export const COLUMNS_V = 8;
+/** a view saved before a version of FIRST_COLUMNS_BY_V: those columns shown and first in the order (an empty order is the default one, which has them first) */
+export function withFirstColumns(hidden: string[], columns: string[], v: unknown): { hidden: string[]; columns: string[] } {
+  const seen = typeof v === 'number' ? v : 1;
+  const first = Object.keys(FIRST_COLUMNS_BY_V).map(Number).filter((n) => n > seen).sort((a, b) => a - b).reduce<string[]>((all, n) => all.concat(FIRST_COLUMNS_BY_V[n]!), []);
+  if (!first.length) return { hidden, columns };
+  return { hidden: hidden.filter((k) => first.indexOf(k) < 0), columns: columns.length ? first.concat(columns.filter((k) => first.indexOf(k) < 0)) : columns };
+}
 export function withNewColumns(hidden: string[], v: unknown): string[] {
   const seen = typeof v === 'number' ? v : 1;
   const added = Object.keys(NEW_COLUMNS_BY_V).map(Number).filter((n) => n > seen).reduce<string[]>((all, n) => all.concat(NEW_COLUMNS_BY_V[n]!), []);

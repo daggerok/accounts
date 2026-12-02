@@ -112,7 +112,8 @@ export const COLUMNS = (): Col[] => [
   // order), so saved views stay as they are. A merged line adds up each account's order; Min. DRIP is the threshold,
   // from the last price and the dividend only, so static. What shows by default: app/position-columns.ts DEFAULT_HIDDEN
   // a stock's ticker page of the Stocks app, in a window over Positions; an ETF's arrow dimmed (owner 2026-12-01; ui/Fundamentals.tsx)
-  { key: 'fundamentals', merge: 'static', label: t('Fundamentals'), group: OURS(), hint: t('Opens the ticker page of the Stocks app in a window over Positions, with a link to a new tab; stocks only, the ETFs hub has no ticker page yet'), cell: (p) => <FundamentalsCell p={p} empty={DASH} /> },
+  // first and short (owner 2026-12-02: "fundamentals as a first column and name it Fund. to save some space while tooltip should be clear")
+  { key: 'fundamentals', merge: 'static', label: t('Fund.'), group: OURS(), hint: t('Fund. = Fundamentals: the ↗ of a stock opens its ticker page of the Stocks app (fundamentals, statements, peers, DCF) in a window over Positions, with a link to the same page in a new tab; the ↗ of an ETF or a fund is dimmed until the ETFs hub has a ticker page'), cell: (p) => <FundamentalsCell p={p} empty={DASH} /> },
   { key: 'dripMinUsd', merge: 'static', label: t('Non-adj. min. DRIP $'), group: OURS(), hint: DRIP_MIN_USD_HINT(), cell: (p) => dripOf(p, (d) => <DripValue value={d.usd} as="usd" min />, dripMin) },
   { key: 'dripMinAdjUsd', merge: 'static', label: t('Min. DRIP $'), group: OURS(), hint: DRIP_MIN_ADJ_USD_HINT(), cell: (p) => { const v = dripMinAdjUsd(p); return v === null ? DASH : <DripValue value={v} as="usd" min />; } },
   { key: 'dripMin', merge: 'static', label: t('Non-adj. min. DRIP'), group: OURS(), hint: DRIP_MIN_HINT(), cell: (p) => dripOf(p, (d) => <DripValue value={d.shares} as="shares" min />, dripMin) },
