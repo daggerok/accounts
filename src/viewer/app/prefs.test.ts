@@ -2,7 +2,7 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { COLUMNS_V, DEFAULT_PREFS, loadPrefs, withFirstColumns } from './prefs';
+import { COLUMNS_V, DEFAULT_PREFS, SORT_DEFAULT_V, loadPrefs, withFirstColumns } from './prefs';
 import { NEW_COLUMNS_BY_V, NEW_COLUMN_KEYS } from './position-columns';
 
 const load = (json: string | null) => loadPrefs({ getItem: () => json });
@@ -83,4 +83,18 @@ test('a view saved before version 8 gets Fund. shown and first; a later or defau
   expect(withFirstColumns(['fundamentals'], ['drip'], 8)).toEqual({ hidden: ['fundamentals'], columns: ['drip'] });
   const old = load(JSON.stringify({ hidden: ['fundamentals'], columns: ['drip', 'symbol'], columnsV: 7 }));
   expect([old.hidden.indexOf('fundamentals'), old.columns[0]]).toEqual([-1, 'fundamentals']);
+});
+
+test('the positions sort starts by Market cap, largest first; a sort saved before version 9 gets it once, a later one is kept', () => {
+  expect(DEFAULT_PREFS.sort).toEqual({ key: 'marketCap', dir: -1 });
+  expect(load('{}').sort).toEqual({ key: 'marketCap', dir: -1 });
+  // the owner's DRIP $ sort, saved with columns version 8: replaced once
+  expect(load(JSON.stringify({ sort: { key: 'dripAdjUsd', dir: 1 }, columnsV: 8 })).sort).toEqual({ key: 'marketCap', dir: -1 });
+  expect(load(JSON.stringify({ sort: { key: 'dripAdjUsd', dir: 1 } })).sort).toEqual({ key: 'marketCap', dir: -1 });
+  // chosen after the upgrade: kept, also ascending
+  expect(load(JSON.stringify({ sort: { key: 'dripAdjUsd', dir: 1 }, columnsV: SORT_DEFAULT_V })).sort).toEqual({ key: 'dripAdjUsd', dir: 1 });
+  expect(load(JSON.stringify({ sort: { key: 'marketCap', dir: 1 }, columnsV: COLUMNS_V })).sort).toEqual({ key: 'marketCap', dir: 1 });
+  // broken: the default
+  expect(load(JSON.stringify({ sort: { key: 'x', dir: 2 }, columnsV: COLUMNS_V })).sort).toEqual({ key: 'marketCap', dir: -1 });
+  expect(load(JSON.stringify({ columnsV: 8 })).columnsV).toBe(COLUMNS_V);
 });
