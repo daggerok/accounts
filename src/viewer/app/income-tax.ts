@@ -40,3 +40,13 @@ export function taxLines(accounts: ReadonlyArray<{ type?: string; group?: string
   if (any('unmarked')) out.push('unmarked');
   return out;
 }
+
+/** the parts of Taxable, drawn under it (indented, quiet) */
+export const TAX_SUB: ReadonlySet<TaxLine> = new Set<TaxLine>(['qualified', 'ordinary', 'interest', 'unmarked']);
+/** the dollars of a line and its share: of Received for the top lines, of the marked dividends for Qualified and Ordinary (100% together), none for the rest */
+export function taxRow(line: TaxLine, x: IncomeTax, received: number): { usd: number; share?: number | null } {
+  if (line === 'taxable') return { usd: taxableOf(x), share: shareOf(taxableOf(x), received) };
+  if (line === 'free' || line === 'deferred') return { usd: x[line], share: shareOf(x[line], received) };
+  if (line === 'qualified' || line === 'ordinary') return { usd: x[line], share: shareOf(x[line], x.qualified + x.ordinary) };
+  return { usd: x[line] };
+}

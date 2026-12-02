@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { incomeTax, shareOf, taxLines, taxableOf } from './income-tax';
+import { TAX_SUB, incomeTax, shareOf, taxLines, taxRow, taxableOf } from './income-tax';
 import type { Txn } from '../../shared/transactions';
 
 const pay = (account: string, date: string, net: number, o: Partial<Txn> = {}): Txn => ({ account, date, mnemonic: 'DIV', cat: 'DV', sub: 'VP', dir: 'D', symbol: 'KO', qty: 0, net, desc: 'DIVIDEND RECEIVED', cancelled: false, ...o });
@@ -33,4 +33,15 @@ test('the tax lines of the Income card: shelters only when shown, interest and n
   expect(taxLines(ACCOUNTS, [zero])).toEqual(['free', 'deferred', 'taxable', 'qualified', 'ordinary']);
   expect(taxLines([ACCOUNTS[2]!], [zero, { ...zero, interest: 1 }, { ...zero, unmarked: 2 }])).toEqual(['taxable', 'qualified', 'ordinary', 'interest', 'unmarked']);
   expect(taxLines([ACCOUNTS[0]!], [zero])).toEqual(['free', 'taxable', 'qualified', 'ordinary']);
+});
+
+test('a tax row: top lines as shares of Received, Qualified and Ordinary of the marked dividends, the rest without a share', () => {
+  const x = { free: 10, deferred: 4, qualified: 3, ordinary: 2, interest: 1.5, unmarked: 0.25 };
+  expect(taxRow('free', x, 20.75)).toEqual({ usd: 10, share: shareOf(10, 20.75) });
+  expect(taxRow('taxable', x, 20.75)).toEqual({ usd: 6.75, share: shareOf(6.75, 20.75) });
+  expect(taxRow('qualified', x, 20.75)).toEqual({ usd: 3, share: 60 });
+  expect(taxRow('ordinary', x, 20.75)).toEqual({ usd: 2, share: 40 });
+  expect(taxRow('interest', x, 20.75)).toEqual({ usd: 1.5 });
+  expect(taxRow('qualified', { ...x, qualified: 0, ordinary: 0 }, 20.75)).toEqual({ usd: 0, share: null });
+  expect(Array.from(TAX_SUB)).toEqual(['qualified', 'ordinary', 'interest', 'unmarked']);
 });
