@@ -145,15 +145,14 @@ details.setup[open] > summary .chev{transform:rotate(90deg)}
 @keyframes card-pulse{0%,100%{box-shadow:0 0 0 0 transparent}45%{box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 55%,transparent),0 0 18px color-mix(in srgb,var(--brand) 30%,transparent)}}
 [data-pulse=on]{animation:card-pulse 1.6s ease-in-out 3}
 @media (prefers-reduced-motion:reduce){[data-pulse=on]{animation:card-pulse 4.8s ease-in-out 1}}
-/* the 👀 (ui/Eyes.tsx) while the reload's fresh read is on its way (owner 2026-12-02: "blink and they are watching to
-   the left, then blink again and they are watching to the right then blink and watching forward and blink blink and
-   watching forward and repeat"): one 6 s round of five blinks; the pupils move while the lids are shut (their
-   keyframes step in the middle of a blink). The pupil rests at the left like the emoji, so forward is +1.8px; no motion
-   for a reduced-motion setting, only dimmed */
-@keyframes eyes-blink{0%,4%,25%,29%,50%,54%,72%,76%,80%,84%,100%{transform:none}2%,27%,52%,74%,82%{transform:scaleY(.1)}}
-@keyframes eyes-look{0%,1.9%{transform:translateX(1.8px)}2%,26.9%{transform:translateX(-.2px)}27%,51.9%{transform:translateX(3.6px)}52%,100%{transform:translateX(1.8px)}}
-.eyes-wait .eye{transform-box:fill-box;transform-origin:center;animation:eyes-blink 6s ease-in-out infinite}
-.eyes-wait .pupil{transform-box:fill-box;animation:eyes-look 6s linear infinite}
+/* the 👀 (ui/Eyes.tsx) while the reload's fresh read is on its way (owner 2026-12-02: "do not look forward, it looks
+   ugly, just look on both side and blink once and then blink twice and thats it"): a 5 s round from the resting look to
+   the left: one blink and they look right, two blinks and they look left again; the pupils move while the lids are shut
+   (their keyframes step in the middle of a blink); no motion for a reduced-motion setting, only dimmed */
+@keyframes eyes-blink{0%,4%,50%,54%,58%,62%,100%{transform:none}2%,52%,60%{transform:scaleY(.1)}}
+@keyframes eyes-look{0%,1.9%{transform:translateX(-.2px)}2%,59.9%{transform:translateX(3.6px)}60%,100%{transform:translateX(-.2px)}}
+.eyes-wait .eye{transform-box:fill-box;transform-origin:center;animation:eyes-blink 5s ease-in-out infinite}
+.eyes-wait .pupil{transform-box:fill-box;animation:eyes-look 5s linear infinite}
 @media (prefers-reduced-motion:reduce){.eyes-wait .eye,.eyes-wait .pupil{animation:none}.eyes-wait{opacity:.6}}
 .main-tab{padding:0;font-weight:500;color:#64748b;white-space:nowrap}
 .main-tab:hover{color:#0f172a}
