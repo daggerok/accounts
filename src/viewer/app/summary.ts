@@ -14,14 +14,17 @@ export const MOVERS_MAX = 20;
 
 /** what depends on the dataset and the accounts shown only */
 export interface SummaryBase { tot: Totals; ps: Position[]; n52: { highs: Position[]; lows: Position[] }; sectors: Slice[]; types: Slice[]; balance: Point[] }
+/** the security type as the allocation cards name it (owner 2026-12-02: "Exchange Traded -> ETF") */
+export const typeName = (type: string | undefined): string | undefined => (type === 'Exchange Traded' ? 'ETF' : type);
+
 export function summaryBase(ds: Dataset, accounts: Account[]): SummaryBase {
   const ps = positionsIn(ds, accounts);
   return {
     tot: totalsOf(accounts),
     ps,
     n52: near52(ps),
-    sectors: allocation(ps, (p) => p.sector || p.securityType),
-    types: allocation(ps, (p) => p.securityType),
+    sectors: allocation(ps, (p) => p.sector || typeName(p.securityType)),
+    types: allocation(ps, (p) => typeName(p.securityType)),
     // from $0 the day before the first balance: an account opens empty (history.ts withZeroStart)
     balance: withZeroStart(combine(ds.history, accounts.map((a) => a.number))),
   };
