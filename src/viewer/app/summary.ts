@@ -17,13 +17,25 @@ export interface SummaryBase { tot: Totals; ps: Position[]; n52: { highs: Positi
 /** the security type as the allocation cards name it (owner 2026-12-02: "Exchange Traded -> ETF") */
 export const typeName = (type: string | undefined): string | undefined => (type === 'Exchange Traded' ? 'ETF' : type);
 
+/**
+ * The sectors first, each largest first, then what is not a sector (owner 2026-12-02: "other cash and ETF its not a
+ * sector ... let move it below the sectors info", "sort first by sectors and then by non sectors"): a fund, cash or a
+ * security without a sector, by its security type, marked `outside`. Every share is of the whole, so both lists add up
+ * to 100%
+ */
+export function sectorAllocation(ps: Position[]): Slice[] {
+  const all = allocation(ps, (p) => (p.sector ? `s:${p.sector}` : `o:${typeName(p.securityType) ?? ''}`));
+  const named = all.map((x) => (x.name.startsWith('s:') ? { ...x, name: x.name.slice(2) } : x.name.startsWith('o:') ? { ...x, name: x.name.slice(2) || 'Other', outside: true } : { ...x, outside: true }));
+  return named.filter((x) => !x.outside).concat(named.filter((x) => x.outside));
+}
+
 export function summaryBase(ds: Dataset, accounts: Account[]): SummaryBase {
   const ps = positionsIn(ds, accounts);
   return {
     tot: totalsOf(accounts),
     ps,
     n52: near52(ps),
-    sectors: allocation(ps, (p) => p.sector || typeName(p.securityType)),
+    sectors: sectorAllocation(ps),
     types: allocation(ps, (p) => typeName(p.securityType)),
     // from $0 the day before the first balance: an account opens empty (history.ts withZeroStart)
     balance: withZeroStart(combine(ds.history, accounts.map((a) => a.number))),
