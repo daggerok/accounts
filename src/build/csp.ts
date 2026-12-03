@@ -14,9 +14,9 @@ export const CONNECT = [
   'https://www.googleapis.com',
 ];
 
-// the widget script (TV_SCRIPT) and its frame: tradingview-widget.com, s.tradingview.com is the widget's own fallback
+// the chart's script (TV_SCRIPT, tv.js) and its frame
 export const TV_SCRIPT_HOST = 'https://s3.tradingview.com';
-export const TV_FRAMES = ['https://www.tradingview-widget.com', 'https://s.tradingview.com'];
+export const TV_FRAMES = ['https://s.tradingview.com'];
 
 export function inlineScriptHashes(html: string): string[] {
   const out: string[] = [];

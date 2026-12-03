@@ -22,7 +22,6 @@ test('the TradingView chart of the Fundamentals window may load its script and i
   const csp = cspFor(html);
   const part = (name: string) => csp.split('; ').find((d) => d.startsWith(name + ' '))!;
   expect(part('script-src')).toContain('https://s3.tradingview.com');
-  expect(part('frame-src')).toContain('https://www.tradingview-widget.com');
   expect(part('frame-src')).toContain('https://s.tradingview.com');
   expect(part('frame-src')).toContain('https://daggerok.github.io/Stocks/');
 });
