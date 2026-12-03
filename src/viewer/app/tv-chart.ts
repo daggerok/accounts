@@ -64,14 +64,11 @@ export function candleOverrides(c: CandleColors): Record<string, string | boolea
   };
 }
 
-/**
- * how much history each chart shows when drawn (owner 2026-12-03: "for daily 6 month range zoomed (press + 3 times)", then
- * "lets use for that refresh button 3 times clicked +", showing the view after three clicks on the chart's +): Daily two
- * months, Weekly eight months, Monthly 33 months, the spans of that view; a reload or ↻ draws it so again. Spelled with
- * a small m on purpose: the widget keeps our interval for `2m`, while `6M` (its date-range button) switches the chart to
- * 2 hours and `12M` or `60M` to its own interval (checked in Chrome 2026-12-03)
- */
-export const TV_RANGE: Record<TvInterval, string> = { D: '2m', W: '8m', M: '33m' };
+// No `range`: each chart opens on TradingView's own view of its interval, about 2.5 months of Daily, 9 months of Weekly
+// and 3.5 years of Monthly, with the last candle 4 to 5 candles from the price scale. A `range` (2m, 8m, 33m from the
+// owner's "press + 3 times", 2026-12-03) fit those spans but left about 10 empty candles at the right; the owner asked for
+// the default look instead (2026-12-03: "we must checge this ... when click here [↻] to this"). The right room itself is
+// not ours to set: tv.js passes overrides for it, the chart ignores them (checked in Chrome 2026-12-03)
 
 /**
  * the widget's settings: our interval, theme, language and card colour; no symbol change, no toolbar (our pills pick the
@@ -86,7 +83,6 @@ export function tvConfig(ticker: string, interval: TvInterval, dark: boolean, la
     autosize: true,
     symbol: tvSymbol(ticker),
     interval,
-    range: TV_RANGE[interval],
     timezone: 'America/New_York',
     theme: dark ? 'dark' : 'light',
     style: '1',
