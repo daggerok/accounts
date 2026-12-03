@@ -199,24 +199,25 @@ export function chartLevelsShown(values: number[], label: (v: number) => string)
 }
 
 /**
- * The x grid of a chart: the points under its inner vertical lines, the plot cut into sections about as wide as its value
- * lines are apart (owner 2026-12-01: "add sections for x axes with approx same grid size as we have on y"). Each date
- * starts at its line and owns the section to its right (owner 2026-12-03: "add 1 or maybe 2 more vertical lines, so our
- * label will have that space to the right before next label starts, so we will not clash"): a section is at least a
- * date and `gap` wide; the last date of the series ends at the plot's right edge, so a line whose date would come closer
- * than `gap` to it keeps its line and drops its date (`label` false). None when the plot is too narrow. `count`: points
- * in the series, `labelWidth`: the width of one date
+ * The x grid of a chart: the points under its inner vertical lines, each date centred under its line (owner 2026-12-03:
+ * "we should see line in a mid on top of label and label should represent it, left border we dont care, but right would
+ * be today latest date border"). The lines cut the plot into equal sections about as far apart as the value lines (owner
+ * 2026-12-01), never so close that two dates touch: a section is at least one and a half dates and `gap` wide, so the
+ * last line's date also clears the series' last date, which ends at the plot's right edge. Every line has its date: a
+ * line whose date would not fit is not drawn. None when the plot is too narrow. `count`: points in the series,
+ * `labelWidth`: the width of one date
  */
-export interface Column { i: number; label: boolean }
-export function chartColumns(count: number, plotWidth: number, rowGap: number, labelWidth = 70, gap = 12): Column[] {
+export function chartColumns(count: number, plotWidth: number, rowGap: number, labelWidth = 70, gap = 12): number[] {
   if (count < 3 || plotWidth <= 0 || rowGap <= 0) return [];
-  const n = Math.min(Math.max(1, Math.round(plotWidth / rowGap)), Math.floor(plotWidth / (labelWidth + gap)), count - 1);
-  const out: Column[] = [];
+  const n = Math.min(Math.max(1, Math.round(plotWidth / rowGap)), Math.floor(plotWidth / (1.5 * labelWidth + gap)), count - 1);
+  const out: number[] = [];
+  let free = 0; // where the next date may start
   for (let k = 1; k < n; k++) {
     const i = Math.round((k / n) * (count - 1));
-    if (out.length && out[out.length - 1]!.i === i) continue;
     const at = (i / (count - 1)) * plotWidth;
-    out.push({ i, label: at + labelWidth + gap <= plotWidth - labelWidth });
+    if (out[out.length - 1] === i || at - labelWidth / 2 < free || at + labelWidth / 2 + gap > plotWidth - labelWidth) continue;
+    out.push(i);
+    free = at + labelWidth / 2 + gap;
   }
   return out;
 }

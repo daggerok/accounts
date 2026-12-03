@@ -167,11 +167,16 @@ test('five value lines while their labels differ, three when the rounding repeat
 test('the x grid: sections about as wide as the value lines are apart, each wide enough for a date to its right', () => {
   // 900 px plot, value lines 150 px apart: 6 sections, 5 inner lines over 61 points; the date at the last one (750 px)
   // would reach 832 px, past the last date of the series that starts at 830 px: its line stays, its date goes
-  expect(chartColumns(61, 900, 150)).toEqual([10, 20, 30, 40, 50].map((i) => ({ i, label: i < 50 })));
-  // a card's 300 px plot with lines 46 px apart: 7 by the rows, but a date and its gap (82 px) leave 3 sections
-  expect(chartColumns(31, 300, 46)).toEqual([{ i: 10, label: true }, { i: 20, label: false }]);
-  // the dates of every section fit when the sections are wide
-  expect(chartColumns(5, 800, 200).every((c) => c.label)).toBe(true);
+  // a wide plot: six sections by the value lines, every inner line with its date
+  expect(chartColumns(61, 900, 150)).toEqual([10, 20, 30, 40, 50]);
+  // a card's 300 px plot with lines 46 px apart: 7 by the rows, but a section must hold one and a half dates and a gap
+  // (117 px): two sections, one line in the middle with its date, the last date at the right edge
+  expect(chartColumns(31, 300, 46)).toEqual([15]);
+  expect(chartColumns(5, 800, 200)).toEqual([1, 2, 3]);
+  // the owner's card (2026-12-03, a 360 px plot, 71 px dates): three sections, two lines, both with dates
+  expect(chartColumns(150, 360, 33, 71)).toEqual([50, 99]);
+  // a line pushed by rounding so its date would touch the last date is not drawn at all, never a line without a date
+  expect(chartColumns(4, 300, 100)).toEqual([]);
   expect(chartColumns(2, 900, 150)).toEqual([]);
   expect(chartColumns(61, 60, 150)).toEqual([]);
 });
