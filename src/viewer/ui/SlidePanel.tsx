@@ -56,12 +56,19 @@ export function SlidePanel({ open, title, onClose, id, children, tools }: { open
       {/* the gap above is padding inside the sliding part, so it opens and closes with the panel in one motion (owner
           2026-11-23: the gap vanished first and the panel slid up after it, a visible jump); closed it is inert, like the
           folded accounts strip: its fields leave the Tab order and the screen reader */}
-      <div id={id} className={`slide-wrap absolute inset-x-0 top-0 px-4 lg:px-6 ${open ? 'open' : ''}`} inert={!open}>
+      <div id={id} className={`slide-wrap absolute inset-x-0 top-0 ${open ? 'open' : ''}`} inert={!open}>
         <div className="slide-inner">
-          <div className="pt-4 lg:pt-6">
+          {/* the gutters are inside the sliding part, so its halo has room on every side; they let a press through to the
+              page under them */}
+          <div className="pointer-events-none p-4 lg:p-6">
+          {/* a soft halo one gutter wide around the panel (owner 2026-12-03: "a little blurring fade out from our settings
+              menu border ... on approx same distance as we have for our spacings"): the page under it blurred and dimmed
+              at the border, clear again at the gutter's end (index.css .panel-halo) */}
+          <div className="pointer-events-auto relative">
+          <span aria-hidden className="panel-halo" />
           {/* the look of the navbar and the tabs panel (owner 2026-11-27): the same background, border and corner, plus a
               shadow that lifts it off the page under it */}
-          <section ref={box} style={{ maxHeight: room }} className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/15 dark:border-slate-700 dark:bg-slate-900 dark:shadow-black/60">
+          <section ref={box} style={{ maxHeight: room }} className="relative flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/15 dark:border-slate-700 dark:bg-slate-900 dark:shadow-black/60">
             <div className="panel-head shrink-0">
               <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
                 <h2 className="text-sm font-semibold">{title}</h2>
@@ -71,6 +78,7 @@ export function SlidePanel({ open, title, onClose, id, children, tools }: { open
             </div>
             <div className="min-h-0 overflow-y-auto px-6 py-4" data-panel-body>{children}</div>
           </section>
+          </div>
           </div>
         </div>
       </div>
