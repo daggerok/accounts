@@ -42,6 +42,9 @@ const K = {
   perf: 'Investment results updated',
   perfAccounts: 'Accounts: {n}, as of {day}',
   failPerf: 'Failed investment results read',
+  taxSummary: 'Tax summary updated',
+  taxSummaryOf: 'Accounts: {n}, tax years: {years}',
+  failTaxSummary: 'Failed tax summary read',
   betasFailed: 'Failed betas update',
   found: 'Found: {found} of {held}',
   failedParts: 'Failed: {parts}',
@@ -118,7 +121,9 @@ export const betasFailed = (found: number, held: number, parts: string[]): Word[
 
 /** Fidelity's investment results were read (shared/performance.ts) */
 export const perfRead = (n: number, day: string, saved: boolean): Word[] => (saved ? sheet(line(K.perf), line(K.perfAccounts, { n, day })) : [line(K.perf), line(K.perfAccounts, { n, day })]);
-const FAIL = { positions: K.failPositions, balances: K.failBalances, transactions: K.failTransactions, betas: K.failBetas, page: K.failPage, tax: K.failTax, adp: K.failAdp, performance: K.failPerf } as const;
+/** Fidelity's Tax Info YTD summary was read (shared/tax-summary.ts): how many accounts, which years */
+export const taxSummaryRead = (n: number, years: string, saved: boolean): Word[] => (saved ? sheet(line(K.taxSummary), line(K.taxSummaryOf, { n, years })) : [line(K.taxSummary), line(K.taxSummaryOf, { n, years })]);
+const FAIL = { positions: K.failPositions, balances: K.failBalances, transactions: K.failTransactions, betas: K.failBetas, page: K.failPage, tax: K.failTax, adp: K.failAdp, performance: K.failPerf, taxSummary: K.failTaxSummary } as const;
 /** a job that threw */
 export const jobFailed = (job: keyof typeof FAIL, err: unknown): Word[] => [line(FAIL[job]), line(K.reason, { error: why(err) })];
 /** Fidelity's page or answers no longer look as this version expects (contract.ts ids) */

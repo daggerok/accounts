@@ -4,6 +4,7 @@
 // account numbers as text), rows come back as UNFORMATTED_VALUE and text is parsed too (a hand-edited cell must not
 // break a read)
 import type { PerfRow } from '../performance';
+import type { TaxSummaryRow } from '../tax-summary';
 import { oldFieldNames, snakeCase } from '../snake';
 import { BETA_SOURCES, type BetaSource } from '../beta';
 import type { Account, Position } from '../model';
@@ -319,6 +320,17 @@ export const PERFORMANCE = defineTab<PerfRow>('fidelity_performance', [
   { key: 'asOf', as: 'as_of', kind: 'text' },
 ], (r) => key(r.account, r.period));
 
+// Fidelity's Tax Info YTD summary (shared/tax-summary.ts): one row per account, tax year and 1099 box, the realized
+// gains as form gain-loss, box short-term or long-term; rewritten after each read
+export const TAX_SUMMARY = defineTab<TaxSummaryRow>('fidelity_tax_summary', [
+  { key: 'account', as: 'account_number', kind: 'text' },
+  { key: 'year', as: 'tax_year', kind: 'text' },
+  { key: 'form', as: 'form_type', kind: 'text' },
+  { key: 'box', as: 'box_number', kind: 'text' },
+  { key: 'amount', kind: 'num' },
+  { key: 'asOf', as: 'as_of', kind: 'text' },
+], (r) => key(r.account, r.year, r.form, r.box));
+
 // the ADP 401k history from mykplan (shared/adp/mykplan.ts), rewritten as a whole after each read; the tab names of
 // another source start with it (owner 2026-11-30: "adp_mykplan_*"), the columns use the words of the other tabs
 export const ADP_TRANSACTIONS = defineTab<AdpTxn>('adp_mykplan_transactions', [
@@ -343,7 +355,7 @@ export const ADP_BALANCES = defineTab<AdpBalance>('adp_mykplan_balances_monthly'
   { key: 'value', as: 'balance', kind: 'num' },
 ], (r) => key(r.date, r.fund));
 
-// when each data set was last written (one row per set: summary, positions, transactions, betas): the viewer watches this
+// when each data set was last written (one row per set: summary, positions, transactions, betas, performance, taxes, adp): the viewer watches this
 // small tab and reads back only the sets that changed
 export interface UpdateRow { set: string; at: string }
 export const UPDATES = defineTab<UpdateRow>('fidelity_updates', [
@@ -351,4 +363,4 @@ export const UPDATES = defineTab<UpdateRow>('fidelity_updates', [
   { key: 'at', as: 'updated_at', kind: 'text' },
 ], (r) => r.set);
 
-export const TAB_NAMES = [ACCOUNTS.name, POSITIONS.name, BALANCES.name, WIDE_TAB, TRANSACTIONS.name, TXN_SYNCED.name, BETAS.name, PERFORMANCE.name, UPDATES.name, ADP_TRANSACTIONS.name, ADP_BALANCES.name];
+export const TAB_NAMES = [ACCOUNTS.name, POSITIONS.name, BALANCES.name, WIDE_TAB, TRANSACTIONS.name, TXN_SYNCED.name, BETAS.name, PERFORMANCE.name, TAX_SUMMARY.name, UPDATES.name, ADP_TRANSACTIONS.name, ADP_BALANCES.name];

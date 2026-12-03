@@ -6,6 +6,7 @@
 import { fieldNames } from './snake';
 import { cleanBetas, type Betas } from './beta';
 import { cleanPerf, type Performance } from './performance';
+import { cleanTaxSummary, type TaxSummary } from './tax-summary';
 import { mergeHistory, type History } from './history';
 
 export const DATASET_VERSION = 1;
@@ -83,6 +84,9 @@ export interface Dataset {
   // Fidelity's own investment results per account and standard period (src/shared/performance.ts), read once a day
   performance?: Performance;
   performanceAt?: string; // ISO time of the last read
+  // Fidelity's Tax Info YTD summary per tax year and account (src/shared/tax-summary.ts), read along with the other reads
+  taxSummary?: TaxSummary;
+  taxSummaryAt?: string; // ISO time of the last read
 }
 
 export const emptyDataset = (builtAt: string): Dataset => ({ version: DATASET_VERSION, builtAt, asOf: null, accounts: [], positions: [], warnings: [] });
@@ -97,7 +101,7 @@ export function parseDataset(json: string): Dataset | null {
     const d = JSON.parse(json) as Partial<Dataset>;
     if (!d || d.version !== DATASET_VERSION || typeof d.builtAt !== 'string') return null;
     const history = d.history && typeof d.history === 'object' && !Array.isArray(d.history) ? d.history : undefined;
-    return { version: d.version, builtAt: d.builtAt, asOf: d.asOf ?? null, accounts: Array.isArray(d.accounts) ? d.accounts : [], positions: Array.isArray(d.positions) ? d.positions.map(snakeFields) : [], warnings: Array.isArray(d.warnings) ? d.warnings : [], history, historyAt: typeof d.historyAt === 'string' ? d.historyAt : undefined, betas: cleanBetas(d.betas), betasAt: typeof d.betasAt === 'string' ? d.betasAt : undefined, performance: cleanPerf(d.performance), performanceAt: typeof d.performanceAt === 'string' ? d.performanceAt : undefined };
+    return { version: d.version, builtAt: d.builtAt, asOf: d.asOf ?? null, accounts: Array.isArray(d.accounts) ? d.accounts : [], positions: Array.isArray(d.positions) ? d.positions.map(snakeFields) : [], warnings: Array.isArray(d.warnings) ? d.warnings : [], history, historyAt: typeof d.historyAt === 'string' ? d.historyAt : undefined, betas: cleanBetas(d.betas), betasAt: typeof d.betasAt === 'string' ? d.betasAt : undefined, performance: cleanPerf(d.performance), performanceAt: typeof d.performanceAt === 'string' ? d.performanceAt : undefined, taxSummary: cleanTaxSummary(d.taxSummary), taxSummaryAt: typeof d.taxSummaryAt === 'string' ? d.taxSummaryAt : undefined };
   } catch {
     return null;
   }
@@ -114,5 +118,5 @@ export function mergeDatasets(prev: Dataset | null, next: Dataset): Dataset {
   const history = prev.history || next.history ? mergeHistory(prev.history, next.history) : undefined;
   const historyAt = [prev.historyAt, next.historyAt].filter(Boolean).sort().pop();
   // the betas come from their own daily run, a read of the grid has none: the stored ones stay
-  return { ...next, accounts: Array.from(accounts.values()), positions, history, historyAt, betas: next.betas ?? prev.betas, betasAt: next.betasAt ?? prev.betasAt, performance: next.performance ?? prev.performance, performanceAt: next.performanceAt ?? prev.performanceAt };
+  return { ...next, accounts: Array.from(accounts.values()), positions, history, historyAt, betas: next.betas ?? prev.betas, betasAt: next.betasAt ?? prev.betasAt, performance: next.performance ?? prev.performance, performanceAt: next.performanceAt ?? prev.performanceAt, taxSummary: next.taxSummary ?? prev.taxSummary, taxSummaryAt: next.taxSummaryAt ?? prev.taxSummaryAt };
 }

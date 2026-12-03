@@ -36,3 +36,16 @@ test('the betas survive a stored copy and a later read of the grid; broken entri
   expect(m.betas).toEqual(withBetas.betas);
   expect(m.betasAt).toBe('2026-11-20T11:00:00.000Z');
 });
+
+test('the tax summary survives a stored copy and a later read of the grid; a broken one is dropped', () => {
+  const taxSummary = { years: { '2026': { X10000001: { asOf: '2026-12-03', boxes: { '1099-DIV 1A': 12.5, '1099-INT 1': 0 }, shortTerm: 1.5, longTerm: null } } } };
+  const back = parseDataset(JSON.stringify({ ...full, taxSummary, taxSummaryAt: '2026-12-03T15:00:00.000Z' }))!;
+  expect(back.taxSummary).toEqual(taxSummary);
+  expect(back.taxSummaryAt).toBe('2026-12-03T15:00:00.000Z');
+  const m = mergeDatasets(back, buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: '2026-12-03T16:00:00.000Z' }));
+  expect(m.taxSummary).toEqual(taxSummary);
+  expect(m.taxSummaryAt).toBe('2026-12-03T15:00:00.000Z');
+  const broken = parseDataset(JSON.stringify({ ...full, taxSummary: { years: 'x' }, taxSummaryAt: 5 }))!;
+  expect(broken.taxSummary).toBeUndefined();
+  expect(broken.taxSummaryAt).toBeUndefined();
+});
