@@ -28,11 +28,11 @@ import { Positions } from './Positions';
 import { EdgeScrollRow } from './EdgeScrollRow';
 import { SettingsPanel, SettingsTools } from './SettingsPanel';
 import { SlidePanel } from './SlidePanel';
-import { useScrollbarRoom } from './useScrollbarRoom';
 import { TabLine } from './TabLine';
 import { Summary } from './Summary';
 import { animate } from './animate';
 import { readTime } from './format';
+import { GutterScrollbars } from './GutterScrollbars';
 import { useStore } from './useStore';
 import { useTheme } from './useTheme';
 import { PHONE_QUERY, useMedia } from './useMedia';
@@ -138,7 +138,6 @@ export function App() {
   const flow = phone && openTab !== 'positions' && !!ds;
   const page = useRef<HTMLDivElement>(null);
   const scrollBox = useRef<HTMLDivElement>(null);
-  useScrollbarRoom(scrollBox, !flow);
   const tabsBox = useRef<HTMLDivElement>(null);
   const [past, setPast] = useState(false);
   useEffect(() => {
@@ -249,11 +248,12 @@ export function App() {
           <SettingsPanel userscript={userscript} done={done} fresh={!setupStarted(setupState(userscript))} expand={expandSetup} theme={theme} />
         </div>
       </SlidePanel>
-      {/* the right gutter less the room of its own scrollbar, kept even when nothing scrolls (stable), so the cards end on the
-          navbar's line with or without a scrollbar (owner 2026-12-03, app/scrollbar-room.ts); what is left of the gutter is
-          split in two, half a margin outside the bar and half a padding inside, so the bar runs in the middle of the
-          gutter (owner 2026-12-03: "can we have scroll be in a middle of our gap?"), like the bars of the tables */}
-      <div ref={scrollBox} className={flow ? 'flex-none px-4' : 'min-h-0 flex-1 overflow-y-auto px-4 pr-[max(0px,calc((1rem-var(--bar,0px))/2))] mr-[max(0px,calc((1rem-var(--bar,0px))/2))] [scrollbar-gutter:stable] lg:px-6 lg:pr-[max(0px,calc((1.5rem-var(--bar,0px))/2))] lg:mr-[max(0px,calc((1.5rem-var(--bar,0px))/2))]'} data-scroll>
+      {/* the page scrolls in this box; its own scrollbar is hidden and ours runs in the middle of the gutter right of the
+          cards (and left of them if chosen), like the bars of the tables, for the seconds chosen in ⚙️ Settings (owner
+          2026-12-03: "vertical scroll is hiding too fast and its not in a mid of here", "our configuration should be
+          applied to the whole site and all its pages"); the browser's own bar stood at the window's edge and a Mac hid it
+          after a second. The cards end on the navbar's line, the frame of the bars is the tabs panel */}
+      <div ref={scrollBox} className={flow ? 'flex-none px-4' : 'scrollbar-hidden min-h-0 flex-1 overflow-y-auto px-4 lg:px-6'} data-scroll>
           {/* the page tabs get a panel of their own under the navbar, in its look (owner 2026-11-24: "lets add same panel as
               our navbar, but it will contains only tabs"): the tabs on the left, our read time on the right ("As of": Fidelity's
               own keeps the page load time after Refresh Positions); the gap above is the gutter, like between the cards, and it is
@@ -315,6 +315,8 @@ export function App() {
       <footer className={`flex min-h-4 shrink-0 items-center justify-center px-4 text-center text-[0.625rem] leading-tight text-slate-600 dark:text-slate-400 lg:min-h-6 lg:px-6 ${flow ? 'sticky bottom-0 z-10 bg-slate-100 dark:bg-slate-950' : ''}`}>
         <a href="https://github.com/daggerok/accounts" target="_blank" rel="noreferrer" className="underline decoration-dotted hover:text-slate-900 dark:hover:text-slate-200">daggerok &copy; {year}</a>
       </footer>
+      {/* the page's own scrollbar in the gutters (see the scrolling box above); on a phone the whole page scrolls instead */}
+      {!flow && <GutterScrollbars box={scrollBox} frame={tabsBox} />}
     </div>
   );
 }
