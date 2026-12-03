@@ -65,12 +65,13 @@ export function candleOverrides(c: CandleColors): Record<string, string | boolea
 }
 
 /**
- * how much history each chart shows when drawn (owner 2026-12-03: "for daily 6 month range zoomed ... same for W and M";
- * a reload or ↻ draws it so again): Daily half a year, Weekly two years, Monthly five years. Spelled with a small m on
- * purpose: the widget keeps our interval for `6m`, while `6M` (its date-range button) switches the chart to 2 hours and
- * `12M` or `60M` to its own interval (checked in Chrome 2026-12-03)
+ * how much history each chart shows when drawn (owner 2026-12-03: "for daily 6 month range zoomed (press + 3 times)", then
+ * "lets use for that refresh button 3 times clicked +", showing the view after three clicks on the chart's +): Daily two
+ * months, Weekly eight months, Monthly 33 months, the spans of that view; a reload or ↻ draws it so again. Spelled with
+ * a small m on purpose: the widget keeps our interval for `2m`, while `6M` (its date-range button) switches the chart to
+ * 2 hours and `12M` or `60M` to its own interval (checked in Chrome 2026-12-03)
  */
-export const TV_RANGE: Record<TvInterval, string> = { D: '6m', W: '24m', M: '60m' };
+export const TV_RANGE: Record<TvInterval, string> = { D: '2m', W: '8m', M: '33m' };
 
 /**
  * the widget's settings: our interval, theme, language and card colour; no symbol change, no toolbar (our pills pick the
