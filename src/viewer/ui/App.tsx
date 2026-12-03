@@ -9,6 +9,7 @@ import { MAIN_TABS, prefs, setPrefs, type MainTab } from '../app/prefs';
 import { USERSCRIPT_ATTR, userscriptVersion } from '../app/status';
 import { rovingIndex } from '../app/focus';
 import { squashed } from '../app/squash';
+import { taxYears } from '../app/taxes-page';
 import { APP_VERSION, isOlder } from '../app/version';
 import { loadConfig } from '../../shared/sheets/gis';
 import { AccountTabs } from './AccountTabs';
@@ -30,6 +31,7 @@ import { SettingsPanel, SettingsTools } from './SettingsPanel';
 import { SlidePanel } from './SlidePanel';
 import { TabLine } from './TabLine';
 import { Summary } from './Summary';
+import { Taxes } from './Taxes';
 import { animate } from './animate';
 import { readTime } from './format';
 import { GutterScrollbars } from './GutterScrollbars';
@@ -39,7 +41,7 @@ import { PHONE_QUERY, useMedia } from './useMedia';
 
 // the pages of one source carry its name (owner 2026-11-29: "Fidelity Summary, Fidelity Positions and Fidelity
 // Activity": the pages of the ADP 401k come next to them)
-const tabName = (tab: MainTab): string => ({ summary: t('Fidelity Summary'), positions: t('Fidelity Positions'), activity: t('Fidelity Activity'), reports: t('Fidelity Reports'), adpSummary: t('ADP Summary'), adpActivity: t('ADP Activity') })[tab];
+const tabName = (tab: MainTab): string => ({ summary: t('Fidelity Summary'), positions: t('Fidelity Positions'), activity: t('Fidelity Activity'), reports: t('Fidelity Reports'), taxes: t('Fidelity Taxes'), adpSummary: t('ADP Summary'), adpActivity: t('ADP Activity') })[tab];
 const TAB_PANEL = 'main-tabpanel';
 
 // open or closed panels are remembered per browser (twitter: `${PREFIX}-panel-setup`)
@@ -55,8 +57,11 @@ export function App() {
   const { ds: rawDs, error } = useStore(dataset);
   const txns = useStore(transactions);
   const adp = useStore(adpHistory);
-  // the ADP page only once its history is there (owner 2026-11-30); a page saved but not shown falls back to Summary
-  const tabs = useMemo(() => MAIN_TABS.filter((x) => (x !== 'adpActivity' && x !== 'adpSummary') || !!adp), [adp]);
+  // the ADP page only once its history is there (owner 2026-11-30), Fidelity Taxes only once Fidelity's tax summary has a
+  // year (owner 2026-12-03: "if there are no data then we have nothing to show and we should not"); a page saved but not
+  // shown falls back to Summary
+  const taxYearsRead = taxYears(rawDs?.taxSummary).length > 0;
+  const tabs = useMemo(() => MAIN_TABS.filter((x) => (x === 'taxes' ? taxYearsRead : (x !== 'adpActivity' && x !== 'adpSummary') || !!adp)), [adp, taxYearsRead]);
   const openTab: MainTab = tabs.indexOf(pr.tab) >= 0 ? pr.tab : 'summary';
   const adpPage = openTab === 'adpSummary' || openTab === 'adpActivity';
   // the owner's own order of accounts applies everywhere: the bar, Positions, the Accounts card
@@ -277,7 +282,7 @@ export function App() {
                 <div className="contents text-sm leading-none lg:text-base" role="tablist" aria-label={t('Pages')} onKeyDown={onTabKey}>
                   {tabs.map((tab) => (
                     <button key={tab} id={`tab-${tab}`} type="button" role="tab" aria-selected={openTab === tab} aria-controls={TAB_PANEL} tabIndex={openTab === tab ? 0 : -1}
-                      className={`main-tab flex h-9 items-center ${tab === 'positions' ? 'order-3' : tab === 'summary' ? 'order-1' : tab === 'activity' ? 'order-4' : tab === 'reports' ? 'order-5' : tab === 'adpSummary' ? 'order-6' : 'order-7'} ${openTab === tab ? 'on' : ''}`} onClick={() => setPrefs({ tab })} data-main-tab={tab}>{tabName(tab)}</button>
+                      className={`main-tab flex h-9 items-center ${tab === 'positions' ? 'order-3' : tab === 'summary' ? 'order-1' : tab === 'activity' ? 'order-4' : tab === 'reports' ? 'order-5' : tab === 'taxes' ? 'order-6' : tab === 'adpSummary' ? 'order-7' : 'order-8'} ${openTab === tab ? 'on' : ''}`} onClick={() => setPrefs({ tab })} data-main-tab={tab}>{tabName(tab)}</button>
                   ))}
                 </div>
                 {/* drawn between Summary and Positions (owner 2026-11-27): the gap from Summary to the icon is the page
@@ -305,7 +310,7 @@ export function App() {
             {/* the cards start one gutter below the tabs panel */}
             <main id={TAB_PANEL} role="tabpanel" aria-labelledby={`tab-${openTab}`} className="flex flex-col pt-4 lg:pt-6" data-tab={openTab}>
               <ErrorBoundary resetKey={`${ds.builtAt}|${openTab}`}>
-                {openTab === 'adpSummary' && adp ? <AdpSummary store={adp} hidden={pr.adpHidden} today={today} /> : openTab === 'adpActivity' && adp ? <AdpActivity store={adp} hidden={pr.adpHidden} today={today} /> : accounts.length === 0 ? null : openTab === 'summary' ? <Summary ds={ds} accounts={accounts} title={title} titleHint={one ? [one.type, one.number].filter(Boolean).join(': ') : undefined} today={today} /> : openTab === 'activity' ? <Activity ds={ds} accounts={accounts} store={txns} today={today} /> : openTab === 'reports' ? <Reports ds={ds} accounts={accounts} title={title} today={today} /> : <Positions ds={ds} accounts={accounts} onAsk={onAsk} layout={flat} />}
+                {openTab === 'adpSummary' && adp ? <AdpSummary store={adp} hidden={pr.adpHidden} today={today} /> : openTab === 'adpActivity' && adp ? <AdpActivity store={adp} hidden={pr.adpHidden} today={today} /> : accounts.length === 0 ? null : openTab === 'summary' ? <Summary ds={ds} accounts={accounts} title={title} titleHint={one ? [one.type, one.number].filter(Boolean).join(': ') : undefined} today={today} /> : openTab === 'activity' ? <Activity ds={ds} accounts={accounts} store={txns} today={today} /> : openTab === 'reports' ? <Reports ds={ds} accounts={accounts} title={title} today={today} /> : openTab === 'taxes' ? <Taxes ds={ds} accounts={accounts} /> : <Positions ds={ds} accounts={accounts} onAsk={onAsk} layout={flat} />}
               </ErrorBoundary>
             </main>
           </div>

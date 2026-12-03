@@ -2,7 +2,7 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { clockTime, maskAccount, readTime, shortUsd, signedUsdPct } from './format';
+import { clockTime, maskAccount, rate, readTime, shortUsd, signedUsdPct } from './format';
 
 test('shortUsd prints thousands as K and a million and more as M', () => {
   expect(shortUsd(850000)).toBe('$850.0K');
@@ -31,4 +31,8 @@ test('signedUsdPct writes the $ and the % of a change', () => {
   expect(signedUsdPct(12.3, 1.25)).toBe('+$12.30 (+1.25%)');
   expect(signedUsdPct(-4, -0.5)).toBe('-$4.00 (-0.50%)');
   expect(signedUsdPct(undefined, null)).toBe('-- (--)');
+});
+
+test('rate prints a tax rate as written: no trailing zeros, three decimals at most', () => {
+  expect([rate(0.22), rate(0.05525), rate(0), rate(0.0637), rate(0.17525), rate(null)]).toEqual(['22%', '5.525%', '0%', '6.37%', '17.525%', '--']);
 });

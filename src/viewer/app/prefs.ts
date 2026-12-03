@@ -15,8 +15,9 @@ import { asAdpHidden, type AdpSourceChip } from './adp-sources';
 import { INCOME_SPANS, SPANS, asSpans, type Span } from './spans';
 import { ACCOUNT_SORTS, DEFAULT_DIV_SORTS, asDivSize, asDivSorts, asDivWhen, asDivWindow, asKind, asPastWindow, type AccountSort, type DivSize, type DivSort, type DivWhen, type DivWindow, type Kind, type PastWindow } from './derive';
 
-// the pages, the Fidelity ones first; the ADP 401k page shows once its history is there (owner 2026-11-30)
-export const MAIN_TABS = ['summary', 'positions', 'activity', 'reports', 'adpSummary', 'adpActivity'] as const;
+// the pages, the Fidelity ones first; the ADP 401k page shows once its history is there (owner 2026-11-30), Fidelity
+// Taxes once Fidelity's tax summary has a year (owner 2026-12-03)
+export const MAIN_TABS = ['summary', 'positions', 'activity', 'reports', 'taxes', 'adpSummary', 'adpActivity'] as const;
 export type MainTab = (typeof MAIN_TABS)[number];
 // the reports of the Fidelity Reports page (owner 2026-12-01: Watchlist, then Dividends)
 export const REPORTS = ['watchlist', 'investments', 'dividends', 'drips'] as const;
@@ -75,9 +76,11 @@ export interface Prefs {
   noticesAt: NoticeCorner;
   // the symbol whose Fundamentals window is open ('' none): a reload opens it again (app/fundamentals.ts reopens)
   fundamentalsOpen: string;
+  // the tax year of the Fidelity Taxes page ('' = the newest Fidelity has; app/taxes-page.ts shownYear)
+  taxYear: string;
 }
 
-export const DEFAULT_PREFS: Prefs = { scope: 'all', tab: 'summary', sort: { key: 'marketCap', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), columnsV: 9, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'DTM', dividendsWhen: 'upcoming', dividendsPastWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', adpActivityPeriod: asActivityPeriod(undefined), fundamentalsView: 'page', fundamentalsIntervals: ['D'], fundamentalsBefore: [], fundamentalsSplit: {}, noticesAt: 'top-right', fundamentalsOpen: '' };
+export const DEFAULT_PREFS: Prefs = { scope: 'all', tab: 'summary', sort: { key: 'marketCap', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), columnsV: 9, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'DTM', dividendsWhen: 'upcoming', dividendsPastWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', adpActivityPeriod: asActivityPeriod(undefined), fundamentalsView: 'page', fundamentalsIntervals: ['D'], fundamentalsBefore: [], fundamentalsSplit: {}, noticesAt: 'top-right', fundamentalsOpen: '', taxYear: '' };
 const KEY = 'accounts.prefs';
 
 export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): Prefs {
@@ -131,6 +134,7 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
       fundamentalsSplit: asSplits(p.fundamentalsSplit),
       noticesAt: asNoticeCorner(p.noticesAt),
       fundamentalsOpen: typeof p.fundamentalsOpen === 'string' ? p.fundamentalsOpen.slice(0, 24) : '',
+      taxYear: typeof p.taxYear === 'string' && /^\d{4}$/.test(p.taxYear) ? p.taxYear : '',
     };
   } catch {
     return DEFAULT_PREFS;

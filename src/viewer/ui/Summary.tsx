@@ -34,6 +34,8 @@ import { paidDividends, paidTax, pastBy, sortPaid } from '../app/paid-dividends'
 import { INCOME_SPANS, shownSpans, type Span } from '../app/spans';
 import { SpanPills } from './SpanPills';
 import { pulseKey, type PulseMark } from '../app/pulse';
+import { Empty } from './Empty';
+import { FillBar } from './FillBar';
 import { HeadGroup } from './HeadGroup';
 import { lang, t } from '../app/i18n';
 import { maskAccount, pct, qty, signedUsd, siteDate, usd, usd0 } from './format';
@@ -67,8 +69,6 @@ function Tickers({ ps, tone, title }: { ps: Position[]; tone: 'gain' | 'loss'; t
     </div>
   );
 }
-
-const Empty = ({ text }: { text: string }) => <p className="text-sm text-slate-500 dark:text-slate-400">{text}</p>;
 
 // Summary: cards of information like the Fidelity summary page, for the chosen scope, each card a Card (Card.tsx)
 // `title`: the name of what is shown (All accounts, a group, the accounts chosen), the Balance card's title; `today`: the
@@ -281,7 +281,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
                 <span className="flex flex-col whitespace-nowrap text-[11px] leading-[14px] text-slate-500 dark:text-slate-400" title={t('Expected for the whole period: received so far plus {coming} still to come from the positions held today, by their next pay dates', { coming: usd(v.coming) })} data-income-expected><span className="num">{t('of {total}', { total: usd0(v.planned) })}</span><span>{words.expected}</span></span>
               </div>
               {/* progress of the facts towards the expected total */}
-              <div className="mt-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800" title={t('The share of the expected total already received')}><div className="h-1.5 rounded-full transition-[width] duration-300" style={{ width: `${v.received !== null && v.planned > 0 ? Math.min(100, (v.received / v.planned) * 100) : 0}%`, background: 'var(--brand)' }} /></div>
+              <FillBar className="mt-1" title={t('The share of the expected total already received')} pct={v.received !== null && v.planned > 0 ? (v.received / v.planned) * 100 : 0} />
               {/* the average first, then the share of the balance (owner 2026-11-24); the year has no average, an empty
                   line keeps its share level with the others */}
               <div className="mt-1 text-xs text-slate-500 dark:text-slate-400" title={med ? (med.n === 1 ? t('The money of {from} in the transactions history (the current one is not over yet)', { from: med.from }) : t('The median of {n} {periods} from {from} to {to} in the transactions history: the middle one, so a first one paid only in part pulls it less than an average (the current one is not over yet)', { n: med.n, periods: words.periods, from: med.from, to: med.to })) : t('Shows once the transactions history has a finished one')} data-income-median>{med ? <>{words.median}: <span className="num">{usd(med.usd)}</span></> : '\u00a0'}</div>

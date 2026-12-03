@@ -14,6 +14,7 @@ test('only the setup and the view travel: never the Google token or a neighbour 
   const s = store({ 'accounts-gs-config': '{"clientId":"c"}', 'accounts.prefs': '{}', 'accounts-google-token': 'secret', 'other-app.setting': '1' });
   expect(collectSettings(s)).toEqual({ 'accounts-gs-config': '{"clientId":"c"}', 'accounts.prefs': '{}' });
   expect(TRANSFER_KEYS).not.toContain('accounts-google-token');
+  expect(TRANSFER_KEYS).toContain('accounts.taxes'); // the household of Settings -> Taxes travels too
 });
 
 test('a file opens with its password and shows nothing without it', async () => {

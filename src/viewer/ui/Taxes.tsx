@@ -1,0 +1,201 @@
+/// <reference lib="esnext" />
+import { memo, useMemo } from 'react';
+import type { Account, Dataset } from '../../shared/model';
+import { rulesFor } from '../../shared/tax-rules-2026';
+import type { TypedColumn } from '../../shared/typed-columns';
+import { t } from '../app/i18n';
+import { prefs, setPrefs } from '../app/prefs';
+import { pulseKey, type PulseMark } from '../app/pulse';
+import { household } from '../app/tax-household';
+import { shownYear, taxPage, taxYears, type IncomeKey, type IncomeRow, type RoomRow, type TaxPageView } from '../app/taxes-page';
+import type { TaxNote } from '../app/taxes';
+import { animate } from './animate';
+import { BalanceHead, FactRow } from './BalanceHead';
+import { Card } from './Card';
+import { Empty } from './Empty';
+import { FillBar } from './FillBar';
+import { DASH, maskAccount, pct, rate, siteDate, usd, usd0 } from './format';
+import { Pills } from './Pills';
+import type { HeadColumn } from './TypedHead';
+import { useStore } from './useStore';
+import { ZoomTable } from './ZoomTable';
+
+// Fidelity Taxes (owner 2026-12-03: "I have a buffer about 1500$-1600$ approx. but this is exactly info what I want to
+// see on line and constantly updating / calculation on my viewer"): for the year chosen and the taxable accounts of the
+// strip, what the investments add to the household's federal and New Jersey tax, the room left before the next rates
+// and the income as Fidelity's Tax Info page lists it. The numbers come from app/taxes-page.ts, the household from
+// ⚙️ Settings -> Taxes; this file only draws. An estimate from Fidelity's preliminary numbers, the page says so
+
+// the script that reads Fidelity's tax summary first (userscript 0.1.89)
+const SCRIPT_WITH_SUMMARY = '0.1.89';
+
+export const Taxes = memo(function Taxes({ ds, accounts }: { ds: Dataset; accounts: Account[] }) {
+  const pr = useStore(prefs);
+  const h = useStore(household);
+  const years = useMemo(() => taxYears(ds.taxSummary), [ds.taxSummary]);
+  const year = shownYear(years, pr.taxYear);
+  const view = useMemo(() => taxPage(ds, accounts, year, h), [ds, accounts, year, h]);
+  // a card glows when a new read changed its numbers (app/pulse.ts)
+  const mark = (...parts: unknown[]): PulseMark => ({ key: pulseKey(year, ...parts), version: `${ds.builtAt}|${ds.taxSummaryAt ?? ''}`, site: 'fidelity' });
+  // the cards say why they are empty: no taxable account shown; the year read for other accounts only (an account opened
+  // later, or one Fidelity left out); or no summary of the year at all (a script older than the summary read)
+  const empty = view.tax ? null : view.taxableShown === 0
+    ? t('The shown accounts are retirement or tax-free accounts: they add nothing to the tax of the year')
+    : view.yearRead
+      ? t('Fidelity\'s tax summary of {year} has none of the shown accounts yet: open Fidelity Positions once', { year })
+      : t('Update the script to {version} and open Fidelity Positions once', { version: SCRIPT_WITH_SUMMARY });
+  // the years as a choice of one, only when Fidelity has more than one (the filing season keeps last year too)
+  const yearPills = years.length > 1
+    ? <Pills items={years} value={year} label={t('Tax year')} labelOf={(y) => y} onChange={(y) => animate(() => setPrefs({ taxYear: y }))} />
+    : undefined;
+  return (
+    // the space between cards equals the space from the screen edge to the navbar, as on Summary
+    <div className="-mb-4 gap-4 md:columns-2 lg:-mb-6 lg:gap-6 xl:columns-3" data-taxes={year}>
+      <Card id="tax-added" pulse={mark(view.tax?.total, view.tax?.nextDollar.shortTerm)} title={t('Tax added by the investments')} tools={yearPills}>
+        {empty ? <Empty text={empty} name="tax-added" /> : <TaxAdded view={view} />}
+      </Card>
+      <Card id="tax-room" pulse={mark(view.room.map((r) => r.left))} title={t('Room before the next rate')}>
+        {empty ? <Empty text={empty} name="tax-room" /> : <Room rows={view.room} />}
+      </Card>
+      <Card id="tax-income" pulse={mark(view.rows.map((r) => r.total))} title={t('Income')} expand={<IncomeTable view={view} />}>
+        {empty && <Empty text={empty} name="tax-income" />}
+        <IncomeList view={view} />
+      </Card>
+    </div>
+  );
+});
+
+// the reasons the estimate may be off, in words
+const NOTE_TEXT = (note: TaxNote, year: string): string => {
+  const f = rulesFor(year).rules.federal;
+  return note === 'form-1116'
+    ? t('Foreign tax paid is over {limit}: the credit is counted up to {limit}, more needs Form 1116', { limit: usd0(f.foreignCreditWithout1116) })
+    : t('Wages and investment income are over {limit}: the {rate} net investment income tax may apply, it is not counted here', { limit: usd0(f.niitThreshold), rate: rate(f.niitRate) });
+};
+
+/** the tax added: the total big, federal and New Jersey under it, the rates of the next dollar on the right */
+function TaxAdded({ view }: { view: TaxPageView }) {
+  const tax = view.tax!;
+  const line = (value: number, text: string, hint: string) => (
+    <tr title={hint}><td className="num whitespace-nowrap pr-3 text-right">{usd(value)}</td><td className="text-slate-500 dark:text-slate-400">{text}</td></tr>
+  );
+  return (
+    <>
+      <p className="text-xs text-slate-500 dark:text-slate-400" data-tax-as-of>{t('YTD as of {day}, before the 1099s; an estimate, not tax advice', { day: siteDate(view.income.asOf) })}</p>
+      <BalanceHead id="taxes" free value={usd(tax.total)}
+        lines={<>
+          {line(tax.federal.added, t('Federal'), tax.federal.foreignCredit > 0
+            ? t('With the investments minus without them, after a foreign tax credit of {credit}', { credit: usd(tax.federal.foreignCredit) })
+            : t('With the investments minus without them'))}
+          {line(tax.nj.added, t('New Jersey'), t('With the investments minus without them; New Jersey has no lower rate for dividends or gains and no foreign tax credit'))}
+        </>}
+        facts={<>
+          <FactRow name={t('Effective rate')} hint={t('The tax added divided by the investment income the federal return counts')}>{tax.effectiveRate === null ? DASH : pct(tax.effectiveRate * 100)}</FactRow>
+          <FactRow name={t('Ordinary rate')} hint={t('The federal rate of the next dollar of ordinary income: interest, non-qualified dividends, short-term gains')}>{rate(tax.federal.marginalOrdinary)}</FactRow>
+          <FactRow name={t('Qualified rate')} hint={t('The federal rate of the next dollar of qualified dividends and long-term gains')}>{rate(tax.federal.preferentialRate)}</FactRow>
+          <FactRow name={t('New Jersey rate')} hint={t('The New Jersey rate of the next dollar of any investment income')}>{rate(tax.nj.marginal)}</FactRow>
+        </>} />
+      <p className="text-sm" title={t('Federal and New Jersey together, at the brackets the household is in now')} data-next-dollar>
+        {t('One more dollar of short-term gain costs {pct}', { pct: rate(tax.nextDollar.shortTerm) })}
+      </p>
+      {(tax.notes.length > 0 || view.fallback) && (
+        <ul className="flex flex-col gap-1 text-xs text-[var(--warn)]" data-tax-notes>
+          {view.fallback && <li>{t('The app has no {year} rules yet: counted with those of {rules}', { year: view.year, rules: view.rulesYear })}</li>}
+          {tax.notes.map((n) => <li key={n} data-tax-note={n}>{NOTE_TEXT(n, view.year)}</li>)}
+        </ul>
+      )}
+    </>
+  );
+}
+
+// a room row's words: before the line, or already past it
+const ROOM_WORDS = (r: RoomRow): { name: string; past: string; hint: string } => {
+  const at = rate(r.rate);
+  if (r.key === 'ordinary22') return { name: t('Ordinary income before {rate}', { rate: at }), past: t('Already in the {rate} bracket', { rate: at }), hint: t('Ordinary taxable income (wages after the deduction, interest, non-qualified dividends, short-term gains) left before {line}, where each dollar starts to pay {rate}', { line: usd0(r.line), rate: at }) };
+  if (r.key === 'preferential') return { name: t('Qualified dividends and long-term gains at 0%'), past: t('Qualified dividends and long-term gains already pay {rate}', { rate: at }), hint: t('Total taxable income left before {line}: up to it qualified dividends and long-term gains pay 0%, above it {rate}', { line: usd0(r.line), rate: at }) };
+  return { name: t('New Jersey before {rate}', { rate: at }), past: t('New Jersey: already at its top rate'), hint: t('New Jersey taxable income left before {line}, where its rate goes up to {rate}', { line: usd0(r.line), rate: at }) };
+};
+
+/** three bars: how much of the way to each line is used, the dollars left on the right; a line passed is amber */
+function Room({ rows }: { rows: RoomRow[] }) {
+  return (
+    <div className="flex flex-col gap-3" data-tax-room>
+      {rows.map((r) => {
+        const w = ROOM_WORDS(r);
+        const past = r.left === null || r.left <= 0;
+        return (
+          <div key={r.key} className="text-sm" title={past ? undefined : w.hint} data-room={r.key}>
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="min-w-0">{past ? w.past : w.name}</span>
+              {!past && <span className="num whitespace-nowrap font-semibold">{t('{left} left', { left: usd0(r.left) })}</span>}
+            </div>
+            <FillBar className="mt-1" pct={r.used * 100} color={past ? 'var(--warn)' : undefined} name={r.key} />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// the names of the Income lines, their tooltip and, where it matters, a short hint under the line
+const INCOME_WORDS = (year: string): Record<IncomeKey, { name: string; hint: string; note?: string }> => {
+  const f = rulesFor(year).rules.federal;
+  const limit = usd0(f.capitalLossLimit);
+  return {
+    ordinaryDividends: { name: t('Ordinary dividends'), hint: t('1099-DIV box 1a: qualified and non-qualified together') },
+    qualified: { name: t('Qualified'), hint: t('1099-DIV box 1b: taxed at 0, 15 or 20% federally, as ordinary income by New Jersey'), note: t('Only when the shares were held more than 60 days of the 121 around the ex-date') },
+    nonQualified: { name: t('Non-qualified'), hint: t('Taxed as ordinary income') },
+    capGainDistributions: { name: t('Capital gain distributions'), hint: t('1099-DIV box 2a: long-term, whatever the holding period') },
+    interest: { name: t('Interest'), hint: t('1099-INT box 1: ordinary income, federal and New Jersey') },
+    treasuryInterest: { name: t('Treasury interest'), hint: t('1099-INT box 3: U.S. Treasury interest, federal only'), note: t('Not taxed by New Jersey') },
+    otherOrdinary: { name: t('Other income'), hint: t('1099-MISC boxes 2, 3, 8 and 1099-OID boxes 1, 8: ordinary income') },
+    shortTerm: { name: t('Realized short-term'), hint: t('Sold within a year: ordinary income') },
+    longTerm: { name: t('Realized long-term'), hint: t('Sold after more than a year: 0, 15 or 20% federally'), note: t('A net loss: up to {limit} a year federally, the rest carries over; none for New Jersey', { limit }) },
+    foreignTax: { name: t('Foreign tax paid'), hint: t('1099-DIV box 7 and 1099-INT box 6'), note: t('A federal credit only: up to {limit} with no Form 1116', { limit: usd0(f.foreignCreditWithout1116) }) },
+    withheld: { name: t('Federal tax withheld'), hint: t('Already paid toward the federal tax') },
+    marginInterest: { name: t('Margin interest paid'), hint: t('Deductible only when itemizing; not counted here') },
+    section199a: { name: t('Section 199A dividends'), hint: t('1099-DIV box 5: part of the ordinary dividends; its deduction is not counted here') },
+  };
+};
+const QUIET = 'text-slate-400 dark:text-slate-500';
+
+/** the lines like Fidelity's Tax Info page: the sums of the shown accounts, a zero line dimmed but kept */
+function IncomeList({ view }: { view: TaxPageView }) {
+  const words = INCOME_WORDS(view.year);
+  return (
+    <div className="flex flex-col divide-y divide-slate-100 text-sm dark:divide-slate-800" data-tax-income>
+      {view.rows.map((r) => {
+        const w = words[r.key];
+        return (
+          <div key={r.key} className={`py-1.5 ${r.sub ? 'pl-4' : ''} ${r.total === 0 ? QUIET : ''}`} title={w.hint} data-income-line={r.key} data-zero={r.total === 0 ? '' : undefined}>
+            <div className="flex items-baseline justify-between gap-3">
+              <span className={`min-w-0 ${r.sub ? 'text-xs' : ''}`}>{w.name}</span>
+              <span className={`num whitespace-nowrap ${r.sub ? 'text-xs' : ''}`}>{usd(r.total)}</span>
+            </div>
+            {w.note && <div className="text-[11px] leading-4 text-slate-500 dark:text-slate-400">{w.note}</div>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** ⤢: the same lines with an account a column and the Total last */
+function IncomeTable({ view }: { view: TaxPageView }) {
+  const words = INCOME_WORDS(view.year);
+  const cols: (TypedColumn<IncomeRow> & HeadColumn)[] = [
+    { key: 'line', label: t('Line'), text: (r) => words[r.key].name },
+    ...view.columns.map((c, i): TypedColumn<IncomeRow> & HeadColumn => ({ key: `a${i}`, label: c.account.name, hint: maskAccount(c.account.number), text: (r) => usd(r.byAccount[i]), value: (r) => r.byAccount[i] })),
+    { key: 'total', label: t('Total'), text: (r) => usd(r.total), value: (r) => r.total },
+  ];
+  return (
+    <ZoomTable cols={cols} rows={view.rows} name="tax-income-table" className="w-full whitespace-nowrap text-sm"
+      row={(r) => (
+        <tr key={r.key} className={`border-t border-slate-100 dark:border-slate-800 [&>td]:px-2 [&>td]:py-1.5 ${r.total === 0 ? QUIET : ''}`} title={words[r.key].hint}>
+          <td className={r.sub ? '!pl-6' : ''}>{words[r.key].name}</td>
+          {r.byAccount.map((v, i) => <td key={i} className="num text-right">{usd(v)}</td>)}
+          <td className="num text-right font-semibold">{usd(r.total)}</td>
+        </tr>
+      )} />
+  );
+}

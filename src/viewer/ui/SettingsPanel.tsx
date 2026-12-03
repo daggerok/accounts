@@ -10,6 +10,7 @@ import { NotifySetting, PanelSetting } from './NotifySetting';
 import { PalettePicker } from './PalettePicker';
 import { Section } from './Section';
 import { SettingsTransfer } from './SettingsTransfer';
+import { TaxSettings } from './TaxSettings';
 import { LoginForm } from './Logins';
 import { openFidelity, openMykplan } from '../app/data';
 import { loginConfirmed, logins } from '../app/logins';
@@ -30,6 +31,7 @@ export function SettingsPanel({ userscript, done, fresh, expand, theme }: { user
   const [prefsOpen, setPrefsOpen] = useState(() => sectionOpen(choices, 'preferences', true));
   const [fidelityOpen, setFidelityOpen] = useState(() => sectionOpen(choices, 'fidelity', false));
   const [adpOpen, setAdpOpen] = useState(() => sectionOpen(choices, 'adp', false));
+  const [taxesOpen, setTaxesOpen] = useState(() => sectionOpen(choices, 'taxes', false));
   const l = useStore(logins);
   // a site with no saved login opens its section (not kept as a choice); each Save that the script confirms folds it and
   // keeps it folded, a Save of the same login again too (owner 2026-11-30: "after clicked save if success - collapse that
@@ -71,6 +73,10 @@ export function SettingsPanel({ userscript, done, fresh, expand, theme }: { user
     </Section>
     <Section id="adp" title={t('ADP 401k')} note={loginNote(l.adp?.saved)} open={adpOpen} onToggle={() => fold('adp', !adpOpen, setAdpOpen)}>
       <LoginForm site="adp" userscript={userscript} open={openMykplan} openLabel={t('Open mykplan')} />
+    </Section>
+    {/* the household the Fidelity Taxes page counts for (owner 2026-12-03): wages, pre-tax money, dependents, deduction */}
+    <Section id="taxes" title={t('Taxes')} note={t('Married filing jointly, New Jersey')} open={taxesOpen} onToggle={() => fold('taxes', !taxesOpen, setTaxesOpen)}>
+      <TaxSettings />
     </Section>
     </div>
   );
