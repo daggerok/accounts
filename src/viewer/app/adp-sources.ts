@@ -47,3 +47,9 @@ export function taxSlices(v: { roth: number; pretax: number; employer: number },
     .filter((s) => s.value > 0)
     .sort((a, b) => b.value - a.value);
 }
+
+/** a row of the 401k history with an id for the tables (ui/AdpHistoryTable.tsx) */
+export type AdpRow = AdpTxn & { id: string };
+/** the stored rows with their ids, the newest day first (rows of one day: the later read first), whatever order they are stored in */
+export const adpRows = (rows: readonly AdpTxn[]): AdpRow[] =>
+  rows.map((r, i) => ({ r: { ...r, id: `${r.date}|${i}` } as AdpRow, i })).sort((a, b) => (a.r.date < b.r.date ? 1 : a.r.date > b.r.date ? -1 : b.i - a.i)).map((x) => x.r);

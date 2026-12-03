@@ -1,8 +1,9 @@
 /// <reference lib="esnext" />
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { adpFlows, adpHoldings, adpIn, adpSeries, type AdpStore } from '../../shared/adp/mykplan';
+import { adpFlows, adpHoldings, adpIn, adpSeries, adpTotals, type AdpStore } from '../../shared/adp/mykplan';
+import { AdpHistoryTable } from './AdpHistoryTable';
 import { adpSlices, fundInfo } from '../app/adp-fund';
-import { adpShown, taxSlices, type AdpSourceChip } from '../app/adp-sources';
+import { adpRows, adpShown, taxSlices, type AdpRow, type AdpSourceChip } from '../app/adp-sources';
 import { t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
 import { shownSpans, spanBounds, type Span } from '../app/spans';
@@ -23,6 +24,19 @@ import { useMedia } from './useMedia';
 // the funds' value at the end of each month read and on the last price day (owner: the chart by month ends and today,
 // no daily series); contributions by source, the dividends and earnings, the result, and the fund with its documents
 
+// the totals over a full view's table, of the rows its filters leave
+function HistoryTotals({ shown }: { shown: AdpRow[] }) {
+  const totals = adpTotals(shown);
+  return (
+    <div className="mb-2 flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm" data-adp-history-totals>
+      {totals.mine !== 0 && <span><span className="text-slate-500 dark:text-slate-400">{t('My contributions')}</span> <span className="num font-semibold">{usd(totals.mine)}</span></span>}
+      {totals.employer !== 0 && <span><span className="text-slate-500 dark:text-slate-400">{t('Employer')}</span> <span className="num font-semibold">{usd(totals.employer)}</span></span>}
+      {totals.dividends !== 0 && <span><span className="text-slate-500 dark:text-slate-400">{t('Dividends and earnings')}</span> <span className="num font-semibold">{usd(totals.dividends)}</span></span>}
+      <span className="text-xs text-slate-500 dark:text-slate-400">{t('{n} rows', { n: shown.length })}</span>
+    </div>
+  );
+}
+
 export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { store: AdpStore; hidden: readonly AdpSourceChip[]; today: string }) {
   const series = useMemo(() => adpSeries(store), [store]);
   const holdings = useMemo(() => adpHoldings(store), [store]);
@@ -35,6 +49,12 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
   const pr = useStore(prefs);
   const taxes = useMemo(() => taxSlices(sums.get('All')!, { roth: t('Roth'), pretax: t('Pre-tax'), employer: t('Employer') }, { free: t('Tax-free'), deferred: t('Tax-deferred') }), [sums]);
   const contribSpans = shownSpans(pr.adpContribSpans);
+  // the full views of Contributions and of Dividends and earnings: every such row since the plan began, the newest first,
+  // in the table of ADP Activity (owner 2026-12-02: "zoom contributions window ... a complete history in reverse order
+  // down to very beginning", "same for dividends plate", "looks like we already have everything in ADP activity")
+  const history = useMemo(() => adpShown(adpRows(store.rows), hidden), [store, hidden]);
+  const contribRows = useMemo(() => history.filter((r) => r.kind === 'contribution'), [history]);
+  const incomeRows = useMemo(() => history.filter((r) => r.kind === 'dividend'), [history]);
   const incomeSpans = shownSpans(pr.adpIncomeSpans);
   const chips = (key: 'adpContribSpans' | 'adpIncomeSpans') => <SpanPills place="right" value={pr[key]} label={t('Time spans of the card')} onChange={(v: Span[]) => animate(() => setPrefs({ [key]: v }))} />;
   // no balance read yet (a script before 0.1.51, or the first read still running): no $0.00 and -100%, a hint instead
@@ -119,7 +139,8 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
       {/* my contributions and the employer's: this month, quarter and year, the last year and since the plan began
           (owner 2026-11-30: "add this Q and this M"), the shortest first (owner: "use proper order MTD QTD YTD All time");
           the spans chosen on the chips at the right (owner 2026-12-01) */}
-      <Card id="adp-contributions" pulse={mark(Array.from(sums.values()))} title={t('Contributions')} lead={chips('adpContribSpans')}>
+      <Card id="adp-contributions" pulse={mark(Array.from(sums.values()))} title={t('Contributions')} lead={chips('adpContribSpans')}
+        expand={<AdpHistoryTable rows={contribRows} resetKey={hidden.join()} name="adp-contributions-history" head={(shown) => <HistoryTotals shown={shown} />} />}>
         {(() => {
           const cols = contribSpans.map((s) => ({ k: s, name: spanName(s), v: sums.get(s)! }));
           type Sums = (typeof cols)[number]['v'];
@@ -153,7 +174,8 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
       </Card>
 
       {/* the fund's dividends and earnings, reinvested in it (the fund pays no cash) */}
-      <Card id="adp-income" pulse={mark(Array.from(sums.values()).map((v) => v.dividends))} title={t('Dividends and earnings')} lead={chips('adpIncomeSpans')}>
+      <Card id="adp-income" pulse={mark(Array.from(sums.values()).map((v) => v.dividends))} title={t('Dividends and earnings')} lead={chips('adpIncomeSpans')}
+        expand={<AdpHistoryTable rows={incomeRows} resetKey={hidden.join()} name="adp-income-history" head={(shown) => <HistoryTotals shown={shown} />} />}>
         <div className="flex flex-wrap justify-between gap-x-6 gap-y-3" data-adp-income>
           {incomeSpans.map((s) => ({ k: s, name: spanName(s), v: sums.get(s)!.dividends })).map((x) => (
             <div key={x.k} className="flex-auto"><div className="text-xs text-slate-500 dark:text-slate-400">{x.name}</div><div className="num text-xl font-semibold">{usd(x.v)}</div></div>
