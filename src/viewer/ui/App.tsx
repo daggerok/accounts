@@ -239,18 +239,20 @@ export function App() {
           <Notices />
           </div>
       </div></div>
+      {/* ⚙️ Settings slide down OVER the page under the navbar (owner 2026-12-03: "do not move whole page content when we
+          open settings"): the tabs and the cards stay put (ui/SlidePanel.tsx) */}
+      <SlidePanel id="settings-wrap" open={showSettings} title={`⚙️ ${t('Settings')}`} onClose={closeSettings} tools={<SettingsTools />}>
+        <div onKeyDown={onSettingsKey}>
+          <SettingsPanel userscript={userscript} done={done} fresh={!setupStarted(setupState(userscript))} expand={expandSetup} theme={theme} />
+        </div>
+      </SlidePanel>
       <div className={flow ? 'flex-none px-4' : 'min-h-0 flex-1 overflow-y-auto px-4 lg:px-6'} data-scroll>
-          <SlidePanel id="settings-wrap" open={showSettings} title={`⚙️ ${t('Settings')}`} onClose={closeSettings} tools={<SettingsTools />}>
-            <div onKeyDown={onSettingsKey}>
-              <SettingsPanel userscript={userscript} done={done} fresh={!setupStarted(setupState(userscript))} expand={expandSetup} theme={theme} />
-            </div>
-          </SlidePanel>
           {/* the page tabs get a panel of their own under the navbar, in its look (owner 2026-11-24: "lets add same panel as
               our navbar, but it will contains only tabs"): the tabs on the left, our read time on the right ("As of": Fidelity's
               own keeps the page load time after Refresh Positions); the gap above is the gutter, like between the cards, and it is
               as tall as the navbar (owner 2026-11-25): the tabs are as tall as the navbar buttons (.tb, 2.25rem) */}
-          {/* it lives in the scrolling part, under the open ⚙️ Settings (owner 2026-11-27: "settings menu should appeared above
-              tabs panel, not below"), and sticks to its top with the gutter above it, so the tabs never scroll away */}
+          {/* it lives in the scrolling part and sticks to its top with the gutter above it, so the tabs never scroll away; the
+              open ⚙️ Settings lie over it (owner 2026-11-27: "settings menu should appeared above tabs panel, not below") */}
           {ds && (
             <div ref={tabsBox} className={`z-20 bg-slate-100 dark:bg-slate-950 lg:pt-6 ${flow ? 'relative' : 'sticky top-0'} ${flat ? 'pt-2' : 'pt-4'}`} data-tabs-wrap>
             {/* squashed above the scrolled Positions rows: the line of the pages in place of the panel */}
@@ -293,7 +295,7 @@ export function App() {
         {/* no data: nothing here (owner 2026-11-23: a "no data yet" card is useless), 🚀 in the navbar leads to the setup */}
         {ds ? (
           <div className="flex flex-col">
-            {/* the cards start one gutter below the tabs panel (or below the open settings) */}
+            {/* the cards start one gutter below the tabs panel */}
             <main id={TAB_PANEL} role="tabpanel" aria-labelledby={`tab-${openTab}`} className="flex flex-col pt-4 lg:pt-6" data-tab={openTab}>
               <ErrorBoundary resetKey={`${ds.builtAt}|${openTab}`}>
                 {openTab === 'adpSummary' && adp ? <AdpSummary store={adp} hidden={pr.adpHidden} today={today} /> : openTab === 'adpActivity' && adp ? <AdpActivity store={adp} hidden={pr.adpHidden} today={today} /> : accounts.length === 0 ? null : openTab === 'summary' ? <Summary ds={ds} accounts={accounts} title={title} titleHint={one ? [one.type, one.number].filter(Boolean).join(': ') : undefined} today={today} /> : openTab === 'activity' ? <Activity ds={ds} accounts={accounts} store={txns} today={today} /> : openTab === 'reports' ? <Reports ds={ds} accounts={accounts} title={title} today={today} /> : <Positions ds={ds} accounts={accounts} onAsk={onAsk} layout={flat} />}

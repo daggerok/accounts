@@ -55,6 +55,35 @@ test('a closed slide panel is inert, an open one is not', async () => {
   await act(async () => root.unmount());
 });
 
+test('the slide panel lies over the page: a press on the page or Esc closes it, a press inside does not', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { SlidePanel } = await import('./SlidePanel');
+  document.body.innerHTML = '<div id="root"></div><div data-scroll><p id="page">page</p></div><button id="opener" aria-controls="panel">o</button>';
+  const root = createRoot(document.getElementById('root')!);
+  let closed = 0;
+  const draw = (open: boolean) => root.render(<SlidePanel id="panel" open={open} title="S" onClose={() => { closed += 1; }}><input id="inside" /></SlidePanel>);
+  await act(async () => draw(true));
+  // it takes no room: a box of no height that sticks under the navbar
+  expect(document.querySelector('[data-overlay="panel"]')!.className).toContain('h-0');
+  const press = (el: Element) => el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+  await act(async () => { press(document.getElementById('inside')!); });
+  expect(closed).toBe(0);
+  await act(async () => { press(document.getElementById('opener')!); });
+  expect(closed).toBe(0);
+  await act(async () => { press(document.getElementById('page')!); });
+  expect(closed).toBe(1);
+  document.getElementById('inside')!.focus();
+  await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+  expect(closed).toBe(2);
+  expect(document.activeElement?.id).toBe('opener');
+  // closed: nothing is listened to any more
+  await act(async () => draw(false));
+  await act(async () => { press(document.getElementById('page')!); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+  expect(closed).toBe(2);
+  await act(async () => root.unmount());
+});
+
 test('Enter and Space press a chip; Enter and a click on its checkbox do not', async () => {
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
