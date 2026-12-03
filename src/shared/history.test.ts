@@ -177,6 +177,9 @@ test('the x grid: sections about as wide as the value lines are apart, each wide
   expect(chartColumns(150, 360, 33, 71)).toEqual([50, 99]);
   // a line pushed by rounding so its date would touch the last date is not drawn at all, never a line without a date
   expect(chartColumns(4, 300, 100)).toEqual([]);
+  // the same on the left: a first line rounded so close to the left edge that its date would touch the first day's date
+  // is not drawn (4 sections, the first line at 94 px, its date from 59 px; the first day's date ends at 70 + 12)
+  expect(chartColumns(6, 470, 117)).toEqual([3]);
   expect(chartColumns(2, 900, 150)).toEqual([]);
   expect(chartColumns(61, 60, 150)).toEqual([]);
 });
