@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { trapIndex } from '../app/focus';
 import { t } from '../app/i18n';
+import { frameKeys } from './frameKeys';
 import { CORNER_BUTTON, CloseIcon } from './icons';
 
 // A card or a chart drawn big on top of the page (owner 2026-11-23: maximize and minimize for every plate where it makes
@@ -78,8 +79,10 @@ export function Zoom({ open, title, onClose, children, tools, origin, narrow }: 
       }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+    // Esc inside a frame of the window (the Stocks page of Fundamentals) closes it too; Tab stays the frame's own
+    const fromFrames = panel.current ? frameKeys(panel.current, (e) => { if (e.key === 'Escape') onClose(); }) : () => undefined;
+    return () => { window.removeEventListener('keydown', onKey); fromFrames(); };
+  }, [open, onClose, mounted]); // mounted: the window is drawn a moment after `open`, its frames with it
   if (!mounted) return null;
   // drawn into <body>, not inside the card: a card in the packed columns with its own view-transition layer would let
   // the next card paint over the window (owner 2026-11-24 found it)
