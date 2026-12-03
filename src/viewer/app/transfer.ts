@@ -8,12 +8,14 @@
 import { EARLIER_NAME, renamedKey } from '../../shared/rename';
 import { CONFIG_KEY } from '../../shared/sheets/gis';
 import { VIEW_KEYS } from './prefs';
+import { HOUSEHOLD_KEY } from './tax-household';
 
 export const FILE_APP = 'accounts';
 export const ITERATIONS = 600000;
 export const MIN_PASSWORD = 8;
-/** the only keys that leave this browser and the only ones a file may write */
-export const TRANSFER_KEYS: readonly string[] = [CONFIG_KEY, ...VIEW_KEYS];
+/** the only keys that leave this browser and the only ones a file may write; the household of Settings -> Taxes is
+ * setup, so Reset view keeps it, but it travels */
+export const TRANSFER_KEYS: readonly string[] = [CONFIG_KEY, ...VIEW_KEYS, HOUSEHOLD_KEY];
 
 export interface SettingsFile { app: string; kind: 'settings'; v: 1; kdf: 'PBKDF2-SHA256'; cipher: 'AES-256-GCM'; iterations: number; salt: string; iv: string; data: string }
 export type TransferError = 'not-ours' | 'wrong-password';

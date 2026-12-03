@@ -5,6 +5,7 @@ import { t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
 import { animate } from './animate';
 import { Donut } from './Donut';
+import { FillBar } from './FillBar';
 import { pct, usd } from './format';
 import { BarsIcon, PieIcon } from './icons';
 import { Toggle } from './Toggle';
@@ -41,7 +42,7 @@ function Bars({ slices, all }: { slices: Slice[]; all?: boolean }) {
       {(all ? slices : slices.slice(0, 8)).map((s) => (
         <div key={s.name} className="text-sm">
           <div className="flex justify-between gap-3"><span className="truncate">{s.name}{s.note && <span className={`ml-2 ${noteClass(s)}`}>{s.note}</span>}</span><span className="num text-slate-500 dark:text-slate-400">{usd(s.value)} · {pct(s.pct)}</span></div>
-          <div className="mt-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-1.5 rounded-full" style={{ width: `${Math.max(1, s.pct)}%`, background: 'var(--brand)' }} /></div>
+          <FillBar className="mt-1" pct={Math.max(1, s.pct)} />
         </div>
       ))}
     </div>

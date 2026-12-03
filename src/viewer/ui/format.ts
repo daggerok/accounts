@@ -11,6 +11,8 @@ const usd0Fmt = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'U
 export const usd0 = (n: number | undefined | null): string => (typeof n === 'number' && Number.isFinite(n) ? usd0Fmt.format(n) : DASH);
 export const signedUsd = (n: number | undefined | null): string => (typeof n === 'number' && Number.isFinite(n) ? `${n > 0 ? '+' : n < 0 ? '-' : ''}${usdFmt.format(Math.abs(n))}` : DASH);
 export const pct = (n: number | undefined | null): string => (typeof n === 'number' && Number.isFinite(n) ? `${n.toFixed(2)}%` : DASH);
+/** a tax rate as a law writes it, from a fraction: 0.22 -> "22%", 0.05525 -> "5.525%", 0 -> "0%" (pct would say 22.00%, 5.53%) */
+export const rate = (r: number | undefined | null): string => (typeof r === 'number' && Number.isFinite(r) ? `${Math.round(r * 100_000) / 1000}%` : DASH);
 export const signedPct = (n: number | undefined | null): string => (typeof n === 'number' && Number.isFinite(n) ? `${n > 0 ? '+' : ''}${n.toFixed(2)}%` : DASH);
 /** "+$12.30 (+1.25%)" */
 export const signedUsdPct = (usd: number | undefined | null, pct: number | undefined | null): string => `${signedUsd(usd)} (${signedPct(pct)})`;

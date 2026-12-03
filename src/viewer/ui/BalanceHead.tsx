@@ -14,12 +14,13 @@ import { signedUsd, usd } from './format';
 // both, and the head is at least as tall as the balance and four lines (7.5rem: 40 px + 4 x 20 px, or six facts of 20 px),
 // so the chart starts at the same place on both cards (owner 2026-11-30: "total gain/loss must be on the same location",
 // "consistent"); ADP has no Today line, Fidelity no Cash or Pending on ADP
-export function BalanceHead({ value, lines, facts, id }: { value: string; lines: ReactNode; facts: ReactNode; id?: string }) {
+// `free`: a head with no chart under it (Fidelity Taxes) is as tall as its content, not held at the balance cards' height
+export function BalanceHead({ value, lines, facts, id, free }: { value: string; lines: ReactNode; facts: ReactNode; id?: string; free?: boolean }) {
   return (
     // the balance side never gets narrower than its widest unbreakable part (min-content: the big number, a change with
     // its percent), the words of its lines wrap first; when even that and the facts do not fit on one line (a phone, a
     // narrow card of a three-column page: owner 2026-12-03, the big number ran under the facts) the facts go under it
-    <div className="flex min-h-30 flex-wrap items-start justify-between gap-x-6 gap-y-2" data-balance-head={id}>
+    <div className={`flex ${free ? '' : 'min-h-30'} flex-wrap items-start justify-between gap-x-6 gap-y-2`} data-balance-head={id}>
       <div className="min-w-min flex-1 basis-52">
         <div className="num text-4xl font-semibold tracking-tight">{value}</div>
         <table className="text-sm"><tbody>{lines}</tbody></table>

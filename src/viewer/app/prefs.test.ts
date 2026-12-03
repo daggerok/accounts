@@ -98,3 +98,10 @@ test('the positions sort starts by Market cap, largest first; a sort saved befor
   expect(load(JSON.stringify({ sort: { key: 'x', dir: 2 }, columnsV: COLUMNS_V })).sort).toEqual({ key: 'marketCap', dir: -1 });
   expect(load(JSON.stringify({ columnsV: 8 })).columnsV).toBe(COLUMNS_V);
 });
+
+test('the tax year of Fidelity Taxes: a four-digit year, else the newest one', () => {
+  expect(load('{"taxYear":"2025"}').taxYear).toBe('2025');
+  expect(load('{"taxYear":"25"}').taxYear).toBe('');
+  expect(load('{"taxYear":2025}').taxYear).toBe('');
+  expect(load('{"tab":"taxes"}').tab).toBe('taxes');
+});
