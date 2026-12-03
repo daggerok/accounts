@@ -29,6 +29,11 @@ export function fundamentalsFrame(p: Pick<Position, 'symbol' | 'securityType' | 
 /** a security with a ticker but no page yet (an ETF, a fund): the column shows a dimmed arrow */
 export const fundamentalsLater = (p: Pick<Position, 'symbol' | 'securityType' | 'securitySubType' | 'kind'>): boolean =>
   p.kind === 'position' && !!tickerOf(p) && kindOf(p as Position) !== 'stock';
+/** the ticker of a stock for its price chart (app/tv-chart.ts), or null: not a stock, no ticker */
+export function fundamentalsTicker(p: Pick<Position, 'symbol' | 'securityType' | 'securitySubType'>): string | null {
+  const t = tickerOf(p);
+  return t && kindOf(p as Position) === 'stock' ? decodeURIComponent(t) : null;
+}
 function tickerOf(p: Pick<Position, 'symbol'>): string {
   const symbol = (p.symbol ?? '').trim().replace(/\*+$/, '');
   return symbol ? encodeURIComponent(symbol.replace(/[/.]/g, '-')) : '';
