@@ -38,6 +38,8 @@ test('the widget follows the interval, theme and language, and never lets the sy
   expect(c.hide_volume).toBe(true);
   // no range: TradingView's own view of the interval, the last candle near the price scale (a range left ~10 empty candles)
   expect('range' in c).toBe(false);
+  // no zoom kept by TradingView across charts: every draw and ↻ is the standard view
+  expect(c.disabled_features).toEqual(['use_localstorage_for_settings']);
   expect(tvConfig('AAPL', 'D', false, 'en', 'tv-2', '#368727').theme).toBe('light');
 });
 

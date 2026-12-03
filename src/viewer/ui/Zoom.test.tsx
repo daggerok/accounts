@@ -1,0 +1,51 @@
+/// <reference types="bun" />
+/// <reference types="node" />
+/// <reference lib="esnext" />
+// A kept window stays drawn but hidden when closed, so its frames keep their state (the TradingView charts' zoom); a
+// plain one goes away; neither is drawn before its first open
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { GlobalRegistrator } from '@happy-dom/global-registrator';
+
+// no animations here: the window opens and closes at once (Zoom's path for a browser without Element.animate); put back
+// afterwards, the other test files share the same classes
+let animate: unknown;
+beforeAll(() => {
+  GlobalRegistrator.register({ url: 'http://localhost:1237/' });
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const proto = Element.prototype as unknown as { animate?: unknown };
+  animate = proto.animate;
+  proto.animate = undefined;
+});
+afterAll(() => {
+  (Element.prototype as unknown as { animate?: unknown }).animate = animate;
+  GlobalRegistrator.unregister();
+});
+
+test('closed, a kept window stays hidden with its content, a plain one is gone', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { Zoom } = await import('./Zoom');
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  const draw = (open: boolean, keep: boolean) => act(async () => root.render(<Zoom open={open} keep={keep} title="PG" onClose={() => undefined}><iframe data-frame title="chart" /></Zoom>));
+  const win = () => document.querySelector<HTMLElement>('[data-chart-zoom]');
+
+  await draw(false, true);
+  expect(win()).toBeNull(); // never opened: nothing drawn, nothing loaded
+  await draw(true, true);
+  expect(win()?.style.visibility).toBe('');
+  const frame = document.querySelector('[data-frame]');
+  await draw(false, true);
+  expect(win()?.dataset.parked).toBe('on');
+  expect(win()?.style.visibility).toBe('hidden');
+  expect(win()?.hasAttribute('inert')).toBe(true);
+  expect(document.querySelector('[data-frame]')).toBe(frame); // the same frame, not a new one
+  await draw(true, true);
+  expect(win()?.dataset.parked).toBeUndefined();
+  expect(win()?.style.visibility).toBe('');
+  expect(document.querySelector('[data-frame]')).toBe(frame);
+  // no longer the kept one (another window opened): closed, it goes away
+  await draw(false, false);
+  expect(win()).toBeNull();
+  await act(async () => root.unmount());
+});

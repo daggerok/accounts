@@ -1,9 +1,10 @@
 /// <reference lib="esnext" />
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { Position } from '../../shared/model';
 import { fundamentalsFrame, fundamentalsLater, fundamentalsTicker, fundamentalsUrl, reopens } from '../app/fundamentals';
 import { lang, t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
+import { createStore } from '../../shared/store';
 import { shownPicked } from '../app/multi';
 import { asSplit, paneDir } from '../app/split';
 import { CHART_HEAD_STEPS, chartHeadLook, fitStep } from '../app/head-fit';
@@ -37,6 +38,10 @@ export const hasFundamentals = (p: Position): boolean => !!fundamentalsFrame(p, 
 // the words of the intervals, said in the app's language when drawn
 const WORDS: Record<TvInterval, () => string> = { D: () => t('Daily'), W: () => t('Weekly'), M: () => t('Monthly') };
 
+// the one window kept drawn while closed (ui/Zoom.tsx keep), the last one opened: its charts keep their zoom and position
+// for the next open until ↻; opening another symbol's window lets the old one go, so only one set of frames stays alive
+const keptWindow = createStore<string>('');
+
 // set once a link reopened the window kept from before the reload, so the other links of that symbol do not open theirs
 let reopened = false;
 
@@ -48,10 +53,13 @@ let reopened = false;
 export function FundamentalsLink({ p, className, children }: { p: Position; className: string; children: React.ReactNode }) {
   const [open, setOpenState] = useState(false);
   // the open window is kept in the prefs, so a reload opens it again (owner 2026-12-03)
-  const setOpen = (on: boolean): void => { setOpenState(on); setPrefs({ fundamentalsOpen: on ? p.symbol : '' }); };
+  const me = useId();
+  const kept = useStore(keptWindow) === me;
+  const setOpen = (on: boolean): void => { setOpenState(on); if (on) keptWindow.set(me); setPrefs({ fundamentalsOpen: on ? p.symbol : '' }); };
   useEffect(() => {
     if (!reopens(prefs.get().fundamentalsOpen, p.symbol, reopened)) return;
     reopened = true;
+    keptWindow.set(me);
     setOpenState(true);
   }, [p.symbol]);
   const [drawn, setDrawn] = useState(0);
@@ -64,7 +72,8 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
   // controls is measured in an invisible copy, the ticker as drawn, the head is as wide as the charts or the page under it
   const [looksBox, looks] = useWidths<HTMLSpanElement>();
   const [headingBox, headingWidth] = useWidth<HTMLSpanElement>();
-  const dark = open && typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
+  // the theme of the page, read on every draw also while closed: a kept window must not redraw its charts on close
+  const dark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
   const frame = fundamentalsFrame(p, dark, language);
   const page = fundamentalsUrl(p);
   const ticker = fundamentalsTicker(p);
@@ -121,7 +130,7 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
   return (
     <>
       <button ref={from} type="button" className={className} title={title} aria-label={title} onClick={() => setOpen(true)} data-fundamentals>{children}</button>
-      <Zoom open={open} title={title} heading={heading} oneLine origin={from} onClose={() => setOpen(false)} tools={tools}>
+      <Zoom open={open} keep={kept} title={title} heading={heading} oneLine origin={from} onClose={() => setOpen(false)} tools={tools}>
         {chart
           // one chart per interval: side by side, or one under another when the window is too narrow for that
           ? <div ref={charts} className="h-[78vh] w-full" data-tv-charts={shown.join(' ')}>
