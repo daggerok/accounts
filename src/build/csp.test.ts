@@ -18,6 +18,15 @@ test('the inline theme script is allowed by its hash, module scripts by self', (
   expect(cspFor(html)).not.toContain("'unsafe-eval'");
 });
 
+test('the TradingView chart of the Fundamentals window may load its script and its frame', () => {
+  const csp = cspFor(html);
+  const part = (name: string) => csp.split('; ').find((d) => d.startsWith(name + ' '))!;
+  expect(part('script-src')).toContain('https://s3.tradingview.com');
+  expect(part('frame-src')).toContain('https://www.tradingview-widget.com');
+  expect(part('frame-src')).toContain('https://s.tradingview.com');
+  expect(part('frame-src')).toContain('https://daggerok.github.io/Stocks/');
+});
+
 test('the meta goes right after the charset', () => {
   const out = withCsp(html);
   expect(out.indexOf('Content-Security-Policy')).toBeGreaterThan(out.indexOf('charset'));
