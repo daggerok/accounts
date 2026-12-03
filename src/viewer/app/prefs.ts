@@ -3,7 +3,8 @@
 // opened or dark theme was selected - we must use user selection until reset"): the account or group shown, the main
 // tab, the positions sort, column filters and hidden columns. The theme and the language keep their own keys
 import { asPair, type TaxPick } from './pair';
-import { asFundView, asTvInterval, type FundView, type TvInterval } from './tv-chart';
+import { asSplits } from './split';
+import { asFundView, asTvIntervals, type FundView, type TvInterval } from './tv-chart';
 import { ALL_PERIODS, periodAlias, type Period } from '../../shared/history';
 import { createStore } from '../../shared/store';
 import { cleanFilters, cleanTypes, type ColumnType } from '../../shared/typed-columns';
@@ -61,12 +62,15 @@ export interface Prefs {
   // the time spans each ADP Summary card shows, its own choice (owner 2026-12-01, app/spans.ts)
   adpContribSpans: Span[];
   adpIncomeSpans: Span[];
-  // the Fundamentals window: the Stocks ticker page or the TradingView chart, and the chart's interval (app/tv-chart.ts)
+  // the Fundamentals window: the Stocks ticker page or the TradingView chart, and the chart's intervals, several at once
+  // (app/tv-chart.ts); fundamentalsInterval (one) was kept before 2026-12-03 and is read once into the list
   fundamentalsView: FundView;
-  fundamentalsInterval: TvInterval;
+  fundamentalsIntervals: TvInterval[];
+  // the share of each chart's width (on a phone height) per set of intervals shown, `D,M` (app/split.ts); none saved: equal
+  fundamentalsSplit: Record<string, number[]>;
 }
 
-export const DEFAULT_PREFS: Prefs = { scope: 'all', tab: 'summary', sort: { key: 'marketCap', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), columnsV: 9, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'DTM', dividendsWhen: 'upcoming', dividendsPastWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', adpActivityPeriod: asActivityPeriod(undefined), fundamentalsView: 'page', fundamentalsInterval: 'D' };
+export const DEFAULT_PREFS: Prefs = { scope: 'all', tab: 'summary', sort: { key: 'marketCap', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), columnsV: 9, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'DTM', dividendsWhen: 'upcoming', dividendsPastWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', adpActivityPeriod: asActivityPeriod(undefined), fundamentalsView: 'page', fundamentalsIntervals: ['D'], fundamentalsSplit: {} };
 const KEY = 'accounts.prefs';
 
 export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): Prefs {
@@ -115,7 +119,8 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
       adpIncomeSpans: asSpans(p.adpIncomeSpans),
       sort: savedSort(p.sort, p.columnsV),
       fundamentalsView: asFundView(p.fundamentalsView),
-      fundamentalsInterval: asTvInterval(p.fundamentalsInterval),
+      fundamentalsIntervals: asTvIntervals(p.fundamentalsIntervals, (p as { fundamentalsInterval?: unknown }).fundamentalsInterval),
+      fundamentalsSplit: asSplits(p.fundamentalsSplit),
     };
   } catch {
     return DEFAULT_PREFS;

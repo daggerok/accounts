@@ -1,8 +1,8 @@
 /// <reference lib="esnext" />
 import { t } from '../app/i18n';
-import { SPANS, toggleSpan, type Span } from '../app/spans';
+import { SPANS, type Span } from '../app/spans';
 import { HeadGroup } from './HeadGroup';
-import { PILL_GAP, pillClass, pillStyle } from './Pills';
+import { MultiPills } from './MultiPills';
 
 /** a span's name over its number in the card: the chips say MTD ... All, the columns MTD ... All time */
 export const spanName = (s: Span): string => ({ MTD: t('MTD'), QTD: t('QTD'), YTD: t('YTD'), '1Y': t('1Y'), All: t('All time') })[s];
@@ -20,12 +20,5 @@ export function SpanPills({ value, label, onChange, of = SPANS, labelOf, place }
 }
 
 function SpanGroup({ value, label, onChange, of, labelOf }: { value: readonly Span[]; label: string; onChange: (v: Span[]) => void; of: readonly Span[]; labelOf?: (s: Span) => string }) {
-  return (
-    <div role="group" aria-label={label} data-spans={value.join(' ')} className={`flex flex-none items-center ${PILL_GAP}`} title={t('Several at once; none on: every span')}>
-      {of.map((s) => {
-        const on = value.indexOf(s) >= 0;
-        return <button key={s} type="button" aria-pressed={on} className={pillClass(on)} style={pillStyle(on)} onClick={() => onChange(toggleSpan(value, s, of))}>{labelOf ? labelOf(s) : s === 'All' ? t('All') : s}</button>;
-      })}
-    </div>
-  );
+  return <MultiPills items={of} value={value} label={label} onChange={onChange} name="spans" title={t('Several at once; none on: every span')} labelOf={(s) => (labelOf ? labelOf(s) : s === 'All' ? t('All') : s)} />;
 }
