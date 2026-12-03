@@ -757,7 +757,7 @@ export const RU: Record<string, string> = {
   'Expected for the whole period: received so far plus {coming} still to come from the positions held today, by their next pay dates': 'Ожидается за весь период: уже полученное плюс {coming}, которые ещё придут от сегодняшних позиций по их ближайшим датам выплат',
   'The share of the expected total already received': 'Доля ожидаемой суммы, которая уже получена',
   'The expected total of the period divided by the balance of the shown accounts today': 'Ожидаемая сумма за период, делённая на сегодняшний баланс показанных счетов',
-  'Est. = {pct} of the balance': '{pct} баланса',
+  'Est. {pct} of the balance': '{pct} баланса',
   '{symbol} is held only in tax-free accounts (Roth, HSA): its dividends are not taxed': '{symbol} есть только на счетах без налога (Roth, HSA): его дивиденды не облагаются',
   '{symbol} is held only in retirement accounts: its dividends are taxed when the money is taken out, not as they are paid': '{symbol} есть только на пенсионных счетах: его дивиденды облагаются при снятии денег, а не при выплате',
   "{symbol}: Fidelity's tax info lists no dividend payment of it yet": '{symbol}: в налоговой сводке Fidelity пока нет ни одной выплаты дивидендов по нему',
