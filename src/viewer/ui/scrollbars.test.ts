@@ -53,3 +53,18 @@ test('the real timers work when called through the default (a method call of set
   expect(box.classList.contains('is-scrolling')).toBe(false);
   stop();
 });
+
+test('the time is read at each scroll, so a new choice in ⚙️ Settings holds at once', () => {
+  const asked: number[] = [];
+  const set = ((_fn: () => void, ms: number) => { asked.push(ms); return asked.length; }) as unknown as typeof setTimeout;
+  const clear = (() => undefined) as unknown as typeof clearTimeout;
+  let seconds = 3;
+  const box = document.createElement('div');
+  document.body.appendChild(box);
+  const stop = revealScrollbars(document, () => seconds * 1000, { set, clear });
+  box.dispatchEvent(new Event('scroll'));
+  seconds = 10;
+  box.dispatchEvent(new Event('scroll'));
+  expect(asked).toEqual([3000, 10000]);
+  stop();
+});

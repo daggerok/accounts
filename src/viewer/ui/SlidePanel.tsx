@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../app/i18n';
 import { panelRoom, pressCloses } from '../app/overlay';
+import { GutterScrollbars } from './GutterScrollbars';
 
 // A panel that slides down under the toolbar and back up (pattern slide-down-panels, its overlay form): it lies OVER the
 // page (owner 2026-12-03: "do not move whole page content when we open settings ... slide down like now, but on top of
@@ -11,6 +12,7 @@ import { panelRoom, pressCloses } from '../app/overlay';
 // (the Settings resets, owner 2026-11-24). Above the gutter scrollbars (z 40), under the ⤢ windows and the 🔔 popups (z 50)
 export function SlidePanel({ open, title, onClose, id, children, tools }: { open: boolean; title: string; onClose: () => void; id: string; children: React.ReactNode; tools?: React.ReactNode }) {
   const box = useRef<HTMLElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState<number | undefined>(undefined);
   const close = useRef(onClose);
   close.current = onClose;
@@ -76,7 +78,10 @@ export function SlidePanel({ open, title, onClose, id, children, tools }: { open
               </div>
               <button type="button" className="tb self-start" title={t('Close')} aria-label={t('Close')} onClick={onClose}>✕</button>
             </div>
-            <div className="min-h-0 overflow-y-auto px-6 py-4" data-panel-body>{children}</div>
+            {/* its scrollbar runs in the gutter right of the panel, like the page's and the tables' (owner 2026-12-03: "our
+                configuration should be applied to the whole site"), drawn in this layer so the halo does not cover it */}
+            <div ref={body} className="scrollbar-hidden min-h-0 overflow-y-auto px-6 py-4" data-panel-body>{children}</div>
+            {open && <GutterScrollbars box={body} frame={box} />}
           </section>
           </div>
           </div>

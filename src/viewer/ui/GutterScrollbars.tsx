@@ -3,13 +3,14 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { gutterBars, movedAxes, scrollFor, type Bar } from '../app/gutter-bars';
 import { gutterSides, type GutterSide } from '../app/gutter-sides';
-import { SCROLL_SHOWN_MS } from './scrollbars';
+import { shownMs } from '../app/scroll-shown';
 import { useStore } from './useStore';
 
-// The scrollbars of a table box drawn in the page's gutters, outside the card (app/gutter-bars.ts says where): the box
-// carries `scrollbar-hidden`, so its own bars take no room and cover no value. Like the bars of the rest of the page they
-// show while the box scrolls and 3 s after (only the bars of the way it moved: a scroll down shows no sideways bar), and while the pointer is over them; the thumb drags, a press on the track
-// moves the thumb there. `frame`: the card around the box (default: the closest .card)
+// The scrollbars of a table box, and of the page itself (ui/App.tsx), drawn in the page's gutters, outside the card
+// (app/gutter-bars.ts says where): the box carries `scrollbar-hidden`, so its own bars take no room and cover no value.
+// They show while the box scrolls and the seconds chosen in ⚙️ Settings after (app/scroll-shown.ts; only the bars of the
+// way it moved: a scroll down shows no sideways bar), and while the pointer is over them; the thumb drags, a press on the
+// track moves the thumb there. `frame`: the card around the box (default: the closest .card)
 type Dir = 'v' | 'l' | 'h' | 't'; // the right and left gutters scroll down, the bottom and top ones sideways
 const across = (d: Dir): boolean => d === 'h' || d === 't';
 // the side chosen in ⚙️ Settings for each bar (app/gutter-sides.ts)
@@ -29,8 +30,9 @@ export function GutterScrollbars({ box, frame }: { box: React.RefObject<HTMLElem
   useEffect(() => {
     const el = box.current;
     if (!el) return undefined;
-    // inside a ⤢ window the bars go into the window, above its dimmed page
-    setHost(el.closest<HTMLElement>('[role="dialog"]') ?? document.body);
+    // inside a ⤢ window the bars go into the window, above its dimmed page; inside a sliding panel (⚙️ Settings) into
+    // its layer, above the page and its halo
+    setHost(el.closest<HTMLElement>('[role="dialog"]') ?? el.closest<HTMLElement>('[data-overlay]') ?? document.body);
     let frameId = 0;
     const measure = (): void => {
       frameId = 0;
@@ -45,7 +47,7 @@ export function GutterScrollbars({ box, frame }: { box: React.RefObject<HTMLElem
     const show = (way: 'down' | 'across'): void => {
       setShown((s) => (s[way] ? s : { ...s, [way]: true }));
       if (hide[way] !== undefined) clearTimeout(hide[way]);
-      hide[way] = setTimeout(() => setShown((s) => ({ ...s, [way]: false })), SCROLL_SHOWN_MS);
+      hide[way] = setTimeout(() => setShown((s) => ({ ...s, [way]: false })), shownMs());
     };
     const onScroll = (): void => {
       soon();

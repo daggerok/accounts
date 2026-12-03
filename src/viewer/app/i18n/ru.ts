@@ -579,7 +579,9 @@ export const RU: Record<string, string> = {
   // ⚙️ the navbar switches once more (ui/LookSettings.tsx)
   'User preferences': 'Настройки пользователя',
   'The language of the app': 'Язык приложения',
-  'Scrollbars of the tables, in the margins around the card; none: scroll with the wheel or a finger': 'Полосы прокрутки таблиц, в отступах вокруг карточки; без них таблица листается колесом или пальцем',
+  'Scrollbars of the page and the tables, in the margins around the cards, and the seconds they stay after a scroll; no side: scroll with the wheel or a finger': 'Полосы прокрутки страницы и таблиц, в отступах вокруг карточек, и сколько секунд они видны после прокрутки; без сторон листайте колесом или пальцем',
+  'Seconds the scrollbars stay after a scroll': 'Сколько секунд полосы видны после прокрутки',
+  '{n} s': '{n} с',
   'Scrollbars': 'Полосы прокрутки',
   'Right': 'Справа',
   'Below': 'Снизу',
