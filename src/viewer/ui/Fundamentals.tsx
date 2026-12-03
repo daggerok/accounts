@@ -5,10 +5,11 @@ import { fundamentalsFrame, fundamentalsLater, fundamentalsTicker, fundamentalsU
 import { lang, t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
 import { shownPicked } from '../app/multi';
-import { asSplit } from '../app/split';
+import { asSplit, paneDir } from '../app/split';
 import { FUND_VIEWS, TV_INTERVALS, tvChartUrl, type TvInterval } from '../app/tv-chart';
 import { MultiPills } from './MultiPills';
-import { PHONE_QUERY, useMedia } from './useMedia';
+import { BELOW_LG_QUERY, useMedia } from './useMedia';
+import { useWidth } from './useWidth';
 import { Pills } from './Pills';
 import { CORNER_BUTTON, ResetIcon } from './icons';
 import { SplitPanes } from './SplitPanes';
@@ -42,7 +43,10 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
   const from = useRef<HTMLButtonElement>(null);
   const language = useStore(lang);
   const pr = useStore(prefs);
-  const phone = useMedia(PHONE_QUERY);
+  // the words of the intervals only on a wide screen: below lg they pushed ✕ to a line of its own (owner 2026-12-03:
+  // "if we make window smaller we should start seeing M W D, not later")
+  const narrow = useMedia(BELOW_LG_QUERY);
+  const [charts, chartsWidth] = useWidth<HTMLDivElement>();
   const dark = open && typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
   const frame = fundamentalsFrame(p, dark, language);
   const page = fundamentalsUrl(p);
@@ -53,10 +57,11 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
   // window, kept; the chart and its interval load only while the chart is shown
   const chart = pr.fundamentalsView === 'chart';
   // several intervals at once (owner 2026-12-03), the charts in the order the chips were clicked, none chosen shows all
-  // three M W D; a phone says D W M, wider screens the words ("on mobile use D W and M instead of full words")
-  const interval: Record<TvInterval, string> = phone ? { D: 'D', W: 'W', M: 'M' } : { D: t('Daily'), W: t('Weekly'), M: t('Monthly') };
+  // three M W D; below lg the letters, wider screens the words ("on mobile use D W and M instead of full words")
+  const interval: Record<TvInterval, string> = narrow ? { D: 'D', W: 'W', M: 'M' } : { D: t('Daily'), W: t('Weekly'), M: t('Monthly') };
   const shown = shownPicked(pr.fundamentalsIntervals, TV_INTERVALS);
-  // each set of charts keeps its own widths (on a phone heights), dragged on the borders between them
+  // side by side while each chart gets its least width (narrower, TradingView cuts its price scale off), else one under
+  // another; each set of charts keeps its own widths or heights, dragged on the borders between them
   const set = shown.join(',');
   const sizes = asSplit(pr.fundamentalsSplit[set], shown.length);
   const saveSizes = (v: number[]) => setPrefs({ fundamentalsSplit: { ...prefs.get().fundamentalsSplit, [set]: v } });
@@ -83,9 +88,9 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
       <button ref={from} type="button" className={className} title={title} aria-label={title} onClick={() => setOpen(true)} data-fundamentals>{children}</button>
       <Zoom open={open} title={title} origin={from} onClose={() => setOpen(false)} tools={tools}>
         {chart
-          // one chart per interval: side by side, on a phone one under another, the borders between them movable
-          ? <div className="h-[78vh] w-full" data-tv-charts={shown.join(' ')}>
-              <SplitPanes dir={phone ? 'down' : 'across'} sizes={sizes} onChange={saveSizes} label={t('Chart sizes')}>
+          // one chart per interval: side by side, or one under another when the window is too narrow for that
+          ? <div ref={charts} className="h-[78vh] w-full" data-tv-charts={shown.join(' ')}>
+              <SplitPanes dir={paneDir(chartsWidth || 9999, shown.length)} sizes={sizes} onChange={saveSizes} label={t('Chart sizes')}>
                 {shown.map((iv) => <TvChart key={`${iv}-${drawn}`} ticker={ticker} interval={iv} dark={dark} language={language} className="h-full w-full overflow-hidden rounded-lg" />)}
               </SplitPanes>
             </div>
