@@ -5,6 +5,9 @@ import { useEffect, useRef, useState } from 'react';
 // height is the room between its top and the footer, measured again on a resize, when the page around it changes its
 // size, and whenever `layout` changes (the phone's navbar folding takes 350 ms: measured while it moves). Also the
 // box's own width, for layouts that follow it. One hook for every such box: the Positions table, the Activity table
+// A panel that slides in or out above the box (⚙️ Settings, .slide-wrap, 0.35 s) moves it without resizing anything the
+// observer watches, and a measure can land halfway (owner 2026-12-03: after ⚙️ closed the Positions card stayed 240 px
+// high): the end of every transition on the page measures again
 // `ready`: changes when the box appears later than its page (a table drawn once its data came), so it is found then
 export function useFill(box: React.RefObject<HTMLElement | null>, layout?: unknown, least = 240, ready?: unknown): { fill: number | null; width: number } {
   const [fill, setFill] = useState<number | null>(null);
@@ -25,9 +28,10 @@ export function useFill(box: React.RefObject<HTMLElement | null>, layout?: unkno
     measure();
     remeasure.current = measure;
     window.addEventListener('resize', measure);
+    document.addEventListener('transitionend', measure, true);
     const ro = new ResizeObserver(measure);
     if (el.parentElement) ro.observe(el.parentElement);
-    return () => { window.removeEventListener('resize', measure); ro.disconnect(); };
+    return () => { window.removeEventListener('resize', measure); document.removeEventListener('transitionend', measure, true); ro.disconnect(); };
   }, [ready]);
   return { fill, width };
 }

@@ -1,14 +1,14 @@
 /// <reference lib="esnext" />
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { gutterBars, scrollFor, type Bar } from '../app/gutter-bars';
+import { gutterBars, movedAxes, scrollFor, type Bar } from '../app/gutter-bars';
 import { gutterSides, type GutterSide } from '../app/gutter-sides';
 import { SCROLL_SHOWN_MS } from './scrollbars';
 import { useStore } from './useStore';
 
 // The scrollbars of a table box drawn in the page's gutters, outside the card (app/gutter-bars.ts says where): the box
 // carries `scrollbar-hidden`, so its own bars take no room and cover no value. Like the bars of the rest of the page they
-// show while the box scrolls and 3 s after, and while the pointer is over them; the thumb drags, a press on the track
+// show while the box scrolls and 3 s after (only the bars of the way it moved: a scroll down shows no sideways bar), and while the pointer is over them; the thumb drags, a press on the track
 // moves the thumb there. `frame`: the card around the box (default: the closest .card)
 type Dir = 'v' | 'l' | 'h' | 't'; // the right and left gutters scroll down, the bottom and top ones sideways
 const across = (d: Dir): boolean => d === 'h' || d === 't';
@@ -18,7 +18,8 @@ const HIT = 12; // the width a pointer can catch, the thumb itself is thinner (i
 
 export function GutterScrollbars({ box, frame }: { box: React.RefObject<HTMLElement | null>; frame?: React.RefObject<HTMLElement | null> }) {
   const [bars, setBars] = useState<{ v: Bar | null; l: Bar | null; h: Bar | null; t: Bar | null }>({ v: null, l: null, h: null, t: null });
-  const [shown, setShown] = useState(false);
+  // which bars are shown: those that scroll down (right, left) and those that scroll sideways (bottom, top)
+  const [shown, setShown] = useState({ down: false, across: false });
   const [host, setHost] = useState<HTMLElement | null>(null);
   const drag = useRef<{ dir: Dir; from: number; at: number } | null>(null);
   const sides = useStore(gutterSides);
@@ -39,12 +40,20 @@ export function GutterScrollbars({ box, frame }: { box: React.RefObject<HTMLElem
         { top: el.scrollTop, left: el.scrollLeft, height: el.scrollHeight, width: el.scrollWidth, clientHeight: el.clientHeight, clientWidth: el.clientWidth }));
     };
     const soon = (): void => { if (!frameId) frameId = requestAnimationFrame(measure); };
-    let hide: ReturnType<typeof setTimeout> | undefined;
+    const hide: { down?: ReturnType<typeof setTimeout>; across?: ReturnType<typeof setTimeout> } = {};
+    let before = { top: el.scrollTop, left: el.scrollLeft };
+    const show = (way: 'down' | 'across'): void => {
+      setShown((s) => (s[way] ? s : { ...s, [way]: true }));
+      if (hide[way] !== undefined) clearTimeout(hide[way]);
+      hide[way] = setTimeout(() => setShown((s) => ({ ...s, [way]: false })), SCROLL_SHOWN_MS);
+    };
     const onScroll = (): void => {
       soon();
-      setShown(true);
-      if (hide !== undefined) clearTimeout(hide);
-      hide = setTimeout(() => setShown(false), SCROLL_SHOWN_MS);
+      const now = { top: el.scrollTop, left: el.scrollLeft };
+      const moved = movedAxes(before, now);
+      before = now;
+      if (moved.down) show('down');
+      if (moved.across) show('across');
     };
     el.addEventListener('scroll', onScroll, { passive: true });
     // the box moves with the page and with panels that slide in above it
@@ -59,7 +68,8 @@ export function GutterScrollbars({ box, frame }: { box: React.RefObject<HTMLElem
     measure();
     return () => {
       if (frameId) cancelAnimationFrame(frameId);
-      if (hide !== undefined) clearTimeout(hide);
+      clearTimeout(hide.down);
+      clearTimeout(hide.across);
       el.removeEventListener('scroll', onScroll);
       document.removeEventListener('scroll', soon, { capture: true });
       document.removeEventListener('transitionend', soon, true);
@@ -104,7 +114,7 @@ export function GutterScrollbars({ box, frame }: { box: React.RefObject<HTMLElem
       : { top: b.cross - HIT / 2, left: b.start, height: HIT, width: b.len };
     const thumb: React.CSSProperties = v ? { top: b.at, height: b.thumb } : { left: b.at, width: b.thumb };
     return (
-      <div key={dir} className="gutter-bar" data-dir={across(dir) ? 'h' : 'v'} data-side={dir} data-shown={shown || drag.current ? 'on' : undefined} style={style} aria-hidden="true"
+      <div key={dir} className="gutter-bar" data-dir={across(dir) ? 'h' : 'v'} data-side={dir} data-shown={(v ? shown.down : shown.across) || drag.current?.dir === dir ? 'on' : undefined} style={style} aria-hidden="true"
         onPointerDown={down(dir)} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         <div className="gutter-thumb" style={thumb} />
       </div>

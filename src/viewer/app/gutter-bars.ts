@@ -55,3 +55,11 @@ export function scrollFor(b: Bar, at: number, content: number, client: number): 
   if (room <= 0) return 0;
   return (Math.min(room, Math.max(0, at)) / room) * Math.max(0, content - client);
 }
+
+/**
+ * Which bars a scroll shows (owner 2026-12-03: "when I scroll down horizontal scroll should not be shown", "only
+ * verticals"): a scroll down shows the right and left bars, a scroll sideways the bottom and top ones, a diagonal swipe both
+ */
+export function movedAxes(before: { top: number; left: number }, now: { top: number; left: number }): { down: boolean; across: boolean } {
+  return { down: now.top !== before.top, across: now.left !== before.left };
+}

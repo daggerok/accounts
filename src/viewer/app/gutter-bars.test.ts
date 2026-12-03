@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { MIN_THUMB, gutterBars, scrollFor } from './gutter-bars';
+import { MIN_THUMB, gutterBars, movedAxes, scrollFor } from './gutter-bars';
 
 // a wide window with the 24 px gutter: the card fills the page down to the footer strip, the table box sits inside it
 const view = { width: 1456, height: 829 };
@@ -59,4 +59,11 @@ test('a drag or a press on the track maps the thumb back to the scroll position,
   expect(scrollFor(v!, room / 2, 3000, 590)).toBeCloseTo(1205);
   expect(scrollFor(v!, -50, 3000, 590)).toBe(0);
   expect(scrollFor(v!, room + 50, 3000, 590)).toBe(2410);
+});
+
+test('a scroll down shows only the bars that scroll down, a sideways one only the sideways bars', () => {
+  expect(movedAxes({ top: 0, left: 0 }, { top: 120, left: 0 })).toEqual({ down: true, across: false });
+  expect(movedAxes({ top: 120, left: 0 }, { top: 120, left: 40 })).toEqual({ down: false, across: true });
+  expect(movedAxes({ top: 0, left: 0 }, { top: 10, left: 10 })).toEqual({ down: true, across: true });
+  expect(movedAxes({ top: 5, left: 5 }, { top: 5, left: 5 })).toEqual({ down: false, across: false });
 });
