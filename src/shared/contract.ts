@@ -29,6 +29,9 @@ export const CLAUSES: Clause[] = [
   { id: 'betas.stock', what: 'POST research2.fidelity.com/pi/stock-screener/LoadResults (form, ResultFields[] FI.Beta5y, FI.Beta3y, FI.Beta1y, Criteria ticker Like) answers JSON { html } with rows [data-symbol] and td.fibeta5y, .fibeta3y, .fibeta1y ("--" = none)', source: 'the stock screener', usedIn: ['src/shared/beta.ts', 'src/userscript/beta-sync.ts'] },
   { id: 'betas.etf', what: 'POST research2.fidelity.com/pi/etf-screener/LoadResults (ResultFields[] FIETF.BetaMonthEnd3Yr) answers JSON { html } with rows [data-symbol] and td.fietfbetamonthend3yr', source: 'the ETF screener', usedIn: ['src/shared/beta.ts', 'src/userscript/beta-sync.ts'] },
   { id: 'betas.chart', what: 'GET fastquote.fidelity.com/service/marketdata/historical/chart/json (symbols, startDate, endDate, barWidth, callback) answers JSONP { Symbol: [{ RequestedSymbol, BarList.BarRecord [{ lt YYYY/MM/DD-.., cl }], CorporateActions.CorporateActionsList [{ actionType CD.*, rate, exDate epoch s }] }] }', source: 'the quote pages\' price chart', usedIn: ['src/shared/beta.ts', 'src/userscript/beta-sync.ts'] },
+  // owner 2026-12-02 ("add that check"): a payment is dated by the day it posts, as Fidelity lists it; without postedDate
+  // it would fall back to its "as of" day and leave the day Fidelity shows it on, as before script 0.1.85
+  { id: 'transactions.posted', what: 'every dividend, interest or reinvestment row (catDetail.txnCatCode DV) of the transactions answer has dateDetail.postedDate besides tradedDate', source: 'POST /ftgw/digital/activityapi/api/v1/transactions/history, data.transactions', usedIn: ['src/shared/transactions.ts', 'src/userscript/transactions-sync.ts'] },
   { id: 'login', what: 'the login page has a username field, a password field and a "Log In" button; a one-time code page has a code field', source: '/prgw/digital/login/full-page', usedIn: ['src/userscript/signin.ts'] },
 ];
 
@@ -108,6 +111,15 @@ export function checkBalanceHistory(json: unknown): Finding[] {
   if (!Array.isArray(list)) return [{ id: 'balanceHistory', level: 'error', problem: 'no balHistoryDetail.balances list in the answer' }];
   const bad = list.filter((b) => typeof (b as { value?: unknown })?.value !== 'number' || !/^\d{2}\/\d{2}\/\d{4}$/.test(String((b as { date?: unknown })?.date)));
   return bad.length ? [{ id: 'balanceHistory', level: 'error', problem: `${bad.length} of ${list.length} points are not { value: number, date: MM/DD/YYYY }` }] : [];
+}
+
+/** the transactions answer: every payment row (category DV) carries the day it posted (dateDetail.postedDate) */
+export function checkTransactions(json: unknown): Finding[] {
+  const list = (json as { data?: { transactions?: unknown } } | null)?.data?.transactions;
+  if (!Array.isArray(list)) return [];
+  const pays = list.filter((t) => (t as { catDetail?: { txnCatCode?: unknown } })?.catDetail?.txnCatCode === 'DV');
+  const bad = pays.filter((t) => !(Number((t as { dateDetail?: { postedDate?: unknown } })?.dateDetail?.postedDate) > 0));
+  return bad.length ? [{ id: 'transactions.posted', level: 'error', problem: `${bad.length} of ${pays.length} payments have no dateDetail.postedDate: they are dated by their "as of" day, not the day Fidelity lists them on` }] : [];
 }
 
 /** a stored report for the viewer and the panel */

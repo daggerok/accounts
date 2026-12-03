@@ -21,7 +21,7 @@ import { parseTxnStore, type TxnStore } from '../shared/transactions';
 import { TAX_DETAIL_URL, markQualified, mergeMarks, parseTaxDetail, parseTaxStore, taxRequest, withYear, yearsToRead, type TaxStore } from '../shared/tax';
 import { EMPTY_STORE, OVERLAP_DAYS, RECENT_DAYS, lastTxnsRead, needRefill, readTransactions, refill, refilled, sameTxns } from './transactions-sync';
 import { betaRequest, betasDue, readBetas } from './beta-sync';
-import { brokenProblems, checkBalanceHistory, checkGridRows, checkPage, findingsOf, mergeReport, type Finding, type Report } from '../shared/contract';
+import { brokenProblems, checkBalanceHistory, checkGridRows, checkPage, checkTransactions, findingsOf, mergeReport, type Finding, type Report } from '../shared/contract';
 // what a read of the positions grid checks (contract.ts ids)
 const GRID_CHECKS = ['grid.api', 'grid.rowTypes', 'grid.fields', 'grid.dates', 'grid.percents', 'sidebar', 'asOf', 'refresh'];
 import { FORCE_READ_MS, WATCH_KEY, WATCH_REFRESH_MS, acceptRead, findRefreshButton, sheetsDue } from './watch';
@@ -384,7 +384,11 @@ function onPortfolio(): void {
       // an account whose rows lack the fields added later is read once more from its first day (transactions-sync.ts)
       const fieldsDone = gmGet<unknown>(TXNS_FIELDS_KEY, null);
       const again = needRefill(mine, fieldsDone);
-      const read = await readTransactions(mine, refill(before, again), stored.history, today, pagePost, plan === 'recent' ? RECENT_DAYS : OVERLAP_DAYS);
+      // every answer is checked against the contract (shared/contract.ts transactions.posted) on its way
+      const seen: Finding[] = [];
+      const read = await readTransactions(mine, refill(before, again), stored.history, today, async (url, body) => { const json = await pagePost(url, body); seen.push(...checkTransactions(json)); return json; }, plan === 'recent' ? RECENT_DAYS : OVERLAP_DAYS);
+      report(['transactions.posted'], seen.slice(0, 1));
+      if (seen.length) announce('error', fidelityChanged([seen[0]!.problem]));
       if (again.length) gmSet(TXNS_FIELDS_KEY, refilled(fieldsDone, again, read.failed));
       const store = withMarks(read.store);
       const failed = read.failed;
