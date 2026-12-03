@@ -2,7 +2,7 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { ALL_PERIODS, chartColumns, chartLevels, periodAlias, withZeroStart, periodGain, periodLabel, periodsFor, shownPeriod, resample, valueRange, combine, mergeHistory, parseBalanceHistory, periodSlice, type Period, type Point } from './history';
+import { ALL_PERIODS, chartColumns, chartLevels, chartLevelsShown, periodAlias, withZeroStart, periodGain, periodLabel, periodsFor, shownPeriod, resample, valueRange, combine, mergeHistory, parseBalanceHistory, periodSlice, type Period, type Point } from './history';
 
 // weekdays only, like market closes, from 2025-10-15 to 2026-11-20 (a Friday), value = day number
 function closes(from: string, to: string): Point[] {
@@ -153,15 +153,27 @@ test('days on a series of month ends start at the last month end, and sort among
 test('the value lines of a chart: the highest, the middle and the lowest value; one line for a flat series', () => {
   expect(chartLevels([100, 150, 900])).toEqual([900, 500, 100]);
   expect(chartLevels([5, 5])).toEqual([5]);
+  expect(chartLevels([100, 150, 900], 5)).toEqual([900, 700, 500, 300, 100]);
 });
 
-test('the x grid: sections about as wide as the value lines are apart, never closer than the dates need', () => {
-  // 900 px plot, value lines 150 px apart: 6 sections, 5 inner lines over 61 points
-  expect(chartColumns(61, 900, 150)).toEqual([10, 20, 30, 40, 50]);
-  // a card's 400 px plot with lines 70 px apart: 6 by the rows, but 110 px for the dates leaves 3 sections
-  expect(chartColumns(31, 400, 70)).toEqual([10, 20]);
+test('five value lines while their labels differ, three when the rounding repeats one', () => {
+  const k = (v: number) => `$${(v / 1000).toFixed(1)}K`;
+  expect(chartLevelsShown([1000, 9000], k)).toEqual([9000, 7000, 5000, 3000, 1000]);
+  // 1000 to 1200: the quarters round to $1.1K twice
+  expect(chartLevelsShown([1000, 1200], k)).toEqual([1200, 1100, 1000]);
+  expect(chartLevelsShown([5, 5], k)).toEqual([5]);
+});
+
+test('the x grid: sections about as wide as the value lines are apart, each wide enough for a date to its right', () => {
+  // 900 px plot, value lines 150 px apart: 6 sections, 5 inner lines over 61 points; the date at the last one (750 px)
+  // would reach 832 px, past the last date of the series that starts at 830 px: its line stays, its date goes
+  expect(chartColumns(61, 900, 150)).toEqual([10, 20, 30, 40, 50].map((i) => ({ i, label: i < 50 })));
+  // a card's 300 px plot with lines 46 px apart: 7 by the rows, but a date and its gap (82 px) leave 3 sections
+  expect(chartColumns(31, 300, 46)).toEqual([{ i: 10, label: true }, { i: 20, label: false }]);
+  // the dates of every section fit when the sections are wide
+  expect(chartColumns(5, 800, 200).every((c) => c.label)).toBe(true);
   expect(chartColumns(2, 900, 150)).toEqual([]);
-  expect(chartColumns(61, 100, 150)).toEqual([]);
+  expect(chartColumns(61, 60, 150)).toEqual([]);
 });
 
 test('a balance series starts at $0 the day before its first value; an empty or zero-start series stays', () => {

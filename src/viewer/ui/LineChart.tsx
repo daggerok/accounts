@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { chartColumns, chartLevels, resample, valueRange, type Point } from '../../shared/history';
+import { chartColumns, chartLevelsShown, resample, valueRange, type Point } from '../../shared/history';
 import { shortUsd, siteDate, usd } from './format';
 
-// A light SVG line chart in the Fidelity look: the line with a soft fill, three value levels on the right, the first and
-// last date below, a crosshair with the date and value under the pointer. Sizes itself to its box (ResizeObserver)
+// A light SVG line chart in the Fidelity look: the line with a soft fill, five value levels on the right (three when the
+// rounded labels would repeat), dates below, each starting at its grid line, a crosshair with the date and value under the pointer. Sizes itself to its box (ResizeObserver)
 export function LineChart({ points, height = 220, up }: { points: Point[]; height?: number; up: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
@@ -48,7 +48,7 @@ export function LineChart({ points, height = 220, up }: { points: Point[]; heigh
   }, [shape]);
   if (points.length < 2) return <div ref={box} style={{ height }} />;
   const { min, max } = valueRange(points.map((p) => p.value));
-  const levels = chartLevels(points.map((p) => p.value));
+  const levels = chartLevelsShown(points.map((p) => p.value), shortUsd);
   // the value labels end at the right edge of the box, where the card's other numbers end (owner 2026-11-27: the gap to
   // the card's side was wider than everywhere else): their column is as wide as the longest label (11 px digits are
   // about 6.4 px each) plus 8 px to the plot
@@ -63,9 +63,10 @@ export function LineChart({ points, height = 220, up }: { points: Point[]; heigh
     : points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join('');
   const area = `${line}L${(pad.l + w).toFixed(1)},${pad.t + h}L${pad.l},${pad.t + h}Z`;
   const color = up ? 'var(--gain)' : 'var(--loss)';
-  // the x grid: inner lines about as far apart as the value lines, a date under each (chartColumns)
+  // the x grid: inner lines about as far apart as the value lines, a date starting at each where it fits (chartColumns)
   const rowGap = levels.length > 1 ? y(levels[1]!) - y(levels[0]!) : h / 2;
-  const columns = chartColumns(points.length, w, rowGap);
+  const dateWidth = Math.ceil(siteDate(points[points.length - 1]!.date).length * 6.4);
+  const columns = chartColumns(points.length, w, rowGap, dateWidth);
   const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     const i = Math.round(((e.clientX - r.left - pad.l) / w) * (points.length - 1));
@@ -90,10 +91,10 @@ export function LineChart({ points, height = 220, up }: { points: Point[]; heigh
             <text x={width} y={y(v) + 4} fontSize="11" textAnchor="end" fill="currentColor" fillOpacity="0.6" data-level>{shortUsd(v)}</text>
           </g>
         ))}
-        {columns.map((i) => (
+        {columns.map(({ i, label }) => (
           <g key={`x${i}`}>
             <line x1={x(i)} x2={x(i)} y1={pad.t} y2={pad.t + h} stroke="currentColor" strokeOpacity="0.15" strokeDasharray="4 4" />
-            <text x={x(i)} y={height - 6} fontSize="11" textAnchor="middle" fill="currentColor" fillOpacity="0.6" data-column>{siteDate(points[i]!.date)}</text>
+            {label && <text x={x(i)} y={height - 6} fontSize="11" fill="currentColor" fillOpacity="0.6" data-column>{siteDate(points[i]!.date)}</text>}
           </g>
         ))}
         <path d={area} fill="url(#fa-fill)" />

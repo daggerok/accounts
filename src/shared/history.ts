@@ -176,28 +176,47 @@ export function valueRange(values: number[]): { min: number; max: number } {
 }
 
 /**
- * The value lines of a chart, top to bottom: the highest and the lowest value of the series and the middle, so the
- * bottom line reads the first point of a growing series (owner 2026-12-01: "why we start not from beginning", the
+ * The value lines of a chart, top to bottom: the highest and the lowest value of the series and `n - 2` evenly between,
+ * so the bottom line reads the first point of a growing series (owner 2026-12-01: "why we start not from beginning", the
  * bottom label read more than the first point: the lines stood 0.5% of the span inside the values)
  */
-export function chartLevels(values: number[]): number[] {
+export function chartLevels(values: number[], n = 3): number[] {
   const min = Math.min(...values);
   const max = Math.max(...values);
-  return max === min ? [max] : [max, (max + min) / 2, min];
+  if (max === min) return [max];
+  const k = Math.max(2, n);
+  return Array.from({ length: k }, (_, i) => (i === k - 1 ? min : max - ((max - min) * i) / (k - 1)));
+}
+
+/**
+ * The value lines a chart draws (owner 2026-12-03: "here we can add also values in a middle"): five, the quarters between
+ * the highest and the lowest, while their labels all differ; three when the rounding of `label` would repeat one
+ */
+export function chartLevelsShown(values: number[], label: (v: number) => string): number[] {
+  const five = chartLevels(values, 5);
+  const texts = five.map(label);
+  return texts.every((s, i) => texts.indexOf(s) === i) ? five : chartLevels(values, 3);
 }
 
 /**
  * The x grid of a chart: the points under its inner vertical lines, the plot cut into sections about as wide as its value
- * lines are apart (owner 2026-12-01: "add sections for x axes with approx same grid size as we have on y"), each at
- * least `minGap` px so the dates under them never meet; none when the plot is too narrow. `count`: points in the series
+ * lines are apart (owner 2026-12-01: "add sections for x axes with approx same grid size as we have on y"). Each date
+ * starts at its line and owns the section to its right (owner 2026-12-03: "add 1 or maybe 2 more vertical lines, so our
+ * label will have that space to the right before next label starts, so we will not clash"): a section is at least a
+ * date and `gap` wide; the last date of the series ends at the plot's right edge, so a line whose date would come closer
+ * than `gap` to it keeps its line and drops its date (`label` false). None when the plot is too narrow. `count`: points
+ * in the series, `labelWidth`: the width of one date
  */
-export function chartColumns(count: number, plotWidth: number, rowGap: number, minGap = 110): number[] {
+export interface Column { i: number; label: boolean }
+export function chartColumns(count: number, plotWidth: number, rowGap: number, labelWidth = 70, gap = 12): Column[] {
   if (count < 3 || plotWidth <= 0 || rowGap <= 0) return [];
-  const n = Math.min(Math.max(1, Math.round(plotWidth / rowGap)), Math.floor(plotWidth / minGap), count - 1);
-  const out: number[] = [];
+  const n = Math.min(Math.max(1, Math.round(plotWidth / rowGap)), Math.floor(plotWidth / (labelWidth + gap)), count - 1);
+  const out: Column[] = [];
   for (let k = 1; k < n; k++) {
     const i = Math.round((k / n) * (count - 1));
-    if (out[out.length - 1] !== i) out.push(i);
+    if (out.length && out[out.length - 1]!.i === i) continue;
+    const at = (i / (count - 1)) * plotWidth;
+    out.push({ i, label: at + labelWidth + gap <= plotWidth - labelWidth });
   }
   return out;
 }
