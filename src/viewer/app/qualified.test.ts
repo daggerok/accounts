@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test';
 import type { Position } from '../../shared/model';
 import type { Shelter } from '../../shared/tax';
-import { QUALIFIED_FIELD, QUALIFIED_TONE_FIELD, paysDividend, taxTone, guessQualified, holdersOf, paymentTax, symbolTax, symbolTaxHint, symbolTaxText, taxKindText, taxSide, withQualified } from './qualified';
+import { QUALIFIED_FIELD, QUALIFIED_TONE_FIELD, taxTotals, paysDividend, taxTone, guessQualified, holdersOf, paymentTax, symbolTax, symbolTaxHint, symbolTaxText, taxKindText, taxSide, withQualified } from './qualified';
 
 const say = (key: string, params?: Record<string, string | number>): string => key.replace(/\{(\w+)\}/g, (_, k: string) => String(params?.[k] ?? ''));
 
@@ -111,4 +111,10 @@ test('the side of a security on the reports: qualified when marked or likely, or
   expect(taxSide({ yes: 0, no: 2 } as Parameters<typeof taxSide>[0], null)).toBe('ordinary');
   expect(taxSide(undefined, 'no')).toBe('ordinary');
   expect(taxSide(undefined, null)).toBeNull();
+});
+
+test('payments by tax: every kind with money, tax-free first, no data last', () => {
+  const lines = [{ tax: 'no' as const, amount: 2 }, { tax: 'free' as const, amount: 1.5 }, { tax: 'yes' as const, amount: 3 }, { tax: 'free' as const, amount: 0.25 }, { tax: 'none' as const, amount: 0.1 }, { tax: 'interest' as const }];
+  expect(taxTotals(lines)).toEqual([{ kind: 'free', usd: 1.75 }, { kind: 'yes', usd: 3 }, { kind: 'no', usd: 2 }, { kind: 'none', usd: 0.1 }]);
+  expect(taxTotals([])).toEqual([]);
 });

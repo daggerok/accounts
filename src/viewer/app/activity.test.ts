@@ -72,7 +72,7 @@ test('periods end today; totals add up what was paid, reinvested and left as cas
   const lines = payLines([paid('AAA', 13.18), bought('AAA', 13.18, 0.131), paid('BBB', 0.01), paid('OLD', 7, { date: '2026-06-01' })], ALL);
   expect(inPeriod(lines, '1M', '2026-11-28').map((l) => l.symbol)).toEqual(['AAA', 'BBB']);
   expect(inPeriod(lines, 'All', '2026-11-28')).toHaveLength(3);
-  expect(payTotals(inPeriod(lines, '1M', '2026-11-28'))).toEqual({ paid: 13.19, reinvested: 13.18, cash: 0.01, qualified: 0, nonQualified: 0 });
+  expect(payTotals(inPeriod(lines, '1M', '2026-11-28'))).toEqual({ paid: 13.19, reinvested: 13.18, cash: 0.01 });
 });
 
 test('a pending dividend is a line of its own: the amount comes from its words, nothing is reinvested or left as cash yet', () => {
@@ -81,7 +81,7 @@ test('a pending dividend is a line of its own: the amount comes from its words, 
   const p = lines.find((l) => l.symbol === 'PPP')!;
   expect(p).toMatchObject({ amount: 0.08, pending: true, drip: null, name: 'DEMO CORPORATION PLC', kind: 'dividend' });
   expect(lines.find((l) => l.symbol === 'AAA')!.pending).toBe(false);
-  expect(payTotals(lines)).toEqual({ paid: 1.08, reinvested: 1, cash: 0, qualified: 0, nonQualified: 0 });
+  expect(payTotals(lines)).toEqual({ paid: 1.08, reinvested: 1, cash: 0 });
   // pending lines stand on top, whatever their date, then the newest first
   const mixed = payLines([paid('NEW', 2, { date: '2026-11-28' }), { ...pending, date: '2026-11-20' }, paid('OLD', 3, { date: '2026-11-10' })], ALL);
   expect(mixed.map((l) => l.symbol)).toEqual(['PPP', 'NEW', 'OLD']);

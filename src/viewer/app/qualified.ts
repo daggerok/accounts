@@ -138,3 +138,15 @@ export function holdersOf(ps: readonly Position[], shelters: Map<string, Shelter
   });
   return out;
 }
+
+/**
+ * The money of some payments by how it is taxed (owner 2026-12-02: the Activity totals were "not full info, lets add
+ * ordinary and taxfree"): tax-free, tax-deferred, qualified, ordinary, interest, pending and no data, in that order, only
+ * the kinds with money
+ */
+export const TAX_ORDER: readonly TaxKind[] = ['free', 'deferred', 'yes', 'no', 'interest', 'pending', 'none'];
+export function taxTotals(lines: ReadonlyArray<{ tax: TaxKind; amount?: number }>): Array<{ kind: TaxKind; usd: number }> {
+  const sum = new Map<TaxKind, number>();
+  lines.forEach((l) => sum.set(l.tax, (sum.get(l.tax) ?? 0) + (l.amount ?? 0)));
+  return TAX_ORDER.map((kind) => ({ kind, usd: Math.round((sum.get(kind) ?? 0) * 100) / 100 })).filter((x) => x.usd !== 0);
+}
