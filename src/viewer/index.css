@@ -39,6 +39,13 @@ html.dark[data-palette='blue'] { --brand: #60a5fa; --brand-soft: #172554; --bran
 .is-scrolling { scrollbar-color: var(--scroll-thumb) transparent; }
 .scrollbar-hidden { scrollbar-width: none; }
 .scrollbar-hidden::-webkit-scrollbar { display: none; }
+/* the bars of a table box drawn in the gutters outside its card (ui/GutterScrollbars.tsx), in the same colour and with the
+   same 3 s as the rest; the pointer over a track shows it too */
+.gutter-bar { position: fixed; z-index: 40; opacity: 0; transition: opacity .2s; touch-action: none; }
+.gutter-bar[data-shown], .gutter-bar:hover { opacity: 1; }
+.gutter-thumb { position: absolute; border-radius: 9999px; background: var(--scroll-thumb); }
+.gutter-bar[data-dir='v'] .gutter-thumb { left: 3px; width: 6px; }
+.gutter-bar[data-dir='h'] .gutter-thumb { top: 3px; height: 6px; }
 .loss { color: var(--loss); }
 .num { font-variant-numeric: tabular-nums; }
 

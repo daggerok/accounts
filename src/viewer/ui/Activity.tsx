@@ -20,6 +20,7 @@ import { PHONE_QUERY, useMedia } from './useMedia';
 import { useStore } from './useStore';
 import { useTypedTable } from './useTypedTable';
 import { usePulse } from './usePulse';
+import { GutterScrollbars } from './GutterScrollbars';
 import { pulseKey } from '../app/pulse';
 
 // The Activity page (owner 2026-11-28): for now the dividends and the interest of the shown accounts, ONE line a
@@ -106,7 +107,8 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
             <span className="text-slate-500 dark:text-slate-400">{t('{n} payments', { n: table.rows.length })}</span>
           </div>
           {/* the rows scroll in their own box that reaches the footer; on a phone the whole page scrolls instead */}
-          <div ref={box} className="-mx-2 min-h-0 overflow-auto" style={{ maxHeight: phone || fill === null ? undefined : fill - CARD_PAD }}>
+          <GutterScrollbars box={box} />
+          <div ref={box} className="scrollbar-hidden -mx-2 min-h-0 overflow-auto" style={{ maxHeight: phone || fill === null ? undefined : fill - CARD_PAD }}>
             <table className="w-full text-sm" data-activity-table>
               <TypedHead cols={cols} control={table.control} className={`${ZOOM_HEAD} sticky top-0 z-[1]`} th="px-2 pt-2 pb-1 align-bottom font-medium" filterTh="min-w-[6.5rem] px-2 pb-2 font-normal" />
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">

@@ -5,7 +5,7 @@ import { fullReset } from '../app/reset';
 import { readSections, saveSection, sectionOpen } from '../app/sections';
 import type { ThemeMode } from '../../shared/theme';
 import { GetStarted } from './GetStarted';
-import { ThemeLanguageSetting, WatchSetting } from './LookSettings';
+import { ScrollbarsSetting, ThemeLanguageSetting, WatchSetting } from './LookSettings';
 import { NotifySetting, PanelSetting } from './NotifySetting';
 import { PalettePicker } from './PalettePicker';
 import { Section } from './Section';
@@ -58,6 +58,7 @@ export function SettingsPanel({ userscript, done, fresh, expand, theme }: { user
       <div className="flex flex-col gap-4">
         <ThemeLanguageSetting theme={theme} />
         <PalettePicker />
+        <ScrollbarsSetting />
         <WatchSetting userscript={userscript} />
         <NotifySetting userscript={userscript} />
         <PanelSetting userscript={userscript} />

@@ -29,6 +29,7 @@ import { QUALIFIED_TONE_FIELD, withQualified, type TaxTone } from '../app/qualif
 import { qualifiedBySymbol, shelterOf } from '../../shared/tax';
 import { rowWindow, sameWindow } from '../app/row-window';
 import { squashAsk } from '../app/squash';
+import { GutterScrollbars } from './GutterScrollbars';
 import { DASH, bigUsd, maskAccount, pct, qty, signedPct, signedUsd, signedUsdPct, siteDate, tone, usd } from './format';
 
 // Positions: the columns of Fidelity's "My View", sortable, one block per account with its cash and its total, and a
@@ -455,14 +456,15 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
       <Zoom open={showCols} title={t('Columns')} origin={colsButton} narrow onClose={() => setShowCols(false)}>
         <ColumnPicker cols={every} order={pr.columns} hidden={pr.hidden} defaultHidden={DEFAULT_PREFS.hidden} onChange={setPrefs} first={ownKeys} />
       </Zoom>
-      {/* one rounded box: the header table on top, the rows below it in their own scroll box, so the vertical scrollbar
-          runs beside the rows only; both tables share the column widths, and both keep a scrollbar gutter so they line up */}
+      {/* one rounded box: the header table on top, the rows below it in their own scroll box; both tables share the column
+          widths and neither has a scrollbar of its own (they line up), the rows' bars lie in the gutters (GutterScrollbars) */}
       <div ref={wrap} data-pulse={pulseOn ? 'on' : undefined} className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700" style={{ height: fill ?? '70vh' }} data-positions-box>
         {/* head-scroll: clipped with a mouse, a sideways swipe scrolls it on a touch screen (index.css) */}
-        <div ref={headBox} className="head-scroll flex-none bg-white [scrollbar-gutter:stable] dark:bg-[#0f172a]" data-positions-head>
+        <div ref={headBox} className="head-scroll flex-none bg-white dark:bg-[#0f172a]" data-positions-head>
           <PositionsHead cols={cols} control={control} tableWidth={tableWidth} phone={phone} needs={needs} shown={shown.length} total={total} on={on} showCols={showCols} colsButton={colsButton} onCols={setShowCols} />
         </div>
-      <div ref={box} className="min-h-0 flex-1 overflow-auto [scrollbar-gutter:stable]" data-rows={lines.length} data-drawn={last - first}>
+      <GutterScrollbars box={box} frame={wrap} />
+      <div ref={box} className="scrollbar-hidden min-h-0 flex-1 overflow-auto" data-rows={lines.length} data-drawn={last - first}>
         <table className={`pos-table border-separate border-spacing-0 text-sm ${phone ? 'compact' : ''}`} style={{ tableLayout: 'fixed', width: tableWidth, minWidth: '100%' }}>
           <Cols cols={cols} phone={phone} needs={needs} />
           <tbody>
