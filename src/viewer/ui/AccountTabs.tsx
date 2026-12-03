@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { Account, Dataset } from '../../shared/model';
-import { ALL_FOLD, accountsIn, groupsOf, scopeOf, stepMove, toggleAccount } from '../app/derive';
+import { ALL_FOLD, accountsIn, framedChips, groupsOf, scopeOf, stepMove, toggleAccount } from '../app/derive';
 import { chipActivates, chipStep } from '../app/focus';
 import { t } from '../app/i18n';
 import type { Scope } from '../app/prefs';
@@ -40,6 +40,8 @@ export function AccountTabs({ ds, scope, collapsed, className, onScope, onFold, 
   const [overGroup, setOverGroup] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const shown = new Set(accountsIn(ds, scope).map((a) => a.number));
+  // the frame of the chosen look on the highest chip chosen whole (app/derive.ts framedChips)
+  const framed = framedChips(ds, shown);
   // a chip moved by the keys keeps the focus (its node may move), so the next Alt+arrow moves it again
   const bar = useRef<HTMLDivElement>(null);
   const keep = useKeepFocus(bar, 'data-scope', ds);
@@ -55,7 +57,7 @@ export function AccountTabs({ ds, scope, collapsed, className, onScope, onFold, 
   const allFolded = collapsed.includes(ALL_FOLD);
   const chev = (open: boolean) => <span className={`inline-block text-[0.6rem] text-slate-400 transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden>▶</span>;
   const accountChip = (a: Account, siblings: Account[]) => (
-    <div key={a.number} role="button" tabIndex={0} className={`${chip('account', scope === `account:${a.number}`)} ${over === a.number ? 'outline-2 outline-dashed outline-[var(--brand)]' : ''} ${dragged?.number === a.number ? 'opacity-50' : ''}`}
+    <div key={a.number} role="button" tabIndex={0} className={`${chip('account', framed.has(`account:${a.number}`))} ${over === a.number ? 'outline-2 outline-dashed outline-[var(--brand)]' : ''} ${dragged?.number === a.number ? 'opacity-50' : ''}`}
       title={t('{name} {number}: drag to move', { name: a.name, number: a.number })}
       draggable onDragStart={(e) => { setDragged({ number: a.number, group: a.group }); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', a.number); }}
       onDragEnd={() => { setDragged(null); setOver(null); }}
@@ -72,7 +74,7 @@ export function AccountTabs({ ds, scope, collapsed, className, onScope, onFold, 
     // All accounts stays on the very left, the groups and accounts after it scroll (owner 2026-11-24); the strip is as
     // wide as its chips and sits in the middle between the logo and the buttons when they all fit (owner 2026-11-24)
     <div ref={bar} className={`flex min-w-0 items-center justify-center ${className ?? ''}`} data-accounts-bar>
-      <div role="button" tabIndex={0} aria-expanded={!allFolded} className={chip('all', scope === 'all')} title={t('Click to fold or unfold all groups')}
+      <div role="button" tabIndex={0} aria-expanded={!allFolded} className={chip('all', framed.has('all'))} title={t('Click to fold or unfold all groups')}
         onClick={() => onFold(ALL_FOLD)} onKeyDown={chipKey(() => onFold(ALL_FOLD))} data-scope="all">
         {chev(!allFolded)}
         {/* like the groups (owner 2026-11-24): ticked = every account, partly = some; a click ticks all or clears all */}
@@ -94,7 +96,7 @@ export function AccountTabs({ ds, scope, collapsed, className, onScope, onFold, 
             onDragOver={(e) => { if (draggedGroup && draggedGroup !== g.name) { e.preventDefault(); setOverGroup(g.name); } }}
             onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOverGroup((o) => (o === g.name ? null : o)); }}
             onDrop={(e) => { if (draggedGroup && draggedGroup !== g.name) { e.preventDefault(); onMoveGroup(draggedGroup, g.name); } setDraggedGroup(null); setOverGroup(null); }}>
-            <div role="button" tabIndex={0} aria-expanded={open} className={chip('group', scope === `group:${g.name}`)} onClick={() => onFold(g.name)}
+            <div role="button" tabIndex={0} aria-expanded={open} className={chip('group', framed.has(`group:${g.name}`))} onClick={() => onFold(g.name)}
               title={t('{name}: click to fold or unfold, drag to move the group', { name: g.name })} draggable
               onDragStart={(e) => { e.stopPropagation(); setDraggedGroup(g.name); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', g.name); }}
               onDragEnd={() => { setDraggedGroup(null); setOverGroup(null); }}

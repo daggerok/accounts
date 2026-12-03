@@ -6,7 +6,7 @@ import { ROWS, SIDEBAR } from '../../shared/fixtures/grid';
 import type { Account, Position } from '../../shared/model';
 import { buildDataset } from '../../shared/parse';
 import { sortPositions } from './position-columns';
-import { median, incomeMedian, dripMin, asKind, ALL_FOLD, toggleFold, moveAccount, moveGroup, stepMove, orderAccounts, sortAccounts, scopeOf, toggleAccount, accountsIn, allocation, groupsOf, movers, near52, positionsIn, rangeRows, payoutParts, payDatesIn, securitiesBySymbol, incomeFacts, kindOf, ofKind, toggleKind, kindOn, addMonths, localToday, incomeIn, periodBounds, rangePos, totalsOf, upcomingDividends, payoutTotal, weightedRate, adjustedDrip, rowDripAdj, rowDripAdjUsd, yieldNote, sortDividends, toggleDivSort, asDivSorts, divChips, divSizeOf, toggleDivChip, setDivSize, asDivSize, validScope, dripGap, perPayment, windowEnd, asDivWindow, symbolDrip, dripToBuy, scopeTitle, dripMinAdj, dripMinAdjUsd } from './derive';
+import { median, incomeMedian, dripMin, asKind, ALL_FOLD, toggleFold, moveAccount, moveGroup, stepMove, orderAccounts, sortAccounts, scopeOf, toggleAccount, accountsIn, allocation, groupsOf, movers, near52, positionsIn, rangeRows, payoutParts, payDatesIn, securitiesBySymbol, incomeFacts, kindOf, ofKind, toggleKind, kindOn, addMonths, localToday, incomeIn, periodBounds, rangePos, totalsOf, upcomingDividends, payoutTotal, weightedRate, adjustedDrip, rowDripAdj, rowDripAdjUsd, yieldNote, sortDividends, toggleDivSort, asDivSorts, divChips, divSizeOf, toggleDivChip, setDivSize, asDivSize, validScope, dripGap, perPayment, windowEnd, asDivWindow, symbolDrip, dripToBuy, scopeTitle, dripMinAdj, dripMinAdjUsd, framedChips } from './derive';
 
 const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: 't' });
 
@@ -89,6 +89,29 @@ test('movers by % or $: the worst loser last; accounts sorted by the chosen meas
   expect(sortAccounts(accs, 'beta', (n) => (n === '2' ? 1.2 : 0.8)).map((a) => a.number)).toEqual(['2', '1']);
   expect(sortAccounts(accs, 'beta', (n) => (n === '1' ? 0.8 : undefined)).map((a) => a.number)).toEqual(['1', '2']);
   expect(sortAccounts(accs, 'totalPct').map((a) => a.number)).toEqual(['2', '1']);
+});
+
+test('the frame goes on the highest chip chosen whole: All accounts, a group, else each account', () => {
+  const acc = (number: string, group: string) => ({ number, name: number, group, asOf: 't' });
+  const d = { ...ds, accounts: [acc('A', 'Investment'), acc('B', 'Investment'), acc('C', 'Investment'), acc('R1', 'Retirement'), acc('R2', 'Retirement'), acc('K', 'Other')] };
+  const framed = (...n: string[]) => Array.from(framedChips(d, new Set(n))).sort();
+  // everything: only All accounts, not its groups and accounts
+  expect(framed('A', 'B', 'C', 'R1', 'R2', 'K')).toEqual(['all']);
+  // a whole group: the group
+  expect(framed('R1', 'R2')).toEqual(['group:Retirement']);
+  // a group of one account chosen: the group
+  expect(framed('K')).toEqual(['group:Other']);
+  // one account of a bigger group: that account
+  expect(framed('B')).toEqual(['account:B']);
+  // two of one group: both accounts
+  expect(framed('A', 'B')).toEqual(['account:A', 'account:B']);
+  // three accounts of two groups: all three
+  expect(framed('A', 'B', 'R1')).toEqual(['account:A', 'account:B', 'account:R1']);
+  // a whole group and an account of another: the group and the account
+  expect(framed('A', 'B', 'C', 'R2')).toEqual(['account:R2', 'group:Investment']);
+  // nothing chosen, or numbers that are not accounts: no frame
+  expect(framed()).toEqual([]);
+  expect(framed('X')).toEqual([]);
 });
 
 test('my order of accounts: moved within the bar, groups stay put', () => {
