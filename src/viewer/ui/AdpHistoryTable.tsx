@@ -9,6 +9,7 @@ import { NoMatch, TypedHead, type HeadColumn } from './TypedHead';
 import { ZOOM_HEAD } from './ZoomTable';
 import { qty, siteDate, usd } from './format';
 import { useTypedTable } from './useTypedTable';
+import { GutterScrollbars } from './GutterScrollbars';
 
 /**
  * The table of the ADP 401k history, one line a row of mykplan's history (owner 2026-11-30: "ADP Activity", every
@@ -60,7 +61,8 @@ export function AdpHistoryTable({ rows, resetKey, head, box, maxHeight, name = '
   return (
     <>
       {head?.(table.rows)}
-      <div ref={scroller} className="-mx-2 min-h-0 overflow-auto" style={{ maxHeight }}>
+      <GutterScrollbars box={scroller} />
+      <div ref={scroller} className="scrollbar-hidden -mx-2 min-h-0 overflow-auto" style={{ maxHeight }}>
         <table className="w-full text-sm" {...{ [`data-${name}`]: true }}>
           <TypedHead cols={cols} control={table.control} className={`${ZOOM_HEAD} sticky top-0 z-[1]`} th="px-2 pt-2 pb-1 align-bottom font-medium" filterTh="min-w-[6.5rem] px-2 pb-2 font-normal" />
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">

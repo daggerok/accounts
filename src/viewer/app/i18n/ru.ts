@@ -568,6 +568,12 @@ export const RU: Record<string, string> = {
   // ⚙️ the navbar switches once more (ui/LookSettings.tsx)
   'User preferences': 'Настройки пользователя',
   'The language of the app': 'Язык приложения',
+  'Scrollbars of the tables, in the margins around the card; none: scroll with the wheel or a finger': 'Полосы прокрутки таблиц, в отступах вокруг карточки; без них таблица листается колесом или пальцем',
+  'Scrollbars': 'Полосы прокрутки',
+  'Right': 'Справа',
+  'Below': 'Снизу',
+  'Left': 'Слева',
+  'Above': 'Сверху',
   'Notifications on. Click to switch them off': 'Уведомления включены. Нажми, чтобы выключить',
   'Notifications off. Click to switch them on': 'Уведомления выключены. Нажми, чтобы включить',
   'Enable Tampermonkey script notifications': 'Включить уведомления скрипта Tampermonkey',
