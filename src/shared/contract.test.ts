@@ -5,7 +5,7 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { CLAUSES, brokenProblems, checkBalanceHistory, checkGridRows, checkPage, describe, findingsOf, mergeReport, type Finding } from './contract';
+import { CLAUSES, brokenProblems, checkBalanceHistory, checkTransactions, checkGridRows, checkPage, describe, findingsOf, mergeReport, type Finding } from './contract';
 import { ROWS } from './fixtures/grid';
 
 beforeAll(() => GlobalRegistrator.register({ url: 'https://digital.fidelity.com/ftgw/digital/portfolio/positions' }));
@@ -71,4 +71,14 @@ test('a read judges only what it checked: an old sign-in finding is not a change
   const findings = [{ id: 'adp.login', level: 'error' as const, problem: 'no input fields on the ADP login page after 60 s' }, { id: 'grid.fields', level: 'warning' as const, problem: 'x' }];
   expect(findingsOf(findings, ['grid.api', 'grid.fields']).map((f) => f.id)).toEqual(['grid.fields']);
   expect(findingsOf(findings, [])).toEqual([]);
+});
+
+test('transactions answers: every payment row has the day it posted', () => {
+  const row = (cat: string, dateDetail: Record<string, unknown>) => ({ catDetail: { txnCatCode: cat }, dateDetail });
+  expect(checkTransactions({ data: { transactions: [row('DV', { tradedDate: 1, postedDate: 2 }), row('TR', { tradedDate: 1 })] } })).toEqual([]); // a trade needs none
+  const broken = checkTransactions({ data: { transactions: [row('DV', { tradedDate: 1, postedDate: 2 }), row('DV', { tradedDate: 1 }), row('DV', { tradedDate: 1, postedDate: null })] } });
+  expect(broken).toHaveLength(1);
+  expect(broken[0]!.id).toBe('transactions.posted');
+  expect(broken[0]!.problem).toContain('2 of 3 payments');
+  expect(checkTransactions({ data: {} })).toEqual([]); // no list: parseTransactions already stops the read
 });
