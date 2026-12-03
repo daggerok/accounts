@@ -6,7 +6,8 @@ import type { TypedColumn } from '../../shared/typed-columns';
 import { ACTIVITY_PAGE, ACTIVITY_PERIODS, inPeriod, nextPage, payLines, payTotals, type PayLine } from '../app/activity';
 import { choicesOf } from '../../shared/choice-filter';
 import { t } from '../app/i18n';
-import { paymentTax, taxKindText, type TaxKind } from '../app/qualified';
+import { paymentTax, taxKindText, taxTone, type TaxKind } from '../app/qualified';
+import { TONE_CLASS } from './taxTone';
 import { shelterOf } from '../../shared/tax';
 import { prefs, setPrefs } from '../app/prefs';
 import { animate } from './animate';
@@ -98,7 +99,7 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
             <span><span className="text-slate-500 dark:text-slate-400">{t('Reinvested')}</span> <span className="num font-semibold">{usd(totals.reinvested)}</span></span>
             <span><span className="text-slate-500 dark:text-slate-400">{t('Left as cash')}</span> <span className="num font-semibold">{usd(totals.cash)}</span></span>
             {/* only when a line carries the mark (the tax info of the year was read) */}
-            {totals.qualified + totals.nonQualified > 0 && <span data-activity-qualified><span className="text-slate-500 dark:text-slate-400">{t('Qualified')}</span> <span className="num font-semibold">{usd(totals.qualified)}</span> <span className="text-slate-500 dark:text-slate-400">{t('Ordinary')}</span> <span className="num font-semibold">{usd(totals.nonQualified)}</span></span>}
+            {totals.qualified + totals.nonQualified > 0 && <span data-activity-qualified><span className={TONE_CLASS.qualified}>{t('Qualified')}</span> <span className={`num font-semibold ${TONE_CLASS.qualified}`}>{usd(totals.qualified)}</span> <span className={TONE_CLASS.ordinary}>{t('Ordinary')}</span> <span className={`num font-semibold ${TONE_CLASS.ordinary}`}>{usd(totals.nonQualified)}</span></span>}
             <span className="text-xs text-slate-500 dark:text-slate-400">{t('{n} payments', { n: table.rows.length })}</span>
           </div>
           {/* the rows scroll in their own box that reaches the footer; on a phone the whole page scrolls instead */}
@@ -115,7 +116,7 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
                     <td className={`${cell('account')} whitespace-nowrap`}>{r.accountName} <span className="text-xs font-normal text-slate-500 dark:text-slate-400" title={r.account}>{maskAccount(r.account)}</span></td>
                     <td className={`${cell('date')} whitespace-nowrap`}>{siteDate(r.date)}</td>
                     <td className={cell('kind')}>{kindText(r)}</td>
-                    <td className={`${cell('qualified')} whitespace-nowrap ${r.tax === 'yes' || r.tax === 'free' ? 'text-[var(--gain)]' : r.tax === 'none' ? 'text-slate-500 dark:text-slate-400' : ''}`} data-tax={r.tax}>{qualifiedText(r)}</td>
+                    <td className={`${cell('qualified')} whitespace-nowrap ${TONE_CLASS[taxTone(r.tax)]}`} data-tax={r.tax}>{qualifiedText(r)}</td>
                     <td className={`${cell('amount')} text-[var(--gain)]`}>{r.amount === undefined ? '' : `+${usd(r.amount)}`}</td>
                     {r.drip ? (
                       <>

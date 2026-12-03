@@ -110,8 +110,9 @@ export function symbolTaxHint(symbol: string, q: QualifiedOf | undefined, holder
 export const paysDividend = (p: Pick<Position, 'dividendAmount' | 'distRate' | 'estAnnualIncome' | 'exDate'>): boolean =>
   (p.dividendAmount ?? 0) > 0 || (p.distRate ?? 0) > 0 || (p.estAnnualIncome ?? 0) > 0 || !!p.exDate;
 
-/** the field of a position the Positions column reads (app/position-columns.ts qualifiedDiv) */
+/** the field of a position the Positions column reads (app/position-columns.ts qualifiedDiv), and its colour group (taxTone) */
 export const QUALIFIED_FIELD = 'dividends_qualified';
+export const QUALIFIED_TONE_FIELD = 'dividends_qualified_tone';
 /**
  * The positions with that field filled, never empty: a position of a sheltered account says so, any other what its
  * ticker's marked payments say, or an estimate when it has none. A merged line (one ticker over several accounts) carries no single account: it takes
@@ -123,7 +124,8 @@ export function withQualified(ps: Position[], by: Map<string, QualifiedOf>, shel
   return ps.map((p) => {
     if (p.kind !== 'position' || (!by.has(p.symbol) && !paysDividend(p))) return p;
     const own = shelters.has(p.account) ? [shelters.get(p.account) ?? null] : holders.get(p.symbol) ?? [];
-    return { ...p, fields: { ...p.fields, [QUALIFIED_FIELD]: symbolTaxText(by.get(p.symbol), own, say, guessQualified(p)) } };
+    const guess = guessQualified(p);
+    return { ...p, fields: { ...p.fields, [QUALIFIED_FIELD]: symbolTaxText(by.get(p.symbol), own, say, guess), [QUALIFIED_TONE_FIELD]: taxTone(symbolTax(by.get(p.symbol), own, guess)) } };
   });
 }
 /** per ticker, the shelter of every account that holds it */

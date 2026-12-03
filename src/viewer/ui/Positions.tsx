@@ -1,5 +1,7 @@
 /// <reference lib="esnext" />
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { TONE_CLASS } from './taxTone';
+const toneOf = (v: unknown): TaxTone => (v === 'free' || v === 'qualified' || v === 'ordinary' ? v : 'plain');
 import { SlidersIcon } from './icons';
 import type { Account, Dataset, Position } from '../../shared/model';
 import { dripMin, dripMinAdj, dripMinAdjUsd, weightedRate, positionsIn, rangePos, rowDrip, rowDripAdj, rowDripAdjUsd, securities, totalsOf } from '../app/derive';
@@ -23,7 +25,7 @@ import { DRIP_ADJ_HINT, DRIP_ADJ_USD_HINT, DRIP_HINT, DRIP_MIN_ADJ_HINT, DRIP_MI
 import { ColumnPicker } from './ColumnPicker';
 import { shownKeys } from '../app/columns';
 import { transactions } from '../app/data';
-import { withQualified } from '../app/qualified';
+import { QUALIFIED_TONE_FIELD, withQualified, type TaxTone } from '../app/qualified';
 import { qualifiedBySymbol, shelterOf } from '../../shared/tax';
 import { rowWindow, sameWindow } from '../app/row-window';
 import { squashAsk } from '../app/squash';
@@ -93,6 +95,8 @@ const fieldCols = (): Col[] => {
     const text = fieldText(p, c) || DASH;
     // the news column shows how fresh the latest headline is, the headline itself in the tooltip
     if (c.key === 'news') return <span title={typeof p.fields.text === 'string' ? p.fields.text : undefined}>{text}</span>;
+    // the tax kind in its colour, as everywhere in the app (ui/taxTone.ts)
+    if (c.key === 'qualifiedDiv') return <span className={TONE_CLASS[toneOf(p.fields[QUALIFIED_TONE_FIELD])]}>{text}</span>;
     return c.format === 'signedPct' || c.format === 'signedUsd' ? glCell(fieldValue(p, c), text) : text;
   } }));
 };
