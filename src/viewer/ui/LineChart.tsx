@@ -3,7 +3,7 @@ import { chartColumns, chartLevelsShown, resample, valueRange, type Point } from
 import { shortUsd, siteDate, usd } from './format';
 
 // A light SVG line chart in the Fidelity look: the line with a soft fill, five value levels on the right (three when the
-// rounded labels would repeat), dates below, each centred under its grid line and the last day at the right edge, a crosshair with the date and value under the pointer. Sizes itself to its box (ResizeObserver)
+// rounded labels would repeat), dates below, each centred under its grid line, the first day at the left edge and the last at the right, a crosshair with the date and value under the pointer. Sizes itself to its box (ResizeObserver)
 export function LineChart({ points, height = 220, up }: { points: Point[]; height?: number; up: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
@@ -99,7 +99,9 @@ export function LineChart({ points, height = 220, up }: { points: Point[]; heigh
         ))}
         <path d={area} fill="url(#fa-fill)" />
         <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" />
-        {/* the left edge has no date, the right edge the series' last day (owner 2026-12-03) */}
+        {/* the left edge has the series' first day, the right edge its last (owner 2026-12-03: "similarly like we have
+            Dec 3 for today, we should have see beginning date on the left") */}
+        <text x={pad.l} y={height - 6} fontSize="11" textAnchor="start" fill="currentColor" fillOpacity="0.6" data-first-date>{siteDate(points[0]!.date)}</text>
         <text x={pad.l + w} y={height - 6} fontSize="11" textAnchor="end" fill="currentColor" fillOpacity="0.6" data-last-date>{siteDate(points[points.length - 1]!.date)}</text>
         {hp && (
           <g>

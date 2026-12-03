@@ -201,9 +201,10 @@ export function chartLevelsShown(values: number[], label: (v: number) => string)
 /**
  * The x grid of a chart: the points under its inner vertical lines, each date centred under its line (owner 2026-12-03:
  * "we should see line in a mid on top of label and label should represent it, left border we dont care, but right would
- * be today latest date border"). The lines cut the plot into equal sections about as far apart as the value lines (owner
- * 2026-12-01), never so close that two dates touch: a section is at least one and a half dates and `gap` wide, so the
- * last line's date also clears the series' last date, which ends at the plot's right edge. Every line has its date: a
+ * be today latest date border"; then "we should have see beginning date on the left": the first day starts at the plot's
+ * left edge, the last day ends at its right edge). The lines cut the plot into equal sections about as far apart as the
+ * value lines (owner 2026-12-01), never so close that two dates touch: a section is at least one and a half dates and
+ * `gap` wide, so the first and the last line's dates also clear the edge dates. Every line has its date: a
  * line whose date would not fit is not drawn. None when the plot is too narrow. `count`: points in the series,
  * `labelWidth`: the width of one date
  */
@@ -211,7 +212,7 @@ export function chartColumns(count: number, plotWidth: number, rowGap: number, l
   if (count < 3 || plotWidth <= 0 || rowGap <= 0) return [];
   const n = Math.min(Math.max(1, Math.round(plotWidth / rowGap)), Math.floor(plotWidth / (1.5 * labelWidth + gap)), count - 1);
   const out: number[] = [];
-  let free = 0; // where the next date may start
+  let free = labelWidth + gap; // where the next date may start: after the first day's date at the left edge
   for (let k = 1; k < n; k++) {
     const i = Math.round((k / n) * (count - 1));
     const at = (i / (count - 1)) * plotWidth;
