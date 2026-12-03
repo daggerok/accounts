@@ -36,10 +36,10 @@ test('the widget follows the interval, theme and language, and never lets the sy
   expect(c.allow_symbol_change).toBe(false);
   // no volume bars under the price (owner 2026-12-03)
   expect(c.hide_volume).toBe(true);
-  // drawn zoomed in: Weekly shows two years; the small m keeps our interval (a capital M switches it)
-  expect(c.range).toBe('24m');
-  expect(tvConfig('AAPL', 'D', true, 'en', 'x', '#000').range).toBe('6m');
-  expect(tvConfig('AAPL', 'M', true, 'en', 'x', '#000').range).toBe('60m');
+  // drawn as after three clicks on the chart's +: Weekly eight months; the small m keeps our interval (a capital M switches it)
+  expect(c.range).toBe('8m');
+  expect(tvConfig('AAPL', 'D', true, 'en', 'x', '#000').range).toBe('2m');
+  expect(tvConfig('AAPL', 'M', true, 'en', 'x', '#000').range).toBe('33m');
   expect(tvConfig('AAPL', 'D', false, 'en', 'tv-2', '#368727').theme).toBe('light');
 });
 
