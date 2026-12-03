@@ -4,6 +4,7 @@
 // tab, the positions sort, column filters and hidden columns. The theme and the language keep their own keys
 import { asPair, type TaxPick } from './pair';
 import { asSplits } from './split';
+import { asNoticeCorner, type NoticeCorner } from './notice-corner';
 import { asFundView, asTvIntervals, type FundView, type TvInterval } from './tv-chart';
 import { ALL_PERIODS, periodAlias, type Period } from '../../shared/history';
 import { createStore } from '../../shared/store';
@@ -68,9 +69,11 @@ export interface Prefs {
   fundamentalsIntervals: TvInterval[];
   // the share of each chart's width (on a phone height) per set of intervals shown, `D,M` (app/split.ts); none saved: equal
   fundamentalsSplit: Record<string, number[]>;
+  // the corner of the 🔔 popups (app/notice-corner.ts)
+  noticesAt: NoticeCorner;
 }
 
-export const DEFAULT_PREFS: Prefs = { scope: 'all', tab: 'summary', sort: { key: 'marketCap', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), columnsV: 9, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'DTM', dividendsWhen: 'upcoming', dividendsPastWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', adpActivityPeriod: asActivityPeriod(undefined), fundamentalsView: 'page', fundamentalsIntervals: ['D'], fundamentalsSplit: {} };
+export const DEFAULT_PREFS: Prefs = { scope: 'all', tab: 'summary', sort: { key: 'marketCap', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), columnsV: 9, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'DTM', dividendsWhen: 'upcoming', dividendsPastWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', adpActivityPeriod: asActivityPeriod(undefined), fundamentalsView: 'page', fundamentalsIntervals: ['D'], fundamentalsSplit: {}, noticesAt: 'top-right' };
 const KEY = 'accounts.prefs';
 
 export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): Prefs {
@@ -121,6 +124,7 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
       fundamentalsView: asFundView(p.fundamentalsView),
       fundamentalsIntervals: asTvIntervals(p.fundamentalsIntervals, (p as { fundamentalsInterval?: unknown }).fundamentalsInterval),
       fundamentalsSplit: asSplits(p.fundamentalsSplit),
+      noticesAt: asNoticeCorner(p.noticesAt),
     };
   } catch {
     return DEFAULT_PREFS;

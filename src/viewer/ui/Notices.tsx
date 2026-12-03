@@ -1,10 +1,13 @@
 /// <reference lib="esnext" />
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { NOTICE_OK_MS, clickCloses, type Notice } from '../../shared/notice';
 import { lines } from '../../shared/notice-words';
 import { closeNotice, notices } from '../app/data';
 import { moved } from '../app/flip';
 import { lang, t } from '../app/i18n';
+import { noticeOrder } from '../app/notice-corner';
+import { prefs } from '../app/prefs';
 import { CORNER_BUTTON, CloseIcon } from './icons';
 import { useStore } from './useStore';
 
@@ -77,6 +80,7 @@ const keyOf = (n: Notice): string => `${n.at}:${n.text}`;
 
 export function Notices() {
   const list = useStore(notices);
+  const at = useStore(prefs).noticesAt;
   // the popups on their way out, by key
   const [gone, setGone] = useState<readonly string[]>([]);
   const leave = useCallback((key: string) => setGone((g) => (g.indexOf(key) >= 0 ? g : g.concat(key))), []);
@@ -116,13 +120,18 @@ export function Notices() {
   }, [list]);
   const slot = useCallback((key: string, el: HTMLElement | null) => { if (el) slots.current.set(key, el); else slots.current.delete(key); }, []);
   if (!list.length) return null;
-  return (
-    <div className="pointer-events-none absolute right-0 top-0 z-50 flex w-[min(26rem,100%)] flex-col gap-2" data-notices>
-      {/* the newest on top: a popup that comes while another is still shown takes its place and moves it down (owner
-          2026-11-25: "next should move down previous toast"); the store keeps them oldest first */}
-      {list.slice().reverse().map((n) => <NoticeItem key={keyOf(n)} n={n} leaving={gone.indexOf(keyOf(n)) >= 0} leave={leave} slot={slot} />)}
+  // the corner chosen in ⚙️ Settings (app/notice-corner.ts): at the top over that end of the navbar (App places this list
+  // inside the navbar's box), at the bottom in the window's corner one gutter from its edges, over the footer
+  const bottom = at === 'bottom-right' || at === 'bottom-left';
+  const left = at === 'top-left' || at === 'bottom-left';
+  const stack = (
+    <div className={`pointer-events-none z-50 flex flex-col gap-2 ${bottom ? `fixed bottom-4 w-[min(26rem,calc(100%-2rem))] lg:bottom-6 ${left ? 'left-4 lg:left-6' : 'right-4 lg:right-6'}` : `absolute top-0 w-[min(26rem,100%)] ${left ? 'left-0' : 'right-0'}`}`} data-notices data-notices-at={at}>
+      {/* the newest nearest the corner: a popup that comes while another is still shown takes its place and moves it away
+          from the corner (owner 2026-11-25: "next should move down previous toast"); the store keeps them oldest first */}
+      {noticeOrder(list, at).map((n) => <NoticeItem key={keyOf(n)} n={n} leaving={gone.indexOf(keyOf(n)) >= 0} leave={leave} slot={slot} />)}
     </div>
   );
+  return bottom && typeof document !== 'undefined' ? createPortal(stack, document.body) : stack;
 }
 
 // one popup with its own stable "leave" (the list's, bound to its key), so its timers do not restart on every draw

@@ -586,6 +586,7 @@ export const RU: Record<string, string> = {
   'Notifications on. Click to switch them off': 'Уведомления включены. Нажми, чтобы выключить',
   'Notifications off. Click to switch them on': 'Уведомления выключены. Нажми, чтобы включить',
   'Enable Tampermonkey script notifications': 'Включить уведомления скрипта Tampermonkey',
+  'Where the popups appear': 'Где появляются уведомления',
   'The script writes nothing to spreadsheet {tail} until you press Allow on its panel in a Fidelity tab (bottom right).': 'Скрипт ничего не пишет в таблицу {tail}, пока ты не нажмёшь Allow на его панели во вкладке Fidelity (справа внизу).',
   'Spreadsheet {tail} was declined on the script panel in a Fidelity tab: nothing is written to it. Press Allow there, or put your sheet back in ⚙️ Settings.': 'Таблица {tail} отклонена на панели скрипта во вкладке Fidelity: в неё ничего не пишется. Нажми там Allow или верни свою таблицу в ⚙️ Настройках.',
   'Needs the script: install it under Get started.': 'Нужен скрипт: установи его в разделе «Начало работы».',
