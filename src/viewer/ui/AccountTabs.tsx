@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { Account, Dataset } from '../../shared/model';
-import { ALL_FOLD, accountsIn, framedChips, groupsOf, scopeOf, stepMove, toggleAccount } from '../app/derive';
+import { ALL_FOLD, accountsIn, framedChips, groupsOf, stepMove, toggleAccount, toggleGroup } from '../app/derive';
 import { chipActivates, chipStep } from '../app/focus';
 import { t } from '../app/i18n';
 import type { Scope } from '../app/prefs';
@@ -87,10 +87,6 @@ export function AccountTabs({ ds, scope, collapsed, className, onScope, onFold, 
       {groups.map((g) => {
         const open = !collapsed.includes(g.name);
         const inGroup = g.accounts.filter((a) => shown.has(a.number)).length;
-        const toggleGroup = () => {
-          const others = Array.from(shown).filter((n) => !g.accounts.some((a) => a.number === n));
-          onScope(scopeOf(ds, inGroup === g.accounts.length ? others : others.concat(g.accounts.map((a) => a.number))));
-        };
         return (
           <div key={g.name} className={`flex flex-none items-center pl-1.5 ${overGroup === g.name ? 'rounded-lg outline-2 outline-dashed outline-[var(--brand)]' : ''} ${draggedGroup === g.name ? 'opacity-50' : ''}`}
             onDragOver={(e) => { if (draggedGroup && draggedGroup !== g.name) { e.preventDefault(); setOverGroup(g.name); } }}
@@ -103,7 +99,7 @@ export function AccountTabs({ ds, scope, collapsed, className, onScope, onFold, 
               onBlur={() => keep(null)} aria-keyshortcuts={MOVE_KEYS}
               onKeyDown={chipKey(() => onFold(g.name), stepper(groups.map((x) => x.name), g.name, `group:${g.name}`, onMoveGroup))} data-scope={`group:${g.name}`}>
               {chev(open)}
-              <Check checked={inGroup === g.accounts.length} mixed={inGroup > 0} label={t('Show {name}', { name: g.name })} onChange={toggleGroup} />
+              <Check checked={inGroup === g.accounts.length} mixed={inGroup > 0} label={t('Show {name}', { name: g.name })} onChange={() => onScope(toggleGroup(ds, shown, g.name))} />
               <span>{g.name}</span>
             </div>
             <div className={`hslide ${open ? 'open' : ''}`} inert={!open}><div>{g.accounts.map((a) => accountChip(a, g.accounts))}</div></div>

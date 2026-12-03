@@ -129,6 +129,19 @@ export function framedChips(ds: Dataset, shown: ReadonlySet<string>): Set<string
   return out;
 }
 
+/**
+ * The group checkbox: with every account chosen it keeps only that group (owner 2026-12-03: "I selected Investments group
+ * but its not highlights", asked: only this group), so the frame goes on it (framedChips); otherwise it adds the group's
+ * accounts, or takes them away when the whole group is chosen
+ */
+export function toggleGroup(ds: Dataset, shown: ReadonlySet<string>, group: string): Scope {
+  const mine = groupsOf(ds).find((g) => g.name === group)?.accounts.map((a) => a.number) ?? [];
+  if (!mine.length) return scopeOf(ds, Array.from(shown));
+  if (ds.accounts.every((a) => shown.has(a.number))) return scopeOf(ds, mine);
+  const others = Array.from(shown).filter((n) => mine.indexOf(n) < 0);
+  return scopeOf(ds, mine.every((n) => shown.has(n)) ? others : others.concat(mine));
+}
+
 /** the account checkbox (owner 2026-11-23: "only Elena and Elena ROTH IRA"): adds or removes one account */
 export function toggleAccount(ds: Dataset, scope: Scope, number: string): Scope {
   const now = accountsIn(ds, scope).map((a) => a.number);
