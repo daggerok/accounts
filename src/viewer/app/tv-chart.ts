@@ -1,21 +1,26 @@
 /// <reference lib="esnext" />
+import { asPicked } from './multi';
 /**
  * The price chart of the Fundamentals window (owner 2026-12-02: "is it possible for our fundamental window add Monthly,
  * Weekly and Daily charts?", 2026-12-03 chose TradingView's free widget: one PR, every interval; US stock prices in it
  * are delayed, about 15 min, as the exchanges require for free widgets). The window shows either the Stocks ticker page
- * or this chart, the choice and the interval are kept (prefs fundamentalsView, fundamentalsInterval); the widget loads
- * only while the chart is shown. Only the ticker goes to TradingView
+ * or this chart, the choice and the intervals are kept (prefs fundamentalsView, fundamentalsIntervals); the widget loads
+ * only while the chart is shown. Only the ticker goes to TradingView. Several intervals at once (owner 2026-12-03: "if I
+ * selected D and M i see both", "order should be M W D"): one chart each, side by side, on a phone one under another
  */
 export type FundView = 'page' | 'chart';
-export const FUND_VIEWS: readonly FundView[] = ['page', 'chart'];
+// the chart first (owner 2026-12-03: "switch Fundamentals and Chart")
+export const FUND_VIEWS: readonly FundView[] = ['chart', 'page'];
 export type TvInterval = 'D' | 'W' | 'M';
-export const TV_INTERVALS: readonly TvInterval[] = ['D', 'W', 'M'];
+export const TV_INTERVALS: readonly TvInterval[] = ['M', 'W', 'D'];
 // TradingView's tv.js widget (`new TradingView.widget`), not the newer embed script: only tv.js takes the candle colours
 // (`overrides`), the embed ignores them (tried 2026-12-03, its docs list no candle colours). Its frame is s.tradingview.com
 export const TV_SCRIPT = 'https://s3.tradingview.com/tv.js';
 
 export const asFundView = (v: unknown): FundView => (v === 'chart' ? 'chart' : 'page');
-export const asTvInterval = (v: unknown): TvInterval => ((TV_INTERVALS as readonly unknown[]).indexOf(v) >= 0 ? (v as TvInterval) : 'D');
+/** the saved intervals in the order picked; a single interval saved before (fundamentalsInterval) becomes a list of one, nothing saved is Daily */
+export const asTvIntervals = (v: unknown, old?: unknown): TvInterval[] =>
+  Array.isArray(v) ? asPicked(v, TV_INTERVALS) : (TV_INTERVALS as readonly unknown[]).indexOf(old) >= 0 ? [old as TvInterval] : ['D'];
 
 /** TradingView writes a class share with a dot (BRK.B); Fidelity has a slash, Stocks a dash */
 export const tvSymbol = (ticker: string): string => ticker.trim().toUpperCase().replace(/[/-]/g, '.');
@@ -60,6 +65,14 @@ export function candleOverrides(c: CandleColors): Record<string, string | boolea
 }
 
 /**
+ * how much history each chart shows when drawn (owner 2026-12-03: "for daily 6 month range zoomed ... same for W and M";
+ * a reload or ↻ draws it so again): Daily half a year, Weekly two years, Monthly five years. Spelled with a small m on
+ * purpose: the widget keeps our interval for `6m`, while `6M` (its date-range button) switches the chart to 2 hours and
+ * `12M` or `60M` to its own interval (checked in Chrome 2026-12-03)
+ */
+export const TV_RANGE: Record<TvInterval, string> = { D: '6m', W: '24m', M: '60m' };
+
+/**
  * the widget's settings: our interval, theme, language and card colour; no symbol change, no toolbar (our pills pick the
  * interval), no volume bars (owner 2026-12-03: "I dont want to see volume by default enabled"), the owner's candles.
  * `container`: the id of the box it draws into; `brand`: the palette accent for the rising candles
@@ -72,6 +85,7 @@ export function tvConfig(ticker: string, interval: TvInterval, dark: boolean, la
     autosize: true,
     symbol: tvSymbol(ticker),
     interval,
+    range: TV_RANGE[interval],
     timezone: 'America/New_York',
     theme: dark ? 'dark' : 'light',
     style: '1',

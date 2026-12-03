@@ -4,8 +4,14 @@ import type { Position } from '../../shared/model';
 import { fundamentalsFrame, fundamentalsLater, fundamentalsTicker, fundamentalsUrl } from '../app/fundamentals';
 import { lang, t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
+import { shownPicked } from '../app/multi';
+import { asSplit } from '../app/split';
 import { FUND_VIEWS, TV_INTERVALS, tvChartUrl, type TvInterval } from '../app/tv-chart';
+import { MultiPills } from './MultiPills';
+import { PHONE_QUERY, useMedia } from './useMedia';
 import { Pills } from './Pills';
+import { CORNER_BUTTON, ResetIcon } from './icons';
+import { SplitPanes } from './SplitPanes';
 import { TvChart } from './TvChart';
 import { useStore } from './useStore';
 import { Zoom } from './Zoom';
@@ -32,9 +38,11 @@ export const hasFundamentals = (p: Position): boolean => !!fundamentalsFrame(p, 
  */
 export function FundamentalsLink({ p, className, children }: { p: Position; className: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [drawn, setDrawn] = useState(0);
   const from = useRef<HTMLButtonElement>(null);
   const language = useStore(lang);
   const pr = useStore(prefs);
+  const phone = useMedia(PHONE_QUERY);
   const dark = open && typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
   const frame = fundamentalsFrame(p, dark, language);
   const page = fundamentalsUrl(p);
@@ -44,11 +52,29 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
   // the ticker page or the price chart (owner 2026-12-03 chose TradingView, app/tv-chart.ts): one choice for every
   // window, kept; the chart and its interval load only while the chart is shown
   const chart = pr.fundamentalsView === 'chart';
-  const interval: Record<TvInterval, string> = { D: t('Daily'), W: t('Weekly'), M: t('Monthly') };
+  // several intervals at once (owner 2026-12-03), the charts in the order the chips were clicked, none chosen shows all
+  // three M W D; a phone says D W M, wider screens the words ("on mobile use D W and M instead of full words")
+  const interval: Record<TvInterval, string> = phone ? { D: 'D', W: 'W', M: 'M' } : { D: t('Daily'), W: t('Weekly'), M: t('Monthly') };
+  const shown = shownPicked(pr.fundamentalsIntervals, TV_INTERVALS);
+  // each set of charts keeps its own widths (on a phone heights), dragged on the borders between them
+  const set = shown.join(',');
+  const sizes = asSplit(pr.fundamentalsSplit[set], shown.length);
+  const saveSizes = (v: number[]) => setPrefs({ fundamentalsSplit: { ...prefs.get().fundamentalsSplit, [set]: v } });
+  // ↻ draws the charts again as they open (owner 2026-12-03: "if i want to reset i will click refresh and it should
+  // refresh to standard"): each one's own history range, equal widths
+  const reset = () => {
+    const rest = { ...prefs.get().fundamentalsSplit };
+    delete rest[set];
+    setPrefs({ fundamentalsSplit: rest });
+    setDrawn((n) => n + 1);
+  };
+  // the intervals left of the Chart or Fundamentals switch, in the same track look (owner 2026-12-03: "use our option
+  // style ... and to the left of this when we checked charts add our ranges M W D")
   const tools = (
     <>
+      {chart && <MultiPills items={TV_INTERVALS} value={pr.fundamentalsIntervals} label={t('Chart intervals')} title={t('Several at once, the charts in the order clicked; none on: all three')} labelOf={(v) => interval[v]} onChange={(v) => setPrefs({ fundamentalsIntervals: v })} name="intervals" picked track />}
       <Pills items={FUND_VIEWS} value={pr.fundamentalsView} label={t('Ticker page or price chart')} labelOf={(v) => (v === 'chart' ? t('Chart') : t('Fundamentals'))} onChange={(v) => setPrefs({ fundamentalsView: v })} />
-      {chart && <Pills items={TV_INTERVALS} value={pr.fundamentalsInterval} label={t('Chart interval')} labelOf={(v) => interval[v]} onChange={(v) => setPrefs({ fundamentalsInterval: v })} />}
+      {chart && <button type="button" className={CORNER_BUTTON} title={t('Back to the standard view')} aria-label={t('Back to the standard view')} onClick={reset} data-tv-reset><ResetIcon /></button>}
       <a href={chart ? tvChartUrl(ticker) : page} target="_blank" rel="noreferrer" className="text-sm underline decoration-dotted hover:text-[var(--brand)]">{t('Open in a new tab')} ↗</a>
     </>
   );
@@ -57,7 +83,12 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
       <button ref={from} type="button" className={className} title={title} aria-label={title} onClick={() => setOpen(true)} data-fundamentals>{children}</button>
       <Zoom open={open} title={title} origin={from} onClose={() => setOpen(false)} tools={tools}>
         {chart
-          ? <TvChart ticker={ticker} interval={pr.fundamentalsInterval} dark={dark} language={language} className="h-[78vh] w-full overflow-hidden rounded-lg" />
+          // one chart per interval: side by side, on a phone one under another, the borders between them movable
+          ? <div className="h-[78vh] w-full" data-tv-charts={shown.join(' ')}>
+              <SplitPanes dir={phone ? 'down' : 'across'} sizes={sizes} onChange={saveSizes} label={t('Chart sizes')}>
+                {shown.map((iv) => <TvChart key={`${iv}-${drawn}`} ticker={ticker} interval={iv} dark={dark} language={language} className="h-full w-full overflow-hidden rounded-lg" />)}
+              </SplitPanes>
+            </div>
           : <iframe src={frame} title={title} className="h-[78vh] w-full rounded-lg border-0 bg-white dark:bg-slate-950" data-fundamentals-frame />}
       </Zoom>
     </>

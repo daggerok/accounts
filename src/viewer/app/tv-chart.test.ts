@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { asFundView, asTvInterval, brandColor, candleColors, candleOverrides, tvChartUrl, tvConfig, tvSymbol } from './tv-chart';
+import { asFundView, asTvIntervals, brandColor, candleColors, candleOverrides, tvChartUrl, tvConfig, tvSymbol } from './tv-chart';
 
 test('a class share is written with a dot for TradingView', () => {
   expect(tvSymbol('BRK-B')).toBe('BRK.B');
@@ -14,9 +14,14 @@ test('a saved view and interval are read back, anything else gives the ticker pa
   expect(asFundView('chart')).toBe('chart');
   expect(asFundView('x')).toBe('page');
   expect(asFundView(undefined)).toBe('page');
-  expect(asTvInterval('W')).toBe('W');
-  expect(asTvInterval('M')).toBe('M');
-  expect(asTvInterval('60')).toBe('D');
+  // several at once in the order picked; none chosen stays none (the window then shows all three)
+  expect(asTvIntervals(['D', 'M'])).toEqual(['D', 'M']);
+  expect(asTvIntervals(['M', 'x', 'M'])).toEqual(['M']);
+  expect(asTvIntervals([])).toEqual([]);
+  // a single interval saved before this change, or nothing: a list of one
+  expect(asTvIntervals(undefined, 'W')).toEqual(['W']);
+  expect(asTvIntervals(undefined, '60')).toEqual(['D']);
+  expect(asTvIntervals(undefined)).toEqual(['D']);
 });
 
 test('the widget follows the interval, theme and language, and never lets the symbol change', () => {
@@ -31,6 +36,10 @@ test('the widget follows the interval, theme and language, and never lets the sy
   expect(c.allow_symbol_change).toBe(false);
   // no volume bars under the price (owner 2026-12-03)
   expect(c.hide_volume).toBe(true);
+  // drawn zoomed in: Weekly shows two years; the small m keeps our interval (a capital M switches it)
+  expect(c.range).toBe('24m');
+  expect(tvConfig('AAPL', 'D', true, 'en', 'x', '#000').range).toBe('6m');
+  expect(tvConfig('AAPL', 'M', true, 'en', 'x', '#000').range).toBe('60m');
   expect(tvConfig('AAPL', 'D', false, 'en', 'tv-2', '#368727').theme).toBe('light');
 });
 
