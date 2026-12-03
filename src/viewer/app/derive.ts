@@ -111,6 +111,24 @@ export function scopeOf(ds: Dataset, numbers: string[]): Scope {
   return `set:${ds.accounts.filter((a) => set.has(a.number)).map((a) => a.number).join(',')}`;
 }
 
+/**
+ * The chips framed as chosen (owner 2026-12-03: "All accounts no needs to select all groups and individual accs, we want to
+ * select most responsible group"): the highest chip whose accounts are all shown and whose parent is not. Every account
+ * shown: only All accounts; a whole group: the group, not its accounts; the rest: each shown account, so Elena and Ameliia
+ * of one group, or three accounts of two groups, are framed one by one. Keys as in `data-scope`: `all`, `group:<name>`,
+ * `account:<number>`
+ */
+export function framedChips(ds: Dataset, shown: ReadonlySet<string>): Set<string> {
+  const out = new Set<string>();
+  if (!ds.accounts.length || !ds.accounts.some((a) => shown.has(a.number))) return out;
+  if (ds.accounts.every((a) => shown.has(a.number))) return out.add('all');
+  groupsOf(ds).forEach((g) => {
+    if (g.accounts.every((a) => shown.has(a.number))) out.add(`group:${g.name}`);
+    else g.accounts.filter((a) => shown.has(a.number)).forEach((a) => out.add(`account:${a.number}`));
+  });
+  return out;
+}
+
 /** the account checkbox (owner 2026-11-23: "only Elena and Elena ROTH IRA"): adds or removes one account */
 export function toggleAccount(ds: Dataset, scope: Scope, number: string): Scope {
   const now = accountsIn(ds, scope).map((a) => a.number);
