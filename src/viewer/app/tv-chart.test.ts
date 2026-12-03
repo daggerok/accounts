@@ -27,5 +27,7 @@ test('the widget follows the interval, theme and language, and never lets the sy
   expect(c.locale).toBe('ru');
   expect(c.backgroundColor).toBe('#0f172a');
   expect(c.allow_symbol_change).toBe(false);
+  // no volume bars under the price (owner 2026-12-03)
+  expect(c.hide_volume).toBe(true);
   expect(tvConfig('AAPL', 'D', false, 'en').theme).toBe('light');
 });
