@@ -1,8 +1,12 @@
 /// <reference lib="esnext" />
 import { useRef, useState } from 'react';
 import type { Position } from '../../shared/model';
-import { fundamentalsFrame, fundamentalsLater, fundamentalsUrl } from '../app/fundamentals';
+import { fundamentalsFrame, fundamentalsLater, fundamentalsTicker, fundamentalsUrl } from '../app/fundamentals';
 import { lang, t } from '../app/i18n';
+import { prefs, setPrefs } from '../app/prefs';
+import { FUND_VIEWS, TV_INTERVALS, tvChartUrl, type TvInterval } from '../app/tv-chart';
+import { Pills } from './Pills';
+import { TvChart } from './TvChart';
 import { useStore } from './useStore';
 import { Zoom } from './Zoom';
 
@@ -30,16 +34,31 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
   const [open, setOpen] = useState(false);
   const from = useRef<HTMLButtonElement>(null);
   const language = useStore(lang);
-  const frame = fundamentalsFrame(p, open && typeof document !== 'undefined' && document.documentElement.classList.contains('dark'), language);
+  const pr = useStore(prefs);
+  const dark = open && typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
+  const frame = fundamentalsFrame(p, dark, language);
   const page = fundamentalsUrl(p);
-  if (!frame || !page) return <>{children}</>;
+  const ticker = fundamentalsTicker(p);
+  if (!frame || !page || !ticker) return <>{children}</>;
   const title = t('Fundamentals of {symbol}', { symbol: p.symbol });
+  // the ticker page or the price chart (owner 2026-12-03 chose TradingView, app/tv-chart.ts): one choice for every
+  // window, kept; the chart and its interval load only while the chart is shown
+  const chart = pr.fundamentalsView === 'chart';
+  const interval: Record<TvInterval, string> = { D: t('Daily'), W: t('Weekly'), M: t('Monthly') };
+  const tools = (
+    <>
+      <Pills items={FUND_VIEWS} value={pr.fundamentalsView} label={t('Ticker page or price chart')} labelOf={(v) => (v === 'chart' ? t('Chart') : t('Fundamentals'))} onChange={(v) => setPrefs({ fundamentalsView: v })} />
+      {chart && <Pills items={TV_INTERVALS} value={pr.fundamentalsInterval} label={t('Chart interval')} labelOf={(v) => interval[v]} onChange={(v) => setPrefs({ fundamentalsInterval: v })} />}
+      <a href={chart ? tvChartUrl(ticker) : page} target="_blank" rel="noreferrer" className="text-sm underline decoration-dotted hover:text-[var(--brand)]">{t('Open in a new tab')} ↗</a>
+    </>
+  );
   return (
     <>
       <button ref={from} type="button" className={className} title={title} aria-label={title} onClick={() => setOpen(true)} data-fundamentals>{children}</button>
-      <Zoom open={open} title={title} origin={from} onClose={() => setOpen(false)}
-        tools={<a href={page} target="_blank" rel="noreferrer" className="text-sm underline decoration-dotted hover:text-[var(--brand)]">{t('Open in a new tab')} ↗</a>}>
-        <iframe src={frame} title={title} className="h-[78vh] w-full rounded-lg border-0 bg-white dark:bg-slate-950" data-fundamentals-frame />
+      <Zoom open={open} title={title} origin={from} onClose={() => setOpen(false)} tools={tools}>
+        {chart
+          ? <TvChart ticker={ticker} interval={pr.fundamentalsInterval} dark={dark} language={language} className="h-[78vh] w-full overflow-hidden rounded-lg" />
+          : <iframe src={frame} title={title} className="h-[78vh] w-full rounded-lg border-0 bg-white dark:bg-slate-950" data-fundamentals-frame />}
       </Zoom>
     </>
   );
