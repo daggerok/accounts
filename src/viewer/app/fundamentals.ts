@@ -38,3 +38,11 @@ function tickerOf(p: Pick<Position, 'symbol'>): string {
   const symbol = (p.symbol ?? '').trim().replace(/\*+$/, '');
   return symbol ? encodeURIComponent(symbol.replace(/[/.]/g, '-')) : '';
 }
+
+/**
+ * whether this link opens its window by itself after a reload (owner 2026-12-03: "when I do refresh and charts was opened,
+ * please save the state and open as it was"): the window of `saved` (the symbol kept while a window was open, '' none)
+ * was open, this link is of that symbol, and no other link of it opened it already (a symbol has a link in each of its
+ * rows and on the 52-week card)
+ */
+export const reopens = (saved: string, symbol: string, taken: boolean): boolean => !!saved && saved === symbol && !taken;

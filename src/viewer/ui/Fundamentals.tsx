@@ -1,14 +1,15 @@
 /// <reference lib="esnext" />
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Position } from '../../shared/model';
-import { fundamentalsFrame, fundamentalsLater, fundamentalsTicker, fundamentalsUrl } from '../app/fundamentals';
+import { fundamentalsFrame, fundamentalsLater, fundamentalsTicker, fundamentalsUrl, reopens } from '../app/fundamentals';
 import { lang, t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
 import { shownPicked } from '../app/multi';
 import { asSplit, paneDir } from '../app/split';
 import { FUND_VIEWS, TV_INTERVALS, tvChartUrl, type TvInterval } from '../app/tv-chart';
 import { MultiPills } from './MultiPills';
-import { BELOW_LG_QUERY, useMedia } from './useMedia';
+import { BELOW_LG_QUERY, PHONE_QUERY, useMedia } from './useMedia';
+import { TipLink } from './TipLink';
 import { useWidth } from './useWidth';
 import { Pills } from './Pills';
 import { CORNER_BUTTON, ResetIcon } from './icons';
@@ -37,8 +38,18 @@ export const hasFundamentals = (p: Position): boolean => !!fundamentalsFrame(p, 
  * "make Near a 52-week high or low tickers clickable to open similar fundamental window"): the window grows out of it
  * like a card's ⤢; the frame loads only when opened, in this viewer's theme at that moment and its language
  */
+// set once a link reopened the window kept from before the reload, so the other links of that symbol do not open theirs
+let reopened = false;
+
 export function FundamentalsLink({ p, className, children }: { p: Position; className: string; children: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(false);
+  // the open window is kept in the prefs, so a reload opens it again (owner 2026-12-03)
+  const setOpen = (on: boolean): void => { setOpenState(on); setPrefs({ fundamentalsOpen: on ? p.symbol : '' }); };
+  useEffect(() => {
+    if (!reopens(prefs.get().fundamentalsOpen, p.symbol, reopened)) return;
+    reopened = true;
+    setOpenState(true);
+  }, [p.symbol]);
   const [drawn, setDrawn] = useState(0);
   const from = useRef<HTMLButtonElement>(null);
   const language = useStore(lang);
@@ -47,6 +58,7 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
   // "if we make window smaller we should start seeing M W D, not later")
   const narrow = useMedia(BELOW_LG_QUERY);
   const [charts, chartsWidth] = useWidth<HTMLDivElement>();
+  const phone = useMedia(PHONE_QUERY);
   const dark = open && typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
   const frame = fundamentalsFrame(p, dark, language);
   const page = fundamentalsUrl(p);
@@ -73,20 +85,24 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
     setPrefs({ fundamentalsSplit: rest });
     setDrawn((n) => n + 1);
   };
-  // the intervals left of the Chart or Fundamentals switch, in the same track look (owner 2026-12-03: "use our option
+  // the ticker opens the same page or chart in a new tab, its ↗ right after it, the words in its tooltip (owner 2026-12-03:
+  // "this text [Open in a new tab] is not needed, it can be tooltip", "arrow should be right next to ticker"); a phone
+  // shows only the ticker, so the controls stay on its line
+  const link = <TipLink href={chart ? tvChartUrl(ticker) : page} tip={t('Open in a new tab')} className="whitespace-nowrap underline-offset-4 hover:underline">{p.symbol} ↗</TipLink>;
+  const heading = phone ? link : <>{t('Fundamentals of')} {link}</>;
+  // the intervals left of the Chart or Fundamentals switch (F below lg), in the same track look (owner 2026-12-03: "use our option
   // style ... and to the left of this when we checked charts add our ranges M W D")
   const tools = (
     <>
       {chart && <MultiPills items={TV_INTERVALS} value={pr.fundamentalsIntervals} label={t('Chart intervals')} title={t('Several at once, the charts in the order clicked; none on: all three')} labelOf={(v) => interval[v]} onChange={(v) => setPrefs({ fundamentalsIntervals: v })} name="intervals" picked track />}
-      <Pills items={FUND_VIEWS} value={pr.fundamentalsView} label={t('Ticker page or price chart')} labelOf={(v) => (v === 'chart' ? t('Chart') : t('Fundamentals'))} onChange={(v) => setPrefs({ fundamentalsView: v })} />
+      <Pills items={FUND_VIEWS} value={pr.fundamentalsView} label={t('Ticker page or price chart')} labelOf={(v) => (v === 'chart' ? t('Chart') : narrow ? t('F') : t('Fundamentals'))} onChange={(v) => setPrefs({ fundamentalsView: v })} />
       {chart && <button type="button" className={CORNER_BUTTON} title={t('Back to the standard view')} aria-label={t('Back to the standard view')} onClick={reset} data-tv-reset><ResetIcon /></button>}
-      <a href={chart ? tvChartUrl(ticker) : page} target="_blank" rel="noreferrer" className="text-sm underline decoration-dotted hover:text-[var(--brand)]">{t('Open in a new tab')} ↗</a>
     </>
   );
   return (
     <>
       <button ref={from} type="button" className={className} title={title} aria-label={title} onClick={() => setOpen(true)} data-fundamentals>{children}</button>
-      <Zoom open={open} title={title} origin={from} onClose={() => setOpen(false)} tools={tools}>
+      <Zoom open={open} title={title} heading={heading} oneLine origin={from} onClose={() => setOpen(false)} tools={tools}>
         {chart
           // one chart per interval: side by side, or one under another when the window is too narrow for that
           ? <div ref={charts} className="h-[78vh] w-full" data-tv-charts={shown.join(' ')}>
