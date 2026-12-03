@@ -8,15 +8,19 @@ import { signedUsd, usd } from './format';
 // The head of a balance card, one look for Fidelity Summary and ADP Summary (owner 2026-11-30: "why we have so different
 // balance headers? fix it"): the balance big on the left with its change lines under it as a table with no borders
 // (values in one column, words in the next; owner 2026-11-24), the other facts in a compact table on the right (owner
-// 2026-11-24: "move that part to top right"); they stay there on every card wider than a phone, the words of the lines
-// on the left wrap instead (owner 2026-11-30: "I want to have last 4 lines in right top"); on a phone the facts go under. Total gain/loss is the first fact on
+// 2026-11-24: "move that part to top right"); they stay there while both fit, the words of the lines on the left wrap
+// first (owner 2026-11-30: "I want to have last 4 lines in right top"); on a phone or a card too narrow for both the
+// facts go under. Total gain/loss is the first fact on
 // both, and the head is at least as tall as the balance and four lines (7.5rem: 40 px + 4 x 20 px, or six facts of 20 px),
 // so the chart starts at the same place on both cards (owner 2026-11-30: "total gain/loss must be on the same location",
 // "consistent"); ADP has no Today line, Fidelity no Cash or Pending on ADP
 export function BalanceHead({ value, lines, facts, id }: { value: string; lines: ReactNode; facts: ReactNode; id?: string }) {
   return (
-    <div className="flex min-h-30 items-start justify-between gap-x-6 gap-y-2 max-sm:flex-wrap" data-balance-head={id}>
-      <div className="min-w-0">
+    // the balance side never gets narrower than its widest unbreakable part (min-content: the big number, a change with
+    // its percent), the words of its lines wrap first; when even that and the facts do not fit on one line (a phone, a
+    // narrow card of a three-column page: owner 2026-12-03, the big number ran under the facts) the facts go under it
+    <div className="flex min-h-30 flex-wrap items-start justify-between gap-x-6 gap-y-2" data-balance-head={id}>
+      <div className="min-w-min flex-1 basis-52">
         <div className="num text-4xl font-semibold tracking-tight">{value}</div>
         <table className="text-sm"><tbody>{lines}</tbody></table>
       </div>
