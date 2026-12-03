@@ -6,7 +6,7 @@ import { ROWS, SIDEBAR } from '../../shared/fixtures/grid';
 import type { Account, Position } from '../../shared/model';
 import { buildDataset } from '../../shared/parse';
 import { sortPositions } from './position-columns';
-import { median, incomeMedian, dripMin, asKind, ALL_FOLD, toggleFold, moveAccount, moveGroup, stepMove, orderAccounts, sortAccounts, scopeOf, toggleAccount, accountsIn, allocation, groupsOf, movers, near52, positionsIn, rangeRows, payoutParts, payDatesIn, securitiesBySymbol, incomeFacts, kindOf, ofKind, toggleKind, kindOn, addMonths, localToday, incomeIn, periodBounds, rangePos, totalsOf, upcomingDividends, payoutTotal, weightedRate, adjustedDrip, rowDripAdj, rowDripAdjUsd, yieldNote, sortDividends, toggleDivSort, asDivSorts, divChips, divSizeOf, toggleDivChip, setDivSize, asDivSize, validScope, dripGap, perPayment, windowEnd, asDivWindow, symbolDrip, dripToBuy, scopeTitle, dripMinAdj, dripMinAdjUsd, framedChips } from './derive';
+import { median, incomeMedian, dripMin, asKind, ALL_FOLD, toggleFold, moveAccount, moveGroup, stepMove, orderAccounts, sortAccounts, scopeOf, toggleAccount, accountsIn, allocation, groupsOf, movers, near52, positionsIn, rangeRows, payoutParts, payDatesIn, securitiesBySymbol, incomeFacts, kindOf, ofKind, toggleKind, kindOn, addMonths, localToday, incomeIn, periodBounds, rangePos, totalsOf, upcomingDividends, payoutTotal, weightedRate, adjustedDrip, rowDripAdj, rowDripAdjUsd, yieldNote, sortDividends, toggleDivSort, asDivSorts, divChips, divSizeOf, toggleDivChip, setDivSize, asDivSize, validScope, dripGap, perPayment, windowEnd, asDivWindow, symbolDrip, dripToBuy, scopeTitle, dripMinAdj, dripMinAdjUsd, framedChips, toggleGroup } from './derive';
 
 const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: 't' });
 
@@ -112,6 +112,26 @@ test('the frame goes on the highest chip chosen whole: All accounts, a group, el
   // nothing chosen, or numbers that are not accounts: no frame
   expect(framed()).toEqual([]);
   expect(framed('X')).toEqual([]);
+});
+
+test('the group checkbox keeps only its group when every account is chosen, else adds or takes the group', () => {
+  const acc = (number: string, group: string) => ({ number, name: number, group, asOf: 't' });
+  const d = { ...ds, accounts: [acc('A', 'Investment'), acc('B', 'Investment'), acc('R1', 'Retirement'), acc('R2', 'Retirement'), acc('K', 'Other')] };
+  const pick = (group: string, ...n: string[]) => toggleGroup(d, new Set(n), group);
+  // all chosen: only Investment, and the frame then goes on the group
+  const only = pick('Investment', 'A', 'B', 'R1', 'R2', 'K');
+  expect(accountsIn(d, only).map((a) => a.number)).toEqual(['A', 'B']);
+  expect(Array.from(framedChips(d, new Set(['A', 'B'])))).toEqual(['group:Investment']);
+  // some chosen, the group whole: taken away
+  expect(accountsIn(d, pick('Investment', 'A', 'B', 'K')).map((a) => a.number)).toEqual(['K']);
+  // some chosen, the group partly or not at all: added
+  expect(accountsIn(d, pick('Retirement', 'A', 'R1')).map((a) => a.number)).toEqual(['A', 'R1', 'R2']);
+  expect(accountsIn(d, pick('Other', 'A')).map((a) => a.number)).toEqual(['A', 'K']);
+  // nothing chosen: the group; the only group taken away: nothing
+  expect(accountsIn(d, pick('Other')).map((a) => a.number)).toEqual(['K']);
+  expect(pick('Other', 'K')).toBe('none');
+  // a group that is not there changes nothing
+  expect(accountsIn(d, pick('Nope', 'A')).map((a) => a.number)).toEqual(['A']);
 });
 
 test('my order of accounts: moved within the bar, groups stay put', () => {
