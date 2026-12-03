@@ -1,27 +1,77 @@
+/// <reference lib="esnext" />
+import { useEffect, useRef, useState } from 'react';
 import { t } from '../app/i18n';
+import { panelRoom, pressCloses } from '../app/overlay';
 
-// A panel that slides down under the toolbar and back up (twitter's settings and log panels); `tools` sit right after
-// the title (the Settings resets, owner 2026-11-24)
+// A panel that slides down under the toolbar and back up (pattern slide-down-panels, its overlay form): it lies OVER the
+// page (owner 2026-12-03: "do not move whole page content when we open settings ... slide down like now, but on top of
+// current site ... less blinks and jumps"), so the tabs, the cards and the tables stay where they are and measure nothing
+// again. It takes no room (a sticky box of no height under the navbar), is as tall as its content up to the footer strip
+// and scrolls inside past that. ⚙️, ✕, Esc and a press on the page under it close it. `tools` sit right after the title
+// (the Settings resets, owner 2026-11-24). Above the gutter scrollbars (z 40), under the ⤢ windows and the 🔔 popups (z 50)
 export function SlidePanel({ open, title, onClose, id, children, tools }: { open: boolean; title: string; onClose: () => void; id: string; children: React.ReactNode; tools?: React.ReactNode }) {
+  const box = useRef<HTMLElement>(null);
+  const [room, setRoom] = useState<number | undefined>(undefined);
+  const close = useRef(onClose);
+  close.current = onClose;
+
+  // the height it may take: from its own top down to the footer strip; its top moves on a phone where the page scrolls
+  useEffect(() => {
+    if (!open) return undefined;
+    const measure = () => {
+      const el = box.current;
+      if (!el) return;
+      const foot = document.querySelector('footer')?.getBoundingClientRect().height ?? 0;
+      setRoom(panelRoom(el.getBoundingClientRect().top, window.innerHeight, foot));
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    document.addEventListener('scroll', measure, { capture: true, passive: true });
+    return () => { window.removeEventListener('resize', measure); document.removeEventListener('scroll', measure, { capture: true }); };
+  }, [open]);
+
+  // a press on the page under it closes it (the press still does its own thing there); Esc closes it, except while a ⤢
+  // window is open above (its Esc is its own). Focus inside goes back to the button that opened it
+  useEffect(() => {
+    if (!open) return undefined;
+    const done = () => {
+      if (box.current?.contains(document.activeElement)) document.querySelector<HTMLElement>(`[aria-controls="${id}"]`)?.focus();
+      close.current();
+    };
+    const press = (e: PointerEvent) => {
+      const at = e.target instanceof Element ? e.target : null;
+      if (pressCloses({ panel: !!at && !!box.current?.contains(at), page: !!at?.closest('[data-scroll], footer') })) close.current();
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[role="dialog"]')) return;
+      done();
+    };
+    document.addEventListener('pointerdown', press, true);
+    document.addEventListener('keydown', key);
+    return () => { document.removeEventListener('pointerdown', press, true); document.removeEventListener('keydown', key); };
+  }, [open, id]);
+
   return (
-    // the gap above is padding inside the sliding part, so it opens and closes with the panel in one motion (owner
-    // 2026-11-23: the gap vanished first and the panel slid up after it, a visible jump)
-    // closed it is inert, like the folded accounts strip: its fields leave the Tab order and the screen reader (aria-hidden
-    // alone hid them from the reader and kept them focusable)
-    <div id={id} className={`slide-wrap shrink-0 ${open ? 'open' : ''}`} inert={!open}>
-      <div className="slide-inner">
-        <div className="pt-4 lg:pt-6">
-        {/* the look of the navbar and the tabs panel it sits between (owner 2026-11-27): the same background, border and corner */}
-        <section className="rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
-          <div className="panel-head">
-            <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-              <h2 className="text-sm font-semibold">{title}</h2>
-              {tools}
+    <div className="sticky top-0 z-[45] h-0" data-overlay={id}>
+      {/* the gap above is padding inside the sliding part, so it opens and closes with the panel in one motion (owner
+          2026-11-23: the gap vanished first and the panel slid up after it, a visible jump); closed it is inert, like the
+          folded accounts strip: its fields leave the Tab order and the screen reader */}
+      <div id={id} className={`slide-wrap absolute inset-x-0 top-0 px-4 lg:px-6 ${open ? 'open' : ''}`} inert={!open}>
+        <div className="slide-inner">
+          <div className="pt-4 lg:pt-6">
+          {/* the look of the navbar and the tabs panel (owner 2026-11-27): the same background, border and corner, plus a
+              shadow that lifts it off the page under it */}
+          <section ref={box} style={{ maxHeight: room }} className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/15 dark:border-slate-700 dark:bg-slate-900 dark:shadow-black/60">
+            <div className="panel-head shrink-0">
+              <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+                <h2 className="text-sm font-semibold">{title}</h2>
+                {tools}
+              </div>
+              <button type="button" className="tb self-start" title={t('Close')} aria-label={t('Close')} onClick={onClose}>✕</button>
             </div>
-            <button type="button" className="tb self-start" title={t('Close')} aria-label={t('Close')} onClick={onClose}>✕</button>
+            <div className="min-h-0 overflow-y-auto px-6 py-4" data-panel-body>{children}</div>
+          </section>
           </div>
-          <div className="px-6 py-4">{children}</div>
-        </section>
         </div>
       </div>
     </div>
