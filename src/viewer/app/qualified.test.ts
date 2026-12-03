@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test';
 import type { Position } from '../../shared/model';
 import type { Shelter } from '../../shared/tax';
-import { QUALIFIED_FIELD, paysDividend, taxTone, guessQualified, holdersOf, paymentTax, symbolTax, symbolTaxHint, symbolTaxText, taxKindText, taxSide, withQualified } from './qualified';
+import { QUALIFIED_FIELD, QUALIFIED_TONE_FIELD, paysDividend, taxTone, guessQualified, holdersOf, paymentTax, symbolTax, symbolTaxHint, symbolTaxText, taxKindText, taxSide, withQualified } from './qualified';
 
 const say = (key: string, params?: Record<string, string | number>): string => key.replace(/\{(\w+)\}/g, (_, k: string) => String(params?.[k] ?? ''));
 
@@ -84,6 +84,8 @@ test('every position gets the field: by its account, else by its ticker; cash is
   const ps = [pos('T1', 'AAA'), pos('R1', 'AAA'), pos('T1', 'ZZZ'), pos('T1', 'CASH', 'core'), pos('T1+R1', 'AAA'), pos('', 'ONLYR'), pos('R1', 'ONLYR')];
   const out = withQualified(ps, new Map([['AAA', { kind: 'yes' as const, yes: 2, no: 0, held: 0 }]]), shelters, say);
   expect<unknown[]>(out.map((p) => p.fields[QUALIFIED_FIELD])).toEqual(['Qualified', 'Tax-free', 'No data', undefined, 'Qualified', 'Tax-free', 'Tax-free']);
+  // its colour group goes with it (ui/taxTone.ts draws it in Positions)
+  expect<unknown[]>(out.map((p) => p.fields[QUALIFIED_TONE_FIELD])).toEqual(['qualified', 'free', 'plain', undefined, 'qualified', 'free', 'free']);
   expect(out[3]).toBe(ps[3]!);
   expect(ps[0]!.fields).toEqual({ a: 1 }); // the given position is not touched
   expect(holdersOf(ps, shelters).get('AAA')).toEqual([null, 'free']);

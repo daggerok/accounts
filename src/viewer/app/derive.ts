@@ -207,7 +207,7 @@ export function sortAccounts(accounts: Account[], by: AccountSort, betaOf: (numb
  * `note`: a word of the slice in a column of its own after the name (Tax allocation: Tax-free, Tax-deferred);
  * `outside`: not of the card's own kind, the one Other slice of Sector allocation (funds, cash)
  */
-export interface Slice { name: string; value: number; pct: number; note?: string; outside?: boolean }
+export interface Slice { name: string; value: number; pct: number; note?: string; noteTone?: 'free' | 'qualified' | 'ordinary' | 'plain'; outside?: boolean }
 
 /** value by a field (sector, security type), largest first; cash is its own slice */
 export function allocation(ps: Position[], by: (p: Position) => string | undefined): Slice[] {
