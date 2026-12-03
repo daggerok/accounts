@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { AUTH_WAIT, NoPriceDay, SiteTrouble, adpFlows, errorText, noPriceDay, adpHoldings, adpIn, adpSeries, parseWindow, adpStoreFromRows, adpTotals, FIRST_MONTH, SessionEnded, earliestDay, hiddenFields, historyFields, isoDay, kindOf, lastPriceDay, num, parseAdpStore, parseHistory, readAdpHistory, replaceFrom, startOf, usDay, type AdpStore, type AdpTxn } from './mykplan';
+import { AUTH_WAIT, NoPriceDay, SiteTrouble, adpFlows, errorText, noPriceDay, priced, adpHoldings, adpIn, adpSeries, parseWindow, adpStoreFromRows, adpTotals, FIRST_MONTH, SessionEnded, earliestDay, hiddenFields, historyFields, isoDay, kindOf, lastPriceDay, num, parseAdpStore, parseHistory, readAdpHistory, replaceFrom, startOf, usDay, type AdpStore, type AdpTxn } from './mykplan';
 
 // made-up funds and amounts in the page's shape: 12 cells a row, the fund on the first row of its block
 const row = (fund: string, date: string, pay: string, type: string, units: string, price: string, amount: string) =>
@@ -176,6 +176,30 @@ test("mykplan's own trouble page (GlobalError.aspx) is asked once more, then the
   let n = 0;
   await expect(readAdpHistory(before, '2026-10-31', async () => { n++; return { url, html: '<p>An error occurred while processing this request.</p>' }; }, () => 'now')).rejects.toBeInstanceOf(SiteTrouble);
   expect(n).toBe(2);
+});
+
+test('a day mykplan has not priced yet (units, price 0, $0) is not a balance, a fund sold out is', async () => {
+  expect(priced({ quantity: 10, price: 0 })).toBe(false);
+  expect(priced({ quantity: 10, price: 13.08 })).toBe(true);
+  expect(priced({ quantity: 0, price: 0 })).toBe(true);
+  // the page: the 12/2 window ends with the units and no price, the Market Value Change takes the whole balance
+  const DEC = page([
+    row('DEMO INDEX FUND', '12/1/2026', '', 'Beginning Balance', '100.000', '20.0000', '$2,000.00'),
+    row('', '12/1/2026', '11/27/2026', 'Contribution - Employee Roth 401k', '2.500', '20.0000', '$50.00'),
+    row('', '12/2/2026', '', 'Market Value Change', '0.0000', '0.000000', '($2,050.00)'),
+    row('', '12/2/2026', '', 'Ending Balance', '102.500', '0.000000', '$0.00'),
+  ]);
+  expect(parseWindow(DEC)!.ends).toEqual([]);
+  expect(parseWindow(DEC)!.rows.map((r) => r.type)).toEqual(['Contribution - Employee Roth 401k']);
+  // the sheet and the cached store written before this fix: the line keeps its last priced day
+  const nov = { date: '2026-11-30', fund: 'F', quantity: 100, price: 20, value: 2000 };
+  const bad = { date: '2026-12-02', fund: 'F', quantity: 102.5, price: 0, value: 0 };
+  const rows = parseHistory(DEC)!;
+  const fromSheet = adpStoreFromRows(rows, 'at', [nov, bad])!;
+  expect(fromSheet.balances).toEqual([nov]);
+  expect(adpSeries(fromSheet).slice(-1)).toEqual([{ date: '2026-11-30', value: 2000 }]);
+  expect(adpHoldings(fromSheet)).toEqual([nov]);
+  expect(parseAdpStore({ version: 1, at: 'x', through: '2026-12-02', rows, balances: [nov, bad] })!.balances).toEqual([nov]);
 });
 
 test('the plan value starts at $0 the day before the first money came in', () => {

@@ -35,6 +35,14 @@ export interface AdpTxn {
 }
 /** the balance of a fund at the end of a window read (a month, or the last price day for the open month) */
 export interface AdpBalance { date: string; fund: string; quantity: number; price: number; value: number }
+/**
+ * A balance with units but no price is a day mykplan has not priced yet, not a balance (owner 2026-12-03: its statement
+ * for 12/1..12/2/2026 gave the fund a price of 0.000000 with all the units still there, a Market Value Change of minus
+ * the whole balance and an Ending Balance of $0.00; the 401k chart fell to $0 and Fund allocation went empty). Such a
+ * balance is left out wherever balances come in: the page, the sheet, the cached store. A fund sold out (no units, $0)
+ * stays a real balance
+ */
+export const priced = (b: { quantity: number; price: number }): boolean => !(b.quantity > 0 && !(b.price > 0));
 /** `through`: the last day read; `at`: when; `balances`: the end of every month read, per fund (since 0.1.51) */
 export interface AdpStore { version: 1; at: string; through: string; rows: AdpTxn[]; balances?: AdpBalance[] }
 
@@ -109,7 +117,8 @@ export function parseWindow(html: string): { rows: AdpTxn[]; ends: Array<{ fund:
       const v = num(c[10] ?? '');
       const q = num(c[8] ?? '');
       const pr = num(c[9] ?? '');
-      if (Number.isFinite(v)) ends.push({ fund, quantity: Number.isFinite(q) ? q : 0, price: Number.isFinite(pr) ? pr : 0, value: v });
+      const end = { fund, quantity: Number.isFinite(q) ? q : 0, price: Number.isFinite(pr) ? pr : 0, value: v };
+      if (Number.isFinite(v) && priced(end)) ends.push(end);
       return;
     }
     const k = kindOf(c[7] ?? '');
@@ -255,7 +264,7 @@ export function adpStoreFromRows(read: Array<Partial<AdpTxn>>, at: string, balan
   const rows: AdpTxn[] = read.filter((r) => !!r.date).map(cleanRow);
   if (!rows.length) return null;
   const sorted = rows.slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-  const bal = balances.filter((b) => !!b.date && typeof b.value === 'number').map((b) => ({ date: b.date!, fund: b.fund ?? '', quantity: b.quantity ?? 0, price: b.price ?? 0, value: b.value! })).sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
+  const bal = balances.filter((b) => !!b.date && typeof b.value === 'number').map((b) => ({ date: b.date!, fund: b.fund ?? '', quantity: b.quantity ?? 0, price: b.price ?? 0, value: b.value! })).filter(priced).sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
   const last = [sorted[sorted.length - 1]!.date, bal[bal.length - 1]?.date ?? ''].sort().pop()!;
   return { version: 1, at, through: last, rows: sorted, balances: bal };
 }
@@ -321,7 +330,7 @@ export function parseAdpStore(json: unknown): AdpStore | null {
   try {
     const s = typeof json === 'string' ? JSON.parse(json) : json;
     // a copy cached before the rows were cleaned (0.1.46 viewer) may hold missing fields: cleaned here too
-    return s && s.version === 1 && Array.isArray(s.rows) && typeof s.through === 'string' ? { ...(s as AdpStore), rows: (s.rows as Array<Partial<AdpTxn>>).filter((r) => !!r?.date).map(cleanRow) } : null;
+    return s && s.version === 1 && Array.isArray(s.rows) && typeof s.through === 'string' ? { ...(s as AdpStore), rows: (s.rows as Array<Partial<AdpTxn>>).filter((r) => !!r?.date).map(cleanRow), ...(Array.isArray(s.balances) ? { balances: (s.balances as AdpBalance[]).filter((b) => !!b && priced(b)) } : {}) } : null;
   } catch {
     return null;
   }
