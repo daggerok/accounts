@@ -42,38 +42,30 @@ export function chipStep(key: string, alone: boolean, self: boolean): -1 | 1 | n
 }
 
 /**
- * A focus the page moves by itself must not draw the focus ring for someone who works with the mouse or a finger (owner
- * 2026-11-27: after ⤢ and Esc "I see this selection box", "I don't want to keep it"): the focus still goes where it
- * should, for the keys and the screen reader, but quietly, until the element loses it. `byPointer`: the window was
- * opened with a pointer, not with the keys
+ * The focus ring shows only while the keys walk the page (owner 2026-11-28: after ⤢ and Esc "I see this selection box",
+ * "I don't want to keep it"; 2026-12-02: "I dont want to see these kind of leftovers selections", "not to select any icons
+ * logos or emojis after a click"): Tab, or an arrow that steps along tabs or menu items, turns it on; a press of a mouse,
+ * a pen or a finger turns it off. Everything else (Esc, Enter, Space, typing) keeps what was, so ⤢ clicked and closed
+ * with Esc gives the focus back to ⤢ without a ring, while a window opened with Tab and Enter shows it. trackKeys marks
+ * <html data-keys> and index.css draws the rings only under it
  */
-export const QUIET_FOCUS = 'data-quiet-focus';
-export function focusQuietly(el: HTMLElement | null | undefined, byPointer: boolean): void {
-  if (!el) return;
-  if (byPointer) {
-    el.setAttribute(QUIET_FOCUS, '');
-    // quiet until the focus goes to something else on the page: the browser window losing the focus (another app, a
-    // screenshot) blurs the element too and gives the focus back to it later, then with the ring (owner 2026-12-01: "after
-    // I click zoom and then esc to close we should not see it ever"); `quietEnds` tells the two apart
-    const off = () => {
-      if (!quietEnds(document.activeElement === el)) { el.addEventListener('blur', off, { once: true }); return; }
-      el.removeAttribute(QUIET_FOCUS);
-    };
-    el.addEventListener('blur', off, { once: true });
-  }
-  el.focus({ preventScroll: true });
+export const KEYS_ATTR = 'data-keys';
+const STEP_ROLES = ['tab', 'menuitem', 'option', 'radio'];
+const STEP_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+export type Press = { pointer: true } | { key: string; role: string | null };
+export function keysAfter(was: boolean, press: Press): boolean {
+  if ('pointer' in press) return false;
+  if (press.key === 'Tab') return true;
+  if (STEP_KEYS.indexOf(press.key) >= 0 && press.role !== null && STEP_ROLES.indexOf(press.role) >= 0) return true;
+  return was;
 }
-/** a blur ends the quiet focus only when the focus left for another element; `stillActive`: the page still has it as its focus (the window lost the focus, not the element) */
-export const quietEnds = (stillActive: boolean): boolean => !stillActive;
-/** how the last thing on the page was done: true after a press of a pointer, false after Tab, Enter or Space */
-let pointerLast = false;
-export const lastWasPointer = (): boolean => pointerLast;
-/** watch how things are done while something needs to know (a mounted window); returns what stops the watch */
-export function watchInput(): () => void {
-  if (typeof window === 'undefined') return () => undefined;
-  const down = () => { pointerLast = true; };
-  const key = (e: KeyboardEvent) => { if (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ') pointerLast = false; };
-  window.addEventListener('pointerdown', down, true);
-  window.addEventListener('keydown', key, true);
-  return () => { window.removeEventListener('pointerdown', down, true); window.removeEventListener('keydown', key, true); };
+/** watch the presses on the page and keep <html data-keys> in step (keysAfter); returns what stops the watch */
+export function trackKeys(doc: Document): () => void {
+  let on = doc.documentElement.hasAttribute(KEYS_ATTR);
+  const set = (next: boolean): void => { if (next !== on) { on = next; doc.documentElement.toggleAttribute(KEYS_ATTR, on); } };
+  const down = (): void => set(keysAfter(on, { pointer: true }));
+  const key = (e: KeyboardEvent): void => set(keysAfter(on, { key: e.key, role: e.target instanceof Element ? e.target.getAttribute('role') : null }));
+  doc.addEventListener('pointerdown', down, true);
+  doc.addEventListener('keydown', key, true);
+  return () => { doc.removeEventListener('pointerdown', down, true); doc.removeEventListener('keydown', key, true); };
 }

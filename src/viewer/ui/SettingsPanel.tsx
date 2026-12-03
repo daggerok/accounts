@@ -101,7 +101,7 @@ export function SettingsResets() {
         {/* the box is red as the word (owner: "checkbox with Full can be both in red color"): the real checkbox is kept
             for the keyboard and the reader, the drawn box follows it */}
         <input type="checkbox" className="peer sr-only" checked={full} onChange={(e) => setFull(e.target.checked)} data-full-reset-switch />
-        <span aria-hidden="true" className="grid h-3.5 w-3.5 place-items-center rounded-[3px] border border-rose-500 text-[10px] leading-none text-transparent peer-checked:bg-rose-600 peer-checked:text-white peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-rose-400 dark:border-rose-400 dark:peer-checked:bg-rose-500">✓</span>
+        <span aria-hidden="true" className="grid h-3.5 w-3.5 place-items-center rounded-[3px] border border-rose-500 text-[10px] leading-none text-transparent peer-checked:bg-rose-600 peer-checked:text-white peer-keys-focus:outline peer-keys-focus:outline-2 peer-keys-focus:outline-offset-1 peer-keys-focus:outline-rose-400 dark:border-rose-400 dark:peer-checked:bg-rose-500">✓</span>
         {t('Full')}
       </label>
     </div>

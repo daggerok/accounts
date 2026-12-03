@@ -4,11 +4,13 @@ import './app/rename-boot';
 import { createRoot } from 'react-dom/client';
 import { startData } from './app/data';
 import './app/logins';
+import { trackKeys } from './app/focus';
 import { autoConnectGoogle } from './app/google';
 import { App } from './ui/App';
 import { revealScrollbars } from './ui/scrollbars';
 
 startData();
 revealScrollbars(document);
+trackKeys(document);
 autoConnectGoogle();
 createRoot(document.getElementById('root')!).render(<App />);
