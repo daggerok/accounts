@@ -1,7 +1,8 @@
 /// <reference types="bun" />
 /// <reference types="node" />
 /// <reference lib="esnext" />
-// Content-Security-Policy of the built viewer: the page talks only to Google (sign-in and Sheets).
+// Content-Security-Policy of the built viewer: the page talks only to Google (sign-in and Sheets); the TradingView chart
+// of the Fundamentals window loads its widget script and its frame (app/tv-chart.ts).
 // Added at build time, not in src/index.html: the dev server injects its own hot-reload scripts.
 // The inline theme script is allowed by its sha256, nothing else inline runs
 import { createHash } from 'node:crypto';
@@ -12,6 +13,10 @@ export const CONNECT = [
   'https://oauth2.googleapis.com',
   'https://www.googleapis.com',
 ];
+
+// the widget script (TV_SCRIPT) and its frame: tradingview-widget.com, s.tradingview.com is the widget's own fallback
+export const TV_SCRIPT_HOST = 'https://s3.tradingview.com';
+export const TV_FRAMES = ['https://www.tradingview-widget.com', 'https://s.tradingview.com'];
 
 export function inlineScriptHashes(html: string): string[] {
   const out: string[] = [];
@@ -24,13 +29,13 @@ export function inlineScriptHashes(html: string): string[] {
 export function cspFor(html: string): string {
   return [
     "default-src 'self'",
-    `script-src 'self' ${inlineScriptHashes(html).join(' ')} https://accounts.google.com/gsi/client`,
+    `script-src 'self' ${inlineScriptHashes(html).join(' ')} https://accounts.google.com/gsi/client ${TV_SCRIPT_HOST}`,
     "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: https://*.googleusercontent.com",
     `connect-src ${CONNECT.join(' ')}`,
-    // the Stocks app's ticker page in the Fundamentals window of Positions (app/fundamentals.ts)
-    'frame-src https://accounts.google.com https://daggerok.github.io/Stocks/',
+    // the Stocks app's ticker page and the TradingView chart in the Fundamentals window of Positions
+    `frame-src https://accounts.google.com https://daggerok.github.io/Stocks/ ${TV_FRAMES.join(' ')}`,
     "base-uri 'self'",
     "form-action 'none'",
   ].join('; ');
