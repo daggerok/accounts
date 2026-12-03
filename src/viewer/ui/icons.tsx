@@ -8,6 +8,15 @@ export const ExpandIcon = () => svg(<><path d="M15 3h6v6" /><path d="M9 21H3v-6"
 // ⤡: the arrows of ExpandIcon turned inwards, back from one chart to the ones before
 export const ShrinkIcon = () => svg(<><path d="M4 14h6v6" /><path d="M20 10h-6V4" /><path d="M14 10l7-7" /><path d="M3 21l7-7" /></>);
 export const ResetIcon = () => svg(<><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8" /><path d="M3 3v5h5" /></>);
+// Icons as tall as the letters of a pill (text-xs, owner 2026-12-03): a 16 px line box whose drawing is 10 px, the height
+// of its digits, in the text colour; the donut or bars switch of an allocation card (ui/Allocation.tsx ViewSwitch)
+const glyph = (children: React.ReactNode) => (
+  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" className="size-4" aria-hidden>{children}</svg>
+);
+/** a donut with its first quarter filled (◔) */
+export const PieIcon = () => glyph(<><circle cx="8" cy="8" r="4.7" /><path d="M8 3.3V8h4.7A4.7 4.7 0 0 0 8 3.3Z" fill="currentColor" stroke="none" /></>);
+/** three bars (☰) */
+export const BarsIcon = () => glyph(<path d="M3.5 4h9M3.5 8h9M3.5 12h9" />);
 export const CloseIcon = () => svg(<path d="M18 6 6 18M6 6l12 12" />);
 /** settings sliders: a control that configures what a view shows (the positions columns) */
 export const SlidersIcon = () => svg(<><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></>);

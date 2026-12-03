@@ -6,6 +6,7 @@ import { prefs, setPrefs } from '../app/prefs';
 import { animate } from './animate';
 import { Donut } from './Donut';
 import { pct, usd } from './format';
+import { BarsIcon, PieIcon } from './icons';
 import { Toggle } from './Toggle';
 import type { HeadColumn } from './TypedHead';
 import { useStore } from './useStore';
@@ -21,7 +22,7 @@ const viewOf = (views: Record<string, 'bars' | 'pie'>, id: string): 'bars' | 'pi
 export function ViewSwitch({ id }: { id: string }) {
   const pr = useStore(prefs);
   return (
-    <Toggle value={viewOf(pr.views, id)} label={t('Chart view')} a={{ value: 'pie', text: '◔', title: t('Show as donut') }} b={{ value: 'bars', text: '☰', title: t('Show as bars') }}
+    <Toggle value={viewOf(pr.views, id)} label={t('Chart view')} a={{ value: 'pie', text: <PieIcon />, title: t('Show as donut') }} b={{ value: 'bars', text: <BarsIcon />, title: t('Show as bars') }}
       onChange={(v) => animate(() => setPrefs({ views: { ...prefs.get().views, [id]: v } }))} />
   );
 }
