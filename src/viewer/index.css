@@ -2,6 +2,9 @@
 /* the type badge colours of the workspace filter engine live in its own file */
 @source "../shared/filter-engine.ts";
 @custom-variant dark (&:where(.dark, .dark *));
+/* a focus drawn only for the keys (app/focus.ts trackKeys): keys-focus on the control, peer-keys-focus on the drawn box of a hidden one */
+@custom-variant keys-focus (html[data-keys] &:focus-visible);
+@custom-variant peer-keys-focus (html[data-keys] .peer:focus-visible ~ &);
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
@@ -46,7 +49,7 @@ html.dark[data-palette='blue'] { --brand: #60a5fa; --brand-soft: #172554; --bran
 .tb:active{transform:scale(.95)}
 /* no focus box on an icon button, ever (owner 2026-12-01): the keys see the focus as the brand colour */
 .tb:focus,.tb:focus-visible{outline:none}
-.tb:focus-visible:not([data-quiet-focus]),.dark .tb:focus-visible:not([data-quiet-focus]){color:var(--brand)}
+html[data-keys] .tb:focus-visible,html[data-keys].dark .tb:focus-visible{color:var(--brand)}
 .tb:disabled{opacity:.4;cursor:not-allowed;transform:none}
 .tb.on{background:#e2e8f0;color:#334155}
 .dark .tb{color:#94a3b8}
@@ -89,8 +92,14 @@ html.dark[data-palette='blue'] { --brand: #60a5fa; --brand-soft: #172554; --bran
   .card-head:has([data-expand]) .card-tools [data-expand] *{order:0}
   .card-head:has([data-expand])::before{content:"";order:2;flex-basis:100%;height:0;margin-bottom:-.5rem}
 }
-/* a focus the page moved by itself for someone using a pointer: no ring (app/focus.ts focusQuietly) */
-[data-quiet-focus]:focus,[data-quiet-focus]:focus-visible{outline:none!important;box-shadow:none!important}
+/* no leftover after a click (owner 2026-11-28 and 2026-12-02: "I dont want to see these kind of leftovers selections"):
+   the browser's focus ring shows only while the keys walk the page (app/focus.ts trackKeys sets <html data-keys>), and a
+   click or a double click never paints a control, an icon, a logo or an emoji as selected text, nor the navbar and the
+   tabs line around them (a double click on the logo picked the word "As" of "As of" next to it); fields stay selectable */
+html:not([data-keys]) :focus-visible{outline:none}
+html{-webkit-tap-highlight-color:transparent}
+header,[data-tabs-panel],button,[role=button],[role=tab],[role=menuitem],[role=switch],label,svg,[aria-hidden=true],.tb{-webkit-user-select:none;user-select:none}
+input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text}
 /* ☰ -> ✕ */
 .burger-box{position:relative;display:block;width:1.125rem;height:.875rem}
 .burger-box>i{position:absolute;left:0;width:100%;height:2px;border-radius:1px;background:currentColor;transition:transform .35s cubic-bezier(.4,0,.2,1),opacity .2s ease-out,top .35s cubic-bezier(.4,0,.2,1)}

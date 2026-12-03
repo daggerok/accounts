@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { focusQuietly, lastWasPointer, trapIndex, watchInput } from '../app/focus';
+import { trapIndex } from '../app/focus';
 import { t } from '../app/i18n';
 import { CORNER_BUTTON, CloseIcon } from './icons';
 
@@ -55,19 +55,17 @@ export function Zoom({ open, title, onClose, children, tools, origin, narrow }: 
   // a moment after `open` (mounted), so the focus moves on that draw
   const closeButton = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLElement | null>(null);
-  // opened with a pointer: the focus moves without its ring, on ✕ and back on what opened the window (app/focus.ts)
-  const byPointer = useRef(false);
-  useEffect(() => watchInput(), []); // know how things are done while this window lives
+  // opened with a pointer the focus moves without its ring, on ✕ and back on what opened the window (app/focus.ts trackKeys)
   useEffect(() => {
     if (open) {
       const active = document.activeElement;
-      if (active instanceof HTMLElement && !panel.current?.contains(active)) { opener.current = active; byPointer.current = lastWasPointer(); }
-      focusQuietly(closeButton.current, byPointer.current);
+      if (active instanceof HTMLElement && !panel.current?.contains(active)) opener.current = active;
+      closeButton.current?.focus({ preventScroll: true });
       return;
     }
     const back = opener.current;
     opener.current = null;
-    if (back?.isConnected) focusQuietly(back, byPointer.current);
+    if (back?.isConnected) back.focus({ preventScroll: true });
   }, [open, mounted]);
   useEffect(() => {
     if (!open) return undefined;

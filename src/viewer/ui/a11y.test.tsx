@@ -201,28 +201,32 @@ test('a window opened with a pointer gives the focus back without its ring, open
   const { act, useState } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { Zoom } = await import('./Zoom');
+  const { KEYS_ATTR, trackKeys } = await import('../app/focus');
   function Page() {
     const [open, setOpen] = useState(false);
     return <div><button id="opener" onClick={() => setOpen(true)}>open</button><Zoom open={open} title="T" onClose={() => setOpen(false)}><p>x</p></Zoom></div>;
   }
   document.body.innerHTML = '<div id="root"></div>';
+  document.documentElement.removeAttribute(KEYS_ATTR);
+  const stop = trackKeys(document);
   const root = createRoot(document.getElementById('root')!);
   await act(async () => root.render(<Page />));
   const opener = document.getElementById('opener')!;
-  const esc = () => act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
-  // the keys: Enter on the button
+  const ring = () => document.documentElement.hasAttribute(KEYS_ATTR);
+  const esc = () => act(async () => { (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
+  // the keys: Tab to the button, Enter on it
   opener.focus();
-  await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); opener.click(); });
+  await act(async () => { opener.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })); opener.click(); });
   await esc();
   expect(document.activeElement).toBe(opener);
-  expect(opener.hasAttribute('data-quiet-focus')).toBe(false);
-  // a pointer: the focus comes back all the same, marked quiet until the button loses it
-  await act(async () => { window.dispatchEvent(new Event('pointerdown', { bubbles: true })); opener.click(); });
-  expect(document.activeElement?.hasAttribute('data-quiet-focus')).toBe(true); // ✕ of the window
+  expect(ring()).toBe(true);
+  // a pointer: the focus comes back all the same, with no ring, Esc does not bring it
+  await act(async () => { opener.dispatchEvent(new Event('pointerdown', { bubbles: true })); opener.click(); });
+  expect(document.activeElement?.getAttribute('aria-label')).toBe('Close'); // ✕ of the window
+  expect(ring()).toBe(false);
   await esc();
   expect(document.activeElement).toBe(opener);
-  expect(opener.hasAttribute('data-quiet-focus')).toBe(true);
-  opener.blur();
-  expect(opener.hasAttribute('data-quiet-focus')).toBe(false);
+  expect(ring()).toBe(false);
+  stop();
   await act(async () => { root.unmount(); });
 });
