@@ -249,9 +249,11 @@ export function App() {
           <SettingsPanel userscript={userscript} done={done} fresh={!setupStarted(setupState(userscript))} expand={expandSetup} theme={theme} />
         </div>
       </SlidePanel>
-      {/* the right padding less the room of its own scrollbar, kept even when nothing scrolls (stable), so the cards end on the
-          navbar's line with or without a scrollbar (owner 2026-12-03, app/scrollbar-room.ts) */}
-      <div ref={scrollBox} className={flow ? 'flex-none px-4' : 'min-h-0 flex-1 overflow-y-auto px-4 pr-[max(0px,calc(1rem-var(--bar,0px)))] [scrollbar-gutter:stable] lg:px-6 lg:pr-[max(0px,calc(1.5rem-var(--bar,0px)))]'} data-scroll>
+      {/* the right gutter less the room of its own scrollbar, kept even when nothing scrolls (stable), so the cards end on the
+          navbar's line with or without a scrollbar (owner 2026-12-03, app/scrollbar-room.ts); what is left of the gutter is
+          split in two, half a margin outside the bar and half a padding inside, so the bar runs in the middle of the
+          gutter (owner 2026-12-03: "can we have scroll be in a middle of our gap?"), like the bars of the tables */}
+      <div ref={scrollBox} className={flow ? 'flex-none px-4' : 'min-h-0 flex-1 overflow-y-auto px-4 pr-[max(0px,calc((1rem-var(--bar,0px))/2))] mr-[max(0px,calc((1rem-var(--bar,0px))/2))] [scrollbar-gutter:stable] lg:px-6 lg:pr-[max(0px,calc((1.5rem-var(--bar,0px))/2))] lg:mr-[max(0px,calc((1.5rem-var(--bar,0px))/2))]'} data-scroll>
           {/* the page tabs get a panel of their own under the navbar, in its look (owner 2026-11-24: "lets add same panel as
               our navbar, but it will contains only tabs"): the tabs on the left, our read time on the right ("As of": Fidelity's
               own keeps the page load time after Refresh Positions); the gap above is the gutter, like between the cards, and it is
