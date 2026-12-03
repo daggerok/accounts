@@ -39,11 +39,12 @@ export function lastTxnsRead(store: TxnStore | null, checked: unknown): string {
 }
 
 /**
- * The fields a stored row may lack because they were added later (`cusip` in 0.1.42, `price` in 0.1.40). An account whose
- * rows were not read since is read once more from its first day: `refill` forgets how far it was read, so startDay
- * begins at the start and the read replaces every row of it. The other accounts (another login) keep their marks
+ * The fields a stored row may lack because they were added later (`cusip` in 0.1.42, `price` in 0.1.40) or that changed
+ * (`posted` in 0.1.85: payments dated by the day they posted, `traded` their "as of" day). An account whose rows were not
+ * read since is read once more from its first day: `refill` forgets how far it was read, so startDay begins at the start
+ * and the read replaces every row of it. The other accounts (another login) keep their marks
  */
-export const FIELDS = 'cusip';
+export const FIELDS = 'posted';
 export const needRefill = <T extends { number: string }>(accounts: readonly T[], done: unknown): T[] =>
   accounts.filter((a) => !(done && typeof done === 'object' && (done as Record<string, unknown>)[a.number] === FIELDS));
 export function refill(store: TxnStore, accounts: ReadonlyArray<{ number: string }>): TxnStore {
