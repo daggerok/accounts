@@ -5,6 +5,8 @@ const svg = (children: React.ReactNode) => (
 );
 export const ExpandIcon = () => svg(<><path d="M15 3h6v6" /><path d="M9 21H3v-6" /><path d="M21 3l-7 7" /><path d="M3 21l7-7" /></>);
 /** back to the standard view: an arrow going round (the price charts drawn again as they open) */
+// ⤡: the arrows of ExpandIcon turned inwards, back from one chart to the ones before
+export const ShrinkIcon = () => svg(<><path d="M4 14h6v6" /><path d="M20 10h-6V4" /><path d="M14 10l7-7" /><path d="M3 21l7-7" /></>);
 export const ResetIcon = () => svg(<><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8" /><path d="M3 3v5h5" /></>);
 export const CloseIcon = () => svg(<path d="M18 6 6 18M6 6l12 12" />);
 /** settings sliders: a control that configures what a view shows (the positions columns) */

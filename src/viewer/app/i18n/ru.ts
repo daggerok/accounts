@@ -523,6 +523,8 @@ export const RU: Record<string, string> = {
   'Fundamentals of {symbol}': 'Фундаментальные данные {symbol}',
   'F': 'Ф',
   'C': 'Г',
+  'Only this chart': 'Только этот график',
+  'Back to the charts before': 'Назад к прежним графикам',
   View: 'Открыть',
   ETF: 'ETF',
   Stock: 'Акция',
