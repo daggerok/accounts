@@ -21,11 +21,18 @@ const focusables = (root: HTMLElement): HTMLElement[] =>
 // `heading`: what the title line shows when it is more than the words of `title` (a link); `oneLine`: the tools stay on the
 // title's line on a phone too, wrapping only when they do not fit (the chart window, owner 2026-12-03: "I dont want to see
 // intervals below line with ticker")
-export function Zoom({ open, title, onClose, children, tools, origin, narrow, heading, oneLine }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode; tools?: React.ReactNode; origin?: React.RefObject<HTMLElement | null>; narrow?: boolean; heading?: React.ReactNode; oneLine?: boolean }) {
+// `keep`: closed, the window stays drawn but hidden (visibility, the same size, no events), so what lives in its frames
+// keeps its state for the next open (the TradingView charts' zoom and position, owner 2026-12-03: "next time I open (if not
+// pressed on ↻) the config for these charts should stay the same as it was before I closed"); a frame cannot be moved or
+// read, only kept
+export function Zoom({ open, title, onClose, children, tools, origin, narrow, heading, oneLine, keep }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode; tools?: React.ReactNode; origin?: React.RefObject<HTMLElement | null>; narrow?: boolean; heading?: React.ReactNode; oneLine?: boolean; keep?: boolean }) {
   const [mounted, setMounted] = useState(open);
+  // opened at least once: before that nothing is drawn, a kept window loads its frames only when first opened
+  const [opened, setOpened] = useState(open);
+  const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (open) setMounted(true); }, [open]);
+  useEffect(() => { if (open) { setMounted(true); setOpened(true); } }, [open]);
   useLayoutEffect(() => {
     const p = panel.current;
     const b = back.current;
@@ -49,7 +56,12 @@ export function Zoom({ open, title, onClose, children, tools, origin, narrow, he
     let done = false;
     grow.onfinish = () => {
       done = true;
-      if (open) { grow.cancel(); dim.cancel(); } else setMounted(false);
+      if (open) { grow.cancel(); dim.cancel(); return; }
+      // a kept window hides before its animation lets go of the shrunk look, so it never flashes back full size
+      if (root.current) root.current.style.visibility = 'hidden';
+      grow.cancel();
+      dim.cancel();
+      setMounted(false);
     };
     // a reopen while it shrinks stops the old animation; the new one starts from the card again
     return () => { if (!done) { grow.cancel(); dim.cancel(); } };
@@ -86,11 +98,13 @@ export function Zoom({ open, title, onClose, children, tools, origin, narrow, he
     const fromFrames = panel.current ? frameKeys(panel.current, (e) => { if (e.key === 'Escape') onClose(); }) : () => undefined;
     return () => { window.removeEventListener('keydown', onKey); fromFrames(); };
   }, [open, onClose, mounted]); // mounted: the window is drawn a moment after `open`, its frames with it
-  if (!mounted) return null;
+  const parked = !mounted && !!keep && opened;
+  if (!mounted && !parked) return null;
   // drawn into <body>, not inside the card: a card in the packed columns with its own view-transition layer would let
   // the next card paint over the window (owner 2026-11-24 found it)
   return createPortal((
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={title} data-chart-zoom>
+    <div ref={root} className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={title} data-chart-zoom
+      style={parked ? { visibility: 'hidden' } : undefined} inert={parked} aria-hidden={parked || undefined} data-parked={parked ? 'on' : undefined}>
       <div ref={back} className="absolute inset-0 bg-slate-950/60" onClick={onClose} />
       <div ref={panel} className={`card relative flex max-h-full w-full ${narrow ? 'max-w-4xl' : 'max-w-[min(96vw,100rem)]'} flex-col gap-3 overflow-auto`} style={{ transformOrigin: 'top left' }}>
         {/* the tools sit on the right next to ✕, as on the card next to ⤢ (owner 2026-11-24: "move all buttons to the right") */}

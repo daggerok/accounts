@@ -64,11 +64,13 @@ export function candleOverrides(c: CandleColors): Record<string, string | boolea
   };
 }
 
-// No `range`: each chart opens on TradingView's own view of its interval, about 2.5 months of Daily, 9 months of Weekly
-// and 3.5 years of Monthly, with the last candle 4 to 5 candles from the price scale. A `range` (2m, 8m, 33m from the
-// owner's "press + 3 times", 2026-12-03) fit those spans but left about 10 empty candles at the right; the owner asked for
-// the default look instead (2026-12-03: "we must checge this ... when click here [↻] to this"). The right room itself is
-// not ours to set: tv.js passes overrides for it, the chart ignores them (checked in Chrome 2026-12-03)
+// No `range` and no memory: each chart opens, and ↻ draws it again, on TradingView's own standard view of its interval,
+// the last candle 2 or 3 candles from the price scale (owner 2026-12-03: "we must checge this ... when click here [↻] to
+// this"). A `range` (2m, 8m, 33m from the owner's "press + 3 times") fit its span but left about 10 empty candles at the
+// right. Without `use_localstorage_for_settings` the widget would keep the last zoom of any chart in its own storage and
+// draw every new chart with it, so ↻ could not go back to the standard view; the zoom and position of an open window stay
+// for its next open because the closed window is kept drawn (ui/Zoom.tsx keep). The right room and the bar width are not
+// ours to set: tv.js passes overrides for them, the chart ignores them (all checked in Chrome 2026-12-03)
 
 /**
  * the widget's settings: our interval, theme, language and card colour; no symbol change, no toolbar (our pills pick the
@@ -92,6 +94,7 @@ export function tvConfig(ticker: string, interval: TvInterval, dark: boolean, la
     hide_side_toolbar: true,
     hide_volume: true,
     allow_symbol_change: false,
+    disabled_features: ['use_localstorage_for_settings'],
     save_image: false,
     overrides: {
       ...candleOverrides(candleColors(dark, brand)),
