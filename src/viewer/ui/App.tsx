@@ -28,6 +28,7 @@ import { Positions } from './Positions';
 import { EdgeScrollRow } from './EdgeScrollRow';
 import { SettingsPanel, SettingsTools } from './SettingsPanel';
 import { SlidePanel } from './SlidePanel';
+import { useScrollbarRoom } from './useScrollbarRoom';
 import { TabLine } from './TabLine';
 import { Summary } from './Summary';
 import { animate } from './animate';
@@ -136,6 +137,8 @@ export function App() {
   // gutter below the line, whole
   const flow = phone && openTab !== 'positions' && !!ds;
   const page = useRef<HTMLDivElement>(null);
+  const scrollBox = useRef<HTMLDivElement>(null);
+  useScrollbarRoom(scrollBox, !flow);
   const tabsBox = useRef<HTMLDivElement>(null);
   const [past, setPast] = useState(false);
   useEffect(() => {
@@ -246,7 +249,9 @@ export function App() {
           <SettingsPanel userscript={userscript} done={done} fresh={!setupStarted(setupState(userscript))} expand={expandSetup} theme={theme} />
         </div>
       </SlidePanel>
-      <div className={flow ? 'flex-none px-4' : 'min-h-0 flex-1 overflow-y-auto px-4 lg:px-6'} data-scroll>
+      {/* the right padding less the room of its own scrollbar, kept even when nothing scrolls (stable), so the cards end on the
+          navbar's line with or without a scrollbar (owner 2026-12-03, app/scrollbar-room.ts) */}
+      <div ref={scrollBox} className={flow ? 'flex-none px-4' : 'min-h-0 flex-1 overflow-y-auto px-4 pr-[max(0px,calc(1rem-var(--bar,0px)))] [scrollbar-gutter:stable] lg:px-6 lg:pr-[max(0px,calc(1.5rem-var(--bar,0px)))]'} data-scroll>
           {/* the page tabs get a panel of their own under the navbar, in its look (owner 2026-11-24: "lets add same panel as
               our navbar, but it will contains only tabs"): the tabs on the left, our read time on the right ("As of": Fidelity's
               own keeps the page load time after Refresh Positions); the gap above is the gutter, like between the cards, and it is
