@@ -3,7 +3,7 @@ import { chartColumns, chartLevelsShown, resample, valueRange, type Point } from
 import { shortUsd, siteDate, usd } from './format';
 
 // A light SVG line chart in the Fidelity look: the line with a soft fill, five value levels on the right (three when the
-// rounded labels would repeat), dates below, each starting at its grid line, a crosshair with the date and value under the pointer. Sizes itself to its box (ResizeObserver)
+// rounded labels would repeat), dates below, each centred under its grid line and the last day at the right edge, a crosshair with the date and value under the pointer. Sizes itself to its box (ResizeObserver)
 export function LineChart({ points, height = 220, up }: { points: Point[]; height?: number; up: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
@@ -63,7 +63,7 @@ export function LineChart({ points, height = 220, up }: { points: Point[]; heigh
     : points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join('');
   const area = `${line}L${(pad.l + w).toFixed(1)},${pad.t + h}L${pad.l},${pad.t + h}Z`;
   const color = up ? 'var(--gain)' : 'var(--loss)';
-  // the x grid: inner lines about as far apart as the value lines, a date starting at each where it fits (chartColumns)
+  // the x grid: inner lines about as far apart as the value lines, each with its date centred under it (chartColumns)
   const rowGap = levels.length > 1 ? y(levels[1]!) - y(levels[0]!) : h / 2;
   const dateWidth = Math.ceil(siteDate(points[points.length - 1]!.date).length * 6.4);
   const columns = chartColumns(points.length, w, rowGap, dateWidth);
@@ -91,16 +91,16 @@ export function LineChart({ points, height = 220, up }: { points: Point[]; heigh
             <text x={width} y={y(v) + 4} fontSize="11" textAnchor="end" fill="currentColor" fillOpacity="0.6" data-level>{shortUsd(v)}</text>
           </g>
         ))}
-        {columns.map(({ i, label }) => (
+        {columns.map((i) => (
           <g key={`x${i}`}>
             <line x1={x(i)} x2={x(i)} y1={pad.t} y2={pad.t + h} stroke="currentColor" strokeOpacity="0.15" strokeDasharray="4 4" />
-            {label && <text x={x(i)} y={height - 6} fontSize="11" fill="currentColor" fillOpacity="0.6" data-column>{siteDate(points[i]!.date)}</text>}
+            <text x={x(i)} y={height - 6} fontSize="11" textAnchor="middle" fill="currentColor" fillOpacity="0.6" data-column>{siteDate(points[i]!.date)}</text>
           </g>
         ))}
         <path d={area} fill="url(#fa-fill)" />
         <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" />
-        <text x={pad.l} y={height - 6} fontSize="11" fill="currentColor" fillOpacity="0.6">{siteDate(points[0]!.date)}</text>
-        <text x={pad.l + w} y={height - 6} fontSize="11" textAnchor="end" fill="currentColor" fillOpacity="0.6">{siteDate(points[points.length - 1]!.date)}</text>
+        {/* the left edge has no date, the right edge the series' last day (owner 2026-12-03) */}
+        <text x={pad.l + w} y={height - 6} fontSize="11" textAnchor="end" fill="currentColor" fillOpacity="0.6" data-last-date>{siteDate(points[points.length - 1]!.date)}</text>
         {hp && (
           <g>
             <line x1={x(hover!)} x2={x(hover!)} y1={pad.t} y2={pad.t + h} stroke="currentColor" strokeOpacity="0.35" />
