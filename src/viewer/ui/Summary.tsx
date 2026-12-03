@@ -120,10 +120,8 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
   // left, the order chips on the right (owner 2026-12-01: "intervals move below"); the unit $ or % is the % $ switch by ⤢
   const divOrder = (className: string) => (
     <div className={`flex flex-wrap items-center justify-between gap-2 ${className}`} data-div-order>
-      {/* Upcoming or Past (owner 2026-12-02), then how far: ahead DTM 1M DTQ 1Q, back MTD 1M QTD 1Q; each side keeps its own */}
+      {/* how far: ahead DTM 1M DTQ 1Q, back MTD 1M QTD 1Q; each side keeps its own (Upcoming or Past is by the title) */}
       <div className="flex flex-wrap items-center gap-2" data-div-when>
-        <Pills items={DIV_WHEN} value={pr.dividendsWhen} label={t('Upcoming or past dividends')} labelOf={(w) => (w === 'past' ? t('Past') : t('Upcoming'))}
-          onChange={(w) => animate(() => setPrefs({ dividendsWhen: w }))} />
         {past
           ? <Pills items={PAST_WINDOWS} value={pr.dividendsPastWindow} label={t('Dividends since')} labelOf={(w) => w} onChange={(w) => animate(() => setPrefs({ dividendsPastWindow: w }))} />
           : <Pills items={DIV_WINDOWS} value={pr.dividendsWindow} label={t('Ex-dividend dates until')} labelOf={(w) => w} onChange={(w) => animate(() => setPrefs({ dividendsWindow: w }))} />}
@@ -201,8 +199,14 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
 
       {/* like Movers (owner 2026-12-01: "this is inconsistent"): ETFs Stocks in the middle, the % $ switch of the Dividends
           order chip by ⤢, how far ahead on the line below (MTD by default) */}
-      <Card id="dividends" pulse={past ? markTx(pastRows.map((r) => [r.u.symbol, r.u.payout, r.due])) : mark(divs.map((p) => [p.symbol, p.payout, p.exDate]))} title={past ? t('Past dividends') : t('Upcoming dividends')}
-        lead={<HeadGroup place="middle" name="div-of"><KindFilter value={pr.dividendsOf} label={t('Ex-dividend dates of')} onChange={(v) => animate(() => setPrefs({ dividendsOf: v }))} /></HeadGroup>}
+      <Card id="dividends" pulse={past ? markTx(pastRows.map((r) => [r.u.symbol, r.u.payout, r.due])) : mark(divs.map((p) => [p.symbol, p.payout, p.exDate]))} title={t('Dividends')}
+        lead={<>
+          {/* Upcoming or Past right after the title (owner 2026-12-02; 2026-12-03: "upcomming / past is wrongly
+              implemented", "use Dividends and then put this Upcommin / past option"): the title stays one word */}
+          <Pills items={DIV_WHEN} value={pr.dividendsWhen} label={t('Upcoming or past dividends')} labelOf={(w) => (w === 'past' ? t('Past') : t('Upcoming'))}
+            onChange={(w) => animate(() => setPrefs({ dividendsWhen: w }))} />
+          <HeadGroup place="middle" name="div-of"><KindFilter value={pr.dividendsOf} label={t('Ex-dividend dates of')} onChange={(v) => animate(() => setPrefs({ dividendsOf: v }))} /></HeadGroup>
+        </>}
         tools={<Toggle value={divSize === 'yield' ? 'pct' : 'usd'} label={t('Dividends in')} a={{ value: 'pct', text: '%', title: t('Dividends in %') }} b={{ value: 'usd', text: '$', title: t('Dividends in $') }}
           onChange={(v) => animate(() => { const k = v === 'pct' ? 'yield' : 'payout'; const p = prefs.get(); setPrefs({ dividendsSize: k, dividendsSort: setDivSize(p.dividendsSort, k) }); })} />}
         bigTools={divOrder('')}
