@@ -6,11 +6,12 @@ import { lang, t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
 import { shownPicked } from '../app/multi';
 import { asSplit, paneDir } from '../app/split';
+import { CHART_HEAD_STEPS, chartHeadLook, fitStep } from '../app/head-fit';
 import { FUND_VIEWS, TV_INTERVALS, tvChartUrl, type TvInterval } from '../app/tv-chart';
 import { MultiPills } from './MultiPills';
-import { BELOW_LG_QUERY, PHONE_QUERY, useMedia } from './useMedia';
 import { TipLink } from './TipLink';
 import { useWidth } from './useWidth';
+import { useWidths } from './useWidths';
 import { Pills } from './Pills';
 import { CORNER_BUTTON, ResetIcon } from './icons';
 import { SplitPanes } from './SplitPanes';
@@ -33,14 +34,17 @@ export function FundamentalsCell({ p, empty }: { p: Position; empty: React.React
 /** a security with a Stocks ticker page (a stock), so a link can open its Fundamentals window */
 export const hasFundamentals = (p: Position): boolean => !!fundamentalsFrame(p, false) && !!fundamentalsUrl(p);
 
+// the words of the intervals, said in the app's language when drawn
+const WORDS: Record<TvInterval, () => string> = { D: () => t('Daily'), W: () => t('Weekly'), M: () => t('Monthly') };
+
+// set once a link reopened the window kept from before the reload, so the other links of that symbol do not open theirs
+let reopened = false;
+
 /**
  * Anything that opens a stock's Fundamentals window (the ↗ of Positions, a ticker of the 52-week card, owner 2026-12-02:
  * "make Near a 52-week high or low tickers clickable to open similar fundamental window"): the window grows out of it
  * like a card's ⤢; the frame loads only when opened, in this viewer's theme at that moment and its language
  */
-// set once a link reopened the window kept from before the reload, so the other links of that symbol do not open theirs
-let reopened = false;
-
 export function FundamentalsLink({ p, className, children }: { p: Position; className: string; children: React.ReactNode }) {
   const [open, setOpenState] = useState(false);
   // the open window is kept in the prefs, so a reload opens it again (owner 2026-12-03)
@@ -54,11 +58,12 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
   const from = useRef<HTMLButtonElement>(null);
   const language = useStore(lang);
   const pr = useStore(prefs);
-  // the words of the intervals only on a wide screen: below lg they pushed ✕ to a line of its own (owner 2026-12-03:
-  // "if we make window smaller we should start seeing M W D, not later")
-  const narrow = useMedia(BELOW_LG_QUERY);
-  const [charts, chartsWidth] = useWidth<HTMLDivElement>();
-  const phone = useMedia(PHONE_QUERY);
+  const [charts, chartsWidth] = useWidth<HTMLElement>();
+  // the words only while they fit on the title's line (owner 2026-12-03: "if we make window smaller we should start seeing
+  // M W D", then "you started shortener too early", "lets start short charts M W D first, then F and C"): every look of the
+  // controls is measured in an invisible copy, the ticker as drawn, the head is as wide as the charts or the page under it
+  const [looksBox, looks] = useWidths<HTMLSpanElement>();
+  const [headingBox, headingWidth] = useWidth<HTMLSpanElement>();
   const dark = open && typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
   const frame = fundamentalsFrame(p, dark, language);
   const page = fundamentalsUrl(p);
@@ -69,8 +74,7 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
   // window, kept; the chart and its interval load only while the chart is shown
   const chart = pr.fundamentalsView === 'chart';
   // several intervals at once (owner 2026-12-03), the charts in the order the chips were clicked, none chosen shows all
-  // three M W D; below lg the letters, wider screens the words ("on mobile use D W and M instead of full words")
-  const interval: Record<TvInterval, string> = narrow ? { D: 'D', W: 'W', M: 'M' } : { D: t('Daily'), W: t('Weekly'), M: t('Monthly') };
+  // three M W D; the letters when the words do not fit ("on mobile use D W and M instead of full words")
   const shown = shownPicked(pr.fundamentalsIntervals, TV_INTERVALS);
   // side by side while each chart gets its least width (narrower, TradingView cuts its price scale off), else one under
   // another; each set of charts keeps its own widths or heights, dragged on the borders between them
@@ -86,17 +90,32 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
     setDrawn((n) => n + 1);
   };
   // the ticker opens the same page or chart in a new tab, its ↗ right after it, the words in its tooltip (owner 2026-12-03:
-  // "this text [Open in a new tab] is not needed, it can be tooltip", "arrow should be right next to ticker"); a phone
-  // shows only the ticker, so the controls stay on its line
+  // "this text [Open in a new tab] is not needed, it can be tooltip", "arrow should be right next to ticker"); the head
+  // is only the ticker, never "Fundamentals of" ("is wrong text, lets use simply ticker")
   const link = <TipLink href={chart ? tvChartUrl(ticker) : page} tip={t('Open in a new tab')} className="whitespace-nowrap underline-offset-4 hover:underline">{p.symbol} ↗</TipLink>;
-  const heading = phone ? link : <>{t('Fundamentals of')} {link}</>;
-  // the intervals left of the Chart or Fundamentals switch (F below lg), in the same track look (owner 2026-12-03: "use our option
-  // style ... and to the left of this when we checked charts add our ranges M W D")
+  const heading = <span ref={headingBox} className="inline-block">{link}</span>;
+  // ↻, the intervals, then the Chart or Fundamentals switch, in the same track look (owner 2026-12-03: "use our option
+  // style ... and to the left of this when we checked charts add our ranges M W D"); ↻ first, so the switch stays in its
+  // place next to ✕ when the charts and the ticker page take turns ("refresh button must be added before M W D")
+  const controls = (step: number, live: boolean) => {
+    const look = chartHeadLook(step, chart);
+    const off = () => undefined;
+    return (
+      <>
+        {chart && <button type="button" className={CORNER_BUTTON} title={t('Back to the standard view')} aria-label={t('Back to the standard view')} onClick={live ? reset : off} {...(live ? { 'data-tv-reset': true } : {})}><ResetIcon /></button>}
+        {chart && <MultiPills items={TV_INTERVALS} value={pr.fundamentalsIntervals} label={live ? t('Chart intervals') : ''} title={t('Several at once, the charts in the order clicked; none on: all three')} labelOf={(v) => (look.letters ? v : WORDS[v]())} onChange={live ? (v) => setPrefs({ fundamentalsIntervals: v }) : off} name={live ? 'intervals' : undefined} picked track />}
+        <Pills items={FUND_VIEWS} value={pr.fundamentalsView} label={live ? t('Ticker page or price chart') : ''} labelOf={(v) => (v === 'chart' ? (look.shortChart ? t('C') : t('Chart')) : look.shortFundamentals ? t('F') : t('Fundamentals'))} onChange={live ? (v) => setPrefs({ fundamentalsView: v }) : off} />
+      </>
+    );
+  };
+  const step = fitStep(chartsWidth, headingWidth, looks);
   const tools = (
     <>
-      {chart && <MultiPills items={TV_INTERVALS} value={pr.fundamentalsIntervals} label={t('Chart intervals')} title={t('Several at once, the charts in the order clicked; none on: all three')} labelOf={(v) => interval[v]} onChange={(v) => setPrefs({ fundamentalsIntervals: v })} name="intervals" picked track />}
-      <Pills items={FUND_VIEWS} value={pr.fundamentalsView} label={t('Ticker page or price chart')} labelOf={(v) => (v === 'chart' ? t('Chart') : narrow ? t('F') : t('Fundamentals'))} onChange={(v) => setPrefs({ fundamentalsView: v })} />
-      {chart && <button type="button" className={CORNER_BUTTON} title={t('Back to the standard view')} aria-label={t('Back to the standard view')} onClick={reset} data-tv-reset><ResetIcon /></button>}
+      {controls(step, true)}
+      {/* every look, from all words to all letters, in an invisible copy that takes no room (never seen, never reached by Tab) */}
+      <span ref={looksBox} inert aria-hidden className="pointer-events-none invisible absolute left-0 top-0 w-0 overflow-hidden" data-head-looks>
+        {Array.from({ length: CHART_HEAD_STEPS }, (_, i) => <span key={i} className="flex w-max items-center gap-2 whitespace-nowrap">{controls(i, false)}</span>)}
+      </span>
     </>
   );
   return (
@@ -110,7 +129,7 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
                 {shown.map((iv) => <TvChart key={`${iv}-${drawn}`} ticker={ticker} interval={iv} dark={dark} language={language} className="h-full w-full overflow-hidden rounded-lg" />)}
               </SplitPanes>
             </div>
-          : <iframe src={frame} title={title} className="h-[78vh] w-full rounded-lg border-0 bg-white dark:bg-slate-950" data-fundamentals-frame />}
+          : <iframe ref={charts} src={frame} title={title} className="h-[78vh] w-full rounded-lg border-0 bg-white dark:bg-slate-950" data-fundamentals-frame />}
       </Zoom>
     </>
   );
