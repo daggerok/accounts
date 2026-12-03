@@ -43,7 +43,7 @@ export const AdpActivity = memo(function AdpActivity({ store, hidden, today }: {
                 <span><span className="text-slate-500 dark:text-slate-400">{t('My contributions')}</span> <span className="num font-semibold">{usd(totals.mine)}</span></span>
                 <span><span className="text-slate-500 dark:text-slate-400">{t('Employer')}</span> <span className="num font-semibold">{usd(totals.employer)}</span></span>
                 <span><span className="text-slate-500 dark:text-slate-400">{t('Dividends and earnings')}</span> <span className="num font-semibold">{usd(totals.dividends)}</span></span>
-                <span className="text-xs text-slate-500 dark:text-slate-400">{t('{n} rows', { n: shown.length })} · {t('newest row {day}', { day: siteDate(store.rows[store.rows.length - 1]?.date ?? store.through) })}</span>
+                <span className="text-slate-500 dark:text-slate-400">{t('{n} rows', { n: shown.length })} · {t('newest row {day}', { day: siteDate(store.rows[store.rows.length - 1]?.date ?? store.through) })}</span>
               </div>
               <span className="card-tools -my-1 ml-auto flex items-center gap-2">
                 <Pills items={ACTIVITY_PERIODS} value={pr.adpActivityPeriod} label={t('Activity of the last')} labelOf={(p) => (p === 'All' ? t('All') : p)} className="justify-end"

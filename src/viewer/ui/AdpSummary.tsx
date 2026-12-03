@@ -32,7 +32,7 @@ function HistoryTotals({ shown }: { shown: AdpRow[] }) {
       {totals.mine !== 0 && <span><span className="text-slate-500 dark:text-slate-400">{t('My contributions')}</span> <span className="num font-semibold">{usd(totals.mine)}</span></span>}
       {totals.employer !== 0 && <span><span className="text-slate-500 dark:text-slate-400">{t('Employer')}</span> <span className="num font-semibold">{usd(totals.employer)}</span></span>}
       {totals.dividends !== 0 && <span><span className="text-slate-500 dark:text-slate-400">{t('Dividends and earnings')}</span> <span className="num font-semibold">{usd(totals.dividends)}</span></span>}
-      <span className="text-xs text-slate-500 dark:text-slate-400">{t('{n} rows', { n: shown.length })}</span>
+      <span className="text-slate-500 dark:text-slate-400">{t('{n} rows', { n: shown.length })}</span>
     </div>
   );
 }

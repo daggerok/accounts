@@ -6,7 +6,7 @@ import type { TypedColumn } from '../../shared/typed-columns';
 import { ACTIVITY_PAGE, ACTIVITY_PERIODS, inPeriod, nextPage, payLines, payTotals, type PayLine } from '../app/activity';
 import { choicesOf } from '../../shared/choice-filter';
 import { t } from '../app/i18n';
-import { paymentTax, taxKindText, taxTone, type TaxKind } from '../app/qualified';
+import { paymentTax, taxKindText, taxTone, taxTotals, type TaxKind } from '../app/qualified';
 import { TONE_CLASS } from './taxTone';
 import { shelterOf } from '../../shared/tax';
 import { prefs, setPrefs } from '../app/prefs';
@@ -77,6 +77,7 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
     return () => io.disconnect();
   }, [found, drawn < found]);
   const totals = useMemo(() => payTotals(table.rows), [table.rows]);
+  const byTax = useMemo(() => taxTotals(table.rows), [table.rows]);
   // the box glows when a new transactions read brought new payments (app/pulse.ts)
   const glowing = usePulse({ key: pulseKey(all.length, all[0]?.date, payTotals(all).paid), version: store?.at ?? '', site: 'fidelity' }, t('Fidelity Activity'));
   const cell = (key: string) => `px-2 py-1.5 ${RIGHT.indexOf(key) >= 0 ? 'num text-right' : 'text-left'}`;
@@ -98,9 +99,11 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
             <span><span className="text-slate-500 dark:text-slate-400">{t('Paid')}</span> <span className="num font-semibold">{usd(totals.paid)}</span></span>
             <span><span className="text-slate-500 dark:text-slate-400">{t('Reinvested')}</span> <span className="num font-semibold">{usd(totals.reinvested)}</span></span>
             <span><span className="text-slate-500 dark:text-slate-400">{t('Left as cash')}</span> <span className="num font-semibold">{usd(totals.cash)}</span></span>
-            {/* only when a line carries the mark (the tax info of the year was read) */}
-            {totals.qualified + totals.nonQualified > 0 && <span data-activity-qualified><span className={TONE_CLASS.qualified}>{t('Qualified')}</span> <span className={`num font-semibold ${TONE_CLASS.qualified}`}>{usd(totals.qualified)}</span> <span className={TONE_CLASS.ordinary}>{t('Ordinary')}</span> <span className={`num font-semibold ${TONE_CLASS.ordinary}`}>{usd(totals.nonQualified)}</span></span>}
-            <span className="text-xs text-slate-500 dark:text-slate-400">{t('{n} payments', { n: table.rows.length })}</span>
+            {/* the money by tax, every kind with money, in the tax colours of the app (app/qualified.ts taxTotals) */}
+            {byTax.map((x) => (
+              <span key={x.kind} className={TONE_CLASS[taxTone(x.kind)]} data-activity-tax={x.kind}>{x.kind === 'none' ? t('Undefined') : taxKindText(x.kind, t)} <span className="num font-semibold">{usd(x.usd)}</span></span>
+            ))}
+            <span className="text-slate-500 dark:text-slate-400">{t('{n} payments', { n: table.rows.length })}</span>
           </div>
           {/* the rows scroll in their own box that reaches the footer; on a phone the whole page scrolls instead */}
           <div ref={box} className="-mx-2 min-h-0 overflow-auto" style={{ maxHeight: phone || fill === null ? undefined : fill - CARD_PAD }}>
