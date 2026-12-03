@@ -21,7 +21,10 @@ export const tvSymbol = (ticker: string): string => ticker.trim().toUpperCase().
 /** the same chart on TradingView itself, for "Open in a new tab" while the chart is shown */
 export const tvChartUrl = (ticker: string): string => `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(tvSymbol(ticker))}`;
 
-/** the widget's settings: our interval, theme, language and card colour; no symbol change, no toolbar (our pills pick the interval) */
+/**
+ * the widget's settings: our interval, theme, language and card colour; no symbol change, no toolbar (our pills pick the
+ * interval), no volume bars (owner 2026-12-03: "I dont want to see volume by default enabled")
+ */
 export function tvConfig(ticker: string, interval: TvInterval, dark: boolean, language: 'en' | 'ru'): Record<string, unknown> {
   return {
     autosize: true,
@@ -35,6 +38,7 @@ export function tvConfig(ticker: string, interval: TvInterval, dark: boolean, la
     gridColor: dark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(100, 116, 139, 0.12)',
     hide_top_toolbar: true,
     hide_side_toolbar: true,
+    hide_volume: true,
     allow_symbol_change: false,
     save_image: false,
     calendar: false,
