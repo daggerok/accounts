@@ -25,7 +25,7 @@ import { brokenProblems, checkBalanceHistory, checkGridRows, checkPage, checkTra
 // what a read of the positions grid checks (contract.ts ids)
 const GRID_CHECKS = ['grid.api', 'grid.rowTypes', 'grid.fields', 'grid.dates', 'grid.percents', 'sidebar', 'asOf', 'refresh'];
 import { FORCE_READ_MS, WATCH_KEY, WATCH_REFRESH_MS, acceptRead, findRefreshButton, sheetsDue } from './watch';
-import { DUE_TICK_MS, historyDue, marketOpen, nyClock, taxDue, txnsPlan } from './schedule';
+import { DUE_TICK_MS, historyDue, nyDay, taxDue, txnsPlan } from './schedule';
 import { READS_KEY, accountsHere, markRead, oldestRead, readsOf, type ReadKind } from './here';
 import { TRIP_KEY, backNow, pageName, tripFrom, tripOfPositions } from './trip';
 import { NOTICE_KEY, NOTIFY_KEY, makeNotice, type NoticeLevel, type NoticeSite } from '../shared/notice';
@@ -403,6 +403,7 @@ function onPortfolio(): void {
         txnsMemo.prime(raw, store);
       }
       wasRead(mine, 'txns');
+      if (plan === 'full') wasRead(mine, 'txnsFull');
       const added = store.rows.length - before.rows.length;
       const line = `transactions: ${store.rows.length} rows${added > 0 ? `, ${added} new` : ''}${failed.length ? `, ${failed.length} accounts failed` : ''}`;
       badge.status(`${failed.length ? '!' : ''}${line} · ${time()}${why.length ? `\n${why.join('\n')}` : ''}`);
@@ -425,7 +426,7 @@ function onPortfolio(): void {
     try {
       const mine = here();
       if (!mine.length) return;
-      const today = nyClock(new Date()).day;
+      const today = nyDay(new Date());
       const txns = storedTxns();
       // the first year with a transaction of these accounts; with no history yet, this year alone
       const numbers = new Set(mine.map((a) => a.number));
@@ -523,7 +524,7 @@ function onPortfolio(): void {
     try {
       if (historyDue(readAt('history'), new Date())) await syncHistory();
       // a full read also when an account still waits for its one read from the first day (the fields added later)
-      const plan = txnsPlan(readAt('txns'), new Date(), watching(), asked) ?? (needRefill(here(), gmGet<unknown>(TXNS_FIELDS_KEY, null)).length ? 'full' : null);
+      const plan = txnsPlan(readAt('txns'), readAt('txnsFull'), new Date(), watching(), asked) ?? (needRefill(here(), gmGet<unknown>(TXNS_FIELDS_KEY, null)).length ? 'full' : null);
       if (plan) await syncTransactions(plan);
       // after the transactions: the marks go on rows that have their CUSIP
       if (taxDue(readAt('tax'), new Date())) await syncTax();
@@ -595,15 +596,15 @@ function onPortfolio(): void {
     }, 1000);
   }
 
-  // 👀 Watch: every 10 minutes of the session a sync, the same as the viewer's (owner 2026-11-25: "each 10 minutes
+  // 👀 Watch: every 10 minutes a sync, the same as the viewer's (owner 2026-11-25: "each 10 minutes
   // switch, do and go back"): on Positions the page's own Refresh Positions and a read, elsewhere the round trip
   let refreshTimer: ReturnType<typeof setInterval> | null = null;
   const applyWatch = () => {
     const on = watching();
     badge.watching(on);
     // no jump to Positions and no refresh when a page opens or reloads (owner 2026-11-24); the first sync comes 10
-    // minutes after the page opened, only while the market is open (positions do not change otherwise)
-    if (on && !refreshTimer) refreshTimer = setInterval(() => { if (marketOpen(new Date())) syncNow(); }, WATCH_REFRESH_MS);
+    // minutes after the page opened, then every 10 minutes at any hour (owner 2026-12-02: no market hours in the logic)
+    if (on && !refreshTimer) refreshTimer = setInterval(syncNow, WATCH_REFRESH_MS);
     if (!on && refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
   };
   applyWatch();
@@ -896,7 +897,7 @@ function onMykplan(): void {
     busy = true;
     try {
       const post = mykplanPost(fetch, undefined, (from) => badge.status(`401k history: reading ${from.slice(0, 7)}…`));
-      const { store, months } = await readAdpHistory(kept, nyClock(new Date()).day, post);
+      const { store, months } = await readAdpHistory(kept, nyDay(new Date()), post);
       gmSet(ADP_KEY, JSON.stringify(store));
       badge.status(`401k history: ${store.rows.length} rows through ${store.through} (${months} months read) · ${time()}`);
       const saved = await write(store);

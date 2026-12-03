@@ -47,8 +47,8 @@ export function WatchButton({ userscript }: { userscript: string | null }) {
   const run = useStore(runState);
   const language = useStore(lang);
   const text = !userscript ? t('Install the script first (🚀 Get started)') : watch
-    ? t('Watching Fidelity: Positions refresh every 10 minutes while the market is open and the numbers here follow (last read {at}). Click to stop', { at: run?.at ? clockTime(run.at, language) : '—' })
-    : t('Watch: opens Fidelity on Positions and keeps the numbers here live while markets are open (read only)');
+    ? t('Watching Fidelity: Positions refresh every 10 minutes and the numbers here follow (last read {at}). Click to stop', { at: run?.at ? clockTime(run.at, language) : '—' })
+    : t('Watch: opens Fidelity on Positions and keeps the numbers here live (read only)');
   return (
     // watching between reads the eyes sleep under a Zzz (the blue dot before); while the reload's fresh read is on its way
     // they wake, blink and look left and right ("hide blue dot when our eyes are working"); not watching: open, at rest
