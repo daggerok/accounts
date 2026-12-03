@@ -37,3 +37,13 @@ export function asSplits(x: unknown): Record<string, number[]> {
   });
   return out;
 }
+
+/** the least width of a TradingView chart: about 240 px and less, the widget cuts its price scale off (owner screenshots
+ * 2026-12-03: 248 px charts were whole, 240 px ones cut) */
+export const LEAST_CHART_WIDTH = 245;
+/** the border between two panes (ui/SplitPanes.tsx, w-2) */
+export const SPLIT_HANDLE = 8;
+
+/** side by side while each of `n` panes gets at least `least` px of the box's width (less the borders), else one under another */
+export const paneDir = (width: number, n: number, least = LEAST_CHART_WIDTH): 'across' | 'down' =>
+  (n <= 1 || (width - (n - 1) * SPLIT_HANDLE) / n >= least ? 'across' : 'down');

@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { fundamentalsFrame, fundamentalsLater, fundamentalsUrl } from './fundamentals';
+import { fundamentalsFrame, fundamentalsLater, fundamentalsUrl, reopens } from './fundamentals';
 
 test('a stock opens its ticker page in the Stocks tab of the investments site; an ETF or a fund gets none', () => {
   expect(fundamentalsUrl({ symbol: 'AAPL', securityType: 'Equity' })).toBe('https://daggerok.github.io/investments/#stocks/ticker=AAPL');
@@ -19,4 +19,11 @@ test('the window shows the Stocks app alone; an ETF or a fund waits for its page
   expect(fundamentalsLater({ symbol: 'VOO', securityType: 'Exchange Traded', kind: 'position' })).toBe(true);
   expect(fundamentalsLater({ symbol: 'AAPL', securityType: 'Equity', kind: 'position' })).toBe(false);
   expect(fundamentalsLater({ symbol: 'SPAXX', securityType: 'Money Market', kind: 'core' })).toBe(false);
+});
+
+test('after a reload only the first link of the symbol whose window was open opens it again', () => {
+  expect(reopens('AAPL', 'AAPL', false)).toBe(true);
+  expect(reopens('AAPL', 'AAPL', true)).toBe(false);
+  expect(reopens('AAPL', 'MSFT', false)).toBe(false);
+  expect(reopens('', 'AAPL', false)).toBe(false);
 });

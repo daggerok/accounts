@@ -18,7 +18,10 @@ const focusables = (root: HTMLElement): HTMLElement[] =>
   Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.tabIndex >= 0 && !el.closest('[inert]') && el.getClientRects().length > 0);
 
 // `narrow`: a window of controls (the positions columns), not a chart that wants the whole width
-export function Zoom({ open, title, onClose, children, tools, origin, narrow }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode; tools?: React.ReactNode; origin?: React.RefObject<HTMLElement | null>; narrow?: boolean }) {
+// `heading`: what the title line shows when it is more than the words of `title` (a link); `oneLine`: the tools stay on the
+// title's line on a phone too, wrapping only when they do not fit (the chart window, owner 2026-12-03: "I dont want to see
+// intervals below line with ticker")
+export function Zoom({ open, title, onClose, children, tools, origin, narrow, heading, oneLine }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode; tools?: React.ReactNode; origin?: React.RefObject<HTMLElement | null>; narrow?: boolean; heading?: React.ReactNode; oneLine?: boolean }) {
   const [mounted, setMounted] = useState(open);
   const panel = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLDivElement>(null);
@@ -92,11 +95,11 @@ export function Zoom({ open, title, onClose, children, tools, origin, narrow }: 
       <div ref={panel} className={`card relative flex max-h-full w-full ${narrow ? 'max-w-4xl' : 'max-w-[min(96vw,100rem)]'} flex-col gap-3 overflow-auto`} style={{ transformOrigin: 'top left' }}>
         {/* the tools sit on the right next to ✕, as on the card next to ⤢ (owner 2026-11-24: "move all buttons to the right") */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h2 className="text-lg font-semibold" style={{ color: 'var(--brand)' }}>{title}</h2>
+          <h2 className="text-lg font-semibold" style={{ color: 'var(--brand)' }}>{heading ?? title}</h2>
           {/* a phone (owner 2026-11-27): ✕ stays on the title's line, at its right end, and the chips go to the next line;
               from sm up they sit before ✕ on one line. `order` places them, the Tab order stays tools then ✕ */}
-          {tools && <span className="order-3 -my-1 flex w-full flex-wrap items-center justify-end gap-2 sm:order-2 sm:ml-auto sm:w-auto" data-zoom-tools>{tools}</span>}
-          <button ref={closeButton} type="button" className={`${CORNER_BUTTON} order-2 !ml-auto ${tools ? 'sm:order-3 sm:!-ml-1' : ''}`} title={t('Close')} aria-label={t('Close')} onClick={onClose}><CloseIcon /></button>
+          {tools && <span className={`-my-1 flex flex-wrap items-center justify-end gap-2 ${oneLine ? 'order-2 ml-auto' : 'order-3 w-full sm:order-2 sm:ml-auto sm:w-auto'}`} data-zoom-tools>{tools}</span>}
+          <button ref={closeButton} type="button" className={`${CORNER_BUTTON} ${!tools ? 'order-2 !ml-auto' : oneLine ? 'order-3 !-ml-1' : 'order-2 !ml-auto sm:order-3 sm:!-ml-1'}`} title={t('Close')} aria-label={t('Close')} onClick={onClose}><CloseIcon /></button>
         </div>
         {children}
       </div>
