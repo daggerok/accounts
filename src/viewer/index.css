@@ -164,14 +164,15 @@ details.setup[open] > summary .chev{transform:rotate(90deg)}
    then sleep again", "when its opened his eye blue dot should not be", then "slowly open and slowly close eye ... when we want to check"): the right
    one opens in 0.8 s, stays open 1.4 s, shuts in 0.8 s; its lid line and the Zzz are hidden meanwhile. The three start
    together with the sleeping look, so they stay in step */
-@keyframes eye-peek{0%,94%,99.2%,100%{opacity:0;transform:scaleY(.1)}94.1%{opacity:1;transform:scaleY(.1)}95.4%,97.8%{opacity:1;transform:none}99.1%{opacity:1;transform:scaleY(.1)}}
-@keyframes eye-lid{0%,94%,99.2%,100%{opacity:1}94.1%,99.1%{opacity:0}}
-@keyframes zzz-away{0%,93.6%,99.6%,100%{opacity:1}94%,99.2%{opacity:0}}
+@keyframes eye-peek{0%,94%,99.4%,100%{opacity:0;transform:scaleY(.1)}94.1%{opacity:1;transform:scaleY(.1)}95.4%,96.4%{opacity:1;transform:none}96.9%,97.2%{opacity:1;transform:scaleY(.1)}97.8%,98.6%{opacity:1;transform:none}99.3%{opacity:1;transform:scaleY(.1)}}
+@keyframes eye-lid{0%,94%,99.4%,100%{opacity:1}94.1%,99.3%{opacity:0}}
+@keyframes zzz-away{0%,93.6%,99.8%,100%{opacity:1}94%,99.4%{opacity:0}}
 .eye-peek{transform-box:fill-box;transform-origin:center;opacity:0;animation:eye-peek 60s ease-in-out infinite}
 .eye-lid{animation:eye-lid 60s linear infinite}
-/* while it is open the checking eye looks left, then right, then shuts (owner 2026-12-02: "when we open one eye I want it
-   to be looking first to the left and then to the right and then close") */
-@keyframes peek-look{0%,96.4%,99.3%,100%{transform:translateX(-.2px)}96.8%,99.2%{transform:translateX(3.6px)}}
+/* the checking eye opens looking left, blinks slowly and looks right after the blink, then shuts (owner 2026-12-02: "when
+   it opens to look while its sleeping it looks to the left, so it must do a slow blink to look at the right after that
+   and then continue sleep"): the pupil moves while the lid is shut, 96.9% to 97.2% */
+@keyframes peek-look{0%,97%{transform:translateX(-.2px)}97.1%,100%{transform:translateX(3.6px)}}
 .eye-peek .pupil{transform-box:fill-box;animation:peek-look 60s linear infinite}
 .zzz{animation:zzz-away 60s linear infinite}
 @media (prefers-reduced-motion:reduce){.eye-peek,.eye-peek .pupil,.eye-lid,.zzz{animation:none}}
