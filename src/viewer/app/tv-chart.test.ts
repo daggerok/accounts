@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { asFundView, asTvIntervals, brandColor, candleColors, candleOverrides, tvChartUrl, tvConfig, tvSymbol } from './tv-chart';
+import { asFundView, asTvIntervals, brandColor, focusChart, unfocusChart, candleColors, candleOverrides, tvChartUrl, tvConfig, tvSymbol } from './tv-chart';
 
 test('a class share is written with a dot for TradingView', () => {
   expect(tvSymbol('BRK-B')).toBe('BRK.B');
@@ -67,4 +67,17 @@ test('the accent is read from the page, Fidelity green when there is none', () =
   expect(brandColor(undefined, true)).toBe('#6abf4b');
   const doc = { documentElement: {}, defaultView: { getComputedStyle: () => ({ getPropertyValue: () => ' #4f46e5 ' }) } } as unknown as Document;
   expect(brandColor(doc)).toBe('#4f46e5');
+});
+
+test('⤢ shows one chart and remembers the others, ⤡ brings them back while it still fits', () => {
+  // three shown, Daily focused: Daily alone, the three kept in their order
+  const f = focusChart(['M', 'W', 'D'], 'D');
+  expect(f).toEqual({ intervals: ['D'], before: ['M', 'W', 'D'] });
+  expect(unfocusChart(f.intervals, f.before)).toEqual(['M', 'W', 'D']);
+  // a single chart focused: nothing to go back to
+  expect(focusChart(['W'], 'W')).toEqual({ intervals: ['W'], before: [] });
+  expect(unfocusChart(['W'], [])).toBeNull();
+  // the pills changed meanwhile: two shown now, or another single one that was not among them
+  expect(unfocusChart(['D', 'M'], ['M', 'W', 'D'])).toBeNull();
+  expect(unfocusChart(['W'], ['M', 'D'])).toBeNull();
 });

@@ -8,13 +8,13 @@ import { createStore } from '../../shared/store';
 import { shownPicked } from '../app/multi';
 import { asSplit, paneDir } from '../app/split';
 import { CHART_HEAD_STEPS, chartHeadLook, fitStep } from '../app/head-fit';
-import { FUND_VIEWS, TV_INTERVALS, tvChartUrl, type TvInterval } from '../app/tv-chart';
+import { FUND_VIEWS, TV_INTERVALS, focusChart, tvChartUrl, unfocusChart, type TvInterval } from '../app/tv-chart';
 import { MultiPills } from './MultiPills';
 import { TipLink } from './TipLink';
 import { useWidth } from './useWidth';
 import { useWidths } from './useWidths';
 import { Pills } from './Pills';
-import { CORNER_BUTTON, ResetIcon } from './icons';
+import { CORNER_BUTTON, ExpandIcon, ResetIcon, ShrinkIcon } from './icons';
 import { SplitPanes } from './SplitPanes';
 import { TvChart } from './TvChart';
 import { useStore } from './useStore';
@@ -34,6 +34,9 @@ export function FundamentalsCell({ p, empty }: { p: Position; empty: React.React
 
 /** a security with a Stocks ticker page (a stock), so a link can open its Fundamentals window */
 export const hasFundamentals = (p: Position): boolean => !!fundamentalsFrame(p, false) && !!fundamentalsUrl(p);
+
+// a chart's own ⤢ or ⤡: a small square over the top right corner of its price scale, on the chart's dark or light card
+const PANE_BUTTON = 'absolute right-1 top-1 z-10 grid h-7 w-7 place-items-center rounded-md bg-white/80 text-slate-600 outline-none transition-colors hover:text-slate-900 keys-focus:text-[var(--brand)] dark:bg-slate-900/80 dark:text-slate-300 dark:hover:text-white';
 
 // the words of the intervals, said in the app's language when drawn
 const WORDS: Record<TvInterval, () => string> = { D: () => t('Daily'), W: () => t('Weekly'), M: () => t('Monthly') };
@@ -118,6 +121,9 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
     );
   };
   const step = fitStep(chartsWidth, headingWidth, looks);
+  // the charts ⤡ brings back on a single chart, if it came from several (app/tv-chart.ts unfocusChart)
+  const back = unfocusChart(shown, pr.fundamentalsBefore);
+  const focus = (iv: TvInterval): void => { const f = focusChart(shown, iv); setPrefs({ fundamentalsIntervals: f.intervals, fundamentalsBefore: f.before }); };
   const tools = (
     <>
       {controls(step, true)}
@@ -135,7 +141,16 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
           // one chart per interval: side by side, or one under another when the window is too narrow for that
           ? <div ref={charts} className="h-[78vh] w-full" data-tv-charts={shown.join(' ')}>
               <SplitPanes dir={paneDir(chartsWidth || 9999, shown.length)} sizes={sizes} onChange={saveSizes} label={t('Chart sizes')}>
-                {shown.map((iv) => <TvChart key={`${iv}-${drawn}`} ticker={ticker} interval={iv} dark={dark} language={language} className="h-full w-full overflow-hidden rounded-lg" />)}
+                {shown.map((iv) => (
+                  // ⤢ in each chart's top right corner, over its price scale: only this chart (focusChart); on a single
+                  // chart that came from several, ⤡ brings them back. The chart keeps its key, so its zoom stays
+                  <div key={`${iv}-${drawn}`} className="relative h-full w-full" data-tv-pane={iv}>
+                    <TvChart ticker={ticker} interval={iv} dark={dark} language={language} className="h-full w-full overflow-hidden rounded-lg" />
+                    {shown.length > 1
+                      ? <button type="button" className={PANE_BUTTON} title={t('Only this chart')} aria-label={t('Only this chart')} onClick={() => focus(iv)} data-tv-focus={iv}><ExpandIcon /></button>
+                      : back && <button type="button" className={PANE_BUTTON} title={t('Back to the charts before')} aria-label={t('Back to the charts before')} onClick={() => setPrefs({ fundamentalsIntervals: back, fundamentalsBefore: [] })} data-tv-unfocus><ShrinkIcon /></button>}
+                  </div>
+                ))}
               </SplitPanes>
             </div>
           : <iframe ref={charts} src={frame} title={title} className="h-[78vh] w-full rounded-lg border-0 bg-white dark:bg-slate-950" data-fundamentals-frame />}

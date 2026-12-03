@@ -22,6 +22,19 @@ export const asFundView = (v: unknown): FundView => (v === 'chart' ? 'chart' : '
 export const asTvIntervals = (v: unknown, old?: unknown): TvInterval[] =>
   Array.isArray(v) ? asPicked(v, TV_INTERVALS) : (TV_INTERVALS as readonly unknown[]).indexOf(old) >= 0 ? [old as TvInterval] : ['D'];
 
+/**
+ * ⤢ on one chart of the window shows only that chart (owner 2026-12-03: "a zoom button for each chart ... if I clicked for
+ * right daily one" only Daily, its pill alone on): the intervals become that one, the charts shown before are kept to go
+ * back. ⤡ on the single chart brings them back while they still hold it; a choice made on the pills meanwhile wins
+ */
+export function focusChart(shown: readonly TvInterval[], iv: TvInterval): { intervals: TvInterval[]; before: TvInterval[] } {
+  return { intervals: [iv], before: shown.length > 1 ? shown.slice() : [] };
+}
+/** the charts ⤡ brings back, or null when there is nothing to go back to (one chart shown that was not focused from them) */
+export function unfocusChart(shown: readonly TvInterval[], before: readonly TvInterval[]): TvInterval[] | null {
+  return shown.length === 1 && before.length > 1 && before.indexOf(shown[0]!) >= 0 ? before.slice() : null;
+}
+
 /** TradingView writes a class share with a dot (BRK.B); Fidelity has a slash, Stocks a dash */
 export const tvSymbol = (ticker: string): string => ticker.trim().toUpperCase().replace(/[/-]/g, '.');
 
