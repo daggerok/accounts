@@ -27,6 +27,13 @@ html.dark[data-palette='indigo'] { --brand: #818cf8; --brand-soft: #1e1b4b; --br
 html[data-palette='blue'] { --brand: #2563eb; --brand-ring: #3b82f6; --brand-btn: #2563eb; --brand-btn-hover: #1d4ed8; --brand-soft: #eff6ff; --brand-ink: #1e3a8a; --brand-line: #bfdbfe; --brand-strong: #1d4ed8; }
 html.dark[data-palette='blue'] { --brand: #60a5fa; --brand-soft: #172554; --brand-ink: #dbeafe; --brand-line: #1e40af; --brand-strong: #93c5fd; }
 .gain { color: var(--gain); }
+/* scrollbars only while a box scrolls and 3 s after (ui/scrollbars.ts marks it is-scrolling): idle ones are transparent
+   and keep their room, so the page never moves; a scrolling one has a slate thumb of the theme (owner 2026-12-02: "why
+   we have this weird color for scroll?") */
+:root { --scroll-thumb: #cbd5e1; }
+:root.dark { --scroll-thumb: #475569; }
+* { scrollbar-color: transparent transparent; }
+.is-scrolling { scrollbar-color: var(--scroll-thumb) transparent; }
 .scrollbar-hidden { scrollbar-width: none; }
 .scrollbar-hidden::-webkit-scrollbar { display: none; }
 .loss { color: var(--loss); }
