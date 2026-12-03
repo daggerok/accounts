@@ -82,7 +82,7 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
   const sizes = asSplit(pr.fundamentalsSplit[set], shown.length);
   const saveSizes = (v: number[]) => setPrefs({ fundamentalsSplit: { ...prefs.get().fundamentalsSplit, [set]: v } });
   // ↻ draws the charts again as they open (owner 2026-12-03: "if i want to reset i will click refresh and it should
-  // refresh to standard"): each one's own history range, equal widths
+  // refresh to standard"): each in TradingView's own view of its interval, equal widths
   const reset = () => {
     const rest = { ...prefs.get().fundamentalsSplit };
     delete rest[set];
