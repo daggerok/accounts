@@ -13,7 +13,11 @@ export const SPLIT_AT = 1500;
 /** one transaction, the fields the app uses (dates in New York time, money in dollars) */
 export interface Txn {
   account: string;
-  date: string; // traded date
+  // the day Fidelity lists it on: a dividend, interest or its reinvestment by the day it posted (owner 2026-12-02: the
+  // Dec-02 payments "as of 2026-11-27" were missing from Dec-02), every other row by the day it was traded
+  date: string;
+  // the "as of" day of a posted payment when it differs from `date` (Fidelity's tradedDate): its tax info names it by it
+  traded?: string;
   mnemonic: string; // DIV, RIN, BOT, SLD, TFR, JNL, ...
   cat: string; // DV = dividend or interest
   sub: string; // VP = dividend paid, RN = reinvest
@@ -64,11 +68,18 @@ const PENDING_ROW = /\bPENDING\b/i;
 export function parseTransactions(json: unknown, account: string): Txn[] {
   const list = (json as { data?: { transactions?: unknown } } | null)?.data?.transactions;
   if (!Array.isArray(list)) throw new Error('transactions: no data.transactions in the answer');
-  return list.map((t) => ({
+  return list.map((t) => {
+    // a payment, interest or reinvestment (category DV), paid or announced ("... PENDING REINVESTMENT ..."), is dated by
+    // the day it posts, as Fidelity lists it (Dec-02 for a dividend as of Nov-27); every other row by the day it was traded
+    const traded = num(at(t, 'dateDetail', 'tradedDate')) || num(at(t, 'date'));
+    const posted = num(at(t, 'dateDetail', 'postedDate'));
+    const byPost = (str(at(t, 'catDetail', 'txnCatCode')) === 'DV' || PENDING_ROW.test(str(at(t, 'description')))) && posted > 0;
+    const date = nyDate(byPost ? posted : traded);
+    const asOf = byPost && traded ? nyDate(traded) : date;
+    return {
     account: str(at(t, 'acctNum')) || account,
-    // a payment that is announced and not paid yet ("... PENDING REINVESTMENT ...") is dated by the day it will post,
-    // as Fidelity lists it (Nov-30 for a dividend as of Nov-27), every other row by the day it was traded
-    date: nyDate((PENDING_ROW.test(str(at(t, 'description'))) && num(at(t, 'dateDetail', 'postedDate'))) || num(at(t, 'dateDetail', 'tradedDate')) || num(at(t, 'date'))),
+    date,
+    ...(asOf !== date ? { traded: asOf } : {}),
     mnemonic: str(at(t, 'brokerageDetail', 'additionalDetail', 'mnemonic')),
     cat: str(at(t, 'catDetail', 'txnCatCode')),
     sub: str(at(t, 'catDetail', 'txnSubCatCode')),
@@ -80,7 +91,8 @@ export function parseTransactions(json: unknown, account: string): Txn[] {
     cancelled: at(t, 'brokerageDetail', 'isCancelled') === true,
     ...(num(at(t, 'amtDetail', 'price')) > 0 ? { price: num(at(t, 'amtDetail', 'price')) } : {}),
     ...(str(at(t, 'securityDetail', 'cusip')) ? { cusip: str(at(t, 'securityDetail', 'cusip')) } : {}),
-  }));
+    };
+  });
 }
 
 /** month windows from `from` to `to`, days never shared */

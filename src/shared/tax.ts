@@ -90,8 +90,10 @@ export function parseTaxDetail(json: unknown): TaxMarks {
 export function markQualified(rows: Txn[], marks: TaxMarks, years: Record<string, number[]>): Txn[] {
   let changed = false;
   const out = rows.map((r) => {
-    if ((years[r.account] ?? []).indexOf(Number(r.date.slice(0, 4))) < 0) return r;
-    const mark = isIncome(r) && r.cusip ? marks[taxKey(r.account, r.date, r.cusip)] : undefined;
+    // the tax info names a payment by its "as of" day (Txn.traded) when it has one, else by the day it posted
+    const day = r.traded ?? r.date;
+    if ((years[r.account] ?? []).indexOf(Number(day.slice(0, 4))) < 0 && (years[r.account] ?? []).indexOf(Number(r.date.slice(0, 4))) < 0) return r;
+    const mark = isIncome(r) && r.cusip ? (marks[taxKey(r.account, day, r.cusip)] ?? marks[taxKey(r.account, r.date, r.cusip)]) : undefined;
     if (r.qualified === mark) return r;
     changed = true;
     const { qualified: _old, ...rest } = r;

@@ -80,13 +80,18 @@ test('a row keeps the CUSIP of its security when Fidelity gives one', () => {
   expect('cusip' in t2!).toBe(false);
 });
 
-test('a pending payment is dated by the day it will post, any other row by the day it was traded', () => {
+test('a payment, paid or pending, is dated by the day it posts, its "as of" day kept; any other row by the day it was traded', () => {
   const pending = { ...row({ day: NOV24, mnemonic: 'FRN', cat: 'DV', dir: 'D', net: 0 }) } as Record<string, unknown>;
   pending.description = 'DIV OF $0.08 PENDING REINVESTMENT as of 2026-11-24 DEMO CO (AAAA) (Cash)';
   pending.dateDetail = { tradedDate: NOV24, postedDate: NOV24 + 3 * 86400 };
   const paid = { ...row({ day: NOV24, mnemonic: 'DIV', cat: 'DV', dir: 'D', net: 0.08 }) } as Record<string, unknown>;
   paid.dateDetail = { tradedDate: NOV24, postedDate: NOV24 + 3 * 86400 };
-  const [a, b] = parseTransactions({ data: { transactions: [pending, paid] } }, 'X1');
-  expect(a!.date).toBe('2026-11-27');
-  expect(b!.date).toBe('2026-11-24');
+  const bought = { ...row({ day: NOV24, mnemonic: 'BOT', cat: 'TR', dir: 'W', net: -10 }) } as Record<string, unknown>;
+  bought.dateDetail = { tradedDate: NOV24, postedDate: NOV24 + 86400 };
+  const same = { ...row({ day: NOV24, mnemonic: 'DIV', cat: 'DV', dir: 'D', net: 0.16 }) } as Record<string, unknown>;
+  const [a, b, c, d] = parseTransactions({ data: { transactions: [pending, paid, bought, same] } }, 'X1');
+  expect([a!.date, a!.traded]).toEqual(['2026-11-27', '2026-11-24']);
+  expect([b!.date, b!.traded]).toEqual(['2026-11-27', '2026-11-24']); // Fidelity lists it on Nov-27, "as of 2026-11-24"
+  expect([c!.date, 'traded' in c!]).toEqual(['2026-11-24', false]); // a trade by its trade day
+  expect([d!.date, 'traded' in d!]).toEqual(['2026-11-24', false]); // posted the day it was paid: no second day
 });

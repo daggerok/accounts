@@ -121,3 +121,13 @@ test('a non-qualified payment 121 days or more after the account first had the s
   const by = qualifiedBySymbol(rows);
   expect([by.get('OLD')!.held, by.get('NEW')!.held]).toEqual([1, 0]);
 });
+
+test('a payment posted after its "as of" day takes the mark of its "as of" day, also across the new year', () => {
+  const marks = { [taxKey('T1', '2026-11-27', 'C0000AAA1')]: 'yes' as const, [taxKey('T1', '2025-12-31', 'C0000BBB2')]: 'no' as const };
+  const rows = [
+    txn({ date: '2026-12-02', traded: '2026-11-27' }), // posted Dec-02, "as of 2026-11-27"
+    txn({ date: '2026-01-02', traded: '2025-12-31', symbol: 'BBB', cusip: 'C0000BBB2' }), // as of last year, posted in January
+  ];
+  const out = markQualified(rows, marks, { T1: [2025, 2026] });
+  expect(out.map((r) => r.qualified)).toEqual(['yes', 'no']);
+});

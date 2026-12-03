@@ -127,10 +127,10 @@ test('one thing has one name in every tab, the names of fidelity_positions_all',
   // no short or second name is left
   const all = [A, P, B, T, S, BT, U].reduce<string[]>((x, tab) => x.concat(tab.columns), []);
   ['account', 'number', 'name', 'symbol', 'desc', 'qty', 'cat', 'sub', 'dir', 'net', 'low52', 'high52', 'dist_rate', 'payment_frequency', 'at', 'set', 'kind'].forEach((n) => expect(all).not.toContain(n));
-  expect(T.columns).toEqual(['account_number', 'date', 'mnemonic', 'category', 'subcategory', 'direction', 'symbol_name', 'quantity', 'net_amount', 'description', 'cancelled', 'price', 'symbol_cusip', 'qualified']);
+  expect(T.columns).toEqual(['account_number', 'date', 'mnemonic', 'category', 'subcategory', 'direction', 'symbol_name', 'quantity', 'net_amount', 'description', 'cancelled', 'price', 'symbol_cusip', 'qualified', 'as_of_date']);
   // every renamed tab remembers the header it had, the same columns in the same places
   [A, P, B, T, S, BT, U].forEach((tab) => { expect(tab.earlier).toHaveLength(1); expect(tab.earlier![0]).toHaveLength(tab.columns.length); });
-  expect(T.earlier![0]).toEqual(['account', 'date', 'mnemonic', 'cat', 'sub', 'dir', 'symbol', 'qty', 'net', 'desc', 'cancelled', 'price', 'cusip', 'qualified']);
+  expect(T.earlier![0]).toEqual(['account', 'date', 'mnemonic', 'cat', 'sub', 'dir', 'symbol', 'qty', 'net', 'desc', 'cancelled', 'price', 'cusip', 'qualified', 'traded']);
 });
 
 test('investment results round-trip through fidelity_performance and go into the shown dataset', async () => {
@@ -142,4 +142,12 @@ test('investment results round-trip through fidelity_performance and go into the
   expect(perfFromRows(rows)).toEqual(perf);
   const ds = datasetFromTabs(null, { accounts: [{ number: 'X1', name: 'A', group: 'G', balance: 1300, todayGl: 0, todayGlPct: 0, asOf: '2026-11-30T00:00:00.000Z' }], performance: rows });
   expect(ds?.performance).toEqual(perf);
+});
+
+test('a payment posted after its "as of" day keeps both days through fidelity_transactions', () => {
+  const { TRANSACTIONS: T } = require('./tabs') as typeof import('./tabs');
+  const t = { account: 'X1', date: '2026-12-02', traded: '2026-11-27', mnemonic: 'DIV', cat: 'DV', sub: 'VP', dir: 'D', symbol: 'AAAA', qty: 0, net: 0.12, desc: 'DIVIDEND RECEIVED as of 2026-11-27 DEMO CO (AAAA) (Cash)', cancelled: false };
+  const back = T.fromRow(T.toRow(t))!;
+  expect([back.date, back.traded]).toEqual(['2026-12-02', '2026-11-27']);
+  expect(txnStoreFromTabs([back], [{ account: 'X1', synced: '2026-12-02', at: '2026-12-02T23:00:00Z' }])!.rows[0]!.traded).toBe('2026-11-27');
 });
