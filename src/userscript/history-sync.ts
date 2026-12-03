@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 // Daily account values for the viewer's chart and periods: Fidelity's own BalanceHistory, read with the page's session
 // (a read: the same request Fidelity's Summary chart makes). The first time 3Y per account (= since it opened), then 1M
-// after 20:00 New York of each workday to add the new days (when: schedule.ts). pagePost below asks only the URLs it lists
+// every 6 hours to add the new days (when: schedule.ts). pagePost below asks only the URLs it lists
 import { BALANCE_HISTORY_URL, parseBalanceHistory, type History } from '../shared/history';
 import { TRANSACTIONS_HEADERS, TRANSACTIONS_URL } from '../shared/transactions';
 import { TAX_DETAIL_URL } from '../shared/tax';

@@ -3,7 +3,7 @@
 // Fidelity tab presses the page's own "Refresh Positions" button every 10 minutes (a read: the page asks for the positions
 // again, nothing changes on Fidelity) and hands every change to the viewer, at most every 30 s; Sheets get a copy at most
 // every 10 minutes (each write is a few MB). Off: one read when Positions opens, and whenever the viewer asks (each reload).
-// The session check (9:30 to 16:00 New York) lives in schedule.ts
+// At any hour of any day (owner 2026-12-02: no market hours in the logic; the other reads: schedule.ts)
 export const WATCH_KEY = 'accounts.watch'; // boolean, shared by the viewer and the Fidelity tab
 export const WATCH_REFRESH_MS = 10 * 60_000; // every 10 minutes (owner 2026-11-24: "refresh once in 10 minutes max")
 export const WATCH_READ_GAP_MS = 30_000;

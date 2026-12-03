@@ -15,7 +15,7 @@ export const OVERLAP_DAYS = 10; // a full read goes this far back again
 export const RECENT_DAYS = 1; // a recent read: yesterday and today
 
 /**
- * The same rows and the same `synced` marks: a read that brought nothing new (👀 every 10 minutes of the session). The
+ * The same rows and the same `synced` marks: a read that brought nothing new (👀 every 10 minutes). The
  * store is then not written to Tampermonkey storage again (a few MB) only for its new `at`: that time goes under
  * TXNS_CHECKED_KEY, and `lastTxnsRead` gives the scheduler and the sheet the newer of the two, the same time as before
  */

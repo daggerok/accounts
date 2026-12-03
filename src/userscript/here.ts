@@ -6,7 +6,8 @@
 import type { Account } from '../shared/model';
 
 export const READS_KEY = 'accounts.readsAt'; // ReadsAt as an object
-export type ReadKind = 'history' | 'txns' | 'tax';
+// txnsFull: the last full transactions read (schedule.ts txnsPlan), txns: the last one of either kind
+export type ReadKind = 'history' | 'txns' | 'txnsFull' | 'tax';
 export type ReadsAt = Record<string, Partial<Record<ReadKind, string>>>;
 
 /** the stored accounts of the login on this page: those in its account list; none while the list is not there */
@@ -23,7 +24,7 @@ export function readsOf(raw: unknown): ReadsAt {
     const v = (raw as Record<string, unknown>)[n];
     if (!v || typeof v !== 'object') return;
     const one: Partial<Record<ReadKind, string>> = {};
-    (['history', 'txns', 'tax'] as const).forEach((k) => { const t = (v as Record<string, unknown>)[k]; if (typeof t === 'string' && !Number.isNaN(Date.parse(t))) one[k] = t; });
+    (['history', 'txns', 'txnsFull', 'tax'] as const).forEach((k) => { const t = (v as Record<string, unknown>)[k]; if (typeof t === 'string' && !Number.isNaN(Date.parse(t))) one[k] = t; });
     out[n] = one;
   });
   return out;

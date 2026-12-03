@@ -20,7 +20,7 @@ export function ThemeLanguageSetting({ theme }: { theme: { mode: ThemeMode; syst
 export function WatchSetting({ userscript }: { userscript: string | null }) {
   return (
     <SettingRow control={<WatchButton userscript={userscript} />}>
-      {userscript ? t('Watch: opens Fidelity on Positions and keeps the numbers here live while markets are open (read only)') : t('Needs the script: install it under Get started.')}
+      {userscript ? t('Watch: opens Fidelity on Positions and keeps the numbers here live (read only)') : t('Needs the script: install it under Get started.')}
     </SettingRow>
   );
 }
