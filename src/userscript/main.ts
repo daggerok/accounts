@@ -16,9 +16,10 @@ import { NEWEST_KEY, versionStep } from './version-sync';
 import { PAGE_TAG, askGrid, injectPageReader } from './inject';
 import { pagePost, readHistory } from './history-sync';
 import { PERF_FLOW_URL, parsePerf, perfDue, perfRequest } from '../shared/performance';
+import { TAX_SUMMARY_URL, parseTaxSummary, taxSummaryDue, taxSummaryRequest, taxYearsToRead, withTaxYear } from '../shared/tax-summary';
 import { mergeHistory } from '../shared/history';
 import { parseTxnStore, type TxnStore } from '../shared/transactions';
-import { TAX_DETAIL_URL, markQualified, mergeMarks, parseTaxDetail, parseTaxStore, taxRequest, withYear, yearsToRead, type TaxStore } from '../shared/tax';
+import { TAX_DETAIL_URL, markQualified, mergeMarks, parseTaxDetail, parseTaxStore, taxRequest, taxable, withYear, yearsToRead, type TaxStore } from '../shared/tax';
 import { EMPTY_STORE, OVERLAP_DAYS, RECENT_DAYS, lastTxnsRead, needRefill, readTransactions, refill, refilled, sameTxns } from './transactions-sync';
 import { betaRequest, betasDue, readBetas } from './beta-sync';
 import { brokenProblems, checkBalanceHistory, checkGridRows, checkPage, checkTransactions, findingsOf, mergeReport, type Finding, type Report } from '../shared/contract';
@@ -31,7 +32,7 @@ import { TRIP_KEY, backNow, pageName, tripFrom, tripOfPositions } from './trip';
 import { NOTICE_KEY, NOTIFY_KEY, makeNotice, type NoticeLevel, type NoticeSite } from '../shared/notice';
 import { readAsOf, readSidebar } from './read';
 import { GOOGLE_KEY, gmFetch, handoffSheet, usableHandoff, setsAfterRead, writeKept, type KeptPrints } from './sheets-gm';
-import { NO_POSITIONS, NO_READER, SHEETS_WAITING, balancesRead, betasFailed, betasRead, fidelityChanged, adpRead, adpSiteDown, perfRead, codeAsked, loginNotForm, loginRefused, loginTooSoon, jobFailed, positionsRead, say, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
+import { NO_POSITIONS, NO_READER, SHEETS_WAITING, balancesRead, betasFailed, betasRead, fidelityChanged, adpRead, adpSiteDown, perfRead, taxSummaryRead, codeAsked, loginNotForm, loginRefused, loginTooSoon, jobFailed, positionsRead, say, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
 import { PIN_KEY, allowPin, declinePin, idTail, pinStep, readPin, type PinStep } from './pin';
 import { DATA_SETS, type DataSet } from '../shared/sheets/sync';
 import { memoByRaw } from './memo';
@@ -513,6 +514,51 @@ function onPortfolio(): void {
     }
   };
 
+  // Fidelity's Tax Info YTD summary (shared/tax-summary.ts): the 1099 boxes and the gains of the taxable accounts on
+  // this page (a Roth or another retirement account gets no 1099), one request a year for all of them (taxYearsToRead).
+  // Due every hour and after a read of Positions, never within 5 minutes of the last read or try (taxSummaryDue)
+  let taxSummaryTried = 0;
+  const taxSummaryMine = () => here().filter(taxable);
+  const taxSummaryNext = (): boolean => {
+    // the oldest last read among the taxable accounts of this page (the others are never read, so never marked)
+    const at = oldestRead(readsOf(gmGet<unknown>(READS_KEY, null)), taxSummaryMine(), 'taxSummary');
+    const stored = at ? Date.parse(at) : NaN;
+    const last = Math.max(Number.isNaN(stored) ? 0 : stored, taxSummaryTried);
+    const grid = Date.parse(storedDataset()?.builtAt ?? '');
+    return taxSummaryDue(last || null, Number.isNaN(grid) ? null : grid, Date.now());
+  };
+  const syncTaxSummary = async () => {
+    const mine = taxSummaryMine();
+    if (!mine.length) return;
+    taxSummaryTried = Date.now();
+    try {
+      const stored = storedDataset();
+      if (!stored) return;
+      badge.status('tax summary: reading…');
+      const years = taxYearsToRead(nyDay(new Date()));
+      let summary = stored.taxSummary;
+      let n = 0;
+      for (const y of years) {
+        const fresh = parseTaxSummary(await pagePost(TAX_SUMMARY_URL, taxSummaryRequest(mine, y)));
+        const read = Object.keys(fresh.accounts).length;
+        if (!read) throw new Error(`the answer of ${y} named no account`);
+        n = Math.max(n, read);
+        summary = withTaxYear(summary, fresh.year || String(y), fresh.accounts);
+      }
+      const latest = storedDataset() ?? stored;
+      gmSet(DATASET_KEY, JSON.stringify({ ...latest, taxSummary: summary, taxSummaryAt: new Date().toISOString() }));
+      wasRead(mine, 'taxSummary');
+      const saved = await saveSets(['taxes']);
+      badge.status(`tax summary: ${n} accounts, ${years.join(', ')} · ${time()}`);
+      // it speaks the first time and when the sheet got new numbers, so a read every hour or after each read of
+      // Positions does not ring for nothing
+      if (saved || !stored.taxSummary) announce('ok', taxSummaryRead(n, years.join(', '), saved));
+    } catch (err) {
+      badge.status(`!tax summary: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200));
+      announce('error', jobFailed('taxSummary', err));
+    }
+  };
+
   // the API reads, one after the other when schedule.ts says they are due: on any portfolio page (they need no grid),
   // a few seconds after it opens, after each read of the grid and every 5 minutes while the page stays open
   let dueBusy = false;
@@ -530,6 +576,7 @@ function onPortfolio(): void {
       if (taxDue(readAt('tax'), new Date())) await syncTax();
       if (betasDue(storedDataset(), new Date())) await syncBetas();
       if (perfDue(storedDataset(), new Date())) await syncPerformance();
+      if (taxSummaryMine().length && taxSummaryNext()) await syncTaxSummary();
     } finally {
       dueBusy = false;
     }

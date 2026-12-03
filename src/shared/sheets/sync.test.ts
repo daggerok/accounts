@@ -5,8 +5,9 @@ import { expect, test } from 'bun:test';
 import { ROWS, SIDEBAR } from '../fixtures/grid';
 import { buildDataset } from '../parse';
 import { SheetsError } from './client';
-import { balanceRows, betaRows, betasFromRows, changedSets, readSets, datasetFromTabs, dayOf, fingerprint, parseSignal, positionRows, syncedRows, txnStoreFromTabs, wideRows } from './sync';
-import { ACCOUNTS, ADP_BALANCES, ADP_TRANSACTIONS, BALANCES, BETAS, POSITIONS, TAB_NAMES, TRANSACTIONS, TXN_SYNCED } from './tabs';
+import { DATA_SETS, SET_TABS, balanceRows, betaRows, betasFromRows, changedSets, readSets, datasetFromTabs, dayOf, fingerprint, parseSignal, positionRows, syncedRows, txnStoreFromTabs, wideRows } from './sync';
+import { ACCOUNTS, ADP_BALANCES, ADP_TRANSACTIONS, BALANCES, BETAS, POSITIONS, TAB_NAMES, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED } from './tabs';
+import { taxSummaryRows, type TaxSummary } from '../tax-summary';
 import type { TxnStore } from '../transactions';
 
 const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: 'As of Nov-20-2026 4:01 p.m. ET', builtAt: '2026-11-21T02:00:00.000Z' });
@@ -150,4 +151,36 @@ test('a payment posted after its "as of" day keeps both days through fidelity_tr
   const back = T.fromRow(T.toRow(t))!;
   expect([back.date, back.traded]).toEqual(['2026-12-02', '2026-11-27']);
   expect(txnStoreFromTabs([back], [{ account: 'X1', synced: '2026-12-02', at: '2026-12-02T23:00:00Z' }])!.rows[0]!.traded).toBe('2026-11-27');
+});
+
+test('the tax summary round-trips through fidelity_tax_summary, goes into the shown dataset and prints by its content', async () => {
+  // made-up boxes of two accounts and two years
+  const tax: TaxSummary = { years: {
+    '2025': { X1: { asOf: '2026-01-31', boxes: { '1099-DIV 1A': 40.5, '1099-DIV 1B': 30 }, shortTerm: null, longTerm: 12 } },
+    '2026': { X1: { asOf: '2026-12-03', boxes: { '1099-DIV 1A': 12.25, '1099-INT 1': 0 }, shortTerm: -3.5, longTerm: null }, X2: { asOf: '2026-12-03', boxes: { '1099-MISC 8': 1 }, shortTerm: null, longTerm: null } },
+  } };
+  expect(TAX_SUMMARY.name).toBe('fidelity_tax_summary');
+  expect(TAX_SUMMARY.columns).toEqual(['account_number', 'tax_year', 'form_type', 'box_number', 'amount', 'as_of']);
+  expect(TAB_NAMES).toContain('fidelity_tax_summary');
+  expect(DATA_SETS).toContain('taxes');
+  expect(SET_TABS.taxes).toEqual(['fidelity_tax_summary']);
+  const rows = taxSummaryRows(tax).map((r) => TAX_SUMMARY.fromRow(TAX_SUMMARY.toRow(r))!);
+  expect(TAX_SUMMARY.idOf(rows[0]!)).toBe('X1|2025|1099-DIV|1A');
+  const shown = datasetFromTabs(ds, { taxes: rows })!;
+  expect(shown.taxSummary).toEqual(tax);
+  expect(shown.taxSummaryAt).toBe(ds.builtAt);
+  expect(shown.positions).toEqual(ds.positions);
+  expect(datasetFromTabs(shown, { taxes: [] })!.taxSummary).toEqual(tax); // an empty tab keeps the shown one
+  expect(datasetFromTabs({ ...shown, taxSummaryAt: '2026-12-03T15:00:00.000Z' }, { taxes: rows })!.taxSummaryAt).toBe('2026-12-03T15:00:00.000Z');
+  const data = { ds: { ...ds, taxSummary: tax }, store };
+  expect(fingerprint('taxes', { ds: { ...ds, taxSummary: JSON.parse(JSON.stringify(tax)) as TaxSummary }, store })).toBe(fingerprint('taxes', data)!);
+  const moved: TaxSummary = { years: { ...tax.years, '2026': { ...tax.years['2026']!, X2: { ...tax.years['2026']!.X2!, boxes: { '1099-MISC 8': 2 } } } } };
+  expect(fingerprint('taxes', { ds: { ...ds, taxSummary: moved }, store })).not.toBe(fingerprint('taxes', data)!);
+  expect(fingerprint('taxes', { ds, store })).toBeNull();
+  expect(fingerprint('taxes', { ds: { ...ds, taxSummary: { years: {} } }, store })).toBeNull();
+  expect(parseSignal(JSON.stringify({ at: 1, sets: ['taxes'] }))).toEqual({ at: 1, sets: ['taxes'] });
+  const fake = { readRows: async <T,>(spec: { name: string }): Promise<T[]> => (spec.name === TAX_SUMMARY.name ? (rows as unknown as T[]) : []) };
+  expect(await readSets(fake, ['taxes'])).toEqual({ taxes: rows });
+  const missing = { readRows: async <T,>(spec: { name: string }): Promise<T[]> => { throw new SheetsError(`Google Sheets 400 on read ${spec.name}`, 400); } };
+  expect(await readSets(missing, ['taxes'])).toEqual({ taxes: [] });
 });

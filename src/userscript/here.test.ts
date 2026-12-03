@@ -32,3 +32,10 @@ test('stored times that are not what we wrote read as none', () => {
   expect(readsOf('x')).toEqual({});
   expect(readsOf({ A1: { history: 'not a date', txns: '2026-11-26T01:30:00.000Z' }, A2: 5 })).toEqual({ A1: { txns: '2026-11-26T01:30:00.000Z' } });
 });
+
+test('the tax summary keeps its own read time, read back from storage', () => {
+  const at = '2026-12-03T15:00:00.000Z';
+  const reads = readsOf(JSON.parse(JSON.stringify(markRead({}, mine, 'taxSummary', at))));
+  expect(oldestRead(reads, mine, 'taxSummary')).toBe(at);
+  expect(oldestRead(reads, mine, 'tax')).toBeUndefined();
+});
