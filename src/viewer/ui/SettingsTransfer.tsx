@@ -4,6 +4,7 @@ import { pushScriptSwitches } from '../app/data';
 import { MIN_PASSWORD, applySettings, collectSettings, decryptSettings, encryptSettings, fileName, saveFile } from '../app/transfer';
 import { iconButton } from './MaskedField';
 import { MenuButton } from './MenuButton';
+import { ExportIcon, ImportIcon } from './icons';
 
 // Export and Import in the header of ⚙️ Settings (owner 2026-11-27), before the resets: two menus, each with the
 // clipboard first and the file second ("copy and paste and next we would have file"), and under the header one form
@@ -91,14 +92,14 @@ export function SettingsTransfer() {
   return (
     <>
       <div className="flex items-center gap-2" data-transfer>
-        <MenuButton name="export" label={`⬇ ${t('Export')}`} active={mode?.kind === 'export'} onPick={(k) => pick('export', k)}
-          title={t('Take the Google setup and the view to another browser, locked by a password')}
+        <MenuButton name="export" icon={<ExportIcon />} active={mode?.kind === 'export'} onPick={(k) => pick('export', k)}
+          title={`${t('Export')}: ${t('take the Google setup and the view to another browser, locked by a password')}`}
           items={[
             { key: 'clipboard', label: `📋 ${t('Copy to the clipboard')}`, hint: t('Encrypted text, to paste on another device') },
             { key: 'file', label: `📄 ${t('Save as a file')}`, hint: t('Encrypted file, to send or keep') },
           ]} />
-        <MenuButton name="import" label={`⬆ ${t('Import')}`} active={mode?.kind === 'import'} onPick={(k) => pick('import', k)}
-          title={t('Take the settings made by Export')}
+        <MenuButton name="import" icon={<ImportIcon />} active={mode?.kind === 'import'} onPick={(k) => pick('import', k)}
+          title={`${t('Import')}: ${t('take the settings made by Export')}`}
           items={[
             { key: 'clipboard', label: `📋 ${t('Paste from the clipboard')}`, hint: t('The text copied by Export') },
             { key: 'file', label: `📄 ${t('Choose a file')}`, hint: t('The file saved by Export') },

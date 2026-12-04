@@ -14,6 +14,7 @@ import { animate } from './animate';
 import { Card } from './Card';
 import { KindFilter, TaxFilter } from './KindFilter';
 import { MenuButton, type MenuItem } from './MenuButton';
+import { CheckIcon, ExportIcon } from './icons';
 import { spread } from './spread';
 import { pulseKey } from '../app/pulse';
 import { GROUP_GAP } from './Pills';
@@ -82,7 +83,7 @@ function WatchlistReport({ ps, accounts, name, today, version, tools }: Props) {
     <Card id="watchlist" pulse={{ key: pulseKey(rows.map((r) => [r.symbol, r.marketCap])), version }} title={t('Watchlist')} titleHint={name}
       lead={<span className="text-sm text-slate-500 dark:text-slate-400" data-watchlist-count>{t('{n} tickers of {name}, the largest market cap first; the cash core and SGOV are left out', { n: rows.length, name })}</span>}
       tools={tools(
-      <MenuButton name="watchlist-export" label={copied ? `✓ ${t('Copied')}` : `⬇ ${t('Export')}`} title={t('The watchlist as a file or in the clipboard')} onPick={exportAs}
+      <MenuButton name="watchlist-export" icon={copied ? <span className="text-[var(--brand)]"><CheckIcon /></span> : <ExportIcon />} title={copied ? t('Copied') : `${t('Export')}: ${t('the watchlist as a file or in the clipboard')}`} onPick={exportAs}
         items={[
           { key: 'txt', label: t('Text, one ticker a line'), hint: t('For a brokerage watchlist import') },
           { key: 'tradingview', label: t('TradingView list'), hint: t('A .txt for Import list in TradingView: ###name, tickers comma separated') },
@@ -147,7 +148,7 @@ function InvestmentsReport({ ps, accounts, today, version, tools }: Props) {
   const exportAs = (k: string) => { if (k === 'csv') saveFile(`accounts-investments-${today}.csv`, investmentsCsv(tables), 'text/csv'); };
   return (
     <Card id="investments-report" pulse={{ key: pulseKey(tables), version }} title={t('Investments')} tools={tools(
-      <MenuButton name="investments-export" label={`⬇ ${t('Export')}`} title={t('The report as a file')} onPick={exportAs}
+      <MenuButton name="investments-export" icon={<ExportIcon />} title={`${t('Export')}: ${t('the report as a file')}`} onPick={exportAs}
         items={[{ key: 'csv', label: 'CSV', hint: t('Every shown account in one file, an Account column first') }]} />,
     )}>
       <p className="text-sm text-slate-500 dark:text-slate-400" data-investments-note>{t('How much more to put in so a position costs $2, $3 ... $100 in all: the dollars, then the shares to buy at the last price, rounded up. Only the steps some position still needs a $1 order for; the smallest need first, then the largest market cap')}</p>
@@ -187,7 +188,7 @@ function DividendsReport({ ps, accounts, today, version, tools }: Props) {
   const exportAs = (k: string) => { if (k === 'csv') saveFile(`accounts-dividends-${today}.csv`, dividendsCsv(tables), 'text/csv'); };
   return (
     <Card id="dividends-report" pulse={{ key: pulseKey(tables), version }} title={t('Dividends')} tools={tools(
-      <MenuButton name="dividends-export" label={`⬇ ${t('Export')}`} title={t('The report as a file')} onPick={exportAs}
+      <MenuButton name="dividends-export" icon={<ExportIcon />} title={`${t('Export')}: ${t('the report as a file')}`} onPick={exportAs}
         items={[{ key: 'csv', label: 'CSV', hint: t('Every shown account in one file, an Account column first') }]} />,
     )}>
       <p className="text-sm text-slate-500 dark:text-slate-400" data-dividends-note>{t('How much more to put in so one payment buys 0.001 share (1x), or 2x, 3x ... as many: the dollars, then the shares to buy, rounded up. Only positions with a distribution yield and a payment frequency; the smallest first')}</p>
@@ -226,7 +227,7 @@ function DripsReport({ ps, accounts, today, version, tools }: Props) {
   const exportAs = (k: string) => { if (k === 'csv') saveFile(`accounts-drips-${today}.csv`, dripsCsv(tables), 'text/csv'); };
   return (
     <Card id="drips-report" pulse={{ key: pulseKey(tables), version }} title="DRIPs" tools={tools(
-      <MenuButton name="drips-export" label={`⬇ ${t('Export')}`} title={t('The report as a file')} onPick={exportAs}
+      <MenuButton name="drips-export" icon={<ExportIcon />} title={`${t('Export')}: ${t('the report as a file')}`} onPick={exportAs}
         items={[{ key: 'csv', label: 'CSV', hint: t('Every shown account in one file, an Account column first') }]} />,
     )}>
       <p className="text-sm text-slate-500 dark:text-slate-400" data-drips-note>{t('The positions whose payment does not buy 0.001 share yet: Minimal DRIP is the value at which it does, Amount Needed what is missing, in dollars and in shares (rounded up); the most frequent payers first, then the smallest Minimal DRIP')}</p>
