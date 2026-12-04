@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { gutterBars, movedAxes, scrollFor, type Bar } from '../app/gutter-bars';
+import { controlUnder, gutterBars, movedAxes, scrollFor, type Bar } from '../app/gutter-bars';
 import { gutterSides, type GutterSide } from '../app/gutter-sides';
 import { shownMs } from '../app/scroll-shown';
 import { useStore } from './useStore';
@@ -92,6 +92,9 @@ export function GutterScrollbars({ box, frame }: { box: React.RefObject<HTMLElem
     const b = live.current[dir];
     if (!b || e.button !== 0) return;
     e.preventDefault();
+    // a control in the gutter under the track (Clear Filters) gets the press instead of the bar
+    const control = controlUnder(document.elementsFromPoint(e.clientX, e.clientY));
+    if (control) { control.click(); return; }
     const along = !across(dir) ? e.clientY : e.clientX;
     const onThumb = along >= b.start + b.at && along <= b.start + b.at + b.thumb;
     // a press on the track brings the thumb's middle there, then it drags from there
@@ -102,7 +105,8 @@ export function GutterScrollbars({ box, frame }: { box: React.RefObject<HTMLElem
   };
   const move = (e: React.PointerEvent<HTMLDivElement>): void => {
     const d = drag.current;
-    if (!d) return;
+    // over such a control the track shows the hand of a button, not its own arrow
+    if (!d) { e.currentTarget.style.cursor = controlUnder(document.elementsFromPoint(e.clientX, e.clientY)) ? 'pointer' : ''; return; }
     scrollTo(d.dir, d.at + (!across(d.dir) ? e.clientY : e.clientX) - d.from);
   };
   const up = (): void => { drag.current = null; };

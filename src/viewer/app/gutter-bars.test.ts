@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { MIN_THUMB, gutterBars, movedAxes, scrollFor } from './gutter-bars';
+import { MIN_THUMB, controlUnder, gutterBars, movedAxes, scrollFor } from './gutter-bars';
 
 // a wide window with the 24 px gutter: the card fills the page down to the footer strip, the table box sits inside it
 const view = { width: 1456, height: 829 };
@@ -66,4 +66,23 @@ test('a scroll down shows only the bars that scroll down, a sideways one only th
   expect(movedAxes({ top: 120, left: 0 }, { top: 120, left: 40 })).toEqual({ down: false, across: true });
   expect(movedAxes({ top: 0, left: 0 }, { top: 10, left: 10 })).toEqual({ down: true, across: true });
   expect(movedAxes({ top: 5, left: 5 }, { top: 5, left: 5 })).toEqual({ down: false, across: false });
+});
+
+test('a control in the gutter wins over the bar: the first element under the pointer inside data-over-bars, else none', async () => {
+  const { GlobalRegistrator } = await import('@happy-dom/global-registrator');
+  GlobalRegistrator.register({ url: 'http://localhost/' });
+  try {
+    document.body.innerHTML = '<div class="gutter-bar"></div><button data-over-bars data-clear-filters><span>Clear Filters</span></button><main></main>';
+    const bar = document.querySelector('.gutter-bar')!;
+    const button = document.querySelector<HTMLElement>('[data-clear-filters]')!;
+    const word = button.querySelector('span')!;
+    const page = document.querySelector('main')!;
+    // the bar's track is on top, the button's word under it: the button wins
+    expect(controlUnder([bar, word, button, page])).toBe(button);
+    // nothing of that kind under the pointer: the bar keeps the press
+    expect(controlUnder([bar, page])).toBeNull();
+    expect(controlUnder([])).toBeNull();
+  } finally {
+    await GlobalRegistrator.unregister();
+  }
 });
