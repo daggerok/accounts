@@ -15,7 +15,7 @@ const pnlText = (p: Period, short = false): string => (p === 'All' ? t('All-time
 export type Flows = readonly Flow[];
 
 // the pref that holds a page's period: Fidelity Summary and ADP Summary each keep their own (owner 2026-11-30)
-export type PeriodPref = 'period' | 'adpPeriod';
+export type PeriodPref = 'period' | 'adpPeriod' | 'mixPeriod';
 
 /**
  * The P&L lines under the balance, rows of the card's Today table (owner 2026-11-24: under Today, aligned): the chosen

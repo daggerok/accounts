@@ -26,6 +26,10 @@ export type Report = (typeof REPORTS)[number];
 // 'fidelity', 'adp', 'group:fidelity/<name>') stands for its leaves until the next tick writes them
 export type Scope = string[];
 
+/** Summary under a mix of Fidelity and the 401k: one set of numbers, or each source as on its own page */
+export const SUMMARY_VIEWS = ['combined', 'separate'] as const;
+export type SummaryView = (typeof SUMMARY_VIEWS)[number];
+
 export interface Prefs {
   scope: Scope;
   tab: Page; // the wanted page: drawn while the scope has data for it (app/pages.ts openPage)
@@ -39,6 +43,8 @@ export interface Prefs {
   columns: string[]; // the owner's order of the positions columns (src/viewer/app/columns.ts)
   period: Period; // the balance chart's period of Fidelity Summary
   adpPeriod: Period; // the same of ADP Summary: each page its own (owner 2026-11-30: "do not store same values for completly different pages")
+  mixPeriod: Period; // the same of the Combined Summary of Fidelity and the 401k
+  summaryView: SummaryView; // Summary under a mix of Fidelity and the 401k: Combined (first, the owner's pick 2026-12-03) or Separate
   views: Record<string, 'bars' | 'pie'>; // each allocation card its own view (owner 2026-11-23: not one global switch)
   moversBy: 'pct' | 'usd'; // top and bottom movers by % or $
   moversOf: Kind; // the movers of every security, only ETFs or only stocks
@@ -83,7 +89,7 @@ export interface Prefs {
   noticesFilter: NoticeFilter;
 }
 
-export const DEFAULT_PREFS: Prefs = { scope: [ROOT], tab: 'summary', navV: 2, sort: { key: 'marketCap', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), columnsV: 9, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'DTM', dividendsWhen: 'upcoming', dividendsPastWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', adpActivityPeriod: asActivityPeriod(undefined), fundamentalsView: 'page', fundamentalsIntervals: ['D'], fundamentalsBefore: [], fundamentalsSplit: {}, noticesAt: 'top-right', fundamentalsOpen: '', taxYear: '', noticesFilter: 'all' };
+export const DEFAULT_PREFS: Prefs = { scope: [ROOT], tab: 'summary', navV: 2, sort: { key: 'marketCap', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), columnsV: 9, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'DTM', dividendsWhen: 'upcoming', dividendsPastWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', mixPeriod: '1Y', summaryView: 'combined', adpActivityPeriod: asActivityPeriod(undefined), fundamentalsView: 'page', fundamentalsIntervals: ['D'], fundamentalsBefore: [], fundamentalsSplit: {}, noticesAt: 'top-right', fundamentalsOpen: '', taxYear: '', noticesFilter: 'all' };
 const KEY = 'accounts.prefs';
 
 /** the navigation of the scope tree (owner 2026-12-03); prefs kept before it are moved over once */
@@ -126,6 +132,8 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
       columns: Array.isArray(p.columns) ? withFirstColumns([], p.columns.filter((x): x is string => typeof x === 'string'), p.columnsV).columns : [],
       period: (ALL_PERIODS as readonly string[]).indexOf(periodAlias(String(p.period))) >= 0 ? (periodAlias(String(p.period)) as Period) : '1Y',
       adpPeriod: (ALL_PERIODS as readonly string[]).indexOf(periodAlias(String(p.adpPeriod))) >= 0 ? (periodAlias(String(p.adpPeriod)) as Period) : '1Y',
+      mixPeriod: (ALL_PERIODS as readonly string[]).indexOf(periodAlias(String(p.mixPeriod))) >= 0 ? (periodAlias(String(p.mixPeriod)) as Period) : '1Y',
+      summaryView: p.summaryView === 'separate' ? 'separate' : 'combined',
       views: p.views && typeof p.views === 'object' && !Array.isArray(p.views) ? p.views : {},
       moversBy: p.moversBy === 'usd' ? 'usd' : 'pct',
       moversOf: asKind(p.moversOf),
@@ -197,7 +205,7 @@ prefs.subscribe(() => {
 export const setPrefs = (p: Partial<Prefs>): void => prefs.set({ ...prefs.get(), ...p });
 
 // what "Reset view" clears: the look and the remembered choices, never the setup (owner 2026-11-23)
-export const VIEW_KEYS = [KEY, 'accounts.strip-scroll', 'accounts.periods-scroll.period', 'accounts.periods-scroll.period.big', 'accounts.periods-scroll.adpPeriod', 'accounts.periods-scroll.adpPeriod.big', 'accounts-theme', 'accounts-palette', 'accounts.lang', 'accounts-panel-settings', 'accounts-settings-sections', 'accounts.watch', 'accounts.notify', 'accounts.panel-open', 'accounts.scrollbars'];
+export const VIEW_KEYS = [KEY, 'accounts.strip-scroll', 'accounts.periods-scroll.period', 'accounts.periods-scroll.period.big', 'accounts.periods-scroll.adpPeriod', 'accounts.periods-scroll.adpPeriod.big', 'accounts.periods-scroll.mixPeriod', 'accounts.periods-scroll.mixPeriod.big', 'accounts-theme', 'accounts-palette', 'accounts.lang', 'accounts-panel-settings', 'accounts-settings-sections', 'accounts.watch', 'accounts.notify', 'accounts.panel-open', 'accounts.scrollbars'];
 
 /** Reset view: account, tab, sort, columns, theme, language and open panels back to their defaults; the page reloads */
 export function resetView(storage: Pick<Storage, 'removeItem'> | undefined = globalThis.localStorage, reload: () => void = () => location.reload()): void {
