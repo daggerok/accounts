@@ -5,6 +5,7 @@ import type { Account, Dataset, Position } from '../../shared/model';
 import { incomeReceived, isIncome, type TxnStore } from '../../shared/transactions';
 import { incomeTax, type IncomeTax } from './income-tax';
 import type { Scope } from './prefs';
+import { FIDELITY, buildTree, fidelityLeaf, framedNodes, groupAccounts, groupId, scopeOf as leavesShown, toggleLeaf, toggleNode, type ScopeNode } from './scope-tree';
 import { addDays, addMonths } from '../../shared/dates';
 import { perYear } from '../../shared/typed-columns';
 
@@ -12,17 +13,24 @@ export { addMonths };
 
 export interface Group { name: string; accounts: Account[]; balance: number }
 
-/** groups in the site's order (the order the accounts came in) */
+/** groups in the site's order (the order the accounts came in), as the scope tree groups them (app/scope-tree.ts) */
 export function groupsOf(ds: Dataset): Group[] {
-  const out: Group[] = [];
-  ds.accounts.forEach((a) => {
-    let g = out.find((x) => x.name === a.group);
-    if (!g) { g = { name: a.group, accounts: [], balance: 0 }; out.push(g); }
-    g.accounts.push(a);
-    g.balance += a.balance ?? 0;
-  });
-  return out;
+  return groupAccounts(ds.accounts).map((g) => ({ ...g, balance: g.accounts.reduce((s, a) => s + (a.balance ?? 0), 0) }));
 }
+
+// The scope rules run on the scope tree (app/scope-tree.ts); until the 401k joins it the tree holds the Fidelity accounts
+// alone, and the scope is kept in today's words ('all', 'group:', 'account:', 'set:'). One tree per dataset
+const trees = new WeakMap<Dataset, ScopeNode>();
+export function fidelityTree(ds: Dataset): ScopeNode {
+  let tree = trees.get(ds);
+  if (!tree) { tree = buildTree({ fidelity: ds.accounts }); trees.set(ds, tree); }
+  return tree;
+}
+const leafSet = (numbers: Iterable<string>): Set<string> => new Set(Array.from(numbers).map(fidelityLeaf));
+const numbersOf = (tree: ScopeNode, leaves: ReadonlySet<string>): string[] => leavesShown(tree, leaves).map((id) => id.slice(fidelityLeaf('').length));
+// a node of the tree as the key of its chip in today's strip: all, group:<name>, account:<number>
+const GROUP_KEY = groupId(FIDELITY, '');
+const chipKey = (id: string): string => (id.startsWith(GROUP_KEY) ? `group:${id.slice(GROUP_KEY.length)}` : id.startsWith(fidelityLeaf('')) ? `account:${id.slice(fidelityLeaf('').length)}` : id);
 
 /**
  * The owner's own order (owner 2026-11-24): groups move as a whole with their accounts, accounts move inside their
@@ -120,12 +128,7 @@ export function scopeOf(ds: Dataset, numbers: string[]): Scope {
  */
 export function framedChips(ds: Dataset, shown: ReadonlySet<string>): Set<string> {
   const out = new Set<string>();
-  if (!ds.accounts.length || !ds.accounts.some((a) => shown.has(a.number))) return out;
-  if (ds.accounts.every((a) => shown.has(a.number))) return out.add('all');
-  groupsOf(ds).forEach((g) => {
-    if (g.accounts.every((a) => shown.has(a.number))) out.add(`group:${g.name}`);
-    else g.accounts.filter((a) => shown.has(a.number)).forEach((a) => out.add(`account:${a.number}`));
-  });
+  framedNodes(fidelityTree(ds), leafSet(Array.from(shown))).forEach((id) => out.add(chipKey(id)));
   return out;
 }
 
@@ -135,17 +138,14 @@ export function framedChips(ds: Dataset, shown: ReadonlySet<string>): Set<string
  * accounts, or takes them away when the whole group is chosen
  */
 export function toggleGroup(ds: Dataset, shown: ReadonlySet<string>, group: string): Scope {
-  const mine = groupsOf(ds).find((g) => g.name === group)?.accounts.map((a) => a.number) ?? [];
-  if (!mine.length) return scopeOf(ds, Array.from(shown));
-  if (ds.accounts.every((a) => shown.has(a.number))) return scopeOf(ds, mine);
-  const others = Array.from(shown).filter((n) => mine.indexOf(n) < 0);
-  return scopeOf(ds, mine.every((n) => shown.has(n)) ? others : others.concat(mine));
+  const tree = fidelityTree(ds);
+  return scopeOf(ds, numbersOf(tree, toggleNode(tree, leafSet(Array.from(shown)), groupId(FIDELITY, group))));
 }
 
 /** the account checkbox (owner 2026-11-23: "only Elena and Elena ROTH IRA"): adds or removes one account */
 export function toggleAccount(ds: Dataset, scope: Scope, number: string): Scope {
-  const now = accountsIn(ds, scope).map((a) => a.number);
-  return scopeOf(ds, now.includes(number) ? now.filter((n) => n !== number) : now.concat(number));
+  const tree = fidelityTree(ds);
+  return scopeOf(ds, numbersOf(tree, toggleLeaf(tree, leafSet(accountsIn(ds, scope).map((a) => a.number)), fidelityLeaf(number))));
 }
 
 /** a scope that no longer exists (account closed, other data) falls back to all accounts */
