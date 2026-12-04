@@ -1,7 +1,8 @@
 /// <reference lib="esnext" />
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Account } from '../../shared/model';
-import { accountsIn, groupsOf, localToday, moveAccount, moveGroup, orderAccounts, scopeTitle, toggleFold, validScope } from '../app/derive';
+import { accountsIn, foldKey, leavesOfScope, localToday, moveChip, orderAccounts, scopeOfLeaves, scopeTitle, toggleFold, validScope } from '../app/derive';
+import { TREE_WORDS, buildTree } from '../app/scope-tree';
 import { adpHistory, autoWatch, dataset, loginSaved, sheetPin, transactions, watchChosen, watching } from '../app/data';
 import { connectGoogle, sheets } from '../app/google';
 import { lang, t } from '../app/i18n';
@@ -13,7 +14,6 @@ import { squashed } from '../app/squash';
 import { taxYears } from '../app/taxes-page';
 import { APP_VERSION, isOlder } from '../app/version';
 import { loadConfig } from '../../shared/sheets/gis';
-import { AccountTabs } from './AccountTabs';
 import { Activity } from './Activity';
 import { AdpActivity } from './AdpActivity';
 import { AdpSourceChips } from './AdpSourceChips';
@@ -27,6 +27,7 @@ import { Logo } from './Logo';
 import { MenuToggle, Slot, Traveler } from './MobileMenu';
 import { Notices } from './Notices';
 import { Positions } from './Positions';
+import { ScopeStrip } from './ScopeStrip';
 import { EdgeScrollRow } from './EdgeScrollRow';
 import { SettingsPanel, SettingsTools } from './SettingsPanel';
 import { SlidePanel } from './SlidePanel';
@@ -168,6 +169,9 @@ export function App() {
   // list made Summary and Positions work every number out again
   const accounts = useMemo(() => (ds ? (scope === 'none' ? ds.accounts : accountsIn(ds, scope)) : NO_ACCOUNTS), [ds, scope]);
   const one = accounts.length === 1 ? accounts[0] : null;
+  // the strip draws the scope tree of the Fidelity accounts (app/scope-tree.ts); the scope is kept in today's words
+  const tree = useMemo(() => (ds ? buildTree({ fidelity: ds.accounts }, { ...TREE_WORDS, all: t('All accounts') }) : null), [ds, language]);
+  const ticked = useMemo(() => (ds ? leavesOfScope(ds, scope) : new Set<string>()), [ds, scope]);
   // the name of what is shown titles the Balance card (owner 2026-11-24), the right of the tabs keeps only the time
   const title = !ds ? '' : scopeTitle(scope, accounts, { all: t('All accounts'), count: (n) => t('{n} accounts', { n }) });
   const year = new Date().getFullYear();
@@ -214,10 +218,9 @@ export function App() {
             {/* the ADP pages show the 401k's money sources there instead of the Fidelity accounts (owner 2026-11-30) */}
             {ds && adpPage && adp && <AdpSourceChips hidden={pr.adpHidden} className="order-last w-full max-sm:mt-2 lg:order-none lg:w-auto lg:flex-1 lg:basis-0"
               onChange={(h) => animate(() => setPrefs({ adpHidden: h }))} />}
-            {ds && !(adpPage && adp) && <AccountTabs ds={ds} scope={scope} collapsed={pr.collapsed} className="order-last w-full max-sm:mt-2 lg:order-none lg:w-auto lg:flex-1 lg:basis-0"
-              onScope={(s) => animate(() => setPrefs({ scope: s }))} onFold={(name) => setPrefs({ collapsed: toggleFold(prefs.get().collapsed, name) })}
-              onMove={(moved, target) => animate(() => setPrefs({ accountOrder: moveAccount(ds.accounts, moved, target) }))}
-              onMoveGroup={(moved, target) => animate(() => setPrefs({ groupOrder: moveGroup(groupsOf(ds).map((g) => g.name), moved, target) }))} />}
+            {ds && tree && !(adpPage && adp) && <ScopeStrip root={tree} shown={ticked} folded={(id) => pr.collapsed.includes(foldKey(id))} className="order-last w-full max-sm:mt-2 lg:order-none lg:w-auto lg:flex-1 lg:basis-0"
+              onShown={(next) => animate(() => setPrefs({ scope: scopeOfLeaves(ds, next) }))} onFold={(id) => setPrefs({ collapsed: toggleFold(prefs.get().collapsed, foldKey(id)) })}
+              onMove={(moved, target) => { const order = moveChip(ds, moved, target); if (order) animate(() => setPrefs(order)); }} />}
             <div className={`hidden flex-1 sm:block ${ds ? 'lg:hidden' : ''}`} />
             {/* one gap everywhere (owner 2026-11-24: consistent): 20 px of air between the logo, the accounts strip, the script
                 update pill and each icon. A .tb box is 36 px around an 18 px icon (9 px each side), so icons sit 2 px apart
