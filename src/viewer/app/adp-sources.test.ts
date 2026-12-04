@@ -1,7 +1,8 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { adpRows, adpShown, allSources, asAdpHidden, onlySource, sourceChip, sourceTone, taxSlices, toggleSource } from './adp-sources';
+import { adpRows, adpShown, asAdpHidden, flipPart, onlySource, partOn, partOnly, pickPart, sourceChip, sourceTone, taxSlices, toggleSource } from './adp-sources';
+import { LEAF_401K, buildTree, fidelityLeaf } from './scope-tree';
 
 // made-up rows, no real amounts
 const ROWS = [
@@ -19,13 +20,11 @@ test('each row has one chip: Roth, Pre-tax, the employer (match or non-elective)
   expect(sourceChip({ kind: 'contribution', source: '' })).toBe('other');
 });
 
-test('checkboxes toggle one chip, a click shows only it, All sources shows all or none', () => {
+test('checkboxes toggle one chip, a click shows only it', () => {
   expect(toggleSource([], 'employer')).toEqual(['employer']);
   expect(toggleSource(['other', 'roth'], 'pretax')).toEqual(['roth', 'pretax', 'other']);
   expect(toggleSource(['roth', 'other'], 'roth')).toEqual(['other']);
   expect(onlySource('pretax')).toEqual(['roth', 'employer', 'other']);
-  expect(allSources([])).toEqual(['roth', 'pretax', 'employer', 'other']);
-  expect(allSources(['roth'])).toEqual([]);
 });
 
 test('only the rows of the shown chips stay; a stored list is cleaned', () => {
@@ -49,4 +48,37 @@ test('the 401k history rows: the newest day first whatever the stored order, a d
 
 test('the tax colour of a 401k source: Roth tax-free, pre-tax and the employer ordinary income when taken out, none qualified', () => {
   expect((['roth', 'pretax', 'employer'] as const).map(sourceTone)).toEqual(['free', 'ordinary', 'ordinary']);
+});
+
+// the money sources as part chips under the 401k chip of the strip (moved here with the strip of the ADP pages)
+const tree = buildTree({ fidelity: [{ number: 'A1', name: 'Joint', group: 'Investment' }], k401: true });
+const K = LEAF_401K;
+const A1 = fidelityLeaf('A1');
+const arr = (s: ReadonlySet<string>) => Array.from(s);
+
+test('a part is on while the 401k is ticked and the part shown; framed when it alone is on', () => {
+  expect(partOn(new Set([K]), [], 'roth')).toBe(true);
+  expect(partOn(new Set([K]), ['roth'], 'roth')).toBe(false);
+  // nothing ticked shows everything, yet the boxes stay clear like every other box of the strip
+  expect(partOn(new Set(), [], 'roth')).toBe(false);
+  expect(partOnly(new Set([K]), ['pretax', 'employer', 'other'], 'roth')).toBe(true);
+  expect(partOnly(new Set([K]), ['pretax'], 'roth')).toBe(false);
+});
+
+test('the box of a part: ticks the 401k with only it, flips it, the last one off takes the 401k away', () => {
+  // the 401k not ticked: it is ticked with only this part, the ticked accounts stay
+  const a = flipPart(tree, new Set([A1]), [], 'roth');
+  expect([arr(a.ticked), a.hidden]).toEqual([[A1, K], ['pretax', 'employer', 'other']]);
+  // ticked: the part flips
+  const b = flipPart(tree, new Set([K]), ['other'], 'roth');
+  expect([arr(b.ticked), b.hidden]).toEqual([[K], ['roth', 'other']]);
+  // the last part switched off: the 401k goes, every part shown for the next time
+  const c = flipPart(tree, new Set([A1, K]), ['pretax', 'employer', 'other'], 'roth');
+  expect([arr(c.ticked), c.hidden]).toEqual([[A1], []]);
+});
+
+test('a click on a part: the 401k ticked with only that part, the rest of the scope stays', () => {
+  const a = pickPart(tree, new Set(), 'employer');
+  expect([arr(a.ticked), a.hidden]).toEqual([[K], ['roth', 'pretax', 'other']]);
+  expect(arr(pickPart(tree, new Set([A1, K]), 'other').ticked)).toEqual([A1, K]);
 });

@@ -5,10 +5,9 @@
 //   and ADP subgroup we would not need [the page prefixes]"); a page is shown only where the scope has data for it
 // - REFERENCE_PAGES: the seven pages of today (Fidelity Summary ... ADP Activity), kept as they are for comparing the new
 //   numbers with them (owner 2026-12-03: "requirement for site map and having previous pages versions backup in this
-//   sitemap should remain"); until the scope tree takes over they are the tabs the app draws
+//   sitemap should remain"): reached from the site map at their own addresses, never saved as the page to open
 import type { Shelter } from '../../shared/tax';
 import { t } from './i18n';
-import type { MainTab } from './prefs';
 
 export const PAGES = ['summary', 'positions', 'activity', 'reports', 'taxes', 'salary'] as const;
 export type Page = (typeof PAGES)[number];
@@ -57,8 +56,24 @@ export function openPage<T extends string>(wanted: T, visible: readonly T[]): T 
   return visible.indexOf(wanted) >= 0 ? wanted : visible[0] ?? null;
 }
 
+/**
+ * Taxes shows the Fidelity Taxes cards (the tax added by the taxable accounts) while the scope has a taxable Fidelity
+ * account and Fidelity's tax summary has a year, and the pay of the year while the scope has the ADP Workforce pay (the
+ * Work leaf stands only while the Workforce read has a year or a W-2, app/pay-taxes.ts); so the Work leaf alone shows
+ * Taxes only (the plan: "only ADP Workforce -> only salary and taxes pages"). The 401k section comes later (the plan,
+ * PR 9). Salary has no page of its own yet: its numbers are the pay card of Taxes. The other pages as visiblePages says
+ */
+export function shownPages(f: PageFacts, have: { taxYears: boolean }): Page[] {
+  return visiblePages(f).filter((p) => (p === 'taxes' ? (have.taxYears && f.taxable) || f.pay : p !== 'salary'));
+}
+
+// the pages of before the tree, in their order (owner 2026-11-29: the pages of one source carry its name, the ADP 401k
+// ones after Fidelity's)
+export const REFERENCE_TABS = ['summary', 'positions', 'activity', 'reports', 'taxes', 'adpSummary', 'adpActivity'] as const;
+export type RefTab = (typeof REFERENCE_TABS)[number];
+
 /** a page of today, kept for comparing: its tab, the source it shows and the new page it becomes */
-export interface ReferencePage { tab: MainTab; source: 'fidelity' | 'adp'; page: Page }
+export interface ReferencePage { tab: RefTab; source: 'fidelity' | 'adp'; page: Page }
 
 // the order of today's tabs (owner 2026-11-29: the pages of one source carry its name, the ADP 401k ones after Fidelity's)
 export const REFERENCE_PAGES: readonly ReferencePage[] = [
@@ -72,15 +87,23 @@ export const REFERENCE_PAGES: readonly ReferencePage[] = [
 ];
 
 /** the name of a page of today, its source first (owner 2026-11-29: "Fidelity Summary, Fidelity Positions and Fidelity Activity") */
-export const referenceName = (tab: MainTab): string => ({ summary: t('Fidelity Summary'), positions: t('Fidelity Positions'), activity: t('Fidelity Activity'), reports: t('Fidelity Reports'), taxes: t('Fidelity Taxes'), adpSummary: t('ADP Summary'), adpActivity: t('ADP Activity') })[tab];
+export const referenceName = (tab: RefTab): string => ({ summary: t('Fidelity Summary'), positions: t('Fidelity Positions'), activity: t('Fidelity Activity'), reports: t('Fidelity Reports'), taxes: t('Fidelity Taxes'), adpSummary: t('ADP Summary'), adpActivity: t('ADP Activity') })[tab];
 
 /** the source of a page of today: the ADP pages show the 401k's money sources in the strip, the rest the Fidelity accounts */
-export const referenceSource = (tab: MainTab): 'fidelity' | 'adp' => REFERENCE_PAGES.find((r) => r.tab === tab)?.source ?? 'fidelity';
+export const referenceSource = (tab: RefTab): 'fidelity' | 'adp' => REFERENCE_PAGES.find((r) => r.tab === tab)?.source ?? 'fidelity';
 
 /**
- * Today's tabs with data: the ADP pages once the 401k history is there (owner 2026-11-30), Fidelity Taxes once Fidelity's
- * tax summary has a year (owner 2026-12-03); the rest always
+ * Today's tabs with data: the ADP pages once the 401k history is there (owner 2026-11-30), the Fidelity ones once
+ * Fidelity is read, Fidelity Taxes once its tax summary has a year (owner 2026-12-03)
  */
-export function referenceTabs(have: { adp: boolean; taxYears: boolean }): MainTab[] {
-  return REFERENCE_PAGES.filter((r) => (r.tab === 'taxes' ? have.taxYears : r.source === 'adp' ? have.adp : true)).map((r) => r.tab);
+export function referenceTabs(have: { fidelity: boolean; adp: boolean; taxYears: boolean }): RefTab[] {
+  return REFERENCE_PAGES.filter((r) => (r.source === 'adp' ? have.adp : have.fidelity && (r.tab !== 'taxes' || have.taxYears))).map((r) => r.tab);
 }
+
+/** a source's last read: its name and the ISO time */
+export interface Read { name: string; at: string }
+/**
+ * The "As of" right of the tabs (the scope tree plan, 2026-12-03): the oldest read among the sources shown, so no number
+ * on the page is newer than it says; null when nothing is shown
+ */
+export const oldestRead = (reads: readonly Read[]): Read | null => reads.reduce<Read | null>((old, r) => (!old || r.at < old.at ? r : old), null);

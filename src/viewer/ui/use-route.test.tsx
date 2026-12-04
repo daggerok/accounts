@@ -1,8 +1,9 @@
 /// <reference types="bun" />
 /// <reference types="node" />
 /// <reference lib="esnext" />
-// The page in the address with the app's own hook: the address wins on load, a page chosen later adds a history step,
-// Back opens the page before
+// The page in the address with the app's own hook (the scope tree plan, 2026-12-03): a reference copy in the address is
+// drawn on load but never saved, a page chosen later adds a history step, the same page under another scope writes over
+// its step, Back opens the page before, an address typed by hand opens its page and scope
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 
@@ -12,44 +13,67 @@ beforeAll(() => {
 });
 afterAll(() => GlobalRegistrator.unregister());
 
-test('a hash wins on load, a tab click writes it, Back and a typed address open their page', async () => {
+const wait = () => new Promise((r) => setTimeout(r, 20));
+
+test('a reference copy is drawn from the address and never saved; pages push, a scope writes over, Back and typed addresses work', async () => {
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { prefs, setPrefs } = await import('../app/prefs');
+  const { buildTree, scopeWord } = await import('../app/scope-tree');
   const { useStore } = await import('./useStore');
-  const { useRoute } = await import('./useRoute');
-  setPrefs({ tab: 'positions' });
+  const { goPage, goReference, goSitemap, useRoute } = await import('./useRoute');
+  // made-up accounts and the 401k
+  const tree = buildTree({ fidelity: [{ number: 'X0001111', name: 'Alpha', group: 'Investment' }, { number: 'X0002222', name: 'Beta', group: 'Investment' }], k401: true });
+  setPrefs({ tab: 'positions', scope: ['all'] });
   const drawn: string[] = [];
   function Page() {
     const pr = useStore(prefs);
-    useRoute(pr.tab);
-    drawn.push(pr.tab);
-    return <span>{pr.tab}</span>;
+    const view = useRoute(pr.tab, scopeWord(tree, pr.scope));
+    const what = view.kind === 'page' ? pr.tab : view.kind === 'reference' ? `ref:${view.tab}` : 'sitemap';
+    drawn.push(what);
+    return <span>{what}</span>;
   }
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
   const steps = history.length;
   await act(async () => root.render(<Page />));
-  // the saved Positions gave way to the page in the address, and the address stayed as it was, with no new step
-  expect(prefs.get().tab).toBe('adpSummary');
+  // the reference copy in the address is drawn, the saved page stays Positions, the address stays with no new step
+  expect(drawn[drawn.length - 1]).toBe('ref:adpSummary');
+  expect(prefs.get().tab).toBe('positions');
   expect(location.hash).toBe('#adp-summary');
   expect(history.length).toBe(steps);
   expect(location.pathname).toBe('/accounts/');
-  // a page chosen: its address, one step more
-  await act(async () => setPrefs({ tab: 'reports' }));
-  expect(location.hash).toBe('#fidelity-reports');
-  expect(history.length).toBe(steps + 1);
-  // Back: the page before
-  await act(async () => { history.back(); await new Promise((r) => setTimeout(r, 20)); });
-  expect(location.hash).toBe('#adp-summary');
-  expect(prefs.get().tab).toBe('adpSummary');
-  // an address typed by hand opens its page; an unknown one keeps the page and is written over
-  await act(async () => { location.hash = '#fidelity-taxes'; window.dispatchEvent(new Event('hashchange')); });
-  expect(prefs.get().tab).toBe('taxes');
-  await act(async () => { history.replaceState(null, '', '#X10000001'); window.dispatchEvent(new Event('hashchange')); });
-  expect(prefs.get().tab).toBe('taxes');
-  expect(location.hash).toBe('#fidelity-taxes');
-  await act(async () => setPrefs({ tab: 'summary' }));
+  // another reference copy: one step more
+  await act(async () => goReference('summary'));
   expect(location.hash).toBe('#fidelity-summary');
+  expect(history.length).toBe(steps + 1);
+  // a page of the tree: saved, its address with the scope word, one step more
+  await act(async () => goPage('reports'));
+  expect(prefs.get().tab).toBe('reports');
+  expect(location.hash).toBe('#reports/all');
+  expect(history.length).toBe(steps + 2);
+  // the same page under another scope writes over its step; a custom scope leaves the word out
+  await act(async () => setPrefs({ scope: ['fidelity'] }));
+  expect(location.hash).toBe('#reports/fidelity');
+  await act(async () => setPrefs({ scope: ['fidelity:X0001111'] }));
+  expect(location.hash).toBe('#reports');
+  expect(history.length).toBe(steps + 2);
+  // the site map: one step more; Back: the page before, its saved page drawn
+  await act(async () => goSitemap());
+  expect(location.hash).toBe('#sitemap');
+  expect(history.length).toBe(steps + 3);
+  await act(async () => { history.back(); await wait(); });
+  expect(location.hash).toBe('#reports');
+  expect(drawn[drawn.length - 1]).toBe('reports');
+  await act(async () => { history.back(); await wait(); });
+  expect(drawn[drawn.length - 1]).toBe('ref:summary');
+  expect(prefs.get().tab).toBe('reports');
+  // an address typed by hand opens its page and scope; an unknown one keeps the page and is written over
+  await act(async () => { location.hash = '#summary/adp'; window.dispatchEvent(new Event('hashchange')); });
+  expect(prefs.get()).toMatchObject({ tab: 'summary', scope: ['adp'] });
+  expect(drawn[drawn.length - 1]).toBe('summary');
+  await act(async () => { history.replaceState(null, '', '#X10000001'); window.dispatchEvent(new Event('hashchange')); });
+  expect(prefs.get().tab).toBe('summary');
+  expect(location.hash).toBe('#summary/adp');
   await act(async () => root.unmount());
 });
