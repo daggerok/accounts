@@ -107,6 +107,30 @@ export function parseDataset(json: string): Dataset | null {
   }
 }
 
+/**
+ * Whether the copied Positions view had the columns of the sector and the dividends on any security row (owner
+ * 2026-12-04: "what is wrong with dividends?", "why sector allocation is other only?": the view copied that day showed
+ * only the overview columns, so the Dividends card went empty and every position fell into Other)
+ */
+export function hasViewColumns(ps: readonly Position[]): boolean {
+  const rows = ps.filter((p) => p.kind === 'position');
+  return !rows.length || rows.some((p) => 'sector' in p.fields || 'ex_date' in p.fields || 'distribution_yield' in p.fields);
+}
+// the values only such columns give: kept from the previous read of the same position while a view without them is copied
+const VIEW_KEYS = ['sector', 'industry', 'marketCap', 'marketCapText', 'distRate', 'secYield', 'estAnnualIncome', 'dividendAmount', 'paymentFrequency', 'exDate', 'payDate'] as const;
+/** the new positions with the view's values of their previous copy where the new view does not have them */
+export function keepViewValues(prev: readonly Position[], next: Position[]): Position[] {
+  if (hasViewColumns(next)) return next;
+  const old = new Map(prev.map((p) => [`${p.account}|${p.kind}|${p.symbol}`, p] as [string, Position]));
+  return next.map((p) => {
+    const o = old.get(`${p.account}|${p.kind}|${p.symbol}`);
+    if (!o) return p;
+    const add: Partial<Position> = {};
+    VIEW_KEYS.forEach((k) => { if (p[k] === undefined && o[k] !== undefined) (add as Record<string, unknown>)[k] = o[k]; });
+    return Object.keys(add).length ? { ...p, ...add } : p;
+  });
+}
+
 // A read of one page may hold only some accounts (one account selected on the site): the accounts it holds replace
 // theirs, the others are kept from the previous copy
 export function mergeDatasets(prev: Dataset | null, next: Dataset): Dataset {
@@ -114,7 +138,7 @@ export function mergeDatasets(prev: Dataset | null, next: Dataset): Dataset {
   const fresh = new Set(next.positions.map((p) => p.account).concat(next.accounts.filter((a) => next.positions.some((p) => p.account === a.number)).map((a) => a.number)));
   const accounts = new Map(prev.accounts.map((a) => [a.number, a]));
   next.accounts.forEach((a) => accounts.set(a.number, { ...accounts.get(a.number), ...a }));
-  const positions = prev.positions.filter((p) => !fresh.has(p.account)).concat(next.positions);
+  const positions = prev.positions.filter((p) => !fresh.has(p.account)).concat(keepViewValues(prev.positions, next.positions));
   const history = prev.history || next.history ? mergeHistory(prev.history, next.history) : undefined;
   const historyAt = [prev.historyAt, next.historyAt].filter(Boolean).sort().pop();
   // the betas come from their own daily run, a read of the grid has none: the stored ones stay

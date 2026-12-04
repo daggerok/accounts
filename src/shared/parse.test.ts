@@ -51,3 +51,11 @@ test('buildDataset: accounts from the list completed by the grid totals, cash an
   expect(lone.accounts.map((a) => a.group)).toEqual(['Other', 'Other']);
   expect(buildDataset({ rows: [], sidebar: [], asOf: null, builtAt: 't' }).warnings).toEqual(['the positions grid had no rows']);
 });
+
+test('a view with no dividend columns: the dividend event Fidelity attaches to the row gives the dates and the amount', () => {
+  const p = positionOf({ rowType: 'POSITION', actNum: 'X10000001', sym: { name: 'CCCC' }, meta: { securityType: 'Equity', distributionEvents: { dividend: { exDate: 'Dec-20-2026', payDate: 'Jan-05-2027', perShareAmount: 0.3 } } } } as unknown as Parameters<typeof positionOf>[0])!;
+  expect([p.exDate, p.payDate, p.dividendAmount]).toEqual(['2026-12-20', '2027-01-05', 0.3]);
+  // the view's own columns win
+  const a = positionOf(ROWS[2]!)!;
+  expect([a.exDate, a.payDate]).toEqual(['2026-12-12', '2027-01-05']);
+});

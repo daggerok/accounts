@@ -82,3 +82,9 @@ test('transactions answers: every payment row has the day it posted', () => {
   expect(broken[0]!.problem).toContain('2 of 3 payments');
   expect(checkTransactions({ data: {} })).toEqual([]); // no list: parseTransactions already stops the read
 });
+
+test('a Positions view with only the overview columns is told at once (owner 2026-12-04: "what is wrong with dividends?")', () => {
+  const overview = clone().map((r) => { if (r.rowType === 'POSITION') { delete r.sector; delete r.exDvDte; delete r.distYld; } return r; });
+  expect(errors(checkGridRows(overview))).toEqual([{ id: 'grid.view', level: 'error', problem: 'the Positions view has no Sector, Ex-date or Dist. yield column: choose a view with them on Fidelity Positions' }]);
+  expect(checkGridRows(clone()).some((f) => f.id === 'grid.view')).toBe(false);
+});

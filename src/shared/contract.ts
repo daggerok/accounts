@@ -22,6 +22,8 @@ export const CLAUSES: Clause[] = [
   { id: 'grid.fields', what: 'the fields we read on each row kind exist, cells as { val, disp }, names as text', source: 'positions grid rows', usedIn: ['src/shared/parse.ts', 'src/shared/sheets/tabs.ts'] },
   { id: 'grid.dates', what: 'dates shown as Mon-DD-YYYY (Dec-12-2026) or --', source: 'exDvDte, pyDte of positions', usedIn: ['src/shared/parse.ts'] },
   { id: 'grid.percents', what: 'percents in percent units: val 4.06 is shown as 4.06%', source: 'todGLPct, totGLPct, actPer', usedIn: ['src/shared/parse.ts', 'src/viewer/ui/format.ts'] },
+  // owner 2026-12-04 ("what is wrong with dividends?"): the script copies the columns the Positions view shows
+  { id: 'grid.view', what: 'the Positions view shows the Sector, Ex-date and Dist. yield columns (Sector allocation, Dividends, rates)', source: 'the view chosen on /ftgw/digital/portfolio/positions', usedIn: ['src/shared/parse.ts', 'src/shared/model.ts'] },
   { id: 'sidebar', what: 'the account list: .acct-selector__group (-name), __acct-wrapper, __acct-name, __acct-num, __balance-wrapper', source: 'left column of the portfolio pages', usedIn: ['src/userscript/read.ts'] },
   { id: 'asOf', what: 'the line "As of Nov-23-2026 9:37 p.m. ET"', source: 'portfolio pages', usedIn: ['src/userscript/read.ts', 'src/shared/sheets/sync.ts'] },
   { id: 'refresh', what: 'a button named "Refresh Positions" (👀 Watch presses it)', source: 'positions grid toolbar', usedIn: ['src/userscript/watch.ts'] },
@@ -81,6 +83,11 @@ export function checkGridRows(rows: Array<Record<string, unknown>>): Finding[] {
   fields(REQUIRED, 'error');
   fields(OPTIONAL, 'warning');
   const positions = rows.filter((r) => r.rowType === 'POSITION');
+  // a view without them is the owner's choice on the page, not a change of Fidelity, but it empties three cards: an
+  // error, so the panel and a notice say it at once (the values of the previous read are kept meanwhile, model.ts)
+  if (positions.length && !positions.some((r) => ['sector', 'exDvDte', 'distYld'].some((k) => get(r, k) !== undefined && get(r, k) !== null))) {
+    out.push({ id: 'grid.view', level: 'error', problem: 'the Positions view has no Sector, Ex-date or Dist. yield column: choose a view with them on Fidelity Positions' });
+  }
   const dates = positions.flatMap((r) => ['exDvDte', 'pyDte'].map((k) => (get(r, k) as { disp?: unknown } | undefined)?.disp)).filter((d) => d !== undefined && d !== null).map(String);
   const badDates = dates.filter((d) => !/^[A-Z][a-z]{2}-\d{2}-\d{4}$/.test(d) && d.trim() !== '--' && d.trim() !== '');
   if (badDates.length) out.push({ id: 'grid.dates', level: 'error', problem: `dates in another format, e.g. "${badDates[0]}" (${badDates.length} of ${dates.length})` });

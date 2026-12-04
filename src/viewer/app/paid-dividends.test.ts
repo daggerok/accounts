@@ -39,8 +39,9 @@ test('which date puts a dividend in the past window: the chosen date chips, else
 });
 
 test('past dividends by ex date: earned this month, paid or still to come; by pay date: the money paid; both: either', () => {
-  // ex date in December: KO paid (real money), HD earned and still to come (20 at today's shares); NOV's ex date was in November
-  expect(rows({ ex: true, pay: false })).toEqual([['KO', 10, 0], ['HD', 20, 20]]);
+  // ex date in December: KO paid (real money), HD earned and still to come (20 at today's shares); NOV's ex date was in
+  // November; the sold OLD has no known ex date: its pay date in December counts (owner 2026-12-04: "no past as well")
+  expect(rows({ ex: true, pay: false })).toEqual([['KO', 10, 0], ['HD', 20, 20], ['OLD', 2, 0]]);
   // pay date in December: KO, NOV and the sold OLD; HD pays on the 17th
   expect(rows({ ex: false, pay: true })).toEqual([['KO', 10, 0], ['NOV', 10, 0], ['OLD', 2, 0]]);
   expect(rows({ ex: true, pay: true })).toEqual([['KO', 10, 0], ['HD', 20, 20], ['NOV', 10, 0], ['OLD', 2, 0]]);
@@ -55,4 +56,9 @@ test('the past money by tax and the order of the rows', () => {
   expect(sortPaid(all, [], TODAY).map((r) => r.u.symbol)).toEqual(['HD', 'NOV', 'KO', 'OLD']); // the newest pay date first (HD's is the 17th)
   expect(sortPaid(all, ['payout'], TODAY).map((r) => r.u.symbol)).toEqual(['HD', 'NOV', 'KO', 'OLD']); // KO and NOV both 10: the newer pay first
   expect(sortPaid(all, ['exDate'], TODAY).map((r) => r.u.symbol)).toEqual(['HD', 'KO', 'NOV', 'OLD']);
+});
+
+test('a view with no Ex-date column: every payment of the window still counts by its pay date', () => {
+  const bare = PS.map((p) => ({ ...p, exDate: undefined, payDate: undefined, dividendAmount: undefined }));
+  expect(paidDividends(ROWS, ACCOUNTS, bare, 'all', '2026-12-01', TODAY, { ex: true, pay: false }, SIDE).map((r) => [r.u.symbol, r.u.payout])).toEqual([['OLD', 2], ['KO', 10], ['NOV', 10]]);
 });
