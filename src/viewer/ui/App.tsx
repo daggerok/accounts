@@ -36,6 +36,7 @@ import { Taxes } from './Taxes';
 import { animate } from './animate';
 import { readTime } from './format';
 import { GutterScrollbars } from './GutterScrollbars';
+import { useRoute } from './useRoute';
 import { useStore } from './useStore';
 import { useTheme } from './useTheme';
 import { PHONE_QUERY, useMedia } from './useMedia';
@@ -60,6 +61,8 @@ export function App() {
   // shown falls back to Summary
   const taxYearsRead = taxYears(rawDs?.taxSummary).length > 0;
   const tabs = useMemo(() => referenceTabs({ adp: !!adp, taxYears: taxYearsRead }), [adp, taxYearsRead]);
+  // the page in the address (app/route.ts): a hash wins on load, a page click writes it, so Back works
+  useRoute(pr.tab);
   const openTab: MainTab = tabs.indexOf(pr.tab) >= 0 ? pr.tab : 'summary';
   // the pages of the ADP 401k show its money sources in the strip, the rest the Fidelity accounts (app/pages.ts)
   const adpPage = referenceSource(openTab) === 'adp';
