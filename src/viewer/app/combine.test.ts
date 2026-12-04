@@ -67,7 +67,7 @@ test('an amount cut by shares adds up to the cent, the last part takes the round
 
 test('tax treatment: taxable, tax-free later (Roth IRAs + the 401k\'s Roth part), taxed when taken out (the rest of the retirement money)', () => {
   const s = taxTreatment({ taxable: 1000, roth: 300, deferred: 200, k401: { balance: 1000, putIn: { roth: 250, pretax: 500, employer: 250 } } });
-  expect(s.map((x) => [x.name, x.value])).toEqual([['Taxed when taken out', 950], ['Taxable', 1000], ['Tax-free later (Roth)', 550]].sort((a, b) => (b[1] as number) - (a[1] as number)));
+  expect(s.map((x) => [x.name, x.value])).toEqual([['Tax-deferred', 950], ['Taxable', 1000], ['Tax-free', 550]].sort((a, b) => (b[1] as number) - (a[1] as number)));
   expect(s.reduce((x, y) => x + y.value, 0)).toBe(2500);
   expect(s.reduce((x, y) => x + y.pct, 0)).toBeCloseTo(100);
   expect(taxTreatment({ taxable: 10, roth: 0, deferred: 0 }).map((x) => x.name)).toEqual(['Taxable']);

@@ -22,6 +22,7 @@ import { ChangeRow, FactRow, ReturnFacts } from './BalanceHead';
 import { Card } from './Card';
 import { Empty } from './Empty';
 import { GainLoss } from './GainLoss';
+import { EdgeScrollRow } from './EdgeScrollRow';
 import { CheckLine, How } from './HowCheck';
 import { maskAccount, pct, signedPct, signedUsd, usd } from './format';
 import { useStore } from './useStore';
@@ -74,8 +75,10 @@ export const CombinedSummary = memo(function CombinedSummary({ ds, accounts, adp
 
   // the table on the card and bigger in its ⤢ window, where every column has room
   const pnlTable = (big: boolean) => pnl && (
-    <div className="overflow-x-auto">
-      <table className={`w-full whitespace-nowrap ${big ? 'text-sm' : 'text-xs'}`} data-mix-pnl={big ? 'big' : 'card'}>
+    // wider than a card: it scrolls sideways with the faded edge and the ‹ › of the chip strips, so a cut column shows
+    // there is more (owner 2026-12-03 review: the Total column was cut with no sign of a scroll)
+    <EdgeScrollRow label={t('Profit and loss by kind')} items="thead th" prevLabel={t('Previous columns')} nextLabel={t('Next columns')}>
+      <table className={`w-full flex-none whitespace-nowrap ${big ? 'text-sm' : 'text-xs [&_td:first-child]:min-w-24 [&_td:first-child]:whitespace-normal [&_td:first-child]:pr-1'}`} data-mix-pnl={big ? 'big' : 'card'}>
         <thead><tr className="text-slate-500 dark:text-slate-400 [&>th]:font-normal">
           <th />{pnl.columns.map((c) => <th key={c.id} className="pl-3 text-right"><div className="font-medium">{COLUMN_NAME()[c.id]![0]}</div><div>{COLUMN_NAME()[c.id]![1]}</div></th>)}<th className="pl-3 text-right font-medium">{t('Total')}</th>
         </tr></thead>
@@ -88,7 +91,7 @@ export const CombinedSummary = memo(function CombinedSummary({ ds, accounts, adp
           <tr><td className="text-slate-500 dark:text-slate-400">{t('Return, % of the money put in')}</td>{pnl.columns.map((c) => <td key={c.id} className="num pl-3 text-right">{signedPct(c.pct)}</td>)}<td className="num pl-3 text-right">{signedPct(pnl.pct)}</td></tr>
         </tbody>
       </table>
-    </div>
+    </EdgeScrollRow>
   );
 
   // Income received: the windows of the Fidelity Income card, the 401k's dividends and earnings of the same days
@@ -102,12 +105,12 @@ export const CombinedSummary = memo(function CombinedSummary({ ds, accounts, adp
   const putOf = (id: string) => put.rows.find((r) => r.id === id);
 
   // allocations: dollars summed per name over the Fidelity positions and the 401k, percents from the summed dollars
-  const words = { taxable: t('Taxable'), free: t('Tax-free later (Roth)'), deferred: t('Taxed when taken out') };
+  const words = { taxable: t('Taxable'), free: t('Tax-free'), deferred: t('Tax-deferred') };
   const sheltered = (id: string) => sumUsd(byShelter(accounts).filter((g) => g.id === id).flatMap((g) => g.accounts.map((a) => a.balance ?? 0)));
   const tax = taxTreatment({ taxable: sheltered('taxable'), roth: sheltered('free'), deferred: sheltered('deferred'), k401: { balance: k.balance, putIn: k.bySource } }, words);
-  const fundName = t('401k fund');
+  const fundName = t('401k');
   const types = slicesOf(base.types.map((s) => [s.name, s.value] as const).concat([[fundName, k.balance] as const]));
-  const sectorName = t('Fund with no sector split (401k)');
+  const sectorName = t('401k');
   const sectors = slicesOf(base.sectors.map((s) => [s.name, s.value] as const).concat([[sectorName, k.balance] as const]));
   const fPositions = (xs: Slice[]) => sumUsd(xs.map((s) => s.value));
   const sliceCheck = (xs: Slice[], of: number) => sameUsd(sumUsd(xs.map((s) => s.value)), of) && whole(xs.map((s) => s.pct));

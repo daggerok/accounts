@@ -111,7 +111,7 @@ export function cut(amount: number, shares: Readonly<Record<string, number>>): A
 
 /** the balances by how they are taxed later: the Fidelity accounts by shelter, the 401k by the money each of its sources put in */
 export interface TaxTreatmentInput { taxable: number; roth: number; deferred: number; k401?: { balance: number; putIn: { roth: number; pretax: number; employer: number } } }
-export const TAX_TREATMENT_WORDS = { taxable: 'Taxable', free: 'Tax-free later (Roth)', deferred: 'Taxed when taken out' };
+export const TAX_TREATMENT_WORDS = { taxable: 'Taxable', free: 'Tax-free', deferred: 'Tax-deferred' };
 
 /**
  * Tax treatment of the whole scope: taxable accounts; tax-free later = the Roth IRAs + the 401k's Roth part; taxed when
