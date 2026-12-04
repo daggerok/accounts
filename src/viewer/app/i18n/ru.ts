@@ -6,6 +6,12 @@ export const RU: Record<string, string> = {
   'Previous pages': 'Предыдущие страницы',
   'Next pages': 'Следующие страницы',
   'Fidelity Summary': 'Fidelity Сводка',
+  // the pages of the scope tree, no source in the name (app/pages.ts)
+  'Summary': 'Сводка',
+  'Positions': 'Позиции',
+  'Activity': 'Операции',
+  'Reports': 'Отчёты',
+  'Salary': 'Зарплата',
   'Saved login': 'Сохранённый логин',
   'The script panel on the sites opens. Click to keep it minimized': 'Панель скрипта на сайтах открывается. Нажмите, чтобы держать её свёрнутой',
   'The script panel on the sites stays minimized. Click to open it': 'Панель скрипта на сайтах свёрнута. Нажмите, чтобы открывать её',
