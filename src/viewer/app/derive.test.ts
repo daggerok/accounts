@@ -602,3 +602,18 @@ test('median of a month, quarter or year: the periods from the one of the first 
   expect(incomeMedian({ ...s, synced: {} }, [acct], [], 'all', '2026-12-02', 'Y')).toBeNull();
   expect([median([3, 1, 2]), median([1, 4]), median([1.005, 2])]).toEqual([2, 2.5, 1.5]);
 });
+
+test('the strip on the scope tree, kept in today\'s words: ticked leaves, folds, moves', async () => {
+  const { leavesOfScope, scopeOfLeaves, foldKey, moveChip } = await import('./derive');
+  const acc = (number: string, group: string) => ({ number, name: number, group, asOf: 't' });
+  const d = { ...ds, accounts: [acc('A', 'Investment'), acc('B', 'Investment'), acc('R1', 'Retirement')] };
+  expect(Array.from(leavesOfScope(d, 'group:Investment'))).toEqual(['fidelity:A', 'fidelity:B']);
+  expect(Array.from(leavesOfScope(d, 'none'))).toEqual([]);
+  expect(scopeOfLeaves(d, new Set(['fidelity:R1']))).toBe('account:R1');
+  expect(scopeOfLeaves(d, new Set(['fidelity:A', 'fidelity:B', 'fidelity:R1']))).toBe('all');
+  expect(scopeOfLeaves(d, new Set(['fidelity:gone']))).toBe('none');
+  expect([foldKey('all'), foldKey('group:fidelity/Retirement')]).toEqual([ALL_FOLD, 'Retirement']);
+  expect(moveChip(d, 'fidelity:B', 'fidelity:A')).toEqual({ accountOrder: ['B', 'A', 'R1'] });
+  expect(moveChip(d, 'group:fidelity/Retirement', 'group:fidelity/Investment')).toEqual({ groupOrder: ['Retirement', 'Investment'] });
+  expect(moveChip(d, 'fidelity:A', 'group:fidelity/Retirement')).toBeNull();
+});

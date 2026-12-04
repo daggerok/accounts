@@ -5,7 +5,7 @@ import type { Account, Dataset, Position } from '../../shared/model';
 import { incomeReceived, isIncome, type TxnStore } from '../../shared/transactions';
 import { incomeTax, type IncomeTax } from './income-tax';
 import type { Scope } from './prefs';
-import { FIDELITY, buildTree, fidelityLeaf, framedNodes, groupAccounts, groupId, scopeOf as leavesShown, toggleLeaf, toggleNode, type ScopeNode } from './scope-tree';
+import { FIDELITY, ROOT, buildTree, fidelityLeaf, framedNodes, groupAccounts, groupId, scopeOf as leavesShown, toggleLeaf, toggleNode, type ScopeNode } from './scope-tree';
 import { addDays, addMonths } from '../../shared/dates';
 import { perYear } from '../../shared/typed-columns';
 
@@ -31,6 +31,23 @@ const numbersOf = (tree: ScopeNode, leaves: ReadonlySet<string>): string[] => le
 // a node of the tree as the key of its chip in today's strip: all, group:<name>, account:<number>
 const GROUP_KEY = groupId(FIDELITY, '');
 const chipKey = (id: string): string => (id.startsWith(GROUP_KEY) ? `group:${id.slice(GROUP_KEY.length)}` : id.startsWith(fidelityLeaf('')) ? `account:${id.slice(fidelityLeaf('').length)}` : id);
+
+/** the scope kept in today's words as the ticked leaves of the tree ('none': nothing ticked, 'all': every leaf) */
+export const leavesOfScope = (ds: Dataset, scope: Scope): Set<string> => leafSet(accountsIn(ds, scope).map((a) => a.number));
+/** the ticked leaves of the strip as the scope kept in today's words */
+export const scopeOfLeaves = (ds: Dataset, leaves: ReadonlySet<string>): Scope => scopeOf(ds, numbersOf(fidelityTree(ds), leaves));
+/** a chip of the strip as its mark in `Prefs.collapsed`: ALL_FOLD for the root, the name of a group */
+export const foldKey = (id: string): string => (id === ROOT ? ALL_FOLD : id.startsWith(GROUP_KEY) ? id.slice(GROUP_KEY.length) : id);
+/**
+ * A chip dropped before another of its parent (a drag or Alt+arrows on the strip) as the owner's order to keep: accounts
+ * within their group (`accountOrder`), groups as a whole (`groupOrder`); null for chips that do not move together
+ */
+export function moveChip(ds: Dataset, moved: string, target: string): { accountOrder: string[] } | { groupOrder: string[] } | null {
+  const leaf = fidelityLeaf('');
+  if (moved.startsWith(leaf) && target.startsWith(leaf)) return { accountOrder: moveAccount(ds.accounts, moved.slice(leaf.length), target.slice(leaf.length)) };
+  if (moved.startsWith(GROUP_KEY) && target.startsWith(GROUP_KEY)) return { groupOrder: moveGroup(groupsOf(ds).map((g) => g.name), moved.slice(GROUP_KEY.length), target.slice(GROUP_KEY.length)) };
+  return null;
+}
 
 /**
  * The owner's own order (owner 2026-11-24): groups move as a whole with their accounts, accounts move inside their

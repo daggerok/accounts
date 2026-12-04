@@ -87,14 +87,18 @@ test('the slide panel lies over the page: a press on the page or Esc closes it, 
 test('Enter and Space press a chip; Enter and a click on its checkbox do not', async () => {
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
-  const { AccountTabs } = await import('./AccountTabs');
+  const { ScopeStrip } = await import('./ScopeStrip');
+  const { buildTree } = await import('../app/scope-tree');
+  const { foldKey, leavesOfScope, scopeOfLeaves } = await import('../app/derive');
   // made-up accounts
   const ds = { version: 1, builtAt: '2026-01-01T00:00:00Z', asOf: null, warnings: [], positions: [], accounts: [{ number: 'X0001111', name: 'Alpha', group: 'Investment', asOf: '' }, { number: 'X0002222', name: 'Beta', group: 'Investment', asOf: '' }] } as unknown as Dataset;
   const folds: string[] = [];
   const scopes: string[] = [];
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
-  await act(async () => root.render(<AccountTabs ds={ds} scope="all" collapsed={[]} onScope={(s) => scopes.push(s)} onFold={(n) => folds.push(n)} onMove={() => {}} onMoveGroup={() => {}} />));
+  // wired as the app wires it (ui/App.tsx): the scope and the folds kept in today's words
+  await act(async () => root.render(<ScopeStrip root={buildTree({ fidelity: ds.accounts })} shown={leavesOfScope(ds, 'all')} folded={() => false}
+    onShown={(next) => scopes.push(scopeOfLeaves(ds, next))} onFold={(id) => folds.push(foldKey(id))} onMove={() => {}} />));
   const all = document.querySelector('[data-scope="all"]')!;
   const box = all.querySelector('input')!;
   await act(async () => { box.dispatchEvent(key('Enter')); });
@@ -107,7 +111,7 @@ test('Enter and Space press a chip; Enter and a click on its checkbox do not', a
   await act(async () => { box.parentElement!.click(); });
   expect(scopes).toEqual(['none']);
   expect(folds).toEqual(['*']);
-  await act(async () => { document.querySelector('[data-scope="account:X0001111"]')!.dispatchEvent(key('Enter')); });
+  await act(async () => { document.querySelector('[data-scope="fidelity:X0001111"]')!.dispatchEvent(key('Enter')); });
   expect(scopes).toEqual(['none', 'account:X0001111']);
   await act(async () => root.unmount());
 });
@@ -115,8 +119,9 @@ test('Enter and Space press a chip; Enter and a click on its checkbox do not', a
 test('Alt+Left and Alt+Right move an account inside its group and a group among the groups, the focus stays on the chip', async () => {
   const { act, useState } = await import('react');
   const { createRoot } = await import('react-dom/client');
-  const { AccountTabs } = await import('./AccountTabs');
-  const { moveAccount, moveGroup, groupsOf, orderAccounts } = await import('../app/derive');
+  const { ScopeStrip } = await import('./ScopeStrip');
+  const { buildTree } = await import('../app/scope-tree');
+  const { leavesOfScope, moveChip, orderAccounts } = await import('../app/derive');
   // made-up accounts
   const raw = { version: 1, builtAt: '2026-01-01T00:00:00Z', asOf: null, warnings: [], positions: [], accounts: [
     { number: 'X0001111', name: 'Alpha', group: 'Investment', asOf: '' }, { number: 'X0002222', name: 'Beta', group: 'Investment', asOf: '' },
@@ -126,16 +131,20 @@ test('Alt+Left and Alt+Right move an account inside its group and a group among 
   function Strip() {
     const [order, setOrder] = useState<{ accounts: string[]; groups: string[] }>({ accounts: [], groups: [] });
     const ds = orderAccounts(raw, order.accounts, order.groups);
-    return <AccountTabs ds={ds} scope="all" collapsed={[]} onScope={() => {}} onFold={() => {}}
-      onMove={(m, to) => { moves.push(`${m}>${to}`); setOrder((o) => ({ ...o, accounts: moveAccount(ds.accounts, m, to) })); }}
-      onMoveGroup={(m, to) => { moves.push(`${m}>${to}`); setOrder((o) => ({ ...o, groups: moveGroup(groupsOf(ds).map((g) => g.name), m, to) })); }} />;
+    return <ScopeStrip root={buildTree({ fidelity: ds.accounts })} shown={leavesOfScope(ds, 'all')} folded={() => false} onShown={() => {}} onFold={() => {}}
+      onMove={(m, to) => {
+        moves.push(`${m}>${to}`);
+        const next = moveChip(ds, m, to);
+        if (next && 'accountOrder' in next) setOrder((o) => ({ ...o, accounts: next.accountOrder }));
+        if (next && 'groupOrder' in next) setOrder((o) => ({ ...o, groups: next.groupOrder }));
+      }} />;
   }
   const alt = (k: string, altKey = true) => new KeyboardEvent('keydown', { key: k, altKey, bubbles: true, cancelable: true });
   const names = () => Array.from(document.querySelectorAll('[data-scope]')).map((el) => el.getAttribute('data-scope'));
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
   await act(async () => root.render(<Strip />));
-  const alpha = () => document.querySelector<HTMLElement>('[data-scope="account:X0001111"]')!;
+  const alpha = () => document.querySelector<HTMLElement>('[data-scope="fidelity:X0001111"]')!;
   await act(async () => alpha().focus());
   // the first account cannot go further left, but the key is still taken (not the browser's back)
   const edge = alt('ArrowLeft');
@@ -147,18 +156,18 @@ test('Alt+Left and Alt+Right move an account inside its group and a group among 
   await act(async () => { alpha().querySelector('input')!.dispatchEvent(alt('ArrowRight')); });
   expect(moves).toEqual([]);
   await act(async () => { alpha().dispatchEvent(alt('ArrowRight')); });
-  expect(moves).toEqual(['X0002222>X0001111']);
-  expect(names()).toEqual(['all', 'group:Investment', 'account:X0002222', 'account:X0001111', 'group:Retirement', 'account:X0003333']);
+  expect(moves).toEqual(['fidelity:X0002222>fidelity:X0001111']);
+  expect(names()).toEqual(['all', 'group:fidelity/Investment', 'fidelity:X0002222', 'fidelity:X0001111', 'group:fidelity/Retirement', 'fidelity:X0003333']);
   expect(document.activeElement).toBe(alpha());
   // the last account of a group does not jump into the next group
   await act(async () => { alpha().dispatchEvent(alt('ArrowRight')); });
-  expect(moves).toEqual(['X0002222>X0001111']);
-  const retirement = () => document.querySelector<HTMLElement>('[data-scope="group:Retirement"]')!;
+  expect(moves).toEqual(['fidelity:X0002222>fidelity:X0001111']);
+  const retirement = () => document.querySelector<HTMLElement>('[data-scope="group:fidelity/Retirement"]')!;
   // the account chip losing the focus draws the strip again (the kept focus is let go)
   await act(async () => retirement().focus());
   await act(async () => { retirement().dispatchEvent(alt('ArrowLeft')); });
-  expect(moves).toEqual(['X0002222>X0001111', 'Retirement>Investment']);
-  expect(names()).toEqual(['all', 'group:Retirement', 'account:X0003333', 'group:Investment', 'account:X0002222', 'account:X0001111']);
+  expect(moves).toEqual(['fidelity:X0002222>fidelity:X0001111', 'group:fidelity/Retirement>group:fidelity/Investment']);
+  expect(names()).toEqual(['all', 'group:fidelity/Retirement', 'fidelity:X0003333', 'group:fidelity/Investment', 'fidelity:X0002222', 'fidelity:X0001111']);
   expect(document.activeElement).toBe(retirement());
   // All accounts stays first: no move on it
   const all = document.querySelector<HTMLElement>('[data-scope="all"]')!;
