@@ -112,6 +112,8 @@ export const RU: Record<string, string> = {
   'Previous accounts': 'Предыдущие счета',
   'Next accounts': 'Следующие счета',
   'Previous periods': 'Предыдущие периоды',
+  'Tax-free: the Roth money comes out with no tax': 'Без налога: деньги Roth снимаются без налога',
+  'Tax-deferred: taxed as ordinary income when taken out': 'Налог отложен: при снятии облагается как обычный доход',
   'Next periods': 'Следующие периоды',
   Pages: 'Страницы',
   // the titles of the theme button come from shared/theme themeTitle (English there, keys here)

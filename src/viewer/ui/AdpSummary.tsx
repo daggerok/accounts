@@ -3,7 +3,8 @@ import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { adpFlows, adpHoldings, adpIn, adpSeries, adpTotals, type AdpStore } from '../../shared/adp/mykplan';
 import { AdpHistoryTable } from './AdpHistoryTable';
 import { adpSlices, fundInfo } from '../app/adp-fund';
-import { adpRows, adpShown, taxSlices, type AdpRow, type AdpSourceChip } from '../app/adp-sources';
+import { adpRows, adpShown, sourceTone, taxSlices, type AdpRow, type AdpSourceChip, type SourceKey } from '../app/adp-sources';
+import { TONE_CLASS } from './taxTone';
 import { t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
 import { shownSpans, spanBounds, type Span } from '../app/spans';
@@ -143,8 +144,10 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
         {(() => {
           const cols = contribSpans.map((s) => ({ k: s, name: spanName(s), v: sums.get(s)! }));
           type Sums = (typeof cols)[number]['v'];
-          const line = (name: string, of: (v: Sums) => number, strong?: boolean) => (
-            <tr className={strong ? 'font-semibold' : ''}><td className={strong ? '' : 'text-slate-500 dark:text-slate-400'}>{name}</td>{cols.map((c) => <td key={c.k} className="num pl-3 text-right">{usd(of(c.v))}</td>)}</tr>
+          // a source's name in its tax colour (app/adp-sources.ts sourceTone), its hint says why
+          const taxHint = (k: SourceKey) => (k === 'roth' ? t('Tax-free: the Roth money comes out with no tax') : t('Tax-deferred: taxed as ordinary income when taken out'));
+          const line = (name: string, of: (v: Sums) => number, k?: SourceKey) => (
+            <tr className={k ? '' : 'font-semibold'}><td className={k ? TONE_CLASS[sourceTone(k)] : ''} title={k ? taxHint(k) : undefined}>{name}</td>{cols.map((c) => <td key={c.k} className="num pl-3 text-right">{usd(of(c.v))}</td>)}</tr>
           );
           // a narrow card (a phone, a tablet's column, the third column) turns the table: the spans as rows, the sources as
           // columns, four sums a line fit 300 px (owner 2026-12-01: "make sure it will properly work on mobile, tablets");
@@ -155,14 +158,14 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
             <div className="overflow-x-auto @max-md:hidden">
               <table className="w-full whitespace-nowrap text-sm" data-adp-contributions><thead><tr className="text-xs text-slate-500 dark:text-slate-400"><th className="text-left font-normal" />{cols.map((c) => <th key={c.k} className="pl-3 text-right font-normal">{c.name}</th>)}</tr></thead>
                 <tbody className="[&_td]:py-0.5">
-                  {line(t('Roth'), (v) => v.roth)}
-                  {line(t('Pre-tax'), (v) => v.pretax)}
-                  {line(t('Employer'), (v) => v.employer)}
-                  {line(t('Total'), (v) => v.roth + v.pretax + v.employer, true)}
+                  {line(t('Roth'), (v) => v.roth, 'roth')}
+                  {line(t('Pre-tax'), (v) => v.pretax, 'pretax')}
+                  {line(t('Employer'), (v) => v.employer, 'employer')}
+                  {line(t('Total'), (v) => v.roth + v.pretax + v.employer)}
                 </tbody></table>
             </div>
             <div className="overflow-x-auto @md:hidden">
-              <table className="w-full whitespace-nowrap text-xs" data-adp-contributions-narrow><thead><tr className="text-slate-500 dark:text-slate-400"><th className="text-left font-normal" />{parts.map((p) => <th key={p.k} className="pl-2 text-right font-normal">{p.name}</th>)}</tr></thead>
+              <table className="w-full whitespace-nowrap text-xs" data-adp-contributions-narrow><thead><tr className="text-slate-500 dark:text-slate-400"><th className="text-left font-normal" />{parts.map((p) => <th key={p.k} className={`pl-2 text-right font-normal ${p.k === 'total' ? '' : TONE_CLASS[sourceTone(p.k as SourceKey)]}`} title={p.k === 'total' ? undefined : taxHint(p.k as SourceKey)}>{p.name}</th>)}</tr></thead>
                 <tbody className="[&_td]:py-0.5">
                   {cols.map((c) => <tr key={c.k}><td className="text-slate-500 dark:text-slate-400">{c.name}</td>{parts.map((p) => <td key={p.k} className={`num pl-2 text-right ${p.k === 'total' ? 'font-semibold' : ''}`}>{usd(p.of(c.v))}</td>)}</tr>)}
                 </tbody></table>
