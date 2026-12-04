@@ -49,3 +49,15 @@ test('the tax summary survives a stored copy and a later read of the grid; a bro
   expect(broken.taxSummary).toBeUndefined();
   expect(broken.taxSummaryAt).toBeUndefined();
 });
+
+test('a read of a view without the sector and dividend columns keeps those values of the previous read (owner 2026-12-04)', () => {
+  const overview = ROWS.map((r) => { const c = JSON.parse(JSON.stringify(r)) as Record<string, unknown>; if (c.rowType === 'POSITION') { delete c.sector; delete c.exDvDte; delete c.pyDte; delete c.distYld; delete c.dvAmt; } return c; });
+  const next = buildDataset({ rows: overview as typeof ROWS, sidebar: SIDEBAR, asOf: null, builtAt: '2026-11-21T10:00:00.000Z' });
+  expect(next.positions.find((p) => p.symbol === 'AAAA')?.sector).toBeUndefined();
+  expect(next.warnings).toContain('the positions view has no Sector, Ex-date or Dist. yield columns');
+  const a = mergeDatasets(full, next).positions.find((p) => p.symbol === 'AAAA')!;
+  expect([a.sector, a.exDate, a.payDate, a.distRate, a.dividendAmount]).toEqual(['Energy', '2026-12-12', '2027-01-05', 2.5, 0.25]);
+  // a view with the columns is taken as it is: a date Fidelity no longer shows is not brought back
+  const fresh = buildDataset({ rows: ROWS.map((r) => (r.rowType === 'POSITION' && r.actNum === 'X10000001' ? { ...r, exDvDte: { val: '--', disp: '--' } } : r)), sidebar: SIDEBAR, asOf: null, builtAt: '2026-11-22T10:00:00.000Z' });
+  expect(mergeDatasets(full, fresh).positions.find((p) => p.symbol === 'AAAA')?.exDate).toBeUndefined();
+});

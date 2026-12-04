@@ -51,8 +51,10 @@ function pastParts(rows: readonly Txn[], accounts: readonly Account[], ps: Posit
     if (!usd) return;
     out.push({ account: p.account, symbol: p.symbol, ex: p.exDate, pay, usd, paid: !!t, tax: t ? paidTax(t) : shelters.get(p.account) ?? sideOf(p.symbol) ?? 'unknown' });
   });
-  // the other payments (sold tickers, interest, earlier dividends) count by their pay date only: their ex date is not known
-  if (by.pay) pays.filter((t) => !used.has(t) && inside(t.date, from, to)).forEach((t) => out.push({ account: t.account, symbol: t.symbol, pay: t.date, usd: t.net, paid: true, tax: paidTax(t) }));
+  // the other payments (sold tickers, interest, earlier dividends, a view with no Ex-date column) have no known ex date:
+  // they count by their pay date, also when only Ex. date is chosen, so no money paid in the window is lost (owner
+  // 2026-12-04: "no past as well")
+  pays.filter((t) => !used.has(t) && inside(t.date, from, to)).forEach((t) => out.push({ account: t.account, symbol: t.symbol, pay: t.date, usd: t.net, paid: true, tax: paidTax(t) }));
   return out;
 }
 

@@ -5,7 +5,7 @@
 //   ACCOUNT_TOTAL, SPACER, GRAND_TOTAL). Values come as { val, disp }: percents are in percent units (4.06 = 4.06%),
 //   money in dollars, dates as epoch seconds with disp "Dec-12-2026" (the disp is used, so no time zone shift)
 import { readableKeys, snakeCase } from './snake';
-import { DATASET_VERSION, type Account, type Dataset, type Position, type PositionKind } from './model';
+import { DATASET_VERSION, hasViewColumns, type Account, type Dataset, type Position, type PositionKind } from './model';
 
 export interface SidebarAccount {
   group: string;
@@ -88,6 +88,10 @@ export const flatten = (row: GridRow): Record<string, string | number | boolean>
 const num = (f: Record<string, unknown>, k: string): number | undefined => (typeof f[k] === 'number' ? (f[k] as number) : money(f[k]));
 const str = (f: Record<string, unknown>, k: string): string | undefined => (f[k] === undefined ? undefined : String(f[k]));
 
+/** a date as the site writes it (Dec-03-2026) or already ISO, else undefined */
+const siteOrIso = (t: string | undefined): string | undefined => isoDate(t) ?? (/^\d{4}-\d\d-\d\d$/.test(t ?? '') ? t : undefined);
+// the row's dividend event under its readable names (meta_distribution_events_dividend_ex_date, ..._pay_date, ...)
+const EVENT = 'meta_distribution_events_dividend_';
 const KIND: Record<string, PositionKind> = { POSITION: 'position', POSITION_CORE: 'core', PENDING: 'pending' };
 
 export function positionOf(row: GridRow): Position | null {
@@ -119,10 +123,12 @@ export function positionOf(row: GridRow): Position | null {
     distRate: num(f, 'distribution_yield'),
     secYield: num(f, 'sec_yield'),
     estAnnualIncome: num(f, 'est_annual_income'),
-    dividendAmount: num(f, 'dividend_amount'),
+    // the dividend columns of the Positions view, else the dividend event Fidelity attaches to a row whatever the view
+    // shows (owner 2026-12-04: the Dividends card went empty when the copied view had no Ex-date column)
+    dividendAmount: num(f, 'dividend_amount') ?? num(f, EVENT + 'per_share_amount'),
     paymentFrequency: str(f, 'dividend_frequency'),
-    exDate: isoDate(str(f, 'ex_date')) ?? (/^\d{4}-\d\d-\d\d$/.test(str(f, 'ex_date') ?? '') ? str(f, 'ex_date') : undefined),
-    payDate: /^\d{4}-\d\d-\d\d$/.test(str(f, 'pay_date') ?? '') ? str(f, 'pay_date') : undefined,
+    exDate: siteOrIso(str(f, 'ex_date')) ?? siteOrIso(str(f, EVENT + 'ex_date')),
+    payDate: (/^\d{4}-\d\d-\d\d$/.test(str(f, 'pay_date') ?? '') ? str(f, 'pay_date') : undefined) ?? siteOrIso(str(f, EVENT + 'pay_date')),
     marketCap: num(f, 'market_cap'),
     marketCapText: str(f, 'market_cap_text'),
     sector: str(f, 'sector'),
@@ -175,5 +181,6 @@ export function buildDataset(input: { rows: GridRow[]; sidebar: SidebarAccount[]
     accounts.set(n, { ...a, cash: own.some((p) => p.kind === 'core') ? cash : a.cash, pending: own.some((p) => p.kind === 'pending') ? pending : a.pending });
   });
   if (!input.rows.length) warnings.push('the positions grid had no rows');
+  else if (!hasViewColumns(positions)) warnings.push('the positions view has no Sector, Ex-date or Dist. yield columns');
   return { version: DATASET_VERSION, builtAt: input.builtAt, asOf: input.asOf, accounts: Array.from(accounts.values()), positions, warnings };
 }
