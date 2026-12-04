@@ -39,12 +39,21 @@ export const adpShown = <T extends Pick<AdpTxn, 'kind' | 'source'>>(rows: readon
  * Allocation by fund and Allocation by Tax"): my Roth money (taxed now, free later), my pre-tax money and the employer's
  * (taxed when taken out), each with its share of all three; `names`: the words of the three, the largest first
  */
-export function taxSlices(v: { roth: number; pretax: number; employer: number }, names: { roth: string; pretax: string; employer: string }, notes: { free: string; deferred: string }): Array<{ name: string; value: number; pct: number; note: string; noteTone: 'free' | 'plain' }> {
+/**
+ * The tax colour of a 401k money source (owner 2026-12-04: "these are should be according to our style ... Roth is tax
+ * free and pre-tax is Ordinary? and there are no qualified"): the Roth money comes out with no tax (tax-free, green);
+ * the pre-tax and the employer's money are tax-deferred and taxed as ordinary income when taken out (ordinary, amber);
+ * nothing in a 401k is qualified
+ */
+export type SourceKey = 'roth' | 'pretax' | 'employer';
+export const sourceTone = (k: SourceKey): 'free' | 'ordinary' => (k === 'roth' ? 'free' : 'ordinary');
+
+export function taxSlices(v: { roth: number; pretax: number; employer: number }, names: { roth: string; pretax: string; employer: string }, notes: { free: string; deferred: string }): Array<{ name: string; value: number; pct: number; note: string; noteTone: 'free' | 'ordinary' }> {
   const total = v.roth + v.pretax + v.employer;
   // the advantage in a column of its own (owner 2026-12-01: "Roth column then tax-free column then percentage")
   return (['roth', 'pretax', 'employer'] as const)
-    // the note in the tax colours of the whole app (ui/taxTone.ts): tax-free green, tax-deferred quiet
-    .map((k) => ({ name: names[k], note: k === 'roth' ? notes.free : notes.deferred, noteTone: k === 'roth' ? 'free' as const : 'plain' as const, value: v[k], pct: total > 0 ? (v[k] / total) * 100 : 0 }))
+    // the note in the tax colours of the whole app (ui/taxTone.ts): tax-free green, tax-deferred amber (ordinary income later)
+    .map((k) => ({ name: names[k], note: k === 'roth' ? notes.free : notes.deferred, noteTone: sourceTone(k), value: v[k], pct: total > 0 ? (v[k] / total) * 100 : 0 }))
     .filter((s) => s.value > 0)
     .sort((a, b) => b.value - a.value);
 }
