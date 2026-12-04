@@ -3,8 +3,9 @@ import type { Account, Dataset, Position } from '../../shared/model';
 import { FundamentalsLink, hasFundamentals } from './Fundamentals';
 import { ACCOUNT_SORTS, movers, ofKind, payoutTotal, sortAccounts, sortDividends, yieldNote, DIV_CHIPS, DIV_WINDOWS, DIV_WHEN, PAST_WINDOWS, windowStart, divChips, divSizeOf, setDivSize, toggleDivChip, type AccountSort, type DivChip, type MedianSpan } from '../app/derive';
 import { MOVERS_MAX, accountBetas, dividendsView, incomeView, summaryBase } from '../app/summary';
-import { BalanceChart, PnlRows } from './BalanceChart';
-import { BalanceHead, ChangeRow, FactRow, ReturnFacts } from './BalanceHead';
+import { PnlRows } from './BalanceChart';
+import { BalanceCard } from './BalanceCard';
+import { ChangeRow, FactRow, ReturnFacts } from './BalanceHead';
 import { fidelityFacts, fidelityFlows, fidelityPnl, paidIn, returnFacts } from '../app/pnl';
 import { periodGain } from '../../shared/history';
 import { animate } from './animate';
@@ -149,22 +150,20 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
     <div className="-mb-4 gap-4 md:columns-2 lg:-mb-6 lg:gap-6 xl:columns-3" data-summary>
       {/* the last card of a column keeps its bottom margin; the negative one of this box takes it back, so the page ends
           at the cards and the footer alone is the gap under them */}
-      <Card id="balance" pulse={mark(tot.balance, tot.todayGl, tot.cash)} title={title} titleHint={titleHint} expand={<BalanceChart series={balance} flows={flows} exact={exact} big />}>
-        {/* the balance with Today and the P&L lines on the left, the facts on the right (BalanceHead); every P&L sets the
-            deposits and transfers aside (app/pnl.ts; owner 2026-11-30: "no needs to see a balance change Fidelity") */}
-        <BalanceHead id="fidelity" value={usd(tot.balance)}
-          lines={<>
-            <ChangeRow usd={tot.todayGl} pct={tot.todayGlPct} text={t('Today')} />
-            <PnlRows series={balance} flows={flows} exact={exact} />
-          </>}
-          facts={<>
-            <ReturnFacts facts={facts} />
-            <FactRow name={t('Cost basis')}>{usd(tot.costBasis)}</FactRow>
-            <FactRow name={t('Cash (core)')}>{usd(tot.cash)}</FactRow>
-            {tot.pending !== 0 && <FactRow name={t('Pending activity')} hint={t('Not settled yet: buys, sells and transfers in progress')}>{signedUsd(tot.pending)}</FactRow>}
-          </>} />
-        <BalanceChart series={balance} flows={flows} exact={exact} />
-      </Card>
+      {/* the balance with Today and the P&L lines on the left, the facts on the right (ui/BalanceCard.tsx); every P&L sets
+          the deposits and transfers aside (app/pnl.ts; owner 2026-11-30: "no needs to see a balance change Fidelity") */}
+      <BalanceCard id="balance" head="fidelity" pulse={mark(tot.balance, tot.todayGl, tot.cash)} title={title} titleHint={titleHint}
+        series={balance} flows={flows} exact={exact} value={usd(tot.balance)}
+        lines={<>
+          <ChangeRow usd={tot.todayGl} pct={tot.todayGlPct} text={t('Today')} />
+          <PnlRows series={balance} flows={flows} exact={exact} />
+        </>}
+        facts={<>
+          <ReturnFacts facts={facts} />
+          <FactRow name={t('Cost basis')}>{usd(tot.costBasis)}</FactRow>
+          <FactRow name={t('Cash (core)')}>{usd(tot.cash)}</FactRow>
+          {tot.pending !== 0 && <FactRow name={t('Pending activity')} hint={t('Not settled yet: buys, sells and transfers in progress')}>{signedUsd(tot.pending)}</FactRow>}
+        </>} />
 
       {/* the ETFs Stocks chips in the middle, the % $ switch by ⤢: a choice of one and a set of chips stand apart, the
           same on Upcoming dividends (owner 2026-12-01: "separate options and multiselections", "switch these buttons groups") */}
