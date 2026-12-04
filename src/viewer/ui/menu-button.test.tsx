@@ -39,3 +39,20 @@ test('a menu button opens its items, a pick closes it and tells which, Esc and a
   expect(items().length).toBe(0);
   await act(async () => { root.unmount(); });
 });
+
+test('an icon menu button: the icon alone, its title is the tooltip and the name a screen reader says (owner 2026-12-04)', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { MenuButton } = await import('./MenuButton');
+  const { ExportIcon } = await import('./icons');
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  await act(async () => { root.render(<MenuButton name="m" icon={<ExportIcon />} title="Export" items={[{ key: 'file', label: 'File' }]} onPick={() => {}} />); });
+  const button = document.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')!;
+  expect(button.textContent).toBe('');
+  expect(button.querySelector('svg')).not.toBeNull();
+  expect(button.title).toBe('Export');
+  expect(button.getAttribute('aria-label')).toBe('Export');
+  expect(button.className).not.toContain('btn');
+  await act(async () => { root.unmount(); });
+});

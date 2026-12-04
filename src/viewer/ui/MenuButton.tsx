@@ -1,11 +1,14 @@
 /// <reference lib="esnext" />
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ICON_BUTTON } from './icons';
 
 // A button that opens a short list of actions under itself (Export and Import in ⚙️ Settings, owner 2026-11-27).
-// A click on an item, a click elsewhere or Esc closes it; ArrowDown and ArrowUp walk the items
+// A click on an item, a click elsewhere or Esc closes it; ArrowDown and ArrowUp walk the items. With `icon` it is an icon
+// button (icons.tsx ICON_BUTTON) whose `title` is its tooltip and its name for a screen reader (owner 2026-12-04: an icon
+// for Export and Import, the word in the tooltip)
 export interface MenuItem { key: string; label: string; hint?: string }
 
-export function MenuButton({ label, title, items, active, onPick, name }: { label: string; title?: string; items: MenuItem[]; active?: boolean; onPick: (key: string) => void; name: string }) {
+export function MenuButton({ label, icon, title, items, active, onPick, name }: { label?: string; icon?: React.ReactNode; title?: string; items: MenuItem[]; active?: boolean; onPick: (key: string) => void; name: string }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -35,8 +38,9 @@ export function MenuButton({ label, title, items, active, onPick, name }: { labe
   };
   return (
     <div ref={box} className="relative" onKeyDown={onKey} data-menu={name}>
-      <button type="button" className={`btn sm ${active || open ? 'active' : ''}`} aria-haspopup="menu" aria-expanded={open} title={title} onClick={() => setOpen((v) => !v)}>
-        {label}
+      <button type="button" className={icon ? `${ICON_BUTTON}${active || open ? ' !text-[var(--brand)]' : ''}` : `btn sm ${active || open ? 'active' : ''}`} aria-haspopup="menu" aria-expanded={open}
+        title={title} aria-label={icon ? title : undefined} onClick={() => setOpen((v) => !v)}>
+        {icon ?? label}
       </button>
       {open && (
         <div ref={menu} role="menu" className={`absolute ${right ? 'right-0' : 'left-0'} top-full z-30 mt-1 min-w-56 rounded-lg border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-600 dark:bg-slate-800`} data-align={right ? 'right' : 'left'}>

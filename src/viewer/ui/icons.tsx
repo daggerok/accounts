@@ -18,6 +18,12 @@ export const PieIcon = () => glyph(<><circle cx="8" cy="8" r="4.7" /><path d="M8
 /** three bars (☰) */
 export const BarsIcon = () => glyph(<path d="M3.5 4h9M3.5 8h9M3.5 12h9" />);
 export const CloseIcon = () => svg(<path d="M18 6 6 18M6 6l12 12" />);
+/** Export: an arrow down into a tray, the common sign of a download (owner 2026-12-04: one icon for Export in every app,
+ * the word in the tooltip); Import is the same tray with the arrow up; the same drawings as fundamentals ui/icons.tsx */
+export const ExportIcon = () => svg(<><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" /></>);
+export const ImportIcon = () => svg(<><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M17 8l-5-5-5 5" /><path d="M12 3v12" /></>);
+/** done (Copied) */
+export const CheckIcon = () => svg(<path d="M5 12.5l4.5 4.5L19 7.5" />);
 /** settings sliders: a control that configures what a view shows (the positions columns) */
 export const SlidersIcon = () => svg(<><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></>);
 /** merge, as the road sign (owner 2026-11-26: "replace merge icon with something like road sign"): a diamond sign with a
@@ -31,3 +37,5 @@ export const MergeIcon = () => svg(<><rect x="4.2" y="4.2" width="15.6" height="
 // its invisible hit area is 44 px tall (index.css .hit), the 26 px button was easy to miss
 // no focus box on an icon, ever (owner 2026-12-01: "do not select like so any icons"): the keys see the focus as the brand colour
 export const CORNER_BUTTON = 'hit [--hit-y:9px] -my-1 -ml-1 -mr-[5px] grid flex-none place-items-center p-1 text-slate-500 outline-none transition-colors hover:text-slate-900 keys-focus:text-[var(--brand)] dark:text-slate-400 dark:hover:text-white';
+/** an icon button inside a row of tools (Export, Import): the corner button's look and hit area without the corner margins */
+export const ICON_BUTTON = 'hit [--hit-y:9px] -my-1 grid flex-none place-items-center p-1 text-slate-500 outline-none transition-colors hover:text-slate-900 keys-focus:text-[var(--brand)] disabled:cursor-default disabled:opacity-40 disabled:hover:text-slate-500 dark:text-slate-400 dark:hover:text-white';
