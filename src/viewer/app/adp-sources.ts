@@ -4,7 +4,6 @@
 // rows with no source (dividends and earnings, transfers, fees) form one more chip, so any set can be shown. The choice
 // is a list of the switched-off chips in the prefs (`adpHidden`), so a source seen for the first time shows
 import type { AdpTxn } from '../../shared/adp/mykplan';
-import { LEAF_401K, scopeOf, type ScopeNode } from './scope-tree';
 
 export const ADP_SOURCES = ['roth', 'pretax', 'employer', 'other'] as const;
 export type AdpSourceChip = (typeof ADP_SOURCES)[number];
@@ -16,6 +15,7 @@ export function sourceChip(r: Pick<AdpTxn, 'kind' | 'source'>): AdpSourceChip {
   return r.source === '' ? 'other' : 'employer';
 }
 
+
 export const asAdpHidden = (x: unknown): AdpSourceChip[] =>
   Array.isArray(x) ? ADP_SOURCES.filter((s) => x.indexOf(s) >= 0) : [];
 
@@ -23,39 +23,12 @@ export const asAdpHidden = (x: unknown): AdpSourceChip[] =>
 export const toggleSource = (hidden: readonly AdpSourceChip[], s: AdpSourceChip): AdpSourceChip[] =>
   hidden.indexOf(s) >= 0 ? hidden.filter((x) => x !== s) : ADP_SOURCES.filter((x) => x === s || hidden.indexOf(x) >= 0);
 
-/** a click on a part chip: only it is shown (as an account chip of Fidelity) */
+/** a click on a chip: only it is shown (as an account chip of Fidelity) */
 export const onlySource = (s: AdpSourceChip): AdpSourceChip[] => ADP_SOURCES.filter((x) => x !== s);
 
-// The money sources as `part` chips under the 401k chip of the scope strip (the scope tree plan, 2026-12-03: "Roth,
-// Pre-tax, Employer, Earnings stay a filter of the 401k rows, never split the balance"). A part is on while the 401k is
-// ticked and the part is not hidden; the rules below keep the ticked leaves and `adpHidden` together
-
-/** a part chip's checkbox: on while the 401k is ticked and the part is shown */
-export const partOn = (ticked: ReadonlySet<string>, hidden: readonly AdpSourceChip[], s: AdpSourceChip): boolean => ticked.has(LEAF_401K) && hidden.indexOf(s) < 0;
-
-/** a part chip framed as the choice: it alone is on */
-export const partOnly = (ticked: ReadonlySet<string>, hidden: readonly AdpSourceChip[], s: AdpSourceChip): boolean => partOn(ticked, hidden, s) && onlySource(s).every((x) => hidden.indexOf(x) >= 0);
-
-/** what a part chip changes: the ticked leaves and the hidden parts */
-export interface PartChange { ticked: Set<string>; hidden: AdpSourceChip[] }
-
-/**
- * The checkbox of a part: with the 401k not ticked it ticks the 401k with only this part; else it flips the part, and
- * the last part switched off takes the 401k away (every part shown again for the next time)
- */
-export function flipPart(root: ScopeNode, ticked: ReadonlySet<string>, hidden: readonly AdpSourceChip[], s: AdpSourceChip): PartChange {
-  const now = scopeOf(root, ticked);
-  if (now.indexOf(LEAF_401K) < 0) return { ticked: new Set(now.concat(LEAF_401K)), hidden: onlySource(s) };
-  const next = toggleSource(hidden, s);
-  if (next.length === ADP_SOURCES.length) return { ticked: new Set(now.filter((x) => x !== LEAF_401K)), hidden: [] };
-  return { ticked: new Set(now), hidden: next };
-}
-
-/** a click on a part chip: the 401k ticked (the other ticked leaves stay) with only this part shown */
-export function pickPart(root: ScopeNode, ticked: ReadonlySet<string>, s: AdpSourceChip): PartChange {
-  const now = scopeOf(root, ticked);
-  return { ticked: new Set(now.indexOf(LEAF_401K) < 0 ? now.concat(LEAF_401K) : now), hidden: onlySource(s) };
-}
+/** the All sources checkbox: every chip shown, or (when all are shown) none. The strip always has every chip, rows or
+ * not (owner 2026-11-30: "we should see all the controls no matter if there are some elements or not") */
+export const allSources = (hidden: readonly AdpSourceChip[]): AdpSourceChip[] => (hidden.length ? [] : ADP_SOURCES.slice());
 
 /** the rows of the shown chips */
 export const adpShown = <T extends Pick<AdpTxn, 'kind' | 'source'>>(rows: readonly T[], hidden: readonly AdpSourceChip[]): T[] =>

@@ -17,6 +17,7 @@
 import type { Account, Position } from '../../shared/model';
 import { adjustedDrip, dripGap, symbolDrip, type Drip } from './derive';
 import { FIELD_COLUMNS } from './position-columns';
+import type { MainTab } from './prefs';
 
 export type MergeKind = 'sum' | 'static' | 'recomputed' | 'agree' | 'any' | 'blank';
 export const MERGE_KINDS: readonly MergeKind[] = ['sum', 'static', 'recomputed', 'agree', 'any', 'blank'];
@@ -66,7 +67,7 @@ export const mergeOn = (merge: boolean, shownAccounts: number): boolean => merge
  * merged (owner 2026-11-27: "if we click on that while we are sitting on Summary we will switch to Positions page with
  * merge mode enabled"), never unmerged
  */
-export const toggleMerge = (p: { merge: boolean; tab?: string }): { merge: boolean; tab: 'positions' } => ({ merge: p.tab !== undefined && p.tab !== 'positions' ? true : !p.merge, tab: 'positions' });
+export const toggleMerge = (p: { merge: boolean; tab?: MainTab }): { merge: boolean; tab: MainTab } => ({ merge: p.tab !== undefined && p.tab !== 'positions' ? true : !p.merge, tab: 'positions' });
 
 type Value = string | number | boolean;
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);

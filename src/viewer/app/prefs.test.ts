@@ -2,7 +2,7 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { COLUMNS_V, DEFAULT_PREFS, NAV_V, SORT_DEFAULT_V, loadPrefs, migrateNav, withFirstColumns } from './prefs';
+import { COLUMNS_V, DEFAULT_PREFS, SORT_DEFAULT_V, loadPrefs, withFirstColumns } from './prefs';
 import { NEW_COLUMNS_BY_V, NEW_COLUMN_KEYS } from './position-columns';
 
 const load = (json: string | null) => loadPrefs({ getItem: () => json });
@@ -12,29 +12,11 @@ test('no saved value or broken JSON gives the defaults', () => {
   expect(load('{broken')).toEqual(DEFAULT_PREFS);
 });
 
-test('scope ids and search must be strings', () => {
+test('scope and search must be strings', () => {
   const p = load('{"scope":5,"search":null}');
-  expect(p.scope).toEqual(['all']);
+  expect(p.scope).toBe('all');
   expect(p.search).toBe('');
-  expect(load('{"navV":2,"scope":["fidelity:X1",3],"search":"abc"}').scope).toEqual(['fidelity:X1']);
-});
-
-test('the navigation of before the tree is moved over once (owner 2026-12-03: one scope tree, pages without a prefix)', () => {
-  // the ADP pages: the same page of the tree with the scope ADP
-  expect(migrateNav({ tab: 'adpSummary', scope: 'group:Investment' })).toEqual({ navV: NAV_V, tab: 'summary', scope: ['adp'], collapsed: [] });
-  expect(migrateNav({ tab: 'adpActivity' })).toEqual({ navV: NAV_V, tab: 'activity', scope: ['adp'], collapsed: [] });
-  // a Fidelity page keeps its page; the scope in its old words as ids; the folds as node ids
-  expect(migrateNav({ tab: 'positions', scope: 'account:X1', collapsed: ['*', 'Retirement'] })).toEqual({ navV: NAV_V, tab: 'positions', scope: ['fidelity:X1'], collapsed: ['all', 'group:fidelity/Retirement'] });
-  expect(migrateNav({ tab: 'taxes', scope: 'group:Investment' }).scope).toEqual(['group:fidelity/Investment']);
-  expect(migrateNav({ scope: 'set:X1,X2' }).scope).toEqual(['fidelity:X1', 'fidelity:X2']);
-  expect(migrateNav({ scope: 'all' }).scope).toEqual(['all']);
-  expect(migrateNav({ scope: 'none' }).scope).toEqual([]);
-  // moved once: a kept tree navigation stays as it is (a node id named 'all' is not a group)
-  expect(migrateNav({ navV: NAV_V, tab: 'reports', scope: ['adp:401k'], collapsed: ['all', 'adp:401k'] })).toEqual({ navV: NAV_V, tab: 'reports', scope: ['adp:401k'], collapsed: ['all', 'adp:401k'] });
-  expect(migrateNav({ navV: NAV_V, tab: 'adpSummary', scope: 'x' })).toEqual({ navV: NAV_V, tab: 'summary', scope: ['all'], collapsed: [] });
-  // through the store: an old saved choice loads as the new one
-  const p = load('{"tab":"adpSummary","scope":"all","collapsed":["Investment"]}');
-  expect([p.tab, p.scope, p.collapsed, p.navV]).toEqual(['summary', ['adp'], ['group:fidelity/Investment'], NAV_V]);
+  expect(load('{"scope":"account:X1","search":"abc"}').scope).toBe('account:X1');
 });
 
 test('period aliases and junk', () => {

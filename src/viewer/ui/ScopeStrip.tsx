@@ -2,8 +2,7 @@
 import { useRef, useState } from 'react';
 import { stepMove } from '../app/derive';
 import { t } from '../app/i18n';
-import { ADP_SOURCES, flipPart, partOn, partOnly, pickPart, type AdpSourceChip, type PartChange } from '../app/adp-sources';
-import { FIDELITY_LEAF, LEAF_401K, checkState, chipKids, chipLabel, framedNodes, onlyNode, parentOf, toggleLeaf, toggleNode, type ScopeNode } from '../app/scope-tree';
+import { FIDELITY_LEAF, checkState, chipKids, chipLabel, framedNodes, onlyNode, parentOf, toggleLeaf, toggleNode, type ScopeNode } from '../app/scope-tree';
 import { Chip } from './Chip';
 import { EdgeScrollRow } from './EdgeScrollRow';
 import { useKeepFocus } from './useKeepFocus';
@@ -19,24 +18,12 @@ import { useKeepFocus } from './useKeepFocus';
 // (owner 2026-11-24: the Balance card shows the numbers; the number stays in the chip's tooltip). Drag or Alt+arrows
 // move a chip among the chips of its parent (owner 2026-11-24: my own order)
 
-// the money sources of the 401k as `part` chips under its chip (the scope tree plan 2026-12-03; they were the strip of the
-// ADP pages since 2026-11-30): a filter of the 401k's rows, never a split of its balance
-const PART_NAME = (): Record<AdpSourceChip, string> => ({ roth: t('Roth'), pretax: t('Pre-tax'), employer: t('Employer'), other: t('Earnings and other') });
-const PART_HINT = (): Record<AdpSourceChip, string> => ({
-  roth: t('Your Roth contributions: taxed now, tax-free later'),
-  pretax: t('Your pre-tax contributions: taxed when taken out'),
-  employer: t('The employer match and other employer money'),
-  other: t('Dividends and earnings, transfers and fees: the rows with no source'),
-});
-
 /** the tooltip of an account chip: its name and number (only there), and how to move it */
-const leafTitle = (n: ScopeNode): string => (n.id.startsWith(FIDELITY_LEAF) ? t('{name} {number}: drag to move', { name: n.name, number: n.id.slice(FIDELITY_LEAF.length) }) : t('{name}: click to show only it', { name: n.name }));
+const leafTitle = (n: ScopeNode): string => t('{name} {number}: drag to move', { name: n.name, number: n.id.startsWith(FIDELITY_LEAF) ? n.id.slice(FIDELITY_LEAF.length) : '' });
 
-// `parts`: the hidden money sources of the 401k and what a part chip (or the 401k chip itself) changes
-export function ScopeStrip({ root, shown, folded, className, onShown, onFold, onMove, parts }: {
+export function ScopeStrip({ root, shown, folded, className, onShown, onFold, onMove }: {
   root: ScopeNode; shown: ReadonlySet<string>; folded: (id: string) => boolean; className?: string;
   onShown: (next: Set<string>) => void; onFold: (id: string) => void; onMove: (moved: string, target: string) => void;
-  parts?: { hidden: readonly AdpSourceChip[]; onChange: (next: PartChange) => void };
 }) {
   // the chip dragged (an account onto another account of its parent; a group as a whole, with its accounts, onto another
   // group) and the one it is over
@@ -65,31 +52,12 @@ export function ScopeStrip({ root, shown, folded, className, onShown, onFold, on
     const s = checkState(n, shown);
     return { checked: s.checked, mixed: s.mixed, label: t('Show {name}', { name: chipLabel(root, n.id) }), onChange: () => onShown(n.kids ? toggleNode(root, shown, n.id) : toggleLeaf(root, shown, n.id)) };
   };
-  // the 401k with its money sources: a click on it shows only it, every source again; its ▶ folds the sources
-  const k401Chip = (n: ScopeNode, siblings: ScopeNode[], p: NonNullable<typeof parts>) => {
-    const open = !folded(n.id);
-    const name = PART_NAME();
-    const hint = PART_HINT();
-    return (
-      <div key={n.id} className="flex flex-none items-center" data-k401>
-        {leafChip(n, siblings, { open, fold: { label: t('Fold or unfold the money sources'), onFold: () => onFold(n.id) }, press: () => p.onChange({ ticked: new Set([LEAF_401K]), hidden: [] }) })}
-        <div className={`hslide ${open ? 'open' : ''}`} inert={!open}><div>
-          {ADP_SOURCES.map((s) => (
-            <Chip key={s} kind="part" active={partOnly(shown, p.hidden, s)} label={name[s]} title={t('{hint}. A filter of the 401k rows; the balance is never split', { hint: hint[s] })}
-              press={() => p.onChange(pickPart(root, shown, s))} data-scope={`part:${s}`}
-              check={{ checked: partOn(shown, p.hidden, s), label: t('Show {name}', { name: name[s] }), onChange: () => p.onChange(flipPart(root, shown, p.hidden, s)) }} />
-          ))}
-        </div></div>
-      </div>
-    );
-  };
-  const leafChip = (n: ScopeNode, siblings: ScopeNode[], k401?: { open: boolean; fold: { label: string; onFold: () => void }; press: () => void }) => {
-    if (n.id === LEAF_401K && parts && !k401) return k401Chip(n, siblings, parts);
+  const leafChip = (n: ScopeNode, siblings: ScopeNode[]) => {
     const mine = dragged && !dragged.group && dragged.parent === parentId(n.id) && dragged.id !== n.id;
     return (
-      <Chip key={n.id} kind="account" active={framed.has(n.id)} label={chipLabel(root, n.id)} check={box(n)} title={leafTitle(n)} {...(k401 ? { open: k401.open, fold: k401.fold } : {})}
+      <Chip key={n.id} kind="account" active={framed.has(n.id)} label={chipLabel(root, n.id)} check={box(n)} title={leafTitle(n)}
         extra={`${over === n.id ? 'outline-2 outline-dashed outline-[var(--brand)]' : ''} ${dragged?.id === n.id ? 'opacity-50' : ''}`}
-        press={k401 ? k401.press : () => onShown(onlyNode(root, n.id))} move={stepper(siblings, n.id)} onBlur={() => keep(null)} data-scope={n.id}
+        press={() => onShown(onlyNode(root, n.id))} move={stepper(siblings, n.id)} onBlur={() => keep(null)} data-scope={n.id}
         draggable onDragStart={draggedAs(n.id, false)} onDragEnd={drop}
         onDragOver={(e) => { if (mine) { e.preventDefault(); setOver(n.id); } }}
         onDragLeave={() => setOver((o) => (o === n.id ? null : o))}

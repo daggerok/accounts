@@ -6,7 +6,6 @@
 // The scope is the set of ticked leaves; nothing ticked shows the same as everything ticked (owner 2026-11-24). Every
 // function here is pure and never changes the tree or the set it is given
 import { shelterOf, type Shelter } from '../../shared/tax';
-import { t } from './i18n';
 import { FIDELITY_LEAF, LEAF_401K, LEAF_PAY } from './pages';
 
 export { FIDELITY_LEAF, LEAF_401K, LEAF_PAY };
@@ -39,11 +38,6 @@ export function groupAccounts<T extends { group: string }>(accounts: readonly T[
 
 export interface TreeWords { all: string; allShort?: string; fidelity: string; adp: string; k401: string; k401Short: string; pay: string; payShort: string }
 export const TREE_WORDS: TreeWords = { all: 'All accounts', fidelity: 'Fidelity', adp: 'ADP', k401: 'ADP mykplan 401k', k401Short: '401k', pay: 'ADP Workforce', payShort: 'Work' };
-/**
- * The words of the strip in the chosen language: short labels on the chips (owner 2026-12-03: the root "All", "All ->
- * ADP: 401k and Work"), the full names in the tooltips, for a screen reader and on the cards
- */
-export const treeWords = (): TreeWords => ({ all: t('All accounts'), allShort: t('All'), fidelity: t('Fidelity'), adp: t('ADP'), k401: t('ADP mykplan 401k'), k401Short: t('401k'), pay: t('ADP Workforce'), payShort: t('Work') });
 
 /**
  * The tree of what has data: the Fidelity accounts (in the owner's order) by their groups, the ADP 401k and the ADP pay
@@ -183,59 +177,16 @@ export function chipLabel(root: ScopeNode, id: string): string {
 export const validScope = (root: ScopeNode, shown: ReadonlySet<string>): Set<string> => new Set(scopeOf(root, shown));
 
 /**
- * The kept scope (`Prefs.scope`) as ticked leaves. It holds leaf ids; a node id there stands for all its leaves (an
- * address `#summary/fidelity` or a choice kept before the tree names a node before its leaves are read), so the next
- * tick writes leaves. Ids not in the tree (an account closed, a source not read here) are left out
+ * The scope kept before the tree (`Prefs.scope`: 'all', 'none', 'group:<name>', 'account:<number>', 'set:<n>,<n>') as
+ * ticked leaves: 'all' ticks every leaf, 'none' none, a group its accounts, an account itself
  */
-export function tickedOf(root: ScopeNode, ids: readonly string[]): Set<string> {
-  const want = new Set<string>();
-  ids.forEach((id) => { const n = nodeOf(root, id); if (n) leavesOf(n).forEach((l) => want.add(l)); });
-  return new Set(scopeOf(root, want));
+export function migrateScope(root: ScopeNode, scope: string): Set<string> {
+  if (scope === 'all') return new Set(leavesOf(root));
+  if (scope.startsWith('group:')) { const g = nodeOf(root, groupId(FIDELITY, scope.slice(6))); return new Set(g ? leavesOf(g) : []); }
+  if (scope.startsWith('account:')) return new Set(scopeOf(root, new Set([fidelityLeaf(scope.slice(8))])));
+  if (scope.startsWith('set:')) return new Set(scopeOf(root, new Set(scope.slice(4).split(',').map(fidelityLeaf))));
+  return new Set();
 }
-
-/**
- * The scope kept before the tree ('all', 'none', 'group:<name>', 'account:<number>', 'set:<n>,<n>') as node ids for
- * tickedOf: 'all' the root, 'none' nothing, a group its node, an account or a set their leaves
- */
-export function oldScopeIds(scope: string): string[] {
-  if (scope === 'all') return [ROOT];
-  if (scope.startsWith('group:')) return [groupId(FIDELITY, scope.slice(6))];
-  if (scope.startsWith('account:')) return [fidelityLeaf(scope.slice(8))];
-  if (scope.startsWith('set:')) return scope.slice(4).split(',').filter(Boolean).map(fidelityLeaf);
-  return [];
-}
-
-/** the scope kept before the tree as ticked leaves: 'all' ticks every leaf, 'none' none, a group its accounts, an account itself */
-export const migrateScope = (root: ScopeNode, scope: string): Set<string> => tickedOf(root, oldScopeIds(scope));
 
 /** the folded chips kept before the tree (`Prefs.collapsed`: '*' for All, Fidelity's group names) as node ids */
 export const migrateFolded = (collapsed: readonly string[]): string[] => collapsed.map((c) => (c === '*' ? ROOT : c.startsWith('group:') ? c : groupId(FIDELITY, c)));
-
-/**
- * A click on the root or a group chip as a button (owner 2026-11-24): folds or unfolds it, the selection stays. The root
- * unfolds everything (every chip open again) or folds everything; another chip folds only its own children
- */
-export function toggleFolded(collapsed: readonly string[], id: string): string[] {
-  if (id === ROOT) return collapsed.length ? [] : [ROOT];
-  return collapsed.indexOf(id) >= 0 ? collapsed.filter((c) => c !== id) : collapsed.concat(id);
-}
-
-/** the scope words an address may carry (app/route.ts): All, one whole source */
-export type ScopeWord = 'all' | 'fidelity' | 'adp';
-/**
- * The scope as an address word: 'all' for nothing or every leaf ticked, a source's id when exactly its leaves are ticked,
- * else null (a custom choice stays out of the address: never an account number or a group name). A kept scope that is
- * one such word already says it before the tree is read
- */
-export function scopeWord(root: ScopeNode, ids: readonly string[]): ScopeWord | null {
-  if (!ids.length || (ids.length === 1 && ids[0] === ROOT)) return 'all';
-  if (ids.length === 1 && (ids[0] === FIDELITY || ids[0] === ADP)) return ids[0];
-  const ticked = scopeOf(root, tickedOf(root, ids));
-  const all = leavesOf(root);
-  if (ticked.length === all.length) return 'all';
-  const exactly = (id: string) => { const n = nodeOf(root, id); const l = n ? leavesOf(n) : []; return l.length === ticked.length && l.every((x, i) => x === ticked[i]); };
-  return exactly(FIDELITY) ? 'fidelity' : exactly(ADP) ? 'adp' : null;
-}
-
-/** the shown leaves as their nodes (id and shelter), for the facts of the pages (app/pages.ts pageFacts) */
-export const leafNodes = (root: ScopeNode, ids: readonly string[]): ScopeNode[] => ids.map((id) => nodeOf(root, id)).filter((n): n is ScopeNode => !!n);

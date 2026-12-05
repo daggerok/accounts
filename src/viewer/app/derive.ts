@@ -4,7 +4,8 @@ import { pairOn, togglePair } from './pair';
 import type { Account, Dataset, Position } from '../../shared/model';
 import { incomeReceived, isIncome, type TxnStore } from '../../shared/transactions';
 import { incomeTax, type IncomeTax } from './income-tax';
-import { FIDELITY, fidelityLeaf, groupAccounts, groupId } from './scope-tree';
+import type { Scope } from './prefs';
+import { FIDELITY, ROOT, buildTree, fidelityLeaf, framedNodes, groupAccounts, groupId, scopeOf as leavesShown, toggleLeaf, toggleNode, type ScopeNode } from './scope-tree';
 import { addDays, addMonths } from '../../shared/dates';
 import { perYear } from '../../shared/typed-columns';
 
@@ -17,9 +18,26 @@ export function groupsOf(ds: Dataset): Group[] {
   return groupAccounts(ds.accounts).map((g) => ({ ...g, balance: g.accounts.reduce((s, a) => s + (a.balance ?? 0), 0) }));
 }
 
-// the key of a group chip in the scope tree ('group:fidelity/<name>'), for the owner's order of groups
+// The scope rules run on the scope tree (app/scope-tree.ts); until the 401k joins it the tree holds the Fidelity accounts
+// alone, and the scope is kept in today's words ('all', 'group:', 'account:', 'set:'). One tree per dataset
+const trees = new WeakMap<Dataset, ScopeNode>();
+export function fidelityTree(ds: Dataset): ScopeNode {
+  let tree = trees.get(ds);
+  if (!tree) { tree = buildTree({ fidelity: ds.accounts }); trees.set(ds, tree); }
+  return tree;
+}
+const leafSet = (numbers: Iterable<string>): Set<string> => new Set(Array.from(numbers).map(fidelityLeaf));
+const numbersOf = (tree: ScopeNode, leaves: ReadonlySet<string>): string[] => leavesShown(tree, leaves).map((id) => id.slice(fidelityLeaf('').length));
+// a node of the tree as the key of its chip in today's strip: all, group:<name>, account:<number>
 const GROUP_KEY = groupId(FIDELITY, '');
+const chipKey = (id: string): string => (id.startsWith(GROUP_KEY) ? `group:${id.slice(GROUP_KEY.length)}` : id.startsWith(fidelityLeaf('')) ? `account:${id.slice(fidelityLeaf('').length)}` : id);
 
+/** the scope kept in today's words as the ticked leaves of the tree ('none': nothing ticked, 'all': every leaf) */
+export const leavesOfScope = (ds: Dataset, scope: Scope): Set<string> => leafSet(accountsIn(ds, scope).map((a) => a.number));
+/** the ticked leaves of the strip as the scope kept in today's words */
+export const scopeOfLeaves = (ds: Dataset, leaves: ReadonlySet<string>): Scope => scopeOf(ds, numbersOf(fidelityTree(ds), leaves));
+/** a chip of the strip as its mark in `Prefs.collapsed`: ALL_FOLD for the root, the name of a group */
+export const foldKey = (id: string): string => (id === ROOT ? ALL_FOLD : id.startsWith(GROUP_KEY) ? id.slice(GROUP_KEY.length) : id);
 /**
  * A chip dropped before another of its parent (a drag or Alt+arrows on the strip) as the owner's order to keep: accounts
  * within their group (`accountOrder`), groups as a whole (`groupOrder`); null for chips that do not move together
@@ -74,6 +92,84 @@ export function stepMove(order: string[], id: string, step: -1 | 1): [moved: str
   const other = order[i + step];
   if (other === undefined) return null;
   return step < 0 ? [id, other] : [other, id];
+}
+
+/** the folded mark of All accounts in `Prefs.collapsed`; group names mark folded groups */
+export const ALL_FOLD = '*';
+
+/**
+ * A click on All accounts or a group chip as a button (owner 2026-11-24): folds or unfolds it, the selection stays.
+ * All accounts unfolds everything (every group open again) or folds everything; a group folds only its accounts
+ */
+export function toggleFold(collapsed: string[], name: string): string[] {
+  if (name === ALL_FOLD) return collapsed.includes(ALL_FOLD) || collapsed.length ? [] : [ALL_FOLD];
+  return collapsed.includes(name) ? collapsed.filter((g) => g !== name) : collapsed.concat(name);
+}
+
+export function accountsIn(ds: Dataset, scope: Scope): Account[] {
+  if (scope.startsWith('group:')) return ds.accounts.filter((a) => a.group === scope.slice(6));
+  if (scope.startsWith('account:')) return ds.accounts.filter((a) => a.number === scope.slice(8));
+  if (scope.startsWith('set:')) { const set = new Set(scope.slice(4).split(',')); return ds.accounts.filter((a) => set.has(a.number)); }
+  if (scope === 'none') return [];
+  return ds.accounts;
+}
+
+/**
+ * The name of what is shown, the Balance card's title (owner 2026-11-24: "All accounts" when all are chosen, any other
+ * choice named by its accounts, "Elena + Ameliia + Elena ROTH IRA"): nothing or all = `all`, a whole group = its name, up to
+ * three accounts = their names joined by " + ", more = `count(n)`
+ */
+export function scopeTitle(scope: Scope, accounts: Account[], words: { all: string; count: (n: number) => string }): string {
+  if (scope === 'none' || scope === 'all') return words.all;
+  if (scope.startsWith('group:')) return scope.slice(6);
+  return accounts.length <= 3 ? accounts.map((a) => a.name).join(' + ') : words.count(accounts.length);
+}
+
+/** any set of accounts as the shortest scope: none = 'none', all of them = 'all', exactly a group = 'group:', one = 'account:' */
+export function scopeOf(ds: Dataset, numbers: string[]): Scope {
+  const set = new Set(numbers.filter((n) => ds.accounts.some((a) => a.number === n)));
+  if (!set.size) return 'none';
+  if (set.size === ds.accounts.length) return 'all';
+  if (set.size === 1) return `account:${Array.from(set)[0]}`;
+  const group = groupsOf(ds).find((g) => g.accounts.length === set.size && g.accounts.every((a) => set.has(a.number)));
+  if (group) return `group:${group.name}`;
+  return `set:${ds.accounts.filter((a) => set.has(a.number)).map((a) => a.number).join(',')}`;
+}
+
+/**
+ * The chips framed as chosen (owner 2026-12-03: "All accounts no needs to select all groups and individual accs, we want to
+ * select most responsible group"): the highest chip whose accounts are all shown and whose parent is not. Every account
+ * shown: only All accounts; a whole group: the group, not its accounts; the rest: each shown account, so Elena and Ameliia
+ * of one group, or three accounts of two groups, are framed one by one. Keys as in `data-scope`: `all`, `group:<name>`,
+ * `account:<number>`
+ */
+export function framedChips(ds: Dataset, shown: ReadonlySet<string>): Set<string> {
+  const out = new Set<string>();
+  framedNodes(fidelityTree(ds), leafSet(Array.from(shown))).forEach((id) => out.add(chipKey(id)));
+  return out;
+}
+
+/**
+ * The group checkbox: with every account chosen it keeps only that group (owner 2026-12-03: "I selected Investments group
+ * but its not highlights", asked: only this group), so the frame goes on it (framedChips); otherwise it adds the group's
+ * accounts, or takes them away when the whole group is chosen
+ */
+export function toggleGroup(ds: Dataset, shown: ReadonlySet<string>, group: string): Scope {
+  const tree = fidelityTree(ds);
+  return scopeOf(ds, numbersOf(tree, toggleNode(tree, leafSet(Array.from(shown)), groupId(FIDELITY, group))));
+}
+
+/** the account checkbox (owner 2026-11-23: "only Elena and Elena ROTH IRA"): adds or removes one account */
+export function toggleAccount(ds: Dataset, scope: Scope, number: string): Scope {
+  const tree = fidelityTree(ds);
+  return scopeOf(ds, numbersOf(tree, toggleLeaf(tree, leafSet(accountsIn(ds, scope).map((a) => a.number)), fidelityLeaf(number))));
+}
+
+/** a scope that no longer exists (account closed, other data) falls back to all accounts */
+export function validScope(ds: Dataset | null, scope: Scope): Scope {
+  if (!ds || scope === 'all') return 'all';
+  if (scope === 'none') return 'none';
+  return accountsIn(ds, scope).length ? scope : 'all';
 }
 
 export interface Totals { balance: number; todayGl: number; todayGlPct: number | null; totalGl: number; totalGlPct: number | null; costBasis: number; estAnnualIncome: number; cash: number; pending: number }
