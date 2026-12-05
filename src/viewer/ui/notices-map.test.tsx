@@ -16,10 +16,12 @@ test('#notices stays on load, a tab leaves it, ✕ goes back to the saved page',
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { prefs, setPrefs } = await import('../app/prefs');
-  const { closeNotices, noticesShown, openNotices } = await import('../app/notices-page');
+  const { closeNotices, followNoticesHash, noticesShown, openNotices } = await import('../app/notices-page');
   const { useStore } = await import('./useStore');
   const { useRoute } = await import('./useRoute');
   setPrefs({ tab: 'positions' });
+  // the store reads the address when its module loads: another test file may have loaded it under another address
+  followNoticesHash();
   function Page() {
     const pr = useStore(prefs);
     useRoute(pr.tab);
