@@ -67,3 +67,26 @@ test('Russian lines keep the placeholders of their English text', () => {
   const wrong = Object.keys(RU).filter((k) => ph(k) !== ph(RU[k]!));
   expect(wrong).toEqual([]);
 });
+
+// The Russian lines speak to the owner as «ты» (Нажми, ты входишь сам, Твои взносы), never «вы» (owner 2026-12-05: the
+// Guide and the newer lines already did, about 30 older ones still said Нажмите, вы входите сами, Ваши взносы). A
+// pronoun of «вы» or a plural imperative (-ите, -йте, -итесь, -йтесь) fails; nouns that end so are allowed by name
+const NOT_IMPERATIVE = new Set(['сайте']);
+const vyForms = (s: string): string[] => {
+  const pronouns: string[] = s.match(/(?<![А-Яа-яЁё])(вы|вас|вам|вами|ваш[а-яё]*)(?![А-Яа-яЁё])/gi) ?? [];
+  const verbs = (s.match(/(?<![А-Яа-яЁё])[А-Яа-яЁё]+(ите|йте|итесь|йтесь)(?![А-Яа-яЁё])/g) ?? []).filter((w) => !NOT_IMPERATIVE.has(w.toLowerCase()));
+  return pronouns.concat(verbs);
+};
+
+test('the check of «вы» forms catches them and lets ordinary words pass', () => {
+  expect(vyForms('Нажмите, чтобы открыть')).toEqual(['Нажмите']);
+  expect(vyForms('не сохранён: вы входите сами')).toEqual(['вы', 'входите']);
+  expect(vyForms('Ваши взносы Roth; ваша зарплата')).toEqual(['Ваши', 'ваша']);
+  expect(vyForms('Войдитесь')).toEqual(['Войдитесь']);
+  expect(vyForms('Нажми, ты входишь сам, Твои взносы на счёте, на сайте, вычете, выплаты, вывод')).toEqual([]);
+});
+
+test('every Russian line speaks as «ты», never «вы»', () => {
+  const wrong = Object.keys(RU).map((k) => [k, vyForms(RU[k]!)] as const).filter(([, forms]) => forms.length).map(([k, forms]) => `${forms.join(', ')}: ${k}`);
+  expect(wrong).toEqual([]);
+});
