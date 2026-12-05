@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test';
 import type { Position } from '../../shared/model';
 import type { Shelter } from '../../shared/tax';
-import { QUALIFIED_FIELD, QUALIFIED_TONE_FIELD, taxTotals, paysDividend, taxTone, guessQualified, holdersOf, paymentTax, symbolTax, symbolTaxHint, symbolTaxText, taxKindText, taxSide, withQualified } from './qualified';
+import { QUALIFIED_FIELD, QUALIFIED_TONE_FIELD, taxTotals, paysDividend, taxTone, guessQualified, holdersOf, likelyMarks, paymentTax, paymentTaxOf, symbolTax, symbolTaxHint, symbolTaxText, taxKindText, taxSide, taxText, withQualified } from './qualified';
 
 const say = (key: string, params?: Record<string, string | number>): string => key.replace(/\{(\w+)\}/g, (_, k: string) => String(params?.[k] ?? ''));
 
@@ -117,4 +117,59 @@ test('payments by tax: every kind with money, tax-free first, no data last', () 
   const lines = [{ tax: 'no' as const, amount: 2 }, { tax: 'free' as const, amount: 1.5 }, { tax: 'yes' as const, amount: 3 }, { tax: 'free' as const, amount: 0.25 }, { tax: 'none' as const, amount: 0.1 }, { tax: 'interest' as const }];
   expect(taxTotals(lines)).toEqual([{ kind: 'free', usd: 1.75 }, { kind: 'yes', usd: 3 }, { kind: 'no', usd: 2 }, { kind: 'none', usd: 0.1 }]);
   expect(taxTotals([])).toEqual([]);
+});
+
+// F21 (owner 2026-12-03): a payment with no mark takes the mark of the last earlier marked payment of the ticker in the account
+type Pay = Parameters<typeof likelyMarks>[0][number];
+const pay = (id: string, date: string, o: Partial<Pay> = {}): Pay => ({ id, account: 'T1', symbol: 'AAA', date, kind: 'dividend', pending: false, ...o });
+
+test('likely mark: the last earlier marked payment of the ticker in the same account, with its day', () => {
+  const lines = [
+    pay('a1', '2026-03-01', { qualified: 'no' }),
+    pay('a2', '2026-06-01', { qualified: 'yes' }),
+    pay('a3', '2026-09-01'),
+    pay('a4', '2026-12-01'),
+  ];
+  const m = likelyMarks(lines);
+  expect(m.get('a3')).toEqual({ tax: 'likelyYes', from: '2026-06-01' }); // the last one, not the first
+  expect(m.get('a4')).toEqual({ tax: 'likelyYes', from: '2026-06-01' }); // an unmarked one in between does not count
+  expect(m.has('a1') || m.has('a2')).toBe(false); // marked ones keep their mark
+  expect(likelyMarks([pay('b1', '2026-03-01', { qualified: 'no' }), pay('b2', '2026-06-01')]).get('b2')).toEqual({ tax: 'likelyNo', from: '2026-03-01' });
+  expect(taxText('likelyYes', say)).toBe('Likely qualified');
+  expect(taxText('likelyNo', say)).toBe('Likely ordinary');
+  expect(taxText('none', say)).toBe('No data');
+});
+
+test('likely mark: a mark only in another account, of another ticker, of the same day or later stays No data', () => {
+  const m = likelyMarks([
+    pay('other', '2026-03-01', { account: 'T2', qualified: 'yes' }),
+    pay('ticker', '2026-03-01', { symbol: 'BBB', qualified: 'yes' }),
+    pay('mine', '2026-06-01'),
+    pay('sameDay', '2026-06-01', { qualified: 'no' }),
+    pay('later', '2026-09-01', { qualified: 'yes' }),
+  ]);
+  expect(m.has('mine')).toBe(false);
+  expect(paymentTaxOf({ kind: 'dividend', pending: false }, null, m.get('mine'))).toBe('none');
+  // interest and pending lines say what they are, never likely
+  const n = likelyMarks([pay('q', '2026-01-01', { qualified: 'yes' }), pay('p', '2026-02-01', { pending: true }), pay('i', '2026-02-01', { kind: 'interest' })]);
+  expect([n.has('p'), n.has('i')]).toEqual([false, false]);
+});
+
+test('likely mark: a real mark read later wins; a tax-free or tax-deferred account keeps its kind', () => {
+  const likely = { tax: 'likelyYes' as const, from: '2026-06-01' };
+  expect(paymentTaxOf({ kind: 'dividend', pending: false }, null, likely)).toBe('likelyYes');
+  expect(paymentTaxOf({ kind: 'dividend', pending: false, qualified: 'no' }, null, likely)).toBe('no'); // the mark arrived
+  expect(paymentTaxOf({ kind: 'dividend', pending: false }, 'free', likely)).toBe('free'); // Roth: Tax-free, never likely
+  expect(paymentTaxOf({ kind: 'dividend', pending: false }, 'deferred', likely)).toBe('deferred');
+  expect(paymentTaxOf({ kind: 'dividend', pending: true }, null, likely)).toBe('pending');
+  // computed from what is read: once the payment itself is marked it drops out of the likely ones
+  const before = likelyMarks([pay('x1', '2026-06-01', { qualified: 'yes' }), pay('x2', '2026-09-01')]);
+  const after = likelyMarks([pay('x1', '2026-06-01', { qualified: 'yes' }), pay('x2', '2026-09-01', { qualified: 'no' })]);
+  expect([before.has('x2'), after.has('x2')]).toEqual([true, false]);
+});
+
+test('payments by tax: the likely parts split Undefined, zero parts are left out', () => {
+  const lines = [{ tax: 'yes' as const, amount: 3 }, { tax: 'likelyYes' as const, amount: 1.25 }, { tax: 'likelyNo' as const, amount: 0.5 }, { tax: 'none' as const, amount: 0.1 }, { tax: 'likelyNo' as const, amount: 0 }];
+  expect(taxTotals(lines)).toEqual([{ kind: 'yes', usd: 3 }, { kind: 'likelyYes', usd: 1.25 }, { kind: 'likelyNo', usd: 0.5 }, { kind: 'none', usd: 0.1 }]);
+  expect(taxTotals([{ tax: 'likelyYes' as const, amount: 0 }, { tax: 'none' as const }])).toEqual([]);
 });

@@ -146,3 +146,13 @@ export function payTotals(lines: PayLine[]): { paid: number; reinvested: number;
   lines.forEach((l) => { paid += l.amount ?? 0; reinvested += l.drip?.usd ?? 0; if (!l.drip && !l.pending) cash += l.amount ?? 0; });
   return { paid: cents(paid), reinvested: cents(reinvested), cash: cents(cash) };
 }
+/**
+ * The money parts of the totals line that are not zero, in their order (owner 2026-12-03: "so we should see only if
+ * there are some non zero non empty value"): paid, reinvested, left as cash. The tax parts: app/qualified.ts taxTotals,
+ * which leaves out its zero kinds too; the count of the payments always stays
+ */
+export type PayPart = 'paid' | 'reinvested' | 'cash';
+export function payParts(lines: PayLine[]): Array<{ part: PayPart; usd: number }> {
+  const t = payTotals(lines);
+  return (['paid', 'reinvested', 'cash'] as const).map((part) => ({ part, usd: t[part] })).filter((x) => x.usd !== 0);
+}

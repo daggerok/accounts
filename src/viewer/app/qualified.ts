@@ -55,11 +55,54 @@ export function taxSide(q: QualifiedOf | undefined, guess: Qualified | null): Ta
   const kind = symbolTax(q, [null], guess);
   return kind === 'yes' || kind === 'likelyYes' ? 'qualified' : kind === 'likelyNo' || kind === 'no' ? 'ordinary' : null;
 }
-export function symbolTaxText(q: QualifiedOf | undefined, holders: ReadonlyArray<Shelter | null>, say: Say, guess: Qualified | null = null): string {
-  const kind = symbolTax(q, holders, guess);
-  if (kind === 'likelyYes') return say('Likely qualified');
-  if (kind === 'likelyNo') return say('Likely ordinary');
-  return taxKindText(kind, say);
+/** the words of a tax kind, the estimates included */
+export const taxText = (kind: SymbolTax, say: Say): string => (kind === 'likelyYes' ? say('Likely qualified') : kind === 'likelyNo' ? say('Likely ordinary') : taxKindText(kind, say));
+export const symbolTaxText = (q: QualifiedOf | undefined, holders: ReadonlyArray<Shelter | null>, say: Say, guess: Qualified | null = null): string => taxText(symbolTax(q, holders, guess), say);
+
+/**
+ * A likely mark for the payments Fidelity's tax info has not marked yet (owner 2026-12-03, F21: "check if any of these
+ * already has been payed before, and if yes, then we can say likely (what was before for this exact ticker and this
+ * exact account) instead of no data and when data will appeared, we must be updating this"): per payment id, the mark of
+ * the last marked payment of the same ticker in the same account dated before it, and that payment's day. A mark of
+ * another account does not count, nor one of the same day or later. Worked out on every draw and never stored, so a
+ * real mark read later simply takes over (paymentTaxOf). Interest and pending lines are left out: they say what they are
+ */
+export interface LikelyMark { tax: 'likelyYes' | 'likelyNo'; from: string }
+export function likelyMarks(lines: ReadonlyArray<{ id: string; account: string; symbol: string; date: string; kind: 'dividend' | 'interest'; pending: boolean; qualified?: Qualified }>): Map<string, LikelyMark> {
+  const out = new Map<string, LikelyMark>();
+  const groups = new Map<string, typeof lines[number][]>();
+  lines.forEach((l) => {
+    if (l.kind !== 'dividend' || !l.symbol) return;
+    const key = `${l.account}|${l.symbol}`;
+    const g = groups.get(key);
+    if (g) g.push(l); else groups.set(key, [l]);
+  });
+  groups.forEach((g) => {
+    const sorted = g.slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    let last: { mark: Qualified; date: string } | null = null;
+    let i = 0;
+    while (i < sorted.length) {
+      // one day at a time: its unmarked payments take the mark of an earlier day, then its own marks count for later days
+      const date = sorted[i]!.date;
+      let j = i;
+      while (j < sorted.length && sorted[j]!.date === date) j++;
+      const day = sorted.slice(i, j);
+      if (last) {
+        const from = last;
+        day.forEach((l) => { if (!l.qualified && !l.pending) out.set(l.id, { tax: from.mark === 'yes' ? 'likelyYes' : 'likelyNo', from: from.date }); });
+      }
+      // a day with both marks (a regular and a special dividend): the qualified one, as the bigger part usually is
+      const marks = day.map((l) => l.qualified).filter((q): q is Qualified => !!q);
+      if (marks.length) last = { mark: marks.indexOf('yes') >= 0 ? 'yes' : 'no', date };
+      i = j;
+    }
+  });
+  return out;
+}
+/** what a payment is for the taxes with the likely mark (likelyMarks) in place of No data; a sheltered, pending, interest or marked payment keeps what it is */
+export function paymentTaxOf(line: Parameters<typeof paymentTax>[0], shelter: Shelter | null, likely: LikelyMark | undefined): SymbolTax {
+  const kind = paymentTax(line, shelter);
+  return kind === 'none' && likely ? likely.tax : kind;
 }
 /** the colour group of a tax kind: tax-free, qualified (sure or likely), ordinary (sure or likely), the rest quiet (ui/taxTone.ts draws it) */
 export type TaxTone = 'free' | 'qualified' | 'ordinary' | 'plain';
@@ -141,12 +184,14 @@ export function holdersOf(ps: readonly Position[], shelters: Map<string, Shelter
 
 /**
  * The money of some payments by how it is taxed (owner 2026-12-02: the Activity totals were "not full info, lets add
- * ordinary and taxfree"): tax-free, tax-deferred, qualified, ordinary, interest, pending and no data, in that order, only
- * the kinds with money
+ * ordinary and taxfree"): tax-free, tax-deferred, qualified, ordinary, interest, pending, likely qualified, likely
+ * ordinary and no data, in that order, only the kinds with money (owner 2026-12-03: "if there are no likely or any else
+ * (ie its zero 0) then we should not add this")
  */
-export const TAX_ORDER: readonly TaxKind[] = ['free', 'deferred', 'yes', 'no', 'interest', 'pending', 'none'];
-export function taxTotals(lines: ReadonlyArray<{ tax: TaxKind; amount?: number }>): Array<{ kind: TaxKind; usd: number }> {
-  const sum = new Map<TaxKind, number>();
+// the likely ones split what was Undefined (owner 2026-12-03, F21), so they stand where it stood, before what is left of it
+export const TAX_ORDER: readonly SymbolTax[] = ['free', 'deferred', 'yes', 'no', 'interest', 'pending', 'likelyYes', 'likelyNo', 'none'];
+export function taxTotals(lines: ReadonlyArray<{ tax: SymbolTax; amount?: number }>): Array<{ kind: SymbolTax; usd: number }> {
+  const sum = new Map<SymbolTax, number>();
   lines.forEach((l) => sum.set(l.tax, (sum.get(l.tax) ?? 0) + (l.amount ?? 0)));
   return TAX_ORDER.map((kind) => ({ kind, usd: Math.round((sum.get(kind) ?? 0) * 100) / 100 })).filter((x) => x.usd !== 0);
 }

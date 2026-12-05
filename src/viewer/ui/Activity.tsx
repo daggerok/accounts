@@ -3,10 +3,10 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { Account, Dataset } from '../../shared/model';
 import type { TxnStore } from '../../shared/transactions';
 import type { TypedColumn } from '../../shared/typed-columns';
-import { ACTIVITY_PAGE, ACTIVITY_PERIODS, inPeriod, nextPage, payLines, payTotals, type PayLine } from '../app/activity';
+import { ACTIVITY_PAGE, ACTIVITY_PERIODS, inPeriod, nextPage, payLines, payParts, payTotals, type PayLine, type PayPart } from '../app/activity';
 import { choicesOf } from '../../shared/choice-filter';
 import { t } from '../app/i18n';
-import { paymentTax, taxKindText, taxTone, taxTotals, type TaxKind } from '../app/qualified';
+import { likelyMarks, paymentTaxOf, taxText, taxTone, taxTotals, type LikelyMark, type SymbolTax } from '../app/qualified';
 import { TONE_CLASS } from './taxTone';
 import { shelterOf } from '../../shared/tax';
 import { prefs, setPrefs } from '../app/prefs';
@@ -27,10 +27,20 @@ import { pulseKey } from '../app/pulse';
 // payment: what was paid and, beside it, what it bought by DRIP (shares, price, dollars) or that it bought nothing. The
 // lines of today are bold, older ones plain. Sorted and filtered like every table; the totals follow the filters
 // `tax`: what the payment is for the taxes, never empty (app/qualified.ts). A payment of a tax-free or tax-deferred
-// account drops Fidelity's mark, so the qualified and non-qualified dollars count the taxable accounts only
-type Row = PayLine & { accountName: string; tax: TaxKind };
+// account drops Fidelity's mark, so the qualified and non-qualified dollars count the taxable accounts only. With no mark
+// yet, `likely`: the mark of the last earlier marked payment of the ticker in the account (owner 2026-12-03, F21)
+type Row = PayLine & { accountName: string; tax: SymbolTax; likely?: LikelyMark };
 const accountText = (r: Row): string => `${r.accountName} ${maskAccount(r.account)}`.trim();
-const qualifiedText = (r: Row): string => taxKindText(r.tax, t);
+const qualifiedText = (r: Row): string => taxText(r.tax, t);
+// the day the likely mark comes from, in a tooltip of its own
+const likelyHint = (r: Row): string | undefined => {
+  if (!r.likely || (r.tax !== 'likelyYes' && r.tax !== 'likelyNo')) return undefined;
+  const params = { symbol: r.symbol, date: siteDate(r.likely.from) };
+  return r.tax === 'likelyYes'
+    ? t("Likely qualified: Fidelity's tax info does not list this payment yet; the last earlier payment of {symbol} in this account that it marked, on {date}, was qualified", params)
+    : t("Likely ordinary: Fidelity's tax info does not list this payment yet; the last earlier payment of {symbol} in this account that it marked, on {date}, was ordinary (non-qualified)", params);
+};
+const partText = (p: PayPart): string => (p === 'paid' ? t('Paid') : p === 'reinvested' ? t('Reinvested') : t('Left as cash'));
 const kindText = (r: Row): string => (r.pending ? t('Pending dividend') : r.kind === 'interest' ? t('Interest') : t('Dividend'));
 // Symbol first (owner 2026-11-28: "symbol I want to see first"; the default order is still by date, the newest first).
 // Account and Type can be picked from a list by their names: the values are the ones the lines hold
@@ -39,7 +49,7 @@ export const COLS = (rows: Row[]): (TypedColumn<Row> & HeadColumn)[] => [
   { key: 'account', label: t('Account'), text: accountText, choices: choicesOf(rows, accountText) },
   { key: 'date', label: t('Date'), text: (r) => siteDate(r.date) },
   { key: 'kind', label: t('Type'), text: kindText, choices: choicesOf(rows, kindText) },
-  { key: 'qualified', label: t('Qualified'), hint: t("What the payment is for the taxes. Qualified or Ordinary (non-qualified, taxed as ordinary income): as Fidelity's tax info lists the dividend (this year's are preliminary until the 1099). Tax-free: paid in a Roth or HSA account. Tax-deferred: paid in another retirement account. Pending: not paid yet. Interest: taxed as ordinary income. No data: Fidelity's tax info does not list it yet"), text: qualifiedText, choices: choicesOf(rows, qualifiedText) },
+  { key: 'qualified', label: t('Qualified'), hint: t("What the payment is for the taxes. Qualified or Ordinary (non-qualified, taxed as ordinary income): as Fidelity's tax info lists the dividend (this year's are preliminary until the 1099). Tax-free: paid in a Roth or HSA account. Tax-deferred: paid in another retirement account. Pending: not paid yet. Interest: taxed as ordinary income. Likely qualified or Likely ordinary: Fidelity's tax info does not list it yet, the last earlier payment of the same ticker in the same account it marked was so (the tooltip gives its day); the real mark replaces it once read. No data: Fidelity's tax info does not list it yet and marked no earlier payment of the ticker in this account"), text: qualifiedText, choices: choicesOf(rows, qualifiedText) },
   { key: 'amount', label: t('Paid'), hint: t('The dividend or the interest paid into the account'), text: (r) => usd(r.amount), value: (r) => r.amount },
   { key: 'dripShares', label: t('DRIP shares'), hint: t('The shares the payment bought by DRIP that day; empty: it bought none, the payment was too small or DRIP is off'), text: (r) => (r.drip ? qty(r.drip.shares) : ''), value: (r) => r.drip?.shares },
   { key: 'dripPrice', label: t('DRIP price'), hint: t('The price of a share in the DRIP buy, as Fidelity gives it; empty for an older small buy whose price cannot be worked out'), text: (r) => (r.drip ? usd(r.drip.price) : ''), value: (r) => r.drip?.price },
@@ -57,11 +67,14 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
   const names = useMemo(() => new Map(ds.accounts.map((a) => [a.number, a.name] as [string, string])), [ds.accounts]);
   const all = useMemo(() => payLines(store?.rows ?? [], new Set(accounts.map((a) => a.number))), [store, accounts]);
   const shelters = useMemo(() => new Map(ds.accounts.map((a) => [a.number, shelterOf(a)] as [string, ReturnType<typeof shelterOf>])), [ds.accounts]);
+  // the likely marks look at every payment of the account, also those before the period shown
+  const likely = useMemo(() => likelyMarks(all), [all]);
   const rows = useMemo(() => inPeriod(all, pr.activityPeriod, today).map((l): Row => {
     const shelter = shelters.get(l.account) ?? null;
     const { qualified, ...rest } = l;
-    return { ...rest, ...(qualified && !shelter ? { qualified } : {}), accountName: names.get(l.account) ?? '', tax: paymentTax(l, shelter) };
-  }), [all, pr.activityPeriod, today, names, shelters]);
+    const mark = likely.get(l.id);
+    return { ...rest, ...(qualified && !shelter ? { qualified } : {}), accountName: names.get(l.account) ?? '', tax: paymentTaxOf(l, shelter, mark), ...(mark ? { likely: mark } : {}) };
+  }), [all, likely, pr.activityPeriod, today, names, shelters]);
   const cols = useMemo(() => COLS(rows), [rows]);
   const table = useTypedTable(cols, rows);
   // drawn a part at a time, more when the end comes into view (app/activity.ts nextPage): the search, the order and the
@@ -78,7 +91,7 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
     io.observe(el);
     return () => io.disconnect();
   }, [found, drawn < found]);
-  const totals = useMemo(() => payTotals(table.rows), [table.rows]);
+  const money = useMemo(() => payParts(table.rows), [table.rows]);
   const byTax = useMemo(() => taxTotals(table.rows), [table.rows]);
   // the box glows when a new transactions read brought new payments (app/pulse.ts)
   const glowing = usePulse({ key: pulseKey(all.length, all[0]?.date, payTotals(all).paid), version: store?.at ?? '', site: 'fidelity' }, t('Fidelity Activity'));
@@ -96,14 +109,14 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
         <p className="text-sm text-slate-500 dark:text-slate-400" data-activity-empty>{t('Needs the transactions history: update the script (the button in the navbar), then open Fidelity once')}</p>
       ) : (
         <>
-          {/* what the lines left by the filters add up to */}
+          {/* what the lines left by the filters add up to: only the parts that are not zero, the count always */}
           <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm" data-activity-totals>
-            <span><span className="text-slate-500 dark:text-slate-400">{t('Paid')}</span> <span className="num font-semibold">{usd(totals.paid)}</span></span>
-            <span><span className="text-slate-500 dark:text-slate-400">{t('Reinvested')}</span> <span className="num font-semibold">{usd(totals.reinvested)}</span></span>
-            <span><span className="text-slate-500 dark:text-slate-400">{t('Left as cash')}</span> <span className="num font-semibold">{usd(totals.cash)}</span></span>
+            {money.map((x) => (
+              <span key={x.part} data-activity-part={x.part}><span className="text-slate-500 dark:text-slate-400">{partText(x.part)}</span> <span className="num font-semibold">{usd(x.usd)}</span></span>
+            ))}
             {/* the money by tax, every kind with money, in the tax colours of the app (app/qualified.ts taxTotals) */}
             {byTax.map((x) => (
-              <span key={x.kind} className={TONE_CLASS[taxTone(x.kind)]} data-activity-tax={x.kind}>{x.kind === 'none' ? t('Undefined') : taxKindText(x.kind, t)} <span className="num font-semibold">{usd(x.usd)}</span></span>
+              <span key={x.kind} className={TONE_CLASS[taxTone(x.kind)]} data-activity-tax={x.kind}>{x.kind === 'none' ? t('Undefined') : taxText(x.kind, t)} <span className="num font-semibold">{usd(x.usd)}</span></span>
             ))}
             <span className="text-slate-500 dark:text-slate-400">{t('{n} payments', { n: table.rows.length })}</span>
           </div>
@@ -122,7 +135,7 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
                     <td className={`${cell('account')} whitespace-nowrap`}>{r.accountName} <span className="text-xs font-normal text-slate-500 dark:text-slate-400" title={r.account}>{maskAccount(r.account)}</span></td>
                     <td className={`${cell('date')} whitespace-nowrap`}>{siteDate(r.date)}</td>
                     <td className={cell('kind')}>{kindText(r)}</td>
-                    <td className={`${cell('qualified')} whitespace-nowrap ${TONE_CLASS[taxTone(r.tax)]}`} data-tax={r.tax}>{qualifiedText(r)}</td>
+                    <td className={`${cell('qualified')} whitespace-nowrap ${TONE_CLASS[taxTone(r.tax)]}`} data-tax={r.tax} title={likelyHint(r)}>{qualifiedText(r)}</td>
                     <td className={`${cell('amount')} text-[var(--gain)]`}>{r.amount === undefined ? '' : `+${usd(r.amount)}`}</td>
                     {r.drip ? (
                       <>
