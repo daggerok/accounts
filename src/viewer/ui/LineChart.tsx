@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { chartColumns, chartLevelsShown, resample, valueRange, type Point } from '../../shared/history';
 import { shortUsd, siteDate, usd } from './format';
 
@@ -8,6 +8,9 @@ export function LineChart({ points, height = 220, up }: { points: Point[]; heigh
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
   const [hover, setHover] = useState<number | null>(null);
+  // each chart's own fill: with one id for all, every chart on the page took the first chart's gradient (owner 2026-12-05:
+  // "why green on edge but red in area?" - the 401k line was green, its area the red of the Fidelity chart above it)
+  const fillId = `fa-fill-${useId().replace(/[^A-Za-z0-9_-]/g, '')}`;
   useEffect(() => {
     const el = box.current;
     if (!el) return undefined;
@@ -80,7 +83,7 @@ export function LineChart({ points, height = 220, up }: { points: Point[]; heigh
           pointer, so the crosshair goes away */}
       <svg width={width} height={height} onPointerMove={onMove} onPointerLeave={() => setHover(null)} onPointerCancel={() => setHover(null)} className="block touch-pan-y">
         <defs>
-          <linearGradient id="fa-fill" x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor={color} stopOpacity="0.22" />
             <stop offset="1" stopColor={color} stopOpacity="0" />
           </linearGradient>
@@ -97,7 +100,7 @@ export function LineChart({ points, height = 220, up }: { points: Point[]; heigh
             <text x={x(i)} y={height - 6} fontSize="11" textAnchor="middle" fill="currentColor" fillOpacity="0.6" data-column>{siteDate(points[i]!.date)}</text>
           </g>
         ))}
-        <path d={area} fill="url(#fa-fill)" />
+        <path d={area} fill={`url(#${fillId})`} data-fill={fillId} />
         <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" />
         {/* the left edge has the series' first day, the right edge its last (owner 2026-12-03: "similarly like we have
             Dec 3 for today, we should have see beginning date on the left") */}
