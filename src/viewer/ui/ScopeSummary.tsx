@@ -60,10 +60,10 @@ export function ScopeSummary({ ds, accounts, adp, hidden, title, fidelityTitle, 
         }
         if (s === 'combined' && fidelity && adp) return <CombinedSummary key={s} ds={fidelity} accounts={accounts} adp={adp} title={title} today={today} />;
         if (s === 'fidelityOnly' && fidelity) {
-          return <div key={s} className={top}><SourceHead name={t('Fidelity only')} note={t('needs prices and pay dates of positions, which the 401k does not have')} /><Summary ds={fidelity} accounts={accounts} title={fidelityTitle} today={today} rest /></div>;
+          return <div key={s} className={top}><SourceHead name={t('Fidelity')} note={t('needs prices and pay dates of positions, which the 401k does not have')} /><Summary ds={fidelity} accounts={accounts} title={fidelityTitle} today={today} rest /></div>;
         }
         if (s === 'k401Only' && adp) {
-          return <div key={s} className={top}><SourceHead name={t('ADP mykplan 401k only')} note={t('follows the money sources ticked under 401k in the strip')} /><AdpSummary store={adp} hidden={hidden} today={today} rest /></div>;
+          return <div key={s} className={top}><SourceHead name={t('ADP 401k')} note={t('follows the money sources ticked under 401k in the strip')} /><AdpSummary store={adp} hidden={hidden} today={today} rest /></div>;
         }
         return null;
       })}
