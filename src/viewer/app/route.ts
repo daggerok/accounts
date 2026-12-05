@@ -19,6 +19,9 @@ export const REFERENCE_HASH: Readonly<Record<MainTab, string>> = {
   adpActivity: 'adp-activity',
 };
 export const SITEMAP_HASH = 'sitemap';
+// the notifications map (owner 2026-12-05, ui/NoticesMap.tsx): drawn over the saved page, which it never changes
+export const NOTICES_HASH = 'notices';
+export const isNoticesHash = (hash: string): boolean => decodeURIComponent(hash.replace(/^#\/?/, '')).trim().toLowerCase() === NOTICES_HASH;
 export const ROUTE_SCOPES = ['all', 'fidelity', 'adp'] as const;
 export type RouteScope = (typeof ROUTE_SCOPES)[number];
 

@@ -2,10 +2,11 @@
 // What glowed is also said (owner 2026-12-02: "I saw dividends highlighted but I haven't seen any notification ... make
 // sure that we will see all the notifications if we do highlights, with that it will be clear what has happened"): the
 // cards and tables that start to glow within a moment are gathered per site and told in one notice, like the script's
-// own ones, while 🔔 is on
-import { NOTICE_LINES, say, type Word } from '../../shared/notice-words';
-import { pushNotice, type NoticeSite } from '../../shared/notice';
+// own ones, while 🔔 is on; the notifications map records it whatever 🔔 says (app/notice-logs.ts)
+import { NOTICE_LINES, type Word } from '../../shared/notice-words';
+import { noticeOf, pushNotice, type NoticeSite } from '../../shared/notice';
 import { notices, notifyOn } from './data';
+import { noteOwn } from './notice-logs';
 
 /** the notice lines: what happened, then the cards one a line, the rest counted */
 export function updateWords(names: readonly string[]): Word[] {
@@ -24,10 +25,10 @@ function flush(): void {
   timer = null;
   const now = Date.now();
   pending.forEach((names, site) => {
-    if (names.length && notifyOn.get()) {
-      const words = updateWords(names);
-      notices.set(pushNotice(notices.get(), { at: now, level: 'ok', text: say(words), words, site }));
-    }
+    if (!names.length) return;
+    const n = noticeOf('ok', updateWords(names), now, site);
+    noteOwn(n);
+    if (notifyOn.get()) notices.set(pushNotice(notices.get(), n));
   });
   pending.clear();
 }

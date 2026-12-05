@@ -9,11 +9,14 @@ import { parseTxnStore, type TxnStore } from '../../shared/transactions';
 import { parseDataset, type Dataset } from '../../shared/model';
 import { createStore } from '../../shared/store';
 import type { Report } from '../../shared/contract';
-import { freshNotice, pushNotice, type Notice } from '../../shared/notice';
+import { freshNotice, noticeOf, pushNotice, type Notice } from '../../shared/notice';
+import { parseNoticeLog } from '../../shared/notice-log';
+import type { Word } from '../../shared/notice-words';
 import { POSITIONS_URL, MYKPLAN_HOME } from '../../userscript/header';
 import { cacheGet, cacheSet } from './cache';
 import { t } from './i18n';
 import { AWAIT_MS, awaitingNow } from './awaiting';
+import { noteOwn, scriptNoticeLog } from './notice-logs';
 
 export type Source = 'sheets' | 'cache';
 export interface DataState { ds: Dataset | null; source: Source | null; error: string | null }
@@ -189,6 +192,8 @@ export function startData(): void {
       const n = freshNotice(e.data.json, Date.now());
       if (n && notifyOn.get()) notices.set(pushNotice(notices.get(), n));
     }
+    // the script's log of the last notice of each kind, for the notifications map (shared/notice-log.ts)
+    if (e.data.type === 'accounts:notice-log') scriptNoticeLog.set(parseNoticeLog(e.data.json));
     if (e.data.type === 'accounts:login') {
       try { loginSaved.set(!!(JSON.parse(e.data.json) as { saved?: boolean }).saved); } catch { /* ignore */ }
     }
@@ -237,6 +242,9 @@ export function setWatch(on: boolean): void {
   if (on) window.open(POSITIONS_URL, 'accounts-sync');
 }
 
+/** the words of the popup of a blocked Fidelity window, said in the app's language when shown (i18n/ru.ts has the line) */
+export const BLOCKED_WINDOW: Word[] = [{ key: 'The browser blocked the Fidelity window: press 👀 to start watching' }];
+
 /**
  * 👀 switched on by the page itself, with no click (App's first data): the browser may block that window, and then 👀
  * would look on and chosen with no Fidelity tab reading. So the window comes first; when it did not open nothing is
@@ -244,7 +252,9 @@ export function setWatch(on: boolean): void {
  */
 export function autoWatch(): boolean {
   if (!window.open(POSITIONS_URL, 'accounts-sync')) {
-    notices.set(pushNotice(notices.get(), { at: Date.now(), level: 'warning', text: t('The browser blocked the Fidelity window: press 👀 to start watching') }));
+    const n = noticeOf('warning', BLOCKED_WINDOW, Date.now());
+    noteOwn(n);
+    notices.set(pushNotice(notices.get(), n));
     return false;
   }
   applyWatch(true);
