@@ -120,5 +120,11 @@ export const openWorkforceNow = (s: { lead: boolean; watching: boolean; asked: b
  * a tab of the script opened a moment ago that landed on another Workforce page goes to Pay & Tax Statements (a hash of
  * the page's own app, no request); a page the owner opened himself stays where it is
  */
+/**
+ * Workforce's page of an ended session (owner 2026-12-05: `/public/logout_en.htm?now=...`, "You have logged out"): like
+ * mykplan's Log Off pages it goes to the start page, which signs in with the saved login and goes on to Pay & Tax
+ * Statements, when there is a reason to read and at most once in 10 minutes (adp-sync.ts timeoutNext, mayLeaveLogoff)
+ */
+export const isWorkforceLogout = (pathname: string): boolean => /^\/public\/logout(_[a-z]{2})?\.html?$/i.test(pathname);
 export const OPENED_FRESH_MS = 10 * 60 * 1000; // the tab opens at the start page, a sign-in may come first (entry.ts)
 export const goToPayPage = (s: { hash: string; openedAt: number; now: number }): boolean => !isPayPage(s.hash) && s.now - s.openedAt >= 0 && s.now - s.openedAt < OPENED_FRESH_MS;

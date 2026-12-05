@@ -14,7 +14,7 @@ import { adpAsk, adpDue, authPage, isAdpTimeout, mayLead, mayLeaveLogoff, mayRee
 import { MYKPLAN_HOME, MYKPLAN_ROOT, POSITIONS_URL, SUMMARY_URL, WORKFORCE_URL } from './header';
 import { MYKPLAN_ROOT_SETTLE_MS, OPENED_MESSAGE, REACHED_POSITIONS, isMykplanRoot, toPositions } from './entry';
 import { WorkforceSignedOut, parseWorkforceStore, readWorkforce, sameWorkforce } from '../shared/adp/workforce';
-import { OPENED_FRESH_MS, WORKFORCE_LATER_MS, WORKFORCE_PAY_HASH, WORKFORCE_READY_MS, goToPayPage, isPayPage, openWorkforceNow, pageFetch, pageWindow, payPageReady, transient, waitFor, workerIdOf, workforceDue, workforceGet } from './workforce-sync';
+import { OPENED_FRESH_MS, WORKFORCE_LATER_MS, WORKFORCE_PAY_HASH, WORKFORCE_READY_MS, goToPayPage, isPayPage, isWorkforceLogout, openWorkforceNow, pageFetch, pageWindow, payPageReady, transient, waitFor, workerIdOf, workforceDue, workforceGet } from './workforce-sync';
 import { NEWEST_KEY, versionStep } from './version-sync';
 import { PAGE_TAG, askGrid, injectPageReader } from './inject';
 import { pagePost, readHistory } from './history-sync';
@@ -89,6 +89,7 @@ const WORKFORCE_TAB_KEY = 'accounts.workforceTabSeen';
 const WORKFORCE_OPENED_KEY = 'accounts.workforceOpenedAt';
 const WORKFORCE_COMMAND_KEY = 'accounts.workforceCommand';
 const WORKFORCE_RELOAD_KEY = 'accounts.workforceReload';
+const WORKFORCE_LOGOFF_KEY = 'accounts.workforceLogoffAt'; // when Workforce's logged-out page last went to its start page
 const ADP_TAB_FRESH_MS = 150_000;
 function panelHooks(): PanelHooks { return { open: () => gmGet<boolean>(PANEL_KEY, false) === true, setOpen: (on) => gmSet(PANEL_KEY, on) }; }
 function followPanel(badge: Badge): void { gmWatch(PANEL_KEY, (v) => badge.panelOpen(v === true)); }
@@ -945,7 +946,7 @@ function onViewer(): void {
 // page code reads it (shared/rename.ts). A new key goes into this list (main-keys.test.ts checks it). The saved login
 // is the one key that is NOT moved: the password is never read outside the login form (login-guard.test.ts), so its
 // earlier copy is only dropped, unread, and the owner saves the login once more under 🔑
-export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, VIEW_NOTICE_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY, ADP_LEAD_KEY, ADP_REENTER_KEY, ADP_LOGOFF_KEY, SURFACED_KEY, VIEWER_SEEN_KEY, FOCUS_BACK_KEY, FIDELITY_TAB_KEY, FIDELITY_OPENED_KEY, NEWEST_KEY, WORKFORCE_KEY, WORKFORCE_TAB_KEY, WORKFORCE_OPENED_KEY, WORKFORCE_COMMAND_KEY, WORKFORCE_RELOAD_KEY];
+export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, VIEW_NOTICE_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY, ADP_LEAD_KEY, ADP_REENTER_KEY, ADP_LOGOFF_KEY, SURFACED_KEY, VIEWER_SEEN_KEY, FOCUS_BACK_KEY, FIDELITY_TAB_KEY, FIDELITY_OPENED_KEY, NEWEST_KEY, WORKFORCE_KEY, WORKFORCE_TAB_KEY, WORKFORCE_OPENED_KEY, WORKFORCE_COMMAND_KEY, WORKFORCE_RELOAD_KEY, WORKFORCE_LOGOFF_KEY];
 gmMigrate(STORED_KEYS);
 gmDelete(`${EARLIER_NAME}.login`);
 // the panel's own "minimized" mark in the Fidelity page's localStorage
@@ -1105,6 +1106,39 @@ function onAdpTimeout(): void {
   setInterval(() => check(false), DUE_TICK_MS);
 }
 
+// Workforce's logged-out page (owner 2026-12-05): to the start page (the sign-in, then Pay & Tax Statements) on a fresh
+// ask of the viewer or with 👀 on and the hourly read due, at most once in 10 minutes; otherwise it waits and says so
+function onWorkforceLogout(): void {
+  const beat = () => gmSet(WORKFORCE_TAB_KEY, Date.now());
+  beat();
+  setInterval(beat, 60_000);
+  window.addEventListener('pagehide', () => gmDelete(WORKFORCE_TAB_KEY));
+  const badge = mountBadge(VERSION, () => {}, loginHooks('adp'), 'adp', panelHooks());
+  followPanel(badge);
+  badge.status('ADP Workforce ended the session: signing in again on the next read (a reload of the viewer, or 👀 hourly)');
+  let gone = false;
+  const check = (asked: boolean) => {
+    if (gone) return;
+    const kept = parseWorkforceStore(gmGet<string>(WORKFORCE_KEY, ''));
+    const watching = gmGet<boolean>(WATCH_KEY, false) === true;
+    if (timeoutNext({ asked, watching, due: !kept || workforceDue(kept.at, Date.now()) }) !== 'enter') return;
+    if (!mayLeaveLogoff(gmGet<unknown>(WORKFORCE_LOGOFF_KEY, null), Date.now())) {
+      badge.status(`!ADP Workforce logged out again right after the sign-in: open ${WORKFORCE_URL} and sign in, or wait 10 minutes for the next try`);
+      return;
+    }
+    gone = true;
+    gmSet(WORKFORCE_LOGOFF_KEY, Date.now());
+    // the ask is taken here; the fresh opening mark sends the signed-in tab to Pay & Tax Statements and reads at once
+    gmDelete(WORKFORCE_COMMAND_KEY);
+    gmSet(WORKFORCE_OPENED_KEY, Date.now());
+    badge.status('signing in to ADP Workforce again for a read…');
+    location.href = WORKFORCE_URL;
+  };
+  check(!!freshCommand(gmGet<string | null>(WORKFORCE_COMMAND_KEY, null), Date.now()));
+  gmWatch(WORKFORCE_COMMAND_KEY, (raw) => check(!!freshCommand(raw, Date.now())));
+  setInterval(() => check(false), DUE_TICK_MS);
+}
+
 // ADP Workforce Now (owner 2026-12-05): on Myself -> Pay -> Pay & Tax Statements the pay statements list, the newest
 // statement of each year and the W-2 list, three GETs of the page's own API with its session, READ ONLY
 // (shared/adp/workforce.ts, workforce-sync.ts); kept here, written to adp_workforce_pay and adp_workforce_w2
@@ -1216,6 +1250,7 @@ if (location.hostname === 'mykplan.adp.com' && isAdpTimeout(location.pathname)) 
 // the start page that stayed signed in (it did not go on to the sign-in or to a 401k page): on to the 401k home
 else if (location.hostname === 'mykplan.adp.com' && isMykplanRoot(location.pathname)) setTimeout(() => { if (isMykplanRoot(location.pathname) && !authPage(location.href, document.documentElement.outerHTML)) location.href = MYKPLAN_HOME; }, MYKPLAN_ROOT_SETTLE_MS);
 else if (location.hostname === 'mykplan.adp.com') onMykplan();
+else if (location.hostname === 'workforcenow.adp.com' && isWorkforceLogout(location.pathname)) onWorkforceLogout();
 else if (location.hostname === 'workforcenow.adp.com') onWorkforce();
 else if (location.hostname === 'online.adp.com' && isAdpSignin(location.pathname, location.search)) onLogin('adp');
 else if (location.hostname === 'digital.fidelity.com' && isLoginPage(location.pathname)) onLogin('fidelity');
