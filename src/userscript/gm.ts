@@ -13,6 +13,8 @@ declare const GM_addValueChangeListener: ((key: string, fn: (name: string, oldVa
 export const DATASET_KEY = 'accounts.dataset';
 // state of the last read for the viewer: { status, message, at, accounts, positions }
 export const RUN_KEY = 'accounts.run';
+// when the script last told that the Positions view lacks the Sector and dividend columns (once a day, VIEW_MISSING)
+export const VIEW_NOTICE_KEY = 'accounts.viewNoticeAt';
 // the transactions history (shared/transactions TxnStore): read once a day, written to the sheet from here
 export const TXNS_KEY = 'accounts.transactions';
 // the time of the last transactions read that changed nothing (transactions-sync.ts lastTxnsRead): a small key instead of
