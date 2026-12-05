@@ -23,6 +23,7 @@ export const TXNS_CHECKED_KEY = 'accounts.transactionsCheckedAt';
 // which accounts' transactions were read again from their first day for the fields added later (transactions-sync.ts
 // FIELDS): { account number: FIELDS }
 export const TXNS_FIELDS_KEY = 'accounts.transactionsFields';
+export const TXNS_PARSER_KEY = 'accounts.transactionsParser'; // the PARSER of transactions-sync.ts the stored rows were read with
 // Fidelity's tax info of this year (shared/tax.ts TaxStore): which dividends are qualified, read once a day
 export const TAX_KEY = 'accounts.tax';
 // the ADP 401k history read on mykplan (shared/adp/mykplan.ts AdpStore)

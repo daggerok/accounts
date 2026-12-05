@@ -4,7 +4,7 @@
 import { expect, test } from 'bun:test';
 import { nyDate } from '../shared/transactions';
 import { pagePost } from './history-sync';
-import { EMPTY_STORE, FIELDS, lastTxnsRead, needRefill, readTransactions, refill, refilled, sameTxns, startDay } from './transactions-sync';
+import { EMPTY_STORE, FIELDS, PARSER, lastTxnsRead, needRefill, parserBehind, readTransactions, refill, refilled, sameTxns, startDay } from './transactions-sync';
 import { parseTxnStore, type Txn, type TxnStore } from '../shared/transactions';
 
 const accounts = [{ number: 'X1', name: 'A', group: 'G', asOf: 't' }, { number: 'X2', name: 'B', group: 'G', asOf: 't' }];
@@ -110,4 +110,12 @@ test('an account that fails once and then answers is not a failure', async () =>
   expect(failed).toEqual([]);
   expect(reasons).toEqual({});
   expect(store.synced).toEqual({ X1: '2026-11-24' });
+});
+
+test('rows read by an older parser get a full read at once (owner 2026-12-05: "updated - same")', () => {
+  expect(parserBehind(null)).toBe(true); // stored before the version was kept: 0.1.97 and earlier
+  expect(parserBehind(PARSER - 1)).toBe(true);
+  expect(parserBehind('2')).toBe(true); // not a number: read again
+  expect(parserBehind(PARSER)).toBe(false);
+  expect(parserBehind(PARSER + 1)).toBe(false); // a newer script wrote it, nothing to redo here
 });
