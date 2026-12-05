@@ -31,7 +31,7 @@ const K = {
   adpSame: '401k history checked',
   rows: 'Rows: {n}',
   failAdp: 'Failed 401k history read',
-  adpDown: 'mykplan is not answering (its side)',
+  adpDown: 'mykplan has a temporary problem on its side',
   adpNoPrice: 'It gives no last price day right now (its nightly update?)',
   adpTrouble: 'It shows its own error page: "An error occurred while processing this request"',
   adpLater: 'Nothing is wrong with the app: the 401k is read again on the next reload',
@@ -74,9 +74,13 @@ const K = {
   noReader: 'Could not start reading the page',
   allowReader: 'Allow GM_addElement for this script in Tampermonkey',
   noPositions: 'Positions were not read within 3 minutes',
-  viewMissing: 'Fidelity Positions shows only the Overview columns',
+  viewMissing: 'The Fidelity Positions view has no Sector, Ex-date or Dist. yield column',
   viewMissingWhat: 'Sector, rates, income, frequency and market cap stay as last read; dividend dates come from Fidelity\'s dividend events',
-  viewMissingFix: 'Choose My View on Fidelity Positions; if it does not load, Fidelity is down and it comes back by itself',
+  outage: '{site} has a temporary problem on its side',
+  outageSays: '{site} says: {text}',
+  outageWait: 'Nothing is wrong with the app: it reads again by itself once {site} works',
+  jobTrouble: 'A temporary problem on the site\'s side or the connection: it is read again next time',
+  viewMissingFix: 'Choose My View on Fidelity Positions: the values come back on the next read',
 } as const;
 
 /** every key a notice can carry: the viewer's Russian dictionary must hold each one */
@@ -145,10 +149,16 @@ export const sheetsFailed = (err: unknown): Word[] => [line(K.sheetsFailed), lin
 export const sheetWaitsAllow = (tail: string): Word[] => [line(K.sheetWaits), line(K.sheetTail, { tail }), line(K.sheetAllow)];
 export const NO_READER: Word[] = [line(K.noReader), line(K.allowReader)];
 export const NO_POSITIONS: Word[] = [line(K.noPositions)];
+/** the site's own outage banner was on the page (shared/site-trouble.ts): a temporary problem of the source, orange */
+export const siteOutage = (site: string, text: string): Word[] => [line(K.outage, { site }), line(K.outageSays, { site, text }), line(K.outageWait, { site })];
+/** a job that failed on the site's side or on the way (HTTP 5xx or 429, a timeout, no network): orange, not red */
+export const jobTrouble = (job: keyof typeof FAIL, err: unknown): Word[] => [line(FAIL[job]), line(K.reason, { error: why(err) }), line(K.jobTrouble)];
 /** the copied Positions view had no Sector, Ex-date or Dist. yield column (contract grid.view), told once a day */
 export const VIEW_MISSING: Word[] = [line(K.viewMissing), line(K.viewMissingWhat), line(K.viewMissingFix)];
 /** a day between two notices about the same missing view */
 export const VIEW_NOTICE_GAP_MS = 24 * 60 * 60 * 1000;
+/** an hour between two notices about the same outage of the site (it can last hours; 👀 reads every 30 s) */
+export const OUTAGE_NOTICE_GAP_MS = 60 * 60 * 1000;
 
 /**
  * The lines of a notice as text, one item a line. `tr`: the line of a key in the reader's language (the viewer passes

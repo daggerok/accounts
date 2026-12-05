@@ -20,7 +20,13 @@ export const NOTICE_CLICK_AWAY_MS = 2_000;
 export const clickCloses = (inside: boolean, shownForMs: number): boolean => !inside && shownForMs >= NOTICE_CLICK_AWAY_MS;
 export const NOTICE_MAX_AGE_MS = 60_000; // an older notice is not shown when a viewer opens later
 
-export type NoticeLevel = 'ok' | 'error';
+// owner 2026-12-04: "if its not our app, then we must show not red error but orange warning": red only when something of
+// ours broke (the script, a read, the sheet), orange when a site, the browser or the reader's own step stands in the way
+// (an outage, a login code, a permission); a warning stays until closed like an error
+export type NoticeLevel = 'ok' | 'warning' | 'error';
+const LEVELS: readonly NoticeLevel[] = ['ok', 'warning', 'error'];
+/** the colour of a notice: the palette's ring for a success, orange for a warning, red for an error */
+export const noticeAccent = (level: NoticeLevel): string => (level === 'error' ? 'var(--loss)' : level === 'warning' ? 'var(--warn)' : 'var(--brand-ring)');
 // `text`: the notice in English (a viewer older than the words); `words`: its sentences
 // as keys with values (notice-words.ts), so the viewer says it in its own language
 // `site`: whom the notice is about, shown on it (owner 2026-11-30: "make sure that when we see any notifications we know
@@ -47,7 +53,7 @@ export function freshNotice(raw: unknown, now: number): Notice | null {
   if (typeof raw !== 'string') return null;
   try {
     const n = JSON.parse(raw) as Notice;
-    if (typeof n.at !== 'number' || (n.level !== 'ok' && n.level !== 'error') || typeof n.text !== 'string' || !n.text) return null;
+    if (typeof n.at !== 'number' || LEVELS.indexOf(n.level) < 0 || typeof n.text !== 'string' || !n.text) return null;
     if (!(now - n.at >= 0 && now - n.at < NOTICE_MAX_AGE_MS)) return null;
     const words = wordsOf(n.words);
     const site = n.site === 'fidelity' || n.site === 'adp' ? { site: n.site } : {};
