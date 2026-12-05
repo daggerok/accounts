@@ -2,6 +2,7 @@
 import { ADP_SOURCES, allSources, onlySource, toggleSource, type AdpSourceChip } from '../app/adp-sources';
 import { t } from '../app/i18n';
 import { Chip } from './Chip';
+import { EdgeScrollRow } from './EdgeScrollRow';
 
 // The navbar strip of the ADP pages (owner 2026-11-30): the money sources of the 401k in place of the Fidelity accounts,
 // with the look and the keys of the accounts strip (ui/Chip.tsx). A click on a source shows only it, its checkbox adds or removes it, All
@@ -21,9 +22,16 @@ export function AdpSourceChips({ hidden, className, onChange }: { hidden: readon
   const name = NAME();
   const hint = HINT();
   return (
-    <div className={`flex min-w-0 items-center justify-center gap-1.5 overflow-x-auto ${className ?? ''}`} data-adp-sources>
+    // the shape of the accounts strip (ui/ScopeStrip.tsx): All sources stays on the left and the sources after it scroll
+    // in their own row with the faded edge and ‹ ›, so on a phone the strip never widens the page (owner 2026-12-05 on a
+    // phone: "on mobile I see ugly shit", the page slid sideways under the chips)
+    <div className={`flex min-w-0 items-center justify-center gap-1.5 ${className ?? ''}`} data-adp-sources>
       <Chip kind="all" active={hidden.length === 0} label={t('All sources')} title={t('Show every source')} press={() => onChange([])} data-source="all"
         check={{ checked: shown.length === present.length, mixed: shown.length > 0, label: t('Show {name}', { name: t('All sources') }), onChange: () => onChange(allSources(hidden)) }} />
+      {/* a grid cell of minmax(0, max-content): as wide as the chips when they fit, and it adds nothing to the header's
+          smallest width, so on a phone the row scrolls instead of widening the page (ScopeStrip gets the same from .hslide) */}
+      <div className="grid min-w-0 grid-cols-[minmax(0,max-content)]">
+      <EdgeScrollRow label={t('Money sources')} items="[data-source]" prevLabel={t('Previous sources')} nextLabel={t('Next sources')}>
       {present.map((s) => {
         const only = onlySource(s);
         const isOnly = only.every((x) => hidden.indexOf(x) >= 0) && hidden.indexOf(s) < 0;
@@ -32,6 +40,8 @@ export function AdpSourceChips({ hidden, className, onChange }: { hidden: readon
             check={{ checked: hidden.indexOf(s) < 0, label: t('Show {name}', { name: name[s] }), onChange: () => onChange(toggleSource(hidden, s)) }} />
         );
       })}
+      </EdgeScrollRow>
+      </div>
     </div>
   );
 }
