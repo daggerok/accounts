@@ -2,7 +2,7 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { ALL_PERIODS, chartColumns, chartLevels, chartLevelsShown, periodAlias, withZeroStart, periodGain, periodLabel, periodsFor, shownPeriod, resample, valueRange, combine, mergeHistory, parseBalanceHistory, periodSlice, type Period, type Point } from './history';
+import { ALL_PERIODS, coversPeriod, shortestFirst, chartColumns, chartLevels, chartLevelsShown, periodAlias, withZeroStart, periodGain, periodLabel, periodsFor, shownPeriod, resample, valueRange, combine, mergeHistory, parseBalanceHistory, periodSlice, type Period, type Point } from './history';
 
 // weekdays only, like market closes, from 2025-10-15 to 2026-11-20 (a Friday), value = day number
 function closes(from: string, to: string): Point[] {
@@ -190,4 +190,25 @@ test('a balance series starts at $0 the day before its first value; an empty or 
   expect(withZeroStart([])).toEqual([]);
   const zero = [{ date: '2025-01-02', value: 0 }, { date: '2025-01-03', value: 1 }];
   expect(withZeroStart(zero)).toBe(zero);
+});
+
+test('the shared year check and order: coversPeriod and shortestFirst', () => {
+  expect(coversPeriod('2023-12-12', '2026-12-05', '3Y')).toBe(true); // a week of slack
+  expect(coversPeriod('2023-12-13', '2026-12-05', '3Y')).toBe(false);
+  expect(coversPeriod('2026-11-01', '2026-12-05', '6M')).toBe(true); // only year periods are checked
+  expect(coversPeriod('2026-11-01', '2026-12-05', 'All')).toBe(true);
+  const start: Record<string, string> = { a: '2026-01-01', b: '2026-03-01', c: '2026-01-01', All: '' };
+  expect(shortestFirst(['All', 'a', 'b', 'c'], (p) => start[p]!)).toEqual(['b', 'a', 'c', 'All']); // equal starts keep the list's order
+});
+
+test('the balance charts keep exactly their periods (pinned before the year check was shared with Activity)', () => {
+  const months = ['2023-07-31', '2024-07-31', '2025-07-31', '2026-10-31', '2026-11-27'].map((date, i) => ({ date, value: i }));
+  const cases: Array<[Point[], string]> = [
+    [closes('2026-09-01', '2026-11-20'), '1D 2D 3D WTD 1W 2W 3W MTD 1M QTD 2M 3M 1Q 4M 5M 6M 7M 8M 3Q 10M 11M YTD All'],
+    [closes('2024-01-15', '2026-11-20'), '1D 2D 3D WTD 1W 2W 3W MTD 1M QTD 2M 3M 1Q 4M 5M 6M 7M 8M 3Q 10M YTD 11M 1Y 2Y All'],
+    [closes('2024-01-15', '2026-01-09'), '1D 2D 3D WTD 1W MTD QTD YTD 2W 3W 1M 2M 3M 1Q 4M 5M 6M 7M 8M 3Q 10M 11M 1Y 2Y All'],
+    [closes('2015-11-02', '2026-11-20'), '1D 2D 3D WTD 1W 2W 3W MTD 1M QTD 2M 3M 1Q 4M 5M 6M 7M 8M 3Q 10M YTD 11M 1Y 2Y 3Y 5Y 10Y All'],
+    [months, '1D 2D 3D WTD 1W 2W 3W MTD 1M 2M 3M QTD 1Q 4M 5M 6M 7M 8M 3Q 10M 11M YTD 1Y 2Y 3Y All'],
+  ];
+  cases.forEach(([series, want]) => expect(periodsFor(series).join(' ')).toBe(want));
 });

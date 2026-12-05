@@ -3,15 +3,14 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { Account, Dataset } from '../../shared/model';
 import type { TxnStore } from '../../shared/transactions';
 import type { TypedColumn } from '../../shared/typed-columns';
-import { ACTIVITY_PAGE, ACTIVITY_PERIODS, inPeriod, nextPage, payLines, payParts, payTotals, type PayLine, type PayPart } from '../app/activity';
+import { ACTIVITY_PAGE, activityPeriods, earliestDay, inPeriod, nextPage, payLines, payParts, payTotals, shownActivityPeriod, type PayLine, type PayPart } from '../app/activity';
 import { choicesOf } from '../../shared/choice-filter';
 import { t } from '../app/i18n';
 import { likelyMarks, paymentTaxOf, taxText, taxTone, taxTotals, type LikelyMark, type SymbolTax } from '../app/qualified';
 import { TONE_CLASS } from './taxTone';
 import { shelterOf } from '../../shared/tax';
 import { prefs, setPrefs } from '../app/prefs';
-import { animate } from './animate';
-import { Pills } from './Pills';
+import { ActivityPeriods } from './ActivityPeriods';
 import { NoMatch, TypedHead, type HeadColumn } from './TypedHead';
 import { ZOOM_HEAD } from './ZoomTable';
 import { maskAccount, qty, siteDate, usd } from './format';
@@ -65,23 +64,27 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
   const box = useRef<HTMLDivElement>(null);
   const { fill } = useFill(box, undefined, 240, !!store);
   const names = useMemo(() => new Map(ds.accounts.map((a) => [a.number, a.name] as [string, string])), [ds.accounts]);
-  const all = useMemo(() => payLines(store?.rows ?? [], new Set(accounts.map((a) => a.number))), [store, accounts]);
+  const numbers = useMemo(() => new Set(accounts.map((a) => a.number)), [accounts]);
+  const all = useMemo(() => payLines(store?.rows ?? [], numbers), [store, numbers]);
+  // the pills grow with the history read for the shown accounts, any kind of row; a saved period not covered yet draws All
+  const periods = useMemo(() => activityPeriods(earliestDay(store?.rows ?? [], numbers), today), [store, numbers, today]);
+  const period = shownActivityPeriod(pr.activityPeriod, periods);
   const shelters = useMemo(() => new Map(ds.accounts.map((a) => [a.number, shelterOf(a)] as [string, ReturnType<typeof shelterOf>])), [ds.accounts]);
   // the likely marks look at every payment of the account, also those before the period shown
   const likely = useMemo(() => likelyMarks(all), [all]);
-  const rows = useMemo(() => inPeriod(all, pr.activityPeriod, today).map((l): Row => {
+  const rows = useMemo(() => inPeriod(all, period, today).map((l): Row => {
     const shelter = shelters.get(l.account) ?? null;
     const { qualified, ...rest } = l;
     const mark = likely.get(l.id);
     return { ...rest, ...(qualified && !shelter ? { qualified } : {}), accountName: names.get(l.account) ?? '', tax: paymentTaxOf(l, shelter, mark), ...(mark ? { likely: mark } : {}) };
-  }), [all, likely, pr.activityPeriod, today, names, shelters]);
+  }), [all, likely, period, today, names, shelters]);
   const cols = useMemo(() => COLS(rows), [rows]);
   const table = useTypedTable(cols, rows);
   // drawn a part at a time, more when the end comes into view (app/activity.ts nextPage): the search, the order and the
   // totals always cover every line, only the drawing is cut. A new search or order starts from the first part again
   const [drawn, setDrawn] = useState(ACTIVITY_PAGE);
   const found = table.rows.length;
-  const key = `${pr.activityPeriod}|${JSON.stringify(table.control.filters)}|${table.control.sort?.key ?? ''}|${table.control.sort?.dir ?? ''}`;
+  const key = `${period}|${JSON.stringify(table.control.filters)}|${table.control.sort?.key ?? ''}|${table.control.sort?.dir ?? ''}`;
   useEffect(() => { setDrawn(ACTIVITY_PAGE); box.current?.scrollTo?.({ top: 0 }); }, [key]);
   const more = useRef<HTMLTableRowElement>(null);
   useEffect(() => {
@@ -101,8 +104,7 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
       <div className="card-head flex flex-wrap items-center gap-x-3 gap-y-2">
         <h2 className="text-lg font-semibold" style={{ color: 'var(--brand)' }}>{t('Dividends and interest')}</h2>
         <span className="card-tools -my-1 ml-auto flex items-center gap-2">
-          <Pills items={ACTIVITY_PERIODS} value={pr.activityPeriod} label={t('Activity of the last')} labelOf={(p) => (p === 'All' ? t('All') : p)} className="justify-end"
-            onChange={(p) => animate(() => setPrefs({ activityPeriod: p }))} />
+          <ActivityPeriods periods={periods} value={period} onChange={(p) => setPrefs({ activityPeriod: p })} />
         </span>
       </div>
       {!store ? (

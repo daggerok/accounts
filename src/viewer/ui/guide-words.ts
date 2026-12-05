@@ -79,7 +79,7 @@ export function guideTopics(): GuideTopic[] {
       id: 'activity',
       title: t('Activity'),
       body: [
-        t("The dividends and the interest of the shown Fidelity accounts, one line a payment, with what it bought by DRIP beside it. Periods 1M, 3M, YTD, 1Y, All; the totals follow the filters and show only the parts that are not zero. The Qualified column says how each payment is taxed; a payment Fidelity's tax info does not list yet is Likely qualified or Likely ordinary as the last earlier marked payment of the ticker in the same account, until its own mark is read. With the 401k shown its own table follows (see ADP 401k)"),
+        t("The dividends and the interest of the shown Fidelity accounts, one line a payment, with what it bought by DRIP beside it. Periods 1M, 3M, YTD, 1Y, then 2Y, 3Y, 5Y and 10Y once the history read covers them in full, and All; the totals follow the filters and show only the parts that are not zero. The Qualified column says how each payment is taxed; a payment Fidelity's tax info does not list yet is Likely qualified or Likely ordinary as the last earlier marked payment of the ticker in the same account, until its own mark is read. With the 401k shown its own table follows (see ADP 401k)"),
       ],
     },
     {
