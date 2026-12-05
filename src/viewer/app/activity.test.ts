@@ -3,7 +3,7 @@
 // Every name and number here is made up
 import { expect, test } from 'bun:test';
 import type { Txn } from '../../shared/transactions';
-import { ACTIVITY_PAGE, asActivityPeriod, inPeriod, nextPage, pairBuys, payLines, payTotals, periodStart, securityName } from './activity';
+import { ACTIVITY_PAGE, asActivityPeriod, inPeriod, nextPage, pairBuys, payLines, payParts, payTotals, periodStart, securityName } from './activity';
 
 const t = (o: Partial<Txn>): Txn => ({ account: 'T1', date: '2026-11-27', mnemonic: 'DIV', cat: 'DV', sub: 'VP', dir: 'D', symbol: 'AAA', qty: 0, net: 0, desc: '', cancelled: false, ...o });
 const paid = (symbol: string, net: number, o: Partial<Txn> = {}): Txn => t({ symbol, net, desc: `DIVIDEND RECEIVED ${symbol} DEMO FUND (${symbol}) (Cash)`, ...o });
@@ -107,4 +107,14 @@ test('two payments of one ticker on one day take the buys of their own dollars, 
   // no buy of the same dollars: the next one left; a buy with no payment keeps a line of its own
   expect(pairBuys([t({ net: 1 })], [t({ net: -0.99 }), t({ net: -5 })]).map((b) => b?.net)).toEqual([-0.99, -5]);
   expect(pairBuys([t({ net: 1 }), t({ net: 2 })], [t({ net: -2 })]).map((b) => b?.net)).toEqual([undefined, -2]);
+});
+
+test('the totals line shows only the money parts that are not zero (owner 2026-12-03)', () => {
+  const all = payLines([paid('AAA', 13.18), bought('AAA', 13.18, 0.131), paid('BBB', 0.01)], ALL);
+  expect(payParts(all)).toEqual([{ part: 'paid', usd: 13.19 }, { part: 'reinvested', usd: 13.18 }, { part: 'cash', usd: 0.01 }]);
+  // everything reinvested: no Left as cash
+  expect(payParts(payLines([paid('AAA', 2), bought('AAA', 2, 0.02)], ALL))).toEqual([{ part: 'paid', usd: 2 }, { part: 'reinvested', usd: 2 }]);
+  // nothing reinvested: no Reinvested
+  expect(payParts(payLines([paid('BBB', 0.4)], ALL)).map((x) => x.part)).toEqual(['paid', 'cash']);
+  expect(payParts([])).toEqual([]);
 });
