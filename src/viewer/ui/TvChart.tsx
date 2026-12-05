@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 import { useEffect, useId, useRef } from 'react';
-import { brandColor, loadTv, tvConfig, type TvInterval } from '../app/tv-chart';
+import { brandColor, hideUntilLoaded, loadTv, tvCard, tvConfig, type TvInterval } from '../app/tv-chart';
 
 // TradingView's chart widget (app/tv-chart.ts): tv.js, loaded once, draws an iframe into a box of ours by its id; a new
 // interval, theme or language draws it again from scratch. Loaded only while it is on screen
@@ -13,6 +13,7 @@ export function TvChart({ ticker, interval, dark, language, className }: { ticke
     if (!el) return undefined;
     let gone = false;
     el.replaceChildren();
+    const stop = hideUntilLoaded(el);
     void loadTv().then((tv) => { if (!gone && el.isConnected) new tv.widget(tvConfig(ticker, interval, dark, language, el.id, brand)); }).catch(() => undefined);
     // a click on the chart moves the focus into TradingView's frame, another site's, whose keys never reach the window, so
     // Esc did nothing (owner 2026-12-03: "why esc doesnt work here?"): the focus comes straight back to the page; the mouse
@@ -24,9 +25,10 @@ export function TvChart({ ticker, interval, dark, language, className }: { ticke
       }, 0);
     };
     window.addEventListener('blur', back);
-    return () => { gone = true; window.removeEventListener('blur', back); el.replaceChildren(); };
+    return () => { gone = true; stop(); window.removeEventListener('blur', back); el.replaceChildren(); };
   }, [ticker, interval, dark, language, brand]);
   // the widget fills the box it is given (autosize), the size lives on a box around it
   const id = `tv-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
-  return <div className={className} data-tv-chart={`${ticker}|${interval}`}><div ref={box} id={id} className="h-full w-full" /></div>;
+  // the card colour and the theme's colour scheme from the first paint, so no white shows while the chart loads
+  return <div className={className} style={{ backgroundColor: tvCard(dark), colorScheme: dark ? 'dark' : 'light' }} data-tv-chart={`${ticker}|${interval}`}><div ref={box} id={id} className="h-full w-full" /></div>;
 }

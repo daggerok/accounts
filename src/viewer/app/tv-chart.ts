@@ -91,7 +91,7 @@ export function candleOverrides(c: CandleColors): Record<string, string | boolea
  * `container`: the id of the box it draws into; `brand`: the palette accent for the rising candles
  */
 export function tvConfig(ticker: string, interval: TvInterval, dark: boolean, language: 'en' | 'ru', container: string, brand: string): Record<string, unknown> {
-  const card = dark ? '#0f172a' : '#ffffff';
+  const card = tvCard(dark);
   const grid = dark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(100, 116, 139, 0.12)';
   return {
     container_id: container,
@@ -118,6 +118,37 @@ export function tvConfig(ticker: string, interval: TvInterval, dark: boolean, la
     },
   };
 }
+
+/** the card colour behind a chart: the chart's own background and the box it loads in (slate-900 dark, white light) */
+export const tvCard = (dark: boolean): string => (dark ? '#0f172a' : '#ffffff');
+
+/**
+ * TradingView's frame is white until its page paints (owner 2026-12-04 on a slow connection: "I want if we have dark theme
+ * see dark colors initially even if data is loading... so we will always have no white color making our eyes cry, same on
+ * light theme"): every frame tv.js puts into `box` stays invisible over the box's card colour until it has loaded, then
+ * fades in. Returns the stop of the watch
+ */
+export function hideUntilLoaded(box: HTMLElement, latestMs = TV_SHOW_LATEST_MS): () => void {
+  const timers: ReturnType<typeof setTimeout>[] = [];
+  const hide = (f: HTMLIFrameElement): void => {
+    if (f.dataset.tvShown !== undefined) return;
+    f.dataset.tvShown = 'no';
+    f.style.opacity = '0';
+    f.style.transition = 'opacity 150ms ease-in';
+    const show = (): void => { f.dataset.tvShown = 'yes'; f.style.opacity = '1'; };
+    f.addEventListener('load', show, { once: true });
+    // a load that never reaches us (seen once in Chrome on the first chart of a page) must not hide the chart for good
+    timers.push(setTimeout(show, latestMs));
+  };
+  const scan = (): void => box.querySelectorAll('iframe').forEach(hide);
+  scan();
+  const watch = new MutationObserver(scan);
+  watch.observe(box, { childList: true, subtree: true });
+  return () => { watch.disconnect(); timers.forEach(clearTimeout); };
+}
+
+/** the longest a chart's frame stays hidden while it loads */
+export const TV_SHOW_LATEST_MS = 8000;
 
 /** tv.js once per page: the same promise for every chart, a failed load is tried again by the next chart */
 interface TvWindow { TradingView?: { widget: new (config: Record<string, unknown>) => unknown } }
