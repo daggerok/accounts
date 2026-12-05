@@ -103,7 +103,7 @@ test('the title: All, one account, a whole source or group, up to three names, e
   expect(scopeTitle(tree, set(A1, A2), count)).toBe('Investment');
   expect(scopeTitle(tree, set(A1, A2, R1), count)).toBe('Fidelity');
   expect(scopeTitle(tree, set(A1, R1), count)).toBe('Joint + Max ROTH IRA');
-  expect(scopeTitle(tree, set(A1, A2, K), count)).toBe('Joint + Kids + ADP mykplan 401k');
+  expect(scopeTitle(tree, set(A1, A2, K), count)).toBe('Joint + Kids + ADP 401k');
   const five = buildTree({ fidelity: FID.concat(acct('A3', 'Three', 'Investment'), acct('A4', 'Four', 'Investment')), k401: true });
   expect(scopeTitle(five, set(fidelityLeaf('A3'), fidelityLeaf('A4'), A1, R1), count)).toBe('4 accounts');
 });
@@ -168,9 +168,9 @@ test('a click on a chip folds it; the root folds everything or opens everything'
 
 test('the strip\'s words: the short labels and the full names', () => {
   const w = treeWords();
-  expect([w.all, w.allShort, w.k401, w.k401Short, w.payShort]).toEqual(['All accounts', 'All', 'ADP mykplan 401k', '401k', 'Work']);
+  expect([w.all, w.allShort, w.k401, w.k401Short, w.payShort]).toEqual(['All accounts', 'All', 'ADP 401k', '401k', 'Work']);
   const t = buildTree({ fidelity: FID, k401: true }, w);
-  expect([chipLabel(t, ROOT), chipLabel(t, K), nodeOf(t, K)!.name]).toEqual(['All', 'ADP 401k', 'ADP mykplan 401k']);
+  expect([chipLabel(t, ROOT), chipLabel(t, K), nodeOf(t, K)!.name]).toEqual(['All', 'ADP 401k', 'ADP 401k']);
 });
 
 test('nothing here changes the tree or the set it is given', () => {

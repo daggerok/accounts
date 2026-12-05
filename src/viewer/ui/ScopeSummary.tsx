@@ -56,7 +56,7 @@ export function ScopeSummary({ ds, accounts, adp, hidden, title, fidelityTitle, 
         }
         if (s === 'k401' && adp) {
           if (mode === 'k401') return <AdpSummary key={s} store={adp} hidden={hidden} today={today} />;
-          return <div key={s} className={top}><SourceHead name={t('ADP mykplan 401k')} /><AdpSummary store={adp} hidden={hidden} today={today} /></div>;
+          return <div key={s} className={top}><SourceHead name={t('ADP 401k')} /><AdpSummary store={adp} hidden={hidden} today={today} /></div>;
         }
         if (s === 'combined' && fidelity && adp) return <CombinedSummary key={s} ds={fidelity} accounts={accounts} adp={adp} title={title} today={today} />;
         if (s === 'fidelityOnly' && fidelity) {
