@@ -19,7 +19,7 @@ import { qty, usd } from './format';
 import { SpanPills, spanName } from './SpanPills';
 import { animate } from './animate';
 import { useStore } from './useStore';
-import { useFill } from './useFill';
+import { fitHeight, useFill, useFitColumn } from './useFill';
 import { useMedia } from './useMedia';
 
 // ADP Summary (owner 2026-11-30): the 401k at a glance, from the history the script reads on mykplan. The balance is
@@ -41,7 +41,8 @@ function HistoryTotals({ shown }: { shown: AdpRow[] }) {
 
 // `rest`: only the cards the Combined Summary cannot combine (Fund, Contributions, Tax allocation, Dividends and earnings,
 // Fund allocation), in columns under it
-export const AdpSummary = memo(function AdpSummary({ store, hidden, today, rest: onlyRest }: { store: AdpStore; hidden: readonly AdpSourceChip[]; today: string; rest?: boolean }) {
+// `fit`: drawn under another part of the page (Separate under Fidelity Summary), where the footer is far below the card
+export const AdpSummary = memo(function AdpSummary({ store, hidden, today, rest: onlyRest, fit }: { store: AdpStore; hidden: readonly AdpSourceChip[]; today: string; rest?: boolean; fit?: boolean }) {
   const series = useMemo(() => adpSeries(store), [store]);
   const holdings = useMemo(() => adpHoldings(store), [store]);
   const slices = useMemo(() => adpSlices(holdings), [holdings]);
@@ -83,8 +84,13 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today, rest:
   const wide = useMedia('(min-width: 1280px)');
   const left = useRef<HTMLDivElement>(null);
   const { fill } = useFill(left, wide);
+  // under Fidelity (`fit`) the room to the footer depends on the scroll: the card is as tall as the column of cards on its
+  // right, at most the window's room under the tabs bar, at least the card with its usual chart (fitHeight)
+  const right = useRef<HTMLDivElement>(null);
+  const beside = useFitColumn(right, wide && !!fit && !onlyRest);
   const [rest, setRest] = useState(0); // the card's height without its chart
-  const tall = wide && fill && rest ? Math.max(CARD_CHART_HEIGHT, fill - rest) : undefined;
+  const target = beside ? fitHeight({ ...beside, least: rest + CARD_CHART_HEIGHT }) : fill;
+  const tall = wide && target && rest ? Math.max(CARD_CHART_HEIGHT, target - rest) : undefined;
   useLayoutEffect(() => {
     const card = left.current?.firstElementChild as HTMLElement | null | undefined;
     if (!card || !wide) return;
@@ -111,7 +117,7 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today, rest:
         </>} />
       </div>}
 
-      <div className={`gap-4 md:columns-2 lg:gap-6 ${onlyRest ? 'xl:columns-3' : 'xl:columns-1'}`}>
+      <div ref={right} className={`gap-4 md:columns-2 lg:gap-6 ${onlyRest ? 'xl:columns-3' : 'xl:columns-1'}`}>
       {/* the right column in the owner's order (2026-12-01, 2026-12-03): Fund, Contributions, Allocation by tax,
           Dividends and earnings, Allocation by fund. The fund held now, and its official documents (owner: "move plate
           fund on top"; its facts "is not allocation"); (owner: "official info from official site of that fund") */}
