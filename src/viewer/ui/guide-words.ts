@@ -47,7 +47,7 @@ export function guideTopics(): GuideTopic[] {
       body: [
         t('The panel under the navbar holds the pages Summary, Positions, Activity, Reports and Taxes, only those with data under what the strip shows: Positions and Reports for Fidelity, Activity for Fidelity or the 401k, Taxes for a taxable Fidelity account once Fidelity has a tax summary of a year, and for the ADP Workforce pay'),
         t('The address keeps the page and the scope (#summary/all, #activity/adp), so Back works; the logo goes back to the Summary of All. On a phone the buttons of the navbar fold under ☰'),
-        t('The site map, next to the copyright and in ⚙️ Settings, lists every page, the notifications map and the reference copies of the pages of before (Fidelity Summary, Fidelity Positions, Fidelity Activity, Fidelity Reports, Fidelity Taxes, ADP Summary, ADP Activity), kept as they were to compare the numbers of the new pages with them'),
+        t('The site map, next to the copyright at the bottom, lists every page, the notifications map and the reference copies of the pages of before (Fidelity Summary, Fidelity Positions, Fidelity Activity, Fidelity Reports, Fidelity Taxes, ADP Summary, ADP Activity), kept as they were to compare the numbers of the new pages with them'),
       ],
     },
     {
@@ -108,7 +108,7 @@ export function guideTopics(): GuideTopic[] {
       id: 'settings',
       title: t('Settings, language, theme'),
       body: [
-        t('⚙️ Settings hold Get started, User preferences (👀, 🔔 notifications, the panel of the script on the sites, the colour palette, the notifications map, the site map), the Fidelity and ADP logins and Taxes. ⬇ Export and ⬆ Import carry the setup to another browser, encrypted with your password; Reset puts the view back, with Full ticked also the Google setup and the cached data'),
+        t('⚙️ Settings hold Get started, User preferences (👀, 🔔 notifications, the panel of the script on the sites, the colour palette, the notifications map), the Fidelity and ADP logins and Taxes. ⬇ Export and ⬆ Import carry the setup to another browser, encrypted with your password; Reset puts the view back, with Full ticked also the Google setup and the cached data'),
         t('The flag switches English and Russian, the last button the theme (light, dark, as the system). Every choice stays in this browser'),
       ],
     },

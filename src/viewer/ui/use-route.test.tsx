@@ -8,7 +8,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 
 beforeAll(() => {
-  GlobalRegistrator.register({ url: 'https://daggerok.github.io/accounts/#adp-summary' });
+  GlobalRegistrator.register({ url: 'https://daggerok.github.io/accounts/#reference/adp-summary' });
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 afterAll(() => GlobalRegistrator.unregister());
@@ -40,12 +40,12 @@ test('a reference copy is drawn from the address and never saved; pages push, a 
   // the reference copy in the address is drawn, the saved page stays Positions, the address stays with no new step
   expect(drawn[drawn.length - 1]).toBe('ref:adpSummary');
   expect(prefs.get().tab).toBe('positions');
-  expect(location.hash).toBe('#adp-summary');
+  expect(location.hash).toBe('#reference/adp-summary');
   expect(history.length).toBe(steps);
   expect(location.pathname).toBe('/accounts/');
   // another reference copy: one step more
   await act(async () => goReference('summary'));
-  expect(location.hash).toBe('#fidelity-summary');
+  expect(location.hash).toBe('#reference/fidelity-summary');
   expect(history.length).toBe(steps + 1);
   // a page of the tree: saved, its address with the scope word, one step more
   await act(async () => goPage('reports'));
@@ -76,4 +76,45 @@ test('a reference copy is drawn from the address and never saved; pages push, a 
   expect(prefs.get().tab).toBe('summary');
   expect(location.hash).toBe('#summary/adp');
   await act(async () => root.unmount());
+});
+
+test('an old address of a page of before (an open tab, a bookmark) opens its page of the tree and is written over in place', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { prefs, setPrefs } = await import('../app/prefs');
+  const { routeView } = await import('../app/route');
+  const { buildTree, scopeWord } = await import('../app/scope-tree');
+  const { useStore } = await import('./useStore');
+  const { useRoute } = await import('./useRoute');
+  const tree = buildTree({ fidelity: [{ number: 'X0001111', name: 'Alpha', group: 'Investment' }, { number: 'X0002222', name: 'Beta', group: 'Investment' }], k401: true });
+  const drawn: string[] = [];
+  function Page() {
+    const pr = useStore(prefs);
+    const view = useRoute(pr.tab, scopeWord(tree, pr.scope));
+    const what = view.kind === 'page' ? `${pr.tab}:${pr.scope.join(',')}` : view.kind;
+    drawn.push(what);
+    return <span>{what}</span>;
+  }
+  // a Fidelity page: its page of the tree under the kept scope (the chosen account stays)
+  routeView.set({ kind: 'page' });
+  setPrefs({ tab: 'summary', scope: ['fidelity:X0001111'] });
+  history.replaceState(null, '', '/accounts/#fidelity-positions');
+  document.body.innerHTML = '<div id="root"></div>';
+  let root = createRoot(document.getElementById('root')!);
+  let steps = history.length;
+  await act(async () => root.render(<Page />));
+  expect(drawn[drawn.length - 1]).toBe('positions:fidelity:X0001111');
+  expect(location.hash).toBe('#positions');
+  expect(history.length).toBe(steps);
+  await act(async () => root.unmount());
+  // an ADP page: its page of the tree under the scope ADP
+  setPrefs({ tab: 'positions', scope: ['all'] });
+  history.replaceState(null, '', '/accounts/#adp-activity');
+  root = createRoot(document.getElementById('root')!);
+  steps = history.length;
+  await act(async () => root.render(<Page />));
+  expect(drawn[drawn.length - 1]).toBe('activity:adp');
+  expect(location.hash).toBe('#activity/adp');
+  expect(history.length).toBe(steps);
+  await act(async () => { await wait(); root.unmount(); });
 });

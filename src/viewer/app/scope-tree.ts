@@ -208,8 +208,14 @@ export function oldScopeIds(scope: string): string[] {
 /** the scope kept before the tree as ticked leaves: 'all' ticks every leaf, 'none' none, a group its accounts, an account itself */
 export const migrateScope = (root: ScopeNode, scope: string): Set<string> => tickedOf(root, oldScopeIds(scope));
 
-/** the folded chips kept before the tree (`Prefs.collapsed`: '*' for All, Fidelity's group names) as node ids */
-export const migrateFolded = (collapsed: readonly string[]): string[] => collapsed.map((c) => (c === '*' ? ROOT : c.startsWith('group:') ? c : groupId(FIDELITY, c)));
+/** a fold key that is a node id already: All, a source, a group or a leaf (`group:...`, `fidelity:...`, `adp:...`) */
+const isNodeId = (c: string): boolean => c === ROOT || c === FIDELITY || c === ADP || c.indexOf(':') >= 0;
+/**
+ * The folded chips kept before the tree (`Prefs.collapsed`: '*' for All, Fidelity's group names) as node ids. Node ids
+ * stay as they are, so a list holding both (the tree's ids, then the old keys the app of before added after the revert of
+ * PR 448) is moved over in one go, each id once
+ */
+export const migrateFolded = (collapsed: readonly string[]): string[] => Array.from(new Set(collapsed.map((c) => (c === '*' ? ROOT : isNodeId(c) ? c : groupId(FIDELITY, c)))));
 
 /**
  * A click on the root or a group chip as a button (owner 2026-11-24): folds or unfolds it, the selection stays. The root

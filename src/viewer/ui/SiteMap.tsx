@@ -65,12 +65,17 @@ export function SiteMap({ root, have }: { root: ScopeNode; have: { fidelity: boo
   );
 }
 
-/** the line under the tabs of a reference copy: what it is, and the ways back */
+/**
+ * What a reference copy is, in the footer after the site map link (owner 2026-12-05 after PR 448: a line of its own under
+ * the tabs moved the cards down (the owner saw broken spacing) and its "Open the new page" puzzled; "site map should be only
+ * in footer"): "Reference copy" and the page of the tree it is compared with, a plain link in the same tab. One line that
+ * cuts its end on a narrow screen, so the footer keeps its height and the cards stand as on the page it copies
+ */
 export function ReferenceNote({ name, page, scope }: { name: string; page: Page; scope: ScopeWord }) {
+  const target = `${pageName(page)} · ${scopeName(scope)}`;
   return (
-    <div className={`flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-6 pt-2 ${SUB}`} role="note" data-reference-note>
-      <span>{t('Reference copy of {page}: the page as it was before the new navigation', { page: name })}</span>
-      <span><a className={LINK} href={hashOf({ kind: 'page', page, scope })}>{t('Open the new page')}</a> · <a className={LINK} href={hashOf({ kind: 'sitemap' })}>{t('Site map')}</a></span>
-    </div>
+    <span className="min-w-0 truncate" title={t('Reference copy of {page}: the page as it was before the new navigation', { page: name })} data-reference-note>
+      {t('Reference copy')} · <a className={LINK} href={hashOf({ kind: 'page', page, scope })} title={t('The new page: {page}', { page: target })} data-reference-new>{target}</a>
+    </span>
   );
 }

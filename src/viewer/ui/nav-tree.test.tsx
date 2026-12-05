@@ -74,7 +74,7 @@ test('the site map lists the pages with their scopes and the seven reference cop
   expect(refs.length).toBe(7);
   // a reference copy with data links to itself and to the new page to compare with; Taxes with no year read is greyed
   const adp = document.querySelector('[data-map-reference="adpSummary"]')!;
-  expect(Array.from(adp.querySelectorAll('a')).map((a) => a.getAttribute('href'))).toEqual(['#adp-summary', '#summary/adp']);
+  expect(Array.from(adp.querySelectorAll('a')).map((a) => a.getAttribute('href'))).toEqual(['#reference/adp-summary', '#summary/adp']);
   const taxes = document.querySelector('[data-map-reference="taxes"]')!;
   expect(taxes.querySelector('a')).toBeNull();
   expect(taxes.textContent).toContain('no data read yet');
@@ -82,10 +82,12 @@ test('the site map lists the pages with their scopes and the seven reference cop
   const notices = document.querySelector('[data-map-notices]')!;
   expect(Array.from(notices.querySelectorAll('a')).map((a) => [a.getAttribute('href'), a.textContent])).toEqual([['#notices', 'Notifications map']]);
   await act(async () => root.render(<ReferenceNote name="Fidelity Summary" page="summary" scope="fidelity" />));
+  // inline (it stands in the footer after the site map link): "Reference copy" and the new page it is compared with
   const note = document.querySelector('[data-reference-note]')!;
-  expect(note.getAttribute('role')).toBe('note');
-  expect(note.textContent).toContain('Reference copy of Fidelity Summary: the page as it was before the new navigation');
-  expect(Array.from(note.querySelectorAll('a')).map((a) => a.getAttribute('href'))).toEqual(['#summary/fidelity', '#sitemap']);
+  expect(note.tagName).toBe('SPAN');
+  expect(note.getAttribute('title')).toBe('Reference copy of Fidelity Summary: the page as it was before the new navigation');
+  expect(note.textContent).toBe('Reference copy · Summary · Fidelity');
+  expect(Array.from(note.querySelectorAll('a')).map((a) => [a.getAttribute('href'), a.getAttribute('target')])).toEqual([['#summary/fidelity', null]]);
   await act(async () => root.unmount());
 });
 
@@ -136,10 +138,17 @@ test('the app: Work in the tree once Workforce is read; Work alone shows only Ta
   await act(async () => (document.querySelector('[data-notices-close]') as HTMLElement).click());
   expect(document.querySelector('[data-notices-map]')).toBeNull();
   expect(document.querySelector('main')!.getAttribute('data-tab')).toBe('taxes');
-  // ⚙️ Settings: the notifications map under 🔔 and the site map row; the footer's site map link
+  // ⚙️ Settings: the notifications map under 🔔 as before the tree; the site map only next to the copyright in the footer
+  // (owner 2026-12-05: "site map should be only in footer"); no link of the app opens a page of its own in a new tab
   expect(document.querySelector('[data-open-notices]')).not.toBeNull();
-  expect(document.querySelector('[data-settings-sitemap]')!.getAttribute('href')).toBe('#sitemap');
-  expect(document.querySelector('[data-sitemap-link]')!.getAttribute('href')).toBe('#sitemap');
+  expect(Array.from(document.querySelectorAll('a[href="#sitemap"]')).map((a) => [a.closest('footer') !== null, a.getAttribute('target')])).toEqual([[true, null]]);
+  expect(document.querySelectorAll('a[target="_blank"][href^="#"]').length).toBe(0);
+  // a reference copy (from the site map): its note in the footer, nothing between the tabs panel and the cards
+  await act(async () => routeView.set({ kind: 'reference', tab: 'adpSummary' }));
+  expect(document.querySelector('footer [data-reference-note]')!.textContent).toBe('Reference copy · Summary · ADP');
+  expect(document.querySelector('[data-tabs-wrap]')!.lastElementChild!.hasAttribute('data-tabs-panel')).toBe(true);
+  expect(document.querySelectorAll('a[href="#sitemap"]').length).toBe(1);
+  await act(async () => routeView.set({ kind: 'page' }));
   await act(async () => (document.querySelector('[data-open-notices]') as HTMLElement).click());
   expect(routeView.get().kind).toBe('notices');
   await act(async () => root.unmount());

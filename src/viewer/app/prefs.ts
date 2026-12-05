@@ -93,11 +93,14 @@ const strings = (x: unknown): string[] => (Array.isArray(x) ? x.filter((v): v is
  * The navigation kept before the tree, moved over once: the ADP pages become the pages of the tree with the scope ADP
  * (`adpSummary` -> Summary, `adpActivity` -> Activity), the Fidelity ones keep their page; the scope in its old words
  * ('all', 'group:Investment', 'account:<n>', 'set:<n>,<n>') as node and leaf ids; the folded chips as node ids. Kept
- * after the move: tab, scope and folds as they are, cleaned
+ * after the move: tab, scope and folds as they are, cleaned.
+ * The old words are moved over whatever `navV` says: PR 448 wrote navV 2, its revert (PR 465) brought back the app of
+ * before, which kept that navV and wrote its own tab, scope and folds next to it again
  */
 export function migrateNav(p: { navV?: unknown; tab?: unknown; scope?: unknown; collapsed?: unknown }): Pick<Prefs, 'tab' | 'scope' | 'collapsed' | 'navV'> {
   const page = (x: unknown): Page => ((PAGES as readonly unknown[]).indexOf(x) >= 0 ? (x as Page) : 'summary');
-  if (p.navV === NAV_V) return { navV: NAV_V, tab: page(p.tab), scope: Array.isArray(p.scope) ? strings(p.scope) : DEFAULT_PREFS.scope.slice(), collapsed: strings(p.collapsed) };
+  const oldWords = typeof p.scope === 'string' || p.tab === 'adpSummary' || p.tab === 'adpActivity';
+  if (p.navV === NAV_V && !oldWords) return { navV: NAV_V, tab: page(p.tab), scope: Array.isArray(p.scope) ? strings(p.scope) : DEFAULT_PREFS.scope.slice(), collapsed: migrateFolded(strings(p.collapsed)) };
   const adp = p.tab === 'adpSummary' || p.tab === 'adpActivity';
   const tab = p.tab === 'adpSummary' ? 'summary' : p.tab === 'adpActivity' ? 'activity' : page(p.tab);
   const scope = adp ? [ADP] : typeof p.scope === 'string' ? oldScopeIds(p.scope) : DEFAULT_PREFS.scope.slice();

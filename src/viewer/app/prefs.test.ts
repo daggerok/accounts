@@ -31,7 +31,13 @@ test('the navigation of before the tree is moved over once (owner 2026-12-03: on
   expect(migrateNav({ scope: 'none' }).scope).toEqual([]);
   // moved once: a kept tree navigation stays as it is (a node id named 'all' is not a group)
   expect(migrateNav({ navV: NAV_V, tab: 'reports', scope: ['adp:401k'], collapsed: ['all', 'adp:401k'] })).toEqual({ navV: NAV_V, tab: 'reports', scope: ['adp:401k'], collapsed: ['all', 'adp:401k'] });
-  expect(migrateNav({ navV: NAV_V, tab: 'adpSummary', scope: 'x' })).toEqual({ navV: NAV_V, tab: 'summary', scope: ['all'], collapsed: [] });
+  // the app of before came back for a day (PR 465 reverted PR 448): it kept navV 2 and wrote its own words next to it;
+  // those are moved over as well, the folds of both kinds into node ids, each once
+  expect(migrateNav({ navV: NAV_V, tab: 'adpSummary', scope: 'x' })).toEqual({ navV: NAV_V, tab: 'summary', scope: ['adp'], collapsed: [] });
+  expect(migrateNav({ navV: NAV_V, tab: 'positions', scope: 'set:X1,X2', collapsed: ['all', 'group:fidelity/Retirement', '*', 'Retirement', 'Investment'] }))
+    .toEqual({ navV: NAV_V, tab: 'positions', scope: ['fidelity:X1', 'fidelity:X2'], collapsed: ['all', 'group:fidelity/Retirement', 'group:fidelity/Investment'] });
+  expect(migrateNav({ navV: NAV_V, tab: 'activity', scope: 'all', collapsed: [] })).toEqual({ navV: NAV_V, tab: 'activity', scope: ['all'], collapsed: [] });
+  expect(migrateNav({ navV: NAV_V, tab: 'summary', scope: ['fidelity'], collapsed: ['*'] })).toEqual({ navV: NAV_V, tab: 'summary', scope: ['fidelity'], collapsed: ['all'] });
   // through the store: an old saved choice loads as the new one
   const p = load('{"tab":"adpSummary","scope":"all","collapsed":["Investment"]}');
   expect([p.tab, p.scope, p.collapsed, p.navV]).toEqual(['summary', ['adp'], ['group:fidelity/Investment'], NAV_V]);

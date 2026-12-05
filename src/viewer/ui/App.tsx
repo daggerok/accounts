@@ -322,7 +322,7 @@ export function App() {
       <Guide open={guideOpen} onClose={closeGuide} />
       <SlidePanel id="settings-wrap" open={showSettings} title={`⚙️ ${t('Settings')}`} onClose={closeSettings} tools={<SettingsTools />}>
         <div onKeyDown={onSettingsKey}>
-          <SettingsPanel userscript={userscript} done={done} fresh={!setupStarted(setupState(userscript))} expand={expandSetup} theme={theme} onNavigate={closeSettings} />
+          <SettingsPanel userscript={userscript} done={done} fresh={!setupStarted(setupState(userscript))} expand={expandSetup} theme={theme} />
         </div>
       </SlidePanel>
       {/* the page scrolls in this box; its own scrollbar is hidden and ours runs in the middle of the gutter right of the
@@ -368,8 +368,6 @@ export function App() {
               <span className="text-xs leading-none text-slate-500 max-sm:basis-full max-sm:text-center dark:text-slate-400" data-scope-title
                 title={reads.length > 1 ? reads.map((r) => `${r.name}: ${readTime(r.at, language)}`).join('\n') : undefined}>{asOf ? t('As of {at}', { at: readTime(asOf.at, language) }) : ''}</span>
             </div>
-            {/* a reference copy says what it is under the tabs, with the ways back (owner 2026-12-03: kept to compare) */}
-            {refPage && <ReferenceNote name={referenceName(refPage.tab)} page={refPage.page} scope={refPage.source} />}
             </div>
           )}
 
@@ -421,10 +419,13 @@ export function App() {
       </div>
       {/* always in sight (owner 2026-11-23), also where the whole page scrolls: there it sticks to the bottom */}
       <footer className={`flex min-h-4 shrink-0 items-center justify-center px-4 text-center text-[0.625rem] leading-tight text-slate-600 dark:text-slate-400 lg:min-h-6 lg:px-6 ${flow ? 'sticky bottom-0 z-10 bg-slate-100 dark:bg-slate-950' : ''}`}>
-        <a href="https://github.com/daggerok/accounts" target="_blank" rel="noreferrer" className="underline decoration-dotted hover:text-slate-900 dark:hover:text-slate-200">daggerok &copy; {year}</a>
-        {/* the site map next to the copyright (owner 2026-12-03): every page, and the pages of before the tree kept to compare */}
+        <a href="https://github.com/daggerok/accounts" target="_blank" rel="noreferrer" className="shrink-0 whitespace-nowrap underline decoration-dotted hover:text-slate-900 dark:hover:text-slate-200">daggerok &copy; {year}</a>
+        {/* the site map next to the copyright, and only here (owner 2026-12-03; 2026-12-05: "site map should be only in
+            footer"): every page, the notifications map, and the pages of before the tree kept to compare */}
         <span aria-hidden className="mx-1.5">·</span>
-        <a href="#sitemap" className="underline decoration-dotted hover:text-slate-900 dark:hover:text-slate-200" data-sitemap-link>{t('Site map')}</a>
+        <a href="#sitemap" className="shrink-0 whitespace-nowrap underline decoration-dotted hover:text-slate-900 dark:hover:text-slate-200" data-sitemap-link>{t('Site map')}</a>
+        {/* on a reference copy: what it is and its new page (ui/SiteMap.tsx), on the same line */}
+        {refPage && <><span aria-hidden className="mx-1.5">·</span><ReferenceNote name={referenceName(refPage.tab)} page={refPage.page} scope={refPage.source} /></>}
       </footer>
       {/* the page's own scrollbar in the gutters (see the scrolling box above); on a phone the whole page scrolls instead */}
       {!flow && <GutterScrollbars box={scrollBox} frame={tabsBox} />}

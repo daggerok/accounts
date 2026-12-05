@@ -1,16 +1,21 @@
 /// <reference lib="esnext" />
 // The page in the address (owner 2026-12-03, the scope tree plan: "a hash wins on load, a page click writes it"), so a page
-// can be bookmarked and Back goes to the page before. Three kinds of address:
-// - today's seven pages, kept forever as the addresses of the reference copies: #fidelity-summary ... #adp-activity
+// can be bookmarked and Back goes to the page before. The kinds of address:
 // - the pages of the scope tree: #<page> or #<page>/<all|fidelity|adp>
+// - the seven pages of before the tree (#fidelity-summary ... #adp-activity, written by the app until 2026-12-05 and so
+//   kept in every open tab and bookmark): aliases of the pages of the tree, read forever and written over at once. They
+//   opened the reference copies in PR 448, so a reload of an open tab landed on a reference copy (owner 2026-12-05: what
+//   opened that page?), reverted by PR 465
+// - the reference copies of those seven pages: #reference/fidelity-summary ... #reference/adp-activity, reached from the
+//   site map only
 // - #sitemap, the site map of every page; #notices, the notifications map (owner 2026-12-05, ui/NoticesMap.tsx)
 // Never an account number or a group name: only these fixed words ever go into an address
 import { createStore } from '../../shared/store';
-import { PAGES, type Page, type RefTab } from './pages';
+import { PAGES, REFERENCE_PAGES, type Page, type RefTab } from './pages';
 import { ADP, FIDELITY, ROOT, type ScopeWord } from './scope-tree';
 
-/** the address of each page of today */
-export const REFERENCE_HASH: Readonly<Record<RefTab, string>> = {
+/** the address of each page of before the tree, an alias of its page of the tree now */
+export const OLD_HASH: Readonly<Record<RefTab, string>> = {
   summary: 'fidelity-summary',
   positions: 'fidelity-positions',
   activity: 'fidelity-activity',
@@ -19,6 +24,9 @@ export const REFERENCE_HASH: Readonly<Record<RefTab, string>> = {
   adpSummary: 'adp-summary',
   adpActivity: 'adp-activity',
 };
+/** the address of each reference copy: its old address under reference/ */
+export const REFERENCE_PREFIX = 'reference/';
+export const REFERENCE_HASH: Readonly<Record<RefTab, string>> = Object.fromEntries(Object.entries(OLD_HASH).map(([tab, h]) => [tab, `${REFERENCE_PREFIX}${h}`])) as Record<RefTab, string>;
 export const SITEMAP_HASH = 'sitemap';
 // the notifications map (owner 2026-12-05, ui/NoticesMap.tsx): drawn in place of the page, which stays the saved one
 export const NOTICES_HASH = 'notices';
@@ -39,6 +47,10 @@ export function parseHash(hash: string): Route | null {
   if (h === NOTICES_HASH) return { kind: 'notices' };
   const tab = (Object.keys(REFERENCE_HASH) as RefTab[]).find((k) => REFERENCE_HASH[k] === h);
   if (tab) return { kind: 'reference', tab };
+  // an old address: the page of the tree it became; an ADP page under the ADP scope, a Fidelity page under the kept scope
+  // (the saved choice of accounts stays, app/prefs.ts migrateNav moved it over)
+  const old = REFERENCE_PAGES.find((r) => OLD_HASH[r.tab] === h);
+  if (old) return { kind: 'page', page: old.page, scope: old.source === 'adp' ? 'adp' : null };
   const [page, scope, ...rest] = h.split('/');
   if (rest.length || (PAGES as readonly string[]).indexOf(page!) < 0) return null;
   if (scope === undefined) return { kind: 'page', page: page as Page, scope: null };

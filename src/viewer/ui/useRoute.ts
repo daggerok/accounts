@@ -30,7 +30,7 @@ export function goPage(page: Page, scope?: string[]): void {
 }
 /** a reference copy of a page of before the tree (the site map, the tabs of a reference copy) */
 export const goReference = (tab: RefTab): void => routeView.set({ kind: 'reference', tab });
-/** the site map (the footer, ⚙️ Settings) */
+/** the site map (its link next to the copyright in the footer) */
 export const goSitemap = (): void => routeView.set({ kind: 'sitemap' });
 
 /**
