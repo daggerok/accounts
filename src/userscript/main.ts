@@ -10,8 +10,9 @@ import { COMMAND_KEY, SYNC_AT_KEY, freshCommand, syncAllowed } from './command';
 import { ADP_KEY, DATASET_KEY, RUN_KEY, SHEETS_KEY, VIEW_NOTICE_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, gmDelete, gmGet, gmMigrate, gmOpenTab, gmSet, gmWatch } from './gm';
 import { EARLIER_NAME, migrateStorage } from '../shared/rename';
 import { NoPriceDay, SessionEnded, SiteTrouble, parseAdpStore, readAdpHistory, type AdpStore } from '../shared/adp/mykplan';
-import { adpAsk, adpDue, authPage, isAdpTimeout, mayLead, mayReenter, shouldOpenTab, timeoutNext, type Lead, mykplanPost, nextResume, resumeTries } from './adp-sync';
-import { MYKPLAN_ENTRY, MYKPLAN_HOME, POSITIONS_URL, WORKFORCE_PAY_URL } from './header';
+import { adpAsk, adpDue, authPage, isAdpTimeout, mayLead, mayLeaveLogoff, mayReenter, shouldOpenTab, timeoutNext, type Lead, mykplanPost, nextResume, resumeTries } from './adp-sync';
+import { MYKPLAN_HOME, MYKPLAN_ROOT, POSITIONS_URL, SUMMARY_URL, WORKFORCE_URL } from './header';
+import { MYKPLAN_ROOT_SETTLE_MS, OPENED_MESSAGE, REACHED_POSITIONS, isMykplanRoot, toPositions } from './entry';
 import { WorkforceSignedOut, parseWorkforceStore, readWorkforce, sameWorkforce } from '../shared/adp/workforce';
 import { OPENED_FRESH_MS, WORKFORCE_LATER_MS, WORKFORCE_PAY_HASH, WORKFORCE_READY_MS, goToPayPage, isPayPage, openWorkforceNow, pageFetch, pageWindow, payPageReady, transient, waitFor, workerIdOf, workforceDue, workforceGet } from './workforce-sync';
 import { NEWEST_KEY, versionStep } from './version-sync';
@@ -75,6 +76,7 @@ const ADP_TAB_KEY = 'accounts.adpTabSeen';
 const FIDELITY_TAB_KEY = 'accounts.fidelityTabSeen';
 const FIDELITY_OPENED_KEY = 'accounts.fidelityOpenedAt';
 const ADP_REENTER_KEY = 'accounts.adpReenterAt'; // when the tab last went through mykplan's entry for a fresh session
+const ADP_LOGOFF_KEY = 'accounts.adpLogoffAt'; // when a Log Off page last went to mykplan's start page
 // a hidden sign-in came to the front {at, site}; the viewer tab seen last {id, at}; a login that ended: focus back {at}
 const SURFACED_KEY = 'accounts.surfaced';
 const VIEWER_SEEN_KEY = 'accounts.viewerSeen';
@@ -146,13 +148,13 @@ function openFidelityTab(): void {
   const now = Date.now();
   if (!shouldOpenTab({ seen: gmGet<number>(FIDELITY_TAB_KEY, 0), openedAt: gmGet<number>(FIDELITY_OPENED_KEY, 0), now, fresh: ADP_TAB_FRESH_MS })) return;
   gmSet(FIDELITY_OPENED_KEY, now);
-  gmOpenTab(POSITIONS_URL);
+  gmOpenTab(SUMMARY_URL); // the start page first, Positions after the sign-in (entry.ts)
 }
 function openAdpTab(asked = false): void {
   const now = Date.now();
   if (!shouldOpenTab({ seen: gmGet<number>(ADP_TAB_KEY, 0), openedAt: gmGet<number>(ADP_OPENED_KEY, 0), now, fresh: ADP_TAB_FRESH_MS, asked })) return;
   gmSet(ADP_OPENED_KEY, now);
-  gmOpenTab(MYKPLAN_HOME);
+  gmOpenTab(MYKPLAN_ROOT); // the start page first (entry.ts)
 }
 // the Workforce tab in the background, third, from a signed-in mykplan page (onMykplan): never while one beats or one was
 // opened in the last 5 minutes
@@ -161,7 +163,7 @@ function openWorkforceTab(s: { lead: boolean; watching: boolean; asked: boolean 
   const shouldOpen = shouldOpenTab({ seen: gmGet<number>(WORKFORCE_TAB_KEY, 0), openedAt: gmGet<number>(WORKFORCE_OPENED_KEY, 0), now, fresh: ADP_TAB_FRESH_MS });
   if (!openWorkforceNow({ ...s, shouldOpen })) return;
   gmSet(WORKFORCE_OPENED_KEY, now);
-  gmOpenTab(WORKFORCE_PAY_URL);
+  gmOpenTab(WORKFORCE_URL); // the start page first, Pay & Tax Statements after the sign-in (goToPayPage)
 }
 // the live check of the contract with Fidelity (src/shared/contract.ts): the newest result per entry, for the panel and the viewer
 const CONTRACT_KEY = 'accounts.contract';
@@ -222,6 +224,13 @@ function failedJob(job: Parameters<typeof jobFailed>[0], err: unknown, site: Not
 
 function onPortfolio(): void {
   beatFidelityTab();
+  // a tab opened at Summary (the start page, entry.ts) goes on to Positions once it is signed in; Positions marks the tab
+  let reachedAt = 0;
+  try { reachedAt = Number(sessionStorage.getItem(REACHED_POSITIONS)) || 0; if (onPositions()) sessionStorage.setItem(REACHED_POSITIONS, String(Date.now())); } catch { /* no session storage */ }
+  if (toPositions({ onPositions: onPositions(), reachedAt, openedAt: gmGet<number>(FIDELITY_OPENED_KEY, 0), now: Date.now() })) {
+    location.href = POSITIONS_URL;
+    return;
+  }
   let lastRead = 0;
   let lastWrite = 0;
   let asked = false; // the next copy of the grid was asked for (a command of the viewer): taken at once, the sheet written at once
@@ -868,6 +877,11 @@ function onViewer(): void {
       // (owner 2026-11-30: "why we dont do a refresh for adp site on viewer refresh?")
       if (fromThisPage(e) && gmGet<boolean>(WATCH_KEY, false) === true) { openAdpTab(); openFidelityTab(); }
     }
+    // the viewer opens a site tab at its start page (entry.ts): the same mark as the script's own openings
+    if (e.data.type === OPENED_MESSAGE && fromThisPage(e)) {
+      if (e.data.site === 'fidelity') gmSet(FIDELITY_OPENED_KEY, Date.now());
+      if (e.data.site === 'adp') gmSet(ADP_OPENED_KEY, Date.now());
+    }
     if (e.data.type === 'accounts:watch-set' && typeof e.data.on === 'boolean') {
       gmSet(WATCH_KEY, e.data.on);
       // 👀 on opens both sources (owner 2026-11-30: "by clicking on eyes I want to open both tabs"): the viewer opens
@@ -930,7 +944,7 @@ function onViewer(): void {
 // page code reads it (shared/rename.ts). A new key goes into this list (main-keys.test.ts checks it). The saved login
 // is the one key that is NOT moved: the password is never read outside the login form (login-guard.test.ts), so its
 // earlier copy is only dropped, unread, and the owner saves the login once more under 🔑
-export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, VIEW_NOTICE_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY, ADP_LEAD_KEY, ADP_REENTER_KEY, SURFACED_KEY, VIEWER_SEEN_KEY, FOCUS_BACK_KEY, FIDELITY_TAB_KEY, FIDELITY_OPENED_KEY, NEWEST_KEY, WORKFORCE_KEY, WORKFORCE_TAB_KEY, WORKFORCE_OPENED_KEY, WORKFORCE_COMMAND_KEY, WORKFORCE_RELOAD_KEY];
+export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, VIEW_NOTICE_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY, ADP_LEAD_KEY, ADP_REENTER_KEY, ADP_LOGOFF_KEY, SURFACED_KEY, VIEWER_SEEN_KEY, FOCUS_BACK_KEY, FIDELITY_TAB_KEY, FIDELITY_OPENED_KEY, NEWEST_KEY, WORKFORCE_KEY, WORKFORCE_TAB_KEY, WORKFORCE_OPENED_KEY, WORKFORCE_COMMAND_KEY, WORKFORCE_RELOAD_KEY];
 gmMigrate(STORED_KEYS);
 gmDelete(`${EARLIER_NAME}.login`);
 // the panel's own "minimized" mark in the Fidelity page's localStorage
@@ -1010,14 +1024,14 @@ function onMykplan(): void {
         // mykplan opens again and the read goes on from where it stopped. A few trips in 30 minutes, then the owner
         gmSet(ADP_RESUME_KEY, trip);
         badge.status('!the mykplan session ended: opening mykplan again, the read goes on by itself');
-        location.href = MYKPLAN_HOME;
+        location.href = MYKPLAN_ROOT; // the start page: it sends to the sign-in, then back (entry.ts)
       } else if ((err instanceof NoPriceDay || err instanceof SiteTrouble) && mayReenter(gmGet<unknown>(ADP_REENTER_KEY, null), Date.now())) {
         // a half-dead session looks like this: mykplan's entry builds a fresh one (or sends to the sign-in, which the saved
         // login passes), and the read goes on after it; once an hour at most (adp-sync.ts mayReenter)
         gmSet(ADP_REENTER_KEY, Date.now());
         gmSet(ADP_RESUME_KEY, nextResume(0, Date.now()));
         badge.status('401k history: mykplan answers as if its session were gone: opening it again for a fresh session…');
-        location.href = MYKPLAN_ENTRY;
+        location.href = MYKPLAN_ROOT;
       } else if (err instanceof NoPriceDay || err instanceof SiteTrouble) {
         // the site's side, not an error of the read: said on the panel only, the kept history stays, the next ask or the
         // hourly read tries again (owner 2026-11-30: "we must fix that", the red notice came on every ask)
@@ -1063,7 +1077,7 @@ function onMykplan(): void {
 function onAdpTimeout(): void {
   const badge = mountBadge(VERSION, () => {}, loginHooks('adp'), 'adp', panelHooks());
   followPanel(badge);
-  badge.status('mykplan ended the session for inactivity: signing in again on the next read (a reload of the viewer, or 👀 hourly)');
+  badge.status('mykplan ended the session: signing in again on the next read (a reload of the viewer, or 👀 hourly)');
   // an ADP tab is open: the viewer does not open another one, and this one takes the asks
   beatAdpTab();
   let gone = false;
@@ -1072,11 +1086,18 @@ function onAdpTimeout(): void {
     const kept = parseAdpStore(gmGet<string>(ADP_KEY, ''));
     const watching = gmGet<boolean>(WATCH_KEY, false) === true;
     if (timeoutNext({ asked, watching, due: !kept || adpDue(kept.at, Date.now()) }) !== 'enter') return;
+    // logged off again right after the last sign-in from here: wait and say it (no sign-in round and round)
+    if (!mayLeaveLogoff(gmGet<unknown>(ADP_LOGOFF_KEY, null), Date.now())) {
+      badge.status(`!mykplan logged off again right after the sign-in: open ${MYKPLAN_ROOT} and sign in, or wait 10 minutes for the next try`);
+      return;
+    }
     gone = true;
+    gmSet(ADP_LOGOFF_KEY, Date.now());
     // the ask stays for the signed-in page (takeAdpCommand on load); the resume mark lets the sign-in and the read go on
     gmSet(ADP_RESUME_KEY, nextResume(0, Date.now()));
     badge.status('signing in to mykplan again for a read…');
-    location.href = MYKPLAN_ENTRY;
+    // the start page, not the entry: after a Log Off it is the way that gives a fresh session (owner 2026-12-05)
+    location.href = MYKPLAN_ROOT;
   };
   check(!!freshCommand(gmGet<string | null>(ADP_COMMAND_KEY, null), Date.now()));
   gmWatch(ADP_COMMAND_KEY, (raw) => check(!!freshCommand(raw, Date.now())));
@@ -1141,7 +1162,8 @@ function onWorkforce(): void {
         // a load of the page passes ADP's sign-in (the saved login types there) and comes back: once per 30 minutes
         gmSet(WORKFORCE_RELOAD_KEY, { at: Date.now(), n: 1 });
         badge.status('!the Workforce session ended: loading the page again, the read goes on by itself');
-        location.href = WORKFORCE_PAY_URL;
+        gmSet(WORKFORCE_OPENED_KEY, Date.now()); // back on Pay & Tax Statements after the start page and the sign-in
+        location.href = WORKFORCE_URL;
         return;
       }
       badge.status(`!pay statements: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200));
@@ -1190,6 +1212,8 @@ function followNewestScript(): void {
 followNewestScript();
 
 if (location.hostname === 'mykplan.adp.com' && isAdpTimeout(location.pathname)) onAdpTimeout();
+// the start page that stayed signed in (it did not go on to the sign-in or to a 401k page): on to the 401k home
+else if (location.hostname === 'mykplan.adp.com' && isMykplanRoot(location.pathname)) setTimeout(() => { if (isMykplanRoot(location.pathname) && !authPage(location.href, document.documentElement.outerHTML)) location.href = MYKPLAN_HOME; }, MYKPLAN_ROOT_SETTLE_MS);
 else if (location.hostname === 'mykplan.adp.com') onMykplan();
 else if (location.hostname === 'workforcenow.adp.com') onWorkforce();
 else if (location.hostname === 'online.adp.com' && isAdpSignin(location.pathname, location.search)) onLogin('adp');

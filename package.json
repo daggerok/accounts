@@ -1,6 +1,6 @@
 {
   "name": "accounts",
-  "version": "0.1.95",
+  "version": "0.1.96",
   "private": true,
   "description": "Own viewer of your accounts (Fidelity first): a Tampermonkey script reads your positions (read only) into your Google Sheet",
   "source": "src/viewer/index.html",

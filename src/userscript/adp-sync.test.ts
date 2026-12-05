@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { ADP_GAP_MS, ADP_LEAD_FRESH_MS, REENTER_GAP_MS, mayReenter, ADP_OPEN_GAP_MS, RESUME_TRIES, adpAsk, mayLead, adpDue, authPage, mykplanAllowed, mykplanPost, nextResume, resumeTries, shouldOpenTab, isAdpTimeout, timeoutNext } from './adp-sync';
+import { ADP_GAP_MS, ADP_LEAD_FRESH_MS, REENTER_GAP_MS, mayReenter, ADP_OPEN_GAP_MS, RESUME_TRIES, adpAsk, mayLead, adpDue, authPage, mykplanAllowed, mykplanPost, nextResume, resumeTries, shouldOpenTab, isAdpTimeout, timeoutNext, LOGOFF_GAP_MS, mayLeaveLogoff } from './adp-sync';
 
 test('only the history form is posted, with the page view state and the window', async () => {
   expect(mykplanAllowed('/ParticipantSecure_Net/TransactionHistory.aspx')).toBe(true);
@@ -96,6 +96,14 @@ test('a fresh mykplan session is tried at most once an hour', () => {
 
 test('the timed-out tab goes to the entry when a read is wanted, else waits on the Log Off page', () => {
   expect(isAdpTimeout('/ParticipantNonSecure_Net/ISITimeout.html')).toBe(true);
+  expect(isAdpTimeout('/ParticipantNonSecure_Net/ISIlogout.html')).toBe(true); // "You have successfully logged off" (owner 2026-12-05)
+  expect(isAdpTimeout('/ParticipantNonSecure_Net/Other.html')).toBe(false);
+  // to the start page at most once in 10 minutes: no sign-in round and round when mykplan logs off again at once
+  const at = Date.parse('2026-12-05T12:00:00Z');
+  expect(mayLeaveLogoff(null, at)).toBe(true);
+  expect(mayLeaveLogoff(at - LOGOFF_GAP_MS + 1000, at)).toBe(false);
+  expect(mayLeaveLogoff(at - LOGOFF_GAP_MS, at)).toBe(true);
+  expect(mayLeaveLogoff(at + 60_000, at)).toBe(true); // a clock set back
   expect(isAdpTimeout('/ParticipantSecure_Net/participant/Home')).toBe(false);
   expect(timeoutNext({ asked: true, watching: false, due: false })).toBe('enter');
   expect(timeoutNext({ asked: false, watching: true, due: true })).toBe('enter');

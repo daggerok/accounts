@@ -11,18 +11,21 @@ export const SIGNIN_URL = 'https://digital.fidelity.com/prgw/digital/signin/';
 // the ADP 401k (owner 2026-11-30): its history page, read only (shared/adp/mykplan.ts)
 export const MYKPLAN_URL = 'https://mykplan.adp.com/ParticipantSecure_Net/';
 export const MYKPLAN_HOME = `${MYKPLAN_URL}participant/Home`;
-// mykplan's own entry after ADP's sign-in (the returnURL of the 401k sign-in): it builds a fresh mykplan session from the
-// ADP sign-in, or sends to the sign-in when that is over too (seen 2026-11-30)
-export const MYKPLAN_ENTRY = 'https://mykplan.adp.com/SecureRetirementRouting/login.aspx';
 // where mykplan sends an idle tab when its session times out (seen 2026-12-01): outside ParticipantSecure_Net, so the
 // script had no match there and the tab sat on "Log Off"
 export const MYKPLAN_TIMEOUT = 'https://mykplan.adp.com/ParticipantNonSecure_Net/ISITimeout.html';
+// mykplan's other Log Off page (owner 2026-12-05: a reload of the viewer, the expired 401k tab signed in again and
+// landed on "You have successfully logged off"): the same handling as the timed-out page
+export const MYKPLAN_LOGOFF = 'https://mykplan.adp.com/ParticipantNonSecure_Net/ISIlogout.html';
+// the site's start page, where every mykplan tab opens (entry.ts; owner 2026-12-05: "if I would use just
+// https://mykplan.adp.com/ url and then after login problem should disappear"): it sends to the sign-in when the
+// session is missing or expired; matched by itself, so a start page that stays signed in moves on to the 401k home
+export const MYKPLAN_ROOT = 'https://mykplan.adp.com/';
 // the ADP sign-in the 401k sends to when its session ended: the saved 🔑 login of the 401k (signin.ts isAdpSignin)
 export const ADP_SIGNIN_URL = 'https://online.adp.com/signin/';
 // ADP Workforce Now (owner 2026-12-05): the pay statements and the W-2 list, read only (shared/adp/workforce.ts); it
 // opens after the mykplan sign-in succeeded and lands signed in (the same ADP sign-in)
 export const WORKFORCE_URL = 'https://workforcenow.adp.com/';
-export const WORKFORCE_PAY_URL = `${WORKFORCE_URL}theme/index.html#/Myself/PayandAnnualStatements`;
 export const DEV_PORT = 1237;
 export const DEV_URL = `http://localhost:${DEV_PORT}/`;
 export const USERSCRIPT_FILE = 'accounts-sync.user.js';
@@ -47,6 +50,8 @@ export function userscriptHeader(version: string, dev = false): string {
     `// @match        ${SIGNIN_URL}*`,
     `// @match        ${MYKPLAN_URL}*`,
     `// @match        ${MYKPLAN_TIMEOUT}*`,
+    `// @match        ${MYKPLAN_LOGOFF}*`,
+    `// @match        ${MYKPLAN_ROOT}`,
     `// @match        ${ADP_SIGNIN_URL}*`,
     `// @match        ${WORKFORCE_URL}*`,
     `// @match        ${PAGES_URL}*`,

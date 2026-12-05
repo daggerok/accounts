@@ -18,6 +18,8 @@ test('header: markers, version, matches, grants; localhost only in the dev build
   expect(h).toContain('@match        https://mykplan.adp.com/ParticipantSecure_Net/*');
   expect(h).toContain('@match        https://online.adp.com/signin/*');
   expect(h).toContain('@match        https://mykplan.adp.com/ParticipantNonSecure_Net/ISITimeout.html*'); // the timed-out session's Log Off page
+  expect(h).toContain('@match        https://mykplan.adp.com/ParticipantNonSecure_Net/ISIlogout.html*'); // the other Log Off page
+  expect(h).toContain('@match        https://mykplan.adp.com/\n'); // the start page alone (entry.ts)
   expect(h).toContain('@grant        window.focus'); // a hidden sign-in comes to the front
   expect(h).toContain('@match        https://workforcenow.adp.com/*'); // the ADP pay statements, read only
   expect(h).toContain('@grant        unsafeWindow'); // the worker id of the Workforce page
