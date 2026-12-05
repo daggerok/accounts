@@ -101,8 +101,14 @@ export function mayLead(raw: unknown, me: string, now: number, fresh = ADP_LEAD_
 export const REENTER_GAP_MS = 60 * 60 * 1000;
 export const mayReenter = (lastAt: unknown, now: number): boolean => typeof lastAt !== 'number' || lastAt > now || now - lastAt >= REENTER_GAP_MS;
 
-/** mykplan's page after an idle session timed out ("Log Off", ParticipantNonSecure_Net/ISITimeout.html) */
-export const isAdpTimeout = (pathname: string): boolean => /^\/ParticipantNonSecure_Net\/ISITimeout\.html$/i.test(pathname);
+/** mykplan's Log Off pages: an idle session timed out (ISITimeout.html), or the session logged off (ISIlogout.html) */
+export const isAdpTimeout = (pathname: string): boolean => /^\/ParticipantNonSecure_Net\/ISI(Timeout|logout)\.html$/i.test(pathname);
+/**
+ * a Log Off page goes to the start page at most once in LOGOFF_GAP_MS: when mykplan logs off again right after that
+ * sign-in, the tab waits and says so instead of signing in round and round
+ */
+export const LOGOFF_GAP_MS = 10 * 60 * 1000;
+export const mayLeaveLogoff = (lastAt: unknown, now: number): boolean => typeof lastAt !== 'number' || lastAt > now || now - lastAt >= LOGOFF_GAP_MS;
 /**
  * What the timed-out tab does (owner 2026-12-01: "if session expired we need to open from scratch and login"): mykplan's
  * entry again, so its sign-in types the saved login and the read goes on, when there is a reason to read: a fresh ask of

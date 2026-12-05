@@ -12,7 +12,8 @@ import type { Report } from '../../shared/contract';
 import { freshNotice, noticeOf, pushNotice, type Notice } from '../../shared/notice';
 import { parseNoticeLog } from '../../shared/notice-log';
 import type { Word } from '../../shared/notice-words';
-import { POSITIONS_URL, MYKPLAN_HOME } from '../../userscript/header';
+import { SUMMARY_URL, MYKPLAN_ROOT } from '../../userscript/header';
+import { FIDELITY_TAB_NAME, OPENED_MESSAGE } from '../../userscript/entry';
 import { cacheGet, cacheSet } from './cache';
 import { t } from './i18n';
 import { AWAIT_MS, awaitingNow } from './awaiting';
@@ -225,9 +226,11 @@ function waitForRead(since: number): void {
 }
 
 
-export const openFidelity = (): void => { window.open(POSITIONS_URL, 'accounts-sync'); };
+// the start page of each site first: it sends to the sign-in when needed, the script goes on after it (userscript/entry.ts)
+const opened = (site: 'fidelity' | 'adp'): void => { window.postMessage({ type: OPENED_MESSAGE, site }, location.origin); };
+export const openFidelity = (): void => { opened('fidelity'); window.open(SUMMARY_URL, FIDELITY_TAB_NAME); };
 // the 401k in its own named tab (reused), where the script reads the history
-export const openMykplan = (): void => { window.open(MYKPLAN_HOME, 'accounts-adp'); };
+export const openMykplan = (): void => { opened('adp'); window.open(MYKPLAN_ROOT, 'accounts-adp'); };
 
 function applyWatch(on: boolean): void {
   window.postMessage({ type: 'accounts:watch-set', on }, location.origin);
@@ -239,7 +242,7 @@ function applyWatch(on: boolean): void {
 /** 👀 on: Fidelity opens on Positions (one named tab, reused) and keeps refreshing; off: the tab stops refreshing */
 export function setWatch(on: boolean): void {
   applyWatch(on);
-  if (on) window.open(POSITIONS_URL, 'accounts-sync');
+  if (on) openFidelity();
 }
 
 /** the words of the popup of a blocked Fidelity window, said in the app's language when shown (i18n/ru.ts has the line) */
@@ -251,7 +254,8 @@ export const BLOCKED_WINDOW: Word[] = [{ key: 'The browser blocked the Fidelity 
  * posted or remembered and a popup asks for the click (no `noopener` here: with it window.open always returns null)
  */
 export function autoWatch(): boolean {
-  if (!window.open(POSITIONS_URL, 'accounts-sync')) {
+  opened('fidelity');
+  if (!window.open(SUMMARY_URL, FIDELITY_TAB_NAME)) {
     const n = noticeOf('warning', BLOCKED_WINDOW, Date.now());
     noteOwn(n);
     notices.set(pushNotice(notices.get(), n));

@@ -120,5 +120,5 @@ export const openWorkforceNow = (s: { lead: boolean; watching: boolean; asked: b
  * a tab of the script opened a moment ago that landed on another Workforce page goes to Pay & Tax Statements (a hash of
  * the page's own app, no request); a page the owner opened himself stays where it is
  */
-export const OPENED_FRESH_MS = 2 * 60 * 1000;
+export const OPENED_FRESH_MS = 10 * 60 * 1000; // the tab opens at the start page, a sign-in may come first (entry.ts)
 export const goToPayPage = (s: { hash: string; openedAt: number; now: number }): boolean => !isPayPage(s.hash) && s.now - s.openedAt >= 0 && s.now - s.openedAt < OPENED_FRESH_MS;
