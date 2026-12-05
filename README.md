@@ -6,6 +6,13 @@ Live: https://daggerok.github.io/accounts/
 
 Script: https://daggerok.github.io/accounts/accounts-sync.user.js
 
+## Как пользоваться
+
+1. Открой https://daggerok.github.io/accounts/ - ⚙️ Настройки сами покажут шаги «Начало работы»: Google Client ID, подключение Google, таблица, скрипт в Tampermonkey (подробно в Get started ниже)
+2. Нажми 👀 - откроется Fidelity, скрипт прочитает позиции в твою таблицу, а страница покажет их
+3. Выбирай счета в полосе навбара и страницы под ним: Сводка, Позиции, Операции, Отчёты, Налоги, ADP
+4. 📖 в навбаре открывает Гайд: как всё работает и справочник всех столбцов таблиц, с поиском
+
 ## Get started
 
 ⚙️ Settings slide down from the navbar by themselves while something needs setup: Get started sits on top, expanded, and lists only the open steps; Enter or ✕ slides the panel up. Google Sheets is part of Get started. Once everything is set, 🚀 leaves the navbar and Get started stays squashed on top of Settings (click its header to open it):

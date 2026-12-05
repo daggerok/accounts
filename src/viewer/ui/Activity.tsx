@@ -34,7 +34,7 @@ const qualifiedText = (r: Row): string => taxKindText(r.tax, t);
 const kindText = (r: Row): string => (r.pending ? t('Pending dividend') : r.kind === 'interest' ? t('Interest') : t('Dividend'));
 // Symbol first (owner 2026-11-28: "symbol I want to see first"; the default order is still by date, the newest first).
 // Account and Type can be picked from a list by their names: the values are the ones the lines hold
-const COLS = (rows: Row[]): (TypedColumn<Row> & HeadColumn)[] => [
+export const COLS = (rows: Row[]): (TypedColumn<Row> & HeadColumn)[] => [
   { key: 'symbol', label: t('Symbol'), text: (r) => `${r.symbol} ${r.name}`.trim() },
   { key: 'account', label: t('Account'), text: accountText, choices: choicesOf(rows, accountText) },
   { key: 'date', label: t('Date'), text: (r) => siteDate(r.date) },

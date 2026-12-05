@@ -103,3 +103,14 @@ export function MergeButton({ accounts, className = '' }: { accounts: number; cl
     </button>
   );
 }
+
+/** 📖 the Guide (ui/Guide.tsx): how the app works and the column reference, pattern in-app-guide */
+export function GuideButton({ open, onOpen }: { open: boolean; onOpen: () => void }) {
+  useStore(lang);
+  const text = t('Guide and column reference');
+  return (
+    <button type="button" onClick={onOpen} title={text} aria-label={text} aria-haspopup="dialog" aria-expanded={open} className={`tb ${open ? 'on' : ''}`} data-guide-button>
+      <span aria-hidden="true">📖</span>
+    </button>
+  );
+}

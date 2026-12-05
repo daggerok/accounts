@@ -20,7 +20,8 @@ import { AdpActivity } from './AdpActivity';
 import { AdpSourceChips } from './AdpSourceChips';
 import { Reports } from './Reports';
 import { AdpSummary } from './AdpSummary';
-import { LangButton, MergeButton, ThemeButton, WatchButton } from './IconButtons';
+import { GuideButton, LangButton, MergeButton, ThemeButton, WatchButton } from './IconButtons';
+import { Guide } from './Guide';
 import { Banner } from './Banner';
 import { ErrorBoundary } from './ErrorBoundary';
 import { laterThisSession, saidLater, setupDone, setupStarted, setupState } from './GetStarted';
@@ -104,6 +105,9 @@ export function App() {
   const themeHome = useRef<HTMLSpanElement>(null);
   const themeAway = useRef<HTMLSpanElement>(null);
   const [showSettings, setShowSettings] = useState(panelOpen);
+  // 📖 the Guide: a modal window over everything (ui/Guide.tsx), not a slide-down panel; session UI, closed after a reload
+  const [guideOpen, setGuideOpen] = useState(false);
+  const closeGuide = useCallback(() => setGuideOpen(false), []);
   // a phone on Positions (owner 2026-11-27, after Fidelity's own app): once the rows are scrolled the navbar folds away
   // and the tabs panel is squashed into one line cut in pieces (ui/TabLine.tsx), so the table has the screen; the lit
   // piece is the open page. A tap on the other piece opens Summary, a tap on the lit one (or the rows back at their
@@ -253,8 +257,9 @@ export function App() {
                 onClick={() => void connectGoogle()}>{g.busy ? '⏳' : '☁️'}</button>}
               {/* 🚀 only while something needs setup; afterwards Get started lives in ⚙️ Settings (owner 2026-11-23) */}
               {settled && !done && <button type="button" className="tb" title={t('Get started: the setup steps')} aria-label={t('Get started: the setup steps')} onClick={openSetup} data-get-started-button>🚀</button>}
-              {/* order (owner 2026-11-23): settings, language, then the theme last on the right */}
+              {/* order (owner 2026-11-23): settings, the Guide (pattern in-app-guide), language, then the theme last on the right */}
               <button type="button" className={`tb ${showSettings ? 'on' : ''}`} title={t('Settings')} aria-label={t('Settings')} aria-expanded={showSettings} aria-controls="settings-wrap" data-panel-button="settings" onClick={toggleSettings}>⚙️</button>
+              <GuideButton open={guideOpen} onOpen={() => setGuideOpen(true)} />
               <LangButton />
               {phone ? <Slot slot={themeAway} /> : <ThemeButton theme={theme} />}
             </div>
@@ -267,6 +272,7 @@ export function App() {
       </div></div>
       {/* ⚙️ Settings slide down OVER the page under the navbar (owner 2026-12-03: "do not move whole page content when we
           open settings"): the tabs and the cards stay put (ui/SlidePanel.tsx) */}
+      <Guide open={guideOpen} onClose={closeGuide} />
       <SlidePanel id="settings-wrap" open={showSettings} title={`⚙️ ${t('Settings')}`} onClose={closeSettings} tools={<SettingsTools />}>
         <div onKeyDown={onSettingsKey}>
           <SettingsPanel userscript={userscript} done={done} fresh={!setupStarted(setupState(userscript))} expand={expandSetup} theme={theme} />
