@@ -81,24 +81,34 @@ export type Period = (typeof ALL_PERIODS)[number];
 // the Monday after a weekend start still covers it
 const COVER_SLACK_DAYS = 7;
 /**
+ * Whether a history from `first` to `last` covers a year period (1Y, 2Y, ... 10Y) in full, a week of slack; any other
+ * period passes. ONE rule for the balance charts (periodsFor) and the Activity pages (app/activity.ts activityPeriods):
+ * owner 2026-12-03, "similar approach like we are already using"
+ */
+export function coversPeriod(first: string, last: string, period: string): boolean {
+  const y = /^(\d+)Y$/.exec(period);
+  return !y || first <= addDays(addMonths(last, -12 * Number(y[1])), COVER_SLACK_DAYS);
+}
+/**
+ * Periods shortest first (owner 2026-11-30: "if YTD is less then interval above, like for example 11M, then YTD must be
+ * located before 11M"): WTD, MTD, QTD and YTD grow through their week, month, quarter and year, so each period is placed
+ * by the day it starts from, the latest first; equal ones keep the list's order. `startOf` gives '' for All, so All is
+ * the last
+ */
+export function shortestFirst<P extends string>(periods: readonly P[], startOf: (p: P) => string): P[] {
+  return periods.map((p, i) => ({ p, i, b: startOf(p) })).sort((x, y) => (x.b === y.b ? x.i - y.i : x.b < y.b ? 1 : -1)).map((x) => x.p);
+}
+/**
  * The periods a series can show (owner 2026-11-30: "show 5Y and or 3Y and higher interval only if data exists for that,
  * if not then max interval for representation and All"): every year period the series covers in full, then All. The
- * shorter ones stay as they are, also for the month-end series of the 401k (owner: "keep as is")
+ * shorter ones stay as they are, also for the month-end series of the 401k (owner: "keep as is"). Each placed by the base
+ * point of its change on this series (periodSlice)
  */
 export function periodsFor(series: Point[]): Period[] {
   if (series.length < 2) return ALL_PERIODS.slice();
   const first = series[0]!.date;
   const last = series[series.length - 1]!.date;
-  const covered = ALL_PERIODS.filter((p) => {
-    const y = /^(\d+)Y$/.exec(p);
-    return !y || first <= addDays(addMonths(last, -12 * Number(y[1])), COVER_SLACK_DAYS);
-  });
-  // the shortest first, measured on this series (owner 2026-11-30: "if YTD is less then interval above, like for example
-  // 11M, then YTD must be located before 11M"): WTD, MTD, QTD and YTD grow through their week, month, quarter and year,
-  // so each period is placed by the day its change starts from (the base point of periodSlice), the latest first; equal
-  // ones keep the list's order, All is the last
-  const base = (p: Period) => (p === 'All' ? '' : periodSlice(series, p)[0]!.date);
-  return covered.map((p, i) => ({ p, i, b: base(p) })).sort((x, y) => (x.b === y.b ? x.i - y.i : x.b < y.b ? 1 : -1)).map((x) => x.p);
+  return shortestFirst(ALL_PERIODS.filter((p) => coversPeriod(first, last, p)), (p) => (p === 'All' ? '' : periodSlice(series, p)[0]!.date));
 }
 /** the period drawn: the chosen one when the series has it, else All (the choice stays saved for a longer series) */
 export const shownPeriod = (series: Point[], chosen: Period): Period => (periodsFor(series).indexOf(chosen) >= 0 ? chosen : 'All');

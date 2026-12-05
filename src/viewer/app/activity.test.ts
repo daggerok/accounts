@@ -3,7 +3,7 @@
 // Every name and number here is made up
 import { expect, test } from 'bun:test';
 import type { Txn } from '../../shared/transactions';
-import { ACTIVITY_PAGE, asActivityPeriod, inPeriod, nextPage, pairBuys, payLines, payParts, payTotals, periodStart, securityName } from './activity';
+import { ACTIVITY_PAGE, activityPeriods, asActivityPeriod, earliestDay, inPeriod, nextPage, pairBuys, payLines, payParts, payTotals, periodStart, securityName, shownActivityPeriod } from './activity';
 
 const t = (o: Partial<Txn>): Txn => ({ account: 'T1', date: '2026-11-27', mnemonic: 'DIV', cat: 'DV', sub: 'VP', dir: 'D', symbol: 'AAA', qty: 0, net: 0, desc: '', cancelled: false, ...o });
 const paid = (symbol: string, net: number, o: Partial<Txn> = {}): Txn => t({ symbol, net, desc: `DIVIDEND RECEIVED ${symbol} DEMO FUND (${symbol}) (Cash)`, ...o });
@@ -117,4 +117,31 @@ test('the totals line shows only the money parts that are not zero (owner 2026-1
   // nothing reinvested: no Reinvested
   expect(payParts(payLines([paid('BBB', 0.4)], ALL)).map((x) => x.part)).toEqual(['paid', 'cash']);
   expect(payParts([])).toEqual([]);
+});
+
+test('the Activity pills grow with the history read: 2Y, 3Y, 5Y, 10Y once covered in full, a week of slack, All last', () => {
+  const today = '2026-12-05';
+  expect(activityPeriods(null, today)).toEqual(['1M', '3M', 'YTD', '1Y', 'All']); // nothing read: the short list
+  expect(activityPeriods('2026-03-01', today)).toEqual(['1M', '3M', 'YTD', '1Y', 'All']); // 1Y stays even when not covered
+  expect(activityPeriods('2024-12-12', today)).toEqual(['1M', '3M', 'YTD', '1Y', '2Y', 'All']); // 2Y start Dec 5 + 7 days
+  expect(activityPeriods('2024-12-13', today)).toEqual(['1M', '3M', 'YTD', '1Y', 'All']); // a day past the slack
+  expect(activityPeriods('2023-11-20', today)).toEqual(['1M', '3M', 'YTD', '1Y', '2Y', '3Y', 'All']);
+  expect(activityPeriods('2018-01-04', today)).toEqual(['1M', '3M', 'YTD', '1Y', '2Y', '3Y', '5Y', 'All']);
+  expect(activityPeriods('2016-12-12', today)).toEqual(['1M', '3M', 'YTD', '1Y', '2Y', '3Y', '5Y', '10Y', 'All']);
+  // YTD placed by its length, as on the balance charts: in January it is shorter than 1M
+  expect(activityPeriods('2023-01-02', '2026-01-20')).toEqual(['YTD', '1M', '3M', '1Y', '2Y', '3Y', 'All']);
+  expect(periodStart('2Y', '2026-12-05')).toBe('2024-12-06');
+  expect(periodStart('10Y', '2026-12-05')).toBe('2016-12-06');
+  expect(asActivityPeriod('5Y')).toBe('5Y');
+});
+
+test('a saved period the history does not cover yet draws All and stays saved; the earliest row of any kind counts', () => {
+  const periods = activityPeriods('2025-06-01', '2026-12-05');
+  expect(shownActivityPeriod('3Y', periods)).toBe('All');
+  expect(shownActivityPeriod('1Y', periods)).toBe('1Y');
+  const rows = [paid('AAA', 1, { date: '2025-03-01' }), t({ account: 'T2', date: '2023-01-10', mnemonic: 'BOT', cat: 'TR', sub: '', dir: 'W', net: -50, qty: 1, desc: 'YOU BOUGHT' }), paid('AAA', 2, { account: 'T9', date: '2010-01-01' })];
+  expect(earliestDay(rows, new Set(['T1']))).toBe('2025-03-01');
+  expect(earliestDay(rows, ALL)).toBe('2023-01-10'); // a buy, not a payment
+  expect(earliestDay(rows)).toBe('2010-01-01'); // the 401k: every row of its one account
+  expect(earliestDay([], ALL)).toBeNull();
 });

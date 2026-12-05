@@ -4,11 +4,10 @@ import { pulseKey } from '../app/pulse';
 import { memo, useMemo, useRef } from 'react';
 import { adpTotals, type AdpStore } from '../../shared/adp/mykplan';
 import { adpRows, adpShown, type AdpSourceChip } from '../app/adp-sources';
-import { ACTIVITY_PERIODS, inPeriod } from '../app/activity';
+import { activityPeriods, earliestDay, inPeriod, shownActivityPeriod } from '../app/activity';
 import { t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
-import { animate } from './animate';
-import { Pills } from './Pills';
+import { ActivityPeriods } from './ActivityPeriods';
 import { AdpHistoryTable } from './AdpHistoryTable';
 import { siteDate, usd } from './format';
 import { useFill } from './useFill';
@@ -27,12 +26,15 @@ export const AdpActivity = memo(function AdpActivity({ store, hidden, today }: {
   const { fill } = useFill(box, undefined, 240, true);
   // the rows of the money sources chosen in the navbar (app/adp-sources.ts), the newest first as on Fidelity Activity
   const all = useMemo(() => adpShown(adpRows(store.rows), hidden), [store, hidden]);
-  const rows = useMemo(() => inPeriod(all, pr.adpActivityPeriod, today), [all, pr.adpActivityPeriod, today]);
+  // the pills grow with the 401k history read (every row, whatever money sources are shown); a saved period not covered yet draws All
+  const periods = useMemo(() => activityPeriods(earliestDay(store.rows), today), [store, today]);
+  const period = shownActivityPeriod(pr.adpActivityPeriod, periods);
+  const rows = useMemo(() => inPeriod(all, period, today), [all, period, today]);
   // the box glows when a new 401k read brought new rows (app/pulse.ts)
   const glowing = usePulse({ key: pulseKey(store.rows.length, store.through), version: store.at, site: 'adp' }, t('ADP Activity'));
   return (
     <section className="card flex min-h-0 flex-col gap-3" data-adp-activity data-pulse={glowing ? 'on' : undefined}>
-      <AdpHistoryTable rows={rows} resetKey={`${hidden.join()}|${pr.adpActivityPeriod}`} box={box} maxHeight={phone || fill === null ? undefined : fill - CARD_PAD}
+      <AdpHistoryTable rows={rows} resetKey={`${hidden.join()}|${period}`} box={box} maxHeight={phone || fill === null ? undefined : fill - CARD_PAD}
         head={(shown) => {
           const totals = adpTotals(shown);
           return (
@@ -46,8 +48,7 @@ export const AdpActivity = memo(function AdpActivity({ store, hidden, today }: {
                 <span className="text-slate-500 dark:text-slate-400">{t('{n} rows', { n: shown.length })} · {t('newest row {day}', { day: siteDate(store.rows[store.rows.length - 1]?.date ?? store.through) })}</span>
               </div>
               <span className="card-tools -my-1 ml-auto flex items-center gap-2">
-                <Pills items={ACTIVITY_PERIODS} value={pr.adpActivityPeriod} label={t('Activity of the last')} labelOf={(p) => (p === 'All' ? t('All') : p)} className="justify-end"
-                  onChange={(p) => animate(() => setPrefs({ adpActivityPeriod: p }))} />
+                <ActivityPeriods periods={periods} value={period} onChange={(p) => setPrefs({ adpActivityPeriod: p })} />
               </span>
             </div>
           );

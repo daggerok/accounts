@@ -4,6 +4,7 @@
 // (DRIP) as two rows; here they are ONE line: what was paid, and beside it what the payment bought, or nothing when it
 // was too small to buy 0.001 share. More kinds of activity (trades, transfers, contributions) come later
 import { addDays, addMonths } from '../../shared/dates';
+import { coversPeriod, shortestFirst } from '../../shared/history';
 import { isInterest, type Txn } from '../../shared/transactions';
 
 export type PayKind = 'dividend' | 'interest';
@@ -115,11 +116,34 @@ export function payLines(rows: Txn[], accounts: Set<string>): PayLine[] {
   return out.sort((a, b) => (a.pending !== b.pending ? (a.pending ? -1 : 1) : a.date < b.date ? 1 : a.date > b.date ? -1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
-/** how far back the page looks; everything by default (owner 2026-11-28: "default selector should be All") */
-export const ACTIVITY_PERIODS = ['1M', '3M', 'YTD', '1Y', 'All'] as const;
+/**
+ * How far back the page looks; everything by default (owner 2026-11-28: "default selector should be All"). The short
+ * ones always, the longer years once the history read covers them (activityPeriods)
+ */
+export const ACTIVITY_PERIODS = ['1M', '3M', 'YTD', '1Y', '2Y', '3Y', '5Y', '10Y', 'All'] as const;
 export type ActivityPeriod = typeof ACTIVITY_PERIODS[number];
+const ALWAYS: readonly ActivityPeriod[] = ['1M', '3M', 'YTD', '1Y', 'All'];
 export const DEFAULT_ACTIVITY_PERIOD: ActivityPeriod = 'All';
 export const asActivityPeriod = (v: unknown): ActivityPeriod => ((ACTIVITY_PERIODS as readonly unknown[]).indexOf(v) >= 0 ? (v as ActivityPeriod) : DEFAULT_ACTIVITY_PERIOD);
+/**
+ * The period pills of an Activity page (owner 2026-12-03: "this is also should growth with time, I mean when we will have
+ * full 2Y or 3Y we should add that"): 1M, 3M, YTD, 1Y, then 2Y, 3Y, 5Y and 10Y once the history read reaches back that
+ * far in full, by the rule of the balance charts (shared/history.ts coversPeriod: a week of slack), shortest first the
+ * same way (YTD by its length), All last. `earliest`: the first day of any row read for the accounts shown, a buy or a
+ * transfer too (owner: "depends on history"); null when nothing was read
+ */
+export function activityPeriods(earliest: string | null, today: string): ActivityPeriod[] {
+  const list = ACTIVITY_PERIODS.filter((p) => ALWAYS.indexOf(p) >= 0 || (earliest !== null && coversPeriod(earliest, today, p)));
+  return shortestFirst(list, (p) => periodStart(p, today));
+}
+/** the period drawn: the saved one when the pills have it, else All; the choice stays saved for a longer history */
+export const shownActivityPeriod = (chosen: ActivityPeriod, periods: readonly ActivityPeriod[]): ActivityPeriod => (periods.indexOf(chosen) >= 0 ? chosen : 'All');
+/** the first day of the rows read, any kind, for some accounts (all of them when `accounts` is left out) */
+export function earliestDay(rows: ReadonlyArray<{ date: string; account?: string }>, accounts?: ReadonlySet<string>): string | null {
+  let first: string | null = null;
+  for (const r of rows) if (r.date && (!accounts || (r.account !== undefined && accounts.has(r.account))) && (first === null || r.date < first)) first = r.date;
+  return first;
+}
 
 /**
  * The page draws its lines a part at a time and more as it is scrolled (owner 2026-11-28: "pagination ... when we
@@ -132,7 +156,8 @@ export const nextPage = (drawn: number, total: number): number => Math.min(total
 export function periodStart(period: ActivityPeriod, today: string): string {
   if (period === 'All') return '';
   if (period === 'YTD') return `${today.slice(0, 4)}-01-01`;
-  return addDays(addMonths(today, period === '1M' ? -1 : period === '3M' ? -3 : -12), 1);
+  const n = Number(period.slice(0, -1));
+  return addDays(addMonths(today, period.endsWith('Y') ? -12 * n : -n), 1);
 }
 export const inPeriod = <T extends { date: string }>(lines: T[], period: ActivityPeriod, today: string): T[] => {
   const from = periodStart(period, today);
