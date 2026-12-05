@@ -59,7 +59,7 @@ test('a mix: Combined first with every check passing, then Fidelity only and the
   await act(async () => (document.querySelector('[data-summary-view] [role="radio"]:nth-child(2)') as HTMLElement).click());
   expect(prefs.get().summaryView).toBe('separate');
   expect(box().getAttribute('data-scope-summary')).toBe('separate');
-  expect(Array.from(document.querySelectorAll('[data-source-head] h2')).map((h) => h.textContent)).toEqual(['Fidelity', 'ADP mykplan 401k']);
+  expect(Array.from(document.querySelectorAll('[data-source-head] h2')).map((h) => h.textContent)).toEqual(['Fidelity', 'ADP 401k']);
   expect(document.querySelector('[data-summary] [data-card="balance"]')).not.toBeNull();
   // one source alone: its page, no switch
   await draw(true, false);

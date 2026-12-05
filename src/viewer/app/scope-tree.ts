@@ -38,12 +38,12 @@ export function groupAccounts<T extends { group: string }>(accounts: readonly T[
 }
 
 export interface TreeWords { all: string; allShort?: string; fidelity: string; adp: string; k401: string; k401Short: string; pay: string; payShort: string }
-export const TREE_WORDS: TreeWords = { all: 'All accounts', fidelity: 'Fidelity', adp: 'ADP', k401: 'ADP mykplan 401k', k401Short: '401k', pay: 'ADP Workforce', payShort: 'Work' };
+export const TREE_WORDS: TreeWords = { all: 'All accounts', fidelity: 'Fidelity', adp: 'ADP', k401: 'ADP 401k', k401Short: '401k', pay: 'ADP Workforce', payShort: 'Work' };
 /**
  * The words of the strip in the chosen language: short labels on the chips (owner 2026-12-03: the root "All", "All ->
  * ADP: 401k and Work"), the full names in the tooltips, for a screen reader and on the cards
  */
-export const treeWords = (): TreeWords => ({ all: t('All accounts'), allShort: t('All'), fidelity: t('Fidelity'), adp: t('ADP'), k401: t('ADP mykplan 401k'), k401Short: t('401k'), pay: t('ADP Workforce'), payShort: t('Work') });
+export const treeWords = (): TreeWords => ({ all: t('All accounts'), allShort: t('All'), fidelity: t('Fidelity'), adp: t('ADP'), k401: t('ADP 401k'), k401Short: t('401k'), pay: t('ADP Workforce'), payShort: t('Work') });
 
 /**
  * The tree of what has data: the Fidelity accounts (in the owner's order) by their groups, the ADP 401k and the ADP pay

@@ -955,7 +955,6 @@ export const RU: Record<string, string> = {
   // the scope tree, the site map and the reference copies (the scope tree plan, 2026-12-03)
   'Fidelity': 'Fidelity',
   'ADP': 'ADP',
-  'ADP mykplan 401k': 'ADP mykplan 401k',
   '401k': '401k',
   'ADP Workforce': 'ADP Workforce',
   'Work': 'Работа',
