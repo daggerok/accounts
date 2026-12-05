@@ -4,7 +4,7 @@
 // The scope tree: the plan's traces (owner 2026-12-03) and the rules of the strip. Names and numbers are made up
 import { expect, test } from 'bun:test';
 import { pageFacts, visiblePages } from './pages';
-import { ADP, FIDELITY, LEAF_401K, LEAF_PAY, ROOT, buildTree, checkState, chipKids, chipLabel, fidelityLeaf, framedNodes, groupAccounts, groupId, leavesOf, migrateFolded, migrateScope, nodeOf, onlyNode, pathTo, scopeOf, scopeTitle, shownLeaves, toggleLeaf, toggleNode, validScope, type ScopeNode } from './scope-tree';
+import { ADP, FIDELITY, LEAF_401K, LEAF_PAY, ROOT, buildTree, checkState, chipKids, chipLabel, fidelityLeaf, framedNodes, groupAccounts, groupId, leavesOf, leafNodes, migrateFolded, migrateScope, nodeOf, oldScopeIds, scopeWord, tickedOf, toggleFolded, treeWords, onlyNode, pathTo, scopeOf, scopeTitle, shownLeaves, toggleLeaf, toggleNode, validScope, type ScopeNode } from './scope-tree';
 
 const acct = (number: string, name: string, group: string, type?: string) => ({ number, name, group, type });
 // Fidelity = Investment {A1, A2}, Retirement {R1}; ADP = {K} (the plan's traces)
@@ -136,6 +136,41 @@ test('a kept scope: only the leaves still there; the scope of before the tree as
   expect(sorted(migrateScope(tree, 'account:R1'))).toEqual([R1]);
   expect(sorted(migrateScope(tree, 'set:A2,R1,closed'))).toEqual([A2, R1].sort());
   expect(migrateFolded(['*', 'Retirement'])).toEqual([ROOT, RET]);
+});
+
+test('the kept scope: leaf ids, a node id standing for its leaves; unknown ids left out', () => {
+  expect(Array.from(tickedOf(tree, [FIDELITY]))).toEqual([A1, A2, R1]);
+  expect(Array.from(tickedOf(tree, [ADP, A1]))).toEqual([A1, K]);
+  expect(Array.from(tickedOf(tree, [ROOT]))).toEqual(ALL);
+  expect(Array.from(tickedOf(tree, ['fidelity:closed', 'group:fidelity/Gone']))).toEqual([]);
+  expect(oldScopeIds('all')).toEqual([ROOT]);
+  expect(oldScopeIds('none')).toEqual([]);
+  expect(oldScopeIds('group:Investment')).toEqual([INV]);
+  expect(oldScopeIds('set:A2,R1')).toEqual([A2, R1]);
+  expect(leafNodes(tree, [R1, 'nope']).map((n) => [n.id, n.shelter])).toEqual([[R1, 'free']]);
+});
+
+test('the scope as an address word: all, one whole source, else none (never a number or a group name)', () => {
+  expect([scopeWord(tree, []), scopeWord(tree, [ROOT]), scopeWord(tree, ALL)]).toEqual(['all', 'all', 'all']);
+  expect([scopeWord(tree, [FIDELITY]), scopeWord(tree, [A1, A2, R1]), scopeWord(tree, [ADP]), scopeWord(tree, [K])]).toEqual(['fidelity', 'fidelity', 'adp', 'adp']);
+  expect([scopeWord(tree, [INV]), scopeWord(tree, [A1, K])]).toEqual([null, null]);
+  // a kept word says itself before the tree is read
+  expect(scopeWord(buildTree({ fidelity: [] }), [FIDELITY])).toBe('fidelity');
+});
+
+test('a click on a chip folds it; the root folds everything or opens everything', () => {
+  expect(toggleFolded([], INV)).toEqual([INV]);
+  expect(toggleFolded([INV, RET], INV)).toEqual([RET]);
+  expect(toggleFolded([], ROOT)).toEqual([ROOT]);
+  expect(toggleFolded([ROOT], ROOT)).toEqual([]);
+  expect(toggleFolded([RET, K], ROOT)).toEqual([]);
+});
+
+test('the strip\'s words: the short labels and the full names', () => {
+  const w = treeWords();
+  expect([w.all, w.allShort, w.k401, w.k401Short, w.payShort]).toEqual(['All accounts', 'All', 'ADP mykplan 401k', '401k', 'Work']);
+  const t = buildTree({ fidelity: FID, k401: true }, w);
+  expect([chipLabel(t, ROOT), chipLabel(t, K), nodeOf(t, K)!.name]).toEqual(['All', 'ADP 401k', 'ADP mykplan 401k']);
 });
 
 test('nothing here changes the tree or the set it is given', () => {
