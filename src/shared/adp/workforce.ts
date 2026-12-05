@@ -112,8 +112,9 @@ export function payDatesByYear(items: readonly PayListItem[]): Record<string, { 
   return out;
 }
 
-// the columns of the main taxes, by the words of their names (state names differ: "NJ State Income Tax")
-const TAX_COLUMNS: ReadonlyArray<[keyof PayYear, RegExp]> = [
+// the columns of the main taxes, by the words of their names (state names differ: "NJ State Income Tax"); the first that
+// matches wins, a name none matches goes to otherTaxes (the viewer's pay card names the ADP lines of each column with it)
+export const TAX_COLUMNS: ReadonlyArray<[keyof PayYear, RegExp]> = [
   ['federalTax', /federal income/i],
   ['socialSecurityTax', /social security/i],
   ['medicareTax', /medicare/i],

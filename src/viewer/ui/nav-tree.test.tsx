@@ -125,9 +125,13 @@ test('the app: Work in the tree once Workforce is read; Work alone shows only Ta
   expect(document.querySelector('main')!.getAttribute('data-tab')).toBe('taxes');
   expect(document.querySelector('[data-taxes-pay]')!.getAttribute('data-taxes')).toBe('2026');
   const lines = Array.from(document.querySelectorAll('[data-pay-line]')).map((el) => el.getAttribute('data-pay-line'));
-  expect(lines).toEqual(['wages', 'pretax401k', 'roth401k', 'otherPretax', 'taxes']);
+  // the wages like box 1 and 16, the taxes by kind (the four main ones, even at $0), the 401(k) lines
+  expect(lines).toEqual(['wages', 'federalWages', 'njWages', 'taxes', 'federalTax', 'socialSecurityTax', 'medicareTax', 'stateTax', 'pretax401k', 'roth401k', 'otherPretax']);
   expect(document.querySelector('[data-pay-line="taxes"]')!.textContent).toContain('$175.00');
-  expect(Array.from(document.querySelectorAll('[data-pay-tax]')).map((el) => el.firstElementChild!.textContent)).toEqual(['Federal Income Tax', 'Social Security Tax', 'Medicare Tax']);
+  // 1234.50 - 60 - 20 = 1154.50
+  expect(document.querySelector('[data-pay-line="federalWages"]')!.textContent).toContain('$1,154.50');
+  expect(document.querySelector('[data-pay-line="federalTax"]')!.getAttribute('title')).toContain('ADP: Federal Income Tax');
+  expect(document.querySelector('[data-card="tax-pay"] [data-check]')!.getAttribute('data-check')).toBe('ok');
   // As of names the Workforce read
   expect(document.querySelector('[data-scope-title]')!.textContent).not.toBe('');
   // the notifications map: drawn in place of the page, no tab chosen; ✕ goes back to Taxes
