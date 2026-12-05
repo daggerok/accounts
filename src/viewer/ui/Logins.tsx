@@ -42,7 +42,7 @@ export function LoginForm({ site, userscript, open, openLabel }: { site: LoginSi
         <input type="checkbox" checked={state?.auto ?? true} disabled={disabled || !state} onChange={(e) => setLoginAuto(site, e.target.checked)} />
         {t('log in by itself whenever the sign-in page opens')}
       </label>
-      <span className="text-xs text-slate-500 dark:text-slate-400">{t('Optional. Each login is handed to the script once and kept only in its Tampermonkey storage on this computer (never here, in the repo or in Sheets); Tampermonkey itself can read it, and a backup of script storage includes it. The script logs in by itself when the site asks, at most once in 30 minutes, never again after a refused password; a one-time code you type yourself.')}</span>
+      <span className="text-xs text-slate-500 dark:text-slate-400">{t('Optional. Each login is handed to the script once and kept only in its Tampermonkey storage on this computer (never here, in the repo or in Sheets); Tampermonkey itself can read it, and a backup of script storage includes it. The script logs in by itself when the site asks, at most once in 30 minutes on Fidelity and once in 10 minutes on ADP, never again after a refused password; a one-time code you type yourself.')}</span>
     </div>
   );
 }

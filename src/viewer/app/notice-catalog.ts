@@ -9,10 +9,11 @@ import { noticeOf, type Notice, type NoticeLevel, type NoticeSite } from '../../
 import { groupOfKind, noticeKind, type NoticeGroup, type NoticeLog } from '../../shared/notice-log';
 import {
   NO_POSITIONS, NO_READER, SHEETS_WAITING, VIEW_MISSING, adpMaintenance, adpRead, adpSiteDown, balancesRead, betasFailed, betasRead, codeAsked, fidelityChanged, jobFailed,
-  jobTrouble, loginNotForm, loginRefused, loginTooSoon, perfRead, positionsRead, sheetWaitsAllow, sheetsFailed, siteOutage, taxRead, taxSummaryRead,
+  WORKFORCE_SSO_OWNER, jobTrouble, loginNotForm, loginRefused, loginTooSoon, perfRead, positionsRead, sheetWaitsAllow, sheetsFailed, siteOutage, taxRead, taxSummaryRead,
   transactionsFailed, transactionsRead, workforceRead, workforceSigninFailed, type Word,
 } from '../../shared/notice-words';
 import { BLOCKED_WINDOW } from './data';
+import { attemptGap } from '../../userscript/signin';
 import type { NoticeFilter } from './notice-filter';
 import { updateWords } from './pulse-notice';
 
@@ -33,7 +34,7 @@ const oops = new Error('Unexpected answer: HTTP 500');
 const down = new Error('HTTP 503');
 const FIDELITY_JOBS = ['positions', 'balances', 'transactions', 'tax', 'betas', 'performance', 'taxSummary'] as const;
 const logins = (group: 'fidelity' | 'adp', site: string): CatalogEntry[] => [
-  of(group, 'warning', codeAsked(site)), of(group, 'warning', loginRefused(site)), of(group, 'warning', loginTooSoon(site)), of(group, 'error', loginNotForm(site)),
+  of(group, 'warning', codeAsked(site)), of(group, 'warning', loginRefused(site)), of(group, 'warning', loginTooSoon(site, attemptGap(group) / 60_000)), of(group, 'error', loginNotForm(site)),
 ];
 
 export const NOTICE_CATALOG: readonly CatalogEntry[] = [
@@ -71,6 +72,8 @@ export const NOTICE_CATALOG: readonly CatalogEntry[] = [
   of('adp', 'warning', adpMaintenance('mykplan', 'Dec 5, 6:00 AM')),
   of('adp', 'warning', adpMaintenance('ADP', null)),
   of('adp', 'warning', workforceSigninFailed(null), workforceSigninFailed('12:10 PM')),
+  // ADP's sign-in of Workforce still asked for the form after the mykplan sign-in: the owner signs in there (orange)
+  of('adp', 'warning', WORKFORCE_SSO_OWNER),
   // a session that keeps ending is told as the failed read itself, orange like a trouble of the site
   of('adp', 'warning', jobTrouble('adp', down), jobFailed('adp', new Error('The mykplan session ended'))),
   of('adp', 'warning', jobTrouble('workforce', down), jobFailed('workforce', new Error('Signed out of ADP'))),

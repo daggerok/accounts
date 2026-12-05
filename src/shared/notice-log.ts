@@ -74,9 +74,9 @@ export function parseNoticeLog(raw: unknown): NoticeLog {
   return newest(out, NOTICE_LOG_MAX);
 }
 
-// the values of a line that say which site it is about stay in the title of a kind; every other value is the data of
-// one notice and shows as … there
-const KEEP_IN_TITLE = ['site'];
+// the values of a line that say which site it is about stay in the title of a kind, and the sign-in gap of that site
+// (Fidelity 30 minutes, ADP 10: a rule of the site, not data); every other value is the data of one notice and shows as … there
+const KEEP_IN_TITLE = ['site', 'minutes'];
 /** the title of a kind: its lines (kindLines) with the values of one notice as …; none for a notice of plain text */
 export function titleWords(n: Notice): Word[] | null {
   if (!n.words) return null;

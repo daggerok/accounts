@@ -2,12 +2,18 @@
 // Optional automatic login on the Fidelity login page (owner 2026-11-23: "I want to save username/password, so we
 // wont need to be logined in fidelity when open the site"), the same way as mykplan-adp. The login lives only in this
 // script's Tampermonkey storage (GM_setValue, visible to this script only, never in the repo, the viewer or Sheets).
-// Safety: at most one attempt per 30 minutes (no lockout), a refused password stops it until a new 🔑 Save, and it
+// Safety: at most one attempt per 30 minutes on Fidelity and per 10 minutes on the ADP 401k (owner 2026-12-05: "не чаще
+// раза в 30 минут -> не чаще раза в 10 минут" for ADP), so no lockout; a refused password stops it until a new 🔑 Save, and it
 // stops at any one-time code (2FA): the owner types that. Fields are found by their meaning (autocomplete, type, id,
 // label: Fidelity's #dom-username-input, #dom-pswd-input, button "Log In"), also inside open shadow roots
 export interface Login { user: string; pass: string }
 
+/** Fidelity: one new sign-in flow per 30 minutes */
 export const ATTEMPT_GAP_MS = 30 * 60 * 1000;
+/** the ADP 401k sign-in (APPID=401K): one per 10 minutes (owner 2026-12-05) */
+export const ADP_ATTEMPT_GAP_MS = 10 * 60 * 1000;
+/** the gap between two automatic sign-ins of a site */
+export const attemptGap = (site: 'fidelity' | 'adp'): number => (site === 'adp' ? ADP_ATTEMPT_GAP_MS : ATTEMPT_GAP_MS);
 
 export type SigninStep = 'mfa' | 'filled-user' | 'filled-pass' | 'nothing' | 'too-soon' | 'not-login';
 
@@ -96,7 +102,7 @@ export function pressTyped(doc: Document, onPressed: () => void): boolean {
 }
 
 // allow: what this page may do now (decided by the caller from the Tampermonkey storage marks, see planSignin):
-// the user name once per 30 minutes, the password once per flow, right after its user name step; `flow`: this flow typed
+// the user name once per gap (30 minutes on Fidelity, 10 on ADP), the password once per flow, right after its user name step; `flow`: this flow typed
 // the user name on the page before (inFlow)
 // `onSent`: called once Sign in was really pressed after the password was typed; only then does the attempt count
 export function signinStep(doc: Document, login: Login, allow: { user: boolean; pass: boolean; flow?: boolean }, onSent: () => void = () => {}): SigninStep {
@@ -145,13 +151,14 @@ export const FLOW_MS = 2 * 60 * 1000;
 
 // marks kept in Tampermonkey storage across the sign-in pages: when the last flow started (user name typed) and
 // when a password was last sent. A flow may send one password within 2 minutes of its start; a new flow may start
-// once per 30 minutes. A page where only a password field shows (one-page form) counts as a new flow
+// once per `gap` (attemptGap: 30 minutes on Fidelity, 10 on ADP). A page where only a password field shows (one-page
+// form) counts as a new flow
 // a flow typed its user name less than 2 minutes ago and has not sent a password yet
 export const inFlow = (marks: { flowAt: number; passAt: number }, now: number): boolean => now - marks.flowAt < FLOW_MS && marks.passAt < marks.flowAt;
 
-export function planSignin(marks: { flowAt: number; passAt: number }, now: number): { user: boolean; pass: boolean } {
-  const newFlowOk = now - marks.flowAt >= ATTEMPT_GAP_MS;
-  return { user: newFlowOk, pass: inFlow(marks, now) || (newFlowOk && now - marks.passAt >= ATTEMPT_GAP_MS) };
+export function planSignin(marks: { flowAt: number; passAt: number }, now: number, gap = ATTEMPT_GAP_MS): { user: boolean; pass: boolean } {
+  const newFlowOk = now - marks.flowAt >= gap;
+  return { user: newFlowOk, pass: inFlow(marks, now) || (newFlowOk && now - marks.passAt >= gap) };
 }
 
 // the words of a sign-in that refused a password (Fidelity: "The username or password you entered is incorrect")
