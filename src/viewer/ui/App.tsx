@@ -208,7 +208,8 @@ export function App() {
               smaller there; its rows bring their own gap above (a folded row would still take the navbar's row gap) */}
           <header className="flex flex-wrap items-center gap-x-1 gap-y-0 rounded-2xl border border-slate-200 bg-white px-4 py-2 dark:border-slate-700 dark:bg-slate-900 sm:gap-x-5 sm:gap-y-2 sm:px-6">
             {/* a phone (owner 2026-11-27): ☰, the logo, the theme button; the icon buttons wait folded under them */}
-            <MenuToggle open={menuOpen} onToggle={() => setMenuOpen((v) => !v)} label={menuOpen ? t('Hide the buttons') : t('Show the buttons')} />
+            {/* ✕ of the phone menu closes the open panel too (owner 2026-12-04: Settings opened from the menu had no other way to close on a phone) */}
+            <MenuToggle open={menuOpen} onToggle={() => { if (menuOpen && showSettings) closeSettings(); setMenuOpen(!menuOpen); }} label={menuOpen ? t('Hide the buttons') : t('Show the buttons')} />
             <h1 className="m-0 flex flex-1 justify-center leading-none sm:flex-none">
               <button type="button" className="block rounded-lg py-1" title={t('Back to the summary of all accounts')} onClick={() => setPrefs({ scope: 'all', tab: 'summary' })} data-home><Logo /></button>
             </h1>
