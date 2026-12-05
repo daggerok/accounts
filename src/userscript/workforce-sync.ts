@@ -19,21 +19,67 @@ export const workforceDue = (at: string | undefined, now: number): boolean => !a
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+// A slow connection (owner 2026-12-05: "Failed ADP pay statements read: Failed to fetch", "internet is slow", "just wait
+// until some specific elemets will be here maybe? and setup some timeout for that", "and or retries"): the read waits
+// for the page to finish loading, every request has a time limit, and a dropped or timed-out request or a 5xx or 429
+// of the site is asked again after these pauses before it counts as failed
+/** the pauses before the second and the third try */
+export const WORKFORCE_RETRY_WAITS_MS: readonly number[] = [3000, 10000];
+/** one request, headers and body, at most this long */
+export const WORKFORCE_TIMEOUT_MS = 30_000; // owner 2026-12-05: "30 sec enough"
+/** after the tries of every request failed on the connection or the site's side, the whole read runs once more after this */
+export const WORKFORCE_LATER_MS = 5 * 60 * 1000;
+/** the page gets this long to load (its title names Pay & Tax Statements) before the read starts anyway */
+export const WORKFORCE_READY_MS = 30_000; // owner 2026-12-05: "30 sec enough"
+/** the page finished loading: its title names the statements page (seen live 2026-12-05: "ADP Workforce Now" while it loads, "ADP Workforce Now - Pay & Tax Statements" once it is there) */
+export const payPageReady = (title: string): boolean => /statements/i.test(title);
+
+/** a try that may pass when asked again: the connection dropped (fetch throws a TypeError), the time limit, a 5xx or 429 */
+class Transient extends Error {}
+export const transient = (err: unknown): boolean => err instanceof Transient || err instanceof TypeError || (err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError'));
+
+/** checks every `stepMs` until `ready` says yes or `timeoutMs` passed; true when it got ready */
+export async function waitFor(ready: () => boolean, timeoutMs: number, stepMs = 1000, now: () => number = Date.now): Promise<boolean> {
+  const until = now() + timeoutMs;
+  for (;;) {
+    if (ready()) return true;
+    if (now() >= until) return false;
+    await sleep(stepMs);
+  }
+}
+
 /**
  * GET one of the three allowed addresses with the page's own credentials (CORS allowed from workforcenow.adp.com);
  * anything else throws before a request goes out. 401 or 403, or a page that is not JSON (a sign-in), means the
  * session ended; another failed status keeps its number, so a 5xx reads as the site's side (shared/site-trouble.ts)
  */
-export function workforceGet(fetcher: Fetch = fetch, pause = WORKFORCE_PAUSE_MS): WorkforceGet {
+export function workforceGet(fetcher: Fetch = fetch, pause = WORKFORCE_PAUSE_MS, waits: readonly number[] = WORKFORCE_RETRY_WAITS_MS, timeoutMs = WORKFORCE_TIMEOUT_MS): WorkforceGet {
+  const what = (url: string) => (/tax-statements$/.test(url) ? 'tax statements' : /pay-statements\?/.test(url) ? 'pay statements list' : 'pay statement');
+  const once = async (url: string): Promise<unknown> => {
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), timeoutMs);
+    try {
+      const r = await fetcher(url, { credentials: 'include', cache: 'no-store', headers: { accept: 'application/json' }, signal: stop.signal });
+      if (r.status === 401 || r.status === 403) throw new WorkforceSignedOut();
+      if (r.status >= 500 || r.status === 429) throw new Transient(`ADP Workforce ${what(url)} ${r.status}`);
+      if (!r.ok) throw new Error(`ADP Workforce ${what(url)} ${r.status}`);
+      if (!/json/i.test(r.headers.get('content-type') ?? '')) throw new WorkforceSignedOut();
+      return await r.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  };
   return async (url) => {
     if (!workforceAllowed(url)) throw new Error(`not allowed: ${url.replace(/workers\/[^/?#]+/, 'workers/…')}`);
     await sleep(pause);
-    const r = await fetcher(url, { credentials: 'include', cache: 'no-store', headers: { accept: 'application/json' } });
-    if (r.status === 401 || r.status === 403) throw new WorkforceSignedOut();
-    const what = /tax-statements$/.test(url) ? 'tax statements' : /pay-statements\?/.test(url) ? 'pay statements list' : 'pay statement';
-    if (!r.ok) throw new Error(`ADP Workforce ${what} ${r.status}`);
-    if (!/json/i.test(r.headers.get('content-type') ?? '')) throw new WorkforceSignedOut();
-    return r.json();
+    for (let i = 0; ; i++) {
+      try {
+        return await once(url);
+      } catch (err) {
+        if (!transient(err) || i >= waits.length) throw err;
+        await sleep(waits[i] ?? 0);
+      }
+    }
   };
 }
 
@@ -46,6 +92,16 @@ export function workerIdOf(win: unknown): string {
   } catch {
     return '';
   }
+}
+
+/**
+ * fetch of the page's own window: the very call that answered from the owner's signed-in Workforce page on 2026-12-05;
+ * the script's own fetch when the page's is not there
+ */
+export function pageFetch(): Fetch {
+  const win = pageWindow() as { fetch?: unknown } | null;
+  const f = win && typeof win.fetch === 'function' ? (win.fetch as typeof fetch) : null;
+  return f ? (input, init) => f.call(win, input, init) : (input, init) => fetch(input, init);
 }
 
 /** the page's own window (the worker id lives there, outside the script's sandbox) */

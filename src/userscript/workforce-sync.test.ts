@@ -2,7 +2,7 @@
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
 import { payListUrl, taxStatementsUrl } from '../shared/adp/workforce';
-import { WORKFORCE_GAP_MS, goToPayPage, isPayPage, openWorkforceNow, workerIdOf, workforceDue, workforceGet } from './workforce-sync';
+import { WORKFORCE_GAP_MS, goToPayPage, isPayPage, openWorkforceNow, payPageReady, transient, waitFor, workerIdOf, workforceDue, workforceGet } from './workforce-sync';
 
 // made-up ids (public repo)
 const W = 'WORKER0FAKE';
@@ -32,7 +32,57 @@ test('401 or 403 or a page that is not JSON: the session ended; a 5xx keeps its 
   await expect(workforceGet(fake(() => json({}, 401)).f, 0)(taxStatementsUrl(W))).rejects.toThrow('session ended');
   await expect(workforceGet(fake(() => json({}, 403)).f, 0)(taxStatementsUrl(W))).rejects.toThrow('session ended');
   await expect(workforceGet(fake(() => new Response('<html>sign in</html>', { headers: { 'content-type': 'text/html' } })).f, 0)(taxStatementsUrl(W))).rejects.toThrow('session ended');
-  await expect(workforceGet(fake(() => json({}, 503)).f, 0)(taxStatementsUrl(W))).rejects.toThrow('ADP Workforce tax statements 503');
+  await expect(workforceGet(fake(() => json({}, 503)).f, 0, [])(taxStatementsUrl(W))).rejects.toThrow('ADP Workforce tax statements 503');
+});
+
+// a slow connection (owner 2026-12-05: "Failed to fetch", "internet is slow", "and or retries")
+test('a dropped connection, a 5xx or a 429 is asked again after the pauses; the third failure counts', async () => {
+  let n = 0;
+  const flaky = fake(() => { n += 1; if (n === 1) throw new TypeError('Failed to fetch'); if (n === 2) return json({}, 503); return json({ ok: 1 }); });
+  expect(await workforceGet(flaky.f, 0, [0, 0])(taxStatementsUrl(W))).toEqual({ ok: 1 });
+  expect(flaky.calls.length).toBe(3);
+  const down = fake(() => { throw new TypeError('Failed to fetch'); });
+  await expect(workforceGet(down.f, 0, [0, 0])(taxStatementsUrl(W))).rejects.toThrow('Failed to fetch');
+  expect(down.calls.length).toBe(3);
+  const busy = fake(() => json({}, 429));
+  await expect(workforceGet(busy.f, 0, [0])(taxStatementsUrl(W))).rejects.toThrow('ADP Workforce tax statements 429');
+  expect(busy.calls.length).toBe(2);
+});
+
+test('an ended session, a refused address and a 404 are never asked again', async () => {
+  const out = fake(() => json({}, 403));
+  await expect(workforceGet(out.f, 0, [0, 0])(taxStatementsUrl(W))).rejects.toThrow('session ended');
+  expect(out.calls.length).toBe(1);
+  const gone = fake(() => json({}, 404));
+  await expect(workforceGet(gone.f, 0, [0, 0])(taxStatementsUrl(W))).rejects.toThrow('ADP Workforce tax statements 404');
+  expect(gone.calls.length).toBe(1);
+  expect(transient(new TypeError('Failed to fetch'))).toBe(true);
+  expect(transient(Object.assign(new Error('x'), { name: 'AbortError' }))).toBe(true);
+  expect(transient(new Error('ADP Workforce tax statements 404'))).toBe(false);
+});
+
+test('a request past its time limit is stopped and asked again', async () => {
+  let n = 0;
+  const slow = fake(() => json({}));
+  const f = (async (url: string, init?: RequestInit) => {
+    n += 1;
+    if (n === 1) return new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))));
+    return slow.f(url, init);
+  }) as unknown as typeof fetch;
+  expect(await workforceGet(f, 0, [0], 20)(taxStatementsUrl(W))).toEqual({});
+  expect(n).toBe(2);
+});
+
+test('the read waits for the page: worker id and the statements title, or the time limit', async () => {
+  expect(payPageReady('ADP Workforce Now - Pay & Tax Statements')).toBe(true);
+  expect(payPageReady('ADP Workforce Now')).toBe(false);
+  let t = 0;
+  const clock = () => t;
+  let checks = 0;
+  expect(await waitFor(() => { checks += 1; t += 1000; return checks === 3; }, 10_000, 0, clock)).toBe(true);
+  expect(checks).toBe(3);
+  t = 0;
+  expect(await waitFor(() => { t += 1000; return false; }, 5000, 0, clock)).toBe(false);
 });
 
 test('the worker id from the page window, or nothing', () => {
