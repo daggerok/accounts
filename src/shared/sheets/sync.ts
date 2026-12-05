@@ -14,16 +14,18 @@ import type { Betas } from '../beta';
 import { DATASET_VERSION, parseDataset, type Account, type Dataset } from '../model';
 import type { Txn, TxnStore } from '../transactions';
 import type { AdpBalance, AdpStore, AdpTxn } from '../adp/mykplan';
+import type { PayYear, W2, WorkforceStore } from '../adp/workforce';
 import { statusOf, type ChunkPrint, type SheetsClient } from './client';
 import type { TabSpec } from './tabs';
-import { ACCOUNTS, ADP_BALANCES, ADP_TRANSACTIONS, BALANCES, BETAS, PERFORMANCE, POSITIONS, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED, UPDATES, WIDE_FIRST, WIDE_TAB, growHeader, wideSpec, type BalanceRow, type BetaRow, type PositionRow, type TxnSyncedRow, type UpdateRow } from './tabs';
+import { ACCOUNTS, ADP_BALANCES, ADP_TRANSACTIONS, BALANCES, BETAS, PERFORMANCE, POSITIONS, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED, UPDATES, WIDE_FIRST, WIDE_TAB, WORKFORCE_PAY, WORKFORCE_W2, growHeader, wideSpec, type BalanceRow, type BetaRow, type PositionRow, type TxnSyncedRow, type UpdateRow } from './tabs';
 
 // adp: the ADP 401k history, written from a mykplan tab (owner 2026-11-30); taxes: Fidelity's Tax Info YTD summary
-// (owner 2026-12-03; `tax` is the name of the qualified marks' read time, here.ts)
-export type DataSet = 'summary' | 'positions' | 'transactions' | 'betas' | 'adp' | 'performance' | 'taxes';
-export const DATA_SETS: readonly DataSet[] = ['summary', 'positions', 'transactions', 'betas', 'adp', 'performance', 'taxes'];
-/** what the script holds for the sets: the Fidelity copy, its transactions and the ADP history */
-export interface SetData { ds: Dataset | null; store: TxnStore | null; adp?: AdpStore | null }
+// (owner 2026-12-03; `tax` is the name of the qualified marks' read time, here.ts); workforce: the ADP pay statements
+// and W-2 list, written from a Workforce tab (owner 2026-12-05)
+export type DataSet = 'summary' | 'positions' | 'transactions' | 'betas' | 'adp' | 'performance' | 'taxes' | 'workforce';
+export const DATA_SETS: readonly DataSet[] = ['summary', 'positions', 'transactions', 'betas', 'adp', 'performance', 'taxes', 'workforce'];
+/** what the script holds for the sets: the Fidelity copy, its transactions, the ADP history and the ADP pay */
+export interface SetData { ds: Dataset | null; store: TxnStore | null; adp?: AdpStore | null; workforce?: WorkforceStore | null }
 /** the tabs each set writes: a set whose tab is gone from the spreadsheet is written again whatever its print says */
 export const SET_TABS: Record<DataSet, string[]> = {
   summary: [ACCOUNTS.name, BALANCES.name],
@@ -33,6 +35,7 @@ export const SET_TABS: Record<DataSet, string[]> = {
   adp: [ADP_TRANSACTIONS.name, ADP_BALANCES.name],
   performance: [PERFORMANCE.name],
   taxes: [TAX_SUMMARY.name],
+  workforce: [WORKFORCE_PAY.name, WORKFORCE_W2.name],
 };
 
 /** the signal the Fidelity tab leaves after a write: when, and which sets the sheet has new */
@@ -123,6 +126,14 @@ export async function pushAdp(client: SheetsClient, adp: AdpStore, log: Log): Pr
   log(`${ADP_BALANCES.name}: ${b.written} rows`);
 }
 
+/** workforce: one row per year of the ADP pay statements and one per W-2 */
+export async function pushWorkforce(client: SheetsClient, wf: WorkforceStore, log: Log): Promise<void> {
+  const p = await client.writeAll(WORKFORCE_PAY, wf.years);
+  log(`${WORKFORCE_PAY.name}: ${p.written} rows`);
+  const w = await client.writeAll(WORKFORCE_W2, wf.w2);
+  log(`${WORKFORCE_W2.name}: ${w.written} rows`);
+}
+
 export const betaRows = (betas: Betas): BetaRow[] => Object.keys(betas).sort().map((symbol) => ({ symbol, ...betas[symbol]! }));
 export function betasFromRows(rows: BetaRow[]): Betas {
   const out: Betas = {};
@@ -177,6 +188,10 @@ export function fingerprint(set: DataSet, data: SetData): string | null {
     const rows = data.ds?.taxSummary ? taxSummaryRows(data.ds.taxSummary) : [];
     if (!rows.length) return null;
     json = JSON.stringify(rows);
+  } else if (set === 'workforce') {
+    if (!data.workforce?.years.length) return null;
+    // the read time is left out: the same pay read again the next hour is not written again
+    json = JSON.stringify([data.workforce.years.map(({ asOf: _asOf, ...y }) => y), data.workforce.w2.map(({ asOf: _asOf, ...w }) => w)]);
   } else if (set === 'adp') {
     if (!data.adp?.rows.length) return null;
     json = JSON.stringify([data.adp.rows, data.adp.balances ?? []]);
@@ -213,7 +228,7 @@ export function changedSets(sheet: Partial<Record<DataSet, string>>, seen: Parti
 }
 
 /** what the viewer reads back for some sets; a set left out stays undefined */
-export interface SheetTabs { accounts?: Account[]; positions?: PositionRow[]; days?: BalanceRow[]; txns?: Txn[]; synced?: TxnSyncedRow[]; betas?: BetaRow[]; adp?: AdpTxn[]; adpBalances?: AdpBalance[]; performance?: PerfRow[]; taxes?: TaxSummaryRow[] }
+export interface SheetTabs { accounts?: Account[]; positions?: PositionRow[]; days?: BalanceRow[]; txns?: Txn[]; synced?: TxnSyncedRow[]; betas?: BetaRow[]; adp?: AdpTxn[]; adpBalances?: AdpBalance[]; performance?: PerfRow[]; taxes?: TaxSummaryRow[]; workforcePay?: PayYear[]; workforceW2?: W2[] }
 /** the rows of a tab; a tab not created yet (400 "Unable to parse range") reads as empty, other errors surface */
 export async function readTab<T>(client: Pick<SheetsClient, 'readRows'>, spec: TabSpec<T>): Promise<T[]> {
   try {
@@ -233,6 +248,7 @@ export async function readSets(client: Pick<SheetsClient, 'readRows'>, sets: rea
     sets.includes('betas') ? readTab(client, BETAS).then((b) => { out.betas = b; }) : null,
     sets.includes('performance') ? readTab(client, PERFORMANCE).then((p) => { out.performance = p; }) : null,
     sets.includes('taxes') ? readTab(client, TAX_SUMMARY).then((t) => { out.taxes = t; }) : null,
+    sets.includes('workforce') ? Promise.all([readTab(client, WORKFORCE_PAY), readTab(client, WORKFORCE_W2)]).then(([p, w]) => { out.workforcePay = p; out.workforceW2 = w; }) : null,
     sets.includes('adp') ? Promise.all([readTab(client, ADP_TRANSACTIONS), readTab(client, ADP_BALANCES)]).then(([a, b]) => { out.adp = a; out.adpBalances = b; }) : null,
   ]);
   return out;

@@ -6,7 +6,9 @@ import type { TypedColumn } from '../../shared/typed-columns';
 import { t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
 import { pulseKey, type PulseMark } from '../app/pulse';
-import { household } from '../app/tax-household';
+import { payOfYear } from '../../shared/adp/workforce';
+import { workforce } from '../app/data';
+import { household, householdFor } from '../app/tax-household';
 import { shownYear, taxPage, taxYears, type IncomeKey, type IncomeRow, type RoomRow, type TaxPageView } from '../app/taxes-page';
 import type { TaxNote } from '../app/taxes';
 import { animate } from './animate';
@@ -34,7 +36,10 @@ export const Taxes = memo(function Taxes({ ds, accounts }: { ds: Dataset; accoun
   const h = useStore(household);
   const years = useMemo(() => taxYears(ds.taxSummary), [ds.taxSummary]);
   const year = shownYear(years, pr.taxYear);
-  const view = useMemo(() => taxPage(ds, accounts, year, h), [ds, accounts, year, h]);
+  // the ADP pay statements of the year fill the wages and the pre-tax money unless typed in Settings -> Taxes
+  const wf = useStore(workforce);
+  const hh = useMemo(() => householdFor(h, payOfYear(wf, year)).household, [h, wf, year]);
+  const view = useMemo(() => taxPage(ds, accounts, year, hh), [ds, accounts, year, hh]);
   // a card glows when a new read changed its numbers (app/pulse.ts)
   const mark = (...parts: unknown[]): PulseMark => ({ key: pulseKey(year, ...parts), version: `${ds.builtAt}|${ds.taxSummaryAt ?? ''}`, site: 'fidelity' });
   // the cards say why they are empty: no taxable account shown; the year read for other accounts only (an account opened

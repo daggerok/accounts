@@ -10,6 +10,7 @@ import { BETA_SOURCES, type BetaSource } from '../beta';
 import type { Account, Position } from '../model';
 import type { Txn } from '../transactions';
 import type { AdpBalance, AdpTxn } from '../adp/mykplan';
+import type { PayYear, W2 } from '../adp/workforce';
 export type Cell = string | number | boolean;
 
 // text: as is; cents: integer (rounded); num: any finite number; bool: TRUE/FALSE; json: an array or object
@@ -355,6 +356,39 @@ export const ADP_BALANCES = defineTab<AdpBalance>('adp_mykplan_balances_monthly'
   { key: 'value', as: 'balance', kind: 'num' },
 ], (r) => key(r.date, r.fund));
 
+// ADP Workforce Now (shared/adp/workforce.ts): one row per calendar year, the YTD amounts of its newest pay statement,
+// and one row per W-2 of the list; rewritten after each read on workforcenow.adp.com. Banking lines, ids and the
+// employer are never written
+export const WORKFORCE_PAY = defineTab<PayYear>('adp_workforce_pay', [
+  { key: 'year', as: 'tax_year', kind: 'text' },
+  { key: 'lastPayDate', as: 'last_pay_date', kind: 'text' },
+  { key: 'payDates', as: 'pay_dates', kind: 'num' },
+  { key: 'readPayDate', as: 'ytd_pay_date', kind: 'text' },
+  { key: 'wages', as: 'gross_wages_ytd', kind: 'num' },
+  { key: 'federalTax', as: 'federal_income_tax_ytd', kind: 'num' },
+  { key: 'socialSecurityTax', as: 'social_security_tax_ytd', kind: 'num' },
+  { key: 'medicareTax', as: 'medicare_tax_ytd', kind: 'num' },
+  { key: 'stateTax', as: 'state_income_tax_ytd', kind: 'num' },
+  { key: 'stateDisabilityTax', as: 'state_disability_tax_ytd', kind: 'num' },
+  { key: 'familyLeaveTax', as: 'family_leave_tax_ytd', kind: 'num' },
+  { key: 'stateUnemploymentTax', as: 'state_unemployment_tax_ytd', kind: 'num' },
+  { key: 'otherTaxes', as: 'other_taxes_ytd', kind: 'num' },
+  { key: 'pretax401k', as: 'pretax_401k_ytd', kind: 'num' },
+  { key: 'roth401k', as: 'roth_401k_ytd', kind: 'num' },
+  { key: 'otherPretax', as: 'other_pretax_ytd', kind: 'num' },
+  { key: 'taxes', as: 'taxes_ytd', kind: 'json', empty: '{}' },
+  { key: 'asOf', as: 'as_of', kind: 'text' },
+], (r) => r.year);
+export const WORKFORCE_W2 = defineTab<W2>('adp_workforce_w2', [
+  { key: 'year', as: 'tax_year', kind: 'text' },
+  { key: 'form', as: 'form_type', kind: 'text' },
+  { key: 'jurisdiction', kind: 'text' },
+  { key: 'amount', kind: 'num' },
+  { key: 'label', as: 'amount_label', kind: 'text' },
+  { key: 'asOf', as: 'as_of', kind: 'text' },
+], (r) => key(r.year, r.form, r.jurisdiction, r.label));
+WORKFORCE_W2.repeats = true;
+
 // when each data set was last written (one row per set: summary, positions, transactions, betas, performance, taxes, adp): the viewer watches this
 // small tab and reads back only the sets that changed
 export interface UpdateRow { set: string; at: string }
@@ -363,4 +397,4 @@ export const UPDATES = defineTab<UpdateRow>('fidelity_updates', [
   { key: 'at', as: 'updated_at', kind: 'text' },
 ], (r) => r.set);
 
-export const TAB_NAMES = [ACCOUNTS.name, POSITIONS.name, BALANCES.name, WIDE_TAB, TRANSACTIONS.name, TXN_SYNCED.name, BETAS.name, PERFORMANCE.name, TAX_SUMMARY.name, UPDATES.name, ADP_TRANSACTIONS.name, ADP_BALANCES.name];
+export const TAB_NAMES = [ACCOUNTS.name, POSITIONS.name, BALANCES.name, WIDE_TAB, TRANSACTIONS.name, TXN_SYNCED.name, BETAS.name, PERFORMANCE.name, TAX_SUMMARY.name, UPDATES.name, ADP_TRANSACTIONS.name, ADP_BALANCES.name, WORKFORCE_PAY.name, WORKFORCE_W2.name];

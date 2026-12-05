@@ -3,6 +3,7 @@
 // app/google.ts reads it), kept in IndexedDB of the viewer origin for a fast next visit. The userscript bridge brings
 // status only: the last run, the login yes or no, 👀, the contract report and a spreadsheet waiting for Allow
 import { parseAdpStore, type AdpStore } from '../../shared/adp/mykplan';
+import { parseWorkforceStore, type WorkforceStore } from '../../shared/adp/workforce';
 import { mergeHistory } from '../../shared/history';
 import { parseTxnStore, type TxnStore } from '../../shared/transactions';
 import { parseDataset, type Dataset } from '../../shared/model';
@@ -77,6 +78,19 @@ export const closeNotice = (n: Notice): void => notices.set(notices.get().filter
 const CACHE_KEY = 'dataset';
 const TXNS_CACHE_KEY = 'transactions';
 const ADP_CACHE_KEY = 'adp';
+const WORKFORCE_CACHE_KEY = 'workforce';
+
+// the ADP Workforce pay statements and W-2 list (shared/adp/workforce.ts), from the sheet's adp_workforce_* tabs, kept
+// in IndexedDB too: Settings -> Taxes and the Taxes page take the wages and the pre-tax money of the year from it
+export const workforce = createStore<WorkforceStore | null>(null);
+export function acceptWorkforce(input: string | WorkforceStore): void {
+  const store = parseWorkforceStore(input);
+  if (!store) return;
+  const cur = workforce.get();
+  if (cur && cur.at > store.at) return;
+  workforce.set(store);
+  void cacheSet(WORKFORCE_CACHE_KEY, typeof input === 'string' ? input : JSON.stringify(store));
+}
 
 // the ADP 401k history (shared/adp/mykplan.ts), from the sheet's adp_mykplan_transactions, kept in IndexedDB too
 export const adpHistory = createStore<AdpStore | null>(null);
@@ -134,6 +148,8 @@ export function clearData(): void {
   dataset.set({ ds: null, source: null, error: null });
   transactions.set(null);
   adpHistory.set(null);
+  workforce.set(null);
+  void cacheSet(WORKFORCE_CACHE_KEY, null);
   void cacheSet(CACHE_KEY, null);
   void cacheSet(TXNS_CACHE_KEY, null);
   void cacheSet(ADP_CACHE_KEY, null);
@@ -181,6 +197,7 @@ export function startData(): void {
     cacheGet(CACHE_KEY).then((json) => { if (json && !dataset.get().ds) accept(json, 'cache'); }),
     cacheGet(TXNS_CACHE_KEY).then((json) => { if (json && !transactions.get()) acceptTxns(json); }),
     cacheGet(ADP_CACHE_KEY).then((json) => { if (json && !adpHistory.get()) acceptAdp(json); }),
+    cacheGet(WORKFORCE_CACHE_KEY).then((json) => { if (json && !workforce.get()) acceptWorkforce(json); }),
   ]).then(() => undefined, () => undefined);
   // an IndexedDB that never answers must not hold the Google connection: after RESTORE_WAIT_MS it goes on without the cache
   restored = Promise.race([restore, new Promise<void>((resolve) => { setTimeout(resolve, RESTORE_WAIT_MS); })]);

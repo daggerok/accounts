@@ -19,6 +19,10 @@ export const MYKPLAN_ENTRY = 'https://mykplan.adp.com/SecureRetirementRouting/lo
 export const MYKPLAN_TIMEOUT = 'https://mykplan.adp.com/ParticipantNonSecure_Net/ISITimeout.html';
 // the ADP sign-in the 401k sends to when its session ended: the saved 🔑 login of the 401k (signin.ts isAdpSignin)
 export const ADP_SIGNIN_URL = 'https://online.adp.com/signin/';
+// ADP Workforce Now (owner 2026-12-05): the pay statements and the W-2 list, read only (shared/adp/workforce.ts); it
+// opens after the mykplan sign-in succeeded and lands signed in (the same ADP sign-in)
+export const WORKFORCE_URL = 'https://workforcenow.adp.com/';
+export const WORKFORCE_PAY_URL = `${WORKFORCE_URL}theme/index.html#/Myself/PayandAnnualStatements`;
 export const DEV_PORT = 1237;
 export const DEV_URL = `http://localhost:${DEV_PORT}/`;
 export const USERSCRIPT_FILE = 'accounts-sync.user.js';
@@ -34,7 +38,7 @@ export function userscriptHeader(version: string, dev = false): string {
     '// @name         fidelity-accounts sync',
     '// @namespace    https://github.com/daggerok/fidelity-accounts',
     `// @version      ${version}`,
-    '// @description  Reads your own Fidelity positions and ADP 401k history in your logged-in browser (read only) and hands them to the accounts viewer and your Google Sheet',
+    '// @description  Reads your own Fidelity positions, ADP 401k history and ADP pay statements in your logged-in browser (read only) and hands them to the accounts viewer and your Google Sheet',
     '// @author       daggerok',
     `// @homepageURL  ${PAGES_URL}`,
     ...(dev ? [] : [`// @updateURL    ${PAGES_URL}${USERSCRIPT_FILE}`, `// @downloadURL  ${PAGES_URL}${USERSCRIPT_FILE}`]),
@@ -44,6 +48,7 @@ export function userscriptHeader(version: string, dev = false): string {
     `// @match        ${MYKPLAN_URL}*`,
     `// @match        ${MYKPLAN_TIMEOUT}*`,
     `// @match        ${ADP_SIGNIN_URL}*`,
+    `// @match        ${WORKFORCE_URL}*`,
     `// @match        ${PAGES_URL}*`,
     ...(dev ? [`// @match        ${DEV_URL}*`] : []),
     '// @run-at       document-end',
@@ -57,6 +62,8 @@ export function userscriptHeader(version: string, dev = false): string {
     // 👀 opens the 401k tab beside the Fidelity one (a page may open only one window per click)
     '// @grant        GM_openInTab',
     '// @grant        window.focus',
+    // the worker id of ADP Workforce lives in the page's own window (workforce-sync.ts workerIdOf), read only
+    '// @grant        unsafeWindow',
     '// @connect      sheets.googleapis.com',
     // the beta of each holding (beta-sync.ts): Fidelity's screeners and price history, reads only
     '// @connect      research2.fidelity.com',

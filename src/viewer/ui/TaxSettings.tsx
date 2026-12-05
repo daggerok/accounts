@@ -1,8 +1,13 @@
 /// <reference lib="esnext" />
+import { payOfYear } from '../../shared/adp/workforce';
 import { RULES_2026 } from '../../shared/tax-rules-2026';
+import { dataset, workforce } from '../app/data';
 import { t } from '../app/i18n';
-import { MAX_DEPENDENTS, household, saveHousehold } from '../app/tax-household';
+import { prefs } from '../app/prefs';
+import { MAX_DEPENDENTS, adpAmount, household, householdFor, saveHousehold, settingsYear, typedAmount, type AdpField } from '../app/tax-household';
 import { DEFAULT_HOUSEHOLD } from '../app/taxes';
+import { shownYear, taxYears } from '../app/taxes-page';
+import { AdpAmountRow } from './AdpAmountRow';
 import { AmountField } from './AmountField';
 import { usd0 } from './format';
 import { Pills } from './Pills';
@@ -11,12 +16,25 @@ import { useStore } from './useStore';
 
 // ⚙️ Settings -> Taxes: the household the Fidelity Taxes page counts for (app/tax-household.ts). Each line says where
 // its default comes from (owner 2026-12-03: the gross wages, two children counted for New Jersey only, the standard
-// deduction); the ADP pay statements replace the guesses later. One filing status and one state, shown as text
+// deduction); the ADP pay statements of the tax year fill the wages and the pre-tax money unless the owner typed his own
+// (owner 2026-12-05), and the spouse's wages have a line of their own. One filing status and one state, shown as text
 const DEDUCTIONS = ['standard', 'itemized'] as const;
 type DeductionKind = (typeof DEDUCTIONS)[number];
 
 export function TaxSettings() {
   const h = useStore(household);
+  const ds = useStore(dataset).ds;
+  const pr = useStore(prefs);
+  const wf = useStore(workforce);
+  const year = settingsYear(shownYear(taxYears(ds?.taxSummary), pr.taxYear), (wf?.years ?? []).map((y) => y.year));
+  const pay = payOfYear(wf, year);
+  const view = householdFor(h, pay);
+  const adpRow = (f: AdpField, name: string, label: string, text: string) => (
+    <AdpAmountRow name={name} label={label} value={view.amounts[f]} source={view.source[f]} adp={view.adp ? view.adp[f] : null} year={year} payDate={pay?.lastPayDate ?? ''}
+      onType={(n) => saveHousehold(typedAmount(household.get(), f, n))} onUseAdp={() => saveHousehold(adpAmount(household.get(), f))}>
+      {text}
+    </AdpAmountRow>
+  );
   const d = DEFAULT_HOUSEHOLD;
   const rules = RULES_2026;
   const kind: DeductionKind = h.deduction.kind;
@@ -27,15 +45,12 @@ export function TaxSettings() {
       <SettingRow control={<span className="flex items-center gap-2"><span className="w-32 flex-none text-xs font-medium text-slate-700 dark:text-slate-200">{t('Filing')}</span><span className="text-xs font-semibold" data-tax-filing>{t('Married filing jointly, New Jersey')}</span></span>}>
         {t('The only filing status and state the Taxes page counts for now')}
       </SettingRow>
-      <SettingRow control={<AmountField name="gross" label={t('Gross wages')} value={h.grossWages} onSave={(n) => saveHousehold({ grossWages: n })} />}>
-        {t('Wages of the household for the year, both of you, before anything is taken out. Default {amount}: your own estimate; the ADP pay statements replace it later', { amount: usd0(d.grossWages) })}
+      {adpRow('grossWages', 'gross', t('Gross wages'), t('Your wages for the year before anything is taken out; with the other household wages below they are the household\'s wages. Default {amount}: your own estimate of both of you, until the ADP pay statements bring yours', { amount: usd0(d.grossWages) }))}
+      <SettingRow control={<AmountField name="otherWages" label={t('Other household wages')} value={h.otherWages} onSave={(n) => saveHousehold({ otherWages: n })} />}>
+        {t('Wages of the household that are not in ADP (your spouse\'s), before anything is taken out: added to the gross wages. Default 0')}
       </SettingRow>
-      <SettingRow control={<AmountField name="401k" label={t('Pre-tax 401(k)')} value={h.pretax401k} onSave={(n) => saveHousehold({ pretax401k: n })} />}>
-        {t('Your pre-tax 401(k) contributions of the year: they lower the federal and New Jersey wages. Default 0')}
-      </SettingRow>
-      <SettingRow control={<AmountField name="other" label={t('Other pre-tax')} value={h.otherPretax} onSave={(n) => saveHousehold({ otherPretax: n })} />}>
-        {t('Health, dental, HSA, FSA and commuter money taken before tax: lowers the federal wages only, New Jersey taxes it. Default 0')}
-      </SettingRow>
+      {adpRow('pretax401k', '401k', t('Pre-tax 401(k)'), t('Your pre-tax 401(k) contributions of the year: they lower the federal and New Jersey wages. Default 0'))}
+      {adpRow('otherPretax', 'other', t('Other pre-tax'), t('Health, dental, HSA, FSA and commuter money taken before tax: lowers the federal wages only, New Jersey taxes it. Default 0'))}
       <SettingRow control={<AmountField name="dependents" label={t('NJ dependents')} value={h.njDependents} integer max={MAX_DEPENDENTS} onSave={(n) => saveHousehold({ njDependents: n })} />}>
         {t('Children and other dependents: {each} each off New Jersey taxable income; left out federally (the child tax credit lowers the bill, not what the investments add). Default {n}: your children', { each: usd0(rules.nj.exemptionPerDependent), n: d.njDependents })}
       </SettingRow>
