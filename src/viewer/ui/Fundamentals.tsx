@@ -153,7 +153,7 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
                 ))}
               </SplitPanes>
             </div>
-          : <iframe ref={charts} src={frame} title={title} className="h-[78vh] w-full rounded-lg border-0 bg-white dark:bg-slate-950" data-fundamentals-frame />}
+          : <iframe ref={charts} src={frame} title={title} className="h-[78vh] w-full rounded-lg border-0 bg-slate-50 dark:bg-slate-950" style={{ colorScheme: dark ? 'dark' : 'light' }} data-fundamentals-frame />}
       </Zoom>
     </>
   );
