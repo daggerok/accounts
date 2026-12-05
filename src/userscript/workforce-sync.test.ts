@@ -2,7 +2,7 @@
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
 import { payListUrl, taxStatementsUrl } from '../shared/adp/workforce';
-import { WORKFORCE_GAP_MS, goToPayPage, isPayPage, openWorkforceNow, payPageReady, transient, waitFor, workerIdOf, workforceDue, workforceGet } from './workforce-sync';
+import { WORKFORCE_GAP_MS, goToPayPage, isPayPage, isWorkforceLogout, openWorkforceNow, payPageReady, transient, waitFor, workerIdOf, workforceDue, workforceGet } from './workforce-sync';
 
 // made-up ids (public repo)
 const W = 'WORKER0FAKE';
@@ -112,4 +112,13 @@ test('the page, the hourly read, the third tab and the move to Pay & Tax Stateme
   expect(goToPayPage({ hash: '#/Myself/PayandAnnualStatements', openedAt: now - 10_000, now })).toBe(false);
   expect(goToPayPage({ hash: '#/Myself/Home', openedAt: now - 10 * 60_000, now })).toBe(false);
   expect(goToPayPage({ hash: '#/Myself/Home', openedAt: 0, now })).toBe(false);
+});
+
+test('the logged-out page of Workforce is told apart from its app pages (owner 2026-12-05)', () => {
+  expect(isWorkforceLogout('/public/logout_en.htm')).toBe(true);
+  expect(isWorkforceLogout('/public/logout_es.htm')).toBe(true);
+  expect(isWorkforceLogout('/public/logout.html')).toBe(true);
+  expect(isWorkforceLogout('/theme/index.html')).toBe(false); // the app, Pay & Tax Statements lives in its hash
+  expect(isWorkforceLogout('/')).toBe(false);
+  expect(isWorkforceLogout('/public/login_en.htm')).toBe(false);
 });
