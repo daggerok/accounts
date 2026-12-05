@@ -53,6 +53,8 @@ export function mountBadge(version: string, onAction: (a: Action) => void, login
       .st { color: #94a3b8; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
       .st > div, .line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #94a3b8; }
       .st > div.imp { white-space: normal; overflow-wrap: anywhere; color: #fca5a5; }
+      /* "~" in front: the site's side (ADP down for maintenance, a sign-in that failed there), orange like the viewer's warnings */
+      .st > div.warn { white-space: normal; overflow-wrap: anywhere; color: #fdba74; }
       button { all: unset; cursor: pointer; padding: 3px 7px; border-radius: 6px; background: #1e293b; }
       button:hover { background: #334155; }
       /* all: unset drops the browser's focus ring: a keyboard user sees which button has the focus (sky 8.3:1 on the panel) */
@@ -127,9 +129,11 @@ export function mountBadge(version: string, onAction: (a: Action) => void, login
       line.split('\n').filter(Boolean).forEach((l) => {
         const div = document.createElement('div');
         const imp = l.startsWith('!');
-        div.textContent = imp ? l.slice(1) : l;
+        const warn = l.startsWith('~');
+        div.textContent = imp || warn ? l.slice(1) : l;
         div.title = div.textContent;
         if (imp) div.className = 'imp';
+        if (warn) div.className = 'warn';
         box.appendChild(div);
       });
       q('.ml').textContent = /^read:/.test(line) ? '✓' : '';

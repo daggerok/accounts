@@ -35,6 +35,12 @@ const K = {
   adpNoPrice: 'It gives no last price day right now (its nightly update?)',
   adpTrouble: 'It shows its own error page: "An error occurred while processing this request"',
   adpLater: 'Nothing is wrong with the app: the 401k is read again on the next reload',
+  maintenance: '{site} is down for maintenance until {until}',
+  maintenanceNow: '{site} is down for maintenance for now',
+  maintenanceWait: 'Nothing is wrong with the app: no new ADP tab opens meanwhile, the tab goes back to the site by itself after it',
+  wfSigninFailed: 'ADP Workforce says "Sign In Failed"',
+  wfSigninAgain: 'The tab goes to the ADP Workforce start page and signs in again',
+  wfSigninLater: 'The next try is at {time}',
   workforce: 'ADP pay statements updated',
   workforceSame: 'ADP pay statements checked',
   workforceYears: 'Years: {n}, statements read: {read}',
@@ -123,6 +129,15 @@ export const taxRead = (marked: number, saved: boolean): Word[] => (saved ? shee
  * that this is not some unknown issue"): what the site does and that the read comes back by itself
  */
 export const adpSiteDown = (why: 'noPrice' | 'trouble'): Word[] => [line(K.adpDown), line(why === 'noPrice' ? K.adpNoPrice : K.adpTrouble), line(K.adpLater)];
+/**
+ * ADP's maintenance page (owner 2026-12-05, sorry.adp.com): until when, or for now when the page names no time
+ * (`until`: the time as the reader's browser writes it); told once per maintenance window
+ */
+export const adpMaintenance = (site: string, until: string | null): Word[] =>
+  [until ? line(K.maintenance, { site, until }) : line(K.maintenanceNow, { site }), line(K.maintenanceWait)];
+/** Workforce's "Sign In Failed" box (owner 2026-12-05): the tab signs in again now, or at `next` (a time) */
+export const workforceSigninFailed = (next: string | null): Word[] =>
+  [line(K.wfSigninFailed), next ? line(K.wfSigninLater, { time: next }) : line(K.wfSigninAgain)];
 export const adpRead = (total: number, added: number, saved: boolean): Word[] => {
   if (saved) return sheet(line(K.adp), line(K.added, { n: Math.max(0, added) }), line(K.rows, { n: total }));
   return added !== 0 ? [line(K.adp), line(K.added, { n: Math.max(0, added) }), line(K.rows, { n: total })] : [line(K.adpSame), line(K.nothingNew), line(K.rows, { n: total })];

@@ -195,3 +195,21 @@ export const surfaceNow = (hidden: boolean, plan: Record<string, boolean>): bool
 export const FOCUS_BACK_MS = 5 * 60 * 1000;
 /** a sign-in that came to the front (`mark`) ended in a signed-in page: the viewer that was seen last takes the focus back */
 export const focusBackDue = (mark: { at: number } | null | undefined, now: number): boolean => !!mark && now - mark.at >= 0 && now - mark.at < FOCUS_BACK_MS;
+
+/**
+ * One tab types into a sign-in at a time (owner 2026-12-05: "make sure a sign-in page never gets a second login typed
+ * into it by two tabs"): the attempt marks are written only once Sign in was pressed, and ADP keeps that button disabled
+ * for a moment after the typing, so two sign-in tabs could both type before either mark was there. A tab that would type
+ * claims the sign-in first ({ id, at } under the site's claim key) and types on its next tick only if the claim is still
+ * its own; another tab's claim holds for FLOW_MS. `me`: the page's id
+ */
+export interface TypeClaim { id: string; at: number }
+export function mayType(raw: unknown, me: string, now: number): boolean {
+  const c = raw as Partial<TypeClaim> | null;
+  return !c || typeof c.id !== 'string' || typeof c.at !== 'number' || c.id === me || now - c.at >= FLOW_MS || c.at > now;
+}
+/** this page holds the claim (a fresh one of its own) */
+export const holdsClaim = (raw: unknown, me: string, now: number): boolean => {
+  const c = raw as Partial<TypeClaim> | null;
+  return !!c && c.id === me && typeof c.at === 'number' && now - c.at < FLOW_MS && c.at <= now;
+};

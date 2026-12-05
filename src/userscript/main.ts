@@ -10,11 +10,14 @@ import { COMMAND_KEY, SYNC_AT_KEY, freshCommand, syncAllowed } from './command';
 import { ADP_KEY, DATASET_KEY, RUN_KEY, SHEETS_KEY, VIEW_NOTICE_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, TXNS_PARSER_KEY, gmDelete, gmGet, gmMigrate, gmOpenTab, gmSet, gmWatch } from './gm';
 import { EARLIER_NAME, migrateStorage } from '../shared/rename';
 import { NoPriceDay, SessionEnded, SiteTrouble, parseAdpStore, readAdpHistory, type AdpStore } from '../shared/adp/mykplan';
-import { adpAsk, adpDue, authPage, isAdpTimeout, mayLead, mayLeaveLogoff, mayReenter, shouldOpenTab, timeoutNext, type Lead, mykplanPost, nextResume, resumeTries } from './adp-sync';
+import { adpAsk, adpDue, authPage, mayLead, mayLeaveLogoff, mayReenter, shouldOpenTab, timeoutNext, type Lead, mykplanPost, nextResume, resumeTries } from './adp-sync';
 import { MYKPLAN_HOME, MYKPLAN_ROOT, POSITIONS_URL, SUMMARY_URL, WORKFORCE_URL } from './header';
+import { roleOf } from './role';
+import { DOWN_RETRY_MS, clearDown, downFor, downNoticeDue, downSite, downUntil, parseDown, probe, sorryNext, withDown, type Down } from './adp-down';
+import { lastBeat, withBeat, withoutBeat } from './tab-beat';
 import { MYKPLAN_ROOT_SETTLE_MS, OPENED_MESSAGE, REACHED_POSITIONS, isMykplanRoot, toPositions } from './entry';
 import { WorkforceSignedOut, parseWorkforceStore, readWorkforce, sameWorkforce } from '../shared/adp/workforce';
-import { OPENED_FRESH_MS, WORKFORCE_LATER_MS, WORKFORCE_PAY_HASH, WORKFORCE_READY_MS, goToPayPage, isPayPage, isWorkforceLogout, openWorkforceNow, pageFetch, pageWindow, payPageReady, transient, waitFor, workerIdOf, workforceDue, workforceGet } from './workforce-sync';
+import { OPENED_FRESH_MS, SIGNIN_FAILED_WATCH_MS, WORKFORCE_LATER_MS, WORKFORCE_PAY_HASH, WORKFORCE_READY_MS, failedNext, goToPayPage, isPayPage, openWorkforceNow, pageFetch, pageWindow, payPageReady, signinFailed, transient, waitFor, workerIdOf, workforceDue, workforceGet } from './workforce-sync';
 import { NEWEST_KEY, versionStep } from './version-sync';
 import { PAGE_TAG, askGrid, injectPageReader } from './inject';
 import { pagePost, readHistory } from './history-sync';
@@ -37,12 +40,12 @@ import { parseNoticeLog, recordNotice } from '../shared/notice-log';
 import { outageText, sourceSide } from '../shared/site-trouble';
 import { readAsOf, readSidebar } from './read';
 import { GOOGLE_KEY, gmFetch, handoffSheet, usableHandoff, setsAfterRead, writeKept, type KeptPrints } from './sheets-gm';
-import { NO_POSITIONS, NO_READER, OUTAGE_NOTICE_GAP_MS, VIEW_MISSING, VIEW_NOTICE_GAP_MS, jobTrouble, siteOutage, SHEETS_WAITING, balancesRead, betasFailed, betasRead, fidelityChanged, adpRead, adpSiteDown, perfRead, taxSummaryRead, workforceRead, codeAsked, loginNotForm, loginRefused, loginTooSoon, jobFailed, positionsRead, say, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
+import { NO_POSITIONS, NO_READER, OUTAGE_NOTICE_GAP_MS, VIEW_MISSING, VIEW_NOTICE_GAP_MS, jobTrouble, siteOutage, SHEETS_WAITING, balancesRead, betasFailed, betasRead, fidelityChanged, adpMaintenance, adpRead, adpSiteDown, workforceSigninFailed, perfRead, taxSummaryRead, workforceRead, codeAsked, loginNotForm, loginRefused, loginTooSoon, jobFailed, positionsRead, say, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
 import { PIN_KEY, allowPin, declinePin, idTail, pinStep, readPin, type PinStep } from './pin';
 import { DATA_SETS, type DataSet, type SetData } from '../shared/sheets/sync';
 import { memoByRaw } from './memo';
 import { createSheetsQueue } from './sheets-queue';
-import { fieldsShown, focusBackDue, inFlow, isAdpSignin, refusalShown, isLoginPage, passwordRefused, planSignin, pressTyped, signinStep, surfaceNow, type Login } from './signin';
+import { fieldsShown, focusBackDue, holdsClaim, inFlow, mayType, refusalShown, passwordRefused, planSignin, pressTyped, signinStep, surfaceNow, type Login } from './signin';
 
 declare const GM_xmlhttpRequest: Parameters<typeof gmFetch>[0] | undefined;
 declare const __VERSION__: string;
@@ -57,6 +60,9 @@ const RESUME_KEY = 'accounts.resume'; // { at }: a sync asked while logged out, 
 const FLOW_KEY = 'accounts.loginFlowAt';
 const PASS_KEY = 'accounts.loginPassAt';
 const REFUSED_KEY = 'accounts.loginRefusedAt'; // the saved password was refused: no auto login until 🔑 Save
+// the tab that types the saved login now, { id, at } (signin.ts mayType): one tab types into a sign-in at a time
+const LOGIN_CLAIM_KEY = 'accounts.loginClaim';
+const ADP_LOGIN_CLAIM_KEY = 'accounts.adpLoginClaim';
 // the same for the ADP 401k sign-in (owner 2026-11-30: "auth for mykplan ... similarly to what we have in fidelity")
 const ADP_LOGIN_KEY = 'accounts.adpLogin'; // { user, pass }: never leaves Tampermonkey storage
 const ADP_AUTO_KEY = 'accounts.adpAutoLogin';
@@ -90,14 +96,19 @@ const WORKFORCE_OPENED_KEY = 'accounts.workforceOpenedAt';
 const WORKFORCE_COMMAND_KEY = 'accounts.workforceCommand';
 const WORKFORCE_RELOAD_KEY = 'accounts.workforceReload';
 const WORKFORCE_LOGOFF_KEY = 'accounts.workforceLogoffAt'; // when Workforce's logged-out page last went to its start page
+// ADP's maintenance page (owner 2026-12-05, adp-down.ts): until when each site is down { mykplan, workforce }, the window
+// told last (one notice per window), when a maintenance tab last tried the site's start page (one try per 10 minutes)
+const ADP_DOWN_KEY = 'accounts.adpDownUntil';
+const ADP_DOWN_NOTICED_KEY = 'accounts.adpDownNoticed';
+const ADP_SORRY_LEFT_KEY = 'accounts.adpSorryLeftAt';
 const ADP_TAB_FRESH_MS = 150_000;
 function panelHooks(): PanelHooks { return { open: () => gmGet<boolean>(PANEL_KEY, false) === true, setOpen: (on) => gmSet(PANEL_KEY, on) }; }
 function followPanel(badge: Badge): void { gmWatch(PANEL_KEY, (v) => badge.panelOpen(v === true)); }
 // the keys of each sign-in: Fidelity's and ADP's never mix
 type Site = 'fidelity' | 'adp';
-const KEYS: Record<Site, { login: string; auto: string; resume: string; flowAt: string; passAt: string; refused: string }> = {
-  fidelity: { login: LOGIN_KEY, auto: AUTO_KEY, resume: RESUME_KEY, flowAt: FLOW_KEY, passAt: PASS_KEY, refused: REFUSED_KEY },
-  adp: { login: ADP_LOGIN_KEY, auto: ADP_AUTO_KEY, resume: ADP_RESUME_KEY, flowAt: ADP_FLOW_KEY, passAt: ADP_PASS_KEY, refused: ADP_REFUSED_KEY },
+const KEYS: Record<Site, { login: string; auto: string; resume: string; flowAt: string; passAt: string; refused: string; claim: string }> = {
+  fidelity: { login: LOGIN_KEY, auto: AUTO_KEY, resume: RESUME_KEY, flowAt: FLOW_KEY, passAt: PASS_KEY, refused: REFUSED_KEY, claim: LOGIN_CLAIM_KEY },
+  adp: { login: ADP_LOGIN_KEY, auto: ADP_AUTO_KEY, resume: ADP_RESUME_KEY, flowAt: ADP_FLOW_KEY, passAt: ADP_PASS_KEY, refused: ADP_REFUSED_KEY, claim: ADP_LOGIN_CLAIM_KEY },
 };
 const RESUME_MAX_AGE_MS = 30 * 60 * 1000;
 // a page of the signed-in site: the saved login worked, so the next session end may sign in again at once. The 30
@@ -121,12 +132,24 @@ const loginWorked = (site: Site): void => {
 // and among them one leads (owner 2026-11-30: "lets keep a single page then"): it claims the lead on load, checks it
 // half a second later (two tabs that loaded together: the last writer keeps it) and every 30 s, and gives it up when
 // the page goes; a waiting tab takes over once the lead is free or stale. `onLead` hears each change of this tab's role
-const ADP_ME = Math.random().toString(36).slice(2);
-const adpLeads = (): boolean => gmGet<Lead | null>(ADP_LEAD_KEY, null)?.id === ADP_ME;
-function beatAdpTab(onLead?: (lead: boolean) => void): void {
-  const beat = () => gmSet(ADP_TAB_KEY, Date.now());
+// this page's id: its entry among the tab beats (tab-beat.ts), its ADP lead, its claim of a sign-in
+const PAGE_ID = Math.random().toString(36).slice(2);
+const ADP_ME = PAGE_ID;
+/**
+ * this page is a tab of a site: it beats that site's mark now and every minute, and takes only its own entry away when it
+ * goes, so another live tab of the site still counts (tab-beat.ts)
+ */
+function beatTab(key: string): void {
+  const beat = () => gmSet(key, withBeat(gmGet<unknown>(key, null), PAGE_ID, Date.now()));
   beat();
   setInterval(beat, 60_000);
+  window.addEventListener('pagehide', () => gmSet(key, withoutBeat(gmGet<unknown>(key, null), PAGE_ID)));
+}
+/** the newest beat of any live tab of a site */
+const tabSeen = (key: string): number => lastBeat(gmGet<unknown>(key, null));
+const adpLeads = (): boolean => gmGet<Lead | null>(ADP_LEAD_KEY, null)?.id === ADP_ME;
+function beatAdpTab(onLead?: (lead: boolean) => void): void {
+  beatTab(ADP_TAB_KEY);
   let was: boolean | null = null;
   const claim = () => {
     const now = Date.now();
@@ -137,23 +160,30 @@ function beatAdpTab(onLead?: (lead: boolean) => void): void {
   claim();
   setTimeout(check, 500);
   setInterval(() => { claim(); check(); }, 30_000);
-  window.addEventListener('pagehide', () => { gmDelete(ADP_TAB_KEY); if (adpLeads()) gmDelete(ADP_LEAD_KEY); });
+  window.addEventListener('pagehide', () => { if (adpLeads()) gmDelete(ADP_LEAD_KEY); });
 }
 // the viewer's 👀 or reload: a mykplan tab in the background unless one is open or one was opened a moment ago
-function beatFidelityTab(): void {
-  const beat = () => gmSet(FIDELITY_TAB_KEY, Date.now());
-  beat();
-  setInterval(beat, 60_000);
+function beatFidelityTab(): void { beatTab(FIDELITY_TAB_KEY); }
+/** ADP's maintenance of a site that still holds now (adp-down.ts): no tab of it is opened meanwhile */
+const downNow = (site: 'mykplan' | 'workforce'): Down | null => downFor(parseDown(gmGet<unknown>(ADP_DOWN_KEY, null)), site, Date.now());
+/** the site works (a signed-in page of it): its maintenance and the notice told about it are over */
+function siteWorks(site: 'mykplan' | 'workforce'): void {
+  const mark = parseDown(gmGet<unknown>(ADP_DOWN_KEY, null));
+  const next = clearDown(mark, site);
+  if (JSON.stringify(next) !== JSON.stringify(mark)) gmSet(ADP_DOWN_KEY, next);
+  const told = gmGet<{ site?: unknown } | null>(ADP_DOWN_NOTICED_KEY, null);
+  if (told && (told.site === site || told.site === 'both')) gmDelete(ADP_DOWN_NOTICED_KEY);
 }
 function openFidelityTab(): void {
   const now = Date.now();
-  if (!shouldOpenTab({ seen: gmGet<number>(FIDELITY_TAB_KEY, 0), openedAt: gmGet<number>(FIDELITY_OPENED_KEY, 0), now, fresh: ADP_TAB_FRESH_MS })) return;
+  if (!shouldOpenTab({ seen: tabSeen(FIDELITY_TAB_KEY), openedAt: gmGet<number>(FIDELITY_OPENED_KEY, 0), now, fresh: ADP_TAB_FRESH_MS })) return;
   gmSet(FIDELITY_OPENED_KEY, now);
   gmOpenTab(SUMMARY_URL); // the start page first, Positions after the sign-in (entry.ts)
 }
 function openAdpTab(asked = false): void {
   const now = Date.now();
-  if (!shouldOpenTab({ seen: gmGet<number>(ADP_TAB_KEY, 0), openedAt: gmGet<number>(ADP_OPENED_KEY, 0), now, fresh: ADP_TAB_FRESH_MS, asked })) return;
+  if (downNow('mykplan')) return; // ADP is down for maintenance (onSorry): no new tab until then
+  if (!shouldOpenTab({ seen: tabSeen(ADP_TAB_KEY), openedAt: gmGet<number>(ADP_OPENED_KEY, 0), now, fresh: ADP_TAB_FRESH_MS, asked })) return;
   gmSet(ADP_OPENED_KEY, now);
   gmOpenTab(MYKPLAN_ROOT); // the start page first (entry.ts)
 }
@@ -161,7 +191,10 @@ function openAdpTab(asked = false): void {
 // opened in the last 5 minutes
 function openWorkforceTab(s: { lead: boolean; watching: boolean; asked: boolean }): void {
   const now = Date.now();
-  const shouldOpen = shouldOpenTab({ seen: gmGet<number>(WORKFORCE_TAB_KEY, 0), openedAt: gmGet<number>(WORKFORCE_OPENED_KEY, 0), now, fresh: ADP_TAB_FRESH_MS });
+  if (downNow('workforce')) return; // ADP is down for maintenance (onSorry): no new tab until then
+  // every Workforce page beats, its ADP sign-in too (role.ts workforceSignin; until 0.1.100 that page beat nothing, so
+  // each signed-in mykplan page that loaded 5 minutes later opened one more: the owner's three "Sign in | WF..." tabs)
+  const shouldOpen = shouldOpenTab({ seen: tabSeen(WORKFORCE_TAB_KEY), openedAt: gmGet<number>(WORKFORCE_OPENED_KEY, 0), now, fresh: ADP_TAB_FRESH_MS });
   if (!openWorkforceNow({ ...s, shouldOpen })) return;
   gmSet(WORKFORCE_OPENED_KEY, now);
   gmOpenTab(WORKFORCE_URL); // the start page first, Pay & Tax Statements after the sign-in (goToPayPage)
@@ -787,6 +820,8 @@ function onLogin(site: Site = 'fidelity'): void {
     watchRefusal();
   };
   let toldNotLogin = false; // the not-a-login-form notice once a page, not each second
+  // this page's claim of the sign-in goes with it (a next page of the same tab has another id)
+  window.addEventListener('pagehide', () => { if (holdsClaim(gmGet<unknown>(k.claim, null), PAGE_ID, Date.now())) gmDelete(k.claim); });
   const timer = setInterval(() => {
     const now = Date.now();
     if (!fieldsReady() && ++tries < 60) return;
@@ -809,7 +844,15 @@ function onLogin(site: Site = 'fidelity'): void {
       } else clearInterval(timer);
       return;
     }
-    const step = signinStep(document, login, { ...planSignin(marks, now), flow: inFlow(marks, now) }, () => sent(marks));
+    // one tab types at a time (signin.ts mayType): a tab that would type claims the sign-in and types on its next tick
+    // only if the claim is still its own; while another tab holds it this one waits
+    const plan = planSignin(marks, now);
+    if (plan.user || plan.pass) {
+      const claim = gmGet<unknown>(k.claim, null);
+      if (!mayType(claim, PAGE_ID, now)) { badge.status(`another ${name} sign-in tab is typing the saved login: this one waits`); return; }
+      if (!holdsClaim(claim, PAGE_ID, now)) { gmSet(k.claim, { id: PAGE_ID, at: now }); return; }
+    }
+    const step = signinStep(document, login, { ...plan, flow: inFlow(marks, now) }, () => sent(marks));
     if (step === 'filled-user') gmSet(k.flowAt, now);
     if (step === 'filled-pass') {
       typed = true;
@@ -896,7 +939,7 @@ function onViewer(): void {
     // Fidelity login stays: 🔑 on Fidelity manages it). The spreadsheet pin (PIN_KEY) and the time of the last sync command
     // stay too: any page of this origin can post this message, so a reset must not open the way to another sheet. With
     // the prints gone the next handoff cannot be adopted either: the same sheet as the pin writes on, another one asks
-    if (e.data.type === 'accounts:forget') [DATASET_KEY, RUN_KEY, GOOGLE_KEY, COMMAND_KEY, RESUME_KEY, WATCH_KEY, CONTRACT_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, PRINTS_KEY, TRIP_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, READS_KEY].forEach(gmDelete);
+    if (e.data.type === 'accounts:forget') [DATASET_KEY, RUN_KEY, GOOGLE_KEY, COMMAND_KEY, RESUME_KEY, WATCH_KEY, CONTRACT_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, PRINTS_KEY, TRIP_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, READS_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY].forEach(gmDelete);
     if (e.data.type === 'accounts:hello') { post('accounts:login', JSON.stringify({ saved: !!gmGet<Login | null>(LOGIN_KEY, null) })); postLogins(); postWatch(); postNotify(); postPin(); postNoticeLog(); }
     // Clear map on the notifications map: the log alone goes, from this page only (any page of this origin can post)
     if (e.data.type === 'accounts:notice-log-clear' && fromThisPage(e)) gmDelete(NOTICE_LOG_KEY);
@@ -946,7 +989,7 @@ function onViewer(): void {
 // page code reads it (shared/rename.ts). A new key goes into this list (main-keys.test.ts checks it). The saved login
 // is the one key that is NOT moved: the password is never read outside the login form (login-guard.test.ts), so its
 // earlier copy is only dropped, unread, and the owner saves the login once more under 🔑
-export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, VIEW_NOTICE_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY, ADP_LEAD_KEY, ADP_REENTER_KEY, ADP_LOGOFF_KEY, SURFACED_KEY, VIEWER_SEEN_KEY, FOCUS_BACK_KEY, FIDELITY_TAB_KEY, FIDELITY_OPENED_KEY, NEWEST_KEY, WORKFORCE_KEY, WORKFORCE_TAB_KEY, WORKFORCE_OPENED_KEY, WORKFORCE_COMMAND_KEY, WORKFORCE_RELOAD_KEY, WORKFORCE_LOGOFF_KEY];
+export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, VIEW_NOTICE_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY, ADP_LEAD_KEY, ADP_REENTER_KEY, ADP_LOGOFF_KEY, SURFACED_KEY, VIEWER_SEEN_KEY, FOCUS_BACK_KEY, FIDELITY_TAB_KEY, FIDELITY_OPENED_KEY, NEWEST_KEY, WORKFORCE_KEY, WORKFORCE_TAB_KEY, WORKFORCE_OPENED_KEY, WORKFORCE_COMMAND_KEY, WORKFORCE_RELOAD_KEY, WORKFORCE_LOGOFF_KEY, LOGIN_CLAIM_KEY, ADP_LOGIN_CLAIM_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, ADP_SORRY_LEFT_KEY];
 gmMigrate(STORED_KEYS);
 gmDelete(`${EARLIER_NAME}.login`);
 // the panel's own "minimized" mark in the Fidelity page's localStorage
@@ -979,6 +1022,7 @@ function onMykplan(): void {
     return;
   }
   loginWorked('adp');
+  siteWorks('mykplan'); // a maintenance kept for mykplan is over (onSorry)
   // this tab is open (👀 in the viewer does not open another one) and, if no other ADP tab works, the working one; a tab
   // that takes over later reads at once and takes an ask left waiting
   beatAdpTab((lead) => { if (lead) { void run(false); takeAdpCommand(gmGet<string | null>(ADP_COMMAND_KEY, null), true); } });
@@ -1109,10 +1153,7 @@ function onAdpTimeout(): void {
 // Workforce's logged-out page (owner 2026-12-05): to the start page (the sign-in, then Pay & Tax Statements) on a fresh
 // ask of the viewer or with 👀 on and the hourly read due, at most once in 10 minutes; otherwise it waits and says so
 function onWorkforceLogout(): void {
-  const beat = () => gmSet(WORKFORCE_TAB_KEY, Date.now());
-  beat();
-  setInterval(beat, 60_000);
-  window.addEventListener('pagehide', () => gmDelete(WORKFORCE_TAB_KEY));
+  beatTab(WORKFORCE_TAB_KEY);
   const badge = mountBadge(VERSION, () => {}, loginHooks('adp'), 'adp', panelHooks());
   followPanel(badge);
   badge.status('ADP Workforce ended the session: signing in again on the next read (a reload of the viewer, or 👀 hourly)');
@@ -1143,10 +1184,7 @@ function onWorkforceLogout(): void {
 // statement of each year and the W-2 list, three GETs of the page's own API with its session, READ ONLY
 // (shared/adp/workforce.ts, workforce-sync.ts); kept here, written to adp_workforce_pay and adp_workforce_w2
 function onWorkforce(): void {
-  const beat = () => gmSet(WORKFORCE_TAB_KEY, Date.now());
-  beat();
-  setInterval(beat, 60_000);
-  window.addEventListener('pagehide', () => gmDelete(WORKFORCE_TAB_KEY));
+  beatTab(WORKFORCE_TAB_KEY);
   const watching = () => gmGet<boolean>(WATCH_KEY, false) === true;
   const notifying = () => gmGet<boolean>(NOTIFY_KEY, false) === true;
   const badge = mountBadge(VERSION, (a) => {
@@ -1159,13 +1197,42 @@ function onWorkforce(): void {
   badge.notifying(notifying());
   gmWatch(WATCH_KEY, () => badge.watching(watching()));
   gmWatch(NOTIFY_KEY, () => badge.notifying(notifying()));
+  // Workforce's "Sign In Failed" box (owner 2026-12-05, /theme/index.html: "We could not retrieve your information"): to
+  // the start page at once, which goes to the sign-in, then back to Pay & Tax Statements (the fresh opening mark), at
+  // most once in 10 minutes (the gap key of the logged-out page) and never while ADP is down for maintenance
+  const failedShown = (): boolean => signinFailed(document.body ? document.body.innerText : '');
+  let failTold = false;
+  let failGone = false;
+  const signInAgain = () => {
+    if (failGone || !failedShown()) return;
+    const now = Date.now();
+    const down = downNow('workforce');
+    const step = failedNext({ lastAt: gmGet<unknown>(WORKFORCE_LOGOFF_KEY, null), now, downUntil: down ? down.until : null });
+    const at = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    if (step.next === 'wait') {
+      badge.status(step.why === 'down'
+        ? `~ADP Workforce says "Sign In Failed" and ADP is down for maintenance: the next try at ${at(step.at)}`
+        : `~ADP Workforce says "Sign In Failed" again right after a sign-in: the next try at ${at(step.at)} (once in 10 minutes)`);
+      if (!failTold) { failTold = true; announceNotice('warning', workforceSigninFailed(at(step.at)), 'adp'); }
+      setTimeout(signInAgain, Math.max(1000, step.at - now + 1000));
+      return;
+    }
+    failGone = true;
+    gmSet(WORKFORCE_LOGOFF_KEY, now);
+    gmSet(WORKFORCE_OPENED_KEY, now); // back on Pay & Tax Statements after the sign-in (goToPayPage), read at once
+    if (!failTold) { failTold = true; announceNotice('warning', workforceSigninFailed(null), 'adp'); }
+    badge.status('~ADP Workforce says "Sign In Failed": going to its start page to sign in again…');
+    location.href = WORKFORCE_URL;
+  };
+  // the app draws the box late: looked for during the first minute after the load
+  void waitFor(failedShown, SIGNIN_FAILED_WATCH_MS).then((seen) => { if (seen) signInAgain(); });
   // a tab the script opened a moment ago that landed on another Workforce page goes to Pay & Tax Statements once
   if (goToPayPage({ hash: location.hash, openedAt: gmGet<number>(WORKFORCE_OPENED_KEY, 0), now: Date.now() })) location.hash = WORKFORCE_PAY_HASH;
   // the page keeps the worker id once its app started, and its title names Pay & Tax Statements once it loaded: wait
   // for both (a slow connection, owner 2026-12-05), at most WORKFORCE_READY_MS, then read with what is there
   const worker = async (): Promise<string> => {
     badge.status('pay statements: waiting for the page to load…');
-    await waitFor(() => workerIdOf(pageWindow()) !== '' && payPageReady(document.title), WORKFORCE_READY_MS);
+    await waitFor(() => (workerIdOf(pageWindow()) !== '' && payPageReady(document.title)) || failedShown(), WORKFORCE_READY_MS);
     return workerIdOf(pageWindow());
   };
   let busy = false;
@@ -1183,12 +1250,15 @@ function onWorkforce(): void {
     busy = true;
     try {
       const id = await worker();
+      // the "Sign In Failed" box: no read and no "changed" notice, signInAgain takes the page
+      if (failedShown()) { badge.status('~ADP Workforce says "Sign In Failed": signing in again from its start page'); return; }
       if (!id) throw new Error('ADP Workforce changed: the page gives no worker id (globalContextObject)');
       const { store, statements } = await readWorkforce(workforceGet(pageFetch()), id, kept, new Date().toISOString(), (step) => badge.status(`pay statements: reading the ${step}…`));
       const raw = JSON.stringify(store);
       const changed = !kept || !sameWorkforce(kept, store);
       gmSet(WORKFORCE_KEY, raw);
       gmDelete(WORKFORCE_RELOAD_KEY);
+      siteWorks('workforce'); // a maintenance kept for Workforce is over (onSorry)
       badge.status(`pay statements: ${store.years.length} years (${statements} statements read), W-2: ${store.w2.length} · ${time()}`);
       const saved = await writeAdpSet('workforce', { ds: null, store: null, workforce: store }, badge, 'adp_workforce_pay, adp_workforce_w2');
       if (asked || saved || changed) announceNotice('ok', workforceRead(store.years.length, statements, store.w2.length, saved, changed), 'adp');
@@ -1226,11 +1296,81 @@ function onWorkforce(): void {
   setInterval(() => { if (watching()) void run(false); }, DUE_TICK_MS);
 }
 
+// ADP's sign-in of Workforce (role.ts workforceSignin): the Workforce tab of the script waits here for a sign-in. It beats
+// the Workforce mark, so no other Workforce tab opens while it is open (owner 2026-12-05: three "Sign in | WF..." tabs).
+// The saved login of the 401k is never typed here (mykplan-adp review 2026-11-22: only the 401k's own sign-in)
+function onWorkforceSignin(): void {
+  beatTab(WORKFORCE_TAB_KEY);
+  const badge = mountBadge(VERSION, () => {}, null, 'adp', panelHooks());
+  followPanel(badge);
+  badge.status('~ADP Workforce asks to sign in: the pay statements are read after it (the saved login is typed only on the 401k sign-in)');
+}
+
+// ADP's maintenance page (owner 2026-12-05: mykplan sent its tab to sorry.adp.com, "We expect to be available after
+// December 5, 2026 6:00 AM Eastern"; adp-down.ts): it beats the ADP tab mark (and Workforce's when the page does not say
+// which site), keeps until when the site is down, so neither the viewer nor a mykplan page opens another tab meanwhile,
+// says it once per maintenance window, and by itself goes to the site's start page after the time, one try per 10
+// minutes (owner: "check if time is passed ... and retry"). The page's own Refresh link is never used (owner: "do not
+// click on page u see in the text - its wrong: https://mykplan.origin.adp.com/")
+function onSorry(): void {
+  const loadedAt = Date.now();
+  const site = downSite(Array.from(document.querySelectorAll('a[href]')).map((a) => (a as HTMLAnchorElement).href));
+  const workforce = site === 'workforce';
+  if (site !== 'workforce') beatTab(ADP_TAB_KEY);
+  if (site !== 'mykplan') beatTab(WORKFORCE_TAB_KEY);
+  const name = workforce ? 'ADP Workforce' : site === 'mykplan' ? 'mykplan' : 'ADP';
+  const startUrl = workforce ? WORKFORCE_URL : MYKPLAN_ROOT;
+  const badge = mountBadge(VERSION, () => {}, null, 'adp', panelHooks());
+  followPanel(badge);
+  const when = (ms: number) => new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  // the time on the page, kept for the openers (with no time: down for the next try's gap, renewed while the page is open)
+  const read = (): Down => {
+    const until = downUntil(document.body ? document.body.innerText : '');
+    const down: Down = until !== null ? { until, known: true } : { until: Date.now() + DOWN_RETRY_MS, known: false };
+    gmSet(ADP_DOWN_KEY, withDown(parseDown(gmGet<unknown>(ADP_DOWN_KEY, null)), site, down.until, down.known));
+    return down;
+  };
+  let down = read();
+  if (downNoticeDue(gmGet<unknown>(ADP_DOWN_NOTICED_KEY, null), site, down.known ? down.until : null)) {
+    gmSet(ADP_DOWN_NOTICED_KEY, { site, until: down.known ? down.until : null });
+    announceNotice('warning', adpMaintenance(name, down.known ? when(down.until) : null), 'adp');
+  }
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  // looked at again at the time asked, and at least every minute (the kept mark stays fresh)
+  const later = (ms: number) => { if (timer) clearTimeout(timer); timer = setTimeout(() => void check(), Math.max(1000, Math.min(ms + 500, 60_000))); };
+  let going = false;
+  const check = async () => {
+    if (going) return;
+    down = read();
+    const now = Date.now();
+    const head = down.known ? `~${name} is down for maintenance until ${when(down.until)}` : `~${name} is down for maintenance for now`;
+    const step = sorryNext({ down, loadedAt, leftAt: gmGet<unknown>(ADP_SORRY_LEFT_KEY, null), now });
+    if (step.next === 'wait') {
+      badge.status(`${head}\nno new ADP tab opens meanwhile; this tab tries ${startUrl} by itself at ${when(step.at)}`);
+      later(step.at - now);
+      return;
+    }
+    going = true;
+    gmSet(ADP_SORRY_LEFT_KEY, now); // one try per 10 minutes, whatever comes of it
+    badge.status(`${head}\ntrying ${startUrl}…`);
+    // a start page that does not respond keeps the tab here (no script runs on a browser error page): the next try later
+    if ((await probe(startUrl)) === 'timeout') {
+      going = false;
+      badge.status(`${head}\n~${startUrl} did not respond: the next try at ${when(Date.now() + DOWN_RETRY_MS)}`);
+      later(DOWN_RETRY_MS);
+      return;
+    }
+    // after the sign-in: Workforce goes on to Pay & Tax Statements, mykplan reads at once
+    if (workforce) gmSet(WORKFORCE_OPENED_KEY, Date.now()); else gmSet(ADP_RESUME_KEY, nextResume(0, Date.now()));
+    location.href = startUrl;
+  };
+  void check();
+}
+
 // an older copy of the script in an open tab reloads once a newer one runs anywhere (version-sync.ts); a sign-in page
 // never reloads (it would lose the login it is typing)
 function followNewestScript(): void {
-  const signin = (location.hostname === 'online.adp.com' && isAdpSignin(location.pathname, location.search))
-    || (location.hostname === 'digital.fidelity.com' && isLoginPage(location.pathname));
+  const signin = ROLE === 'adpSignin' || ROLE === 'workforceSignin' || ROLE === 'fidelityLogin';
   const RELOADED = 'accounts.reloadedForScript';
   const reloadedFor = (): string | null => { try { return sessionStorage.getItem(RELOADED); } catch { return null; } };
   const act = () => {
@@ -1244,15 +1384,21 @@ function followNewestScript(): void {
   act();
   gmWatch(NEWEST_KEY, () => act());
 }
-followNewestScript();
+// the role of this page by its address (role.ts); a page of ADP or Fidelity with no role does nothing, and only the
+// viewer gets the viewer's bridge (until 0.1.100 the ADP sign-in of Workforce fell through to it)
+const ROLE = roleOf(location.hostname, location.pathname, location.search);
+if (ROLE !== 'none') followNewestScript();
 
-if (location.hostname === 'mykplan.adp.com' && isAdpTimeout(location.pathname)) onAdpTimeout();
-// the start page that stayed signed in (it did not go on to the sign-in or to a 401k page): on to the 401k home
-else if (location.hostname === 'mykplan.adp.com' && isMykplanRoot(location.pathname)) setTimeout(() => { if (isMykplanRoot(location.pathname) && !authPage(location.href, document.documentElement.outerHTML)) location.href = MYKPLAN_HOME; }, MYKPLAN_ROOT_SETTLE_MS);
-else if (location.hostname === 'mykplan.adp.com') onMykplan();
-else if (location.hostname === 'workforcenow.adp.com' && isWorkforceLogout(location.pathname)) onWorkforceLogout();
-else if (location.hostname === 'workforcenow.adp.com') onWorkforce();
-else if (location.hostname === 'online.adp.com' && isAdpSignin(location.pathname, location.search)) onLogin('adp');
-else if (location.hostname === 'digital.fidelity.com' && isLoginPage(location.pathname)) onLogin('fidelity');
-else if (location.hostname === 'digital.fidelity.com') onPortfolio();
-else onViewer();
+if (ROLE === 'adpTimeout') onAdpTimeout();
+// the start page that stayed signed in (it did not go on to the sign-in or to a 401k page): on to the 401k home; it is an
+// ADP tab meanwhile, so no other one opens
+else if (ROLE === 'mykplanRoot') { beatTab(ADP_TAB_KEY); setTimeout(() => { if (isMykplanRoot(location.pathname) && !authPage(location.href, document.documentElement.outerHTML)) location.href = MYKPLAN_HOME; }, MYKPLAN_ROOT_SETTLE_MS); }
+else if (ROLE === 'mykplan') onMykplan();
+else if (ROLE === 'workforceLogout') onWorkforceLogout();
+else if (ROLE === 'workforce') onWorkforce();
+else if (ROLE === 'adpSignin') onLogin('adp');
+else if (ROLE === 'workforceSignin') onWorkforceSignin();
+else if (ROLE === 'sorry') onSorry();
+else if (ROLE === 'fidelityLogin') onLogin('fidelity');
+else if (ROLE === 'portfolio') onPortfolio();
+else if (ROLE === 'viewer') onViewer();

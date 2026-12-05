@@ -4,6 +4,7 @@
 // mykplan sign-in succeeded (same ADP sign-in, so Workforce lands signed in); later reloads of the viewer read Fidelity,
 // mykplan and Workforce at the same time (main.ts onMykplan, onWorkforce)
 import { WorkforceSignedOut, workforceAllowed, type WorkforceGet } from '../shared/adp/workforce';
+import { LOGOFF_GAP_MS, mayLeaveLogoff } from './adp-sync';
 
 declare const unsafeWindow: Window | undefined;
 
@@ -128,3 +129,24 @@ export const openWorkforceNow = (s: { lead: boolean; watching: boolean; asked: b
 export const isWorkforceLogout = (pathname: string): boolean => /^\/public\/logout(_[a-z]{2})?\.html?$/i.test(pathname);
 export const OPENED_FRESH_MS = 10 * 60 * 1000; // the tab opens at the start page, a sign-in may come first (entry.ts)
 export const goToPayPage = (s: { hash: string; openedAt: number; now: number }): boolean => !isPayPage(s.hash) && s.now - s.openedAt >= 0 && s.now - s.openedAt < OPENED_FRESH_MS;
+
+/**
+ * Workforce's app page after a sign-in that did not carry over (owner 2026-12-05, a screenshot of /theme/index.html: a red
+ * box "Sign In Failed" / "We could not retrieve your information. Please try again later." / "Return to Sign In Page"):
+ * both sentences, so a pay statement that happens to say one of them is not taken for it
+ */
+export const signinFailed = (text: string): boolean => /sign\s*in\s+failed/i.test(text) && /could\s+not\s+retrieve\s+your\s+information/i.test(text);
+/** the app renders late: the page is looked at this long after the load for that box */
+export const SIGNIN_FAILED_WATCH_MS = 60_000;
+/**
+ * What that page does (owner: "just go to https://workforcenow.adp.com/ and u will be redirected to login page again and
+ * after login we will be able to access"): the start page at once, no ask needed, at most once in 10 minutes (`lastAt`:
+ * the gap key shared with the logged-out page, adp-sync.ts mayLeaveLogoff) and never while ADP is down for maintenance
+ * (`downUntil`: until when, adp-down.ts). `at`: when to try again
+ */
+export type FailedNext = { next: 'go' } | { next: 'wait'; at: number; why: 'gap' | 'down' };
+export function failedNext(s: { lastAt: unknown; now: number; downUntil: number | null }): FailedNext {
+  if (s.downUntil !== null && s.now < s.downUntil) return { next: 'wait', at: s.downUntil, why: 'down' };
+  if (!mayLeaveLogoff(s.lastAt, s.now)) return { next: 'wait', at: (s.lastAt as number) + LOGOFF_GAP_MS, why: 'gap' };
+  return { next: 'go' };
+}

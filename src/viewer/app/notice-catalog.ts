@@ -8,9 +8,9 @@
 import { noticeOf, type Notice, type NoticeLevel, type NoticeSite } from '../../shared/notice';
 import { groupOfKind, noticeKind, type NoticeGroup, type NoticeLog } from '../../shared/notice-log';
 import {
-  NO_POSITIONS, NO_READER, SHEETS_WAITING, VIEW_MISSING, adpRead, adpSiteDown, balancesRead, betasFailed, betasRead, codeAsked, fidelityChanged, jobFailed,
+  NO_POSITIONS, NO_READER, SHEETS_WAITING, VIEW_MISSING, adpMaintenance, adpRead, adpSiteDown, balancesRead, betasFailed, betasRead, codeAsked, fidelityChanged, jobFailed,
   jobTrouble, loginNotForm, loginRefused, loginTooSoon, perfRead, positionsRead, sheetWaitsAllow, sheetsFailed, siteOutage, taxRead, taxSummaryRead,
-  transactionsFailed, transactionsRead, workforceRead, type Word,
+  transactionsFailed, transactionsRead, workforceRead, workforceSigninFailed, type Word,
 } from '../../shared/notice-words';
 import { BLOCKED_WINDOW } from './data';
 import type { NoticeFilter } from './notice-filter';
@@ -67,6 +67,10 @@ export const NOTICE_CATALOG: readonly CatalogEntry[] = [
   of('adp', 'ok', adpRead(90, 3, true)), of('adp', 'ok', adpRead(90, 3, false)), of('adp', 'ok', adpRead(90, 0, false)),
   of('adp', 'ok', workforceRead(2, 4, 2, true, true)), of('adp', 'ok', workforceRead(2, 4, 2, false, true)), of('adp', 'ok', workforceRead(2, 0, 2, false, false)),
   of('adp', 'warning', adpSiteDown('noPrice'), adpSiteDown('trouble')),
+  // ADP's maintenance page, with the time it names or none, and Workforce's "Sign In Failed" box (orange: the site's side)
+  of('adp', 'warning', adpMaintenance('mykplan', 'Dec 5, 6:00 AM')),
+  of('adp', 'warning', adpMaintenance('ADP', null)),
+  of('adp', 'warning', workforceSigninFailed(null), workforceSigninFailed('12:10 PM')),
   // a session that keeps ending is told as the failed read itself, orange like a trouble of the site
   of('adp', 'warning', jobTrouble('adp', down), jobFailed('adp', new Error('The mykplan session ended'))),
   of('adp', 'warning', jobTrouble('workforce', down), jobFailed('workforce', new Error('Signed out of ADP'))),

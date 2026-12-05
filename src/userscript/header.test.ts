@@ -22,6 +22,7 @@ test('header: markers, version, matches, grants; localhost only in the dev build
   expect(h).toContain('@match        https://mykplan.adp.com/\n'); // the start page alone (entry.ts)
   expect(h).toContain('@grant        window.focus'); // a hidden sign-in comes to the front
   expect(h).toContain('@match        https://workforcenow.adp.com/*'); // the ADP pay statements, read only
+  expect(h).toContain('@match        https://sorry.adp.com/*'); // ADP's maintenance page
   expect(h).toContain('@grant        unsafeWindow'); // the worker id of the Workforce page
   expect(h).toContain('@updateURL    https://daggerok.github.io/accounts/accounts-sync.user.js');
   // the Tampermonkey identity is the earlier one: the script installs over the copy the owner has

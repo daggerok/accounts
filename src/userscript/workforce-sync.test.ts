@@ -2,7 +2,8 @@
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
 import { payListUrl, taxStatementsUrl } from '../shared/adp/workforce';
-import { WORKFORCE_GAP_MS, goToPayPage, isPayPage, isWorkforceLogout, openWorkforceNow, payPageReady, transient, waitFor, workerIdOf, workforceDue, workforceGet } from './workforce-sync';
+import { LOGOFF_GAP_MS } from './adp-sync';
+import { WORKFORCE_GAP_MS, failedNext, signinFailed, goToPayPage, isPayPage, isWorkforceLogout, openWorkforceNow, payPageReady, transient, waitFor, workerIdOf, workforceDue, workforceGet } from './workforce-sync';
 
 // made-up ids (public repo)
 const W = 'WORKER0FAKE';
@@ -121,4 +122,22 @@ test('the logged-out page of Workforce is told apart from its app pages (owner 2
   expect(isWorkforceLogout('/theme/index.html')).toBe(false); // the app, Pay & Tax Statements lives in its hash
   expect(isWorkforceLogout('/')).toBe(false);
   expect(isWorkforceLogout('/public/login_en.htm')).toBe(false);
+});
+
+test('the "Sign In Failed" box of the Workforce app is told apart from a normal page (owner 2026-12-05)', () => {
+  expect(signinFailed('Sign In Failed\nWe could not retrieve your information. Please try again later.\nReturn to Sign In Page')).toBe(true);
+  expect(signinFailed('  sign in  failed   We could not\n retrieve your information.')).toBe(true);
+  expect(signinFailed('ADP Workforce Now - Pay & Tax Statements\nPay Date  Net Pay  Gross Pay\nW-2')).toBe(false);
+  expect(signinFailed('Sign In Failed')).toBe(false); // one sentence alone is not that box
+  expect(signinFailed('We could not retrieve your information.')).toBe(false);
+  expect(signinFailed('')).toBe(false);
+});
+
+test('that page goes to the start page at once, once in 10 minutes, never while ADP is down', () => {
+  const now = Date.parse('2026-12-05T12:00:00Z');
+  expect(failedNext({ lastAt: null, now, downUntil: null })).toEqual({ next: 'go' });
+  expect(failedNext({ lastAt: now - 60_000, now, downUntil: null })).toEqual({ next: 'wait', at: now - 60_000 + LOGOFF_GAP_MS, why: 'gap' });
+  expect(failedNext({ lastAt: now - LOGOFF_GAP_MS, now, downUntil: null })).toEqual({ next: 'go' });
+  expect(failedNext({ lastAt: null, now, downUntil: now + 3600_000 })).toEqual({ next: 'wait', at: now + 3600_000, why: 'down' });
+  expect(failedNext({ lastAt: null, now, downUntil: now - 1 })).toEqual({ next: 'go' });
 });

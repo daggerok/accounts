@@ -39,6 +39,10 @@ test('panel: actions, opens minimized, the login only masked, no login form', as
   expect(q('[data-a="notify"]').textContent).toBe('🔔');
   badge.notifying(false);
   expect(q('[data-a="notify"]').textContent).toBe('🔕');
+  // "~": the site's side, an orange line
+  badge.status('~mykplan is down for maintenance until 6:00 AM');
+  expect(q('.st .warn').textContent).toBe('mykplan is down for maintenance until 6:00 AM');
+  expect(q('.st .imp')).toBeNull();
   badge.status('read: 3 accounts, 10 positions\n!sheets: 403');
   expect(q('.st').children.length).toBe(2);
   expect(q('.st .imp').textContent).toBe('sheets: 403');
