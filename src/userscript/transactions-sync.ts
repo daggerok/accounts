@@ -13,6 +13,14 @@ export const EMPTY_STORE: TxnStore = { version: 1, at: '', synced: {}, rows: [] 
 const FIRST_DAY = '2024-01-01'; // an account with no daily values yet starts here
 export const OVERLAP_DAYS = 10; // a full read goes this far back again
 export const RECENT_DAYS = 1; // a recent read: yesterday and today
+/**
+ * The version of the transactions parser (shared/transactions.ts). Rows read by an older one stay as they were read
+ * until the next full read; a stored copy read by an older one gets a full read at once, so an update shows its fix
+ * right away (owner 2026-12-05: "updated - same": 0.1.97 dropped Fidelity's same-day copies, the doubled Dec-04 rows
+ * stayed until the daily full read). 2 = same-day copies dropped
+ */
+export const PARSER = 2;
+export const parserBehind = (stored: unknown): boolean => !(typeof stored === 'number' && stored >= PARSER);
 
 /**
  * The same rows and the same `synced` marks: a read that brought nothing new (👀 every 10 minutes). The
