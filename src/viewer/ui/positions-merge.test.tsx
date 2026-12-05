@@ -41,7 +41,13 @@ test('merged: one line per ticker, no account headers or totals, one total; one 
   setPrefs({ merge: false, tab: 'summary', search: '', filters: {} });
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
-  const draw = (accounts: Account[]) => act(async () => { root.render(<><MergeButton accounts={accounts.length} /><Positions ds={DS} accounts={accounts} /></>); });
+  const { useStore } = await import('./useStore');
+  // the button as App draws it: here on Positions, a click elsewhere opens Positions
+  const Merge = ({ n }: { n: number }) => {
+    const tab = useStore(prefs).tab;
+    return <MergeButton accounts={n} here={tab === 'positions'} open={() => setPrefs({ tab: 'positions' })} />;
+  };
+  const draw = (accounts: Account[]) => act(async () => { root.render(<><Merge n={accounts.length} /><Positions ds={DS} accounts={accounts} /></>); });
   const rows = () => Number(document.querySelector('[data-rows]')!.getAttribute('data-rows'));
   const button = () => document.querySelector<HTMLButtonElement>('[data-merge]')!;
   await draw(ACCOUNTS);

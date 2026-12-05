@@ -86,19 +86,19 @@ export function NotifyButton({ userscript }: { userscript: string | null }) {
  * (app/merge.ts). Always there, so the tabs panel never moves; off and dimmed while one account is shown; dimmed on
  * another tab, where a click opens Positions merged
  */
-export function MergeButton({ accounts, className = '' }: { accounts: number; className?: string }) {
+// `here`: Positions is the page drawn (the page of the tree or its reference copy); `open`: opens it where the tabs are
+export function MergeButton({ accounts, here, open, className = '' }: { accounts: number; here: boolean; open: () => void; className?: string }) {
   const pr = useStore(prefs);
   useStore(lang);
   const several = accounts > 1;
   const on = mergeOn(pr.merge, accounts);
   // it belongs to the Positions tab (owner 2026-11-27): on another tab it looks off, dimmed and never lit, yet a click
   // there opens Positions merged
-  const here = pr.tab === 'positions';
   const text = !several ? t('Merge positions: choose more than one account first') : !here ? t('Open Positions merged: one line per ticker over the shown accounts') : on
     ? t('Merged: one line per ticker over the shown accounts. Click to show each account apart')
     : t('Merge positions: one line per ticker over the shown accounts');
   return (
-    <button type="button" className={`tb ${className} ${on && here ? 'accent' : ''} ${several && !here ? 'opacity-40' : ''}`} data-merge={on ? 'on' : 'off'} data-merge-here={here ? 'yes' : 'no'} disabled={!several} title={text} aria-label={text} aria-pressed={on && here} onClick={() => setPrefs(toggleMerge(prefs.get()))}>
+    <button type="button" className={`tb ${className} ${on && here ? 'accent' : ''} ${several && !here ? 'opacity-40' : ''}`} data-merge={on ? 'on' : 'off'} data-merge-here={here ? 'yes' : 'no'} disabled={!several} title={text} aria-label={text} aria-pressed={on && here} onClick={() => { setPrefs({ merge: toggleMerge({ merge: prefs.get().merge, tab: here ? 'positions' : '' }).merge }); if (!here) open(); }}>
       <MergeIcon />
     </button>
   );

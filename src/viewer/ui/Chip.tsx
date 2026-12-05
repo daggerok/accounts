@@ -23,9 +23,11 @@ export interface ChipCheck { checked: boolean; mixed?: boolean; label: string; o
 
 type DivProps = Omit<React.HTMLAttributes<HTMLDivElement>, 'onClick' | 'onKeyDown' | 'children' | 'className'>;
 
-export function Chip({ kind, active, press, move, open, check, label, extra = '', ...rest }: DivProps & {
+export function Chip({ kind, active, press, move, open, fold, check, label, extra = '', ...rest }: DivProps & {
   kind: ChipKind; active: boolean; press: () => void; move?: (step: -1 | 1) => void;
   open?: boolean; // a chip that folds: the ▶ turned while its children are shown
+  // a chip whose press does something else (the 401k: only it) folds by its ▶ as a button of its own
+  fold?: { label: string; onFold: () => void };
   check?: ChipCheck; label: string; extra?: string;
 }) {
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -36,9 +38,12 @@ export function Chip({ kind, active, press, move, open, check, label, extra = ''
     if (step) { e.preventDefault(); move(step); }
   };
   return (
-    <div role="button" tabIndex={0} {...(open !== undefined ? { 'aria-expanded': open } : {})} {...(move ? { 'aria-keyshortcuts': MOVE_KEYS } : {})}
+    <div role="button" tabIndex={0} {...(open !== undefined && !fold ? { 'aria-expanded': open } : {})} {...(move ? { 'aria-keyshortcuts': MOVE_KEYS } : {})}
       {...rest} className={`${chipClass(kind, active)} ${extra}`.trim()} onClick={press} onKeyDown={onKeyDown}>
-      {open !== undefined && <span className={`inline-block text-[0.6rem] text-slate-400 transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden>▶</span>}
+      {open !== undefined && (fold
+        ? <button type="button" className="-mx-1 px-1 py-1 text-slate-400" title={fold.label} aria-label={fold.label} aria-expanded={open} data-fold
+          onClick={(e) => { e.stopPropagation(); fold.onFold(); }} onKeyDown={(e) => e.stopPropagation()}><span className={`inline-block text-[0.6rem] transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden>▶</span></button>
+        : <span className={`inline-block text-[0.6rem] text-slate-400 transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden>▶</span>)}
       {check && <Check checked={check.checked} mixed={check.mixed} label={check.label} onChange={check.onChange} />}
       <span>{label}</span>
     </div>
