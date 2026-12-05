@@ -19,6 +19,7 @@ test('the password is used only to type it into the login form', () => {
   const allowed: Array<[string, RegExp]> = [
     ['userscript/signin.ts', /export interface Login \{ user: string; pass: string \}/], // its type
     ['userscript/signin.ts', /if \(!allow\.pass\)/], // a flag of the 30-minute rule, not the password
+    ['userscript/main.ts', /if \(plan\.user \|\| plan\.pass\) \{/], // the same flag (planSignin): only a tab that may type claims the sign-in
     ['userscript/signin.ts', /typeInto\(f\.pass, login\.pass\)/], // typed into Fidelity's login form
     ['userscript/main.ts', /save: \(user: string, pass: string\) => \{ gmSet\(k\.login, \{ user, pass \}\)/], // 🔑 Save into Tampermonkey storage (Fidelity's or ADP's key)
     // the viewer hands a login to the script once (⚙️ Settings), the script keeps it in Tampermonkey storage

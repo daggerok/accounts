@@ -26,6 +26,9 @@ export const ADP_SIGNIN_URL = 'https://online.adp.com/signin/';
 // ADP Workforce Now (owner 2026-12-05): the pay statements and the W-2 list, read only (shared/adp/workforce.ts); it
 // opens after the mykplan sign-in succeeded and lands signed in (the same ADP sign-in)
 export const WORKFORCE_URL = 'https://workforcenow.adp.com/';
+// ADP's maintenance page (owner 2026-12-05: mykplan sent its tab there, "Sorry, we're down for maintenance"): the script
+// reads the time it names and waits (adp-down.ts, main.ts onSorry); its own Refresh link (mykplan.origin.adp.com) is wrong
+export const SORRY_URL = 'https://sorry.adp.com/';
 export const DEV_PORT = 1237;
 export const DEV_URL = `http://localhost:${DEV_PORT}/`;
 export const USERSCRIPT_FILE = 'accounts-sync.user.js';
@@ -54,6 +57,7 @@ export function userscriptHeader(version: string, dev = false): string {
     `// @match        ${MYKPLAN_ROOT}`,
     `// @match        ${ADP_SIGNIN_URL}*`,
     `// @match        ${WORKFORCE_URL}*`,
+    `// @match        ${SORRY_URL}*`,
     `// @match        ${PAGES_URL}*`,
     ...(dev ? [`// @match        ${DEV_URL}*`] : []),
     '// @run-at       document-end',

@@ -238,3 +238,29 @@ test('a typed password counts only when Sign in is pressed; a disabled button se
   expect([sent, clicked]).toEqual([1, 1]);
   document.body.innerHTML = '';
 });
+
+test('two sign-in tabs on the same ticks: one claims, only that one types; a stale claim frees the sign-in', async () => {
+  const { mayType, holdsClaim, FLOW_MS } = await import('./signin');
+  // the shared storage and a tick of each tab as onLogin runs it: claim first, type on the next tick if still own
+  let claim: unknown = null;
+  const typed: string[] = [];
+  // `seen`: what the tab read (two tabs may read before either writes)
+  const tick = (me: string, now: number, seen: unknown = claim) => {
+    if (!mayType(seen, me, now)) return;
+    if (!holdsClaim(seen, me, now)) { claim = { id: me, at: now }; return; }
+    typed.push(me);
+  };
+  const t = 1_000_000;
+  // both read an empty claim on the same tick and both write it: the last writer keeps it
+  tick('a', t, null); tick('b', t, null);
+  tick('a', t + 1000); tick('b', t + 1000);
+  tick('a', t + 2000); tick('b', t + 2000);
+  expect(typed.length).toBeGreaterThan(0);
+  expect(new Set(typed)).toEqual(new Set(['b']));
+  // the holder never pressed (its tab went): after FLOW_MS another tab may claim
+  expect(mayType({ id: 'b', at: t }, 'a', t + FLOW_MS - 1)).toBe(false);
+  expect(mayType({ id: 'b', at: t }, 'a', t + FLOW_MS)).toBe(true);
+  expect(mayType({ id: 'b', at: t + 60_000 }, 'a', t)).toBe(true); // a claim from the future is none
+  expect(mayType('junk', 'a', t)).toBe(true);
+  expect(holdsClaim({ id: 'a', at: t - FLOW_MS }, 'a', t)).toBe(false);
+});
