@@ -64,19 +64,40 @@ const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const at = (o: unknown, ...keys: string[]): unknown => keys.reduce<unknown>((x, k) => (x && typeof x === 'object' ? (x as Record<string, unknown>)[k] : undefined), o);
 
 const PENDING_ROW = /\bPENDING\b/i;
-/** the rows of one answer; throws when the answer has no transactions list (Fidelity changed it) */
+/** Fidelity's same-day copy of a row (brokerageDetail.additionalDetail.isIntraday), sent until the day is closed */
+const isIntraday = (t: unknown): boolean => at(t, 'brokerageDetail', 'additionalDetail', 'isIntraday') === true;
+/**
+ * The rows of one answer; throws when the answer has no transactions list (Fidelity changed it). Until Fidelity closes
+ * a day, its answer carries each posted row of that day twice: the posted row and its same-day copy, alike in every
+ * field the app keeps (owner 2026-12-05: every Dec-04 row was listed twice in the viewer, once on Fidelity). Fidelity's
+ * page shows one, so a same-day copy is dropped when a posted row like it is in the answer, one copy per posted row; a
+ * same-day row with no posted twin yet (a pending payment) stays
+ */
 export function parseTransactions(json: unknown, account: string): Txn[] {
   const list = (json as { data?: { transactions?: unknown } } | null)?.data?.transactions;
   if (!Array.isArray(list)) throw new Error('transactions: no data.transactions in the answer');
-  return list.map((t) => {
-    // a payment, interest or reinvestment (category DV), paid or announced ("... PENDING REINVESTMENT ..."), is dated by
-    // the day it posts, as Fidelity lists it (Dec-02 for a dividend as of Nov-27); every other row by the day it was traded
-    const traded = num(at(t, 'dateDetail', 'tradedDate')) || num(at(t, 'date'));
-    const posted = num(at(t, 'dateDetail', 'postedDate'));
-    const byPost = (str(at(t, 'catDetail', 'txnCatCode')) === 'DV' || PENDING_ROW.test(str(at(t, 'description')))) && posted > 0;
-    const date = nyDate(byPost ? posted : traded);
-    const asOf = byPost && traded ? nyDate(traded) : date;
-    return {
+  const rows = list.map((t) => parseRow(t, account));
+  const posted = new Map<string, number>();
+  rows.forEach((r, i) => { if (!isIntraday(list[i])) posted.set(JSON.stringify(r), (posted.get(JSON.stringify(r)) ?? 0) + 1); });
+  return rows.filter((r, i) => {
+    if (!isIntraday(list[i])) return true;
+    const key = JSON.stringify(r);
+    const twins = posted.get(key) ?? 0;
+    if (twins > 0) posted.set(key, twins - 1);
+    return twins === 0;
+  });
+}
+
+/** one row of the answer */
+function parseRow(t: unknown, account: string): Txn {
+  // a payment, interest or reinvestment (category DV), paid or announced ("... PENDING REINVESTMENT ..."), is dated by
+  // the day it posts, as Fidelity lists it (Dec-02 for a dividend as of Nov-27); every other row by the day it was traded
+  const traded = num(at(t, 'dateDetail', 'tradedDate')) || num(at(t, 'date'));
+  const posted = num(at(t, 'dateDetail', 'postedDate'));
+  const byPost = (str(at(t, 'catDetail', 'txnCatCode')) === 'DV' || PENDING_ROW.test(str(at(t, 'description')))) && posted > 0;
+  const date = nyDate(byPost ? posted : traded);
+  const asOf = byPost && traded ? nyDate(traded) : date;
+  return {
     account: str(at(t, 'acctNum')) || account,
     date,
     ...(asOf !== date ? { traded: asOf } : {}),
@@ -91,8 +112,7 @@ export function parseTransactions(json: unknown, account: string): Txn[] {
     cancelled: at(t, 'brokerageDetail', 'isCancelled') === true,
     ...(num(at(t, 'amtDetail', 'price')) > 0 ? { price: num(at(t, 'amtDetail', 'price')) } : {}),
     ...(str(at(t, 'securityDetail', 'cusip')) ? { cusip: str(at(t, 'securityDetail', 'cusip')) } : {}),
-    };
-  });
+  };
 }
 
 /** month windows from `from` to `to`, days never shared */

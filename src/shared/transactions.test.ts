@@ -95,3 +95,23 @@ test('a payment, paid or pending, is dated by the day it posts, its "as of" day 
   expect([c!.date, 'traded' in c!]).toEqual(['2026-11-24', false]); // a trade by its trade day
   expect([d!.date, 'traded' in d!]).toEqual(['2026-11-24', false]); // posted the day it was paid: no second day
 });
+
+test('a same-day copy of a posted row is dropped, as on Fidelity\'s page (owner 2026-12-05: every Dec-04 row twice)', () => {
+  const copy = (r: Record<string, unknown>) => {
+    const c = JSON.parse(JSON.stringify(r)) as Record<string, unknown> & { brokerageDetail: { additionalDetail: Record<string, unknown> } };
+    c.brokerageDetail.additionalDetail.isIntraday = true;
+    c.txnNum = 'other';
+    return c;
+  };
+  const paid = row({ day: NOV24, mnemonic: 'DIV', cat: 'DV', dir: 'D', net: 0.08 });
+  const bought = row({ day: NOV24, mnemonic: 'BOT', cat: 'TR', dir: 'W', net: -10 });
+  const twinA = row({ day: NOV24, mnemonic: 'RIN', cat: 'DV', dir: 'W', net: -0.05 });
+  const pendingOnly = copy(row({ day: NOV24, mnemonic: 'FRN', cat: 'DV', dir: 'D', net: 0.02, symbol: 'BBBB' }));
+  // two real rows alike (both posted) and one same-day copy of them: both real rows stay, the copy goes
+  const rows = parseTransactions({ data: { transactions: [paid, copy(paid), bought, copy(bought), twinA, { ...twinA }, copy(twinA), pendingOnly] } }, 'X1');
+  expect(rows.map((r) => r.mnemonic)).toEqual(['DIV', 'BOT', 'RIN', 'RIN', 'FRN']);
+  // the copy first in the answer, the posted row after it: still one row
+  expect(parseTransactions({ data: { transactions: [copy(paid), paid] } }, 'X1').length).toBe(1);
+  // a same-day row with no posted twin (not closed yet) stays, each of them
+  expect(parseTransactions({ data: { transactions: [copy(bought), copy(bought)] } }, 'X1').length).toBe(2);
+});
