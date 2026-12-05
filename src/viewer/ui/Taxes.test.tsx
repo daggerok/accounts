@@ -76,6 +76,8 @@ test('Settings -> Taxes: a typed amount is kept, a word frames the box and keeps
   await act(async () => root.render(<TaxSettings />));
   const box = () => document.querySelector<HTMLInputElement>('[data-amount-field="gross"] input')!;
   expect(box().value).toBe('125,000');
+  // the children of the child tax credit: the NJ dependents by default
+  expect(document.querySelector<HTMLInputElement>('[data-amount-field="children"] input')!.value).toBe('2');
   // React listens for the input event and reads the value through the prototype's setter
   const type = async (el: HTMLInputElement, v: string) => act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, v);
@@ -132,4 +134,51 @@ test('Settings -> Taxes with ADP pay of the year: ADP fills the amounts, a typed
   await act(async () => root.unmount());
   workforce.set(null);
   saveHousehold(DEFAULT_SETTINGS, undefined);
+});
+
+test('the Total Tax Summary under Work: first card, YTD and Full year, owed or refund as the math says, the check', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { Taxes } = await import('./Taxes');
+  const { setPrefs } = await import('../app/prefs');
+  const { DEFAULT_SETTINGS, saveHousehold } = await import('../app/tax-household');
+  const { workforce } = await import('../app/data');
+  const { localToday } = await import('../app/derive');
+  const { totalCard } = await import('../app/total-tax');
+  const { taxPage } = await import('../app/taxes-page');
+  const { RULES_2026 } = await import('../../shared/tax-rules-2026');
+  const { usd } = await import('./format');
+  const settings = { ...DEFAULT_SETTINGS, children: 2 };
+  saveHousehold(settings, undefined);
+  setPrefs({ taxYear: '' });
+  // made-up pay (public repo): 24 pay dates every two weeks to Nov 27
+  const store = { version: 1 as const, at: '2026-11-28T00:00:00.000Z', w2: [], years: [{ year: '2026', lastPayDate: '2026-11-27', payDates: 24, readPayDate: '2026-11-27', wages: 72_000, federalTax: 4_800, socialSecurityTax: 4_464, medicareTax: 1_044, stateTax: 1_920, stateDisabilityTax: 0, familyLeaveTax: 0, stateUnemploymentTax: 0, otherTaxes: 0, taxes: { 'Federal Income Tax': 4_800, 'NJ State Income Tax': 1_920 }, pretax401k: 4_800, roth401k: 0, otherPretax: 2_400, asOf: '2026-11-28T00:00:00.000Z' }] };
+  workforce.set(store);
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  const data = ds();
+  await act(async () => root.render(<Taxes ds={data} accounts={[A, B]} pay />));
+  const cards = Array.from(document.querySelectorAll('[data-card]')).map((el) => el.getAttribute('data-card'));
+  expect(cards).toEqual(['tax-total', 'tax-added', 'tax-room', 'tax-income', 'tax-pay']);
+  const page = taxPage(data, [A, B], '2026', settings);
+  const c = totalCard(RULES_2026, settings, store, '2026', page.income, localToday());
+  const cell = (line: string, col: 1 | 2) => document.querySelector(`[data-total-line="${line}"]`)!.children[col]!.textContent;
+  expect(cell('fedBalance', 1)).toContain(usd(Math.abs(c.ytd!.federal.balance)));
+  expect(cell('njBalance', 1)).toContain(usd(Math.abs(c.ytd!.nj.balance)));
+  expect(cell('total', 1)).toContain(usd(Math.abs(c.ytd!.balance)));
+  expect(cell('total', 1)).toContain(c.ytd!.balance < 0 ? 'refund' : 'owed');
+  if (c.full) expect(cell('total', 2)).toContain(usd(Math.abs(c.full.balance)));
+  // Fidelity withheld nothing in the made-up summary: its line is left out; the child credit shows
+  expect(document.querySelector('[data-total-line="fedFidelity"]')).toBeNull();
+  expect(document.querySelector('[data-total-line="child"]')).not.toBeNull();
+  expect(document.querySelector('[data-card="tax-total"] [data-check]')!.getAttribute('data-check')).toBe('ok');
+  expect(document.querySelector('[data-total-left-out]')!.textContent).toContain('2 children under 17');
+  // no pay of the chosen year: the card keeps its head and says why
+  workforce.set({ ...store, years: [{ ...store.years[0]!, year: '2025' }] });
+  await act(async () => root.render(<Taxes ds={data} accounts={[A, B]} pay />));
+  expect(document.querySelector('[data-empty="tax-total"]')!.textContent).toBe('No ADP pay statement of 2026 yet: the total needs its withholding');
+  await act(async () => root.unmount());
+  workforce.set(null);
+  saveHousehold(DEFAULT_SETTINGS, undefined);
+  setPrefs({ taxYear: '' });
 });

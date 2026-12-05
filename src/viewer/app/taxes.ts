@@ -149,8 +149,9 @@ export interface InvestmentTax {
   notes: TaxNote[];
 }
 
-// the two returns of one household and one income, before any rate or room
-function returnsOf(rules: TaxRules, h: Household, x: InvestmentIncome) {
+// the two returns of one household and one income, before any rate or room (the Total Tax Summary, app/total-tax.ts,
+// takes the whole federal and New Jersey tax from them too)
+export function taxReturns(rules: TaxRules, h: Household, x: InvestmentIncome) {
   const f = rules.federal;
   const fedWages = h.grossWages - h.pretax401k - h.otherPretax;
   const njWages = h.grossWages - h.pretax401k;
@@ -171,12 +172,12 @@ function returnsOf(rules: TaxRules, h: Household, x: InvestmentIncome) {
   // exemptions the wages leave unused take their part of the investments
   const njTaxable = Math.max(0, njWages - exemptions + x.ordinaryDividends + x.interest + x.otherOrdinary + Math.max(0, x.shortTerm + x.longTerm + x.capGainDistributions));
   const njAdded = njTax(rules, njTaxable) - njTax(rules, njBefore);
-  return { fedWages, ordinary, preferential, before, after, foreignCredit, total, ordinaryTaxable, njTaxable, njAdded };
+  return { fedWages, njWages, ordinary, preferential, before, after, foreignCredit, total, ordinaryTaxable, njTaxable, njAdded, njTotal: njTax(rules, njTaxable) };
 }
 
 export function investmentTax(rules: TaxRules, household: Household, income: InvestmentIncome): InvestmentTax {
   const f = rules.federal;
-  const r = returnsOf(rules, household, income);
+  const r = taxReturns(rules, household, income);
   const added = r.after - r.before;
   const total = added + r.njAdded;
   const counted = r.ordinary + r.preferential;
@@ -187,7 +188,7 @@ export function investmentTax(rules: TaxRules, household: Household, income: Inv
   // one more cent of short-term gain, as a rate: catches the bump zone (12% on it plus 15% on the qualified dividends
   // it pushes over the 0% line) and a loss beyond the limit (costs nothing)
   const CENT = 0.01;
-  const more = returnsOf(rules, household, { ...income, shortTerm: income.shortTerm + CENT });
+  const more = taxReturns(rules, household, { ...income, shortTerm: income.shortTerm + CENT });
   const nextShort = ((more.after - more.before) + more.njAdded - total) / CENT;
   const notes: TaxNote[] = [];
   if (income.foreignTax > f.foreignCreditWithout1116) notes.push('form-1116');

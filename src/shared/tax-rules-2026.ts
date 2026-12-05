@@ -10,6 +10,13 @@ export interface Bracket { upTo: number; rate: number }
 /** a New Jersey row: tax = income x rate - subtract (NJ's own Table B) */
 export interface NjBracket extends Bracket { subtract: number }
 
+/**
+ * The federal child tax credit for a child under 17: `perChild` each, lowered by `phaseOutPerStep` for each
+ * `phaseOutStep` (or part of it) of modified AGI over `phaseOutFrom`; the part the tax does not use is refundable up to
+ * `refundablePerChild` a child and `earnedRate` of the earned income over `earnedFloor`
+ */
+export interface ChildCredit { perChild: number; refundablePerChild: number; phaseOutFrom: number; phaseOutStep: number; phaseOutPerStep: number; earnedFloor: number; earnedRate: number }
+
 export interface TaxRules {
   year: string;
   federal: {
@@ -21,6 +28,7 @@ export interface TaxRules {
     capitalLossLimit: number;
     niitRate: number;
     niitThreshold: number; // modified AGI
+    childCredit: ChildCredit;
   };
   nj: { brackets: NjBracket[]; exemptionPerSpouse: number; exemptionPerDependent: number };
 }
@@ -53,6 +61,10 @@ export const RULES_2026: TaxRules = {
     // net investment income tax, not indexed: https://www.irs.gov/taxtopics/tc559
     niitRate: 0.038,
     niitThreshold: 250_000,
+    // the same Rev. Proc. (2,200 a child under 17, refundable up to 1,700); the 400,000 MFJ phase-out start and the 50 per
+    // 1,000 step are the law, not indexed, and the refundable part's 15% of earned income over 2,500 too (26 U.S.C. 24(b),
+    // (d), (h)): https://www.law.cornell.edu/uscode/text/26/24 and the Schedule 8812 instructions
+    childCredit: { perChild: 2_200, refundablePerChild: 1_700, phaseOutFrom: 400_000, phaseOutStep: 1_000, phaseOutPerStep: 50, earnedFloor: 2_500, earnedRate: 0.15 },
   },
   nj: {
     // Table B (married filing jointly) of the NJ-1040-ES: https://www.nj.gov/treasury/taxation/pdf/current/1040esi.pdf

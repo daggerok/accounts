@@ -14,13 +14,13 @@ test('nothing stored or junk: the default household', () => {
   expect(parseHousehold('{not json')).toEqual(DEFAULT_SETTINGS);
   expect(parseHousehold('[1,2]')).toEqual(DEFAULT_SETTINGS);
   expect(parseHousehold('"text"')).toEqual(DEFAULT_SETTINGS);
-  expect(DEFAULT_SETTINGS).toEqual({ ...DEFAULT_HOUSEHOLD, otherWages: 0, typed: [] });
+  expect(DEFAULT_SETTINGS).toEqual({ ...DEFAULT_HOUSEHOLD, otherWages: 0, typed: [], children: DEFAULT_HOUSEHOLD.njDependents });
 });
 
 test('a stored household reads back; filing and state stay the only supported ones', () => {
   const kept = { filing: 'single', state: 'NY', grossWages: 90_000, pretax401k: 5_000.5, otherPretax: 1_200, njDependents: 3, deduction: { kind: 'itemized', amount: 40_000 } };
   // a copy kept before the ADP amounts: the amounts the owner changed from their defaults count as typed
-  expect(parseHousehold(JSON.stringify(kept))).toEqual({ filing: 'mfj', state: 'NJ', grossWages: 90_000, pretax401k: 5_000.5, otherPretax: 1_200, njDependents: 3, deduction: { kind: 'itemized', amount: 40_000 }, otherWages: 0, typed: ['grossWages', 'pretax401k', 'otherPretax'] });
+  expect(parseHousehold(JSON.stringify(kept))).toEqual({ filing: 'mfj', state: 'NJ', grossWages: 90_000, pretax401k: 5_000.5, otherPretax: 1_200, njDependents: 3, deduction: { kind: 'itemized', amount: 40_000 }, otherWages: 0, typed: ['grossWages', 'pretax401k', 'otherPretax'], children: 3 });
   // the 125,000 estimate and the zeros were never typed: ADP fills them
   expect(parseHousehold(JSON.stringify({ grossWages: 125_000, pretax401k: 0, otherPretax: 0, njDependents: 2 })).typed).toEqual([]);
   // a copy with `typed` keeps exactly what it says, unknown names dropped
@@ -110,4 +110,12 @@ test('Settings shows ADP of the Taxes page year, else the newest year of the pay
   expect(settingsYear('2025', ['2026', '2025'])).toBe('2025');
   expect(settingsYear('', ['2024', '2026', '2025'])).toBe('2026');
   expect(settingsYear('', [])).toBe('');
+});
+
+test('the children of the child tax credit: kept when a count, else the New Jersey dependents', () => {
+  expect(parseHousehold(JSON.stringify({ njDependents: 3 })).children).toBe(3);
+  expect(parseHousehold(JSON.stringify({ njDependents: 3, children: 1 })).children).toBe(1);
+  expect(parseHousehold(JSON.stringify({ njDependents: 3, children: 0 })).children).toBe(0);
+  expect(parseHousehold(JSON.stringify({ njDependents: 3, children: 1.5 })).children).toBe(3);
+  expect(parseHousehold(JSON.stringify({ children: 21 })).children).toBe(DEFAULT_HOUSEHOLD.njDependents);
 });
