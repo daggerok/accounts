@@ -18,8 +18,10 @@ test('the day of the numbers comes from the page, else from the read', () => {
 });
 
 test('rows of the fidelity_* tabs round-trip and keep account numbers as text', () => {
-  // a tab name starts with its source: fidelity_ or adp_mykplan_ (owner 2026-11-30)
-  TAB_NAMES.forEach((n) => expect(/^(fidelity|adp_mykplan)_/.test(n)).toBe(true));
+  // a tab name starts with its source: fidelity_, adp_mykplan_ (owner 2026-11-30) or adp_workforce_ (2026-12-05)
+  TAB_NAMES.forEach((n) => expect(/^(fidelity|adp_mykplan|adp_workforce)_/.test(n)).toBe(true));
+  expect(TAB_NAMES).toContain('adp_workforce_pay');
+  expect(TAB_NAMES).toContain('adp_workforce_w2');
   expect(ADP_BALANCES.columns).toEqual(['date', 'fund_name', 'quantity', 'price', 'balance']);
   const adp = { date: '2026-10-09', payDate: '2026-10-09', fund: 'DEMO FUND', type: 'Contribution - Employee Roth 401k', kind: 'contribution' as const, source: 'roth' as const, quantity: 2.5, price: 20, net: 50 };
   expect(ADP_TRANSACTIONS.columns).toEqual(['date', 'pay_date', 'fund_name', 'transaction_type', 'category', 'source', 'quantity', 'price', 'net_amount']);

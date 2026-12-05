@@ -3,7 +3,7 @@
 // sync.ts): the viewer hands over its Google token and the spreadsheet id through Tampermonkey storage after ☁️ and on
 // every silent renew; requests to sheets.googleapis.com go through GM_xmlhttpRequest (page CSP and CORS do not apply)
 import { SheetsClient, chunkPrintsOf, type ChunkPrint, type FetchLike } from '../shared/sheets/client';
-import { SET_TABS, fingerprint, markUpdated, pushAdp, pushBetas, pushPerformance, pushPositions, pushSummary, pushTaxSummary, pushTransactions, type DataSet, type SetData } from '../shared/sheets/sync';
+import { SET_TABS, fingerprint, markUpdated, pushAdp, pushBetas, pushPerformance, pushPositions, pushSummary, pushTaxSummary, pushTransactions, pushWorkforce, type DataSet, type SetData } from '../shared/sheets/sync';
 import { TRANSACTIONS } from '../shared/sheets/tabs';
 
 export const GOOGLE_KEY = 'accounts.google'; // JSON { token, expiresAt, spreadsheetId }
@@ -96,6 +96,7 @@ export async function writeSets(sets: readonly DataSet[], data: SetData, prints:
     if (set === 'performance') await pushPerformance(client, data.ds!, log);
     if (set === 'taxes') await pushTaxSummary(client, data.ds!, log);
     if (set === 'adp') await pushAdp(client, data.adp!, log);
+    if (set === 'workforce') await pushWorkforce(client, data.workforce!, log);
     next[set] = print;
     done.push(set);
     tabs = null; // the write may have added tabs

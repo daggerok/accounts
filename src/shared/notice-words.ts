@@ -35,6 +35,11 @@ const K = {
   adpNoPrice: 'It gives no last price day right now (its nightly update?)',
   adpTrouble: 'It shows its own error page: "An error occurred while processing this request"',
   adpLater: 'Nothing is wrong with the app: the 401k is read again on the next reload',
+  workforce: 'ADP pay statements updated',
+  workforceSame: 'ADP pay statements checked',
+  workforceYears: 'Years: {n}, statements read: {read}',
+  workforceW2: 'W-2 forms: {n}',
+  failWorkforce: 'Failed ADP pay statements read',
   taxMarked: 'Payments marked: {n}',
   failTax: 'Failed qualified dividends read',
   accountsFailed: 'Accounts failed: {n}',
@@ -122,6 +127,14 @@ export const adpRead = (total: number, added: number, saved: boolean): Word[] =>
   if (saved) return sheet(line(K.adp), line(K.added, { n: Math.max(0, added) }), line(K.rows, { n: total }));
   return added !== 0 ? [line(K.adp), line(K.added, { n: Math.max(0, added) }), line(K.rows, { n: total })] : [line(K.adpSame), line(K.nothingNew), line(K.rows, { n: total })];
 };
+/**
+ * the ADP Workforce pay statements and W-2 list (shared/adp/workforce.ts): the years kept, the statements read now;
+ * `changed`: the numbers differ from the kept ones
+ */
+export const workforceRead = (years: number, read: number, w2: number, saved: boolean, changed: boolean): Word[] => {
+  const what = [line(K.workforceYears, { n: years, read }), line(K.workforceW2, { n: w2 })];
+  return saved ? sheet(line(K.workforce), ...what) : [line(changed ? K.workforce : K.workforceSame)].concat(what);
+};
 /** the betas of the held symbols */
 export const betasRead = (found: number, held: number, saved: boolean): Word[] => (saved ? sheet(line(K.betasOf, { found, held })) : [line(K.betas), line(K.found, { found, held })]);
 export const betasFailed = (found: number, held: number, parts: string[]): Word[] => [line(K.betasFailed), line(K.found, { found, held }), line(K.failedParts, { parts: parts.join(', ') })];
@@ -130,7 +143,7 @@ export const betasFailed = (found: number, held: number, parts: string[]): Word[
 export const perfRead = (n: number, day: string, saved: boolean): Word[] => (saved ? sheet(line(K.perf), line(K.perfAccounts, { n, day })) : [line(K.perf), line(K.perfAccounts, { n, day })]);
 /** Fidelity's Tax Info YTD summary was read (shared/tax-summary.ts): how many accounts, which years */
 export const taxSummaryRead = (n: number, years: string, saved: boolean): Word[] => (saved ? sheet(line(K.taxSummary), line(K.taxSummaryOf, { n, years })) : [line(K.taxSummary), line(K.taxSummaryOf, { n, years })]);
-const FAIL = { positions: K.failPositions, balances: K.failBalances, transactions: K.failTransactions, betas: K.failBetas, page: K.failPage, tax: K.failTax, adp: K.failAdp, performance: K.failPerf, taxSummary: K.failTaxSummary } as const;
+const FAIL = { positions: K.failPositions, balances: K.failBalances, transactions: K.failTransactions, betas: K.failBetas, page: K.failPage, tax: K.failTax, adp: K.failAdp, performance: K.failPerf, taxSummary: K.failTaxSummary, workforce: K.failWorkforce } as const;
 /** a job that threw */
 export const jobFailed = (job: keyof typeof FAIL, err: unknown): Word[] => [line(FAIL[job]), line(K.reason, { error: why(err) })];
 /** Fidelity's page or answers no longer look as this version expects (contract.ts ids) */

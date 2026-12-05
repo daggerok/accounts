@@ -8,8 +8,9 @@ import { SheetsClient } from '../../shared/sheets/client';
 import { GoogleAuth, accountEmail, authFailed, hintOf, loadConfig, parseSpreadsheetId, renewDue, saveConfig } from '../../shared/sheets/gis';
 import { DATA_SETS, changedSets, datasetFromTabs, parseSignal, readSets, readUpdates, txnStoreFromTabs, type DataSet } from '../../shared/sheets/sync';
 import { createStore } from '../../shared/store';
-import { accept, acceptAdp, acceptTxns, cacheRestored, clearData, dataset, requestSync } from './data';
+import { accept, acceptAdp, acceptTxns, acceptWorkforce, cacheRestored, clearData, dataset, requestSync } from './data';
 import { adpStoreFromRows } from '../../shared/adp/mykplan';
+import { workforceFromRows } from '../../shared/adp/workforce';
 import { t } from './i18n';
 
 export const auth = new GoogleAuth({ config: loadConfig });
@@ -226,6 +227,7 @@ export async function loadFromSheets(sets: readonly DataSet[] = DATA_SETS): Prom
     // datasetFromTabs already checked the copy (parseDataset): handed over as it is, made JSON once for the cache only
     if (ds) accept(ds, 'sheets');
     if (tabs.txns && tabs.synced) { const store = txnStoreFromTabs(tabs.txns, tabs.synced); if (store) acceptTxns(store); }
+    if (tabs.workforcePay) { const wf = workforceFromRows(tabs.workforcePay, tabs.workforceW2 ?? [], marks.workforce ?? new Date().toISOString()); if (wf) acceptWorkforce(wf); }
     if (tabs.adp) { const adp = adpStoreFromRows(tabs.adp, marks.adp ?? new Date().toISOString(), tabs.adpBalances ?? []); if (adp) acceptAdp(adp); }
     sets.forEach((d) => { if (marks[d]) seen[d] = marks[d]; });
     saveSeen();

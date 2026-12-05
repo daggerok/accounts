@@ -33,9 +33,8 @@ test('three cards with the tax, the room and the income; a year with no summary 
   const { createRoot } = await import('react-dom/client');
   const { Taxes } = await import('./Taxes');
   const { setPrefs } = await import('../app/prefs');
-  const { saveHousehold } = await import('../app/tax-household');
-  const { DEFAULT_HOUSEHOLD } = await import('../app/taxes');
-  saveHousehold(DEFAULT_HOUSEHOLD, undefined);
+  const { DEFAULT_SETTINGS, saveHousehold } = await import('../app/tax-household');
+  saveHousehold(DEFAULT_SETTINGS, undefined);
   setPrefs({ taxYear: '' });
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
@@ -70,9 +69,8 @@ test('Settings -> Taxes: a typed amount is kept, a word frames the box and keeps
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { TaxSettings } = await import('./TaxSettings');
-  const { household, saveHousehold } = await import('../app/tax-household');
-  const { DEFAULT_HOUSEHOLD } = await import('../app/taxes');
-  saveHousehold(DEFAULT_HOUSEHOLD, undefined);
+  const { DEFAULT_SETTINGS, household, saveHousehold } = await import('../app/tax-household');
+  saveHousehold(DEFAULT_SETTINGS, undefined);
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
   await act(async () => root.render(<TaxSettings />));
@@ -95,5 +93,43 @@ test('Settings -> Taxes: a typed amount is kept, a word frames the box and keeps
   expect(household.get().deduction).toEqual({ kind: 'itemized', amount: 32_200 });
   expect(document.querySelector('[data-amount-field="itemized"]')).not.toBeNull();
   await act(async () => root.unmount());
-  saveHousehold(DEFAULT_HOUSEHOLD, undefined);
+  saveHousehold(DEFAULT_SETTINGS, undefined);
+});
+
+test('Settings -> Taxes with ADP pay of the year: ADP fills the amounts, a typed one wins until Use ADP', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { TaxSettings } = await import('./TaxSettings');
+  const { DEFAULT_SETTINGS, household, saveHousehold } = await import('../app/tax-household');
+  const { workforce } = await import('../app/data');
+  saveHousehold(DEFAULT_SETTINGS, undefined);
+  // made-up pay (public repo)
+  workforce.set({ version: 1, at: '2026-11-28T00:00:00.000Z', w2: [], years: [{ year: '2026', lastPayDate: '2026-11-27', payDates: 23, readPayDate: '2026-11-27', wages: 80_000, federalTax: 9_000, socialSecurityTax: 4_960, medicareTax: 1_160, stateTax: 2_500, stateDisabilityTax: 100, familyLeaveTax: 50, stateUnemploymentTax: 120, otherTaxes: 0, taxes: {}, pretax401k: 6_000, roth401k: 3_000, otherPretax: 2_400, asOf: '2026-11-28T00:00:00.000Z' }] });
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  await act(async () => root.render(<TaxSettings />));
+  const box = (name: string) => document.querySelector<HTMLInputElement>(`[data-amount-field="${name}"] input`)!;
+  expect(box('gross').value).toBe('80,000');
+  expect(box('401k').value).toBe('6,000');
+  expect(box('other').value).toBe('2,400');
+  expect(box('otherWages').value).toBe('0');
+  expect(document.querySelectorAll('[data-amount-source="adp"]').length).toBe(3);
+  expect(document.querySelector('[data-amount-source="adp"]')?.textContent).toBe('From ADP pay statements of 2026, YTD to Nov-27-2026');
+  const type = async (el: HTMLInputElement, v: string) => act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, v);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await type(box('gross'), '85,000');
+  expect(household.get().grossWages).toBe(85_000);
+  expect(household.get().typed).toEqual(['grossWages']);
+  expect(document.querySelector('[data-amount-source="typed"]')?.textContent).toContain('ADP pay statements of 2026 say $80,000');
+  await type(box('otherWages'), '40,000');
+  expect(household.get().otherWages).toBe(40_000);
+  await act(async () => document.querySelector<HTMLButtonElement>('[data-use-adp="gross"]')!.click());
+  expect(household.get().typed).toEqual([]);
+  expect(box('gross').value).toBe('80,000');
+  expect(document.querySelector('[data-use-adp]')).toBeNull();
+  await act(async () => root.unmount());
+  workforce.set(null);
+  saveHousehold(DEFAULT_SETTINGS, undefined);
 });
