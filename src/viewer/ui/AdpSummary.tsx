@@ -2,6 +2,7 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { adpFlows, adpHoldings, adpIn, adpSeries, adpTotals, type AdpStore } from '../../shared/adp/mykplan';
 import { AdpHistoryTable } from './AdpHistoryTable';
+import { ContributionRates } from './ContributionRates';
 import { adpSlices, fundInfo } from '../app/adp-fund';
 import { adpRows, adpShown, sourceTone, taxSlices, type AdpRow, type AdpSourceChip, type SourceKey } from '../app/adp-sources';
 import { TONE_CLASS } from './taxTone';
@@ -178,6 +179,8 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today, rest:
                   {cols.map((c) => <tr key={c.k}><td className="text-slate-500 dark:text-slate-400">{c.name}</td>{parts.map((p) => <td key={p.k} className={`num pl-2 text-right ${p.k === 'total' ? 'font-semibold' : ''}`}>{usd(p.of(c.v))}</td>)}</tr>)}
                 </tbody></table>
             </div>
+            {/* the rates of pay of the year so far from the ADP pay statements and the mykplan history (owner 2026-12-05) */}
+            <ContributionRates rows={store.rows} hidden={hidden} today={today} />
             </div>
           );
         })()}
