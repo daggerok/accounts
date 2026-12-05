@@ -1062,4 +1062,5 @@ export const RU: Record<string, string> = {
   'Check passed:': 'Проверка пройдена:',
   'Check failed:': 'Проверка не пройдена:',
   'How it is computed': 'Как считается',
+  'With both Fidelity and the 401k shown, Combined | Separate on top: Combined (first, remembered) is one set of numbers for everything ticked, each card with how it is computed and a ✓ check of its own sums, then what cannot be combined; Separate shows the Fidelity cards, then the 401k cards': 'Когда показаны и Fidelity, и 401k, сверху Вместе | Отдельно: Вместе (первым, выбор запоминается) - одни цифры на всё отмеченное, у каждой карточки строка, как посчитано, и проверка ✓ её сумм, затем то, что сложить нельзя; Отдельно - карточки Fidelity, затем карточки 401k',
 };

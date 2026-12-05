@@ -55,6 +55,7 @@ export function guideTopics(): GuideTopic[] {
       title: t('Summary and the big view'),
       body: [
         t('With Fidelity accounts shown: the balance with its chart (periods from 1D to 3Y; the change includes deposits, it is not a return), your top and bottom movers, the accounts with their beta (a click on it opens the breakdown), the upcoming dividends, the sector and security type allocation, the income received against the plan, the tickers near a 52-week high or low. With the 401k shown its cards follow (see ADP 401k)'),
+        t('With both Fidelity and the 401k shown, Combined | Separate on top: Combined (first, remembered) is one set of numbers for everything ticked, each card with how it is computed and a ✓ check of its own sums, then what cannot be combined; Separate shows the Fidelity cards, then the 401k cards'),
         t('⤢ on a card or a chart opens it big; ✕, a click outside or Esc puts it back. The ticker of a stock opens its page of the Stocks app in a window'),
       ],
     },
