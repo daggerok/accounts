@@ -13,7 +13,7 @@ import { NoPriceDay, SessionEnded, SiteTrouble, parseAdpStore, readAdpHistory, t
 import { adpAsk, adpDue, authPage, isAdpTimeout, mayLead, mayReenter, shouldOpenTab, timeoutNext, type Lead, mykplanPost, nextResume, resumeTries } from './adp-sync';
 import { MYKPLAN_ENTRY, MYKPLAN_HOME, POSITIONS_URL, WORKFORCE_PAY_URL } from './header';
 import { WorkforceSignedOut, parseWorkforceStore, readWorkforce, sameWorkforce } from '../shared/adp/workforce';
-import { OPENED_FRESH_MS, WORKFORCE_PAY_HASH, goToPayPage, isPayPage, openWorkforceNow, pageWindow, workerIdOf, workforceDue, workforceGet } from './workforce-sync';
+import { OPENED_FRESH_MS, WORKFORCE_LATER_MS, WORKFORCE_PAY_HASH, WORKFORCE_READY_MS, goToPayPage, isPayPage, openWorkforceNow, pageFetch, pageWindow, payPageReady, transient, waitFor, workerIdOf, workforceDue, workforceGet } from './workforce-sync';
 import { NEWEST_KEY, versionStep } from './version-sync';
 import { PAGE_TAG, askGrid, injectPageReader } from './inject';
 import { pagePost, readHistory } from './history-sync';
@@ -1094,17 +1094,16 @@ function onWorkforce(): void {
   gmWatch(NOTIFY_KEY, () => badge.notifying(notifying()));
   // a tab the script opened a moment ago that landed on another Workforce page goes to Pay & Tax Statements once
   if (goToPayPage({ hash: location.hash, openedAt: gmGet<number>(WORKFORCE_OPENED_KEY, 0), now: Date.now() })) location.hash = WORKFORCE_PAY_HASH;
-  // the page keeps the worker id once its app started: wait up to a minute for it
+  // the page keeps the worker id once its app started, and its title names Pay & Tax Statements once it loaded: wait
+  // for both (a slow connection, owner 2026-12-05), at most WORKFORCE_READY_MS, then read with what is there
   const worker = async (): Promise<string> => {
-    for (let i = 0; i < 60; i++) {
-      const id = workerIdOf(pageWindow());
-      if (id) return id;
-      await new Promise((r) => setTimeout(r, 1000));
-    }
-    return '';
+    badge.status('pay statements: waiting for the page to load…');
+    await waitFor(() => workerIdOf(pageWindow()) !== '' && payPageReady(document.title), WORKFORCE_READY_MS);
+    return workerIdOf(pageWindow());
   };
   let busy = false;
   let again = false;
+  let later = false; // one more read, once per page load, after a failure on the connection or the site's side
   const run = async (asked: boolean) => {
     if (!isPayPage(location.hash)) { badge.status('open Myself -> Pay -> Pay & Tax Statements: the pay statements are read there'); return; }
     if (busy) { if (asked) again = true; return; }
@@ -1118,7 +1117,7 @@ function onWorkforce(): void {
     try {
       const id = await worker();
       if (!id) throw new Error('ADP Workforce changed: the page gives no worker id (globalContextObject)');
-      const { store, statements } = await readWorkforce(workforceGet(fetch), id, kept, new Date().toISOString(), (step) => badge.status(`pay statements: reading the ${step}…`));
+      const { store, statements } = await readWorkforce(workforceGet(pageFetch()), id, kept, new Date().toISOString(), (step) => badge.status(`pay statements: reading the ${step}…`));
       const raw = JSON.stringify(store);
       const changed = !kept || !sameWorkforce(kept, store);
       gmSet(WORKFORCE_KEY, raw);
@@ -1135,6 +1134,7 @@ function onWorkforce(): void {
         return;
       }
       badge.status(`!pay statements: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200));
+      if (transient(err) && !later) { later = true; setTimeout(() => { void run(true); }, WORKFORCE_LATER_MS); } // once per page load
       if (err instanceof WorkforceSignedOut) announceNotice('warning', jobFailed('workforce', err), 'adp');
       else failedJob('workforce', err, 'adp');
     } finally {
