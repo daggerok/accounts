@@ -694,6 +694,7 @@ export const RU: Record<string, string> = {
   'DRIP shares': 'Акции DRIP',
   'DRIP price': 'Цена DRIP',
   'Reinvested': 'Реинвестировано',
+  'DRIP $': 'DRIP $',
   'Left as cash': 'Осталось деньгами',
   'Qualified': 'Квалиф.',
   'How the dividends are taxed: qualified or not by the payments of this year, tax-free in a Roth account, likely when no payment was seen yet': 'Как облагаются дивиденды: квалифицированные или нет по выплатам этого года, без налога на счёте Roth, вероятно - если выплат ещё не было',
@@ -794,7 +795,7 @@ export const RU: Record<string, string> = {
   'The dividend or the interest paid into the account': 'Дивиденд или проценты, выплаченные на счёт',
   'The shares the payment bought by DRIP that day; empty: it bought none, the payment was too small or DRIP is off': 'Акции, которые выплата купила по DRIP в тот день; пусто: ничего не купила, выплата слишком мала или DRIP выключен',
   'The price of a share in the DRIP buy, as Fidelity gives it; empty for an older small buy whose price cannot be worked out': 'Цена акции в покупке по DRIP, как её даёт Fidelity; пусто для старой мелкой покупки, цену которой нельзя посчитать',
-  'The dollars of the payment that bought shares by DRIP': 'Доллары выплаты, на которые куплены акции по DRIP',
+  'DRIP $: the dollars of the payment reinvested by DRIP, about DRIP shares × DRIP price; "no DRIP: left as cash" when the payment stayed as cash, "pending: not paid yet" before the pay date': 'DRIP $: доллары выплаты, реинвестированные по DRIP, примерно акции DRIP × цена DRIP; "no DRIP: left as cash" - выплата осталась деньгами, "pending: not paid yet" - до даты выплаты',
   // the pick list by a column's name (ui/ChoiceFilter.tsx) and the paging of Activity
   '{name}: {n} chosen. Click to choose': '{name}: выбрано {n}. Нажми, чтобы выбрать',
   '{name}: choose from a list': '{name}: выбрать из списка',
