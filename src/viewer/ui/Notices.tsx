@@ -2,13 +2,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { clickCloses, type Notice, NOTICE_OK_MS, noticeAccent } from '../../shared/notice';
-import { lines } from '../../shared/notice-words';
 import { closeNotice, notices } from '../app/data';
 import { moved } from '../app/flip';
-import { lang, t } from '../app/i18n';
+import { t } from '../app/i18n';
 import { noticeOrder } from '../app/notice-corner';
 import { prefs } from '../app/prefs';
 import { CORNER_BUTTON, CloseIcon } from './icons';
+import { NoticeDot, NoticeSiteLabel, useNoticeLines } from './NoticeParts';
 import { useStore } from './useStore';
 
 // The popups of 🔔 (shared/notice.ts; owner 2026-11-25: "success color - our theme, red color - error"): a success closes
@@ -49,25 +49,25 @@ function Popup({ n, leaving, onLeave }: { n: Notice; leaving: boolean; onLeave: 
     document.addEventListener('pointerdown', onDown, true);
     return () => document.removeEventListener('pointerdown', onDown, true);
   }, [onLeave]);
-  const language = useStore(lang);
+  const say = useNoticeLines();
   const error = n.level === 'error';
   const accent = noticeAccent(n.level);
   // one item a line (owner 2026-11-25: "toast should contain 1 line per item"): the operation first, in bold (owner: "make
   // operation in bold"), the numbers or the error details under it
-  const rows = n.words ? lines(n.words, (key) => t(key), language === 'ru' ? 'ru-RU' : 'en-US') : [n.text];
+  const rows = say(n.words, n);
   return (
     <div ref={box} role={error ? 'alert' : 'status'} data-notice={n.level} data-leaving={leaving || undefined} data-held={held || undefined}
       onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}
       className={`notice pointer-events-auto flex min-h-[3.375rem] items-start gap-3 rounded-2xl border bg-white px-6 py-2 text-sm text-slate-800 shadow-lg dark:bg-slate-900 dark:text-slate-100 ${leaving ? 'out' : ''}`}
       style={{ borderColor: accent }}>
-      <span aria-hidden className="mt-1.5 size-2 flex-none rounded-full" style={{ background: accent }} />
+      <NoticeDot level={n.level} />
       <span className="flex min-w-0 flex-1 flex-col break-words" data-notice-lines>
         {/* only the title is bright, the data under it a step quieter (owner 2026-11-26: "bright color only for title, for
             data it can be a little bit less bright"): slate-900 or white for the first line, slate-600 or slate-300 for the
             rest (7.5:1 and 12:1 on the popup's surface); a notice of one plain line is all title */}
         {/* whom it is about, above the title (owner 2026-11-30: "make sure that when we see any notifications we know
             what they are related to Fidelity or ADP"); the viewer's own notices name no site */}
-        {n.site && <span className="text-[0.6875rem] font-semibold uppercase tracking-wide" style={{ color: accent }} data-notice-site={n.site}>{n.site === 'adp' ? t('ADP 401k') : 'Fidelity'}</span>}
+        {n.site && <NoticeSiteLabel site={n.site} level={n.level} />}
         {rows.map((row, i) => <span key={i} className={i === 0 ? `text-slate-900 dark:text-white ${n.words ? 'font-bold' : ''}` : 'text-slate-600 dark:text-slate-300'}>{row}</span>)}
       </span>
       {/* the same ✕ as the ⤢ windows: the line icon and the corner button of ui/icons.tsx (owner 2026-11-25) */}

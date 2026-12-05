@@ -1,7 +1,8 @@
 /// <reference lib="esnext" />
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { prefs, setPrefs, type MainTab } from '../app/prefs';
-import { hashToWrite, tabOfHash } from '../app/route';
+import { hashToWrite, isNoticesHash, tabOfHash } from '../app/route';
+import { noticesShown } from '../app/notices-page';
 
 /**
  * Keeps the address and the saved page (`prefs.tab`) in step (app/route.ts): on load a page in the address wins over the
@@ -19,6 +20,7 @@ export function useRoute(tab: MainTab): void {
     const onWalk = () => {
       const t = tabOfHash(location.hash);
       if (t) { if (t !== prefs.get().tab) setPrefs({ tab: t }); return; }
+      if (isNoticesHash(location.hash)) return; // the notifications map keeps its address (app/notices-page.ts)
       const next = hashToWrite(location.hash, prefs.get().tab);
       if (next !== null) history.replaceState(history.state, '', `${location.pathname}${location.search}${next}`);
     };
@@ -31,9 +33,11 @@ export function useRoute(tab: MainTab): void {
     const next = hashToWrite(location.hash, prefs.get().tab);
     const wasFirst = first.current;
     first.current = false;
-    if (next === null) return;
+    // the notifications map opened by its address stays on load; a page chosen later leaves it
+    if (next === null || (wasFirst && isNoticesHash(location.hash))) return;
     // the path and the query stay (Pages serves the app under /accounts/)
     const url = `${location.pathname}${location.search}${next}`;
     if (wasFirst) history.replaceState(history.state, '', url); else history.pushState(null, '', url);
+    noticesShown.set(false);
   }, [tab]);
 }

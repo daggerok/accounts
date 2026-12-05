@@ -31,7 +31,8 @@ import { FORCE_READ_MS, WATCH_KEY, WATCH_REFRESH_MS, acceptRead, findRefreshButt
 import { DUE_TICK_MS, historyDue, nyDay, taxDue, txnsPlan } from './schedule';
 import { READS_KEY, accountsHere, markRead, oldestRead, readsOf, type ReadKind } from './here';
 import { TRIP_KEY, backNow, pageName, tripFrom, tripOfPositions } from './trip';
-import { NOTICE_KEY, NOTIFY_KEY, makeNotice, type NoticeLevel, type NoticeSite } from '../shared/notice';
+import { NOTICE_KEY, NOTICE_LOG_KEY, NOTIFY_KEY, noticeOf, type NoticeLevel, type NoticeSite } from '../shared/notice';
+import { parseNoticeLog, recordNotice } from '../shared/notice-log';
 import { outageText, sourceSide } from '../shared/site-trouble';
 import { readAsOf, readSidebar } from './read';
 import { GOOGLE_KEY, gmFetch, handoffSheet, usableHandoff, setsAfterRead, writeKept, type KeptPrints } from './sheets-gm';
@@ -202,12 +203,15 @@ function loginHooks(site: Site = 'fidelity') {
   };
 }
 
-// a finished job or an error, only while 🔔 is on: left for the viewer, which shows fresh ones as a popup in its own
+// a finished job or an error: always into the log of the last notice of each kind (shared/notice-log.ts, the viewer's
+// notifications map), and only while 🔔 is on left for the viewer, which shows fresh ones as a popup in its own
 // language (shared/notice-words.ts). No browser notification (owner 2026-11-30: "we dont want to see chrome
 // notification, we need only inside viewer app notifications"). Fidelity and mykplan tabs use it alike
 function announceNotice(level: NoticeLevel, words: Word[], site: NoticeSite): void {
+  const n = noticeOf(level, words, Date.now(), site);
+  gmSet(NOTICE_LOG_KEY, JSON.stringify(recordNotice(parseNoticeLog(gmGet<string | null>(NOTICE_LOG_KEY, null)), n)));
   if (gmGet<boolean>(NOTIFY_KEY, false) !== true) return;
-  gmSet(NOTICE_KEY, makeNotice(level, words, Date.now(), site));
+  gmSet(NOTICE_KEY, JSON.stringify(n));
 }
 
 /** a job that threw: orange when it failed on the site's side or on the way (shared/site-trouble.ts), else red */
@@ -839,6 +843,9 @@ function onViewer(): void {
     const u = h.saved();
     return [s, { saved: !!u, user: u ? maskUser(u) : null, auto: h.auto(), refused: !!gmGet<number>(KEYS[s].refused, 0) }];
   }))));
+  // the last notice of each kind for the notifications map (shared/notice-log.ts): status of the jobs, no data; a log
+  // dropped (Clear map, Full reset) goes over as an empty one
+  const postNoticeLog = () => post('accounts:notice-log', gmGet<string | null>(NOTICE_LOG_KEY, null) ?? '{}');
   // a handed-over spreadsheet that waits for Allow (or was declined) on the Fidelity panel (pin.ts): status only, the tail
   // of the id, so the viewer can say where to confirm. A sheet the Fidelity tab will pin by itself (adopt) does not wait
   const postPin = () => {
@@ -873,8 +880,10 @@ function onViewer(): void {
     // Fidelity login stays: 🔑 on Fidelity manages it). The spreadsheet pin (PIN_KEY) and the time of the last sync command
     // stay too: any page of this origin can post this message, so a reset must not open the way to another sheet. With
     // the prints gone the next handoff cannot be adopted either: the same sheet as the pin writes on, another one asks
-    if (e.data.type === 'accounts:forget') [DATASET_KEY, RUN_KEY, GOOGLE_KEY, COMMAND_KEY, RESUME_KEY, WATCH_KEY, CONTRACT_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, PRINTS_KEY, TRIP_KEY, NOTIFY_KEY, NOTICE_KEY, READS_KEY].forEach(gmDelete);
-    if (e.data.type === 'accounts:hello') { post('accounts:login', JSON.stringify({ saved: !!gmGet<Login | null>(LOGIN_KEY, null) })); postLogins(); postWatch(); postNotify(); postPin(); }
+    if (e.data.type === 'accounts:forget') [DATASET_KEY, RUN_KEY, GOOGLE_KEY, COMMAND_KEY, RESUME_KEY, WATCH_KEY, CONTRACT_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, PRINTS_KEY, TRIP_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, READS_KEY].forEach(gmDelete);
+    if (e.data.type === 'accounts:hello') { post('accounts:login', JSON.stringify({ saved: !!gmGet<Login | null>(LOGIN_KEY, null) })); postLogins(); postWatch(); postNotify(); postPin(); postNoticeLog(); }
+    // Clear map on the notifications map: the log alone goes, from this page only (any page of this origin can post)
+    if (e.data.type === 'accounts:notice-log-clear' && fromThisPage(e)) gmDelete(NOTICE_LOG_KEY);
     // the logins are set up in the viewer (owner 2026-11-30: "setup everything inside our viewer and not spread different
     // settings between different sites") and kept here, in Tampermonkey storage: the viewer hands one over once and keeps
     // nothing; it gets back only "saved or not" and a masked user name. Only this page itself may hand one over: a page of
@@ -908,6 +917,8 @@ function onViewer(): void {
   postNotify();
   gmWatch(NOTIFY_KEY, postNotify);
   gmWatch(NOTICE_KEY, (v) => post('accounts:notice', v));
+  postNoticeLog();
+  gmWatch(NOTICE_LOG_KEY, postNoticeLog);
   post('accounts:contract', gmGet(CONTRACT_KEY, null));
   gmWatch(CONTRACT_KEY, (v) => post('accounts:contract', v));
   postPin();
@@ -919,7 +930,7 @@ function onViewer(): void {
 // page code reads it (shared/rename.ts). A new key goes into this list (main-keys.test.ts checks it). The saved login
 // is the one key that is NOT moved: the password is never read outside the login form (login-guard.test.ts), so its
 // earlier copy is only dropped, unread, and the owner saves the login once more under 🔑
-export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, VIEW_NOTICE_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY, ADP_LEAD_KEY, ADP_REENTER_KEY, SURFACED_KEY, VIEWER_SEEN_KEY, FOCUS_BACK_KEY, FIDELITY_TAB_KEY, FIDELITY_OPENED_KEY, NEWEST_KEY, WORKFORCE_KEY, WORKFORCE_TAB_KEY, WORKFORCE_OPENED_KEY, WORKFORCE_COMMAND_KEY, WORKFORCE_RELOAD_KEY];
+export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, VIEW_NOTICE_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY, ADP_LEAD_KEY, ADP_REENTER_KEY, SURFACED_KEY, VIEWER_SEEN_KEY, FOCUS_BACK_KEY, FIDELITY_TAB_KEY, FIDELITY_OPENED_KEY, NEWEST_KEY, WORKFORCE_KEY, WORKFORCE_TAB_KEY, WORKFORCE_OPENED_KEY, WORKFORCE_COMMAND_KEY, WORKFORCE_RELOAD_KEY];
 gmMigrate(STORED_KEYS);
 gmDelete(`${EARLIER_NAME}.login`);
 // the panel's own "minimized" mark in the Fidelity page's localStorage

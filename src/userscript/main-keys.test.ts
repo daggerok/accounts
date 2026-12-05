@@ -19,3 +19,14 @@ test('every Tampermonkey key of the script is in the list moved from the earlier
   expect(read(join(__dirname, 'main.ts'))).toContain('gmDelete(`${EARLIER_NAME}.login`);');
   expect(list.filter((k) => !declared.has(k))).toEqual([]);
 });
+
+test('the log of the notifications map is sent to the viewer and goes on Full reset and on Clear map', () => {
+  const main = readFileSync(join(__dirname, 'main.ts'), 'utf8');
+  const forget = /accounts:forget'\) \[([^\]]+)\]/.exec(main)![1]!.split(',').map((s) => s.trim());
+  expect(forget).toContain('NOTICE_LOG_KEY');
+  expect(main).toContain("gmWatch(NOTICE_LOG_KEY, postNoticeLog)");
+  expect(main).toContain("'accounts:notice-log-clear' && fromThisPage(e)) gmDelete(NOTICE_LOG_KEY)");
+  // recorded before the 🔔 switch is asked: the map gets every notice, the popup only while on
+  const announce = /function announceNotice[\s\S]*?\n}/.exec(main)![0];
+  expect(announce.indexOf('NOTICE_LOG_KEY')).toBeLessThan(announce.indexOf('NOTIFY_KEY'));
+});

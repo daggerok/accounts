@@ -7,6 +7,7 @@ import { adpHistory, autoWatch, dataset, loginSaved, sheetPin, transactions, wat
 import { connectGoogle, sheets } from '../app/google';
 import { lang, t } from '../app/i18n';
 import { prefs, setPrefs, type MainTab } from '../app/prefs';
+import { closeNotices, followNoticesHash, noticesShown } from '../app/notices-page';
 import { referenceName, referenceSource, referenceTabs } from '../app/pages';
 import { USERSCRIPT_ATTR, userscriptVersion } from '../app/status';
 import { rovingIndex } from '../app/focus';
@@ -26,6 +27,7 @@ import { laterThisSession, saidLater, setupDone, setupStarted, setupState } from
 import { Logo } from './Logo';
 import { MenuToggle, Slot, Traveler } from './MobileMenu';
 import { Notices } from './Notices';
+import { NoticesMap } from './NoticesMap';
 import { Positions } from './Positions';
 import { ScopeStrip } from './ScopeStrip';
 import { EdgeScrollRow } from './EdgeScrollRow';
@@ -64,6 +66,15 @@ export function App() {
   const tabs = useMemo(() => referenceTabs({ adp: !!adp, taxYears: taxYearsRead }), [adp, taxYearsRead]);
   // the page in the address (app/route.ts): a hash wins on load, a page click writes it, so Back works
   useRoute(pr.tab);
+  // the notifications map at #notices (app/notices-page.ts) is drawn in place of the page, which stays the saved one
+  const notesOpen = useStore(noticesShown);
+  useEffect(() => {
+    window.addEventListener('popstate', followNoticesHash);
+    window.addEventListener('hashchange', followNoticesHash);
+    return () => { window.removeEventListener('popstate', followNoticesHash); window.removeEventListener('hashchange', followNoticesHash); };
+  }, []);
+  // a page chosen while the map is open (a tab, the logo) leaves the map, its address goes into the history once
+  const pick = (next: Partial<Pick<typeof pr, 'tab' | 'scope'>>) => { setPrefs(next); if (noticesShown.get()) closeNotices(); };
   const openTab: MainTab = tabs.indexOf(pr.tab) >= 0 ? pr.tab : 'summary';
   // the pages of the ADP 401k show its money sources in the strip, the rest the Fidelity accounts (app/pages.ts)
   const adpPage = referenceSource(openTab) === 'adp';
@@ -136,7 +147,9 @@ export function App() {
   };
 
   // another page starts open
-  useEffect(() => { setAsked(false); setHeld(false); }, [pr.tab]);
+  useEffect(() => { setAsked(false); setHeld(false); }, [pr.tab, notesOpen]);
+  // the map opened from ⚙️ Settings (or the phone menu) is seen at once: the panel and the menu make way
+  useEffect(() => { if (notesOpen) { if (showSettings) closeSettings(); setMenuOpen(false); } }, [notesOpen]);
   const flat = squashed({ phone, settings: showSettings, asked, held });
   // The phone's Summary (owner 2026-11-27: "content is clashing ... should push it upper as I scroll", "squash should
   // happen smoothly and ... next panel below must be absolutely visible in full"): the whole page scrolls there, so the
@@ -181,7 +194,7 @@ export function App() {
     if (to === null) return;
     e.preventDefault();
     const tab = tabs[to]!;
-    setPrefs({ tab });
+    pick({ tab });
     document.getElementById(`tab-${tab}`)?.focus();
   };
   const today = localToday();
@@ -194,7 +207,7 @@ export function App() {
       {flow && (
         <div className="sticky top-0 z-30 h-0" data-line-over={past ? 'shown' : 'hidden'}>
           <div className={`absolute inset-x-0 top-0 bg-slate-100 px-4 pt-2 transition-opacity duration-200 dark:bg-slate-950 ${past ? 'opacity-100' : 'pointer-events-none opacity-0'}`} inert={!past}>
-            <TabLine tabs={tabs} open={openTab} name={referenceName} onPick={(tab) => (tab === pr.tab ? page.current?.scrollTo({ top: 0, behavior: 'smooth' }) : setPrefs({ tab }))} />
+            <TabLine tabs={tabs} open={openTab} name={referenceName} onPick={(tab) => (tab === pr.tab && !notesOpen ? page.current?.scrollTo({ top: 0, behavior: 'smooth' }) : pick({ tab }))} />
           </div>
         </div>
       )}
@@ -211,7 +224,7 @@ export function App() {
             {/* ✕ of the phone menu closes the open panel too (owner 2026-12-04: Settings opened from the menu had no other way to close on a phone) */}
             <MenuToggle open={menuOpen} onToggle={() => { if (menuOpen && showSettings) closeSettings(); setMenuOpen(!menuOpen); }} label={menuOpen ? t('Hide the buttons') : t('Show the buttons')} />
             <h1 className="m-0 flex flex-1 justify-center leading-none sm:flex-none">
-              <button type="button" className="block rounded-lg py-1" title={t('Back to the summary of all accounts')} onClick={() => setPrefs({ scope: 'all', tab: 'summary' })} data-home><Logo /></button>
+              <button type="button" className="block rounded-lg py-1" title={t('Back to the summary of all accounts')} onClick={() => pick({ scope: 'all', tab: 'summary' })} data-home><Logo /></button>
             </h1>
             {phone && <Slot slot={themeHome} />}
             {/* the accounts strip lives in the navbar between the logo and the buttons (owner 2026-11-24); below lg it takes
@@ -274,7 +287,7 @@ export function App() {
           {ds && (
             <div ref={tabsBox} className={`z-20 bg-slate-100 dark:bg-slate-950 lg:pt-6 ${flow ? 'relative' : 'sticky top-0'} ${flat ? 'pt-2' : 'pt-4'}`} data-tabs-wrap>
             {/* squashed above the scrolled Positions rows: the line of the pages in place of the panel */}
-            {flat && <TabLine tabs={tabs} open={openTab} name={referenceName} onPick={(tab) => (tab === pr.tab ? setHeld(true) : setPrefs({ tab }))} />}
+            {flat && <TabLine tabs={tabs} open={openTab} name={referenceName} onPick={(tab) => (tab === pr.tab && !notesOpen ? setHeld(true) : pick({ tab }))} />}
             <div className={`flex-wrap items-center justify-between gap-x-6 gap-y-1 rounded-2xl border border-slate-200 bg-white px-6 py-2 dark:border-slate-700 dark:bg-slate-900 ${flat ? 'hidden' : 'flex'}`} data-tabs-panel>
               {/* the merge switch stands before the word Positions (owner 2026-11-27; it followed the tab since 2026-11-25),
                   outside the tablist in the code: a tablist holds only tabs and its arrow keys move between them (the tablist
@@ -288,8 +301,8 @@ export function App() {
                 <div className="contents text-sm leading-none lg:text-base" role="tablist" aria-label={t('Pages')} onKeyDown={onTabKey}>
                   {/* the tabs keep the table's order (app/pages.ts); the merge switch takes place 2, right after Summary */}
                   {tabs.map((tab, i) => (
-                    <button key={tab} id={`tab-${tab}`} type="button" role="tab" aria-selected={openTab === tab} aria-controls={TAB_PANEL} tabIndex={openTab === tab ? 0 : -1}
-                      className={`main-tab flex h-9 items-center ${openTab === tab ? 'on' : ''}`} style={{ order: i === 0 ? 1 : i + 2 }} onClick={() => setPrefs({ tab })} data-main-tab={tab}>{referenceName(tab)}</button>
+                    <button key={tab} id={`tab-${tab}`} type="button" role="tab" aria-selected={openTab === tab && !notesOpen} aria-controls={TAB_PANEL} tabIndex={openTab === tab ? 0 : -1}
+                      className={`main-tab flex h-9 items-center ${openTab === tab && !notesOpen ? 'on' : ''}`} style={{ order: i === 0 ? 1 : i + 2 }} onClick={() => pick({ tab })} data-main-tab={tab}>{referenceName(tab)}</button>
                   ))}
                 </div>
                 {/* drawn between Summary and Positions (owner 2026-11-27): the gap from Summary to the icon is the page
@@ -311,8 +324,13 @@ export function App() {
           ? t('The script writes nothing to spreadsheet {tail} until you press Allow on its panel in a Fidelity tab (bottom right).', { tail: pin.tail })
           : t('Spreadsheet {tail} was declined on the script panel in a Fidelity tab: nothing is written to it. Press Allow there, or put your sheet back in ⚙️ Settings.', { tail: pin.tail })}</Banner>}
 
-        {/* no data: nothing here (owner 2026-11-23: a "no data yet" card is useless), 🚀 in the navbar leads to the setup */}
-        {ds ? (
+        {/* no data: nothing here (owner 2026-11-23: a "no data yet" card is useless), 🚀 in the navbar leads to the setup;
+            the notifications map shows with or without data (a first setup has notices too) */}
+        {notesOpen ? (
+          <div className="flex flex-col pt-4 lg:pt-6" data-tab="notices">
+            <ErrorBoundary resetKey="notices"><NoticesMap /></ErrorBoundary>
+          </div>
+        ) : ds ? (
           <div className="flex flex-col">
             {/* the cards start one gutter below the tabs panel */}
             <main id={TAB_PANEL} role="tabpanel" aria-labelledby={`tab-${openTab}`} className="flex flex-col pt-4 lg:pt-6" data-tab={openTab}>

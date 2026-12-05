@@ -9,6 +9,10 @@ import { say, wordsOf, type Word } from './notice-words';
 
 export const NOTIFY_KEY = 'accounts.notify'; // boolean, off when missing
 export const NOTICE_KEY = 'accounts.notice'; // the newest Notice as JSON
+// the last notice of each kind, kept whatever 🔔 says (shared/notice-log.ts; owner 2026-12-05: "each time new
+// notification will arrive it will override previous and we will see only last notificaations"): the script's own in
+// Tampermonkey storage, the viewer's own under the same name in its localStorage
+export const NOTICE_LOG_KEY = 'accounts.noticeLog';
 // a success closes by itself after 10 s (it was 6: owner 2026-11-25 "show toast 2 times longer", then "10 sec fine"), an
 // error stays until closed
 export const NOTICE_OK_MS = 10_000;
@@ -34,11 +38,14 @@ export const noticeAccent = (level: NoticeLevel): string => (level === 'error' ?
 export type NoticeSite = 'fidelity' | 'adp';
 export interface Notice { at: number; level: NoticeLevel; text: string; words?: Word[]; site?: NoticeSite }
 
-export function makeNotice(level: NoticeLevel, what: string | readonly Word[], at: number, site?: NoticeSite): string {
+/** a notice: plain text, or sentences said in English as its `text` */
+export function noticeOf(level: NoticeLevel, what: string | readonly Word[], at: number, site?: NoticeSite): Notice {
   const of = site ? { site } : {};
-  if (typeof what === 'string') return JSON.stringify({ at, level, text: what.slice(0, 300), ...of });
-  return JSON.stringify({ at, level, text: say(what).slice(0, 300), words: what, ...of });
+  if (typeof what === 'string') return { at, level, text: what.slice(0, 300), ...of };
+  return { at, level, text: say(what).slice(0, 300), words: what.slice(), ...of };
 }
+
+export const makeNotice = (level: NoticeLevel, what: string | readonly Word[], at: number, site?: NoticeSite): string => JSON.stringify(noticeOf(level, what, at, site));
 
 /**
  * the popups on screen: the new notice last, at most `max`. A notice that says what one on screen already says takes
@@ -48,16 +55,23 @@ export function pushNotice(list: readonly Notice[], n: Notice, max = 3): Notice[
   return list.filter((x) => x.level !== n.level || x.text !== n.text || x.site !== n.site).concat(n).slice(-max);
 }
 
+/** a notice read back from storage or a message, already parsed: well formed or none (its age is not looked at) */
+export function readNotice(raw: unknown): Notice | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const n = raw as Notice;
+  if (typeof n.at !== 'number' || !Number.isFinite(n.at) || LEVELS.indexOf(n.level) < 0 || typeof n.text !== 'string' || !n.text) return null;
+  const words = wordsOf(n.words);
+  const site = n.site === 'fidelity' || n.site === 'adp' ? { site: n.site } : {};
+  const text = n.text.slice(0, 300);
+  return words ? { at: n.at, level: n.level, text, words, ...site } : { at: n.at, level: n.level, text, ...site };
+}
+
 /** a notice worth showing now: well formed and fresh */
 export function freshNotice(raw: unknown, now: number): Notice | null {
   if (typeof raw !== 'string') return null;
   try {
-    const n = JSON.parse(raw) as Notice;
-    if (typeof n.at !== 'number' || LEVELS.indexOf(n.level) < 0 || typeof n.text !== 'string' || !n.text) return null;
-    if (!(now - n.at >= 0 && now - n.at < NOTICE_MAX_AGE_MS)) return null;
-    const words = wordsOf(n.words);
-    const site = n.site === 'fidelity' || n.site === 'adp' ? { site: n.site } : {};
-    return words ? { at: n.at, level: n.level, text: n.text, words, ...site } : { at: n.at, level: n.level, text: n.text, ...site };
+    const n = readNotice(JSON.parse(raw));
+    return n && now - n.at >= 0 && now - n.at < NOTICE_MAX_AGE_MS ? n : null;
   } catch {
     return null;
   }

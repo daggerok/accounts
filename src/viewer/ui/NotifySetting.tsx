@@ -1,6 +1,7 @@
 /// <reference lib="esnext" />
 import { t } from '../app/i18n';
 import { CORNER_ARROW, NOTICE_CORNERS } from '../app/notice-corner';
+import { openNotices } from '../app/notices-page';
 import { prefs, setPrefs } from '../app/prefs';
 import { NotifyButton, PanelButton } from './IconButtons';
 import { Pills } from './Pills';
@@ -28,6 +29,16 @@ export function NotifySetting({ userscript }: { userscript: string | null }) {
   return (
     <SettingRow control={<><NotifyButton userscript={userscript} />{corner}</>}>
       {userscript ? t('Enable Tampermonkey script notifications') : t('Needs the script: install it under Get started.')}
+    </SettingRow>
+  );
+}
+
+// the notifications map (owner 2026-12-05, ui/NoticesMap.tsx), right under the 🔔 switch: the last notice of each kind,
+// kept even while the popups are off; also at the address #notices
+export function NoticesMapSetting() {
+  return (
+    <SettingRow control={<button type="button" className="btn sm" onClick={openNotices} data-open-notices>{t('Notifications map')}</button>}>
+      {t('The last notification of each kind, kept even while the popups are off')}
     </SettingRow>
   );
 }
