@@ -3,8 +3,7 @@
 /// <reference lib="esnext" />
 // The pages table: which pages a scope shows, which one opens, today's seven tabs. Account numbers here are made up
 import { expect, test } from 'bun:test';
-import { LEAF_401K, LEAF_PAY, PAGES, REFERENCE_PAGES, openPage, pageFacts, pageName, referenceName, referenceSource, referenceTabs, visiblePages } from './pages';
-import { MAIN_TABS } from './prefs';
+import { LEAF_401K, LEAF_PAY, PAGES, REFERENCE_PAGES, REFERENCE_TABS as MAIN_TABS, oldestRead, openPage, pageFacts, pageName, referenceName, referenceSource, referenceTabs, shownPages, visiblePages } from './pages';
 
 const taxable = { id: 'fidelity:X1', shelter: null };
 const roth = { id: 'fidelity:R1', shelter: 'free' as const };
@@ -57,9 +56,37 @@ test('today\'s seven pages, in today\'s order, each with its source and its new 
   expect(REFERENCE_PAGES.map((r) => r.page)).toEqual(['summary', 'positions', 'activity', 'reports', 'taxes', 'summary', 'activity']);
 });
 
-test('today\'s tabs: the ADP pages once the 401k is read, Fidelity Taxes once a tax year is read', () => {
-  expect(referenceTabs({ adp: false, taxYears: false })).toEqual(['summary', 'positions', 'activity', 'reports']);
-  expect(referenceTabs({ adp: true, taxYears: false })).toEqual(['summary', 'positions', 'activity', 'reports', 'adpSummary', 'adpActivity']);
-  expect(referenceTabs({ adp: false, taxYears: true })).toEqual(['summary', 'positions', 'activity', 'reports', 'taxes']);
-  expect(referenceTabs({ adp: true, taxYears: true })).toEqual(MAIN_TABS.slice());
+test('today\'s tabs: the ADP pages once the 401k is read, the Fidelity ones once Fidelity is, Fidelity Taxes once a tax year is read', () => {
+  expect(referenceTabs({ fidelity: true, adp: false, taxYears: false })).toEqual(['summary', 'positions', 'activity', 'reports']);
+  expect(referenceTabs({ fidelity: true, adp: true, taxYears: false })).toEqual(['summary', 'positions', 'activity', 'reports', 'adpSummary', 'adpActivity']);
+  expect(referenceTabs({ fidelity: true, adp: false, taxYears: true })).toEqual(['summary', 'positions', 'activity', 'reports', 'taxes']);
+  expect(referenceTabs({ fidelity: true, adp: true, taxYears: true })).toEqual(MAIN_TABS.slice());
+  expect(referenceTabs({ fidelity: false, adp: true, taxYears: true })).toEqual(['adpSummary', 'adpActivity']);
+});
+
+test('the tabs drawn now: Taxes for a taxable account with a tax year read, or for the ADP Workforce pay; no Salary page yet', () => {
+  const tabs = (have: boolean, ...leaves: Array<{ id: string; shelter?: 'free' | 'deferred' | null }>) => shownPages(pageFacts(leaves), { taxYears: have });
+  expect(tabs(true, taxable, roth, k401, pay)).toEqual(['summary', 'positions', 'activity', 'reports', 'taxes']);
+  expect(tabs(false, taxable, k401)).toEqual(['summary', 'positions', 'activity', 'reports']);
+  expect(tabs(true, k401)).toEqual(['summary', 'activity']);
+  expect(tabs(true, roth)).toEqual(['summary', 'positions', 'activity', 'reports']);
+});
+
+test('the Work leaf (ADP Workforce pay): alone only Taxes; it brings Taxes to any scope, with or without a Fidelity tax year', () => {
+  const tabs = (have: boolean, ...leaves: Array<{ id: string; shelter?: 'free' | 'deferred' | null }>) => shownPages(pageFacts(leaves), { taxYears: have });
+  // Work alone (the plan: "only ADP Workforce -> only salary and taxes pages"; Salary is the pay card of Taxes for now)
+  expect(tabs(true, pay)).toEqual(['taxes']);
+  expect(tabs(false, pay)).toEqual(['taxes']);
+  // the ADP group: the 401k pages and Taxes
+  expect(tabs(false, k401, pay)).toEqual(['summary', 'activity', 'taxes']);
+  // no taxable Fidelity account or no tax year read: Taxes stays for the pay
+  expect(tabs(true, roth, pay)).toEqual(['summary', 'positions', 'activity', 'reports', 'taxes']);
+  expect(tabs(false, taxable, k401, pay)).toEqual(['summary', 'positions', 'activity', 'reports', 'taxes']);
+  expect(openPage('positions', tabs(true, pay))).toBe('taxes');
+});
+
+test('As of: the oldest read among the sources shown', () => {
+  expect(oldestRead([{ name: 'Fidelity', at: '2026-12-03T17:04:00Z' }, { name: 'ADP 401k', at: '2026-12-02T23:10:00Z' }])).toEqual({ name: 'ADP 401k', at: '2026-12-02T23:10:00Z' });
+  expect(oldestRead([{ name: 'Fidelity', at: '2026-12-03T17:04:00Z' }])!.name).toBe('Fidelity');
+  expect(oldestRead([])).toBeNull();
 });

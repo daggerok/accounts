@@ -1,9 +1,7 @@
-import type { MainTab } from '../app/prefs';
-
 // The pages as ONE thin line cut in pieces, a piece a page, the lit piece the open one (owner 2026-11-27: "one line with
 // separations ... squashed panel with pages tabs in form of lines"). The phone shows it in place of the tabs panel:
 // over the scrolled Summary and above the scrolled Positions rows (ui/App.tsx)
-export function TabLine({ tabs, open, name, onPick }: { tabs: readonly MainTab[]; open: MainTab; name: (tab: MainTab) => string; onPick: (tab: MainTab) => void }) {
+export function TabLine<T extends string>({ tabs, open, name, onPick }: { tabs: readonly T[]; open: T | null; name: (tab: T) => string; onPick: (tab: T) => void }) {
   return (
     <div className="flex gap-2" data-tab-stripes>
       {tabs.map((tab) => (

@@ -6,17 +6,12 @@ import { ROWS, SIDEBAR } from '../../shared/fixtures/grid';
 import type { Account, Position } from '../../shared/model';
 import { buildDataset } from '../../shared/parse';
 import { sortPositions } from './position-columns';
-import { median, incomeMedian, dripMin, asKind, ALL_FOLD, toggleFold, moveAccount, moveGroup, stepMove, orderAccounts, sortAccounts, scopeOf, toggleAccount, accountsIn, allocation, groupsOf, movers, near52, positionsIn, rangeRows, payoutParts, payDatesIn, securitiesBySymbol, incomeFacts, kindOf, ofKind, toggleKind, kindOn, addMonths, localToday, incomeIn, periodBounds, rangePos, totalsOf, upcomingDividends, payoutTotal, weightedRate, adjustedDrip, rowDripAdj, rowDripAdjUsd, yieldNote, sortDividends, toggleDivSort, asDivSorts, divChips, divSizeOf, toggleDivChip, setDivSize, asDivSize, validScope, dripGap, perPayment, windowEnd, asDivWindow, symbolDrip, dripToBuy, scopeTitle, dripMinAdj, dripMinAdjUsd, framedChips, toggleGroup } from './derive';
+import { median, incomeMedian, dripMin, asKind, moveChip, moveAccount, moveGroup, stepMove, orderAccounts, sortAccounts, allocation, groupsOf, movers, near52, positionsIn, rangeRows, payoutParts, payDatesIn, securitiesBySymbol, incomeFacts, kindOf, ofKind, toggleKind, kindOn, addMonths, localToday, incomeIn, periodBounds, rangePos, totalsOf, upcomingDividends, payoutTotal, weightedRate, adjustedDrip, rowDripAdj, rowDripAdjUsd, yieldNote, sortDividends, toggleDivSort, asDivSorts, divChips, divSizeOf, toggleDivChip, setDivSize, asDivSize, dripGap, perPayment, windowEnd, asDivWindow, symbolDrip, dripToBuy, dripMinAdj, dripMinAdjUsd } from './derive';
 
 const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: 't' });
 
-test('scopes: all, a group, an account; an unknown scope falls back to all', () => {
+test('groups in the site\'s order with their balances', () => {
   expect(groupsOf(ds).map((g) => [g.name, g.accounts.length, g.balance])).toEqual([['Investment', 1, 1525.5], ['Retirement', 1, 800]]);
-  expect(accountsIn(ds, 'all')).toHaveLength(2);
-  expect(accountsIn(ds, 'group:Retirement').map((a) => a.number)).toEqual(['200000002']);
-  expect(accountsIn(ds, 'account:X10000001').map((a) => a.name)).toEqual(['Joint']);
-  expect(validScope(ds, 'account:gone')).toBe('all');
-  expect(validScope(ds, 'group:Investment')).toBe('group:Investment');
 });
 
 test('totals and movers', () => {
@@ -56,25 +51,6 @@ test('allocation, dividends, 52-week, sort and search', () => {
   expect(sortPositions(rs, 'high52', 1).map((p) => p.symbol)).toEqual(['LOW', 'MID', 'TOP', 'NONE']);
 });
 
-test('any set of accounts: checkbox toggles, the shortest scope name', () => {
-  const three = { ...ds, accounts: ds.accounts.concat({ number: 'X3', name: 'Kid', group: 'Investment', asOf: 't' }) };
-  expect(scopeOf(three, ['X10000001', '200000002', 'X3'])).toBe('all');
-  expect(scopeOf(three, ['X10000001', 'X3'])).toBe('group:Investment');
-  expect(scopeOf(three, ['200000002'])).toBe('account:200000002');
-  expect(scopeOf(three, ['X3', '200000002'])).toBe('set:200000002,X3');
-  expect(accountsIn(three, 'set:200000002,X3').map((a) => a.number)).toEqual(['200000002', 'X3']);
-  // from one account, tick another: a set; untick it again: back to one; untick from all: the rest
-  expect(toggleAccount(three, 'account:X3', '200000002')).toBe('set:200000002,X3');
-  expect(toggleAccount(three, 'set:200000002,X3', '200000002')).toBe('account:X3');
-  expect(toggleAccount(three, 'all', '200000002')).toBe('group:Investment');
-  // the All accounts checkbox can clear everything; then single accounts are ticked one by one
-  expect(scopeOf(three, [])).toBe('none');
-  expect(accountsIn(three, 'none')).toEqual([]);
-  expect(toggleAccount(three, 'none', 'X3')).toBe('account:X3');
-  expect(validScope(three, 'none')).toBe('none');
-  expect(validScope(three, 'set:gone')).toBe('all');
-});
-
 test('movers by % or $: the worst loser last; accounts sorted by the chosen measure', () => {
   const p = (symbol: string, todayGl: number, todayGlPct: number) => ({ account: 'A', kind: 'position' as const, symbol, description: '', todayGl, todayGlPct, fields: {} });
   const ps = [p('BIGUSD', 50, 1), p('BIGPCT', 2, 30), p('LOSS1', -1, -9), p('LOSS2', -20, -2), p('MID', 5, 5)];
@@ -89,49 +65,6 @@ test('movers by % or $: the worst loser last; accounts sorted by the chosen meas
   expect(sortAccounts(accs, 'beta', (n) => (n === '2' ? 1.2 : 0.8)).map((a) => a.number)).toEqual(['2', '1']);
   expect(sortAccounts(accs, 'beta', (n) => (n === '1' ? 0.8 : undefined)).map((a) => a.number)).toEqual(['1', '2']);
   expect(sortAccounts(accs, 'totalPct').map((a) => a.number)).toEqual(['2', '1']);
-});
-
-test('the frame goes on the highest chip chosen whole: All accounts, a group, else each account', () => {
-  const acc = (number: string, group: string) => ({ number, name: number, group, asOf: 't' });
-  const d = { ...ds, accounts: [acc('A', 'Investment'), acc('B', 'Investment'), acc('C', 'Investment'), acc('R1', 'Retirement'), acc('R2', 'Retirement'), acc('K', 'Other')] };
-  const framed = (...n: string[]) => Array.from(framedChips(d, new Set(n))).sort();
-  // everything: only All accounts, not its groups and accounts
-  expect(framed('A', 'B', 'C', 'R1', 'R2', 'K')).toEqual(['all']);
-  // a whole group: the group
-  expect(framed('R1', 'R2')).toEqual(['group:Retirement']);
-  // a group of one account chosen: the group
-  expect(framed('K')).toEqual(['group:Other']);
-  // one account of a bigger group: that account
-  expect(framed('B')).toEqual(['account:B']);
-  // two of one group: both accounts
-  expect(framed('A', 'B')).toEqual(['account:A', 'account:B']);
-  // three accounts of two groups: all three
-  expect(framed('A', 'B', 'R1')).toEqual(['account:A', 'account:B', 'account:R1']);
-  // a whole group and an account of another: the group and the account
-  expect(framed('A', 'B', 'C', 'R2')).toEqual(['account:R2', 'group:Investment']);
-  // nothing chosen, or numbers that are not accounts: no frame
-  expect(framed()).toEqual([]);
-  expect(framed('X')).toEqual([]);
-});
-
-test('the group checkbox keeps only its group when every account is chosen, else adds or takes the group', () => {
-  const acc = (number: string, group: string) => ({ number, name: number, group, asOf: 't' });
-  const d = { ...ds, accounts: [acc('A', 'Investment'), acc('B', 'Investment'), acc('R1', 'Retirement'), acc('R2', 'Retirement'), acc('K', 'Other')] };
-  const pick = (group: string, ...n: string[]) => toggleGroup(d, new Set(n), group);
-  // all chosen: only Investment, and the frame then goes on the group
-  const only = pick('Investment', 'A', 'B', 'R1', 'R2', 'K');
-  expect(accountsIn(d, only).map((a) => a.number)).toEqual(['A', 'B']);
-  expect(Array.from(framedChips(d, new Set(['A', 'B'])))).toEqual(['group:Investment']);
-  // some chosen, the group whole: taken away
-  expect(accountsIn(d, pick('Investment', 'A', 'B', 'K')).map((a) => a.number)).toEqual(['K']);
-  // some chosen, the group partly or not at all: added
-  expect(accountsIn(d, pick('Retirement', 'A', 'R1')).map((a) => a.number)).toEqual(['A', 'R1', 'R2']);
-  expect(accountsIn(d, pick('Other', 'A')).map((a) => a.number)).toEqual(['A', 'K']);
-  // nothing chosen: the group; the only group taken away: nothing
-  expect(accountsIn(d, pick('Other')).map((a) => a.number)).toEqual(['K']);
-  expect(pick('Other', 'K')).toBe('none');
-  // a group that is not there changes nothing
-  expect(accountsIn(d, pick('Nope', 'A')).map((a) => a.number)).toEqual(['A']);
 });
 
 test('my order of accounts: moved within the bar, groups stay put', () => {
@@ -178,20 +111,6 @@ test('ETFs and Stocks boxes switch on their own; both or none is all', () => {
   expect(kindOn('none', 'etf') || kindOn('none', 'stock')).toBe(false);
   const p = positionsIn(ds, ds.accounts)[1]!;
   expect(ofKind([{ ...p, securityType: 'Mutual Fund' }], 'none')).toHaveLength(1);
-});
-
-describe('toggleFold', () => {
-  test('a group folds and unfolds only itself', () => {
-    expect(toggleFold([], 'Investment')).toEqual(['Investment']);
-    expect(toggleFold(['Investment', 'Retirement'], 'Investment')).toEqual(['Retirement']);
-  });
-  test('All accounts folds everything when all is open', () => {
-    expect(toggleFold([], ALL_FOLD)).toEqual([ALL_FOLD]);
-  });
-  test('All accounts unfolds everything when anything is folded', () => {
-    expect(toggleFold([ALL_FOLD], ALL_FOLD)).toEqual([]);
-    expect(toggleFold(['Retirement'], ALL_FOLD)).toEqual([]);
-  });
 });
 
 test('localToday is the date in local time, not UTC', () => {
@@ -357,18 +276,6 @@ test('DRIP of a merged Positions line: every account\'s own number added up, plu
   const one = dripGap(pos('A', 0.3, { lastPrice: 52.3, dividendAmount: 0.25 }));
   expect(symbolDrip([{ drip: one }], 'all')).toEqual(one);
   expect(Object.is(symbolDrip([{ drip: { shares: 0.1, usd: 5 } }, { drip: { shares: -0.1, usd: -5 } }], 'all')!.shares, 0)).toBe(true);
-});
-
-test('the name of what is shown: All accounts, a group, up to three accounts by name, else a count', () => {
-  const acct = (number: string, name: string): Account => ({ number, name, group: 'G', asOf: '' });
-  const words = { all: 'All accounts', count: (n: number) => `${n} accounts` };
-  const [a, b, c, d] = [acct('1', 'One'), acct('2', 'Two'), acct('3', 'Two ROTH IRA'), acct('4', 'Four')];
-  expect(scopeTitle('all', [a!, b!, c!, d!], words)).toBe('All accounts');
-  expect(scopeTitle('none', [], words)).toBe('All accounts');
-  expect(scopeTitle('group:Retirement', [c!], words)).toBe('Retirement');
-  expect(scopeTitle('account:1', [a!], words)).toBe('One');
-  expect(scopeTitle('set:1,2,3', [a!, b!, c!], words)).toBe('One + Two + Two ROTH IRA');
-  expect(scopeTitle('set:1,2,3,4', [a!, b!, c!, d!], words)).toBe('4 accounts');
 });
 
 // the pay dates as incomeIn built them before payDatesIn: every step up to two years each way, then the ones inside
@@ -603,16 +510,9 @@ test('median of a month, quarter or year: the periods from the one of the first 
   expect([median([3, 1, 2]), median([1, 4]), median([1.005, 2])]).toEqual([2, 2.5, 1.5]);
 });
 
-test('the strip on the scope tree, kept in today\'s words: ticked leaves, folds, moves', async () => {
-  const { leavesOfScope, scopeOfLeaves, foldKey, moveChip } = await import('./derive');
+test('a chip moved on the strip as the owner\'s order: accounts within their group, groups whole', () => {
   const acc = (number: string, group: string) => ({ number, name: number, group, asOf: 't' });
   const d = { ...ds, accounts: [acc('A', 'Investment'), acc('B', 'Investment'), acc('R1', 'Retirement')] };
-  expect(Array.from(leavesOfScope(d, 'group:Investment'))).toEqual(['fidelity:A', 'fidelity:B']);
-  expect(Array.from(leavesOfScope(d, 'none'))).toEqual([]);
-  expect(scopeOfLeaves(d, new Set(['fidelity:R1']))).toBe('account:R1');
-  expect(scopeOfLeaves(d, new Set(['fidelity:A', 'fidelity:B', 'fidelity:R1']))).toBe('all');
-  expect(scopeOfLeaves(d, new Set(['fidelity:gone']))).toBe('none');
-  expect([foldKey('all'), foldKey('group:fidelity/Retirement')]).toEqual([ALL_FOLD, 'Retirement']);
   expect(moveChip(d, 'fidelity:B', 'fidelity:A')).toEqual({ accountOrder: ['B', 'A', 'R1'] });
   expect(moveChip(d, 'group:fidelity/Retirement', 'group:fidelity/Investment')).toEqual({ groupOrder: ['Retirement', 'Investment'] });
   expect(moveChip(d, 'fidelity:A', 'group:fidelity/Retirement')).toBeNull();

@@ -16,37 +16,43 @@ test('#notices stays on load, a tab leaves it, ✕ goes back to the saved page',
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { prefs, setPrefs } = await import('../app/prefs');
-  const { closeNotices, followNoticesHash, noticesShown, openNotices } = await import('../app/notices-page');
+  const { closeNotices, openNotices } = await import('../app/notices-page');
+  const { routeView } = await import('../app/route');
   const { useStore } = await import('./useStore');
-  const { useRoute } = await import('./useRoute');
+  const { goPage, useRoute } = await import('./useRoute');
   setPrefs({ tab: 'positions' });
-  // the store reads the address when its module loads: another test file may have loaded it under another address
-  followNoticesHash();
+  // the map is one view of the address (app/route.ts): another test file may have left another view behind
+  routeView.set({ kind: 'page' });
   function Page() {
     const pr = useStore(prefs);
-    useRoute(pr.tab);
-    return <span>{pr.tab}</span>;
+    const view = useRoute(pr.tab, 'fidelity');
+    return <span>{view.kind}</span>;
   }
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
   await act(async () => root.render(<Page />));
   expect(location.hash).toBe('#notices');
-  expect(noticesShown.get()).toBe(true);
+  expect(routeView.get().kind).toBe('notices');
   expect(prefs.get().tab).toBe('positions');
-  // another page chosen: its address, the map gone
-  await act(async () => setPrefs({ tab: 'activity' }));
-  expect(location.hash).toBe('#fidelity-activity');
-  expect(noticesShown.get()).toBe(false);
-  // opened again from ⚙️ Settings: one step of the history; ✕: the saved page
+  // another page chosen (a tab, the logo): its address, the map gone
+  await act(async () => goPage('activity'));
+  expect(location.hash).toBe('#activity/fidelity');
+  expect(routeView.get().kind).toBe('page');
+  // opened again from ⚙️ Settings or the site map: one step of the history; ✕: the saved page
   const steps = history.length;
   await act(async () => openNotices());
   expect(location.hash).toBe('#notices');
   expect(history.length).toBe(steps + 1);
-  expect(noticesShown.get()).toBe(true);
+  expect(routeView.get().kind).toBe('notices');
   await act(async () => closeNotices());
-  expect(location.hash).toBe('#fidelity-activity');
-  expect(noticesShown.get()).toBe(false);
+  expect(location.hash).toBe('#activity/fidelity');
+  expect(routeView.get().kind).toBe('page');
+  expect(prefs.get().tab).toBe('activity');
+  // an address typed or walked to opens the map again
+  await act(async () => { location.hash = '#notices'; window.dispatchEvent(new Event('hashchange')); });
+  expect(routeView.get().kind).toBe('notices');
   await act(async () => root.unmount());
+  routeView.set({ kind: 'page' });
 });
 
 test('the map draws every kind, the seen ones first with their lines; the filter and Clear map', async () => {

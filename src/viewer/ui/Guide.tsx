@@ -8,7 +8,7 @@
 import { memo, useState } from 'react';
 import { matches, queryWords } from '../app/guide';
 import { lang, t } from '../app/i18n';
-import { referenceName } from '../app/pages';
+import { pageName } from '../app/pages';
 import { COLS as activityCols } from './Activity';
 import { COLS as adpCols } from './AdpHistoryTable';
 import { guideTopics } from './guide-words';
@@ -28,9 +28,12 @@ const entry = (page: string, c: Column): Entry => {
   return { key: `${page}:${c.key}`, name, about: c.hint && c.hint !== name ? c.hint : undefined };
 };
 
-/** the reference: the Positions columns by the groups of the columns window, then the columns of Activity and ADP Activity */
+/**
+ * the reference: the Positions columns by the groups of the columns window, then the two tables of Activity (the Fidelity
+ * one, then the 401k one), named by the pages of the scope tree
+ */
 function groups(): Group[] {
-  const positions = referenceName('positions');
+  const positions = pageName('positions');
   const byGroup: Group[] = [];
   positionCols().forEach((c) => {
     let g = byGroup.find((x) => x.title === `${positions}: ${c.group}`);
@@ -39,8 +42,8 @@ function groups(): Group[] {
   });
   return [
     ...byGroup,
-    { id: 'activity', title: referenceName('activity'), entries: activityCols([]).map((c) => entry('activity', c)) },
-    { id: 'adpActivity', title: referenceName('adpActivity'), entries: adpCols([]).map((c) => entry('adpActivity', c)) },
+    { id: 'activity', title: `${pageName('activity')}: ${t('Fidelity')}`, entries: activityCols([]).map((c) => entry('activity', c)) },
+    { id: 'adpActivity', title: `${pageName('activity')}: ${t('ADP 401k')}`, entries: adpCols([]).map((c) => entry('adpActivity', c)) },
   ];
 }
 

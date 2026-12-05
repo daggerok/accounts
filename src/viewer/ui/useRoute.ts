@@ -1,43 +1,75 @@
 /// <reference lib="esnext" />
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { prefs, setPrefs, type MainTab } from '../app/prefs';
-import { hashToWrite, isNoticesHash, tabOfHash } from '../app/route';
-import { noticesShown } from '../app/notices-page';
+import type { Page, RefTab } from '../app/pages';
+import { setPrefs } from '../app/prefs';
+import { hashOf, hashStep, parseHash, routeOf, routeView, scopeIdOf, type Route, type View } from '../app/route';
+import type { ScopeWord } from '../app/scope-tree';
+import { useStore } from './useStore';
+
+/** the draw an address asked for: the same view, page or reference copy (an address with no scope word takes any scope) */
+const sameRoute = (asked: Route, drawn: Route): boolean => (asked.kind === 'page' ? drawn.kind === 'page' && drawn.page === asked.page && (!asked.scope || drawn.scope === asked.scope)
+  : asked.kind === 'reference' ? drawn.kind === 'reference' && drawn.tab === asked.tab : drawn.kind === asked.kind);
+
+/** the address of the app with another hash: the path and the query stay (Pages serves the app under /accounts/) */
+const urlWith = (hash: string): string => `${location.pathname}${location.search}${hash}`;
 
 /**
- * Keeps the address and the saved page (`prefs.tab`) in step (app/route.ts): on load a page in the address wins over the
- * saved one, and the address is put right in place; a page chosen later (a tab, the logo, the merge switch) adds a step
- * to the history, so Back and Forward walk the pages; an address typed or walked to opens its page. The saved page is
- * the wanted one: the address says it even while the page waits for its data
+ * An address opened: a page of the tree is saved as the wanted page (with its scope when the address names one that is
+ * not the shown one already), a reference copy, the site map or the notifications map is only drawn, never saved
+ * (owner 2026-12-03: the old pages are reached from the site map, the app opens on a page of the tree)
  */
-export function useRoute(tab: MainTab): void {
-  const first = useRef(true);
+function take(r: Route, word: ScopeWord | null): void {
+  if (r.kind === 'page') setPrefs(r.scope && r.scope !== word ? { tab: r.page, scope: [scopeIdOf(r.scope)] } : { tab: r.page });
+  routeView.set(r.kind === 'page' ? { kind: 'page' } : r);
+}
+
+/** a page of the tree: the tabs, the logo (All, Summary), a link of the site map; `scope`: node or leaf ids to show */
+export function goPage(page: Page, scope?: string[]): void {
+  setPrefs(scope ? { tab: page, scope } : { tab: page });
+  routeView.set({ kind: 'page' });
+}
+/** a reference copy of a page of before the tree (the site map, the tabs of a reference copy) */
+export const goReference = (tab: RefTab): void => routeView.set({ kind: 'reference', tab });
+/** the site map (its link next to the copyright in the footer) */
+export const goSitemap = (): void => routeView.set({ kind: 'sitemap' });
+
+/**
+ * Keeps the address and what is drawn in step (app/route.ts): on load an address wins over the saved page and is put
+ * right in place; a page chosen later adds a step to the history, so Back and Forward walk the pages; the same page
+ * under another scope writes over its step; an address typed or walked to opens its page, an unknown one is written
+ * over with the one drawn. `tab`: the wanted page; `word`: the scope as an address word, null for a custom choice
+ */
+export function useRoute(tab: Page, word: ScopeWord | null): View {
+  const view = useStore(routeView);
+  const last = useRef<Route | null>(null);
+  // the address found on load, until the draw it asked for is there: the first draw still shows the saved page, and its
+  // address must not be written (it would add a step and lose the address)
+  const pending = useRef<Route | null>(null);
+  const said = useRef(word);
+  said.current = word;
   // before the first paint, so the saved page never flashes before the one in the address
   useLayoutEffect(() => {
-    const named = tabOfHash(location.hash);
-    if (named && named !== prefs.get().tab) setPrefs({ tab: named });
-    // an address that names no page keeps the page shown and is written over in place
+    const named = parseHash(location.hash);
+    if (named) { pending.current = named; take(named, said.current); }
     const onWalk = () => {
-      const t = tabOfHash(location.hash);
-      if (t) { if (t !== prefs.get().tab) setPrefs({ tab: t }); return; }
-      if (isNoticesHash(location.hash)) return; // the notifications map keeps its address (app/notices-page.ts)
-      const next = hashToWrite(location.hash, prefs.get().tab);
-      if (next !== null) history.replaceState(history.state, '', `${location.pathname}${location.search}${next}`);
+      const r = parseHash(location.hash);
+      if (r) { take(r, said.current); last.current = r; return; }
+      if (last.current) history.replaceState(history.state, '', urlWith(hashOf(last.current)));
     };
     window.addEventListener('popstate', onWalk);
     window.addEventListener('hashchange', onWalk);
     return () => { window.removeEventListener('popstate', onWalk); window.removeEventListener('hashchange', onWalk); };
   }, []);
+  const route = routeOf(view, tab, word);
+  const hash = hashOf(route);
   useEffect(() => {
-    // the store, not `tab`: on load the page of the address was saved a moment ago, after this draw began
-    const next = hashToWrite(location.hash, prefs.get().tab);
-    const wasFirst = first.current;
-    first.current = false;
-    // the notifications map opened by its address stays on load; a page chosen later leaves it
-    if (next === null || (wasFirst && isNoticesHash(location.hash))) return;
-    // the path and the query stay (Pages serves the app under /accounts/)
-    const url = `${location.pathname}${location.search}${next}`;
-    if (wasFirst) history.replaceState(history.state, '', url); else history.pushState(null, '', url);
-    noticesShown.set(false);
-  }, [tab]);
+    if (pending.current && !sameRoute(pending.current, route)) return;
+    pending.current = null;
+    const prev = last.current;
+    last.current = route;
+    if (location.hash === hash) return;
+    if (hashStep(prev, route) === 'push') history.pushState(null, '', urlWith(hash));
+    else history.replaceState(history.state, '', urlWith(hash));
+  }, [hash]);
+  return view;
 }

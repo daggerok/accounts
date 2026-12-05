@@ -37,29 +37,30 @@ export function guideTopics(): GuideTopic[] {
       id: 'strip',
       title: t('Accounts in the navbar'),
       body: [
-        t('The strip between the logo and the buttons chooses what is shown: All accounts, the groups (outlined chips) and the accounts (solid chips). A click on an account shows only it, the checkboxes choose any set, a click on All accounts or a group folds or unfolds it. Drag a chip, or press Alt and an arrow key, to change the order'),
-        t('On the ADP pages the strip shows the money sources of the 401k instead: Roth, pre-tax and the employer'),
+        t('The strip between the logo and the buttons is the tree of what is read: All, then Fidelity with its groups (outlined chips) and accounts (solid chips), then ADP with the 401k and Work (the ADP Workforce pay). A click on an account shows only it, the checkboxes choose any set, also across Fidelity and ADP; a click on All or a group folds or unfolds it. Drag a chip, or press Alt and an arrow key, to change the order'),
+        t('Under the 401k chip its money sources Roth, Pre-tax, Employer and Earnings and other (▶ unfolds them) filter the 401k rows; the balance is never split'),
       ],
     },
     {
       id: 'pages',
       title: t('Pages'),
       body: [
-        t('The panel under the navbar holds the pages: Fidelity Summary, Positions, Activity, Reports and Taxes, then ADP Summary and ADP Activity. Fidelity Taxes shows once Fidelity has a tax summary of a year, the ADP pages once the 401k history is in the sheet'),
-        t('The address keeps the page, so Back works; the logo goes back to the summary of all accounts. On a phone the buttons of the navbar fold under ☰'),
+        t('The panel under the navbar holds the pages Summary, Positions, Activity, Reports and Taxes, only those with data under what the strip shows: Positions and Reports for Fidelity, Activity for Fidelity or the 401k, Taxes for a taxable Fidelity account once Fidelity has a tax summary of a year, and for the ADP Workforce pay'),
+        t('The address keeps the page and the scope (#summary/all, #activity/adp), so Back works; the logo goes back to the Summary of All. On a phone the buttons of the navbar fold under ☰'),
+        t('The site map, next to the copyright at the bottom, lists every page, the notifications map and the reference copies of the pages of before (Fidelity Summary, Fidelity Positions, Fidelity Activity, Fidelity Reports, Fidelity Taxes, ADP Summary, ADP Activity), kept as they were to compare the numbers of the new pages with them'),
       ],
     },
     {
       id: 'summary',
-      title: t('Fidelity Summary and the big view'),
+      title: t('Summary and the big view'),
       body: [
-        t('Cards for the accounts shown: the balance with its chart (periods from 1D to 3Y; the change includes deposits, it is not a return), your top and bottom movers, the accounts with their beta (a click on it opens the breakdown), the upcoming dividends, the sector and security type allocation, the income received against the plan, the tickers near a 52-week high or low'),
+        t('With Fidelity accounts shown: the balance with its chart (periods from 1D to 3Y; the change includes deposits, it is not a return), your top and bottom movers, the accounts with their beta (a click on it opens the breakdown), the upcoming dividends, the sector and security type allocation, the income received against the plan, the tickers near a 52-week high or low. With the 401k shown its cards follow (see ADP 401k)'),
         t('⤢ on a card or a chart opens it big; ✕, a click outside or Esc puts it back. The ticker of a stock opens its page of the Stocks app in a window'),
       ],
     },
     {
       id: 'positions',
-      title: t('Fidelity Positions'),
+      title: t('Positions'),
       body: [
         t('One block per account with its cash and its total, and a grand total over several accounts. Our columns come first (F: ↗ opens the page of a stock in the Stocks app; the DRIP columns), then the columns of Fidelity. Every column is in the reference below'),
         t('The sliders icon in the Symbol header opens the columns window: turn columns on and off by group, move them by ≡, Default brings the default set back. The merge icon before the word Positions shows one line per ticker over the shown accounts'),
@@ -75,14 +76,14 @@ export function guideTopics(): GuideTopic[] {
     },
     {
       id: 'activity',
-      title: t('Fidelity Activity'),
+      title: t('Activity'),
       body: [
-        t('The dividends and the interest of the shown accounts, one line a payment, with what it bought by DRIP beside it. Periods 1M, 3M, YTD, 1Y, All; the totals follow the filters. The Qualified column says how each payment is taxed'),
+        t('The dividends and the interest of the shown Fidelity accounts, one line a payment, with what it bought by DRIP beside it. Periods 1M, 3M, YTD, 1Y, All; the totals follow the filters. The Qualified column says how each payment is taxed. With the 401k shown its own table follows (see ADP 401k)'),
       ],
     },
     {
       id: 'reports',
-      title: t('Fidelity Reports'),
+      title: t('Reports'),
       body: [
         t('The report is picked in the menu before ⬇ Export. Watchlist: every ticker of the shown accounts once, for a watchlist or a TradingView list. Investments: how much more to put in so a position costs $2, $3 and up to $100. Dividends: how much more so one payment buys 0.001 share, 2x, 3x and more. DRIPs: the positions whose next dividend does not buy 0.001 share yet'),
         t('ETFs and Stocks chips and Qualified and Ordinary chips filter each report, and each report keeps its own'),
@@ -90,16 +91,17 @@ export function guideTopics(): GuideTopic[] {
     },
     {
       id: 'taxes',
-      title: t('Fidelity Taxes'),
+      title: t('Taxes'),
       body: [
         t('For the year chosen and the taxable accounts shown: the tax the investments add to the household, the room left before the next rate and the income as the Tax Info of Fidelity lists it. The household is set in ⚙️ Settings, Taxes; the wages can come from the ADP pay statements. An estimate from the preliminary numbers of Fidelity'),
+        t('With Work shown, the ADP Workforce pay of the year: the gross wages, the pre-tax and Roth 401(k), the other pre-tax money, every tax withheld and the W-2s'),
       ],
     },
     {
       id: 'adp',
       title: t('ADP 401k'),
       body: [
-        t('ADP Summary: the balance with its chart, the gain or loss against all contributions, the contributions by source, the dividends and earnings with period chips, the fund held, the tax and fund allocation. ADP Activity: every row since the plan began, sorted and filtered like the other tables, with the totals of the rows found'),
+        t('With the 401k shown, Summary has its cards: the balance with its chart, the gain or loss against all contributions, the contributions by source, the dividends and earnings with period chips, the fund held, the tax and fund allocation. Activity has its table: every row since the plan began, sorted and filtered like the other tables, with the totals of the rows found'),
       ],
     },
     {

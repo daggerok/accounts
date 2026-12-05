@@ -14,22 +14,22 @@ import { DEFAULT_HIDDEN, FIRST_COLUMNS_BY_V, NEW_COLUMNS_BY_V } from './position
 import { asActivityPeriod, type ActivityPeriod } from './activity';
 import { asAdpHidden, type AdpSourceChip } from './adp-sources';
 import { INCOME_SPANS, SPANS, asSpans, type Span } from './spans';
+import { PAGES, type Page } from './pages';
+import { ADP, ROOT, migrateFolded, oldScopeIds } from './scope-tree';
 import { ACCOUNT_SORTS, DEFAULT_DIV_SORTS, asDivSize, asDivSorts, asDivWhen, asDivWindow, asKind, asPastWindow, type AccountSort, type DivSize, type DivSort, type DivWhen, type DivWindow, type Kind, type PastWindow } from './derive';
 
-// the pages, the Fidelity ones first; the ADP 401k page shows once its history is there (owner 2026-11-30), Fidelity
-// Taxes once Fidelity's tax summary has a year (owner 2026-12-03)
-export const MAIN_TABS = ['summary', 'positions', 'activity', 'reports', 'taxes', 'adpSummary', 'adpActivity'] as const;
-export type MainTab = (typeof MAIN_TABS)[number];
 // the reports of the Fidelity Reports page (owner 2026-12-01: Watchlist, then Dividends)
 export const REPORTS = ['watchlist', 'investments', 'dividends', 'drips'] as const;
 export type Report = (typeof REPORTS)[number];
 
-// 'all', 'none', 'group:<name>', 'account:<number>' or 'set:<number>,<number>'
-export type Scope = string;
+// the ticked leaves of the scope tree (app/scope-tree.ts tickedOf): 'fidelity:<number>', 'adp:401k'; a node id ('all',
+// 'fidelity', 'adp', 'group:fidelity/<name>') stands for its leaves until the next tick writes them
+export type Scope = string[];
 
 export interface Prefs {
   scope: Scope;
-  tab: MainTab;
+  tab: Page; // the wanted page: drawn while the scope has data for it (app/pages.ts openPage)
+  navV: number; // the navigation kept: 2 = the scope tree (NAV_V); a lower one is moved over once (migrateNav)
   sort: { key: string; dir: 1 | -1 };
   search: string; // the filter of the Symbol column (symbol or name)
   filters: Record<string, string>; // the filters of the other positions columns, by column key (src/shared/typed-columns.ts)
@@ -59,7 +59,7 @@ export interface Prefs {
   accountSort: AccountSort; // the Accounts card order
   accountOrder: string[]; // the owner's own order of accounts (dragged in the accounts bar)
   groupOrder: string[]; // the owner's own order of groups (dragged as a whole)
-  collapsed: string[]; // folded groups in the accounts bar, '*' = All accounts folded
+  collapsed: string[]; // the folded chips of the strip by node id ('all' = everything folded, 'adp:401k' its money sources)
   merge: boolean; // Positions of several accounts as one line per ticker (app/merge.ts)
   adpHidden: AdpSourceChip[]; // the money-source chips of the ADP pages switched off (app/adp-sources.ts)
   // the time spans each ADP Summary card shows, its own choice (owner 2026-12-01, app/spans.ts)
@@ -83,8 +83,29 @@ export interface Prefs {
   noticesFilter: NoticeFilter;
 }
 
-export const DEFAULT_PREFS: Prefs = { scope: 'all', tab: 'summary', sort: { key: 'marketCap', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), columnsV: 9, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'DTM', dividendsWhen: 'upcoming', dividendsPastWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', adpActivityPeriod: asActivityPeriod(undefined), fundamentalsView: 'page', fundamentalsIntervals: ['D'], fundamentalsBefore: [], fundamentalsSplit: {}, noticesAt: 'top-right', fundamentalsOpen: '', taxYear: '', noticesFilter: 'all' };
+export const DEFAULT_PREFS: Prefs = { scope: [ROOT], tab: 'summary', navV: 2, sort: { key: 'marketCap', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), columnsV: 9, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'DTM', dividendsWhen: 'upcoming', dividendsPastWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', adpActivityPeriod: asActivityPeriod(undefined), fundamentalsView: 'page', fundamentalsIntervals: ['D'], fundamentalsBefore: [], fundamentalsSplit: {}, noticesAt: 'top-right', fundamentalsOpen: '', taxYear: '', noticesFilter: 'all' };
 const KEY = 'accounts.prefs';
+
+/** the navigation of the scope tree (owner 2026-12-03); prefs kept before it are moved over once */
+export const NAV_V = 2;
+const strings = (x: unknown): string[] => (Array.isArray(x) ? x.filter((v): v is string => typeof v === 'string') : []);
+/**
+ * The navigation kept before the tree, moved over once: the ADP pages become the pages of the tree with the scope ADP
+ * (`adpSummary` -> Summary, `adpActivity` -> Activity), the Fidelity ones keep their page; the scope in its old words
+ * ('all', 'group:Investment', 'account:<n>', 'set:<n>,<n>') as node and leaf ids; the folded chips as node ids. Kept
+ * after the move: tab, scope and folds as they are, cleaned.
+ * The old words are moved over whatever `navV` says: PR 448 wrote navV 2, its revert (PR 465) brought back the app of
+ * before, which kept that navV and wrote its own tab, scope and folds next to it again
+ */
+export function migrateNav(p: { navV?: unknown; tab?: unknown; scope?: unknown; collapsed?: unknown }): Pick<Prefs, 'tab' | 'scope' | 'collapsed' | 'navV'> {
+  const page = (x: unknown): Page => ((PAGES as readonly unknown[]).indexOf(x) >= 0 ? (x as Page) : 'summary');
+  const oldWords = typeof p.scope === 'string' || p.tab === 'adpSummary' || p.tab === 'adpActivity';
+  if (p.navV === NAV_V && !oldWords) return { navV: NAV_V, tab: page(p.tab), scope: Array.isArray(p.scope) ? strings(p.scope) : DEFAULT_PREFS.scope.slice(), collapsed: migrateFolded(strings(p.collapsed)) };
+  const adp = p.tab === 'adpSummary' || p.tab === 'adpActivity';
+  const tab = p.tab === 'adpSummary' ? 'summary' : p.tab === 'adpActivity' ? 'activity' : page(p.tab);
+  const scope = adp ? [ADP] : typeof p.scope === 'string' ? oldScopeIds(p.scope) : DEFAULT_PREFS.scope.slice();
+  return { navV: NAV_V, tab, scope, collapsed: migrateFolded(strings(p.collapsed)) };
+}
 
 export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): Prefs {
   try {
@@ -93,11 +114,10 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
     return {
       ...DEFAULT_PREFS,
       ...p,
-      scope: typeof p.scope === 'string' ? p.scope : 'all',
+      ...migrateNav(p),
       search: typeof p.search === 'string' ? p.search : '',
       filters: cleanFilters(p.filters),
       types: cleanTypes(p.types),
-      tab: (MAIN_TABS as readonly string[]).indexOf(String(p.tab)) >= 0 ? (p.tab as MainTab) : 'summary',
       // the columns added later start hidden once, for a choice saved before them (owner 2026-11-24: all of Fidelity's
       // columns, the table keeps the owner's view)
       // no choice saved at all: the defaults of a new browser
@@ -124,7 +144,6 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
       accountSort: (ACCOUNT_SORTS as readonly string[]).indexOf(String(p.accountSort)) >= 0 ? (p.accountSort as AccountSort) : 'mine',
       accountOrder: Array.isArray(p.accountOrder) ? p.accountOrder.filter((x): x is string => typeof x === 'string') : [],
       groupOrder: Array.isArray(p.groupOrder) ? p.groupOrder.filter((x): x is string => typeof x === 'string') : [],
-      collapsed: Array.isArray(p.collapsed) ? p.collapsed.filter((x): x is string => typeof x === 'string') : [],
       merge: p.merge === true,
       adpHidden: asAdpHidden(p.adpHidden),
       adpContribSpans: asSpans(p.adpContribSpans),
