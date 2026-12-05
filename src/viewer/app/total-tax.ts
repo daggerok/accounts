@@ -5,7 +5,7 @@ import { householdFor, type HouseholdSettings } from './tax-household';
 import { taxReturns, type InvestmentIncome, type TaxNote } from './taxes';
 
 // The Total Tax Summary (F20, owner 2026-12-03: "and then later we will have Total Tax Summary"; "I have a buffer about
-// 1500$-1600$ approx. but this is exactly info what I want to see on line and constantly updating"): the household's
+// [amount] but this is exactly info what I want to see on line and constantly updating"): the household's
 // whole federal and New Jersey income tax of the year on the wages (Settings -> Taxes, which takes the ADP pay
 // statements) and the investments (Fidelity's Tax Info YTD), minus what is already paid (ADP withholding, Fidelity's
 // federal withholding, the refundable part of the child tax credit), as "owed" or "refund". Two views: the year so far,
