@@ -19,7 +19,7 @@ import { noteText } from './taxNotes';
 import { useStore } from './useStore';
 
 // The Total Tax Summary on the Taxes page (F20, owner 2026-12-03: "and then later we will have Total Tax Summary"; "I
-// have a buffer about 1500$-1600$ approx. but this is exactly info what I want to see on line and constantly
+// have a buffer about [amount] but this is exactly info what I want to see on line and constantly
 // updating"): the household's federal and New Jersey income tax of the year against what is already paid, owed or
 // refund, the year so far and the full year side by side. Drawn while the scope shows the ADP Workforce pay; the
 // investments are the taxable Fidelity accounts the strip shows, as on the cards next to it. The math in

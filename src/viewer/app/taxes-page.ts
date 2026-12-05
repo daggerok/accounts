@@ -5,7 +5,7 @@ import { rulesFor } from '../../shared/tax-rules-2026';
 import type { TaxSummary, TaxYtd } from '../../shared/tax-summary';
 import { investmentIncome, investmentTax, type Household, type InvestmentIncome, type InvestmentTax } from './taxes';
 
-// What the Fidelity Taxes page shows (owner 2026-12-03: "I have a buffer about 1500$-1600$ approx. but this is exactly
+// What the Fidelity Taxes page shows (owner 2026-12-03: "I have a buffer about [amount] but this is exactly
 // info what I want to see on line and constantly updating / calculation on my viewer"): for one tax year and the
 // taxable accounts of the strip, Fidelity's Tax Info YTD summed, the tax the investments add and the room before the
 // next rates (app/taxes.ts does the math). Pure: the page component only draws this

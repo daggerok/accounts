@@ -3,7 +3,7 @@ import type { TaxYtd } from '../../shared/tax-summary';
 import type { Bracket, NjBracket, TaxRules } from '../../shared/tax-rules-2026';
 
 // What the investments add to the household's tax this year, federal and New Jersey, and how much room is left before
-// the next rate (owner 2026-12-03: "I have a buffer about 1500$-1600$ approx. but this is exactly info what I want to
+// the next rate (owner 2026-12-03: "I have a buffer about [amount] but this is exactly info what I want to
 // see on line and constantly updating / calculation on my viewer"). Pure: the household comes from Settings -> Taxes,
 // the income from Fidelity's Tax Info YTD of the shown accounts. Cents stay in the math, the page rounds for display.
 // An estimate from preliminary numbers, not tax advice

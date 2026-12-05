@@ -24,7 +24,7 @@ import type { HeadColumn } from './TypedHead';
 import { useStore } from './useStore';
 import { ZoomTable } from './ZoomTable';
 
-// Fidelity Taxes (owner 2026-12-03: "I have a buffer about 1500$-1600$ approx. but this is exactly info what I want to
+// Fidelity Taxes (owner 2026-12-03: "I have a buffer about [amount] but this is exactly info what I want to
 // see on line and constantly updating / calculation on my viewer"): for the year chosen and the taxable accounts of the
 // strip, what the investments add to the household's federal and New Jersey tax, the room left before the next rates
 // and the income as Fidelity's Tax Info page lists it. The numbers come from app/taxes-page.ts, the household from

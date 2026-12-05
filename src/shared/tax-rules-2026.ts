@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-// The 2026 tax rules the Taxes page counts with (owner 2026-12-03: "I have a buffer about 1500$-1600$ approx. but this
+// The 2026 tax rules the Taxes page counts with (owner 2026-12-03: "I have a buffer about [amount] but this
 // is exactly info what I want to see on line and constantly updating / calculation on my viewer"): federal and New
 // Jersey, Married Filing Jointly only (the one filing status the page supports). Each block names the page its numbers
 // were read on. A later year gets its own file next to this one (`tax-rules-2027.ts` exporting a `TaxRules`) and one
