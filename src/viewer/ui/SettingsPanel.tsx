@@ -20,8 +20,7 @@ const storage = (): Storage | undefined => { try { return globalThis.localStorag
 
 // ⚙️ Settings (slide down under the navbar): Get started on top, the core setup with Google Sheets and the data in it
 // (owner 2026-11-23), its header slides it open and shut; the two resets live in the panel's header (SettingsResets)
-// `onNavigate`: a link of the panel opens another page (the site map), the panel closes
-export function SettingsPanel({ userscript, done, fresh, expand, theme, onNavigate }: { userscript: string | null; done: boolean; fresh: boolean; expand: number; theme: { mode: ThemeMode; systemDark: boolean; cycle: () => void }; onNavigate?: () => void }) {
+export function SettingsPanel({ userscript, done, fresh, expand, theme }: { userscript: string | null; done: boolean; fresh: boolean; expand: number; theme: { mode: ThemeMode; systemDark: boolean; cycle: () => void } }) {
   // Get started on top: expanded while something needs setup, squashed once done; its header toggles it (owner 2026-11-23)
   // folded or not is the owner's choice, kept in this browser (app/sections.ts). Untouched, Get started is open only
   // in a browser with nothing set up yet (`fresh`) and folds once all is done; 🚀 opens it for this visit
@@ -80,13 +79,6 @@ export function SettingsPanel({ userscript, done, fresh, expand, theme, onNaviga
     <Section id="taxes" title={t('Taxes')} note={t('Married filing jointly, New Jersey')} open={taxesOpen} onToggle={() => fold('taxes', !taxesOpen, setTaxesOpen)}>
       <TaxSettings />
     </Section>
-    {/* the site map as a row of its own (owner 2026-12-03: "requirement for site map and having previous pages versions
-        backup in this sitemap should remain"): every page, and the pages of before the tree kept to compare */}
-    <a href="#sitemap" onClick={onNavigate} data-settings-sitemap
-      className="flex items-baseline justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800/60">
-      <span className="font-medium text-slate-700 dark:text-slate-200">🗺️ {t('Site map')}</span>
-      <span className="text-xs text-slate-500 dark:text-slate-400">{t('Every page, and the pages as they were before the new navigation')}</span>
-    </a>
     </div>
   );
 }

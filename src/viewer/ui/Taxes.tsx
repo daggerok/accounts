@@ -17,7 +17,6 @@ import { Card } from './Card';
 import { Empty } from './Empty';
 import { FillBar } from './FillBar';
 import { DASH, maskAccount, pct, rate, siteDate, usd, usd0 } from './format';
-import { PayCard } from './PayTaxes';
 import { Pills } from './Pills';
 import type { HeadColumn } from './TypedHead';
 import { useStore } from './useStore';
@@ -32,9 +31,7 @@ import { ZoomTable } from './ZoomTable';
 // the script that reads Fidelity's tax summary first (userscript 0.1.89)
 const SCRIPT_WITH_SUMMARY = '0.1.89';
 
-// `pay`: the ADP Workforce pay of the same year as a fourth card, while the scope tree shows the Work leaf (ui/PayTaxes.tsx);
-// the reference copy of Fidelity Taxes never passes it
-export const Taxes = memo(function Taxes({ ds, accounts, pay }: { ds: Dataset; accounts: Account[]; pay?: boolean }) {
+export const Taxes = memo(function Taxes({ ds, accounts }: { ds: Dataset; accounts: Account[] }) {
   const pr = useStore(prefs);
   const h = useStore(household);
   const years = useMemo(() => taxYears(ds.taxSummary), [ds.taxSummary]);
@@ -69,7 +66,6 @@ export const Taxes = memo(function Taxes({ ds, accounts, pay }: { ds: Dataset; a
         {empty && <Empty text={empty} name="tax-income" />}
         <IncomeList view={view} />
       </Card>
-      {pay && <PayCard year={year} />}
     </div>
   );
 });

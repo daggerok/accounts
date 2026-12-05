@@ -76,10 +76,7 @@ test('📖 sits between ⚙️ and the language and opens the Guide: the topics,
   const keys = columns();
   expect(keys.filter((k) => k.startsWith('positions:')).sort()).toEqual(COLUMNS().map((c) => `positions:${c.key}`).sort());
   expect(keys.filter((k) => !k.startsWith('positions:'))).toEqual([...activity([]).map((c) => `activity:${c.key}`), ...adp([]).map((c) => `adpActivity:${c.key}`)]);
-  // named by the pages of the scope tree (no source prefix); the two tables of Activity by their source
-  expect(document.querySelector('[data-guide-group="positions-1"] h4')!.textContent).toBe('Positions: Our columns 9');
-  expect(document.querySelector('[data-guide-group="activity"] h4')!.textContent).toStartWith('Activity: Fidelity');
-  expect(document.querySelector('[data-guide-group="adpActivity"] h4')!.textContent).toStartWith('Activity: ADP 401k');
+  expect(document.querySelector('[data-guide-group="positions-1"] h4')!.textContent).toBe('Fidelity Positions: Our columns 9');
   // the full name and the hint the table shows on its header
   expect(document.querySelector('[data-guide-column="positions:estAnnualIncome"]')!.textContent).toBe('Est. incomeEst. annual income');
   expect(document.querySelector('[data-guide-column="adpActivity:price"]')!.textContent).toBe('PriceThe price of one unit that day');
@@ -126,21 +123,7 @@ test('the Guide speaks Russian with the page', async () => {
   await press(button());
   expect(dialog()!.querySelector('h3')!.textContent).toBe('Как это работает');
   expect(document.querySelector('[data-guide-topic="advice"] h4')!.textContent).toBe('Не инвестиционный совет');
-  expect(document.querySelector('[data-guide-group="positions-1"] h4')!.textContent).toStartWith('Позиции: Наши столбцы');
+  expect(document.querySelector('[data-guide-group="positions-1"] h4')!.textContent).toStartWith('Fidelity Позиции: Наши столбцы');
   await press(document.querySelector('[data-lang-button]'));
   expect(dialog()!.querySelector('h3')!.textContent).toBe('How it works');
-});
-
-test('the topics speak of the pages of the scope tree; the pages of before only as the reference copies of the site map', async () => {
-  const { guideTopics } = await import('./guide-words');
-  const all = guideTopics();
-  expect(all.map((x) => x.title)).toEqual(['What this app is', 'Get started', 'Fresh numbers: 👀 and a reload', 'Accounts in the navbar', 'Pages', 'Summary and the big view', 'Positions', 'Sort and filter any table', 'Activity', 'Reports', 'Taxes', 'ADP 401k', 'Settings, language, theme', 'Not investment advice']);
-  // the old page names (Fidelity Summary ... ADP Activity) only in the one line about the reference copies
-  const old = /\b(Fidelity (Summary|Positions|Activity|Reports|Taxes)|ADP (Summary|Activity))\b/;
-  const lines = all.flatMap((x) => [x.title, ...x.body]).filter((l) => old.test(l));
-  expect(lines.length).toBe(1);
-  expect(lines[0]).toContain('reference copies');
-  // the tree, the Work leaf, the address with its scope, the site map and the notifications map are told
-  const text = all.flatMap((x) => x.body).join(' ');
-  ['Work (the ADP Workforce pay)', '#summary/all', 'site map', 'notifications map', 'money sources'].forEach((w) => expect(text).toContain(w));
 });

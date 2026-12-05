@@ -88,31 +88,31 @@ test('Enter and Space press a chip; Enter and a click on its checkbox do not', a
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { ScopeStrip } = await import('./ScopeStrip');
-  const { buildTree, tickedOf } = await import('../app/scope-tree');
+  const { buildTree } = await import('../app/scope-tree');
+  const { foldKey, leavesOfScope, scopeOfLeaves } = await import('../app/derive');
   // made-up accounts
   const ds = { version: 1, builtAt: '2026-01-01T00:00:00Z', asOf: null, warnings: [], positions: [], accounts: [{ number: 'X0001111', name: 'Alpha', group: 'Investment', asOf: '' }, { number: 'X0002222', name: 'Beta', group: 'Investment', asOf: '' }] } as unknown as Dataset;
   const folds: string[] = [];
   const scopes: string[] = [];
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
-  // wired as the app wires it (ui/App.tsx): the scope kept as the ticked leaves, the folds as node ids; everything ticked
-  const tree = buildTree({ fidelity: ds.accounts });
-  await act(async () => root.render(<ScopeStrip root={tree} shown={tickedOf(tree, ['all'])} folded={() => false}
-    onShown={(next) => scopes.push(Array.from(next).join(','))} onFold={(id) => folds.push(id)} onMove={() => {}} />));
+  // wired as the app wires it (ui/App.tsx): the scope and the folds kept in today's words
+  await act(async () => root.render(<ScopeStrip root={buildTree({ fidelity: ds.accounts })} shown={leavesOfScope(ds, 'all')} folded={() => false}
+    onShown={(next) => scopes.push(scopeOfLeaves(ds, next))} onFold={(id) => folds.push(foldKey(id))} onMove={() => {}} />));
   const all = document.querySelector('[data-scope="all"]')!;
   const box = all.querySelector('input')!;
   await act(async () => { box.dispatchEvent(key('Enter')); });
   expect(folds).toEqual([]);
   const space = key(' ');
   await act(async () => { all.dispatchEvent(space); });
-  expect(folds).toEqual(['all']);
+  expect(folds).toEqual(['*']);
   expect(space.defaultPrevented).toBe(true);
   // the label around the checkbox is its touch hit area: it ticks, the chip does not fold
   await act(async () => { box.parentElement!.click(); });
-  expect(scopes).toEqual(['']);
-  expect(folds).toEqual(['all']);
+  expect(scopes).toEqual(['none']);
+  expect(folds).toEqual(['*']);
   await act(async () => { document.querySelector('[data-scope="fidelity:X0001111"]')!.dispatchEvent(key('Enter')); });
-  expect(scopes).toEqual(['', 'fidelity:X0001111']);
+  expect(scopes).toEqual(['none', 'account:X0001111']);
   await act(async () => root.unmount());
 });
 
@@ -120,8 +120,8 @@ test('Alt+Left and Alt+Right move an account inside its group and a group among 
   const { act, useState } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { ScopeStrip } = await import('./ScopeStrip');
-  const { buildTree, tickedOf } = await import('../app/scope-tree');
-  const { moveChip, orderAccounts } = await import('../app/derive');
+  const { buildTree } = await import('../app/scope-tree');
+  const { leavesOfScope, moveChip, orderAccounts } = await import('../app/derive');
   // made-up accounts
   const raw = { version: 1, builtAt: '2026-01-01T00:00:00Z', asOf: null, warnings: [], positions: [], accounts: [
     { number: 'X0001111', name: 'Alpha', group: 'Investment', asOf: '' }, { number: 'X0002222', name: 'Beta', group: 'Investment', asOf: '' },
@@ -131,8 +131,7 @@ test('Alt+Left and Alt+Right move an account inside its group and a group among 
   function Strip() {
     const [order, setOrder] = useState<{ accounts: string[]; groups: string[] }>({ accounts: [], groups: [] });
     const ds = orderAccounts(raw, order.accounts, order.groups);
-    const tree = buildTree({ fidelity: ds.accounts });
-    return <ScopeStrip root={tree} shown={tickedOf(tree, ['all'])} folded={() => false} onShown={() => {}} onFold={() => {}}
+    return <ScopeStrip root={buildTree({ fidelity: ds.accounts })} shown={leavesOfScope(ds, 'all')} folded={() => false} onShown={() => {}} onFold={() => {}}
       onMove={(m, to) => {
         moves.push(`${m}>${to}`);
         const next = moveChip(ds, m, to);
