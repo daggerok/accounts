@@ -1,5 +1,6 @@
 /// <reference lib="esnext" />
 import { memo, useMemo } from 'react';
+import type { Account, Dataset } from '../../shared/model';
 import { workforce } from '../app/data';
 import { t } from '../app/i18n';
 import { payView, payYears, type DeductionKey, type TaxKey, type WageKey } from '../app/pay-taxes';
@@ -12,6 +13,7 @@ import { CheckLine, How } from './HowCheck';
 import { sameUsd } from '../app/combined';
 import { siteDate, usd } from './format';
 import { Pills } from './Pills';
+import { TotalTaxCard } from './TotalTax';
 import { useStore } from './useStore';
 
 // The ADP Workforce pay on the Taxes page (the scope tree plan: "All -> ADP -> ADP Workforce: salary, taxes, statements,
@@ -101,8 +103,11 @@ export function PayCard({ year, pills }: { year: string; pills?: readonly string
   );
 }
 
-/** Taxes with only the pay (the Work leaf without a taxable Fidelity account shown): the pay card in the page's columns */
-export const PayTaxes = memo(function PayTaxes() {
+/**
+ * Taxes with only the pay (the Work leaf without a taxable Fidelity account shown): the Total Tax Summary and the pay card
+ * in the page's columns; `ds` and `accounts`: the shown Fidelity accounts, whose investments the total counts
+ */
+export const PayTaxes = memo(function PayTaxes({ ds, accounts }: { ds: Dataset | null; accounts: readonly Account[] }) {
   const wf = useStore(workforce);
   const chosen = useStore(prefs).taxYear;
   const years = useMemo(() => payYears(wf), [wf]);
@@ -110,6 +115,7 @@ export const PayTaxes = memo(function PayTaxes() {
   return (
     // the columns of the Taxes page, so the card has the width it has there
     <div className="-mb-4 gap-4 md:columns-2 lg:-mb-6 lg:gap-6 xl:columns-3" data-taxes={year} data-taxes-pay>
+      <TotalTaxCard ds={ds} accounts={accounts} year={year} />
       <PayCard year={year} pills={years} />
     </div>
   );

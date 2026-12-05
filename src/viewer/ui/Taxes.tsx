@@ -10,7 +10,6 @@ import { payOfYear } from '../../shared/adp/workforce';
 import { workforce } from '../app/data';
 import { household, householdFor } from '../app/tax-household';
 import { shownYear, taxPage, taxYears, type IncomeKey, type IncomeRow, type RoomRow, type TaxPageView } from '../app/taxes-page';
-import type { TaxNote } from '../app/taxes';
 import { animate } from './animate';
 import { BalanceHead, FactRow } from './BalanceHead';
 import { Card } from './Card';
@@ -18,6 +17,8 @@ import { Empty } from './Empty';
 import { FillBar } from './FillBar';
 import { DASH, maskAccount, pct, rate, siteDate, usd, usd0 } from './format';
 import { PayCard } from './PayTaxes';
+import { noteText } from './taxNotes';
+import { TotalTaxCard } from './TotalTax';
 import { Pills } from './Pills';
 import type { HeadColumn } from './TypedHead';
 import { useStore } from './useStore';
@@ -32,8 +33,8 @@ import { ZoomTable } from './ZoomTable';
 // the script that reads Fidelity's tax summary first (userscript 0.1.89)
 const SCRIPT_WITH_SUMMARY = '0.1.89';
 
-// `pay`: the ADP Workforce pay of the same year as a fourth card, while the scope tree shows the Work leaf (ui/PayTaxes.tsx);
-// the reference copy of Fidelity Taxes never passes it
+// `pay`: while the scope tree shows the Work leaf, the Total Tax Summary first (ui/TotalTax.tsx) and the ADP Workforce pay
+// of the same year as the last card (ui/PayTaxes.tsx); the reference copy of Fidelity Taxes never passes it
 export const Taxes = memo(function Taxes({ ds, accounts, pay }: { ds: Dataset; accounts: Account[]; pay?: boolean }) {
   const pr = useStore(prefs);
   const h = useStore(household);
@@ -59,6 +60,7 @@ export const Taxes = memo(function Taxes({ ds, accounts, pay }: { ds: Dataset; a
   return (
     // the space between cards equals the space from the screen edge to the navbar, as on Summary
     <div className="-mb-4 gap-4 md:columns-2 lg:-mb-6 lg:gap-6 xl:columns-3" data-taxes={year}>
+      {pay && <TotalTaxCard ds={ds} accounts={accounts} year={year} />}
       <Card id="tax-added" pulse={mark(view.tax?.total, view.tax?.nextDollar.shortTerm)} title={t('Tax added by the investments')} tools={yearPills}>
         {empty ? <Empty text={empty} name="tax-added" /> : <TaxAdded view={view} />}
       </Card>
@@ -73,14 +75,6 @@ export const Taxes = memo(function Taxes({ ds, accounts, pay }: { ds: Dataset; a
     </div>
   );
 });
-
-// the reasons the estimate may be off, in words
-const NOTE_TEXT = (note: TaxNote, year: string): string => {
-  const f = rulesFor(year).rules.federal;
-  return note === 'form-1116'
-    ? t('Foreign tax paid is over {limit}: the credit is counted up to {limit}, more needs Form 1116', { limit: usd0(f.foreignCreditWithout1116) })
-    : t('Wages and investment income are over {limit}: the {rate} net investment income tax may apply, it is not counted here', { limit: usd0(f.niitThreshold), rate: rate(f.niitRate) });
-};
 
 /** the tax added: the total big, federal and New Jersey under it, the rates of the next dollar on the right */
 function TaxAdded({ view }: { view: TaxPageView }) {
@@ -110,7 +104,7 @@ function TaxAdded({ view }: { view: TaxPageView }) {
       {(tax.notes.length > 0 || view.fallback) && (
         <ul className="flex flex-col gap-1 text-xs text-[var(--warn)]" data-tax-notes>
           {view.fallback && <li>{t('The app has no {year} rules yet: counted with those of {rules}', { year: view.year, rules: view.rulesYear })}</li>}
-          {tax.notes.map((n) => <li key={n} data-tax-note={n}>{NOTE_TEXT(n, view.year)}</li>)}
+          {tax.notes.map((n) => <li key={n} data-tax-note={n}>{noteText(n, view.year)}</li>)}
         </ul>
       )}
     </>

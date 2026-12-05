@@ -16,9 +16,13 @@ export const MAX_DEPENDENTS = 20;
 // gross wages plus that line
 export type AdpField = 'grossWages' | 'pretax401k' | 'otherPretax';
 export const ADP_FIELDS: readonly AdpField[] = ['grossWages', 'pretax401k', 'otherPretax'];
-/** what Settings -> Taxes keeps: the household, the other household wages and which ADP amounts the owner typed */
-export interface HouseholdSettings extends Household { otherWages: number; typed: AdpField[] }
-export const DEFAULT_SETTINGS: HouseholdSettings = { ...DEFAULT_HOUSEHOLD, otherWages: 0, typed: [] };
+/**
+ * what Settings -> Taxes keeps: the household, the other household wages, which ADP amounts the owner typed and the
+ * children under 17 the federal child tax credit counts in the Total Tax Summary (F20; not what the investments add, so
+ * the Fidelity Taxes cards never read it). A copy kept before it had the field counts the New Jersey dependents
+ */
+export interface HouseholdSettings extends Household { otherWages: number; typed: AdpField[]; children: number }
+export const DEFAULT_SETTINGS: HouseholdSettings = { ...DEFAULT_HOUSEHOLD, otherWages: 0, typed: [], children: DEFAULT_HOUSEHOLD.njDependents };
 
 const money = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : fallback);
 
@@ -35,6 +39,8 @@ export function parseHousehold(raw: string | null | undefined): HouseholdSetting
   } catch { /* junk: the defaults */ }
   const d = DEFAULT_HOUSEHOLD;
   const deps = p.njDependents;
+  const count = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= MAX_DEPENDENTS;
+  const njDependents = count(deps) ? deps : d.njDependents;
   const ded = (p.deduction ?? {}) as { kind?: unknown; amount?: unknown };
   const itemized = ded.kind === 'itemized' && typeof ded.amount === 'number' && Number.isFinite(ded.amount) && ded.amount >= 0;
   const amounts = { grossWages: money(p.grossWages, d.grossWages), pretax401k: money(p.pretax401k, d.pretax401k), otherPretax: money(p.otherPretax, d.otherPretax) };
@@ -45,10 +51,11 @@ export function parseHousehold(raw: string | null | undefined): HouseholdSetting
     filing: 'mfj',
     state: 'NJ',
     ...amounts,
-    njDependents: typeof deps === 'number' && Number.isInteger(deps) && deps >= 0 && deps <= MAX_DEPENDENTS ? deps : d.njDependents,
+    njDependents,
     deduction: itemized ? { kind: 'itemized', amount: ded.amount as number } : { kind: 'standard' },
     otherWages: money(p.otherWages, 0),
     typed,
+    children: count(p.children) ? p.children : njDependents,
   };
 }
 

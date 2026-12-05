@@ -408,7 +408,7 @@ export function App() {
                     )
                       // Taxes: the Fidelity Taxes cards for the taxable accounts shown (with the pay as a fourth card under
                       // the Work leaf), or only the pay when the Work leaf is shown without them (app/pages.ts shownPages)
-                      : page === 'taxes' ? (ds && accounts.length && facts.taxable && taxYearsRead ? <Taxes ds={ds} accounts={accounts} pay={facts.pay} /> : facts.pay ? <PayTaxes /> : null)
+                      : page === 'taxes' ? (ds && accounts.length && facts.taxable && taxYearsRead ? <Taxes ds={ds} accounts={accounts} pay={facts.pay} /> : facts.pay ? <PayTaxes ds={ds} accounts={accounts} /> : null)
                         : !ds || !accounts.length ? null
                           : page === 'reports' ? <Reports ds={ds} accounts={accounts} title={fidelityTitle} today={today} />
                             : page === 'positions' ? <Positions ds={ds} accounts={accounts} onAsk={onAsk} layout={flat} /> : null}

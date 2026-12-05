@@ -54,6 +54,9 @@ export function TaxSettings() {
       <SettingRow control={<AmountField name="dependents" label={t('NJ dependents')} value={h.njDependents} integer max={MAX_DEPENDENTS} onSave={(n) => saveHousehold({ njDependents: n })} />}>
         {t('Children and other dependents: {each} each off New Jersey taxable income; left out federally (the child tax credit lowers the bill, not what the investments add). Default {n}: your children', { each: usd0(rules.nj.exemptionPerDependent), n: d.njDependents })}
       </SettingRow>
+      <SettingRow control={<AmountField name="children" label={t('Children under 17')} value={h.children} integer max={MAX_DEPENDENTS} onSave={(n) => saveHousehold({ children: n })} />}>
+        {t('For the federal child tax credit in the Total Tax Summary: {each} a child, lowered above {from} of income; the part the tax does not use is refunded up to {refundable} a child. Default: the NJ dependents', { each: usd0(rules.federal.childCredit.perChild), from: usd0(rules.federal.childCredit.phaseOutFrom), refundable: usd0(rules.federal.childCredit.refundablePerChild) })}
+      </SettingRow>
       <SettingRow control={(
         <span className="flex flex-wrap items-center gap-2">
           <span className="w-32 flex-none text-xs font-medium text-slate-700 dark:text-slate-200">{t('Deduction')}</span>

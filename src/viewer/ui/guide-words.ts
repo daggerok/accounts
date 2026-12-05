@@ -95,6 +95,7 @@ export function guideTopics(): GuideTopic[] {
       title: t('Taxes'),
       body: [
         t('For the year chosen and the taxable accounts shown: the tax the investments add to the household, the room left before the next rate and the income as the Tax Info of Fidelity lists it. The household is set in ⚙️ Settings, Taxes; the wages can come from the ADP pay statements. An estimate from the preliminary numbers of Fidelity'),
+        t('With Work shown, the Total Tax Summary comes first: the household\'s federal and New Jersey income tax of the year on the wages and the investments shown, minus the ADP and Fidelity withholding and the child tax credit, as owed or refund at filing, for the year so far and for the full year (the pay and its withholding carried on to December 31 by the pay dates read, the investments as they are)'),
         t('With Work shown, the ADP Workforce pay of the year so far: the gross wages, the federal and New Jersey wages, each tax withheld (federal and New Jersey income tax, Social Security, Medicare, the New Jersey payroll taxes), the pre-tax and Roth 401(k), the other pre-tax money and the W-2s'),
       ],
     },
