@@ -35,3 +35,44 @@ export function useFill(box: React.RefObject<HTMLElement | null>, layout?: unkno
   }, [ready]);
   return { fill, width };
 }
+
+/**
+ * The height of a card beside a column of cards (owner 2026-12-05, the 401k chart under Fidelity in Separate: "on
+ * desktop if we see that we should already make our chart to bottom of that which high is not more than our window"):
+ * as tall as the column, never taller than the window's room, never shorter than `least` (the card with its usual chart)
+ */
+export function fitHeight({ column, room, least }: { column: number; room: number; least: number }): number {
+  return Math.max(least, Math.min(column, room));
+}
+
+/**
+ * What `fitHeight` needs, measured: `column` = from the column's top to the bottom of its last card (the card's own
+ * bottom margin left out), `room` = what the page gives a box that starts right under the tabs bar: the footer's top
+ * minus the tabs bar's bottom and the gutter under it (the top padding of `main`), wherever the box is scrolled to.
+ * Measured again on a resize, when the column changes its size (a card's view switched, its chips) and at the end of
+ * every transition on the page, like `useFill`. Null while `on` is false
+ */
+export function useFitColumn(column: React.RefObject<HTMLElement | null>, on: boolean): { column: number; room: number } | null {
+  const [fit, setFit] = useState<{ column: number; room: number } | null>(null);
+  useEffect(() => {
+    const el = column.current;
+    if (!on || !el) { setFit(null); return undefined; }
+    const measure = () => {
+      const top = el.getBoundingClientRect().top;
+      const bottom = Array.from(el.children).reduce((most, c) => Math.max(most, c.getBoundingClientRect().bottom), top);
+      const foot = document.querySelector('footer')?.getBoundingClientRect().top ?? window.innerHeight;
+      const tabs = document.querySelector('[data-tabs-wrap]')?.getBoundingClientRect().bottom ?? 0;
+      const main = el.closest('main');
+      const gutter = main ? parseFloat(getComputedStyle(main).paddingTop) || 0 : 0;
+      const next = { column: Math.floor(bottom - top), room: Math.floor(foot - tabs - gutter) };
+      setFit((cur) => (cur && cur.column === next.column && cur.room === next.room ? cur : next));
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    document.addEventListener('transitionend', measure, true);
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => { window.removeEventListener('resize', measure); document.removeEventListener('transitionend', measure, true); ro.disconnect(); };
+  }, [on]);
+  return fit;
+}
