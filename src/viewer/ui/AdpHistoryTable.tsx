@@ -20,7 +20,7 @@ import { GutterScrollbars } from './GutterScrollbars';
  */
 const SOURCE_NAME = (): Record<string, string> => ({ roth: t('Roth'), pretax: t('Pre-tax'), match: t('Employer match'), nec: t('Employer non-elective'), '': '' });
 const KIND_NAME = (): Record<string, string> => ({ contribution: t('Contribution'), dividend: t('Dividends and earnings'), transferIn: t('Transfer in'), transferOut: t('Transfer out'), fee: t('Fee'), withdrawal: t('Withdrawal'), other: t('Other') });
-const COLS = (rows: AdpRow[]): (TypedColumn<AdpRow> & HeadColumn)[] => {
+export const COLS = (rows: AdpRow[]): (TypedColumn<AdpRow> & HeadColumn)[] => {
   const src = SOURCE_NAME();
   const kind = KIND_NAME();
   const kindText = (r: AdpRow) => kind[r.kind] ?? r.type;

@@ -11,13 +11,15 @@ import { CORNER_BUTTON, CloseIcon } from './icons';
 // reduced motion asked by the system it simply appears. `tools` sit next to the title, like on the card
 const EASE = 'cubic-bezier(.2,.8,.2,1)';
 const MS = 280;
+const WIDTH = { wide: 'max-w-[min(96vw,100rem)]', narrow: 'max-w-4xl', text: 'max-w-3xl' } as const;
 
 // what Tab can reach inside the window: no disabled controls, no tabindex -1 (the ‹ › of a strip), nothing inert or hidden
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]';
 const focusables = (root: HTMLElement): HTMLElement[] =>
   Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.tabIndex >= 0 && !el.closest('[inert]') && el.getClientRects().length > 0);
 
-// `narrow`: a window of controls (the positions columns), not a chart that wants the whole width
+// `size`: wide for charts and tables (the default); narrow for a window of controls (the positions columns); text for a
+// text to read (the Guide, pattern in-app-guide): narrower still, and its body scrolls under a head that stays in view
 // `heading`: what the title line shows when it is more than the words of `title` (a link); `oneLine`: the tools stay on the
 // title's line on a phone too, wrapping only when they do not fit (the chart window, owner 2026-12-03: "I dont want to see
 // intervals below line with ticker")
@@ -25,7 +27,7 @@ const focusables = (root: HTMLElement): HTMLElement[] =>
 // keeps its state for the next open (the TradingView charts' zoom and position, owner 2026-12-03: "next time I open (if not
 // pressed on ↻) the config for these charts should stay the same as it was before I closed"); a frame cannot be moved or
 // read, only kept
-export function Zoom({ open, title, onClose, children, tools, origin, narrow, heading, oneLine, keep }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode; tools?: React.ReactNode; origin?: React.RefObject<HTMLElement | null>; narrow?: boolean; heading?: React.ReactNode; oneLine?: boolean; keep?: boolean }) {
+export function Zoom({ open, title, onClose, children, tools, origin, size = 'wide', heading, oneLine, keep }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode; tools?: React.ReactNode; origin?: React.RefObject<HTMLElement | null>; size?: 'wide' | 'narrow' | 'text'; heading?: React.ReactNode; oneLine?: boolean; keep?: boolean }) {
   const [mounted, setMounted] = useState(open);
   // opened at least once: before that nothing is drawn, a kept window loads its frames only when first opened
   const [opened, setOpened] = useState(open);
@@ -106,9 +108,11 @@ export function Zoom({ open, title, onClose, children, tools, origin, narrow, he
     <div ref={root} className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={title} data-chart-zoom
       style={parked ? { visibility: 'hidden' } : undefined} inert={parked} aria-hidden={parked || undefined} data-parked={parked ? 'on' : undefined}>
       <div ref={back} className="absolute inset-0 bg-slate-950/60" onClick={onClose} />
-      <div ref={panel} className={`card relative flex max-h-full w-full ${narrow ? 'max-w-4xl' : 'max-w-[min(96vw,100rem)]'} flex-col gap-3 overflow-auto`} style={{ transformOrigin: 'top left' }}>
+      <div ref={panel} className={`card relative flex max-h-full w-full ${WIDTH[size]} flex-col gap-3 overflow-auto`} style={{ transformOrigin: 'top left' }}>
         {/* the tools sit on the right next to ✕, as on the card next to ⤢ (owner 2026-11-24: "move all buttons to the right") */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {/* a text to read scrolls under its head: the title, the tools (the Guide's search) and ✕ stay in view; the head
+            reaches over the card's padding (1.25rem 1.5rem, index.css .card) so the text passes under it, not beside it */}
+        <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${size === 'text' ? 'sticky -top-5 z-10 -mx-6 -mt-5 border-b border-slate-200 bg-[var(--card-bg)] px-6 pb-3 pt-5 dark:border-slate-700' : ''}`} data-zoom-head>
           <h2 className="text-lg font-semibold" style={{ color: 'var(--brand)' }}>{heading ?? title}</h2>
           {/* a phone (owner 2026-11-27): ✕ stays on the title's line, at its right end, and the chips go to the next line;
               from sm up they sit before ✕ on one line. `order` places them, the Tab order stays tools then ✕ */}
