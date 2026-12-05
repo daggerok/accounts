@@ -14,7 +14,7 @@ import { useStore } from './useStore';
 
 // Summary of the scope tree (owner 2026-12-03): Fidelity alone is exactly today's Fidelity Summary, the 401k alone today's
 // ADP Summary, both: a Separate | Combined switch (Combined first, remembered: the owner took Fable's pick), Separate =
-// Fidelity first, then ADP mykplan ("Order: Fidelity first, then ADP mykplan"); Combined = one set of numbers, then what
+// Fidelity first, then ADP 401k ("Order: Fidelity first, then ADP mykplan"); Combined = one set of numbers, then what
 // cannot be combined of each (app/combined.ts summarySections)
 
 /** the head of one source's part of a page that shows several */
@@ -46,17 +46,17 @@ export function ScopeSummary({ ds, accounts, adp, hidden, title, fidelityTitle, 
                 onChange={(v) => animate(() => setPrefs({ summaryView: v }))} />
               <span className="text-xs text-slate-500 dark:text-slate-400">{view === 'combined'
                 ? t('Combined: one set of numbers for everything ticked, then what cannot be combined')
-                : t('Separate: Fidelity first, then ADP mykplan, each as on its own page')}</span>
+                : t('Separate: Fidelity first, then ADP 401k, each as on its own page')}</span>
             </div>
           );
         }
         if (s === 'fidelity' && fidelity) {
           if (mode === 'fidelity') return <Summary key={s} ds={fidelity} accounts={accounts} title={title} titleHint={titleHint} today={today} />;
-          return <div key={s} className={top}><SourceHead name={t('Fidelity')} /><Summary ds={fidelity} accounts={accounts} title={fidelityTitle} titleHint={titleHint} today={today} /></div>;
+          return <div key={s} className={top}><Summary ds={fidelity} accounts={accounts} title={fidelityTitle} titleHint={titleHint} today={today} /></div>;
         }
         if (s === 'k401' && adp) {
           if (mode === 'k401') return <AdpSummary key={s} store={adp} hidden={hidden} today={today} />;
-          return <div key={s} className={top}><SourceHead name={t('ADP 401k')} /><AdpSummary store={adp} hidden={hidden} today={today} fit /></div>;
+          return <div key={s} className={top}><AdpSummary store={adp} hidden={hidden} today={today} fit /></div>;
         }
         if (s === 'combined' && fidelity && adp) return <CombinedSummary key={s} ds={fidelity} accounts={accounts} adp={adp} title={title} today={today} />;
         if (s === 'fidelityOnly' && fidelity) {

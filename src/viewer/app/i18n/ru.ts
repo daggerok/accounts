@@ -1166,7 +1166,7 @@ export const RU: Record<string, string> = {
   'Combined': 'Вместе',
   'Separate': 'Отдельно',
   'Combined: one set of numbers for everything ticked, then what cannot be combined': 'Вместе: одни числа для всего отмеченного, затем то, что объединить нельзя',
-  'Separate: Fidelity first, then ADP mykplan, each as on its own page': 'Отдельно: сначала Fidelity, затем ADP mykplan, каждый как на своей странице',
+  'Separate: Fidelity first, then ADP 401k, each as on its own page': 'Отдельно: сначала Fidelity, затем ADP 401k, каждый как на своей странице',
   'needs prices and pay dates of positions, which the 401k does not have': 'нужны цены и даты выплат позиций, которых у 401k нет',
   'follows the money sources ticked under 401k in the strip': 'следует за источниками денег, отмеченными под 401k в полосе',
   'Check passed:': 'Проверка пройдена:',
