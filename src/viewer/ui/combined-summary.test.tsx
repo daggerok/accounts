@@ -51,7 +51,7 @@ test('a mix: Combined first with every check passing, then Fidelity only and the
   expect(document.querySelector('[data-mix-accounts]')!.textContent).toContain('$2,501.50');
   // the 401k is its own slice in Sector allocation; below: the cards that cannot be combined, Fidelity's without its Balance
   expect(document.querySelector('[data-card="mix-sector"]')!.textContent).toContain('401k');
-  expect(Array.from(document.querySelectorAll('[data-source-head] h2')).map((h) => h.textContent)).toEqual(['Fidelity only', 'ADP mykplan 401k only']);
+  expect(Array.from(document.querySelectorAll('[data-source-head] h2')).map((h) => h.textContent)).toEqual(['Fidelity', 'ADP 401k']);
   expect(document.querySelector('[data-summary] [data-card="balance"]')).toBeNull();
   expect(document.querySelector('[data-summary] [data-card="movers"]')).not.toBeNull();
   expect(document.querySelector('[data-adp-summary="rest"] [data-card="adp-contributions"]')).not.toBeNull();
