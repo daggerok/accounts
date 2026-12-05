@@ -227,7 +227,7 @@ export function setWatch(on: boolean): void {
  */
 export function autoWatch(): boolean {
   if (!window.open(POSITIONS_URL, 'accounts-sync')) {
-    notices.set(pushNotice(notices.get(), { at: Date.now(), level: 'error', text: t('The browser blocked the Fidelity window: press 👀 to start watching') }));
+    notices.set(pushNotice(notices.get(), { at: Date.now(), level: 'warning', text: t('The browser blocked the Fidelity window: press 👀 to start watching') }));
     return false;
   }
   applyWatch(true);

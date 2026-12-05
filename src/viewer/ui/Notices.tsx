@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { NOTICE_OK_MS, clickCloses, type Notice } from '../../shared/notice';
+import { clickCloses, type Notice, NOTICE_OK_MS, noticeAccent } from '../../shared/notice';
 import { lines } from '../../shared/notice-words';
 import { closeNotice, notices } from '../app/data';
 import { moved } from '../app/flip';
@@ -51,7 +51,7 @@ function Popup({ n, leaving, onLeave }: { n: Notice; leaving: boolean; onLeave: 
   }, [onLeave]);
   const language = useStore(lang);
   const error = n.level === 'error';
-  const accent = error ? 'var(--loss)' : 'var(--brand-ring)';
+  const accent = noticeAccent(n.level);
   // one item a line (owner 2026-11-25: "toast should contain 1 line per item"): the operation first, in bold (owner: "make
   // operation in bold"), the numbers or the error details under it
   const rows = n.words ? lines(n.words, (key) => t(key), language === 'ru' ? 'ru-RU' : 'en-US') : [n.text];

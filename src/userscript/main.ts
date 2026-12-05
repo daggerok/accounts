@@ -30,9 +30,10 @@ import { DUE_TICK_MS, historyDue, nyDay, taxDue, txnsPlan } from './schedule';
 import { READS_KEY, accountsHere, markRead, oldestRead, readsOf, type ReadKind } from './here';
 import { TRIP_KEY, backNow, pageName, tripFrom, tripOfPositions } from './trip';
 import { NOTICE_KEY, NOTIFY_KEY, makeNotice, type NoticeLevel, type NoticeSite } from '../shared/notice';
+import { outageText, sourceSide } from '../shared/site-trouble';
 import { readAsOf, readSidebar } from './read';
 import { GOOGLE_KEY, gmFetch, handoffSheet, usableHandoff, setsAfterRead, writeKept, type KeptPrints } from './sheets-gm';
-import { NO_POSITIONS, NO_READER, VIEW_MISSING, VIEW_NOTICE_GAP_MS, SHEETS_WAITING, balancesRead, betasFailed, betasRead, fidelityChanged, adpRead, adpSiteDown, perfRead, taxSummaryRead, codeAsked, loginNotForm, loginRefused, loginTooSoon, jobFailed, positionsRead, say, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
+import { NO_POSITIONS, NO_READER, OUTAGE_NOTICE_GAP_MS, VIEW_MISSING, VIEW_NOTICE_GAP_MS, jobTrouble, siteOutage, SHEETS_WAITING, balancesRead, betasFailed, betasRead, fidelityChanged, adpRead, adpSiteDown, perfRead, taxSummaryRead, codeAsked, loginNotForm, loginRefused, loginTooSoon, jobFailed, positionsRead, say, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
 import { PIN_KEY, allowPin, declinePin, idTail, pinStep, readPin, type PinStep } from './pin';
 import { DATA_SETS, type DataSet } from '../shared/sheets/sync';
 import { memoByRaw } from './memo';
@@ -191,6 +192,12 @@ function announceNotice(level: NoticeLevel, words: Word[], site: NoticeSite): vo
   gmSet(NOTICE_KEY, makeNotice(level, words, Date.now(), site));
 }
 
+/** a job that threw: orange when it failed on the site's side or on the way (shared/site-trouble.ts), else red */
+function failedJob(job: Parameters<typeof jobFailed>[0], err: unknown, site: NoticeSite): void {
+  if (sourceSide(err)) announceNotice('warning', jobTrouble(job, err), site);
+  else announceNotice('error', jobFailed(job, err), site);
+}
+
 function onPortfolio(): void {
   beatFidelityTab();
   let lastRead = 0;
@@ -216,6 +223,7 @@ function onPortfolio(): void {
   const txnsAt = () => lastTxnsRead(storedTxns(), gmGet<unknown>(TXNS_CHECKED_KEY, null));
   const notifying = () => gmGet<boolean>(NOTIFY_KEY, false) === true;
   const announce = (level: NoticeLevel, words: Word[]) => announceNotice(level, words, 'fidelity');
+  const failJob = (job: Parameters<typeof jobFailed>[0], err: unknown) => failedJob(job, err, 'fidelity');
   // a finished job or an error, only while 🔔 is on: left for the viewer, a popup there (announceNotice). The words are
   // plain sentences with their values (shared/notice-words.ts; owner 2026-11-25: the glued panel lines were "very low
   // quality", and the popups "should support i18n"): the viewer says them in its language
@@ -265,7 +273,7 @@ function onPortfolio(): void {
   badge.notifying(notifying());
   gmWatch(NOTIFY_KEY, () => badge.notifying(notifying()));
   const how = injectPageReader();
-  if (how === 'failed') announce('error', NO_READER);
+  if (how === 'failed') announce('warning', NO_READER);
   badge.status(how === 'failed' ? '!could not start the page reader (Tampermonkey: allow GM_addElement)' : onPositions() ? `waiting for the positions table…${back}` : 'open Positions, turn 👀 on or reload the viewer: the script reads by itself');
 
   // the fidelity_* tabs are written only from here (one way data flow, shared/sheets/sync.ts), by data set: summary and
@@ -304,7 +312,7 @@ function onPortfolio(): void {
     // on the panel but do not ring again
     if (step === 'ask' && gmGet<string>(ASKED_KEY, '') !== id) {
       gmSet(ASKED_KEY, id);
-      announce('error', sheetWaitsAllow(idTail(id)));
+      announce('warning', sheetWaitsAllow(idTail(id)));
     }
     return step;
   };
@@ -316,9 +324,9 @@ function onPortfolio(): void {
     waiting: () => {
       const step = checkPin();
       if (step === 'ask' || step === 'declined') return;
-      sheetsNote = 'sheets: waiting for ☁️ in the viewer (it hands over the Google sign-in)'; badge.sheets(sheetsNote); announce('error', SHEETS_WAITING);
+      sheetsNote = 'sheets: waiting for ☁️ in the viewer (it hands over the Google sign-in)'; badge.sheets(sheetsNote); announce('warning', SHEETS_WAITING);
     },
-    failed: (err) => { sheetsNote = `sheets: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200); badge.sheets(sheetsNote); announce('error', sheetsFailed(err)); },
+    failed: (err) => { sheetsNote = `sheets: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200); badge.sheets(sheetsNote); announce(sourceSide(err) ? 'warning' : 'error', sheetsFailed(err)); },
     write: async (sets) => {
       const g = usableHandoff(gmGet<string | null>(GOOGLE_KEY, null), Date.now());
       if (!g || typeof GM_xmlhttpRequest !== 'function') throw new Error('no Google sign-in');
@@ -367,7 +375,7 @@ function onPortfolio(): void {
     } catch (err) {
       const line = `daily values: ${err instanceof Error ? err.message : String(err)}`;
       badge.status(`!${line}`);
-      announce('error', jobFailed('balances', err));
+      failJob('balances', err);
     }
   };
 
@@ -411,12 +419,12 @@ function onPortfolio(): void {
       // the sheet gets a copy only when its content changed (the prints in writeSets)
       const saved = await saveSets(['transactions']);
       // a recent read speaks only when something came or failed, so 👀 does not ring every 10 minutes for nothing
-      if (failed.length) announce('error', transactionsFailed(failed.length, why));
+      if (failed.length) announce(why.every((w) => sourceSide(w)) ? 'warning' : 'error', transactionsFailed(failed.length, why));
       else if (plan === 'full' || added > 0) announce('ok', transactionsRead(store.rows.length, added, saved));
     } catch (err) {
       const line = `transactions: ${err instanceof Error ? err.message : String(err)}`;
       badge.status(`!${line}`);
-      announce('error', jobFailed('transactions', err));
+      failJob('transactions', err);
     }
   };
 
@@ -457,7 +465,7 @@ function onPortfolio(): void {
       if (changed) announce('ok', taxRead(listed, await saveSets(['transactions'])));
     } catch (err) {
       badge.status(`!qualified dividends: ${err instanceof Error ? err.message : String(err)}`);
-      announce('error', jobFailed('tax', err));
+      failJob('tax', err);
     }
   };
 
@@ -486,7 +494,7 @@ function onPortfolio(): void {
     } catch (err) {
       const line = `beta: ${err instanceof Error ? err.message : String(err)}`;
       badge.status(`!${line}`);
-      announce('error', jobFailed('betas', err));
+      failJob('betas', err);
     }
   };
 
@@ -510,7 +518,7 @@ function onPortfolio(): void {
       announce('ok', perfRead(n, fresh.asOf, saved));
     } catch (err) {
       badge.status(`!investment results: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200));
-      announce('error', jobFailed('performance', err));
+      failJob('performance', err);
     }
   };
 
@@ -555,7 +563,7 @@ function onPortfolio(): void {
       if (saved || !stored.taxSummary) announce('ok', taxSummaryRead(n, years.join(', '), saved));
     } catch (err) {
       badge.status(`!tax summary: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200));
-      announce('error', jobFailed('taxSummary', err));
+      failJob('taxSummary', err);
     }
   };
 
@@ -605,7 +613,10 @@ function onPortfolio(): void {
       const r = report(GRID_CHECKS, checkGridRows(rows).concat(checkPage(document, onPositions())));
       // only what this read checked: a finding of another page (an old sign-in one) is not a change of the grid
       const mine = findingsOf(r.findings, GRID_CHECKS);
-      const broken = mine.filter((f) => f.level === 'error');
+      // Fidelity's own outage banner on the page: a temporary problem of the source, never "Fidelity changed"
+      const outage = outageText(document.body ? document.body.innerText : '');
+      const broken = outage ? [] : mine.filter((f) => f.level === 'error');
+      if (outage) badge.sheets(`Fidelity: ${outage}`);
       if (broken.length) badge.sheets(`!Fidelity changed: ${broken.map((f) => f.id).join(', ')} (details in ⚙️ of the viewer)`);
       const ds = buildDataset({ rows, sidebar: readSidebar(document), asOf: readAsOf(document), builtAt: new Date().toISOString() });
       const merged = mergeDatasets(storedDataset(), ds);
@@ -619,10 +630,12 @@ function onPortfolio(): void {
       const told = wasAsked || first;
       void (async () => {
         const saved = write ? await saveSets(setsAfterRead(told)) : false;
-        if (broken.length) announce('error', fidelityChanged(brokenProblems(mine)));
+        if (outage) {
+          if (Date.now() - gmGet<number>(VIEW_NOTICE_KEY, 0) >= OUTAGE_NOTICE_GAP_MS) { gmSet(VIEW_NOTICE_KEY, Date.now()); announce('warning', siteOutage('Fidelity', outage)); }
+        } else if (broken.length) announce('error', fidelityChanged(brokenProblems(mine)));
         else if (mine.some((f) => f.id === 'grid.view') && Date.now() - gmGet<number>(VIEW_NOTICE_KEY, 0) >= VIEW_NOTICE_GAP_MS) {
           gmSet(VIEW_NOTICE_KEY, Date.now());
-          announce('error', VIEW_MISSING);
+          announce('warning', VIEW_MISSING);
         }
         else if (told) announce('ok', positionsRead(ds.accounts.length, ds.positions.length, saved));
         readDone = true;
@@ -631,7 +644,7 @@ function onPortfolio(): void {
     } catch (err) {
       const line = `read failed: ${err instanceof Error ? err.message : String(err)}`;
       badge.status(`!${line}`);
-      announce('error', jobFailed('positions', err));
+      failJob('positions', err);
       readDone = true;
     }
   });
@@ -705,7 +718,7 @@ function onLogin(site: Site = 'fidelity'): void {
   const first = { flowAt: gmGet<number>(k.flowAt, 0), passAt: gmGet<number>(k.passAt, 0) };
   const refused = (now: number) => {
     gmSet(k.refused, now);
-    announceNotice('error', loginRefused(name), site);
+    announceNotice('warning', loginRefused(name), site);
     badge.status('!the saved password was refused: log in yourself and save the new one in ⚙️ of the viewer');
   };
   // ADP answers a wrong password on the same page (no reload): its error is looked for for 20 s after Sign in; a page
@@ -770,8 +783,8 @@ function onLogin(site: Site = 'fidelity'): void {
       if (!sentDone) badge.status('the saved password is typed: Sign in is pressed as soon as it is active…');
       return;
     }
-    if (step === 'mfa') { announceNotice('error', codeAsked(name), site); badge.status('!type the one-time code: reading starts after the login'); }
-    if (step === 'too-soon') { badge.status('!an automatic login was tried less than 30 minutes ago: log in yourself (no lockout)'); announceNotice('error', loginTooSoon(name), site); }
+    if (step === 'mfa') { announceNotice('warning', codeAsked(name), site); badge.status('!type the one-time code: reading starts after the login'); }
+    if (step === 'too-soon') { badge.status('!an automatic login was tried less than 30 minutes ago: log in yourself (no lockout)'); announceNotice('warning', loginTooSoon(name), site); }
     // not one password field with a user name (a change-password or reset form?): nothing typed; looked at again each
     // second while the page renders, until the 2 minutes are over
     if (step === 'not-login') {
@@ -973,8 +986,8 @@ function onMykplan(): void {
         // the site's side, not an error of the read: said on the panel only, the kept history stays, the next ask or the
         // hourly read tries again (owner 2026-11-30: "we must fix that", the red notice came on every ask)
         badge.status(`401k history: ${err.message} · ${time()}`);
-        announceNotice('error', adpSiteDown(err instanceof NoPriceDay ? 'noPrice' : 'trouble'), 'adp');
-      } else if (err instanceof SessionEnded) { badge.status('!the mykplan session keeps ending: log in to mykplan, then reload the viewer'); announceNotice('error', jobFailed('adp', err), 'adp'); } else { badge.status(`!401k history: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200)); announceNotice('error', jobFailed('adp', err), 'adp'); }
+        announceNotice('warning', adpSiteDown(err instanceof NoPriceDay ? 'noPrice' : 'trouble'), 'adp');
+      } else if (err instanceof SessionEnded) { badge.status('!the mykplan session keeps ending: log in to mykplan, then reload the viewer'); announceNotice('warning', jobFailed('adp', err), 'adp'); } else { badge.status(`!401k history: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200)); failedJob('adp', err, 'adp'); }
     } finally {
       busy = false;
       if (again) { again = false; void run(true); }
