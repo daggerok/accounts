@@ -27,7 +27,7 @@ describe('notification words', () => {
   });
 
   test('no line is glued from several things and no notice is longer than the popup holds', () => {
-    const all = [positionsRead(6, 1090, true), balancesRead(6, 6, true), transactionsRead(10, 1, true), transactionsFailed(2), adpSiteDown('noPrice'), adpSiteDown('trouble'), loginTooSoon('ADP'), loginNotForm('ADP'), perfRead(6, '2026-11-27', true), perfRead(6, '2026-11-27', false), jobFailed('performance', 'x'), taxSummaryRead(4, '2025, 2026', true), taxSummaryRead(4, '2026', false), jobFailed('taxSummary', 'x'), betasRead(1, 2, true), betasFailed(1, 2, ['betas.etf']), jobFailed('page', 'x'), fidelityChanged(['POSITION.qty is gone', 'a', 'b', 'c', 'd', 'e']), SHEETS_WAITING, sheetsFailed('x'), sheetWaitsAllow('…abc123'), NO_READER, NO_POSITIONS];
+    const all = [positionsRead(6, 1090, true), balancesRead(6, 6, true), transactionsRead(10, 1, true), transactionsFailed(2), adpSiteDown('noPrice'), adpSiteDown('trouble'), loginTooSoon('ADP', 10), loginNotForm('ADP'), perfRead(6, '2026-11-27', true), perfRead(6, '2026-11-27', false), jobFailed('performance', 'x'), taxSummaryRead(4, '2025, 2026', true), taxSummaryRead(4, '2026', false), jobFailed('taxSummary', 'x'), betasRead(1, 2, true), betasFailed(1, 2, ['betas.etf']), jobFailed('page', 'x'), fidelityChanged(['POSITION.qty is gone', 'a', 'b', 'c', 'd', 'e']), SHEETS_WAITING, sheetsFailed('x'), sheetWaitsAllow('…abc123'), NO_READER, NO_POSITIONS];
     all.forEach((w) => {
       expect(w.length).toBeLessThanOrEqual(NOTICE_LINES);
       expect(wordsOf(JSON.parse(JSON.stringify(w)))).not.toBeNull();

@@ -91,6 +91,26 @@ test('fields inside an open shadow root (web components)', async () => {
   expect(findFields(document).user?.id).toBe('inner');
 });
 
+test('the ADP 401k sign-in may try again after 10 minutes, Fidelity after 30 (owner 2026-12-05)', async () => {
+  const { planSignin, attemptGap, ATTEMPT_GAP_MS, ADP_ATTEMPT_GAP_MS } = await import('./signin');
+  expect(attemptGap('fidelity')).toBe(30 * 60_000);
+  expect(attemptGap('adp')).toBe(10 * 60_000);
+  expect(ATTEMPT_GAP_MS).toBe(30 * 60_000);
+  const T = 100 * ATTEMPT_GAP_MS;
+  const sent = { flowAt: T - 20_000, passAt: T - 10_000 };
+  const NONE = { user: false, pass: false };
+  const ALL = { user: true, pass: true };
+  // 9 minutes after the last try: neither site
+  expect(planSignin(sent, T + 9 * 60_000, attemptGap('adp'))).toEqual(NONE);
+  expect(planSignin(sent, T + 9 * 60_000, attemptGap('fidelity'))).toEqual(NONE);
+  // 10 minutes after the flow started: ADP yes, Fidelity not yet (its default gap too)
+  expect(planSignin(sent, T - 20_000 + ADP_ATTEMPT_GAP_MS, attemptGap('adp'))).toEqual({ user: true, pass: false });
+  expect(planSignin(sent, T - 10_000 + ADP_ATTEMPT_GAP_MS, attemptGap('adp'))).toEqual(ALL);
+  expect(planSignin(sent, T - 10_000 + ADP_ATTEMPT_GAP_MS, attemptGap('fidelity'))).toEqual(NONE);
+  expect(planSignin(sent, T - 10_000 + ADP_ATTEMPT_GAP_MS)).toEqual(NONE);
+  expect(planSignin(sent, T - 10_000 + ATTEMPT_GAP_MS, attemptGap('fidelity'))).toEqual(ALL);
+});
+
 test('planSignin: one user step per 30 min, one password per flow', async () => {
   const { planSignin, inFlow, ATTEMPT_GAP_MS } = await import('./signin');
   const T = 10 * ATTEMPT_GAP_MS;

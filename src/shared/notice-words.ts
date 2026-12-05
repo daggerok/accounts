@@ -41,6 +41,8 @@ const K = {
   wfSigninFailed: 'ADP Workforce says "Sign In Failed"',
   wfSigninAgain: 'The tab goes to the ADP Workforce start page and signs in again',
   wfSigninLater: 'The next try is at {time}',
+  wfSsoForm: 'ADP Workforce asks to sign in even after the mykplan sign-in',
+  wfSsoOwner: 'Sign in to ADP Workforce yourself: the mykplan session did not carry over',
   workforce: 'ADP pay statements updated',
   workforceSame: 'ADP pay statements checked',
   workforceYears: 'Years: {n}, statements read: {read}',
@@ -71,7 +73,7 @@ const K = {
   codeAsked: '{site} asks for a one-time code',
   codeType: 'Type it there: reading starts after the login',
   refused: '{site} did not accept the saved password',
-  tooSoon: '{site}: the saved login was tried less than 30 minutes ago',
+  tooSoon: '{site}: the saved login was tried less than {minutes} minutes ago',
   tooSoonFix: 'Log in yourself this time (no lockout)',
   notForm: '{site}: the sign-in page does not look like a login form',
   notFormFix: 'The saved login is not typed there: log in yourself',
@@ -138,6 +140,11 @@ export const adpMaintenance = (site: string, until: string | null): Word[] =>
 /** Workforce's "Sign In Failed" box (owner 2026-12-05): the tab signs in again now, or at `next` (a time) */
 export const workforceSigninFailed = (next: string | null): Word[] =>
   [line(K.wfSigninFailed), next ? line(K.wfSigninLater, { time: next }) : line(K.wfSigninAgain)];
+/**
+ * ADP's sign-in of Workforce showed its form again right after the tab went there once mykplan had signed in (owner
+ * 2026-12-05, option b: "Если ADP всё равно покажет форму, вкладка ждёт тебя"): the owner signs in there
+ */
+export const WORKFORCE_SSO_OWNER: Word[] = [line(K.wfSsoForm), line(K.wfSsoOwner)];
 export const adpRead = (total: number, added: number, saved: boolean): Word[] => {
   if (saved) return sheet(line(K.adp), line(K.added, { n: Math.max(0, added) }), line(K.rows, { n: total }));
   return added !== 0 ? [line(K.adp), line(K.added, { n: Math.max(0, added) }), line(K.rows, { n: total })] : [line(K.adpSame), line(K.nothingNew), line(K.rows, { n: total })];
@@ -169,8 +176,11 @@ export const fidelityChanged = (problems: readonly string[]): Word[] =>
 /** a sign-in that needs the owner: a one-time code, or a saved password the site refused (in the viewer only) */
 export const codeAsked = (site: string): Word[] => [line(K.codeAsked, { site }), line(K.codeType)];
 export const loginRefused = (site: string): Word[] => [line(K.refused, { site }), line(K.refusedFix)];
-/** why the saved login was not typed (owner 2026-12-01: the panel is folded, so the reason has to reach the viewer) */
-export const loginTooSoon = (site: string): Word[] => [line(K.tooSoon, { site }), line(K.tooSoonFix)];
+/**
+ * why the saved login was not typed (owner 2026-12-01: the panel is folded, so the reason has to reach the viewer);
+ * `minutes`: the gap between two tries of that site (signin.ts: Fidelity 30, ADP 10)
+ */
+export const loginTooSoon = (site: string, minutes: number): Word[] => [line(K.tooSoon, { site, minutes }), line(K.tooSoonFix)];
 export const loginNotForm = (site: string): Word[] => [line(K.notForm, { site }), line(K.notFormFix)];
 export const SHEETS_WAITING: Word[] = [line(K.sheetsWaiting), line(K.connect)];
 export const sheetsFailed = (err: unknown): Word[] => [line(K.sheetsFailed), line(K.reason, { error: why(err) })];
