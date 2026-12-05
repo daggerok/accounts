@@ -83,10 +83,11 @@ export function checkGridRows(rows: Array<Record<string, unknown>>): Finding[] {
   fields(REQUIRED, 'error');
   fields(OPTIONAL, 'warning');
   const positions = rows.filter((r) => r.rowType === 'POSITION');
-  // a view without them is the owner's choice on the page, not a change of Fidelity, but it empties three cards: an
-  // error, so the panel and a notice say it at once (the values of the previous read are kept meanwhile, model.ts)
+  // a view without them (the owner's choice, or on 2026-12-04 a Fidelity outage where only Overview loaded) is no change
+  // of Fidelity: a warning for ⚙️, the script tells it once a day with its own notice (viewMissing), not as "Fidelity
+  // changed" on every read (owner 2026-12-04, about that notice popping up again and again)
   if (positions.length && !positions.some((r) => ['sector', 'exDvDte', 'distYld'].some((k) => get(r, k) !== undefined && get(r, k) !== null))) {
-    out.push({ id: 'grid.view', level: 'error', problem: 'the Positions view has no Sector, Ex-date or Dist. yield column: choose a view with them on Fidelity Positions' });
+    out.push({ id: 'grid.view', level: 'warning', problem: 'the Positions view has no Sector, Ex-date or Dist. yield column: choose a view with them on Fidelity Positions' });
   }
   const dates = positions.flatMap((r) => ['exDvDte', 'pyDte'].map((k) => (get(r, k) as { disp?: unknown } | undefined)?.disp)).filter((d) => d !== undefined && d !== null).map(String);
   const badDates = dates.filter((d) => !/^[A-Z][a-z]{2}-\d{2}-\d{4}$/.test(d) && d.trim() !== '--' && d.trim() !== '');

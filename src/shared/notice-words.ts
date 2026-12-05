@@ -74,6 +74,9 @@ const K = {
   noReader: 'Could not start reading the page',
   allowReader: 'Allow GM_addElement for this script in Tampermonkey',
   noPositions: 'Positions were not read within 3 minutes',
+  viewMissing: 'Fidelity Positions shows only the Overview columns',
+  viewMissingWhat: 'Sector, rates, income, frequency and market cap stay as last read; dividend dates come from Fidelity\'s dividend events',
+  viewMissingFix: 'Choose My View on Fidelity Positions; if it does not load, Fidelity is down and it comes back by itself',
 } as const;
 
 /** every key a notice can carry: the viewer's Russian dictionary must hold each one */
@@ -142,6 +145,10 @@ export const sheetsFailed = (err: unknown): Word[] => [line(K.sheetsFailed), lin
 export const sheetWaitsAllow = (tail: string): Word[] => [line(K.sheetWaits), line(K.sheetTail, { tail }), line(K.sheetAllow)];
 export const NO_READER: Word[] = [line(K.noReader), line(K.allowReader)];
 export const NO_POSITIONS: Word[] = [line(K.noPositions)];
+/** the copied Positions view had no Sector, Ex-date or Dist. yield column (contract grid.view), told once a day */
+export const VIEW_MISSING: Word[] = [line(K.viewMissing), line(K.viewMissingWhat), line(K.viewMissingFix)];
+/** a day between two notices about the same missing view */
+export const VIEW_NOTICE_GAP_MS = 24 * 60 * 60 * 1000;
 
 /**
  * The lines of a notice as text, one item a line. `tr`: the line of a key in the reader's language (the viewer passes
