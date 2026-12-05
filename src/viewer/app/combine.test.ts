@@ -43,8 +43,10 @@ test('income received by how it is taxed: qualified + ordinary and interest = ta
     { shelter: 'free', interest: 0.5, ordinary: 1, qualified: 2 },
     { shelter: 'deferred', interest: 0, ordinary: 0, qualified: 4 },
   ], 7.77);
-  expect(r).toEqual({ total: 22.17, taxable: 6.9, qualified: 3.5, ordinary: 3.4, taxFree: 3.5, deferred: 4, k401: 7.77 });
-  expect(incomeReceived([])).toEqual({ total: 0, taxable: 0, qualified: 0, ordinary: 0, taxFree: 0, deferred: 0, k401: 0 });
+  expect(r).toEqual({ total: 22.17, taxable: 6.9, qualified: 3.5, ordinary: 3.4, unmarked: 0, taxFree: 3.5, deferred: 4, k401: 7.77 });
+  // a taxable dividend not marked yet is taxable, in neither qualified nor ordinary
+  expect(incomeReceived([{ shelter: null, interest: 0, ordinary: 1, qualified: 2, unmarked: 0.25 }], 0)).toMatchObject({ total: 3.25, taxable: 3.25, unmarked: 0.25 });
+  expect(incomeReceived([])).toEqual({ total: 0, taxable: 0, qualified: 0, ordinary: 0, unmarked: 0, taxFree: 0, deferred: 0, k401: 0 });
 });
 
 test('slices: dollars of a name summed over the sources, percents from the summed dollars, the largest first', () => {
@@ -65,7 +67,7 @@ test('an amount cut by shares adds up to the cent, the last part takes the round
 
 test('tax treatment: taxable, tax-free later (Roth IRAs + the 401k\'s Roth part), taxed when taken out (the rest of the retirement money)', () => {
   const s = taxTreatment({ taxable: 1000, roth: 300, deferred: 200, k401: { balance: 1000, putIn: { roth: 250, pretax: 500, employer: 250 } } });
-  expect(s.map((x) => [x.name, x.value])).toEqual([['Taxed when taken out', 950], ['Taxable', 1000], ['Tax-free later (Roth)', 550]].sort((a, b) => (b[1] as number) - (a[1] as number)));
+  expect(s.map((x) => [x.name, x.value])).toEqual([['Tax-deferred', 950], ['Taxable', 1000], ['Tax-free', 550]].sort((a, b) => (b[1] as number) - (a[1] as number)));
   expect(s.reduce((x, y) => x + y.value, 0)).toBe(2500);
   expect(s.reduce((x, y) => x + y.pct, 0)).toBeCloseTo(100);
   expect(taxTreatment({ taxable: 10, roth: 0, deferred: 0 }).map((x) => x.name)).toEqual(['Taxable']);

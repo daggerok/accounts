@@ -28,8 +28,13 @@ export function combinedTotals(parts: readonly BalancePart[]): CombinedTotals {
   return { balance, putIn, dividends, total, totalPct: pctOf(total, putIn), growth: sumUsd([total, -dividends]), today, todayPct: pctOf(today, balance - today) };
 }
 
-/** the owner's sub-levels of a result (2026-12-03): interest and dividends, realized, unrealized; `earnings` is the 401k's one number, not split */
-export const PNL_KINDS = ['interest', 'ordinary', 'qualified', 'earnings', 'shortTerm', 'longTerm', 'unrealized'] as const;
+/**
+ * the owner's sub-levels of a result (2026-12-03): interest and dividends, realized, unrealized; `earnings` is the 401k's
+ * one number, not split; `dividends` the all-time dividends of an account that are not told ordinary or qualified, and
+ * `realized` what a total return holds beyond its income and its unrealized part (realized and other: fees, cash), where
+ * the short and long split is not known
+ */
+export const PNL_KINDS = ['interest', 'dividends', 'ordinary', 'qualified', 'earnings', 'realized', 'shortTerm', 'longTerm', 'unrealized'] as const;
 export type PnlKind = (typeof PNL_KINDS)[number];
 /** a column of the table: Investment, Retirement, the 401k...; a kind the source does not have is left out (shown "--", counted as $0) */
 export interface PnlColumn { id: string; kinds: Partial<Record<PnlKind, number>>; putIn: number }
@@ -55,8 +60,9 @@ export function pnlByKind(columns: readonly PnlColumn[]): PnlByKind {
 }
 
 /** what a Fidelity account received in a window, by kind */
-export interface Received { shelter: Shelter | null; interest: number; ordinary: number; qualified: number }
-export interface IncomeReceived { total: number; taxable: number; qualified: number; ordinary: number; taxFree: number; deferred: number; k401: number }
+// `unmarked`: dividends of a taxable account Fidelity has not marked qualified or ordinary yet (app/income-tax.ts)
+export interface Received { shelter: Shelter | null; interest: number; ordinary: number; qualified: number; unmarked?: number }
+export interface IncomeReceived { total: number; taxable: number; qualified: number; ordinary: number; unmarked: number; taxFree: number; deferred: number; k401: number }
 
 /**
  * Income received in one window (MTD, QTD, YTD) by how it is taxed: the dividends and interest paid into the shown Fidelity
@@ -65,14 +71,15 @@ export interface IncomeReceived { total: number; taxable: number; qualified: num
  * combined: an expected payment needs the pay dates of positions, which only Fidelity has
  */
 export function incomeReceived(fidelity: readonly Received[], k401 = 0): IncomeReceived {
-  const all = (r: Received) => sumUsd([r.interest, r.ordinary, r.qualified]);
+  const all = (r: Received) => sumUsd([r.interest, r.ordinary, r.qualified, r.unmarked ?? 0]);
   const taxable = fidelity.filter((r) => !r.shelter);
   const qualified = sumUsd(taxable.map((r) => r.qualified));
   const ordinary = sumUsd(taxable.map((r) => sumUsd([r.ordinary, r.interest])));
   const taxFree = sumUsd(fidelity.filter((r) => r.shelter === 'free').map(all));
   const deferred = sumUsd(fidelity.filter((r) => r.shelter === 'deferred').map(all));
-  const taxableSum = sumUsd([qualified, ordinary]);
-  return { total: sumUsd([taxableSum, taxFree, deferred, k401]), taxable: taxableSum, qualified, ordinary, taxFree, deferred, k401 };
+  const unmarked = sumUsd(taxable.map((r) => r.unmarked ?? 0));
+  const taxableSum = sumUsd([qualified, ordinary, unmarked]);
+  return { total: sumUsd([taxableSum, taxFree, deferred, k401]), taxable: taxableSum, qualified, ordinary, unmarked, taxFree, deferred, k401 };
 }
 
 /** an allocation of several sources: the dollars of a name summed, the percent of each from the summed dollars, the largest first; an empty slice left out */
@@ -104,7 +111,7 @@ export function cut(amount: number, shares: Readonly<Record<string, number>>): A
 
 /** the balances by how they are taxed later: the Fidelity accounts by shelter, the 401k by the money each of its sources put in */
 export interface TaxTreatmentInput { taxable: number; roth: number; deferred: number; k401?: { balance: number; putIn: { roth: number; pretax: number; employer: number } } }
-export const TAX_TREATMENT_WORDS = { taxable: 'Taxable', free: 'Tax-free later (Roth)', deferred: 'Taxed when taken out' };
+export const TAX_TREATMENT_WORDS = { taxable: 'Taxable', free: 'Tax-free', deferred: 'Tax-deferred' };
 
 /**
  * Tax treatment of the whole scope: taxable accounts; tax-free later = the Roth IRAs + the 401k's Roth part; taxed when

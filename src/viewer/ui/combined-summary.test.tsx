@@ -1,0 +1,73 @@
+/// <reference types="bun" />
+/// <reference types="node" />
+/// <reference lib="esnext" />
+// Summary under a mix of Fidelity and the 401k (the scope tree plan, 2026-12-03): the Separate | Combined switch, the
+// combined cards with every check passing, then what cannot be combined; one source alone: no switch. Made-up data only
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import type { AdpStore } from '../../shared/adp/mykplan';
+import { ROWS, SIDEBAR } from '../../shared/fixtures/grid';
+import { buildDataset } from '../../shared/parse';
+
+beforeAll(() => {
+  GlobalRegistrator.register({ url: 'http://localhost:1237/' });
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+});
+afterAll(() => GlobalRegistrator.unregister());
+
+const STORE: AdpStore = {
+  version: 1, at: '2026-12-01T22:00:00Z', through: '2026-11-30',
+  rows: [
+    { date: '2026-01-15', payDate: '2026-01-15', fund: 'F', type: 'Contribution - Employee Roth 401k', kind: 'contribution', source: 'roth', quantity: 5, price: 20, net: 100 },
+    { date: '2026-01-15', payDate: '2026-01-15', fund: 'F', type: 'Contribution - Employer Match', kind: 'contribution', source: 'match', quantity: 2.5, price: 20, net: 50 },
+    { date: '2026-11-20', payDate: '', fund: 'F', type: 'Dividend', kind: 'dividend', source: '', quantity: 0.5, price: 21, net: 10.5 },
+  ],
+  balances: [{ date: '2026-01-31', fund: 'F', quantity: 7.5, price: 20.2, value: 151.5 }, { date: '2026-11-30', fund: 'F', quantity: 8, price: 22, value: 176 }],
+};
+
+test('a mix: Combined first with every check passing, then Fidelity only and the 401k only; Separate: both pages; one source: no switch', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { ScopeSummary } = await import('./ScopeSummary');
+  const { prefs, setPrefs } = await import('../app/prefs');
+  const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: '2026-12-02T21:00:00.000Z' });
+  ds.history = { X10000001: [{ date: '2026-01-02', value: 1200 }, { date: '2026-12-01', value: 1525.5 }], '200000002': [{ date: '2026-01-02', value: 700 }, { date: '2026-12-01', value: 800 }] };
+  expect(prefs.get().summaryView).toBe('combined');
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  const draw = (withFidelity: boolean, withAdp: boolean) => act(async () => root.render(
+    <ScopeSummary ds={ds} accounts={withFidelity ? ds.accounts : []} adp={withAdp ? STORE : null} hidden={[]} title="All" fidelityTitle="Fidelity" today="2026-12-02" />));
+  await draw(true, true);
+  const box = () => document.querySelector('[data-scope-summary]')!;
+  expect(box().getAttribute('data-scope-summary')).toBe('combined');
+  expect(document.querySelector('[data-summary-view]')).not.toBeNull();
+  const cards = Array.from(document.querySelectorAll('[data-combined-summary] > [data-card]')).map((c) => c.getAttribute('data-card'));
+  expect(cards).toEqual(['mix-balance', 'mix-accounts', 'mix-pnl', 'mix-income', 'mix-put-in', 'mix-tax', 'mix-type', 'mix-sector']);
+  // every check the page does on its own numbers holds
+  expect(document.querySelectorAll('[data-check="fail"]').length).toBe(0);
+  expect(document.querySelectorAll('[data-check="ok"]').length).toBeGreaterThanOrEqual(6);
+  expect(document.querySelectorAll('[data-how]').length).toBe(8);
+  // the Accounts card: the two accounts and the 401k as a row, the total = 1525.50 + 800 + 176
+  expect(document.querySelector('[data-mix-accounts]')!.textContent).toContain('$2,501.50');
+  // the 401k is its own slice in Sector allocation; below: the cards that cannot be combined, Fidelity's without its Balance
+  expect(document.querySelector('[data-card="mix-sector"]')!.textContent).toContain('401k');
+  expect(Array.from(document.querySelectorAll('[data-source-head] h2')).map((h) => h.textContent)).toEqual(['Fidelity only', 'ADP mykplan 401k only']);
+  expect(document.querySelector('[data-summary] [data-card="balance"]')).toBeNull();
+  expect(document.querySelector('[data-summary] [data-card="movers"]')).not.toBeNull();
+  expect(document.querySelector('[data-adp-summary="rest"] [data-card="adp-contributions"]')).not.toBeNull();
+  // Separate: Fidelity first, then ADP mykplan, each as on its own page
+  await act(async () => (document.querySelector('[data-summary-view] [role="radio"]:nth-child(2)') as HTMLElement).click());
+  expect(prefs.get().summaryView).toBe('separate');
+  expect(box().getAttribute('data-scope-summary')).toBe('separate');
+  expect(Array.from(document.querySelectorAll('[data-source-head] h2')).map((h) => h.textContent)).toEqual(['Fidelity', 'ADP mykplan 401k']);
+  expect(document.querySelector('[data-summary] [data-card="balance"]')).not.toBeNull();
+  // one source alone: its page, no switch
+  await draw(true, false);
+  expect(box().getAttribute('data-scope-summary')).toBe('fidelity');
+  expect(document.querySelector('[data-summary-view]')).toBeNull();
+  await draw(false, true);
+  expect(box().getAttribute('data-scope-summary')).toBe('k401');
+  expect(document.querySelector('[data-adp-summary] [data-card="adp-balance"]')).not.toBeNull();
+  await act(async () => root.unmount());
+  setPrefs({ summaryView: 'combined' });
+});

@@ -39,7 +39,9 @@ function HistoryTotals({ shown }: { shown: AdpRow[] }) {
   );
 }
 
-export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { store: AdpStore; hidden: readonly AdpSourceChip[]; today: string }) {
+// `rest`: only the cards the Combined Summary cannot combine (Fund, Contributions, Tax allocation, Dividends and earnings,
+// Fund allocation), in columns under it
+export const AdpSummary = memo(function AdpSummary({ store, hidden, today, rest: onlyRest }: { store: AdpStore; hidden: readonly AdpSourceChip[]; today: string; rest?: boolean }) {
   const series = useMemo(() => adpSeries(store), [store]);
   const holdings = useMemo(() => adpHoldings(store), [store]);
   const slices = useMemo(() => adpSlices(holdings), [holdings]);
@@ -93,8 +95,8 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
     // the chart on two thirds of the width, every other card one below another in the third (owner 2026-12-01: "for
     // chart we can take 2/3 of the columns ... all other plates ... one below another to the right"); a narrower window:
     // the chart on top, the rest in two columns or one under it
-    <div className="-mb-4 lg:-mb-6 xl:grid xl:grid-cols-3 xl:items-start xl:gap-6" data-adp-summary>
-      <div ref={left} className="xl:col-span-2">
+    <div className={onlyRest ? '-mb-4 lg:-mb-6' : '-mb-4 lg:-mb-6 xl:grid xl:grid-cols-3 xl:items-start xl:gap-6'} data-adp-summary={onlyRest ? 'rest' : ''}>
+      {!onlyRest && <div ref={left} className="xl:col-span-2">
       {/* the same card as Fidelity Summary (ui/BalanceCard.tsx); no Today line: the 401k has month ends and the last price
           day, no daily values (owner 2026-11-30: "Today is not applicable for ADP, but for period is"); the period line is
           the gain without the money put in during it, the chosen one then YTD and 1Y (PnlRows). The facts are Fidelity's in
@@ -107,9 +109,9 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today }: { s
           <ReturnFacts facts={facts} />
           <FactRow name={t('Cost basis')} hint={t('Contributions, rollovers and withdrawals up to the last balance')}>{usd(putIn)}</FactRow>
         </>} />
-      </div>
+      </div>}
 
-      <div className="gap-4 md:columns-2 lg:gap-6 xl:columns-1">
+      <div className={`gap-4 md:columns-2 lg:gap-6 ${onlyRest ? 'xl:columns-3' : 'xl:columns-1'}`}>
       {/* the right column in the owner's order (2026-12-01, 2026-12-03): Fund, Contributions, Allocation by tax,
           Dividends and earnings, Allocation by fund. The fund held now, and its official documents (owner: "move plate
           fund on top"; its facts "is not allocation"); (owner: "official info from official site of that fund") */}

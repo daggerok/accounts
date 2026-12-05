@@ -142,5 +142,5 @@ test('the topics speak of the pages of the scope tree; the pages of before only 
   expect(lines[0]).toContain('reference copies');
   // the tree, the Work leaf, the address with its scope, the site map and the notifications map are told
   const text = all.flatMap((x) => x.body).join(' ');
-  ['Work (the ADP Workforce pay)', '#summary/all', 'site map', 'notifications map', 'money sources'].forEach((w) => expect(text).toContain(w));
+  ['Work (the ADP Workforce pay)', '#summary/all', 'site map', 'notifications map', 'money sources', 'Combined | Separate'].forEach((w) => expect(text).toContain(w));
 });

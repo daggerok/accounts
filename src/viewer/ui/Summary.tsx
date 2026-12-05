@@ -77,7 +77,8 @@ function Tickers({ ps, tone, title }: { ps: Position[]; tone: 'gain' | 'loss'; t
 // Memoised with stable props from App (the accounts under useMemo, the rest strings), so a status message of the script
 // or a line of the Sheets log, which draw App again, do not draw the cards again; each part of the numbers is worked out
 // again only when its own inputs change (app/summary.ts)
-export const Summary = memo(function Summary({ ds, accounts, title, titleHint, today }: { ds: Dataset; accounts: Account[]; title: string; titleHint?: string; today: string }) {
+// `rest`: only the cards the Combined Summary cannot combine (Movers, Dividends, Income, Near a 52-week high or low), under it
+export const Summary = memo(function Summary({ ds, accounts, title, titleHint, today, rest }: { ds: Dataset; accounts: Account[]; title: string; titleHint?: string; today: string; rest?: boolean }) {
   // the words follow the language on their own: App drawing again no longer draws this
   useStore(lang);
   const pr = useStore(prefs);
@@ -152,7 +153,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
           at the cards and the footer alone is the gap under them */}
       {/* the balance with Today and the P&L lines on the left, the facts on the right (ui/BalanceCard.tsx); every P&L sets
           the deposits and transfers aside (app/pnl.ts; owner 2026-11-30: "no needs to see a balance change Fidelity") */}
-      <BalanceCard id="balance" head="fidelity" pulse={mark(tot.balance, tot.todayGl, tot.cash)} title={title} titleHint={titleHint}
+      {!rest && <BalanceCard id="balance" head="fidelity" pulse={mark(tot.balance, tot.todayGl, tot.cash)} title={title} titleHint={titleHint}
         series={balance} flows={flows} exact={exact} value={usd(tot.balance)}
         lines={<>
           <ChangeRow usd={tot.todayGl} pct={tot.todayGlPct} text={t('Today')} />
@@ -163,7 +164,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
           <FactRow name={t('Cost basis')}>{usd(tot.costBasis)}</FactRow>
           <FactRow name={t('Cash (core)')}>{usd(tot.cash)}</FactRow>
           {tot.pending !== 0 && <FactRow name={t('Pending activity')} hint={t('Not settled yet: buys, sells and transfers in progress')}>{signedUsd(tot.pending)}</FactRow>}
-        </>} />
+        </>} />}
 
       {/* the ETFs Stocks chips in the middle, the % $ switch by ⤢: a choice of one and a set of chips stand apart, the
           same on Upcoming dividends (owner 2026-12-01: "separate options and multiselections", "switch these buttons groups") */}
@@ -178,7 +179,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
 
       {/* the order as pills in one row on the right of the title row (owner 2026-11-24: buttons in line, like Fidelity's
           1M YTD 1Y 3Y; then "move to the right" for some air after the title); on a narrow card they wrap under it */}
-      <Card id="accounts" pulse={mark(shownAccounts.map((a) => [a.number, a.balance, a.todayGl]))} title={t('Accounts')} tools={(
+      {!rest && <Card id="accounts" pulse={mark(shownAccounts.map((a) => [a.number, a.balance, a.todayGl]))} title={t('Accounts')} tools={(
         <Pills items={ACCOUNT_SORTS} value={pr.accountSort} label={t('Sort accounts by')} labelOf={(k) => sortName[k]} className="justify-end"
           onChange={(k) => animate(() => setPrefs({ accountSort: k }))} />
       )}>
@@ -194,7 +195,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
             </div>
           ))}
         </div>
-      </Card>
+      </Card>}
 
       {/* like Movers (owner 2026-12-01: "this is inconsistent"): ETFs Stocks in the middle, the % $ switch of the Dividends
           order chip by ⤢, how far ahead on the line below (MTD by default) */}
@@ -244,8 +245,8 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
         ) : <Empty text={t('No ex-dividend dates until {date}', { date: siteDate(divsUntil) })} />}
       </Card>
 
-      <Card id="sector" pulse={mark(sectors.map((x) => [x.name, x.value]))} title={t('Sector allocation')} tools={<ViewSwitch id="sector" />} expand={<AllocationBig id="sector" slices={sectors} />}><Allocation id="sector" slices={sectors} /></Card>
-      <Card id="type" pulse={mark(types.map((x) => [x.name, x.value]))} title={t('Security type allocation')} tools={<ViewSwitch id="type" />} expand={<AllocationBig id="type" slices={types} />}><Allocation id="type" slices={types} /></Card>
+      {!rest && <Card id="sector" pulse={mark(sectors.map((x) => [x.name, x.value]))} title={t('Sector allocation')} tools={<ViewSwitch id="sector" />} expand={<AllocationBig id="sector" slices={sectors} />}><Allocation id="sector" slices={sectors} /></Card>}
+      {!rest && <Card id="type" pulse={mark(types.map((x) => [x.name, x.value]))} title={t('Security type allocation')} tools={<ViewSwitch id="type" />} expand={<AllocationBig id="type" slices={types} />}><Allocation id="type" slices={types} /></Card>}
       {/* MTD / M | QTD / Q | YTD / Y, the shortest first (owner 2026-11-30: "use proper order MTD QTD YTD All time"): each is meant to show received so far / the total of the current
           calendar year, quarter and month (received and still to come), with a bar of the received share. Received so far
           is `--` and the bar an empty track until the transactions history is read; the total is the dividends from each

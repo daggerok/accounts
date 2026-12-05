@@ -10,15 +10,17 @@ import { Card } from './Card';
 // balance headers? fix it"; the scope tree plan 2026-12-03: one Balance card for any scope): the head (BalanceHead: the
 // balance with its change lines on the left, the facts on the right), the chart with its periods under it, and the
 // chart big in the ⤢ window. Each page keeps its own period (`of`)
-export function BalanceCard({ id, head, title, titleHint, pulse, value, lines, facts, series, of, flows, exact, empty, tall }: {
+// `extra`: under the chart (the combined card's check line and how it is computed)
+export function BalanceCard({ id, head, title, titleHint, pulse, value, lines, facts, series, of, flows, exact, empty, tall, extra }: {
   id: string; head: string; title: string; titleHint?: string; pulse: PulseMark;
   value: string; lines: ReactNode; facts: ReactNode;
-  series: Point[]; of?: PeriodPref; flows: Flows; exact?: Exact; empty?: string; tall?: number;
+  series: Point[]; of?: PeriodPref; flows: Flows; exact?: Exact; empty?: string; tall?: number; extra?: ReactNode;
 }) {
   return (
     <Card id={id} pulse={pulse} title={title} titleHint={titleHint} expand={<BalanceChart series={series} of={of} flows={flows} exact={exact} big empty={empty} />}>
       <BalanceHead id={head} value={value} lines={lines} facts={facts} />
       <BalanceChart series={series} of={of} flows={flows} exact={exact} empty={empty} tall={tall} />
+      {extra}
     </Card>
   );
 }
