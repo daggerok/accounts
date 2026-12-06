@@ -11,6 +11,12 @@ export const TRIP_STALE_MS = 10 * 60_000; // an older trip is forgotten: Positio
 
 export type Trip = { from: string; at: number };
 
+// the script's own way to Positions (owner 2026-12-06: after a read the tab goes back to the Summary "unless you opened
+// Positions by hand in the last 10 minutes"): marked right before it leaves, so the next Positions page knows it was not
+// opened by hand
+export const SENT_KEY = 'accounts.sentToPositions'; // { at } in Tampermonkey storage
+export const SENT_MAX_MS = 60_000; // a page that loads later than this after the mark was opened by hand
+
 const positions = (url: URL) => /\/portfolio\/positions/.test(url.pathname);
 
 /** the page to come back to: a portfolio page of Fidelity other than Positions */
@@ -53,4 +59,19 @@ export function pageName(href: string): string {
   } catch {
     return 'portfolio';
   }
+}
+
+/** when this Positions page counts as opened by hand: its load, unless the script sent it here a moment ago */
+export function handAtLoad(sent: unknown, now: number): number {
+  const at = (sent as { at?: unknown } | null)?.at;
+  return typeof at === 'number' && now - at >= 0 && now - at < SENT_MAX_MS ? 0 : now;
+}
+
+/**
+ * Positions without a trip goes on to the Summary (owner 2026-12-06, "previously we were back to summary"): after a
+ * read, once nothing runs, unless the owner opened or used this page by hand (`handAt`: the load of a page opened by
+ * hand, a click, a key or a scroll on it) in the last 10 minutes
+ */
+export function backToSummary(p: { now: number; handAt: number; read: boolean; busy: boolean }): boolean {
+  return p.read && !p.busy && p.now - p.handAt >= TRIP_STALE_MS;
 }
