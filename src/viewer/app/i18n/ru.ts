@@ -715,6 +715,8 @@ export const RU: Record<string, string> = {
   'DRIP price': 'Цена DRIP',
   'Reinvested': 'Реинвестировано',
   'DRIP $': 'DRIP $',
+  'Dist. yield %': 'Дох. выплат %',
+  "Fidelity's distribution yield of the ticker today, as the Dist. rate of Positions: the yearly payments as a share of the price. The same on every line of the ticker; \"--\" when no account holds it any more, sorted as 0": 'Доходность выплат тикера по Fidelity на сегодня, как Ставка выплат в Positions: выплаты за год как доля цены. Одна и та же на всех строках тикера; "--", если тикера больше нет ни на одном счёте, сортируется как 0',
   'Left as cash': 'Осталось деньгами',
   'Qualified': 'Квалиф.',
   'How the dividends are taxed: qualified or not by the payments of this year, tax-free in a Roth account, likely when no payment was seen yet': 'Как облагаются дивиденды: квалифицированные или нет по выплатам этого года, без налога на счёте Roth, вероятно - если выплат ещё не было',

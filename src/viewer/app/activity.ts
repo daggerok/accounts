@@ -181,3 +181,17 @@ export function payParts(lines: PayLine[]): Array<{ part: PayPart; usd: number }
   const t = payTotals(lines);
   return (['paid', 'reinvested', 'cash'] as const).map((part) => ({ part, usd: t[part] })).filter((x) => x.usd !== 0);
 }
+
+/**
+ * Dist. yield % of a ticker for the Activity lines (owner 2026-12-06: "add Dist Yield % column in between Qualified and
+ * Paid"): Fidelity's distribution yield of the position (the Dist. rate of Positions, the same for every account that
+ * holds it), by ticker. A ticker not held any more has none: the line shows "--", which sorts as 0 (PR 484)
+ */
+export function distYields(positions: ReadonlyArray<{ symbol?: string; distRate?: number }>): Map<string, number> {
+  const out = new Map<string, number>();
+  positions.forEach((p) => {
+    const symbol = (p.symbol ?? '').trim();
+    if (symbol && !out.has(symbol) && typeof p.distRate === 'number' && Number.isFinite(p.distRate)) out.set(symbol, p.distRate);
+  });
+  return out;
+}
