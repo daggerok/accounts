@@ -195,8 +195,13 @@ export const CombinedSummary = memo(function CombinedSummary({ ds, accounts, adp
         </div>
         {income.every((x) => x.v === null)
           ? <p className="text-xs text-slate-500 dark:text-slate-400">{t('Needs the transactions history: update the script (the button in the navbar), then open Fidelity once')}</p>
-          : <CheckLine ok={income.every(({ v }) => !v || (sameUsd(v.total, v.taxable + v.taxFree + v.deferred + v.k401) && sameUsd(v.taxable, v.qualified + v.ordinary + v.unmarked)))}
-            text={t('taxable + tax-free + tax-deferred + 401k = the total of each period; qualified + ordinary and interest + not marked = taxable')} />}
+          // two checks, a line each (owner 2026-12-06: "try to use oneliner ... or two lines"): one long line wrapped
+          : (
+            <div className="flex flex-col gap-1" data-income-checks>
+              <CheckLine ok={income.every(({ v }) => !v || sameUsd(v.total, v.taxable + v.taxFree + v.deferred + v.k401))} text={t('taxable + tax-free + tax-deferred + 401k = the total of each period')} />
+              <CheckLine ok={income.every(({ v }) => !v || sameUsd(v.taxable, v.qualified + v.ordinary + v.unmarked))} text={t('qualified + ordinary and interest + not marked = taxable')} />
+            </div>
+          )}
         <How>
           <p>{t('Received = the dividends and interest paid into the shown Fidelity accounts + the dividends and earnings of the 401k, in the same calendar window (since the 1st of the month, of the quarter, of the year)')}</p>
           <p>{t('Only what was received is combined: the expected part of the Income card needs pay dates of positions, which only Fidelity has; it stays in the Fidelity card below')}</p>
