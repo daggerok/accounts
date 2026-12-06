@@ -56,9 +56,11 @@ function Popup({ n, leaving, onLeave }: { n: Notice; leaving: boolean; onLeave: 
   // operation in bold"), the numbers or the error details under it
   const rows = say(n.words, n);
   return (
+    // a little see-through, what is behind it blurred (owner 2026-12-06: "a little bit transparent and what we see in bg
+    // must be blured"): 80% of the surface keeps the text contrast
     <div ref={box} role={error ? 'alert' : 'status'} data-notice={n.level} data-leaving={leaving || undefined} data-held={held || undefined}
       onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}
-      className={`notice pointer-events-auto flex min-h-[3.375rem] items-start gap-3 rounded-2xl border bg-white px-6 py-2 text-sm text-slate-800 shadow-lg dark:bg-slate-900 dark:text-slate-100 ${leaving ? 'out' : ''}`}
+      className={`notice pointer-events-auto flex min-h-[3.375rem] items-start gap-3 rounded-2xl border bg-white/80 px-6 py-2 text-sm text-slate-800 shadow-lg backdrop-blur-md dark:bg-slate-900/80 dark:text-slate-100 ${leaving ? 'out' : ''}`}
       style={{ borderColor: accent }}>
       <NoticeDot level={n.level} />
       <span className="flex min-w-0 flex-1 flex-col break-words" data-notice-lines>
