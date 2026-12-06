@@ -298,8 +298,8 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   const held = useMemo(() => Array.from(new Set(ds.positions.filter((p) => p.kind === 'position' && p.symbol).map((p) => p.symbol))).sort(), [ds.positions]);
   const rangesOn = cols.some((c) => isRangeKey(c.key)) || isRangeKey(pr.sort.key) || Object.keys(pr.filters).some((k) => isRangeKey(k) && !!pr.filters[k]!.trim());
   const rangesState = useRanges(rangesOn, held);
-  // the third source, Fidelity's own price history of held funds, comes with the userscript later (plan price-ranges phase 4)
-  const all = useMemo(() => withRanges(base, rangesState, undefined), [base, rangesState]);
+  // the third source: Fidelity's own price history of held funds, read once a day by the userscript (fidelity_price_ranges)
+  const all = useMemo(() => withRanges(base, rangesState, ds.ranges), [base, rangesState, ds.ranges]);
   const several = accounts.length > 1;
   // the table glows when a new read changed the shown positions (app/pulse.ts)
   const pulseOn = usePulse({ key: useMemo(() => pulseKey(all.map((p) => [p.account, p.symbol, p.quantity, p.lastPrice])), [all]), version: ds.builtAt, site: 'fidelity' }, t('Fidelity Positions'));

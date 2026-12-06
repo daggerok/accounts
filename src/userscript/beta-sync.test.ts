@@ -2,7 +2,8 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { CHART_URL, ETF_SCREENER_URL, STOCK_SCREENER_URL } from '../shared/beta';
+import { ETF_SCREENER_URL, STOCK_SCREENER_URL } from '../shared/beta';
+import { CHART_URL } from '../shared/chart';
 import type { Dataset, Position } from '../shared/model';
 import { betaAllowed, betaRequest, betasDue, heldSymbols, readBetas, type BetaRequest } from './beta-sync';
 

@@ -7,6 +7,7 @@ import type { PerfRow } from '../performance';
 import type { TaxSummaryRow } from '../tax-summary';
 import { oldFieldNames, snakeCase } from '../snake';
 import { BETA_SOURCES, type BetaSource } from '../beta';
+import { RANGE_WINDOWS, type RangeWindow } from '../price-ranges';
 import type { Account, Position } from '../model';
 import type { Txn } from '../transactions';
 import type { AdpBalance, AdpTxn } from '../adp/mykplan';
@@ -303,6 +304,21 @@ export const BETAS = defineTab<BetaRow>('fidelity_betas', [
   { key: 'asOf', kind: 'text' },
 ], (r) => r.symbol);
 
+// the price ranges 1W to 10Y of held funds from Fidelity's own price history (shared/price-ranges.ts,
+// userscript/ranges-sync.ts), one row per symbol: the day and price of the last close, the day of the first one, then
+// the lowest and highest daily close of each window (empty where the history is shorter than the window); public
+// prices of symbols only, rewritten after the daily run
+export type RangeColumn = `${'low' | 'high'}_${Lowercase<RangeWindow>}`;
+export type PriceRangeRow = { symbol: string; asOf: string; close: number; since: string } & Partial<Record<RangeColumn, number>>;
+/** low_1w, high_1w, low_1m, ... high_10y: the columns of the windows, in the order of RANGE_WINDOWS */
+export const RANGE_COLUMNS: Array<{ window: RangeWindow; low: RangeColumn; high: RangeColumn }> = RANGE_WINDOWS.map((w) => ({ window: w, low: `low_${w.toLowerCase()}` as RangeColumn, high: `high_${w.toLowerCase()}` as RangeColumn }));
+export const PRICE_RANGES = defineTab<PriceRangeRow>('fidelity_price_ranges', ([
+  { key: 'symbol', as: 'symbol_name', kind: 'text' },
+  { key: 'asOf', kind: 'text' },
+  { key: 'close', kind: 'num' },
+  { key: 'since', kind: 'text' },
+] as Col<PriceRangeRow>[]).concat(RANGE_COLUMNS.reduce<Col<PriceRangeRow>[]>((all, c) => all.concat([{ key: c.low, kind: 'num', optional: true }, { key: c.high, kind: 'num', optional: true }]), [])), (r) => r.symbol);
+
 // Fidelity's own investment results per account and standard period (shared/performance.ts), rewritten after each read
 export const PERFORMANCE = defineTab<PerfRow>('fidelity_performance', [
   { key: 'account', as: 'account_number', kind: 'text' },
@@ -389,7 +405,7 @@ export const WORKFORCE_W2 = defineTab<W2>('adp_workforce_w2', [
 ], (r) => key(r.year, r.form, r.jurisdiction, r.label));
 WORKFORCE_W2.repeats = true;
 
-// when each data set was last written (one row per set: summary, positions, transactions, betas, performance, taxes, adp): the viewer watches this
+// when each data set was last written (one row per set: summary, positions, transactions, betas, ranges, performance, taxes, adp): the viewer watches this
 // small tab and reads back only the sets that changed
 export interface UpdateRow { set: string; at: string }
 export const UPDATES = defineTab<UpdateRow>('fidelity_updates', [
@@ -397,4 +413,4 @@ export const UPDATES = defineTab<UpdateRow>('fidelity_updates', [
   { key: 'at', as: 'updated_at', kind: 'text' },
 ], (r) => r.set);
 
-export const TAB_NAMES = [ACCOUNTS.name, POSITIONS.name, BALANCES.name, WIDE_TAB, TRANSACTIONS.name, TXN_SYNCED.name, BETAS.name, PERFORMANCE.name, TAX_SUMMARY.name, UPDATES.name, ADP_TRANSACTIONS.name, ADP_BALANCES.name, WORKFORCE_PAY.name, WORKFORCE_W2.name];
+export const TAB_NAMES = [ACCOUNTS.name, POSITIONS.name, BALANCES.name, WIDE_TAB, TRANSACTIONS.name, TXN_SYNCED.name, BETAS.name, PRICE_RANGES.name, PERFORMANCE.name, TAX_SUMMARY.name, UPDATES.name, ADP_TRANSACTIONS.name, ADP_BALANCES.name, WORKFORCE_PAY.name, WORKFORCE_W2.name];

@@ -8,7 +8,8 @@
 // ETF gets the S&P 500 beta the app talks about whenever its prices allow (owner 2026-11-26: "yes, do all three").
 // Cash (the core position) is 0 without a request. A symbol that fails today keeps yesterday's beta; a failure never
 // touches the positions read
-import { BENCHMARK, CHART_BATCH, CHART_URL, ETF_SCREENER_URL, SCREEN_BATCH, STOCK_SCREENER_URL, askable, chartUrl, computedBeta, parseChart, parseJsonp, screenerBetas, screenerBody, slashVariant, type Beta, type Betas, type ScreenerKind } from '../shared/beta';
+import { BENCHMARK, CHART_BATCH, ETF_SCREENER_URL, SCREEN_BATCH, STOCK_SCREENER_URL, askable, computedBeta, screenerBetas, screenerBody, slashVariant, type Beta, type Betas, type ScreenerKind } from '../shared/beta';
+import { chartAllowed, chartUrl, parseChart, parseJsonp } from '../shared/chart';
 import type { Finding } from '../shared/contract';
 import type { FetchLike } from '../shared/sheets/client';
 import type { Dataset } from '../shared/model';
@@ -18,8 +19,7 @@ export type BetaRequest = (method: 'GET' | 'POST', url: string, body?: string) =
 /** the only requests this file may send: a POST of the two screeners, a GET of the price history */
 export function betaAllowed(method: string, url: string): boolean {
   if (method === 'POST') return url === STOCK_SCREENER_URL || url === ETF_SCREENER_URL;
-  if (method === 'GET') return url.startsWith(`${CHART_URL}?`) && url.indexOf('#') < 0;
-  return false;
+  return chartAllowed(method, url);
 }
 
 /** the allowlisted read over a fetch (gmFetch in the script); anything else is refused before it leaves */

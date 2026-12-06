@@ -6,8 +6,9 @@
 // daily over the last year. Only what has too little history for both falls back to the ETF screener's 3Y beta, which is
 // Morningstar's and may be measured against the fund's category index, not the S&P 500 (owner 2026-11-26: "I have a
 // feeling that my beta numbers are not so low"). Cash (the core money market) is 0. Framework free: the userscript
-// collects, the viewer only reads the fidelity_betas tab
+// collects, the viewer only reads the fidelity_betas tab. The price history request and its answer: chart.ts
 import type { Position } from './model';
+import type { Series } from './chart';
 
 export type BetaSource = 'stock5y' | 'stock3y' | 'stock1y' | 'etf3y' | 'calcMonthly' | 'calcDaily' | 'cash';
 export const BETA_SOURCES: readonly BetaSource[] = ['stock5y', 'stock3y', 'stock1y', 'etf3y', 'calcMonthly', 'calcDaily', 'cash'];
@@ -17,7 +18,6 @@ export type Betas = Record<string, Beta>;
 
 export const STOCK_SCREENER_URL = 'https://research2.fidelity.com/pi/stock-screener/LoadResults';
 export const ETF_SCREENER_URL = 'https://research2.fidelity.com/pi/etf-screener/LoadResults';
-export const CHART_URL = 'https://fastquote.fidelity.com/service/marketdata/historical/chart/json';
 export const BENCHMARK = 'SPY';
 export const SCREEN_BATCH = 100; // tickers per screener request (RowCount 500 below; 1000 answers 0 matches)
 export const CHART_BATCH = 10; // symbols per price history request, SPY comes on top
@@ -109,59 +109,7 @@ export function screenerBetas(kind: ScreenerKind, answer: unknown, asOf: string)
  */
 export const slashVariant = (sym: string): string | null => (sym.length >= 4 && /^[A-Z]+$/.test(sym) ? `${sym.slice(0, -1)}/${sym.slice(-1)}` : null);
 
-export type BarWidth = 'DAILY' | 'WEEKLY' | 'MONTHLY';
 const two = (n: number): string => String(n).padStart(2, '0');
-const chartDay = (d: Date, end: boolean): string => `${d.getFullYear()}/${two(d.getMonth() + 1)}/${two(d.getDate())}-${end ? '23:59:59' : '00:00:00'}`;
-
-/** the price history request the quote pages make: several symbols at once, JSONP with `callback` (required) */
-export function chartUrl(symbols: string[], from: Date, to: Date, bar: BarWidth, callback = 'cb'): string {
-  const q: Array<[string, string]> = [['corpActions', 'Y'], ['timestamp', 'start'], ['symbols', symbols.join(',')], ['startDate', chartDay(from, false)], ['endDate', chartDay(to, true)], ['barWidth', bar], ['extendedHours', 'N'], ['productid', 'researchexperience'], ['callback', callback]];
-  return `${CHART_URL}?${q.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`;
-}
-
-/** the JSON inside a JSONP answer: optional whitespace, name(, JSON, ), optional ; */
-export function parseJsonp(text: string): unknown {
-  const m = /^\s*[\w$.]+\s*\(([\s\S]*)\)\s*;?\s*$/.exec(text);
-  if (!m) throw new Error('the price history answer is not JSONP');
-  return JSON.parse(m[1]!) as unknown;
-}
-
-export interface Bar { date: string; close: number }
-export interface Series { bars: Bar[]; dividends: Record<string, number> } // dividends: ex-date (YYYY-MM-DD) -> cash per share
-
-/** symbol -> its bars (oldest first) and cash dividends; throws when the answer has another shape */
-export function parseChart(json: unknown): Record<string, Series> {
-  const list = (json as { Symbol?: unknown } | null)?.Symbol;
-  if (!Array.isArray(list)) throw new Error('no Symbol list in the price history answer');
-  const out: Record<string, Series> = {};
-  list.forEach((raw) => {
-    const s = raw as { Identifier?: string; RequestedSymbol?: string; BarList?: { BarRecord?: unknown }; CorporateActions?: { CorporateActionsList?: unknown } };
-    const sym = String(s.RequestedSymbol || s.Identifier || '').trim().toUpperCase();
-    if (!sym) return;
-    const recs = Array.isArray(s.BarList?.BarRecord) ? (s.BarList!.BarRecord as Array<{ lt?: string; cl?: string }>) : [];
-    const bars: Bar[] = [];
-    recs.forEach((b) => {
-      const m = /^(\d{4})\/(\d{2})\/(\d{2})/.exec(String(b.lt ?? ''));
-      const close = Number(b.cl);
-      if (m && Number.isFinite(close) && close > 0) bars.push({ date: `${m[1]}-${m[2]}-${m[3]}`, close });
-    });
-    bars.sort((a, b) => (a.date < b.date ? -1 : 1));
-    const dividends: Record<string, number> = {};
-    const acts = Array.isArray(s.CorporateActions?.CorporateActionsList) ? (s.CorporateActions!.CorporateActionsList as Array<{ actionType?: string; rate?: string; exDate?: string }>) : [];
-    acts.forEach((a) => {
-      // cash dividends only (CD.R regular, other CD.* kinds too); splits and the rest are not income
-      if (!/^CD\b/.test(String(a.actionType ?? ''))) return;
-      const rate = Number(a.rate);
-      const secs = Number(a.exDate);
-      if (!Number.isFinite(rate) || rate <= 0 || !Number.isFinite(secs) || secs <= 0) return;
-      const day = new Date(secs * 1000).toISOString().slice(0, 10);
-      dividends[day] = (dividends[day] ?? 0) + rate;
-    });
-    out[sym] = { bars, dividends };
-  });
-  return out;
-}
-
 // a period return beyond these is taken for an unadjusted split, not a move, and left out
 const SPLIT_GUARD: Record<'MONTHLY' | 'DAILY', [number, number]> = { MONTHLY: [-0.6, 1.5], DAILY: [-0.4, 0.6] };
 const prevMonth = (ym: string): string => {

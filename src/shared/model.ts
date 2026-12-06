@@ -8,7 +8,7 @@ import { cleanBetas, type Betas } from './beta';
 import { cleanPerf, type Performance } from './performance';
 import { cleanTaxSummary, type TaxSummary } from './tax-summary';
 import { mergeHistory, type History } from './history';
-import type { SymbolRanges } from './price-ranges';
+import { cleanRanges, type SymbolRanges } from './price-ranges';
 
 export const DATASET_VERSION = 1;
 
@@ -91,6 +91,10 @@ export interface Dataset {
   // Fidelity's Tax Info YTD summary per tax year and account (src/shared/tax-summary.ts), read along with the other reads
   taxSummary?: TaxSummary;
   taxSummaryAt?: string; // ISO time of the last read
+  // the price ranges 1W to 10Y of held funds from Fidelity's own price history (shared/price-ranges.ts), read once a day
+  // by the userscript (userscript/ranges-sync.ts): the viewer's third source after the Stocks and ETFs feeds
+  ranges?: Record<string, SymbolRanges>;
+  rangesAt?: string; // ISO time of the last run
 }
 
 export const emptyDataset = (builtAt: string): Dataset => ({ version: DATASET_VERSION, builtAt, asOf: null, accounts: [], positions: [], warnings: [] });
@@ -105,7 +109,7 @@ export function parseDataset(json: string): Dataset | null {
     const d = JSON.parse(json) as Partial<Dataset>;
     if (!d || d.version !== DATASET_VERSION || typeof d.builtAt !== 'string') return null;
     const history = d.history && typeof d.history === 'object' && !Array.isArray(d.history) ? d.history : undefined;
-    return { version: d.version, builtAt: d.builtAt, asOf: d.asOf ?? null, accounts: Array.isArray(d.accounts) ? d.accounts : [], positions: Array.isArray(d.positions) ? d.positions.map(snakeFields) : [], warnings: Array.isArray(d.warnings) ? d.warnings : [], history, historyAt: typeof d.historyAt === 'string' ? d.historyAt : undefined, betas: cleanBetas(d.betas), betasAt: typeof d.betasAt === 'string' ? d.betasAt : undefined, performance: cleanPerf(d.performance), performanceAt: typeof d.performanceAt === 'string' ? d.performanceAt : undefined, taxSummary: cleanTaxSummary(d.taxSummary), taxSummaryAt: typeof d.taxSummaryAt === 'string' ? d.taxSummaryAt : undefined };
+    return { version: d.version, builtAt: d.builtAt, asOf: d.asOf ?? null, accounts: Array.isArray(d.accounts) ? d.accounts : [], positions: Array.isArray(d.positions) ? d.positions.map(snakeFields) : [], warnings: Array.isArray(d.warnings) ? d.warnings : [], history, historyAt: typeof d.historyAt === 'string' ? d.historyAt : undefined, betas: cleanBetas(d.betas), betasAt: typeof d.betasAt === 'string' ? d.betasAt : undefined, performance: cleanPerf(d.performance), performanceAt: typeof d.performanceAt === 'string' ? d.performanceAt : undefined, taxSummary: cleanTaxSummary(d.taxSummary), taxSummaryAt: typeof d.taxSummaryAt === 'string' ? d.taxSummaryAt : undefined, ranges: cleanRanges(d.ranges), rangesAt: typeof d.rangesAt === 'string' ? d.rangesAt : undefined };
   } catch {
     return null;
   }
@@ -145,6 +149,6 @@ export function mergeDatasets(prev: Dataset | null, next: Dataset): Dataset {
   const positions = prev.positions.filter((p) => !fresh.has(p.account)).concat(keepViewValues(prev.positions, next.positions));
   const history = prev.history || next.history ? mergeHistory(prev.history, next.history) : undefined;
   const historyAt = [prev.historyAt, next.historyAt].filter(Boolean).sort().pop();
-  // the betas come from their own daily run, a read of the grid has none: the stored ones stay
-  return { ...next, accounts: Array.from(accounts.values()), positions, history, historyAt, betas: next.betas ?? prev.betas, betasAt: next.betasAt ?? prev.betasAt, performance: next.performance ?? prev.performance, performanceAt: next.performanceAt ?? prev.performanceAt, taxSummary: next.taxSummary ?? prev.taxSummary, taxSummaryAt: next.taxSummaryAt ?? prev.taxSummaryAt };
+  // the betas and the price ranges come from their own daily runs, a read of the grid has none: the stored ones stay
+  return { ...next, accounts: Array.from(accounts.values()), positions, history, historyAt, betas: next.betas ?? prev.betas, betasAt: next.betasAt ?? prev.betasAt, performance: next.performance ?? prev.performance, performanceAt: next.performanceAt ?? prev.performanceAt, taxSummary: next.taxSummary ?? prev.taxSummary, taxSummaryAt: next.taxSummaryAt ?? prev.taxSummaryAt, ranges: next.ranges ?? prev.ranges, rangesAt: next.rangesAt ?? prev.rangesAt };
 }

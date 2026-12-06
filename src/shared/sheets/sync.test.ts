@@ -5,8 +5,8 @@ import { expect, test } from 'bun:test';
 import { ROWS, SIDEBAR } from '../fixtures/grid';
 import { buildDataset } from '../parse';
 import { SheetsError } from './client';
-import { DATA_SETS, SET_TABS, balanceRows, betaRows, betasFromRows, changedSets, readSets, datasetFromTabs, dayOf, fingerprint, parseSignal, positionRows, syncedRows, txnStoreFromTabs, wideRows } from './sync';
-import { ACCOUNTS, ADP_BALANCES, ADP_TRANSACTIONS, BALANCES, BETAS, POSITIONS, TAB_NAMES, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED } from './tabs';
+import { DATA_SETS, SET_TABS, balanceRows, betaRows, betasFromRows, rangeRows, rangesFromRows, changedSets, readSets, datasetFromTabs, dayOf, fingerprint, parseSignal, positionRows, syncedRows, txnStoreFromTabs, wideRows } from './sync';
+import { ACCOUNTS, ADP_BALANCES, ADP_TRANSACTIONS, BALANCES, BETAS, POSITIONS, PRICE_RANGES, TAB_NAMES, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED } from './tabs';
 import { taxSummaryRows, type TaxSummary } from '../tax-summary';
 import type { TxnStore } from '../transactions';
 
@@ -185,4 +185,33 @@ test('the tax summary round-trips through fidelity_tax_summary, goes into the sh
   expect(await readSets(fake, ['taxes'])).toEqual({ taxes: rows });
   const missing = { readRows: async <T,>(spec: { name: string }): Promise<T[]> => { throw new SheetsError(`Google Sheets 400 on read ${spec.name}`, 400); } };
   expect(await readSets(missing, ['taxes'])).toEqual({ taxes: [] });
+});
+
+test('price ranges round-trip through fidelity_price_ranges, go into the shown dataset and print without the run time', async () => {
+  // made-up funds and prices (public repo)
+  const ranges = {
+    AAAAX: { asOf: '2026-11-24', close: 20.5, since: '2015-01-02', low: [20.1, 19, 18, 17, 16, 15, 14, 13, 12.25], high: [21, 22, 23, 24, 25, 26, 27, 28, 29.5], source: 'fidelity' as const },
+    BBBBX: { asOf: '2026-11-24', close: 10, since: '2025-03-05', low: [9.9, 9.5, 9, 8.5, 8, null, null, null, null], high: [10.2, 10.5, 11, 11.5, 12, null, null, null, null], source: 'fidelity' as const },
+  };
+  expect(PRICE_RANGES.columns).toEqual(['symbol_name', 'as_of', 'close', 'since', 'low_1w', 'high_1w', 'low_1m', 'high_1m', 'low_1q', 'high_1q', 'low_6m', 'high_6m', 'low_1y', 'high_1y', 'low_2y', 'high_2y', 'low_3y', 'high_3y', 'low_5y', 'high_5y', 'low_10y', 'high_10y']);
+  expect(TAB_NAMES).toContain('fidelity_price_ranges');
+  expect(SET_TABS.ranges).toEqual(['fidelity_price_ranges']);
+  const cells = PRICE_RANGES.toRow(rangeRows(ranges)[1]!);
+  expect(cells.slice(0, 6)).toEqual(['BBBBX', '2026-11-24', 10, '2025-03-05', 9.9, 10.2]);
+  expect(cells.slice(14)).toEqual(['', '', '', '', '', '', '', '']); // the windows the fund is too young for
+  // a sheet gives numbers back as numbers or as text: both read
+  const rows = rangeRows(ranges).map((r) => PRICE_RANGES.fromRow(PRICE_RANGES.toRow(r).map((c) => (typeof c === 'number' ? String(c) : c)))!);
+  expect(rangesFromRows(rows)).toEqual(ranges);
+  const shown = datasetFromTabs(ds, { ranges: rows })!;
+  expect(shown.ranges).toEqual(ranges);
+  expect(shown.rangesAt).toBe(ds.builtAt);
+  expect(shown.positions).toEqual(ds.positions);
+  expect(datasetFromTabs(shown, { ranges: [] })!.ranges).toEqual(ranges); // an empty or missing tab keeps the shown ranges
+  const data = { ds: { ...ds, ranges, rangesAt: '2026-11-24T10:00:00.000Z' }, store };
+  expect(fingerprint('ranges', { ...data, ds: { ...data.ds, rangesAt: '2026-11-25T10:00:00.000Z' } })).toBe(fingerprint('ranges', data)!);
+  expect(fingerprint('ranges', { ds: { ...ds, ranges: { ...ranges, AAAAX: { ...ranges.AAAAX, close: 20.75 } } }, store })).not.toBe(fingerprint('ranges', data)!);
+  expect(fingerprint('ranges', { ds, store })).toBeNull();
+  expect(DATA_SETS).toContain('ranges');
+  const missing = { readRows: async <T,>(spec: { name: string }): Promise<T[]> => { throw new SheetsError(`Google Sheets 400 on read ${spec.name}`, 400); } };
+  expect(await readSets(missing, ['ranges'])).toEqual({ ranges: [] });
 });

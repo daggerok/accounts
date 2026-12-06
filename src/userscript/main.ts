@@ -29,6 +29,7 @@ import { parseTxnStore, type TxnStore } from '../shared/transactions';
 import { TAX_DETAIL_URL, markQualified, mergeMarks, parseTaxDetail, parseTaxStore, taxRequest, taxable, withYear, yearsToRead, type TaxStore } from '../shared/tax';
 import { EMPTY_STORE, OVERLAP_DAYS, PARSER, RECENT_DAYS, lastTxnsRead, needRefill, parserBehind, readTransactions, refill, refilled, sameTxns } from './transactions-sync';
 import { betaRequest, betasDue, readBetas } from './beta-sync';
+import { rangesDue, rangesRequest, readRanges } from './ranges-sync';
 import { brokenProblems, checkBalanceHistory, checkGridRows, checkPage, checkTransactions, findingsOf, mergeReport, type Finding, type Report } from '../shared/contract';
 // what a read of the positions grid checks (contract.ts ids)
 const GRID_CHECKS = ['grid.api', 'grid.rowTypes', 'grid.fields', 'grid.dates', 'grid.percents', 'grid.view', 'sidebar', 'asOf', 'refresh'];
@@ -41,7 +42,7 @@ import { parseNoticeLog, recordNotice } from '../shared/notice-log';
 import { outageText, sourceSide } from '../shared/site-trouble';
 import { readAsOf, readSidebar } from './read';
 import { GOOGLE_KEY, gmFetch, handoffSheet, usableHandoff, setsAfterRead, writeKept, type KeptPrints } from './sheets-gm';
-import { NO_POSITIONS, NO_READER, OUTAGE_NOTICE_GAP_MS, VIEW_MISSING, VIEW_NOTICE_GAP_MS, jobTrouble, siteOutage, SHEETS_WAITING, balancesRead, betasFailed, betasRead, fidelityChanged, adpMaintenance, adpRead, adpSiteDown, workforceSigninFailed, workforceTrouble, WORKFORCE_SSO_OWNER, perfRead, taxSummaryRead, workforceRead, codeAsked, loginNotForm, loginRefused, loginTooSoon, jobFailed, positionsRead, say, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
+import { NO_POSITIONS, NO_READER, OUTAGE_NOTICE_GAP_MS, VIEW_MISSING, VIEW_NOTICE_GAP_MS, jobTrouble, siteOutage, SHEETS_WAITING, balancesRead, betasFailed, betasRead, rangesFailed, rangesRead, fidelityChanged, adpMaintenance, adpRead, adpSiteDown, workforceSigninFailed, workforceTrouble, WORKFORCE_SSO_OWNER, perfRead, taxSummaryRead, workforceRead, codeAsked, loginNotForm, loginRefused, loginTooSoon, jobFailed, positionsRead, say, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
 import { PIN_KEY, allowPin, declinePin, idTail, pinStep, readPin, type PinStep } from './pin';
 import { DATA_SETS, type DataSet, type SetData } from '../shared/sheets/sync';
 import { memoByRaw } from './memo';
@@ -571,6 +572,36 @@ function onPortfolio(): void {
     }
   };
 
+  // the price ranges 1W to 10Y of held funds once a day (ranges-sync.ts: Fidelity's price history, a GET per 5 funds,
+  // reads only). A run that found nothing is tried again at most once an hour in this tab
+  let rangesTried = 0;
+  const syncRanges = async () => {
+    if (Date.now() - rangesTried < 60 * 60 * 1000 || typeof GM_xmlhttpRequest !== 'function') return;
+    rangesTried = Date.now();
+    try {
+      const stored = storedDataset();
+      if (!stored || !stored.positions.length) return;
+      badge.status('price ranges: reading…');
+      const run = await readRanges(stored, stored.ranges, rangesRequest(gmFetch(GM_xmlhttpRequest)), new Date());
+      report(['ranges.chart'], run.problems);
+      // saved when today brought something or every request was answered (a fund with no history at all is not asked
+      // again every hour); a run whose every request failed tries again in an hour
+      let saved = false;
+      if (run.today || !run.problems.length) {
+        const latest = storedDataset() ?? stored;
+        gmSet(DATASET_KEY, JSON.stringify({ ...latest, ranges: run.ranges, rangesAt: new Date().toISOString() }));
+        saved = await saveSets(['ranges']);
+      }
+      const line = `price ranges: ${run.found} of ${run.asked} funds${run.problems.length ? ` (${run.problems.map((p) => p.id).join(', ')} failed)` : ''}`;
+      badge.status(`${run.problems.length ? '!' : ''}${line} · ${time()}`);
+      announce(run.problems.length ? 'error' : 'ok', run.problems.length ? rangesFailed(run.found, run.asked, run.problems.map((p) => p.id)) : rangesRead(run.found, run.asked, saved));
+    } catch (err) {
+      const line = `price ranges: ${err instanceof Error ? err.message : String(err)}`;
+      badge.status(`!${line}`);
+      failJob('ranges', err);
+    }
+  };
+
   // Fidelity's investment results (shared/performance.ts): once a day, per account, the Performance page's own request
   let perfTried = 0;
   const syncPerformance = async () => {
@@ -657,6 +688,7 @@ function onPortfolio(): void {
       // after the transactions: the marks go on rows that have their CUSIP
       if (taxDue(readAt('tax'), new Date())) await syncTax();
       if (betasDue(storedDataset(), new Date())) await syncBetas();
+      if (rangesDue(storedDataset(), new Date())) await syncRanges();
       if (perfDue(storedDataset(), new Date())) await syncPerformance();
       if (taxSummaryMine().length && taxSummaryNext()) await syncTaxSummary();
     } finally {

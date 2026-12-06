@@ -61,3 +61,15 @@ test('a read of a view without the sector and dividend columns keeps those value
   const fresh = buildDataset({ rows: ROWS.map((r) => (r.rowType === 'POSITION' && r.actNum === 'X10000001' ? { ...r, exDvDte: { val: '--', disp: '--' } } : r)), sidebar: SIDEBAR, asOf: null, builtAt: '2026-11-22T10:00:00.000Z' });
   expect(mergeDatasets(full, fresh).positions.find((p) => p.symbol === 'AAAA')?.exDate).toBeUndefined();
 });
+
+test('the price ranges of Fidelity survive a stored copy and a later read of the grid; broken entries are dropped', () => {
+  const ranges = { AAAAX: { asOf: '2026-11-20', close: 20, since: '2015-01-02', low: [19, 18, 17, 16, 15, 14, 13, 12, null], high: [21, 22, 23, 24, 25, 26, 27, 28, null], source: 'fidelity' as const } };
+  const withRanges = { ...full, ranges, rangesAt: '2026-11-20T11:00:00.000Z' };
+  const back = parseDataset(JSON.stringify({ ...withRanges, ranges: { ...ranges, BADX: { asOf: 'x' } } }))!;
+  expect(back.ranges).toEqual(ranges);
+  expect(back.rangesAt).toBe('2026-11-20T11:00:00.000Z');
+  const next = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: '2026-11-21T10:00:00.000Z' });
+  const m = mergeDatasets(back, next);
+  expect(m.ranges).toEqual(ranges);
+  expect(m.rangesAt).toBe('2026-11-20T11:00:00.000Z');
+});

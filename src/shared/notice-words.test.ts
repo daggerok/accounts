@@ -2,7 +2,7 @@
 /// <reference lib="esnext" />
 import { describe, expect, test } from 'bun:test';
 import { freshNotice, makeNotice } from './notice';
-import { NOTICE_KEYS, NOTICE_LINES, NO_POSITIONS, NO_READER, SHEETS_WAITING, adpSiteDown, balancesRead, loginNotForm, loginTooSoon, perfRead, taxSummaryRead, betasFailed, betasRead, fidelityChanged, jobFailed, lines, positionsRead, say, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, wordsOf } from './notice-words';
+import { NOTICE_KEYS, NOTICE_LINES, NO_POSITIONS, NO_READER, SHEETS_WAITING, adpSiteDown, balancesRead, loginNotForm, loginTooSoon, perfRead, taxSummaryRead, betasFailed, betasRead, rangesFailed, rangesRead, fidelityChanged, jobFailed, lines, positionsRead, say, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, wordsOf } from './notice-words';
 import { RU } from '../viewer/app/i18n/ru';
 
 describe('notification words', () => {
@@ -20,6 +20,10 @@ describe('notification words', () => {
     expect(lines(betasRead(210, 217, true))).toEqual(['Google Sheets updated', 'Betas: 210 of 217']);
     expect(lines(transactionsRead(18000, 0, false))).toEqual(['Transactions checked', 'Nothing new', 'Total: 18,000']);
     expect(lines(betasRead(210, 217, false))).toEqual(['Betas updated', 'Found: 210 of 217']);
+    expect(lines(rangesRead(4, 5, true))).toEqual(['Google Sheets updated', 'Price ranges of funds: 4 of 5']);
+    expect(lines(rangesRead(4, 5, false))).toEqual(['Price ranges of funds updated', 'Found: 4 of 5']);
+    expect(lines(rangesFailed(3, 5, ['ranges.chart']))).toEqual(['Failed price ranges update', 'Found: 3 of 5', 'Failed: ranges.chart']);
+    expect(lines(jobFailed('ranges', new Error('HTTP 500')))).toEqual(['Failed price ranges read', 'HTTP 500']);
     expect(lines(jobFailed('positions', new Error('no grid')))).toEqual(['Failed positions update', 'no grid']);
     expect(say(sheetsFailed('x'.repeat(500))).length).toBeLessThan(260);
     expect(lines(sheetsFailed(new Error('403 forbidden')))).toEqual(['Failed Google Sheets update', '403 forbidden']);

@@ -5,7 +5,8 @@
 // fidelity-reports (scio-examples' BuildFidelityAccountsWatchlistScioApp): every held ticker of the shown accounts once,
 // the cash core and SGOV left out, the largest market cap first; Funds and Stocks by Fidelity's security type
 import type { Account, Position } from '../../shared/model';
-import { kindOf, securityKind, type Kind } from './derive';
+import { securityKind, type Kind } from './derive';
+import { kindOf } from '../../shared/security-kind';
 
 /** never in a watchlist: the money market core (SPAXX, SPAXX**) and SGOV, as in fidelity-reports; a rule with * is a prefix */
 export const WATCHLIST_SKIP = ['SPAXX*', 'SGOV'];

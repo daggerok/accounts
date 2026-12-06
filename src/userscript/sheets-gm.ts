@@ -3,7 +3,7 @@
 // sync.ts): the viewer hands over its Google token and the spreadsheet id through Tampermonkey storage after ☁️ and on
 // every silent renew; requests to sheets.googleapis.com go through GM_xmlhttpRequest (page CSP and CORS do not apply)
 import { SheetsClient, chunkPrintsOf, type ChunkPrint, type FetchLike } from '../shared/sheets/client';
-import { SET_TABS, fingerprint, markUpdated, pushAdp, pushBetas, pushPerformance, pushPositions, pushSummary, pushTaxSummary, pushTransactions, pushWorkforce, type DataSet, type SetData } from '../shared/sheets/sync';
+import { SET_TABS, fingerprint, markUpdated, pushAdp, pushBetas, pushPerformance, pushRanges, pushPositions, pushSummary, pushTaxSummary, pushTransactions, pushWorkforce, type DataSet, type SetData } from '../shared/sheets/sync';
 import { TRANSACTIONS } from '../shared/sheets/tabs';
 
 export const GOOGLE_KEY = 'accounts.google'; // JSON { token, expiresAt, spreadsheetId }
@@ -60,7 +60,7 @@ export type Prints = Partial<Record<DataSet, string>>;
 export type TabChunks = Partial<Record<string, ChunkPrint[]>>;
 
 /**
- * Write the given sets (summary, positions, transactions, betas) from the script's copies, skipping a set with nothing in it
+ * Write the given sets (summary, positions, transactions, betas, ranges, ...) from the script's copies, skipping a set with nothing in it
  * or with the same content as its last write (`prints`), then mark the written ones in fidelity_updates. Returns the
  * sets written and the prints to keep. `chunks`: the parts of fidelity_transactions as last written to this spreadsheet
  * (sync.ts pushTransactions); `starting` is called right before a set is written, so the caller can drop what it keeps
@@ -93,6 +93,7 @@ export async function writeSets(sets: readonly DataSet[], data: SetData, prints:
     if (set === 'positions') await pushPositions(client, data.ds!, log);
     if (set === 'transactions') chunks[TRANSACTIONS.name] = await pushTransactions(client, data.store!, log, chunkPrintsOf(chunks[TRANSACTIONS.name]));
     if (set === 'betas') await pushBetas(client, data.ds!, log);
+    if (set === 'ranges') await pushRanges(client, data.ds!, log);
     if (set === 'performance') await pushPerformance(client, data.ds!, log);
     if (set === 'taxes') await pushTaxSummary(client, data.ds!, log);
     if (set === 'adp') await pushAdp(client, data.adp!, log);
@@ -112,7 +113,7 @@ export async function writeSets(sets: readonly DataSet[], data: SetData, prints:
  * own copy. The quiet reads of 👀 between them offer only what they read. Seen live 2026-11-27: the round trip was not
  * counted as a job, so the transactions tab was never offered
  */
-export const setsAfterRead = (job: boolean): DataSet[] => (job ? ['summary', 'positions', 'transactions', 'betas', 'performance', 'taxes'] : ['summary', 'positions']);
+export const setsAfterRead = (job: boolean): DataSet[] => (job ? ['summary', 'positions', 'transactions', 'betas', 'ranges', 'performance', 'taxes'] : ['summary', 'positions']);
 
 /** what the script keeps in Tampermonkey storage about its writes (main.ts PRINTS_KEY), for one spreadsheet */
 export interface KeptPrints { id?: string; prints?: Prints; chunks?: TabChunks }
