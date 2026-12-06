@@ -54,3 +54,11 @@ export function nameRoom(name: string, widthOf: (text: string) => number, arrow 
   }
   return best;
 }
+
+/**
+ * The chart's height in a full screen window (owner 2026-12-05: the zoomed chart was smaller than on its card, "fix should
+ * make it full screen view"): all the room its box measured, at least `least`; before the first measure (or with no
+ * layout, in tests) the `fallback`
+ */
+export const roomHeight = ({ measured, fallback, least = 200 }: { measured: number; fallback: number; least?: number }): number =>
+  measured > 0 ? Math.max(least, Math.floor(measured)) : fallback;
