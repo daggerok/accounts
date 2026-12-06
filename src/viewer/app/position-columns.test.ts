@@ -49,12 +49,6 @@ test('DRIP and DRIP $ sort by the gap, the 52-week range by where the price sits
   expect(syms(sortPositions(PS, 'high52', -1))).toBe('MM QQ AA SS NN');
   expect(syms(sortPositions(PS, 'high52', 1))).toBe('AA QQ MM SS NN');
   expect(syms(filterRows(PS, COLS, TYPES, { high52: '>=60' }))).toBe('QQ MM');
-  // 52w % by how far the price is below the high: MM at it (0%), QQ -12.8%, AA -50%
-  expect(syms(sortPositions(PS, 'high52Pct', -1))).toBe('MM QQ AA SS NN');
-  const withPct = KEYS.concat('high52Pct').map(positionColumn);
-  const pctTypes = columnTypes(withPct, PS).types;
-  expect(pctTypes.high52Pct).toBe('percent');
-  expect(syms(filterRows(PS, withPct, pctTypes, { high52Pct: '>-20' }))).toBe('QQ MM');
   expect(syms(filterRows(PS, COLS, TYPES, { drip: '>0' }))).toBe('QQ');
 });
 
@@ -100,11 +94,11 @@ test('the rest of the Fidelity columns: one field each, shown in its format, sor
   expect(NEW_COLUMN_KEYS).toContain('cusip');
 });
 
-test('thin dividers: a line where F, the DRIPs, the 52-week ranges and the Fidelity columns meet, in the shown order', () => {
-  expect(bandStarts(['fundamentals', 'dripMinAdjUsd', 'dripAdj', 'high52', 'high52Pct', 'todayGlPct', 'lastPrice'])).toEqual([1, 3, 5]);
+test('thin dividers: a line where F, the DRIPs and the Fidelity columns meet, in the shown order', () => {
+  expect(bandStarts(['fundamentals', 'dripMinAdjUsd', 'dripAdj', 'todayGlPct', 'lastPrice', 'marketCap', 'high52'])).toEqual([1, 3]);
   // a column moved in between makes its own band; a hidden band leaves no double line
   expect(bandStarts(['dripAdj', 'lastPrice', 'drip', 'high52'])).toEqual([1, 2, 3]);
-  expect(bandStarts(['fundamentals', 'high52', 'sector'])).toEqual([1, 2]);
+  expect(bandStarts(['fundamentals', 'high52', 'sector'])).toEqual([1]);
   expect(bandStarts(['sector'])).toEqual([]);
   expect(bandStarts([])).toEqual([]);
 });

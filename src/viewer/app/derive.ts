@@ -551,9 +551,9 @@ export function rangePos(p: Position): number | null {
 }
 
 /**
- * How far the last price is from both ends of its 52-week range, in % of each end (owner 2026-12-06: "52w %"): `fromLow`
- * above the low (0 at the low, 0 when the low is not above 0), `fromHigh` below the high (0 at the high, else negative).
- * The bar is the same as in 52w $, only the ends read in % of the price move instead of dollars; null without a range
+ * How far the last price is from both ends of its 52-week range, in % of each end (the big 52-week table): `fromLow`
+ * above the low (0 at the low, 0 when the low is not above 0), `fromHigh` below the high (0 at the high, else negative);
+ * null without a range
  */
 export function range52Pct(p: Position): { fromLow: number; fromHigh: number } | null {
   if (rangePos(p) === null) return null;

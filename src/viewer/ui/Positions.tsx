@@ -4,7 +4,7 @@ import { TONE_CLASS } from './taxTone';
 const toneOf = (v: unknown): TaxTone => (v === 'free' || v === 'qualified' || v === 'ordinary' ? v : 'plain');
 import { SlidersIcon } from './icons';
 import type { Account, Dataset, Position } from '../../shared/model';
-import { dripMin, dripMinAdj, dripMinAdjUsd, weightedRate, positionsIn, range52Pct, rangePos, rowDrip, rowDripAdj, rowDripAdjUsd, securities, totalsOf } from '../app/derive';
+import { dripMin, dripMinAdj, dripMinAdjUsd, weightedRate, positionsIn, rangePos, rowDrip, rowDripAdj, rowDripAdjUsd, securities, totalsOf } from '../app/derive';
 import { FIELD_COLUMNS, bandStarts, fieldText, fieldValue, positionColumn, type FieldGroup } from '../app/position-columns';
 import { mergeOn, mergePositions, totalPosition, type MergeKind } from '../app/merge';
 import { enumColumns } from '../../shared/choice-filter';
@@ -45,18 +45,15 @@ const sum = (ps: Position[], f: (p: Position) => number | undefined) => ps.reduc
 const rateCell = (rate: number | undefined): string => (rate === undefined ? '' : pct(rate));
 const glCell = (v: number | undefined, text: string) => <span className={tone(v)}>{text}</span>;
 
-// The 52-week range as a bar with its two ends under it (owner 2026-12-06): 52w $ shows the ends as the low and high
-// prices, 52w % as how far the price is above the low and below the high (derive.ts range52Pct). The cell fills its
-// column, at most 7rem: on a phone the ends wrap onto a second line instead of running into the next column
-function Range({ p, ends }: { p: Position; ends: 'usd' | 'pct' }) {
+// The 52-week range as a bar with the low and high prices under it, the diamond at the last price. The cell fills its
+// column, at most 7rem: on a phone the two prices wrap onto a second line instead of running into the next column
+function Range({ p }: { p: Position }) {
   const r = rangePos(p);
-  const d = range52Pct(p);
-  if (r === null || d === null) return <>{DASH}</>;
-  const [lo, hi] = ends === 'usd' ? [usd(p.low52), usd(p.high52)] : [signedPct(d.fromLow), signedPct(d.fromHigh)];
+  if (r === null) return <>{DASH}</>;
   return (
-    <span data-range={ends} className="inline-flex w-full min-w-0 max-w-[7rem] flex-col items-stretch gap-0.5 align-middle" title={`${usd(p.low52)} (${signedPct(d.fromLow)}) - ${usd(p.high52)} (${signedPct(d.fromHigh)})`}>
+    <span data-range className="inline-flex w-full min-w-0 max-w-[7rem] flex-col items-stretch gap-0.5 align-middle" title={`${usd(p.low52)} - ${usd(p.high52)}`}>
       <RangeBar pos={r} shape="diamond" />
-      <span className="flex flex-wrap justify-between gap-x-1 text-[10px] leading-tight text-slate-500 dark:text-slate-400"><span>{lo}</span><span className="ml-auto">{hi}</span></span>
+      <span className="flex flex-wrap justify-between gap-x-1 text-[10px] leading-tight text-slate-500 dark:text-slate-400"><span>{usd(p.low52)}</span><span className="ml-auto">{usd(p.high52)}</span></span>
     </span>
   );
 }
@@ -134,10 +131,6 @@ export const COLUMNS = (): Col[] => [
   { key: 'dripAdjUsd', merge: 'sum', label: 'DRIP $', group: OURS(), hint: DRIP_ADJ_USD_HINT(), cell: (p) => { const v = rowDripAdjUsd(p); return v === null ? DASH : <DripValue value={v} as="usd" />; } },
   { key: 'drip', merge: 'sum', label: t('Non-adj. DRIP'), group: OURS(), hint: DRIP_HINT(), cell: (p) => dripOf(p, (d) => <DripValue value={d.shares} as="shares" />) },
   { key: 'dripAdj', merge: 'sum', label: 'DRIP', group: OURS(), hint: DRIP_ADJ_HINT(), cell: (p) => { const d = rowDripAdj(p); return d === null ? DASH : <DripValue value={d.shares} as="shares" />; } },
-  // the 52-week range next to the DRIPs (owner 2026-12-06: "existing 52w $ must be also moved near to our columns"), in
-  // dollars and in % (prefs MOVED_COLUMNS_BY_V moves them in a saved order)
-  { key: 'high52', merge: 'static', group: OURS(), label: t('52w $'), hint: t('52-week range: the low and high prices, the diamond is the last price'), cell: (p) => <Range p={p} ends="usd" /> },
-  { key: 'high52Pct', merge: 'static', group: OURS(), label: t('52w %'), hint: t('52-week range in %: how far the last price is above the low and below the high'), cell: (p) => <Range p={p} ends="pct" /> },
   { key: 'todayGlPct', merge: 'recomputed', group: GL(), label: t("Today's %"), hint: t("Today's gain/loss %"), cell: (p) => glCell(p.todayGlPct, signedPct(p.todayGlPct)), total: (_ps, a) => { const x = totalsOf(a); return glCell(x.todayGlPct ?? undefined, signedPct(x.todayGlPct)); } },
   { key: 'todayGl', merge: 'sum', group: GL(), label: t("Today's $"), hint: t("Today's gain/loss $"), cell: (p) => glCell(p.todayGl, signedUsd(p.todayGl)), total: (_ps, a) => { const x = totalsOf(a); return glCell(x.todayGl, signedUsd(x.todayGl)); } },
   { key: 'totalGlPct', merge: 'recomputed', group: GL(), label: t('Total %'), hint: t('Total gain/loss %'), cell: (p) => glCell(p.totalGlPct, signedPct(p.totalGlPct)), total: (_ps, a) => { const x = totalsOf(a); return glCell(x.totalGlPct ?? undefined, signedPct(x.totalGlPct)); } },
@@ -154,6 +147,9 @@ export const COLUMNS = (): Col[] => [
   { key: 'estAnnualIncome', merge: 'sum', group: DIV(), label: t('Est. income'), hint: t('Est. annual income'), cell: (p) => usd(p.estAnnualIncome), total: (ps) => usd(sum(ps, (p) => p.estAnnualIncome)) },
   { key: 'paymentFrequency', merge: 'static', group: DIV(), label: t('Frequency'), hint: t('Payment frequency'), cell: (p) => p.paymentFrequency ?? DASH },
   { key: 'marketCap', merge: 'static', group: QUOTE(), label: t('Market cap'), cell: (p) => (p.marketCapText ?? bigUsd(p.marketCap)) },
+  // Fidelity's 52-week range, back among its columns after Market cap (owner 2026-12-06: "remove that 52w % and then move
+  // 52w $ range column where its previously was ... rename 52w $ to 52W range"; prefs MOVED_COLUMNS_BY_V 11)
+  { key: 'high52', merge: 'static', group: QUOTE(), label: t('52W range'), hint: t('52-week range: the low and high prices, the diamond is the last price'), cell: (p) => <Range p={p} /> },
   { key: 'exDate', merge: 'static', group: DIV(), label: t('Ex-date'), cell: (p) => siteDate(p.exDate) },
   { key: 'payDate', merge: 'static', group: DIV(), label: t('Pay date'), cell: (p) => siteDate(p.payDate) },
   { key: 'sector', merge: 'static', group: QUOTE(), label: t('Sector'), cell: (p) => p.sector ?? DASH },
@@ -175,7 +171,7 @@ const SYMBOL_W = 150;
 const OVERSCAN = 12;
 // only the columns that draw a bar keep a design width; a column of text is as wide as its widest value (owner
 // 2026-11-28: Frequency was 160 px for the word Quarterly)
-const WIDE: Record<string, number> = { high52: 150, high52Pct: 150, dayRange: 160 };
+const WIDE: Record<string, number> = { high52: 150, dayRange: 160 };
 // every column name on one line (owner 2026-11-25: "they all must be one-liners"): a column is at least as wide as its
 // name in the header font, plus the cell padding, the type badge and room for the sort arrow, in any language
 let ruler: CanvasRenderingContext2D | null | undefined;
@@ -342,7 +338,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
       </> }));
       secs.forEach((p) => out.push({ key: `${at}-${p.symbol}`, cls: '', cells: () => <>
         <td><div className="font-semibold">{p.symbol}</div><CellScroll className="text-xs text-slate-500 dark:text-slate-400">{p.description}</CellScroll></td>
-        {cols.map((c) => <td key={c.key} className={c.center ? '!text-center' : undefined}>{c.cell(p)}</td>)}
+        {cols.map((c) => <td key={c.key} className={c.center ? '!px-0 !text-center' : undefined}>{c.cell(p)}</td>)}
       </> }));
       if (!filtered) own.filter((p) => p.kind === 'pending').forEach((p) => out.push({ key: `${at}-p`, cls: '', cells: () => <><td>{t('Pending activity')}</td>{cols.map((c) => <td key={c.key}>{c.key === 'currentValue' ? signedUsd(p.currentValue) : ''}</td>)}</> }));
     };
