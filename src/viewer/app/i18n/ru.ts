@@ -92,8 +92,9 @@ export const RU: Record<string, string> = {
   'Install the script first (🚀 Get started)': 'Сначала установи скрипт (🚀 Начало работы)',
   'Connect Google Sheets': 'Подключить Google Sheets',
   'Google Sheets: set the Client ID first (🚀 Get started)': 'Google Sheets: сначала укажи Client ID (🚀 Начало работы)',
-  'The installed script is {installed}; this page serves {served}': 'Установлен скрипт {installed}; эта страница даёт {served}',
-  'Script update {version} →': 'Обновить скрипт до {version} →',
+  'Script {version} is out': 'Вышел скрипт {version}',
+  'Installed: {installed}. Install the new one, then reload this page: this message stays until then': 'Установлен {installed}. Установи новый и обнови эту страницу: до тех пор сообщение не исчезнет',
+  'Install {version}': 'Установить {version}',
   'read {at}': 'прочитано {at}',
   'As of {at}': 'на {at}',
 
