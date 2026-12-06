@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { fitCount, fitRestarts } from '../app/fit';
+import { fitApplies, fitCount, fitRestarts, fitRoom } from '../app/fit';
 
 // A card's list grows to end close to the footer on a big screen (owner 2026-11-25: less empty space on big screens,
 // "while for other or mobile we can leave as is"): only while the Summary stands in three columns (xl). The card
@@ -49,8 +49,11 @@ export function useFitRows(base: number, max: number, perStep: number, key: stri
       const foot = document.querySelector('footer');
       const row = el.querySelector('[data-fit-row]');
       if (!card || !foot || !row) return;
-      const room = foot.getBoundingClientRect().top - GUTTER - card.getBoundingClientRect().bottom;
-      const next = fitCount(n, room, row.getBoundingClientRect().height * perStep, Math.min(least, base), max);
+      const scrolled = card.closest('[data-scroll]')?.scrollTop ?? 0;
+      const footTop = foot.getBoundingClientRect().top;
+      const box = card.getBoundingClientRect();
+      const room = fitRoom({ footTop, cardBottom: box.bottom, scrolled, gutter: GUTTER });
+      const next = fitApplies({ footTop, cardTop: box.top, scrolled }) ? fitCount(n, room, row.getBoundingClientRect().height * perStep, Math.min(least, base), max) : Math.min(base, max);
       if (next === n || next === asked.current) return;
       rounds.current += 1;
       lastOwnChange = performance.now();
