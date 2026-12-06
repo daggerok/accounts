@@ -35,7 +35,7 @@ const GRID_CHECKS = ['grid.api', 'grid.rowTypes', 'grid.fields', 'grid.dates', '
 import { FORCE_READ_MS, WATCH_KEY, WATCH_REFRESH_MS, acceptRead, findRefreshButton, sheetsDue } from './watch';
 import { DUE_TICK_MS, historyDue, nyDay, taxDue, txnsPlan } from './schedule';
 import { READS_KEY, accountsHere, markRead, oldestRead, readsOf, type ReadKind } from './here';
-import { TRIP_KEY, backNow, pageName, tripFrom, tripOfPositions } from './trip';
+import { SENT_KEY, TRIP_KEY, backNow, backToSummary, handAtLoad, pageName, tripFrom, tripOfPositions } from './trip';
 import { NOTICE_KEY, NOTICE_LOG_KEY, NOTIFY_KEY, noticeOf, type NoticeLevel, type NoticeSite } from '../shared/notice';
 import { parseNoticeLog, recordNotice } from '../shared/notice-log';
 import { outageText, sourceSide } from '../shared/site-trouble';
@@ -268,6 +268,7 @@ function onPortfolio(): void {
   let reachedAt = 0;
   try { reachedAt = Number(sessionStorage.getItem(REACHED_POSITIONS)) || 0; if (onPositions()) sessionStorage.setItem(REACHED_POSITIONS, String(Date.now())); } catch { /* no session storage */ }
   if (toPositions({ onPositions: onPositions(), reachedAt, openedAt: gmGet<number>(FIDELITY_OPENED_KEY, 0), now: Date.now() })) {
+    gmSet(SENT_KEY, { at: Date.now() });
     location.href = POSITIONS_URL;
     return;
   }
@@ -318,6 +319,7 @@ function onPortfolio(): void {
     if (onPositions()) { asked = true; askGrid(); return; }
     const from = tripFrom(location.href);
     if (from) gmSet(TRIP_KEY, { from, at: Date.now() }); else gmDelete(TRIP_KEY);
+    gmSet(SENT_KEY, { at: Date.now() });
     location.href = POSITIONS_URL;
   };
   // a sync (the viewer, 👀 every 10 minutes): on Positions its own refresh and a read, elsewhere the round trip
@@ -730,6 +732,17 @@ function onPortfolio(): void {
       if (!readDone) announce('error', NO_POSITIONS);
       location.href = trip.from;
     }, 1000);
+  } else if (onPositions()) {
+    // no trip: after a read the Summary, unless the owner opened or used this page by hand in the last 10 minutes
+    let handAt = handAtLoad(gmGet<unknown>(SENT_KEY, null), Date.now());
+    gmDelete(SENT_KEY);
+    const byHand = (e: Event) => { if (e.isTrusted) handAt = Date.now(); };
+    ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((t) => window.addEventListener(t, byHand, { capture: true, passive: true }));
+    const timer = setInterval(() => {
+      if (!backToSummary({ now: Date.now(), handAt, read: readDone, busy: dueBusy || sheetsQueue.busy() })) return;
+      clearInterval(timer);
+      location.href = SUMMARY_URL;
+    }, 1000);
   }
 
   // 👀 Watch: every 10 minutes a sync, the same as the viewer's (owner 2026-11-25: "each 10 minutes
@@ -948,7 +961,7 @@ function onViewer(): void {
     // Fidelity login stays: 🔑 on Fidelity manages it). The spreadsheet pin (PIN_KEY) and the time of the last sync command
     // stay too: any page of this origin can post this message, so a reset must not open the way to another sheet. With
     // the prints gone the next handoff cannot be adopted either: the same sheet as the pin writes on, another one asks
-    if (e.data.type === 'accounts:forget') [DATASET_KEY, RUN_KEY, GOOGLE_KEY, COMMAND_KEY, RESUME_KEY, WATCH_KEY, CONTRACT_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, PRINTS_KEY, TRIP_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, READS_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY].forEach(gmDelete);
+    if (e.data.type === 'accounts:forget') [DATASET_KEY, RUN_KEY, GOOGLE_KEY, COMMAND_KEY, RESUME_KEY, WATCH_KEY, CONTRACT_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, PRINTS_KEY, TRIP_KEY, SENT_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, READS_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY].forEach(gmDelete);
     if (e.data.type === 'accounts:hello') { post('accounts:login', JSON.stringify({ saved: !!gmGet<Login | null>(LOGIN_KEY, null) })); postLogins(); postWatch(); postNotify(); postPin(); postNoticeLog(); }
     // Clear map on the notifications map: the log alone goes, from this page only (any page of this origin can post)
     if (e.data.type === 'accounts:notice-log-clear' && fromThisPage(e)) gmDelete(NOTICE_LOG_KEY);
@@ -998,7 +1011,7 @@ function onViewer(): void {
 // page code reads it (shared/rename.ts). A new key goes into this list (main-keys.test.ts checks it). The saved login
 // is the one key that is NOT moved: the password is never read outside the login form (login-guard.test.ts), so its
 // earlier copy is only dropped, unread, and the owner saves the login once more under 🔑
-export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, VIEW_NOTICE_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY, ADP_LEAD_KEY, ADP_REENTER_KEY, ADP_LOGOFF_KEY, SURFACED_KEY, VIEWER_SEEN_KEY, FOCUS_BACK_KEY, FIDELITY_TAB_KEY, FIDELITY_OPENED_KEY, NEWEST_KEY, WORKFORCE_KEY, WORKFORCE_TAB_KEY, WORKFORCE_OPENED_KEY, WORKFORCE_COMMAND_KEY, WORKFORCE_RELOAD_KEY, WORKFORCE_LOGOFF_KEY, WORKFORCE_TROUBLE_KEY, LOGIN_CLAIM_KEY, ADP_LOGIN_CLAIM_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, ADP_SORRY_LEFT_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY];
+export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, VIEW_NOTICE_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, READS_KEY, TRIP_KEY, SENT_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY, ADP_LEAD_KEY, ADP_REENTER_KEY, ADP_LOGOFF_KEY, SURFACED_KEY, VIEWER_SEEN_KEY, FOCUS_BACK_KEY, FIDELITY_TAB_KEY, FIDELITY_OPENED_KEY, NEWEST_KEY, WORKFORCE_KEY, WORKFORCE_TAB_KEY, WORKFORCE_OPENED_KEY, WORKFORCE_COMMAND_KEY, WORKFORCE_RELOAD_KEY, WORKFORCE_LOGOFF_KEY, WORKFORCE_TROUBLE_KEY, LOGIN_CLAIM_KEY, ADP_LOGIN_CLAIM_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, ADP_SORRY_LEFT_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY];
 gmMigrate(STORED_KEYS);
 gmDelete(`${EARLIER_NAME}.login`);
 // the panel's own "minimized" mark in the Fidelity page's localStorage

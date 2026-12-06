@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { TRIP_MAX_MS, TRIP_STALE_MS, backNow, freshTrip, pageName, tripFrom, tripOfPositions } from './trip';
+import { SENT_MAX_MS, TRIP_MAX_MS, TRIP_STALE_MS, backNow, backToSummary, handAtLoad, freshTrip, pageName, tripFrom, tripOfPositions } from './trip';
 
 const SUMMARY = 'https://digital.fidelity.com/ftgw/digital/portfolio/summary';
 
@@ -43,4 +43,22 @@ test('after the script logged in, Positions goes on to the Summary; a kept trip 
   expect(tripOfPositions(null, false, now)).toBeNull();
   const activity = 'https://digital.fidelity.com/ftgw/digital/portfolio/activity';
   expect(tripOfPositions({ from: activity, at: now - 1000 }, true, now)).toEqual({ from: activity, at: now - 1000 });
+});
+
+test('a Positions page counts as opened by hand unless the script sent it there a moment ago', () => {
+  const now = 1_000_000_000;
+  expect(handAtLoad(null, now)).toBe(now);
+  expect(handAtLoad({ at: now - 2000 }, now)).toBe(0);
+  expect(handAtLoad({ at: now - SENT_MAX_MS }, now)).toBe(now); // an old mark: opened by hand later
+  expect(handAtLoad({ at: now + 5000 }, now)).toBe(now); // a clock jump back
+  expect(handAtLoad({ at: 'x' }, now)).toBe(now);
+});
+
+test('without a trip, Positions goes on to the Summary after a read unless it was used by hand in the last 10 minutes', () => {
+  const now = 1_000_000_000;
+  expect(backToSummary({ now, handAt: 0, read: true, busy: false })).toBe(true); // sent by the script
+  expect(backToSummary({ now, handAt: 0, read: false, busy: false })).toBe(false); // nothing read yet
+  expect(backToSummary({ now, handAt: 0, read: true, busy: true })).toBe(false); // the sheet write still runs
+  expect(backToSummary({ now, handAt: now - 60_000, read: true, busy: false })).toBe(false); // opened by hand a minute ago
+  expect(backToSummary({ now, handAt: now - TRIP_STALE_MS, read: true, busy: false })).toBe(true); // 10 minutes untouched
 });
