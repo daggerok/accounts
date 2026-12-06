@@ -112,6 +112,7 @@ export function guideTopics(): GuideTopic[] {
       body: [
         t('⚙️ Settings hold Get started, User preferences (👀, 🔔 notifications, the panel of the script on the sites, the colour palette, the notifications map), the Fidelity and ADP logins and Taxes. ⬇ Export and ⬆ Import carry the setup to another browser, encrypted with your password; Reset puts the view back, with Full ticked also the Google setup and the cached data'),
         t('The flag switches English and Russian, the last button the theme (light, dark, as the system). Every choice stays in this browser'),
+        t('The theme button shows the theme in use. A click moves Light, then Dark, then Auto. An A on the icon means Auto: the page follows the theme of your system (macOS, Windows, phone) and changes with it at once, without a reload. The choice is kept for this app only'),
       ],
     },
     {
