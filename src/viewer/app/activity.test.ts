@@ -3,7 +3,7 @@
 // Every name and number here is made up
 import { expect, test } from 'bun:test';
 import type { Txn } from '../../shared/transactions';
-import { ACTIVITY_PAGE, activityPeriods, asActivityPeriod, earliestDay, inPeriod, nextPage, pairBuys, payLines, payParts, payTotals, periodStart, securityName, shownActivityPeriod } from './activity';
+import { ACTIVITY_PAGE, activityPeriods, asActivityPeriod, distYields, earliestDay, inPeriod, nextPage, pairBuys, payLines, payParts, payTotals, periodStart, securityName, shownActivityPeriod } from './activity';
 
 const t = (o: Partial<Txn>): Txn => ({ account: 'T1', date: '2026-11-27', mnemonic: 'DIV', cat: 'DV', sub: 'VP', dir: 'D', symbol: 'AAA', qty: 0, net: 0, desc: '', cancelled: false, ...o });
 const paid = (symbol: string, net: number, o: Partial<Txn> = {}): Txn => t({ symbol, net, desc: `DIVIDEND RECEIVED ${symbol} DEMO FUND (${symbol}) (Cash)`, ...o });
@@ -144,4 +144,12 @@ test('a saved period the history does not cover yet draws All and stays saved; t
   expect(earliestDay(rows, ALL)).toBe('2023-01-10'); // a buy, not a payment
   expect(earliestDay(rows)).toBe('2010-01-01'); // the 401k: every row of its one account
   expect(earliestDay([], ALL)).toBeNull();
+});
+
+test('distYields: the Dist. rate of a held ticker, the first one found; none for a ticker without it', () => {
+  const y = distYields([{ symbol: 'AAA', distRate: 4.25 }, { symbol: 'AAA', distRate: 9 }, { symbol: ' BBB ', distRate: 0 }, { symbol: 'CCC' }, { distRate: 3 }]);
+  expect(y.get('AAA')).toBe(4.25);
+  expect(y.get('BBB')).toBe(0);
+  expect(y.has('CCC')).toBe(false);
+  expect(y.size).toBe(2);
 });
