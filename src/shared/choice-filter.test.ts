@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { choicePart, choicesOf, clearChoices, filterParts, pickedChoices, toggleChoice } from './choice-filter';
+import { ENUM_MAX, choicePart, choicesOf, clearChoices, enumChoices, enumColumns, filterParts, pickedChoices, toggleChoice } from './choice-filter';
 import { filterRows } from './typed-columns';
 
 const ROWS = ['Demo ···0043', 'Demo ROTH ···0730', 'Other ROTH ···5975', 'Stocks ···7325'].map((account) => ({ account }));
@@ -34,4 +34,18 @@ test('a comma inside quotes does not cut a part; the offered values are the show
   expect(filterParts('="a, b", c ,, "d"')).toEqual(['="a, b"', 'c', '"d"']);
   expect(pickedChoices('="STOCKS ···7325"', ['Stocks ···7325'])).toEqual(['Stocks ···7325']); // any case
   expect(choicesOf([{ t: 'Dividend' }, { t: 'Interest' }, { t: 'Dividend' }, { t: '' }], (r) => r.t)).toEqual(['Dividend', 'Interest']);
+});
+
+test('enumChoices: repeated words, 2 to ENUM_MAX of them, sorted; unique names, one word or too many give none', () => {
+  expect(enumChoices(['Monthly', 'Quarterly', 'Monthly', ' ', 'Annually', 'Quarterly'])).toEqual(['Annually', 'Monthly', 'Quarterly']);
+  expect(enumChoices(['AAA DEMO', 'BBB DEMO', 'CCC DEMO'])).toEqual([]); // every value once: a name, not an enum
+  expect(enumChoices(['Monthly', 'Monthly', ''])).toEqual([]); // one value: nothing to choose
+  const many = Array.from({ length: ENUM_MAX + 1 }, (_, i) => `S${i}`);
+  expect(enumChoices(many.concat(many))).toEqual([]);
+  expect(enumChoices(many.slice(0, ENUM_MAX).concat('S0'))).toHaveLength(ENUM_MAX);
+});
+
+test('enumColumns: only the columns that read like an enum, by key', () => {
+  const rows = [{ s: 'AAA', f: 'Monthly' }, { s: 'BBB', f: 'Quarterly' }, { s: 'CCC', f: 'Monthly' }];
+  expect(enumColumns([{ key: 's', text: (r: typeof rows[number]) => r.s }, { key: 'f', text: (r: typeof rows[number]) => r.f }], rows)).toEqual({ f: ['Monthly', 'Quarterly'] });
 });
