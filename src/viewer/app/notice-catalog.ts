@@ -10,7 +10,7 @@ import { groupOfKind, noticeKind, type NoticeGroup, type NoticeLog } from '../..
 import {
   NO_POSITIONS, NO_READER, SHEETS_WAITING, VIEW_MISSING, adpMaintenance, adpRead, adpSiteDown, balancesRead, betasFailed, betasRead, codeAsked, fidelityChanged, jobFailed,
   WORKFORCE_SSO_OWNER, jobTrouble, loginNotForm, loginRefused, loginTooSoon, perfRead, positionsRead, sheetWaitsAllow, sheetsFailed, siteOutage, taxRead, taxSummaryRead,
-  transactionsFailed, transactionsRead, workforceRead, workforceSigninFailed, type Word,
+  transactionsFailed, transactionsRead, workforceRead, workforceSigninFailed, workforceTrouble, type Word,
 } from '../../shared/notice-words';
 import { BLOCKED_WINDOW } from './data';
 import { attemptGap } from '../../userscript/signin';
@@ -74,6 +74,9 @@ export const NOTICE_CATALOG: readonly CatalogEntry[] = [
   of('adp', 'warning', workforceSigninFailed(null), workforceSigninFailed('12:10 PM')),
   // ADP's sign-in of Workforce still asked for the form after the mykplan sign-in: the owner signs in there (orange)
   of('adp', 'warning', WORKFORCE_SSO_OWNER),
+  // a pay statements read failed on the connection or ADP's own "Something went wrong": the tab reloads the page later
+  of('adp', 'warning', workforceTrouble(true, '12:10 PM')),
+  of('adp', 'warning', workforceTrouble(false, '12:10 PM')),
   // a session that keeps ending is told as the failed read itself, orange like a trouble of the site
   of('adp', 'warning', jobTrouble('adp', down), jobFailed('adp', new Error('The mykplan session ended'))),
   of('adp', 'warning', jobTrouble('workforce', down), jobFailed('workforce', new Error('Signed out of ADP'))),

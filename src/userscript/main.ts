@@ -18,7 +18,7 @@ import { lastBeat, withBeat, withoutBeat } from './tab-beat';
 import { MYKPLAN_ROOT_SETTLE_MS, OPENED_MESSAGE, REACHED_POSITIONS, isMykplanRoot, toPositions } from './entry';
 import { WorkforceSignedOut, parseWorkforceStore, readWorkforce, sameWorkforce } from '../shared/adp/workforce';
 import { SSO_GAP_MS, nextRound, ownerNoticeDue, ssoRoundOf, workforceSigninNext, type SsoStep } from './workforce-signin';
-import { OPENED_FRESH_MS, SIGNIN_FAILED_WATCH_MS, WORKFORCE_LATER_MS, WORKFORCE_PAY_HASH, WORKFORCE_READY_MS, failedNext, goToPayPage, isPayPage, openWorkforceNow, pageFetch, pageWindow, payPageReady, signinFailed, transient, waitFor, workerIdOf, workforceDue, workforceGet } from './workforce-sync';
+import { OPENED_FRESH_MS, SIGNIN_FAILED_WATCH_MS, WORKFORCE_PAY_HASH, WORKFORCE_READY_MS, adpTrouble, failedNext, goToPayPage, isPayPage, openWorkforceNow, pageFetch, pageWindow, payPageReady, signinFailed, transient, waitFor, workerIdOf, workforceDue, workforceGet } from './workforce-sync';
 import { NEWEST_KEY, versionStep } from './version-sync';
 import { PAGE_TAG, askGrid, injectPageReader } from './inject';
 import { pagePost, readHistory } from './history-sync';
@@ -41,7 +41,7 @@ import { parseNoticeLog, recordNotice } from '../shared/notice-log';
 import { outageText, sourceSide } from '../shared/site-trouble';
 import { readAsOf, readSidebar } from './read';
 import { GOOGLE_KEY, gmFetch, handoffSheet, usableHandoff, setsAfterRead, writeKept, type KeptPrints } from './sheets-gm';
-import { NO_POSITIONS, NO_READER, OUTAGE_NOTICE_GAP_MS, VIEW_MISSING, VIEW_NOTICE_GAP_MS, jobTrouble, siteOutage, SHEETS_WAITING, balancesRead, betasFailed, betasRead, fidelityChanged, adpMaintenance, adpRead, adpSiteDown, workforceSigninFailed, WORKFORCE_SSO_OWNER, perfRead, taxSummaryRead, workforceRead, codeAsked, loginNotForm, loginRefused, loginTooSoon, jobFailed, positionsRead, say, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
+import { NO_POSITIONS, NO_READER, OUTAGE_NOTICE_GAP_MS, VIEW_MISSING, VIEW_NOTICE_GAP_MS, jobTrouble, siteOutage, SHEETS_WAITING, balancesRead, betasFailed, betasRead, fidelityChanged, adpMaintenance, adpRead, adpSiteDown, workforceSigninFailed, workforceTrouble, WORKFORCE_SSO_OWNER, perfRead, taxSummaryRead, workforceRead, codeAsked, loginNotForm, loginRefused, loginTooSoon, jobFailed, positionsRead, say, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
 import { PIN_KEY, allowPin, declinePin, idTail, pinStep, readPin, type PinStep } from './pin';
 import { DATA_SETS, type DataSet, type SetData } from '../shared/sheets/sync';
 import { memoByRaw } from './memo';
@@ -97,6 +97,7 @@ const WORKFORCE_OPENED_KEY = 'accounts.workforceOpenedAt';
 const WORKFORCE_COMMAND_KEY = 'accounts.workforceCommand';
 const WORKFORCE_RELOAD_KEY = 'accounts.workforceReload';
 const WORKFORCE_LOGOFF_KEY = 'accounts.workforceLogoffAt'; // when Workforce's logged-out page last went to its start page
+const WORKFORCE_TROUBLE_KEY = 'accounts.workforceTroubleAt'; // when a failed pay statements read last reloaded the page
 // Workforce signs in through mykplan (owner 2026-12-05, option b; workforce-signin.ts): when a signed-in mykplan page last
 // loaded or read (ms), and the round of the Workforce sign-in tab { askedAt, wentAt, told }
 const MYKPLAN_SIGNED_KEY = 'accounts.mykplanSignedInAt';
@@ -997,7 +998,7 @@ function onViewer(): void {
 // page code reads it (shared/rename.ts). A new key goes into this list (main-keys.test.ts checks it). The saved login
 // is the one key that is NOT moved: the password is never read outside the login form (login-guard.test.ts), so its
 // earlier copy is only dropped, unread, and the owner saves the login once more under 🔑
-export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, VIEW_NOTICE_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY, ADP_LEAD_KEY, ADP_REENTER_KEY, ADP_LOGOFF_KEY, SURFACED_KEY, VIEWER_SEEN_KEY, FOCUS_BACK_KEY, FIDELITY_TAB_KEY, FIDELITY_OPENED_KEY, NEWEST_KEY, WORKFORCE_KEY, WORKFORCE_TAB_KEY, WORKFORCE_OPENED_KEY, WORKFORCE_COMMAND_KEY, WORKFORCE_RELOAD_KEY, WORKFORCE_LOGOFF_KEY, LOGIN_CLAIM_KEY, ADP_LOGIN_CLAIM_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, ADP_SORRY_LEFT_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY];
+export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, VIEW_NOTICE_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, READS_KEY, TRIP_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY, ADP_LEAD_KEY, ADP_REENTER_KEY, ADP_LOGOFF_KEY, SURFACED_KEY, VIEWER_SEEN_KEY, FOCUS_BACK_KEY, FIDELITY_TAB_KEY, FIDELITY_OPENED_KEY, NEWEST_KEY, WORKFORCE_KEY, WORKFORCE_TAB_KEY, WORKFORCE_OPENED_KEY, WORKFORCE_COMMAND_KEY, WORKFORCE_RELOAD_KEY, WORKFORCE_LOGOFF_KEY, WORKFORCE_TROUBLE_KEY, LOGIN_CLAIM_KEY, ADP_LOGIN_CLAIM_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, ADP_SORRY_LEFT_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY];
 gmMigrate(STORED_KEYS);
 gmDelete(`${EARLIER_NAME}.login`);
 // the panel's own "minimized" mark in the Fidelity page's localStorage
@@ -1243,12 +1244,34 @@ function onWorkforce(): void {
   // for both (a slow connection, owner 2026-12-05), at most WORKFORCE_READY_MS, then read with what is there
   const worker = async (): Promise<string> => {
     badge.status('pay statements: waiting for the page to load…');
-    await waitFor(() => (workerIdOf(pageWindow()) !== '' && payPageReady(document.title)) || failedShown(), WORKFORCE_READY_MS);
+    await waitFor(() => (workerIdOf(pageWindow()) !== '' && payPageReady(document.title) && document.readyState === 'complete') || failedShown(), WORKFORCE_READY_MS);
     return workerIdOf(pageWindow());
+  };
+  // a read that failed on the connection or ADP's side (owner 2026-12-05: a blank half loaded page said "Failed to fetch";
+  // a full reload showed ADP's own "Something went wrong"): the whole page loads again and the read follows by itself,
+  // at once the first time, then at most once in 10 minutes and never during a maintenance (workforce-sync.ts adpTrouble)
+  const troubleShown = (): boolean => adpTrouble(document.body ? document.body.innerText : '');
+  let troubleTold = false;
+  const reloadLater = (err: unknown) => {
+    const now = Date.now();
+    const down = downNow('workforce');
+    const step = failedNext({ lastAt: gmGet<unknown>(WORKFORCE_TROUBLE_KEY, null), now, downUntil: down ? down.until : null });
+    const side = troubleShown();
+    const why = side ? 'ADP Workforce says "Something went wrong" on its side' : `pay statements: ${err instanceof Error ? err.message : String(err)}`.slice(0, 120);
+    if (step.next === 'go') {
+      gmSet(WORKFORCE_TROUBLE_KEY, now);
+      gmSet(WORKFORCE_OPENED_KEY, now); // the reloaded page reads at once
+      badge.status(`~${why}: reloading the whole page, the read goes on by itself`);
+      location.reload();
+      return;
+    }
+    const next = new Date(step.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    badge.status(`~${why}: the page reloads at ${next} and reads again (once in 10 minutes)`);
+    if (!troubleTold) { troubleTold = true; announceNotice('warning', workforceTrouble(side, next), 'adp'); }
+    setTimeout(() => reloadLater(err), Math.max(1000, step.at - now + 1000));
   };
   let busy = false;
   let again = false;
-  let later = false; // one more read, once per page load, after a failure on the connection or the site's side
   const run = async (asked: boolean) => {
     if (!isPayPage(location.hash)) { badge.status('open Myself -> Pay -> Pay & Tax Statements: the pay statements are read there'); return; }
     if (busy) { if (asked) again = true; return; }
@@ -1283,8 +1306,8 @@ function onWorkforce(): void {
         location.href = WORKFORCE_URL;
         return;
       }
+      if (transient(err)) { reloadLater(err); return; }
       badge.status(`!pay statements: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200));
-      if (transient(err) && !later) { later = true; setTimeout(() => { void run(true); }, WORKFORCE_LATER_MS); } // once per page load
       if (err instanceof WorkforceSignedOut) announceNotice('warning', jobFailed('workforce', err), 'adp');
       else failedJob('workforce', err, 'adp');
     } finally {

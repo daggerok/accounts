@@ -28,8 +28,6 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export const WORKFORCE_RETRY_WAITS_MS: readonly number[] = [3000, 10000];
 /** one request, headers and body, at most this long */
 export const WORKFORCE_TIMEOUT_MS = 30_000; // owner 2026-12-05: "30 sec enough"
-/** after the tries of every request failed on the connection or the site's side, the whole read runs once more after this */
-export const WORKFORCE_LATER_MS = 5 * 60 * 1000;
 /** the page gets this long to load (its title names Pay & Tax Statements) before the read starts anyway */
 export const WORKFORCE_READY_MS = 30_000; // owner 2026-12-05: "30 sec enough"
 /** the page finished loading: its title names the statements page (seen live 2026-12-05: "ADP Workforce Now" while it loads, "ADP Workforce Now - Pay & Tax Statements" once it is there) */
@@ -150,3 +148,13 @@ export function failedNext(s: { lastAt: unknown; now: number; downUntil: number 
   if (!mayLeaveLogoff(s.lastAt, s.now)) return { next: 'wait', at: (s.lastAt as number) + LOGOFF_GAP_MS, why: 'gap' };
   return { next: 'go' };
 }
+
+/**
+ * ADP's own error boxes on Pay & Tax Statements (owner 2026-12-05: a blank page said "Failed to fetch"; a full reload and
+ * a few seconds later the page showed the real issue): My Pay "Something went wrong. We're aware of the issue. Wait a few
+ * minutes and try again." and Tax Statements "We apologize. There is a problem. Please try again later." That is the
+ * site's side. A failed read then reloads the whole page (failedNext: at once, then at most once in 10 minutes, never
+ * during a maintenance) instead of asking the half loaded page again
+ */
+export const adpTrouble = (text: string): boolean =>
+  (/something\s+went\s+wrong/i.test(text) && /wait\s+a\s+few\s+minutes/i.test(text)) || /we\s+apologi[sz]e\.?\s+there\s+is\s+a\s+problem/i.test(text);
