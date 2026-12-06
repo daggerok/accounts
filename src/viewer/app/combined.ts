@@ -23,15 +23,17 @@ export function summaryMode(have: { fidelity: boolean; k401: boolean }, view: Su
   return have.fidelity ? 'fidelity' : have.k401 ? 'k401' : 'none';
 }
 /**
- * The parts of the page in their order (the plan: Fidelity first, then ADP mykplan; where data can be combined a switch,
- * below it what cannot be combined): one source alone has no switch, nothing to combine
+ * The parts of the page in their order (the plan: Fidelity first, then ADP 401k; where data can be combined a Combined
+ * view, below it what cannot be combined)
  */
-export type SummarySection = 'switch' | 'fidelity' | 'k401' | 'combined' | 'fidelityOnly' | 'k401Only';
+export type SummarySection = 'fidelity' | 'k401' | 'combined' | 'fidelityOnly' | 'k401Only';
 export function summarySections(mode: SummaryMode): SummarySection[] {
   if (mode === 'fidelity' || mode === 'k401') return [mode];
-  if (mode === 'separate') return ['switch', 'fidelity', 'k401'];
-  return mode === 'combined' ? ['switch', 'combined', 'fidelityOnly', 'k401Only'] : [];
+  if (mode === 'separate') return ['fidelity', 'k401'];
+  return mode === 'combined' ? ['combined', 'fidelityOnly', 'k401Only'] : [];
 }
+/** the Combined | Separate switch is there only with both sources: one source alone has nothing to combine */
+export const hasSwitch = (mode: SummaryMode): boolean => mode === 'separate' || mode === 'combined';
 /** the combined cards in their order */
 export const COMBINED_CARDS = ['balance', 'accounts', 'pnl', 'income', 'putIn', 'tax', 'type', 'sector'] as const;
 

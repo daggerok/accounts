@@ -4,18 +4,16 @@ import type { Account, Dataset } from '../../shared/model';
 import type { AdpSourceChip } from '../app/adp-sources';
 import { summaryMode, summarySections } from '../app/combined';
 import { t } from '../app/i18n';
-import { SUMMARY_VIEWS, prefs, setPrefs } from '../app/prefs';
+import { prefs } from '../app/prefs';
 import { AdpSummary } from './AdpSummary';
 import { CombinedSummary } from './CombinedSummary';
-import { Pills } from './Pills';
 import { Summary } from './Summary';
-import { animate } from './animate';
 import { useStore } from './useStore';
 
 // Summary of the scope tree (owner 2026-12-03): Fidelity alone is exactly today's Fidelity Summary, the 401k alone today's
 // ADP Summary, both: a Separate | Combined switch (Combined first, remembered: the owner took Fable's pick), Separate =
 // Fidelity first, then ADP 401k ("Order: Fidelity first, then ADP mykplan"); Combined = one set of numbers, then what
-// cannot be combined of each (app/combined.ts summarySections)
+// cannot be combined of each (app/combined.ts summarySections). The switch stands in the tabs panel (ui/SummaryViewSwitch.tsx)
 
 /** the head of one source's part of a page that shows several */
 export function SourceHead({ name, note }: { name: string; note?: string }) {
@@ -38,18 +36,7 @@ export function ScopeSummary({ ds, accounts, adp, hidden, title, fidelityTitle, 
   return (
     <div className="flex flex-col" data-scope-summary={mode}>
       {summarySections(mode).map((s, i) => {
-        const top = i > 1 ? gap : '';
-        if (s === 'switch') {
-          return (
-            <div key={s} className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 lg:mb-6" data-summary-view>
-              <Pills items={SUMMARY_VIEWS} value={view} label={t('Fidelity and the 401k')} labelOf={(v) => (v === 'combined' ? t('Combined') : t('Separate'))}
-                onChange={(v) => animate(() => setPrefs({ summaryView: v }))} />
-              <span className="text-xs text-slate-500 dark:text-slate-400">{view === 'combined'
-                ? t('Combined: one set of numbers for everything ticked, then what cannot be combined')
-                : t('Separate: Fidelity first, then ADP 401k, each as on its own page')}</span>
-            </div>
-          );
-        }
+        const top = i > 0 ? gap : '';
         if (s === 'fidelity' && fidelity) {
           if (mode === 'fidelity') return <Summary key={s} ds={fidelity} accounts={accounts} title={title} titleHint={titleHint} today={today} />;
           return <div key={s} className={top}><Summary ds={fidelity} accounts={accounts} title={fidelityTitle} titleHint={titleHint} today={today} /></div>;
