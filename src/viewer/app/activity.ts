@@ -6,6 +6,8 @@
 import { addDays, addMonths } from '../../shared/dates';
 import { coversPeriod, shortestFirst } from '../../shared/history';
 import { isInterest, type Txn } from '../../shared/transactions';
+import type { Position } from '../../shared/model';
+import { kindOf } from './derive';
 
 export type PayKind = 'dividend' | 'interest';
 /** one payment and what it bought. `amount`: the money paid; `drip`: the reinvestment of that day, or null */
@@ -192,6 +194,21 @@ export function distYields(positions: ReadonlyArray<{ symbol?: string; distRate?
   positions.forEach((p) => {
     const symbol = (p.symbol ?? '').trim();
     if (symbol && !out.has(symbol) && typeof p.distRate === 'number' && Number.isFinite(p.distRate)) out.set(symbol, p.distRate);
+  });
+  return out;
+}
+
+export type SecurityKind = 'stock' | 'fund';
+/**
+ * Stock or Fund of a ticker for the Activity lines (owner 2026-12-06: "also we must add security type Stock or Fund"), by
+ * ticker from Positions: Equity and REITs are a Stock (derive.ts kindOf), an ETF, a mutual fund, a money market fund
+ * and the rest a Fund. A ticker no account holds any more has none
+ */
+export function securityKinds(positions: ReadonlyArray<Position>): Map<string, SecurityKind> {
+  const out = new Map<string, SecurityKind>();
+  positions.forEach((p) => {
+    const symbol = (p.symbol ?? '').trim();
+    if (symbol && !out.has(symbol)) out.set(symbol, kindOf(p) === 'stock' ? 'stock' : 'fund');
   });
   return out;
 }

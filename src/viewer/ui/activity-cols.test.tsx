@@ -21,3 +21,11 @@ test('Dist. yield % shows the rate, "--" without one, and that sorts as 0', () =
   expect(col.value?.(row({ distYield: 0 }))).toBe(0);
   expect(col.value?.(row({ distYield: 7.5 }))).toBe(7.5);
 });
+
+test('Security type stands right after Type: Stock, Fund, "--" for a ticker not held', () => {
+  const cols = COLS([]);
+  const keys = cols.map((c) => c.key);
+  expect(keys[keys.indexOf('kind') + 1]).toBe('security');
+  const col = cols.find((c) => c.key === 'security')!;
+  expect([col.text(row({ security: 'stock' })), col.text(row({ security: 'fund' })), col.text(row({}))]).toEqual(['Stock', 'Fund', '--']);
+});

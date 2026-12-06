@@ -716,6 +716,7 @@ export const RU: Record<string, string> = {
   'Reinvested': 'Реинвестировано',
   'DRIP $': 'DRIP $',
   'Dist. yield %': 'Дох. выплат %',
+  'Stock or Fund, by the ticker in Positions: Stock is a company share or a REIT, Fund is an ETF, a mutual fund or a money market fund. "--" when no account holds the ticker any more': 'Акция или фонд, по тикеру в Positions: Stock - акция компании или REIT, Fund - ETF, паевой фонд или фонд денежного рынка. "--", если тикера больше нет ни на одном счёте',
   "Fidelity's distribution yield of the ticker today, as the Dist. rate of Positions: the yearly payments as a share of the price. The same on every line of the ticker; \"--\" when no account holds it any more, sorted as 0": 'Доходность выплат тикера по Fidelity на сегодня, как Ставка выплат в Positions: выплаты за год как доля цены. Одна и та же на всех строках тикера; "--", если тикера больше нет ни на одном счёте, сортируется как 0',
   'Left as cash': 'Осталось деньгами',
   'Qualified': 'Квалиф.',
