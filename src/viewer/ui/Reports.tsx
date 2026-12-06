@@ -23,10 +23,10 @@ import { useStore } from './useStore';
 import { useSymbolTax, useTaxSide } from './useSymbolTax';
 
 // Fidelity Reports (owner 2026-12-01: the reports of fidelity-reports, built from the positions this viewer already has,
-// no files): Watchlist, Investments, Dividends, DRIPs. The navbar's account chips choose the accounts; every report has its own ETFs
+// no files): Watchlist, Investments, Dividends, DRIPs. The navbar's account chips choose the accounts; every report has its own Funds
 // and Stocks, Qualified and Ordinary filters, the report is chosen in a dropdown right before ⬇ Export (owner), and each
 // exports its table
-const KIND_WORD = (): Record<string, string> => ({ etf: t('ETFs'), stock: t('Stocks') });
+const KIND_WORD = (): Record<string, string> => ({ fund: t('Funds'), stock: t('Stocks') });
 const REPORT_NAME = (): Record<Report, string> => ({ watchlist: t('Watchlist'), investments: t('Investments'), dividends: t('Dividends'), drips: 'DRIPs' });
 
 export const Reports = memo(function Reports({ ds, accounts, title, today }: { ds: Dataset; accounts: Account[]; title: string; today: string }) {
@@ -49,7 +49,7 @@ export const Reports = memo(function Reports({ ds, accounts, title, today }: { d
     <MenuButton name="report-pick" label={`${names[report]} ▾`} title={t('Report')} onPick={(k) => animate(() => setPrefs({ report: k as Report }))}
       items={REPORTS.map((r): MenuItem => ({ key: r, label: `${r === report ? '✓ ' : ''}${names[r]}` }))} />
   );
-  // the list's name: the shown accounts, and ETFs or Stocks when one of them is chosen
+  // the list's name: the shown accounts, and Funds or Stocks when one of them is chosen
   const kindWord = KIND_WORD()[kind];
   const name = kindWord ? `${title}, ${kindWord}` : title;
   // three groups apart by the app's gutter, in the owner's order (2026-12-01): the report menu with its Export, ETFs

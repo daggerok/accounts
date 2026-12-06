@@ -130,16 +130,24 @@ export function kindOf(p: Position): 'etf' | 'stock' | 'other' {
   if (p.securityType === 'Equity' || /REIT/i.test(p.securitySubType ?? '')) return 'stock';
   return 'other';
 }
-/** the ETFs and Stocks checkboxes: 'all' = both ticked, 'none' = both clear (also every security), or one of them */
-export type Kind = 'all' | 'none' | 'etf' | 'stock';
-export const ofKind = (ps: Position[], kind: Kind): Position[] => (kind === 'etf' || kind === 'stock' ? ps.filter((p) => kindOf(p) === kind) : ps);
+/**
+ * Fund or Stock (owner 2026-12-06: "instead of ETFs we want to See Funds, because Funds include all Mutual Funds, ETFs,
+ * and other non stocks securities"): a Stock is Equity or a REIT (kindOf), every other security is a Fund. The Funds and
+ * Stocks chips and the Activity Security type follow it; the Watchlist keeps kindOf's ETF, Stock, Other
+ */
+export type SecurityKind = 'fund' | 'stock';
+export const securityKind = (p: Position): SecurityKind => (kindOf(p) === 'stock' ? 'stock' : 'fund');
+/** the Funds and Stocks chips: 'all' = both ticked, 'none' = both clear (also every security), or one of them */
+export type Kind = 'all' | 'none' | SecurityKind;
+const isOne = (kind: Kind): kind is SecurityKind => kind === 'fund' || kind === 'stock';
+export const ofKind = (ps: Position[], kind: Kind): Position[] => (isOne(kind) ? ps.filter((p) => securityKind(p) === kind) : ps);
 
-/** is the ETFs or the Stocks box ticked */
-export const kindOn = (value: Kind, k: 'etf' | 'stock'): boolean => pairOn(value, k);
+/** is the Funds or the Stocks box ticked */
+export const kindOn = (value: Kind, k: SecurityKind): boolean => pairOn(value, k);
 /** one box switched on or off, the other kept (owner 2026-11-24: both or none shows all); the rule of every pair (app/pair.ts) */
-export const toggleKind = (value: Kind, k: 'etf' | 'stock'): Kind => togglePair(value, k, 'etf', 'stock');
-/** a saved filter value, anything unknown is both ticked */
-export const asKind = (v: unknown): Kind => (v === 'none' || v === 'etf' || v === 'stock' ? v : 'all');
+export const toggleKind = (value: Kind, k: SecurityKind): Kind => togglePair(value, k, 'fund', 'stock');
+/** a saved filter value, anything unknown is both ticked; 'etf', saved before the Funds chip (2026-12-06), is Funds */
+export const asKind = (v: unknown): Kind => (v === 'etf' ? 'fund' : v === 'none' || v === 'fund' || v === 'stock' ? v : 'all');
 
 export const ACCOUNT_SORTS = ['mine', 'value', 'todayUsd', 'todayPct', 'totalUsd', 'totalPct', 'beta'] as const;
 export type AccountSort = (typeof ACCOUNT_SORTS)[number];
@@ -579,7 +587,7 @@ export function rangeRows(ps: Position[]): RangeRow[] {
  * Income of a period as facts and plan (owner 2026-11-24: "we want to know facts and what is planned and then see how
  * facts aligned in progress with planned"): received = the dividends and interest paid in, from the transactions
  * history (null until every shown account was read); planned = received + what still comes at today's holdings.
- * ETFs or Stocks keep the rows whose symbol is held as that kind; a symbol no longer held counts for every security only
+ * Funds or Stocks keep the rows whose symbol is held as that kind; a symbol no longer held counts for every security only
  */
 // `tax`: the received money by how it is taxed (app/income-tax.ts), null until the history is read
 export interface IncomeFacts { received: number | null; coming: number; planned: number; tax: IncomeTax | null }
@@ -589,7 +597,7 @@ export interface IncomeFacts { received: number | null; coming: number; planned:
  * from the one of the first payment to the last one that is over, each with the money of all shown accounts; the
  * median of their sums (two in the middle: their mean), so a first period paid only in part pulls the result less than
  * in an average. null while the first payment is in the current period, or until every shown account's history is
- * read. The ETFs and Stocks chips keep what Income keeps
+ * read. The Funds and Stocks chips keep what Income keeps
  */
 export type MedianSpan = 'M' | 'Q' | 'Y';
 export interface PeriodMedian { usd: number; from: string; to: string; n: number }
@@ -626,10 +634,10 @@ export function median(xs: readonly number[]): number {
   return Math.round(v * 100) / 100;
 }
 
-/** the payments the ETFs or Stocks chips keep: of a ticker held as that kind; All keeps every one, sold tickers too */
+/** the payments the Funds or Stocks chips keep: of a ticker held as that kind; All keeps every one, sold tickers too */
 export function kindKeep(ps: Position[], kind: Kind): (t: { symbol: string }) => boolean {
-  if (kind !== 'etf' && kind !== 'stock') return () => true;
-  const kinds = new Map(securities(ps).map((p) => [p.symbol, kindOf(p)] as [string, ReturnType<typeof kindOf>]));
+  if (!isOne(kind)) return () => true;
+  const kinds = new Map(securities(ps).map((p) => [p.symbol, securityKind(p)] as [string, SecurityKind]));
   return (t) => kinds.get(t.symbol) === kind;
 }
 export function incomeFacts(store: TxnStore | null, accounts: Account[], ps: Position[], kind: Kind, from: string, to: string, today: string): IncomeFacts {

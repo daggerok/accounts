@@ -6,7 +6,7 @@ import { ROWS, SIDEBAR } from '../../shared/fixtures/grid';
 import type { Account, Position } from '../../shared/model';
 import { buildDataset } from '../../shared/parse';
 import { positionColumn, sortPositions } from './position-columns';
-import { median, incomeMedian, dripMin, asKind, moveChip, moveAccount, moveGroup, stepMove, orderAccounts, sortAccounts, allocation, groupsOf, movers, near52, positionsIn, rangeRows, payoutParts, payDatesIn, securitiesBySymbol, incomeFacts, kindOf, ofKind, toggleKind, kindOn, addMonths, localToday, incomeIn, periodBounds, rangePos, totalsOf, upcomingDividends, payoutTotal, weightedRate, adjustedDrip, rowDripAdj, rowDripAdjUsd, yieldNote, sortDividends, toggleDivSort, asDivSorts, divChips, divSizeOf, toggleDivChip, setDivSize, asDivSize, dripGap, perPayment, windowEnd, asDivWindow, symbolDrip, dripToBuy, dripMinAdj, dripMinAdjUsd } from './derive';
+import { median, incomeMedian, dripMin, asKind, securityKind, moveChip, moveAccount, moveGroup, stepMove, orderAccounts, sortAccounts, allocation, groupsOf, movers, near52, positionsIn, rangeRows, payoutParts, payDatesIn, securitiesBySymbol, incomeFacts, kindOf, ofKind, toggleKind, kindOn, addMonths, localToday, incomeIn, periodBounds, rangePos, totalsOf, upcomingDividends, payoutTotal, weightedRate, adjustedDrip, rowDripAdj, rowDripAdjUsd, yieldNote, sortDividends, toggleDivSort, asDivSorts, divChips, divSizeOf, toggleDivChip, setDivSize, asDivSize, dripGap, perPayment, windowEnd, asDivWindow, symbolDrip, dripToBuy, dripMinAdj, dripMinAdjUsd } from './derive';
 
 const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: 't' });
 
@@ -105,17 +105,20 @@ test('ETF or stock by the security type', () => {
   expect(kindOf({ ...p, securityType: 'Equity' })).toBe('stock');
   expect(kindOf({ ...p, securityType: 'Others', securitySubType: 'REITS' })).toBe('stock');
   expect(kindOf({ ...p, securityType: 'Mutual Fund' })).toBe('other');
-  const ps = [{ ...p, symbol: 'E', securityType: 'Exchange Traded' }, { ...p, symbol: 'S', securityType: 'Equity' }];
-  expect(ofKind(ps, 'etf').map((x) => x.symbol)).toEqual(['E']);
-  expect(ofKind(ps, 'all')).toHaveLength(2);
+  const ps = [{ ...p, symbol: 'E', securityType: 'Exchange Traded' }, { ...p, symbol: 'S', securityType: 'Equity' }, { ...p, symbol: 'M', securityType: 'Mutual Fund' }, { ...p, symbol: 'Q', securityType: 'Money Market' }];
+  // Funds = every security that is not a stock (owner 2026-12-06): ETFs, mutual funds, money market
+  expect(ps.map(securityKind)).toEqual(['fund', 'stock', 'fund', 'fund']);
+  expect(ofKind(ps, 'fund').map((x) => x.symbol)).toEqual(['E', 'M', 'Q']);
+  expect(ofKind(ps, 'stock').map((x) => x.symbol)).toEqual(['S']);
+  expect(ofKind(ps, 'all')).toHaveLength(4);
 });
 
-test('ETFs and Stocks boxes switch on their own; both or none is all', () => {
-  expect(toggleKind('all', 'etf')).toBe('stock'); // ETFs off: Stocks only
+test('Funds and Stocks boxes switch on their own; both or none is all', () => {
+  expect(toggleKind('all', 'fund')).toBe('stock'); // Funds off: Stocks only
   expect(toggleKind('stock', 'stock')).toBe('none'); // both clear: every security
-  expect(toggleKind('none', 'etf')).toBe('etf');
-  expect(toggleKind('etf', 'stock')).toBe('all');
-  expect(kindOn('none', 'etf') || kindOn('none', 'stock')).toBe(false);
+  expect(toggleKind('none', 'fund')).toBe('fund');
+  expect(toggleKind('fund', 'stock')).toBe('all');
+  expect(kindOn('none', 'fund') || kindOn('none', 'stock')).toBe(false);
   const p = positionsIn(ds, ds.accounts)[1]!;
   expect(ofKind([{ ...p, securityType: 'Mutual Fund' }], 'none')).toHaveLength(1);
 });
@@ -125,8 +128,9 @@ test('localToday is the date in local time, not UTC', () => {
   expect(localToday(new Date(2026, 0, 5, 0, 10))).toBe('2026-01-05');
 });
 
-test('asKind keeps a known kind and falls back to all', () => {
-  ['etf', 'stock', 'none'].forEach((k) => expect<string>(asKind(k)).toBe(k));
+test('asKind keeps a known kind and falls back to all; a saved ETFs choice becomes Funds', () => {
+  ['fund', 'stock', 'none'].forEach((k) => expect<string>(asKind(k)).toBe(k));
+  expect(asKind('etf')).toBe('fund');
   ['all', undefined, 5, 'junk'].forEach((k) => expect(asKind(k)).toBe('all'));
 });
 
@@ -191,7 +195,7 @@ test('income facts: received from the transactions, planned adds what still come
   expect(next.coming).toBe(0.63);
   expect(incomeFacts({ ...store, synced: {} }, accts, ps, 'all', '2026-10-01', '2026-12-31', '2026-11-24')).toEqual({ received: null, coming: 0, planned: 0.63, tax: null }); // the October payment at today's shares
   expect(incomeFacts(null, accts, ps, 'all', '2026-10-01', '2026-12-31', '2026-11-24').received).toBeNull();
-  expect(incomeFacts(store, accts, ps, 'etf', '2026-10-01', '2026-12-31', '2026-11-24').received).toBe(0); // AAAA is not held as an ETF
+  expect(incomeFacts(store, accts, ps, 'fund', '2026-10-01', '2026-12-31', '2026-11-24').received).toBe(0); // AAAA is not held as an ETF
 });
 
 test('DRIP: shares or dollars to buy so the next payout buys 0.001 share, minus when it already does', () => {

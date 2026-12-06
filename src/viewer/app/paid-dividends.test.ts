@@ -46,7 +46,7 @@ test('past dividends by ex date: earned this month, paid or still to come; by pa
   expect(rows({ ex: false, pay: true })).toEqual([['KO', 10, 0], ['NOV', 10, 0], ['OLD', 2, 0]]);
   expect(rows({ ex: true, pay: true })).toEqual([['KO', 10, 0], ['HD', 20, 20], ['NOV', 10, 0], ['OLD', 2, 0]]);
   // the ETFs chip: no ETF paid or went ex this month
-  expect(paidDividends(ROWS, ACCOUNTS, PS, 'etf', '2026-12-01', TODAY, { ex: true, pay: true }, SIDE)).toEqual([]);
+  expect(paidDividends(ROWS, ACCOUNTS, PS, 'fund', '2026-12-01', TODAY, { ex: true, pay: true }, SIDE)).toEqual([]);
 });
 
 test('the past money by tax and the order of the rows', () => {

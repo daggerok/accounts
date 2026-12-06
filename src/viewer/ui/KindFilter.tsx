@@ -3,10 +3,10 @@ import type { Kind } from '../app/derive';
 import type { TaxPick } from '../app/pair';
 import { TwoPills } from './TwoPills';
 
-// ETFs and Stocks for any card (owner 2026-11-24: movers, income, ex-dividend dates; no All; the pills of the Accounts
+// Funds and Stocks for any card (owner 2026-11-24: movers, income, ex-dividend dates; no All; the pills of the Accounts
 // order): each pill switches on and off on its own, both on or both off shows every security
 export function KindFilter({ value, label, onChange }: { value: Kind; label: string; onChange: (k: Kind) => void }) {
-  return <TwoPills name="kind" value={value} a={{ key: 'etf', text: t('ETFs') }} b={{ key: 'stock', text: t('Stocks') }} label={label} title={t('Both on or both off: every security')} onChange={onChange} />;
+  return <TwoPills name="kind" value={value} a={{ key: 'fund', text: t('Funds') }} b={{ key: 'stock', text: t('Stocks') }} label={label} title={t('Both on or both off: every security')} onChange={onChange} />;
 }
 
 // Qualified and Ordinary on the reports (owner 2026-12-01): a security by how its dividends are taxed (app/qualified.ts),

@@ -137,7 +137,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
   const symbolTaxOf = useSymbolTax(accounts, ps);
   const taxTag = (p: Parameters<typeof symbolTaxOf>[0]) => <QualifiedTag {...symbolTaxOf(p)} className="ml-2" />;
   const [divsBox, divsN] = useFitRows(8, past ? pastRows.length : divs.length, 1, `${pr.dividendsWhen}-${pr.dividendsWindow}-${pr.dividendsPastWindow}-${pr.dividendsOf}-${past ? pastRows.length : divs.length}`, 3);
-  // Fidelity's annual estimate: the accounts' own for All (cash interest in it), the positions' sum for ETFs or Stocks
+  // Fidelity's annual estimate: the accounts' own for All (cash interest in it), the positions' sum for Funds or Stocks
   const { Y: incY, Q: incQ, M: incM, medians } = useMemo(() => incomeView(txns, accounts, ps, pr.incomeOf, today), [txns, accounts, ps, pr.incomeOf, today]);
   // the tax lines every Income tile shows, the same for all of them so their rows stay level (app/income-tax.ts)
   const taxRows = useMemo(() => taxLines(accounts, [incM, incQ, incY].map((v) => v.tax).filter((x): x is IncomeTax => x !== null)), [accounts, incM, incQ, incY]);
@@ -166,7 +166,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
           {tot.pending !== 0 && <FactRow name={t('Pending activity')} hint={t('Not settled yet: buys, sells and transfers in progress')}>{signedUsd(tot.pending)}</FactRow>}
         </>} />}
 
-      {/* the ETFs Stocks chips in the middle, the % $ switch by ⤢: a choice of one and a set of chips stand apart, the
+      {/* the Funds Stocks chips in the middle, the % $ switch by ⤢: a choice of one and a set of chips stand apart, the
           same on Upcoming dividends (owner 2026-12-01: "separate options and multiselections", "switch these buttons groups") */}
       <Card id="movers" pulse={mark(m.top.map((p) => [p.symbol, p.lastPrice]), m.bottom.map((p) => [p.symbol, p.lastPrice]))} title={t('Your top and bottom movers')}
         lead={<HeadGroup place="middle" name="movers-of"><KindFilter value={pr.moversOf} label={t('Movers of')} onChange={(v) => animate(() => setPrefs({ moversOf: v }))} /></HeadGroup>}
@@ -197,7 +197,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
         </div>
       </Card>}
 
-      {/* like Movers (owner 2026-12-01: "this is inconsistent"): ETFs Stocks in the middle, the % $ switch of the Dividends
+      {/* like Movers (owner 2026-12-01: "this is inconsistent"): Funds Stocks in the middle, the % $ switch of the Dividends
           order chip by ⤢, how far ahead on the line below (MTD by default) */}
       <Card id="dividends" pulse={past ? markTx(pastRows.map((r) => [r.u.symbol, r.u.payout, r.due])) : mark(divs.map((p) => [p.symbol, p.payout, p.exDate]))} title={t('Dividends')}
         lead={<>
@@ -251,7 +251,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
           calendar year, quarter and month (received and still to come), with a bar of the received share. Received so far
           is `--` and the bar an empty track until the transactions history is read; the total is the dividends from each
           position's pay date stepped by its frequency (incomeIn); Fidelity's own annual estimate in the bottom line */}
-      {/* which of the three show: the span chips on their own in the middle between the title and ETFs Stocks (owner
+      {/* which of the three show: the span chips on their own in the middle between the title and Funds Stocks (owner
           2026-12-01: "Multiselections MTD/M QTD/Q YTD/Y chips so we will control what we wanna see", "these should be
           viewed separately ... in a middle"); on a phone a line of their own under the title's, at the right edge like
           every line of chips */}

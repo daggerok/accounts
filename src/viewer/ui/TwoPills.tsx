@@ -2,7 +2,7 @@
 import { pairOn, togglePair, type Pair } from '../app/pair';
 import { PILL_GAP, pillClass, pillStyle } from './Pills';
 
-// Two pills that narrow a card, each on and off on its own (app/pair.ts): ETFs and Stocks (KindFilter), Qualified and
+// Two pills that narrow a card, each on and off on its own (app/pair.ts): Funds and Stocks (KindFilter), Qualified and
 // Ordinary (TaxFilter); both on or both off shows everything
 export function TwoPills<A extends string, B extends string>({ value, a, b, label, title, onChange, name }: { value: Pair<A, B>; a: { key: A; text: string }; b: { key: B; text: string }; label: string; title: string; onChange: (v: Pair<A, B>) => void; name: string }) {
   const pill = (k: A | B, text: string) => (

@@ -3,9 +3,9 @@
 // positions viewer right away for reports input, lets start with Watchlists ... export txt and/or csv watchlist output
 // from our fidelity data, so I will be able to import it in my brokerage or tradingview"). The rules of the watchlist of
 // fidelity-reports (scio-examples' BuildFidelityAccountsWatchlistScioApp): every held ticker of the shown accounts once,
-// the cash core and SGOV left out, the largest market cap first; ETFs and Stocks by Fidelity's security type
+// the cash core and SGOV left out, the largest market cap first; Funds and Stocks by Fidelity's security type
 import type { Account, Position } from '../../shared/model';
-import { kindOf, type Kind } from './derive';
+import { kindOf, securityKind, type Kind } from './derive';
 
 /** never in a watchlist: the money market core (SPAXX, SPAXX**) and SGOV, as in fidelity-reports; a rule with * is a prefix */
 export const WATCHLIST_SKIP = ['SPAXX*', 'SGOV'];
@@ -21,7 +21,7 @@ export function watchlist(ps: readonly Position[], accounts: readonly Account[],
     const symbol = (p.symbol ?? '').trim().replace(/\*+$/, '');
     if (p.kind !== 'position' || !names.has(p.account) || !/^[A-Z0-9.:/-]+$/.test(symbol) || skipped(symbol)) return;
     const k = kindOf(p);
-    if ((kind === 'etf' || kind === 'stock') && k !== kind) return;
+    if ((kind === 'fund' || kind === 'stock') && securityKind(p) !== kind) return;
     const row = by.get(symbol) ?? { symbol, name: p.description ?? '', kind: k, marketCap: p.marketCap, marketCapText: p.marketCapText, accounts: [] };
     const owner = names.get(p.account)!;
     if (!row.accounts.includes(owner)) row.accounts.push(owner);

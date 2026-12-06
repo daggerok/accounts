@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 // Two pills that narrow a list, each switched on and off on its own; both on or both off shows everything (owner
-// 2026-11-24 for ETFs and Stocks, 2026-12-01 Qualified and Ordinary on the reports). One rule for every such pair
+// 2026-11-24 for Funds and Stocks, 2026-12-01 Qualified and Ordinary on the reports). One rule for every such pair
 export type Pair<A extends string, B extends string> = 'all' | 'none' | A | B;
 
 export const pairOn = <A extends string, B extends string>(value: Pair<A, B>, k: A | B): boolean => value === 'all' || value === k;
