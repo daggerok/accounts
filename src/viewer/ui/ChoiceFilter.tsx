@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { clearChoices, pickedChoices, toggleChoice } from '../../shared/choice-filter';
+import { clearChoices, listButtons, pickAll, pickedChoices, toggleChoice } from '../../shared/choice-filter';
 import { t } from '../app/i18n';
 import { SlidersIcon } from './icons';
 import { listSpot } from '../app/list-spot';
@@ -9,7 +9,11 @@ import { listSpot } from '../app/list-spot';
 // The quick list before a column's name (owner 2026-11-28, like the Type and Media lists of the twitter app; the sliders
 // icon before the name since 2026-12-06, it was a funnel after it): a list of the values the column holds, each with a
 // box; ticking writes the pick into the column's filter text, so the filter input under it shows it and can still be
-// edited by hand (shared/choice-filter.ts). "All" takes every pick out. In the brand colour while something is picked
+// edited by hand (shared/choice-filter.ts). Under the boxes All ticks every value and None unticks every one (owner
+// 2026-12-06: one "All" that took the picks out read as "none"); each is off when it would change nothing. In the brand
+// colour while something is picked
+
+const LIST_BUTTON = 'block w-full rounded-md border border-slate-200 px-2 py-1 text-center text-slate-600 hover:bg-slate-100 disabled:pointer-events-none disabled:opacity-40 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700';
 
 export function ChoiceFilter({ label, choices, value, onChange }: { label: string; choices: readonly string[]; value: string; onChange: (value: string) => void }) {
   const [open, setOpen] = useState(false);
@@ -37,6 +41,7 @@ export function ChoiceFilter({ label, choices, value, onChange }: { label: strin
   }, [open, choices.length]);
   const host = open && typeof document !== 'undefined' ? box.current?.closest<HTMLElement>('[role="dialog"]') ?? document.body : null;
   const picked = pickedChoices(value, choices);
+  const can = listButtons(value, choices);
   const text = picked.length ? t('{name}: {n} chosen. Click to choose', { name: label, n: picked.length }) : t('{name}: choose from a list', { name: label });
   return (
     <span ref={box} className="relative flex-none" onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false); } }} data-choice-filter>
@@ -54,8 +59,10 @@ export function ChoiceFilter({ label, choices, value, onChange }: { label: strin
               </label>
             );
           })}
-          <button type="button" className="mt-1 block w-full rounded-md border border-slate-200 px-2 py-1 text-center text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
-            disabled={!picked.length} onClick={() => onChange(clearChoices(value, choices))} data-choice-all>{t('All')}</button>
+          <div className="mt-1 grid grid-cols-2 gap-1">
+            <button type="button" className={LIST_BUTTON} disabled={!can.all} onClick={() => onChange(pickAll(value, choices))} data-choice-all>{t('All')}</button>
+            <button type="button" className={LIST_BUTTON} disabled={!can.none} onClick={() => onChange(clearChoices(value, choices))} data-choice-none>{t('None')}</button>
+          </div>
         </div>
       ), host)}
     </span>

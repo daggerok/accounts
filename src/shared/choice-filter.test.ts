@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { ENUM_MAX, choicePart, choicesOf, clearChoices, enumChoices, enumColumns, filterParts, pickedChoices, toggleChoice } from './choice-filter';
+import { ENUM_MAX, choicePart, choicesOf, clearChoices, enumChoices, enumColumns, filterParts, listButtons, pickAll, pickedChoices, toggleChoice } from './choice-filter';
 import { filterRows } from './typed-columns';
 
 const ROWS = ['Demo ···0043', 'Demo ROTH ···0730', 'Other ROTH ···5975', 'Stocks ···7325'].map((account) => ({ account }));
@@ -48,4 +48,14 @@ test('enumChoices: repeated words, 2 to ENUM_MAX of them, sorted; unique names, 
 test('enumColumns: only the columns that read like an enum, by key', () => {
   const rows = [{ s: 'AAA', f: 'Monthly' }, { s: 'BBB', f: 'Quarterly' }, { s: 'CCC', f: 'Monthly' }];
   expect(enumColumns([{ key: 's', text: (r: typeof rows[number]) => r.s }, { key: 'f', text: (r: typeof rows[number]) => r.f }], rows)).toEqual({ f: ['Monthly', 'Quarterly'] });
+});
+
+test('All picks every value, None takes every pick out; typed parts stay; the buttons know when they do nothing', () => {
+  const choices = ['Monthly', 'Quarterly', 'Annually'];
+  expect(pickedChoices(pickAll('', choices), choices)).toEqual(choices);
+  expect(pickAll('>=4, ="Monthly"', choices)).toBe('>=4, ="Monthly", ="Quarterly", ="Annually"');
+  expect(clearChoices(pickAll('>=4', choices), choices)).toBe('>=4');
+  expect(listButtons('', choices)).toEqual({ all: true, none: false }); // nothing picked: None does nothing
+  expect(listButtons('="Monthly"', choices)).toEqual({ all: true, none: true });
+  expect(listButtons(pickAll('', choices), choices)).toEqual({ all: false, none: true }); // all picked: All does nothing
 });

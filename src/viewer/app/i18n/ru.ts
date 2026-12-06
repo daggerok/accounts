@@ -177,6 +177,7 @@ export const RU: Record<string, string> = {
   'Movers of': 'Лидеры среди',
   'Income of': 'Доход от',
   All: 'Все',
+  None: 'Ничего',
   ETFs: 'ETF',
   Funds: 'Фонды',
   Stocks: 'Акции',
