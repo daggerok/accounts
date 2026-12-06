@@ -42,6 +42,10 @@ test('a mix: Combined first with every check passing, then Fidelity only and the
   const box = () => document.querySelector('[data-scope-summary]')!;
   expect(box().getAttribute('data-scope-summary')).toBe('combined');
   expect(document.querySelector('[data-summary-view]')).not.toBeNull();
+  // the pills first, then the words of the chosen view without a "Combined:" prefix (owner 2026-12-06)
+  const parts = Array.from(document.querySelector('[data-summary-view]')!.children);
+  expect(parts.findIndex((e) => e.hasAttribute('data-summary-words'))).toBe(parts.length - 1);
+  expect(document.querySelector('[data-summary-words]')!.textContent).toBe('One set of numbers for everything ticked, then what cannot be combined');
   const cards = Array.from(document.querySelectorAll('[data-combined-summary] > [data-card]')).map((c) => c.getAttribute('data-card'));
   expect(cards).toEqual(['mix-balance', 'mix-accounts', 'mix-pnl', 'mix-income', 'mix-put-in', 'mix-tax', 'mix-type', 'mix-sector']);
   // every check the page does on its own numbers holds
