@@ -60,11 +60,11 @@ test('a mix: Combined first with every check passing, then Fidelity only and the
   expect(document.querySelector('[data-summary] [data-card="balance"]')).toBeNull();
   expect(document.querySelector('[data-summary] [data-card="movers"]')).not.toBeNull();
   expect(document.querySelector('[data-adp-summary="rest"] [data-card="adp-contributions"]')).not.toBeNull();
-  // Separate: Fidelity first, then ADP 401k, each as on its own page; the cards carry the names, no extra heading
+  // Separate: Fidelity first, then ADP 401k, each as on its own page under a panel with its name (owner 2026-12-06)
   await act(async () => (document.querySelector('[data-summary-view] [role="radio"]:nth-child(2)') as HTMLElement).click());
   expect(prefs.get().summaryView).toBe('separate');
   expect(box().getAttribute('data-scope-summary')).toBe('separate');
-  expect(document.querySelectorAll('[data-source-head]').length).toBe(0);
+  expect(Array.from(document.querySelectorAll('[data-source-head]')).map((h) => h.textContent)).toEqual(['Fidelity', 'ADP 401k']);
   expect(document.querySelector('[data-adp-summary]')).not.toBeNull();
   expect(document.querySelector('[data-summary] [data-card="balance"]')).not.toBeNull();
   // one source alone: its page, no switch
