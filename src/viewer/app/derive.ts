@@ -550,6 +550,16 @@ export function rangePos(p: Position): number | null {
   return Math.min(1, Math.max(0, (p.lastPrice - p.low52) / (p.high52 - p.low52)));
 }
 
+/**
+ * How far the last price is from both ends of its 52-week range, in % of each end (owner 2026-12-06: "52w %"): `fromLow`
+ * above the low (0 at the low, 0 when the low is not above 0), `fromHigh` below the high (0 at the high, else negative).
+ * The bar is the same as in 52w $, only the ends read in % of the price move instead of dollars; null without a range
+ */
+export function range52Pct(p: Position): { fromLow: number; fromHigh: number } | null {
+  if (rangePos(p) === null) return null;
+  return { fromLow: p.low52! > 0 ? (p.lastPrice! / p.low52! - 1) * 100 : 0, fromHigh: (p.lastPrice! / p.high52! - 1) * 100 };
+}
+
 /** near a 52-week high or low (within `within` of the range) */
 export function near52(ps: Position[], within = 0.03): { highs: Position[]; lows: Position[] } {
   const s = securities(ps);
@@ -576,7 +586,7 @@ export function rangeRows(ps: Position[]): RangeRow[] {
     }
     by.set(p.symbol, {
       symbol: p.symbol, description: p.description, sector: p.sector, low52: p.low52!, high52: p.high52!, lastPrice: p.lastPrice!, dayPct: p.lastPriceChangePct,
-      pos, fromHigh: (p.lastPrice! / p.high52! - 1) * 100, fromLow: p.low52! > 0 ? (p.lastPrice! / p.low52! - 1) * 100 : 0,
+      pos, ...range52Pct(p)!,
       shares: p.quantity ?? 0, value: p.currentValue ?? 0, totalGl: p.totalGl ?? 0, cost: p.costBasisTotal ?? 0, totalGlPct: null,
     });
   });

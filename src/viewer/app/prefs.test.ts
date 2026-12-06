@@ -2,7 +2,7 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { COLUMNS_V, DEFAULT_PREFS, NAV_V, SORT_DEFAULT_V, loadPrefs, migrateNav, withFirstColumns } from './prefs';
+import { COLUMNS_V, DEFAULT_PREFS, NAV_V, SORT_DEFAULT_V, loadPrefs, migrateNav, withFirstColumns, withMovedColumns } from './prefs';
 import { NEW_COLUMNS_BY_V, NEW_COLUMN_KEYS } from './position-columns';
 
 const load = (json: string | null) => loadPrefs({ getItem: () => json });
@@ -128,4 +128,12 @@ test('the tax year of Fidelity Taxes: a four-digit year, else the newest one', (
   expect(load('{"taxYear":"25"}').taxYear).toBe('');
   expect(load('{"taxYear":2025}').taxYear).toBe('');
   expect(load('{"tab":"taxes"}').tab).toBe('taxes');
+});
+
+test('a view saved before version 10 gets 52w $ and 52w % right after DRIP; a default or later order is left as it is', () => {
+  expect(withMovedColumns(['symbol', 'dripAdj', 'lastPrice', 'high52', 'sector'], 9)).toEqual(['symbol', 'dripAdj', 'high52', 'high52Pct', 'lastPrice', 'sector']);
+  expect(withMovedColumns([], 9)).toEqual([]); // the default order has them there already
+  expect(withMovedColumns(['high52', 'sector'], 9)).toEqual(['high52', 'sector']); // no DRIP in the order: nothing to move next to
+  expect(withMovedColumns(['symbol', 'dripAdj', 'lastPrice', 'high52'], 10)).toEqual(['symbol', 'dripAdj', 'lastPrice', 'high52']);
+  expect(load(JSON.stringify({ columns: ['dripAdj', 'high52', 'lastPrice'], columnsV: 9 })).columns).toEqual(['dripAdj', 'high52', 'high52Pct', 'lastPrice']);
 });
