@@ -6,7 +6,8 @@ import { ROWS, SIDEBAR } from '../../shared/fixtures/grid';
 import type { Account, Position } from '../../shared/model';
 import { buildDataset } from '../../shared/parse';
 import { positionColumn, sortPositions } from './position-columns';
-import { median, incomeMedian, dripMin, asKind, securityKind, moveChip, moveAccount, moveGroup, stepMove, orderAccounts, sortAccounts, allocation, groupsOf, movers, near52, positionsIn, rangeRows, payoutParts, payDatesIn, securitiesBySymbol, incomeFacts, kindOf, ofKind, toggleKind, kindOn, addMonths, localToday, incomeIn, periodBounds, range52Pct, rangePos, posIn, windowOf, windowPos, totalsOf, upcomingDividends, payoutTotal, weightedRate, adjustedDrip, rowDripAdj, rowDripAdjUsd, yieldNote, sortDividends, toggleDivSort, asDivSorts, divChips, divSizeOf, toggleDivChip, setDivSize, asDivSize, dripGap, perPayment, windowEnd, asDivWindow, symbolDrip, dripToBuy, dripMinAdj, dripMinAdjUsd } from './derive';
+import { median, incomeMedian, dripMin, asKind, securityKind, moveChip, moveAccount, moveGroup, stepMove, orderAccounts, sortAccounts, allocation, groupsOf, movers, near52, positionsIn, rangeRows, payoutParts, payDatesIn, securitiesBySymbol, incomeFacts, ofKind, toggleKind, kindOn, addMonths, localToday, incomeIn, periodBounds, range52Pct, rangePos, posIn, windowOf, windowPos, totalsOf, upcomingDividends, payoutTotal, weightedRate, adjustedDrip, rowDripAdj, rowDripAdjUsd, yieldNote, sortDividends, toggleDivSort, asDivSorts, divChips, divSizeOf, toggleDivChip, setDivSize, asDivSize, dripGap, perPayment, windowEnd, asDivWindow, symbolDrip, dripToBuy, dripMinAdj, dripMinAdjUsd } from './derive';
+import { kindOf } from '../../shared/security-kind';
 
 const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: 't' });
 

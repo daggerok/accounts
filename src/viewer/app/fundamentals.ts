@@ -6,7 +6,7 @@
 // Positions (owner: "render it right inside our positions page on top of it like we zoomed our plates"): the Stocks app
 // itself in a frame, `#ticker=<T>`; the same origin as this viewer, GitHub Pages sends no frame refusal
 import type { Position } from '../../shared/model';
-import { kindOf } from './derive';
+import { kindOf } from '../../shared/security-kind';
 
 export const INVESTMENTS_URL = 'https://daggerok.github.io/investments/';
 export const STOCKS_URL = 'https://daggerok.github.io/Stocks/';

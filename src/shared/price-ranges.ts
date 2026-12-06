@@ -1,8 +1,8 @@
 /// <reference lib="esnext" />
 // Price ranges of nine windows per symbol, 1W to 10Y (owner 2026-12-06: range columns in Positions "with the same logic
 // as 52W range"). One file format and one set of rules for every source, the workspace pattern price-ranges-feed: the
-// Stocks app and the ETF brands publish `api/<feed>/ranges.json`, the userscript will build the same entry from
-// Fidelity's daily price history (plan phase 4). Framework free: the viewer and the userscript both use it
+// Stocks app and the ETF brands publish `api/<feed>/ranges.json`, the userscript builds the same entry from Fidelity's
+// daily price history for held funds (userscript/ranges-sync.ts). Framework free: the viewer and the userscript use it
 
 export const RANGE_WINDOWS = ['1W', '1M', '1Q', '6M', '1Y', '2Y', '3Y', '5Y', '10Y'] as const;
 export type RangeWindow = (typeof RANGE_WINDOWS)[number];
@@ -139,4 +139,13 @@ export function windowRange(r: SymbolRanges | null | undefined, w: RangeWindow, 
   const hi = r.high[i];
   if (typeof lo !== 'number' || typeof hi !== 'number') return null;
   return isPrice(lastPrice) ? { low: Math.min(lo, lastPrice), high: Math.max(hi, lastPrice) } : { low: lo, high: hi };
+}
+
+/**
+ * A stored or read map of Fidelity's own entries (Dataset.ranges, written by the userscript in the windows of
+ * RANGE_WINDOWS): the same checks as a feed, every entry marked 'fidelity'; nothing usable gives undefined
+ */
+export function cleanRanges(raw: unknown): Record<string, SymbolRanges> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  return parseRangesFeed({ windows: RANGE_WINDOWS, ranges: raw }, 'fidelity');
 }

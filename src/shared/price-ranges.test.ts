@@ -2,7 +2,7 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { RANGE_WINDOWS, parseRangesFeed, pickRanges, priceRanges, rangeStart, rangeTickers, windowRange, type DailyBar, type RangeWindow, type SymbolRanges } from './price-ranges';
+import { RANGE_WINDOWS, cleanRanges, parseRangesFeed, pickRanges, priceRanges, rangeStart, rangeTickers, windowRange, type DailyBar, type RangeWindow, type SymbolRanges } from './price-ranges';
 
 // The shared test vector of the workspace pattern price-ranges-feed (agentic .claude/docs/patterns/price-ranges-feed/
 // vector.json), copied here as it is: the repo cannot read the workspace in CI. The Stocks app and the ETF brands carry the
@@ -129,4 +129,11 @@ test('a window widens by the last price both ways; an empty window stays empty',
   expect(windowRange(e, '1M', 20)).toEqual({ low: 20, high: 24.8 });
   expect(windowRange(e, '2Y', 25)).toBeNull();
   expect(windowRange(null, '1W', 25)).toBeNull();
+});
+
+test('a stored map of Fidelity entries reads through the feed checks, every entry marked fidelity', () => {
+  const ok = { asOf: '2026-11-24', close: 20, since: '2015-01-02', low: [19, 18, 17, 16, 15, 14, 13, 12, 11], high: [21, 22, 23, 24, 25, 26, 27, 28, 29], source: 'stocks' };
+  expect(cleanRanges({ AAAAX: ok, BADX: { ...ok, low: [1] }, ODDX: { ...ok, asOf: 'yesterday' } })).toEqual({ AAAAX: { ...ok, source: 'fidelity' } });
+  expect(cleanRanges({})).toEqual({});
+  [undefined, null, 'x', [ok]].forEach((raw) => expect(cleanRanges(raw)).toBeUndefined());
 });

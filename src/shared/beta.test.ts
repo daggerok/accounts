@@ -3,7 +3,8 @@
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
 import type { Position } from './model';
-import { accountBreakdown, askable, betaBreakdown, chartUrl, cleanBetas, computedBeta, mixBeta, parseChart, parseJsonp, parseScreenerRows, periodReturns, regressBeta, scopeBeta, screenerBetas, screenerBody, slashVariant, type Series } from './beta';
+import { accountBreakdown, askable, betaBreakdown, cleanBetas, computedBeta, mixBeta, parseScreenerRows, periodReturns, regressBeta, scopeBeta, screenerBetas, screenerBody, slashVariant } from './beta';
+import { parseChart, type Series } from './chart';
 
 // made-up rows shaped like the screener's answer: a header row, result rows with data-symbol and the field cells
 const STOCK_HTML = [
@@ -49,13 +50,6 @@ test('class shares are asked again with a slash; symbols worth asking', () => {
   expect(['912828ZZ9', 'Pending activity', '', 'aaa', 'TOOLONGSYMBOL'].some(askable)).toBe(false);
 });
 
-test('the price history URL encodes like the site; JSONP is unwrapped', () => {
-  const u = chartUrl(['AAA', 'SPY'], new Date(2023, 10, 1), new Date(2026, 10, 25), 'MONTHLY');
-  expect(u).toBe('https://fastquote.fidelity.com/service/marketdata/historical/chart/json?corpActions=Y&timestamp=start&symbols=AAA%2CSPY&startDate=2023%2F11%2F01-00%3A00%3A00&endDate=2026%2F11%2F25-23%3A59%3A59&barWidth=MONTHLY&extendedHours=N&productid=researchexperience&callback=cb');
-  expect(parseJsonp('\n cb({"a":1});')).toEqual({ a: 1 });
-  expect(() => parseJsonp('<html>login</html>')).toThrow('not JSONP');
-});
-
 // monthly bars: the index moves m, the symbol 1.5 m (its total return) every month
 const months = (n: number): string[] => Array.from({ length: n }, (_, i) => { const d = new Date(Date.UTC(2023, 10 + i, 28)); return `${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/28-00:00:00`; });
 const moves = (n: number): number[] => Array.from({ length: n }, (_, i) => [0.03, -0.02, 0.05, -0.04, 0.01, 0.02][i % 6]!);
@@ -82,13 +76,6 @@ function chartAnswer(n: number, symbolBeta: number, dividendMonth?: number) {
     ],
   };
 }
-
-test('price history: bars by day, cash dividends by ex-date (not splits)', () => {
-  const s = parseChart(chartAnswer(3, 1, 2));
-  expect(s.AAA!.bars.map((b) => b.date)).toEqual(['2023-11-28', '2023-12-28', '2024-01-28']);
-  expect(s.AAA!.dividends).toEqual({ '2024-01-15': 1 });
-  expect(() => parseChart({})).toThrow('no Symbol');
-});
 
 test('monthly beta: total returns with dividends, the last 36 common months, at least 12', () => {
   const s = parseChart(chartAnswer(40, 1.5, 20));

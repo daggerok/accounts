@@ -8,6 +8,7 @@ import { FIDELITY, fidelityLeaf, groupAccounts, groupId } from './scope-tree';
 import { addDays, addMonths } from '../../shared/dates';
 import { perYear } from '../../shared/typed-columns';
 import { windowRange, type RangeWindow } from '../../shared/price-ranges';
+import { kindOf } from '../../shared/security-kind';
 
 export { addMonths };
 
@@ -122,15 +123,6 @@ export function movers(ps: Position[], n = 5, by: 'pct' | 'usd' = 'pct'): { top:
   return { top: list.slice(0, n).filter((p) => key(p) > 0), bottom: list.slice(-n).filter((p) => key(p) < 0) };
 }
 
-/**
- * ETF or stock (owner 2026-11-24: movers of All, ETFs or Stocks): Fidelity's security type Exchange Traded is an ETF,
- * Equity and REITs are stocks; mutual funds and the rest count only in All
- */
-export function kindOf(p: Position): 'etf' | 'stock' | 'other' {
-  if (p.securityType === 'Exchange Traded') return 'etf';
-  if (p.securityType === 'Equity' || /REIT/i.test(p.securitySubType ?? '')) return 'stock';
-  return 'other';
-}
 /**
  * Fund or Stock (owner 2026-12-06: "instead of ETFs we want to See Funds, because Funds include all Mutual Funds, ETFs,
  * and other non stocks securities"): a Stock is Equity or a REIT (kindOf), every other security is a Fund. The Funds and

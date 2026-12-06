@@ -100,7 +100,7 @@ export function rangesDue(state: RangesState | null, symbols: string[], now: num
   return age >= RANGES_RETRY_MS && symbols.some((s) => state.asked.indexOf(s) < 0);
 }
 
-/** the positions with their ranges: own feeds first, Fidelity's history (the userscript, plan phase 4) last; the same array back when nothing changed */
+/** the positions with their ranges: own feeds first, Fidelity's history (Dataset.ranges, the userscript) last; the same array back when nothing changed */
 export function withRanges(ps: Position[], state: RangesState | null, fidelity?: Record<string, SymbolRanges>): Position[] {
   const sources = [state?.bySource.stocks, state?.bySource.etfs, fidelity];
   let changed = false;

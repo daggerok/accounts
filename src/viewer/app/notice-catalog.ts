@@ -8,7 +8,7 @@
 import { noticeOf, type Notice, type NoticeLevel, type NoticeSite } from '../../shared/notice';
 import { groupOfKind, noticeKind, type NoticeGroup, type NoticeLog } from '../../shared/notice-log';
 import {
-  NO_POSITIONS, NO_READER, SHEETS_WAITING, VIEW_MISSING, adpMaintenance, adpRead, adpSiteDown, balancesRead, betasFailed, betasRead, codeAsked, fidelityChanged, jobFailed,
+  NO_POSITIONS, NO_READER, SHEETS_WAITING, VIEW_MISSING, adpMaintenance, adpRead, adpSiteDown, balancesRead, betasFailed, betasRead, rangesFailed, rangesRead, codeAsked, fidelityChanged, jobFailed,
   WORKFORCE_SSO_OWNER, jobTrouble, loginNotForm, loginRefused, loginTooSoon, perfRead, positionsRead, sheetWaitsAllow, sheetsFailed, siteOutage, taxRead, taxSummaryRead,
   transactionsFailed, transactionsRead, workforceRead, workforceSigninFailed, workforceTrouble, type Word,
 } from '../../shared/notice-words';
@@ -32,7 +32,7 @@ const own = (level: NoticeLevel, words: readonly Word[], site?: NoticeSite): Cat
 // made-up values only (public repo): an error as the script would tell it
 const oops = new Error('Unexpected answer: HTTP 500');
 const down = new Error('HTTP 503');
-const FIDELITY_JOBS = ['positions', 'balances', 'transactions', 'tax', 'betas', 'performance', 'taxSummary'] as const;
+const FIDELITY_JOBS = ['positions', 'balances', 'transactions', 'tax', 'betas', 'ranges', 'performance', 'taxSummary'] as const;
 const logins = (group: 'fidelity' | 'adp', site: string): CatalogEntry[] => [
   of(group, 'warning', codeAsked(site)), of(group, 'warning', loginRefused(site)), of(group, 'warning', loginTooSoon(site, attemptGap(group) / 60_000)), of(group, 'error', loginNotForm(site)),
 ];
@@ -44,6 +44,7 @@ export const NOTICE_CATALOG: readonly CatalogEntry[] = [
   of('fidelity', 'ok', transactionsRead(800, 12, true)), of('fidelity', 'ok', transactionsRead(800, 12, false)), of('fidelity', 'ok', transactionsRead(800, 0, false)),
   of('fidelity', 'ok', taxRead(40, true)), of('fidelity', 'ok', taxRead(40, false)),
   of('fidelity', 'ok', betasRead(30, 32, true)), of('fidelity', 'ok', betasRead(30, 32, false)),
+  of('fidelity', 'ok', rangesRead(4, 5, true)), of('fidelity', 'ok', rangesRead(4, 5, false)),
   of('fidelity', 'ok', perfRead(6, '2026-01-02', true)), of('fidelity', 'ok', perfRead(6, '2026-01-02', false)),
   of('fidelity', 'ok', taxSummaryRead(3, '2025, 2026', true)), of('fidelity', 'ok', taxSummaryRead(3, '2025, 2026', false)),
   // what stands in the way: the site, the browser, a step of the owner (orange)
@@ -60,6 +61,7 @@ export const NOTICE_CATALOG: readonly CatalogEntry[] = [
   of('fidelity', 'error', sheetsFailed(oops)),
   of('fidelity', 'error', transactionsFailed(1, ['...1234: Unexpected answer'])),
   of('fidelity', 'error', betasFailed(28, 32, ['beta.screener'])),
+  of('fidelity', 'error', rangesFailed(3, 5, ['ranges.chart'])),
   of('fidelity', 'error', jobFailed('page', 'grid api is not ready')),
   of('fidelity', 'error', NO_POSITIONS),
   ...FIDELITY_JOBS.map((job) => of('fidelity', 'error', jobFailed(job, oops))),

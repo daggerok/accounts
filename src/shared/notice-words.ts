@@ -18,6 +18,7 @@ const K = {
   txnsAdded: 'New transactions: {n}',
   txnsTotal: 'Transactions: {n}',
   betasOf: 'Betas: {found} of {held}',
+  rangesOf: 'Price ranges of funds: {found} of {held}',
   balances: 'Daily balances updated',
   accountsOf: 'Accounts: {read} of {accounts}',
   txnsNew: 'Transactions updated',
@@ -55,6 +56,9 @@ const K = {
   failTax: 'Failed qualified dividends read',
   accountsFailed: 'Accounts failed: {n}',
   betas: 'Betas updated',
+  ranges: 'Price ranges of funds updated',
+  rangesFailed: 'Failed price ranges update',
+  failRanges: 'Failed price ranges read',
   perf: 'Investment results updated',
   perfAccounts: 'Accounts: {n}, as of {day}',
   failPerf: 'Failed investment results read',
@@ -165,12 +169,15 @@ export const workforceRead = (years: number, read: number, w2: number, saved: bo
 /** the betas of the held symbols */
 export const betasRead = (found: number, held: number, saved: boolean): Word[] => (saved ? sheet(line(K.betasOf, { found, held })) : [line(K.betas), line(K.found, { found, held })]);
 export const betasFailed = (found: number, held: number, parts: string[]): Word[] => [line(K.betasFailed), line(K.found, { found, held }), line(K.failedParts, { parts: parts.join(', ') })];
+/** the price ranges 1W to 10Y of held funds from Fidelity's price history (userscript/ranges-sync.ts) */
+export const rangesRead = (found: number, held: number, saved: boolean): Word[] => (saved ? sheet(line(K.rangesOf, { found, held })) : [line(K.ranges), line(K.found, { found, held })]);
+export const rangesFailed = (found: number, held: number, parts: string[]): Word[] => [line(K.rangesFailed), line(K.found, { found, held }), line(K.failedParts, { parts: parts.join(', ') })];
 
 /** Fidelity's investment results were read (shared/performance.ts) */
 export const perfRead = (n: number, day: string, saved: boolean): Word[] => (saved ? sheet(line(K.perf), line(K.perfAccounts, { n, day })) : [line(K.perf), line(K.perfAccounts, { n, day })]);
 /** Fidelity's Tax Info YTD summary was read (shared/tax-summary.ts): how many accounts, which years */
 export const taxSummaryRead = (n: number, years: string, saved: boolean): Word[] => (saved ? sheet(line(K.taxSummary), line(K.taxSummaryOf, { n, years })) : [line(K.taxSummary), line(K.taxSummaryOf, { n, years })]);
-const FAIL = { positions: K.failPositions, balances: K.failBalances, transactions: K.failTransactions, betas: K.failBetas, page: K.failPage, tax: K.failTax, adp: K.failAdp, performance: K.failPerf, taxSummary: K.failTaxSummary, workforce: K.failWorkforce } as const;
+const FAIL = { positions: K.failPositions, balances: K.failBalances, transactions: K.failTransactions, betas: K.failBetas, ranges: K.failRanges, page: K.failPage, tax: K.failTax, adp: K.failAdp, performance: K.failPerf, taxSummary: K.failTaxSummary, workforce: K.failWorkforce } as const;
 /** a job that threw */
 export const jobFailed = (job: keyof typeof FAIL, err: unknown): Word[] => [line(FAIL[job]), line(K.reason, { error: why(err) })];
 /** Fidelity's page or answers no longer look as this version expects (contract.ts ids) */

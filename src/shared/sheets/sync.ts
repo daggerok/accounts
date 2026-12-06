@@ -5,25 +5,27 @@
 // viewer reads only those back. Three sets, as Fidelity changes them apart (owner: "and summary, and positions, and
 // even transactions"): summary = fidelity_accounts + fidelity_balances_daily, positions = fidelity_positions (+ the
 // wide fidelity_positions_all, written only), transactions = fidelity_transactions + fidelity_transactions_synced.
-// betas = fidelity_betas (shared/beta.ts, a daily run of their own), performance = fidelity_performance, taxes =
-// fidelity_tax_summary (shared/tax-summary.ts).
-// Accounts, positions, transactions and betas are the state now (rewritten), balances_daily is history (upsert by date|account)
+// betas = fidelity_betas (shared/beta.ts, a daily run of their own), ranges = fidelity_price_ranges (shared/price-ranges.ts,
+// a daily run of their own), performance = fidelity_performance, taxes = fidelity_tax_summary (shared/tax-summary.ts).
+// Accounts, positions, transactions, betas and ranges are the state now (rewritten), balances_daily is history (upsert by date|account)
 import { perfFromRows, perfRows, type PerfRow } from '../performance';
 import { taxSummaryFromRows, taxSummaryRows, type TaxSummaryRow } from '../tax-summary';
 import type { Betas } from '../beta';
+import { cleanRanges, type SymbolRanges } from '../price-ranges';
 import { DATASET_VERSION, parseDataset, type Account, type Dataset } from '../model';
 import type { Txn, TxnStore } from '../transactions';
 import type { AdpBalance, AdpStore, AdpTxn } from '../adp/mykplan';
 import type { PayYear, W2, WorkforceStore } from '../adp/workforce';
 import { statusOf, type ChunkPrint, type SheetsClient } from './client';
 import type { TabSpec } from './tabs';
-import { ACCOUNTS, ADP_BALANCES, ADP_TRANSACTIONS, BALANCES, BETAS, PERFORMANCE, POSITIONS, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED, UPDATES, WIDE_FIRST, WIDE_TAB, WORKFORCE_PAY, WORKFORCE_W2, growHeader, wideSpec, type BalanceRow, type BetaRow, type PositionRow, type TxnSyncedRow, type UpdateRow } from './tabs';
+import { ACCOUNTS, ADP_BALANCES, ADP_TRANSACTIONS, BALANCES, BETAS, PERFORMANCE, POSITIONS, PRICE_RANGES, RANGE_COLUMNS, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED, UPDATES, WIDE_FIRST, WIDE_TAB, WORKFORCE_PAY, WORKFORCE_W2, growHeader, wideSpec, type BalanceRow, type BetaRow, type PositionRow, type PriceRangeRow, type TxnSyncedRow, type UpdateRow } from './tabs';
 
 // adp: the ADP 401k history, written from a mykplan tab (owner 2026-11-30); taxes: Fidelity's Tax Info YTD summary
 // (owner 2026-12-03; `tax` is the name of the qualified marks' read time, here.ts); workforce: the ADP pay statements
-// and W-2 list, written from a Workforce tab (owner 2026-12-05)
-export type DataSet = 'summary' | 'positions' | 'transactions' | 'betas' | 'adp' | 'performance' | 'taxes' | 'workforce';
-export const DATA_SETS: readonly DataSet[] = ['summary', 'positions', 'transactions', 'betas', 'adp', 'performance', 'taxes', 'workforce'];
+// and W-2 list, written from a Workforce tab (owner 2026-12-05); ranges: the price ranges of held funds from Fidelity's
+// price history (owner 2026-12-06)
+export type DataSet = 'summary' | 'positions' | 'transactions' | 'betas' | 'ranges' | 'adp' | 'performance' | 'taxes' | 'workforce';
+export const DATA_SETS: readonly DataSet[] = ['summary', 'positions', 'transactions', 'betas', 'ranges', 'adp', 'performance', 'taxes', 'workforce'];
 /** what the script holds for the sets: the Fidelity copy, its transactions, the ADP history and the ADP pay */
 export interface SetData { ds: Dataset | null; store: TxnStore | null; adp?: AdpStore | null; workforce?: WorkforceStore | null }
 /** the tabs each set writes: a set whose tab is gone from the spreadsheet is written again whatever its print says */
@@ -32,6 +34,7 @@ export const SET_TABS: Record<DataSet, string[]> = {
   positions: [POSITIONS.name, WIDE_TAB],
   transactions: [TRANSACTIONS.name, TXN_SYNCED.name],
   betas: [BETAS.name],
+  ranges: [PRICE_RANGES.name],
   adp: [ADP_TRANSACTIONS.name, ADP_BALANCES.name],
   performance: [PERFORMANCE.name],
   taxes: [TAX_SUMMARY.name],
@@ -148,6 +151,36 @@ export async function pushBetas(client: SheetsClient, ds: Dataset, log: Log): Pr
   log(`${BETAS.name}: ${r.written} rows`);
 }
 
+/** the price ranges as rows of fidelity_price_ranges, by symbol: an empty window leaves its two cells empty */
+export const rangeRows = (ranges: Record<string, SymbolRanges>): PriceRangeRow[] => Object.keys(ranges).sort().map((symbol) => {
+  const r = ranges[symbol]!;
+  const row: PriceRangeRow = { symbol, asOf: r.asOf, close: r.close, since: r.since };
+  RANGE_COLUMNS.forEach((c, i) => {
+    const lo = r.low[i];
+    const hi = r.high[i];
+    if (typeof lo === 'number' && typeof hi === 'number') { row[c.low] = lo; row[c.high] = hi; }
+  });
+  return row;
+});
+/** the rows read back, through the same checks as a stored copy (shared/price-ranges.ts cleanRanges) */
+export function rangesFromRows(rows: PriceRangeRow[]): Record<string, SymbolRanges> {
+  const raw: Record<string, unknown> = {};
+  rows.forEach((r) => {
+    if (!r.symbol) return;
+    // a window counts only with both ends, as it was written
+    const ends = RANGE_COLUMNS.map((c) => (typeof r[c.low] === 'number' && typeof r[c.high] === 'number' ? [r[c.low]!, r[c.high]!] : [null, null]));
+    raw[r.symbol] = { asOf: r.asOf, close: r.close, since: r.since, low: ends.map((e) => e[0]), high: ends.map((e) => e[1]) };
+  });
+  return cleanRanges(raw) ?? {};
+}
+
+/** ranges: one row per held fund with its last close and the low and high of each window */
+export async function pushRanges(client: SheetsClient, ds: Dataset, log: Log): Promise<void> {
+  if (!ds.ranges) return;
+  const r = await client.writeAll(PRICE_RANGES, rangeRows(ds.ranges));
+  log(`${PRICE_RANGES.name}: ${r.written} rows`);
+}
+
 /** Fidelity's investment results: one row per account and period */
 export async function pushPerformance(client: SheetsClient, ds: Dataset, log: Log): Promise<void> {
   if (!ds.performance) return;
@@ -180,6 +213,11 @@ export function fingerprint(set: DataSet, data: SetData): string | null {
     if (!betas || !Object.keys(betas).length) return null;
     // the run day is left out like the read time: the same betas the next day are not written again
     json = JSON.stringify(betaRows(betas).map(({ asOf: _asOf, ...b }) => b));
+  } else if (set === 'ranges') {
+    const ranges = data.ds?.ranges;
+    if (!ranges || !Object.keys(ranges).length) return null;
+    // the rows only: the run time (rangesAt) is not in them, so a run that brought the same closes writes nothing
+    json = JSON.stringify(rangeRows(ranges));
   } else if (set === 'performance') {
     const perf = data.ds?.performance;
     if (!perf || !Object.keys(perf.accounts).length) return null;
@@ -228,7 +266,7 @@ export function changedSets(sheet: Partial<Record<DataSet, string>>, seen: Parti
 }
 
 /** what the viewer reads back for some sets; a set left out stays undefined */
-export interface SheetTabs { accounts?: Account[]; positions?: PositionRow[]; days?: BalanceRow[]; txns?: Txn[]; synced?: TxnSyncedRow[]; betas?: BetaRow[]; adp?: AdpTxn[]; adpBalances?: AdpBalance[]; performance?: PerfRow[]; taxes?: TaxSummaryRow[]; workforcePay?: PayYear[]; workforceW2?: W2[] }
+export interface SheetTabs { accounts?: Account[]; positions?: PositionRow[]; days?: BalanceRow[]; txns?: Txn[]; synced?: TxnSyncedRow[]; betas?: BetaRow[]; ranges?: PriceRangeRow[]; adp?: AdpTxn[]; adpBalances?: AdpBalance[]; performance?: PerfRow[]; taxes?: TaxSummaryRow[]; workforcePay?: PayYear[]; workforceW2?: W2[] }
 /** the rows of a tab; a tab not created yet (400 "Unable to parse range") reads as empty, other errors surface */
 export async function readTab<T>(client: Pick<SheetsClient, 'readRows'>, spec: TabSpec<T>): Promise<T[]> {
   try {
@@ -246,6 +284,7 @@ export async function readSets(client: Pick<SheetsClient, 'readRows'>, sets: rea
     sets.includes('positions') ? readTab(client, POSITIONS).then((p) => { out.positions = p; }) : null,
     sets.includes('transactions') ? Promise.all([readTab(client, TRANSACTIONS), readTab(client, TXN_SYNCED)]).then(([t, s]) => { out.txns = t; out.synced = s; }) : null,
     sets.includes('betas') ? readTab(client, BETAS).then((b) => { out.betas = b; }) : null,
+    sets.includes('ranges') ? readTab(client, PRICE_RANGES).then((r) => { out.ranges = r; }) : null,
     sets.includes('performance') ? readTab(client, PERFORMANCE).then((p) => { out.performance = p; }) : null,
     sets.includes('taxes') ? readTab(client, TAX_SUMMARY).then((t) => { out.taxes = t; }) : null,
     sets.includes('workforce') ? Promise.all([readTab(client, WORKFORCE_PAY), readTab(client, WORKFORCE_W2)]).then(([p, w]) => { out.workforcePay = p; out.workforceW2 = w; }) : null,
@@ -256,7 +295,7 @@ export async function readSets(client: Pick<SheetsClient, 'readRows'>, sets: rea
 
 /**
  * The shown dataset with the sets read from the sheet put in: accounts and the daily history from summary, positions
- * from positions, the betas from betas, the tax summary from taxes; what was not read stays as it was. The read time is the newest asOf of the rows read (the time
+ * from positions, the betas from betas, the price ranges from ranges, the tax summary from taxes; what was not read stays as it was. The read time is the newest asOf of the rows read (the time
  * the Fidelity tab read them), never older than the shown one. Null when nothing is there yet
  */
 export function datasetFromTabs(prev: Dataset | null, tabs: SheetTabs): Dataset | null {
@@ -277,9 +316,13 @@ export function datasetFromTabs(prev: Dataset | null, tabs: SheetTabs): Dataset 
   const performance = perfRead ?? prev?.performance;
   const taxRead = tabs.taxes ? taxSummaryFromRows(tabs.taxes) : undefined;
   const taxSummary = taxRead ?? prev?.taxSummary;
+  // an empty or missing tab keeps the shown ranges, as the betas
+  const rangesRead = tabs.ranges ? rangesFromRows(tabs.ranges) : undefined;
+  const got = !!rangesRead && Object.keys(rangesRead).length > 0;
+  const ranges = got ? rangesRead : prev?.ranges;
   const times = (tabs.accounts ?? []).map((a) => a.asOf).concat((tabs.positions ?? []).map((p) => p.asOf), prev ? [prev.builtAt] : []).filter(Boolean);
   const builtAt = times.reduce((m, x) => (x > m ? x : m), '') || new Date().toISOString();
-  return parseDataset(JSON.stringify({ version: DATASET_VERSION, builtAt, asOf: null, accounts, positions, warnings: [], history, betas, betasAt, performance, performanceAt: perfRead ? prev?.performanceAt ?? builtAt : prev?.performanceAt, taxSummary, taxSummaryAt: taxRead ? prev?.taxSummaryAt ?? builtAt : prev?.taxSummaryAt }));
+  return parseDataset(JSON.stringify({ version: DATASET_VERSION, builtAt, asOf: null, accounts, positions, warnings: [], history, betas, betasAt, performance, performanceAt: perfRead ? prev?.performanceAt ?? builtAt : prev?.performanceAt, taxSummary, taxSummaryAt: taxRead ? prev?.taxSummaryAt ?? builtAt : prev?.taxSummaryAt, ranges, rangesAt: got ? prev?.rangesAt ?? builtAt : prev?.rangesAt }));
 }
 
 /** the transactions store from its two tabs, or null when the history was never written */
