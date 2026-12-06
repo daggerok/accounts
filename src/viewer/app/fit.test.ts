@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { COLUMN_MIN, FIT_SELF_MS, columnWidth, fitCount, fitRestarts, nameRoom, phoneColumnWidth, roomHeight } from './fit';
+import { COLUMN_MIN, FIT_SELF_MS, columnWidth, fitApplies, fitCount, fitRestarts, fitRoom, nameRoom, phoneColumnWidth, roomHeight } from './fit';
 
 test('rows grow into the room left under the card and shrink when it runs past the footer, within min and max', () => {
   expect(fitCount(5, 130, 27 * 2, 5, 20)).toBe(7); // two more pairs of movers fit into 130 px
@@ -55,4 +55,19 @@ test('a full screen chart takes the room its box measured, never less than the l
   expect(roomHeight({ measured: 120, fallback: 480 })).toBe(200);
   expect(roomHeight({ measured: 0, fallback: 480 })).toBe(480);
   expect(roomHeight({ measured: 90, fallback: 480, least: 80 })).toBe(90);
+});
+
+test('fitRoom: the room under a card does not depend on how far the page is scrolled', () => {
+  expect(fitRoom({ footTop: 1146, cardBottom: 1120, scrolled: 0, gutter: 0 })).toBe(26);
+  expect(fitRoom({ footTop: 1146, cardBottom: 620, scrolled: 500, gutter: 0 })).toBe(26); // the same card, page scrolled 500 px
+  expect(fitRoom({ footTop: 1146, cardBottom: 1525, scrolled: 0, gutter: 0 })).toBeLessThan(0); // under the fold
+  expect(fitRoom({ footTop: 1146, cardBottom: 1127, scrolled: 398, gutter: 0 })).toBeLessThan(0); // under the fold, scrolled into view
+  expect(fitRoom({ footTop: 1146, cardBottom: 1120, scrolled: -30, gutter: 24 })).toBe(2); // an overscroll bounce counts as the top
+});
+
+test('fitApplies: only a card that starts on the first screen is fitted to the footer', () => {
+  expect(fitApplies({ footTop: 1146, cardTop: 656, scrolled: 0 })).toBe(true);
+  expect(fitApplies({ footTop: 1146, cardTop: 156, scrolled: 500 })).toBe(true); // the same card, page scrolled
+  expect(fitApplies({ footTop: 1146, cardTop: 1208, scrolled: 0 })).toBe(false); // starts under the fold
+  expect(fitApplies({ footTop: 1146, cardTop: 810, scrolled: 398 })).toBe(false); // the same card scrolled into view
 });

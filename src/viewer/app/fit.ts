@@ -10,6 +10,24 @@ export function fitCount(current: number, roomPx: number, stepPx: number, min: n
 }
 
 /**
+ * The room under a card for `fitCount`, the same wherever the page is scrolled to (owner 2026-12-06: with the Summary
+ * scrolled down a fresh read measured again and the Dividends card grew to 20 rows, the cards under it pushed away):
+ * the footer's top minus the card's bottom as it stands with the page at its top (`scrolled` = how far the page's
+ * scroll box is scrolled). A card under the fold gets a negative room and keeps its least rows
+ */
+export function fitRoom({ footTop, cardBottom, scrolled, gutter }: { footTop: number; cardBottom: number; scrolled: number; gutter: number }): number {
+  return footTop - gutter - (cardBottom + Math.max(0, scrolled));
+}
+
+/**
+ * A card that starts under the first screen (the Fidelity cards under the Combined cards) has no footer to end at:
+ * it keeps its own count of rows instead of shrinking to the least
+ */
+export function fitApplies({ footTop, cardTop, scrolled }: { footTop: number; cardTop: number; scrolled: number }): boolean {
+  return cardTop + Math.max(0, scrolled) < footTop;
+}
+
+/**
  * A size change after a card's own row change is not a reason to start counting rounds again (useFitRows): the card that
  * grew pushes the cards in the packed columns, and two cards that answer each other's change could go on forever. The
  * page around the cards (the settings, the tabs panel, the window) always starts again; a change of the cards themselves
