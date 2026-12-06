@@ -36,7 +36,17 @@ export function toggleChoice(text: string, value: string): string {
   return (parts.some((p) => same(p, part)) ? parts.filter((p) => !same(p, part)) : parts.concat(part)).join(', ');
 }
 
-/** the filter text with no pick left: what was typed by hand stays */
+/** the filter text with every value picked (the list's All, owner 2026-12-06: "either all to select all or none to
+ * unselect all"): what was typed by hand stays */
+export function pickAll(text: string, choices: readonly string[]): string {
+  return clearChoices(text, choices).split(', ').filter(Boolean).concat(choices.map(choicePart)).join(', ');
+}
+/** what the two buttons under a list can do: All while a value is not picked yet, None while one is picked */
+export function listButtons(text: string, choices: readonly string[]): { all: boolean; none: boolean } {
+  const n = pickedChoices(text, choices).length;
+  return { all: n < choices.length, none: n > 0 };
+}
+/** the filter text with no pick left (the list's None): what was typed by hand stays */
 export function clearChoices(text: string, choices: readonly string[]): string {
   const picks = choices.map(choicePart);
   return filterParts(text).filter((p) => !picks.some((c) => same(c, p))).join(', ');
