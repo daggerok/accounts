@@ -1,8 +1,10 @@
 /// <reference lib="esnext" />
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { clearChoices, pickedChoices, toggleChoice } from '../../shared/choice-filter';
 import { t } from '../app/i18n';
 import { SlidersIcon } from './icons';
+import { listSpot } from '../app/list-spot';
 
 // The quick list before a column's name (owner 2026-11-28, like the Type and Media lists of the twitter app; the sliders
 // icon before the name since 2026-12-06, it was a funnel after it): a list of the values the column holds, each with a
@@ -12,21 +14,38 @@ import { SlidersIcon } from './icons';
 export function ChoiceFilter({ label, choices, value, onChange }: { label: string; choices: readonly string[]; value: string; onChange: (value: string) => void }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const [spot, setSpot] = useState<{ left: number; top: number; maxHeight: number } | null>(null);
   useEffect(() => {
     if (!open) return undefined;
-    const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const away = (e: MouseEvent) => { const at = e.target as Node; if (!box.current?.contains(at) && !list.current?.contains(at)) setOpen(false); };
+    // drawn over the page, the list would stay behind when the table scrolls: a scroll anywhere but in the list closes it
+    const scrolled = (e: Event) => { if (!list.current?.contains(e.target as Node)) setOpen(false); };
+    const resized = () => setOpen(false);
     document.addEventListener('mousedown', away);
-    return () => document.removeEventListener('mousedown', away);
+    document.addEventListener('scroll', scrolled, true);
+    window.addEventListener('resize', resized);
+    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('scroll', scrolled, true); window.removeEventListener('resize', resized); };
   }, [open]);
+  // the list is drawn into the window it belongs to (a ⤢ window, else <body>), over the page at the button: a table's
+  // head box cuts what leaves it (Positions' head showed one line of four), app/list-spot.ts places it
+  useLayoutEffect(() => {
+    if (!open) { setSpot(null); return; }
+    const b = box.current?.getBoundingClientRect();
+    if (!b) return;
+    setSpot(listSpot({ anchor: { left: b.left, bottom: b.bottom }, width: list.current?.offsetWidth ?? 192, view: { width: window.innerWidth, height: window.innerHeight } }));
+  }, [open, choices.length]);
+  const host = open && typeof document !== 'undefined' ? box.current?.closest<HTMLElement>('[role="dialog"]') ?? document.body : null;
   const picked = pickedChoices(value, choices);
   const text = picked.length ? t('{name}: {n} chosen. Click to choose', { name: label, n: picked.length }) : t('{name}: choose from a list', { name: label });
   return (
     <span ref={box} className="relative flex-none" onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false); } }} data-choice-filter>
       <button type="button" className={`hit grid h-[18px] w-[18px] place-items-center rounded transition-colors ${picked.length ? 'text-[var(--brand)]' : 'text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200'}`}
         aria-haspopup="listbox" aria-expanded={open} title={text} aria-label={text} onClick={() => setOpen((v) => !v)} data-choice-button><SlidersIcon /></button>
-      {open && (
-        <div role="listbox" aria-multiselectable="true" aria-label={label}
-          className="absolute left-0 top-full z-30 mt-1 max-h-72 min-w-48 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 text-left text-xs font-normal text-slate-800 shadow-lg dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" data-choice-list>
+      {open && host && createPortal((
+        <div ref={list} role="listbox" aria-multiselectable="true" aria-label={label} style={spot ? { left: spot.left, top: spot.top, maxHeight: spot.maxHeight } : { visibility: 'hidden' }}
+          onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); } }}
+          className="fixed z-[70] min-w-48 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 text-left text-xs font-normal text-slate-800 shadow-lg dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" data-choice-list>
           {choices.map((c) => {
             const on = picked.indexOf(c) >= 0;
             return (
@@ -38,7 +57,7 @@ export function ChoiceFilter({ label, choices, value, onChange }: { label: strin
           <button type="button" className="mt-1 block w-full rounded-md border border-slate-200 px-2 py-1 text-center text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
             disabled={!picked.length} onClick={() => onChange(clearChoices(value, choices))} data-choice-all>{t('All')}</button>
         </div>
-      )}
+      ), host)}
     </span>
   );
 }
