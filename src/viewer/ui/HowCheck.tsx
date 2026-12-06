@@ -9,7 +9,7 @@ import { t } from '../app/i18n';
 // the mark of a line and its text stand in two columns, the same in the ✓ line and in "How it is computed", so both texts
 // start at one edge (owner 2026-12-06: "spacings inconsistent")
 const LINE = 'flex items-baseline gap-1.5';
-const MARK = 'w-3.5 flex-none text-center';
+const MARK = 'w-3.5 flex-none'; // the ✓ starts at the left edge of the column, where the ring of the ? starts
 
 /**
  * A check of the card's numbers: ✓ in the colour of the theme when it holds (owner 2026-12-06: "lets use color of the
