@@ -49,3 +49,20 @@ test('closed, a kept window stays hidden with its content, a plain one is gone',
   expect(win()).toBeNull();
   await act(async () => root.unmount());
 });
+
+test('the wide window is the full screen view, a window of controls or text keeps its own size (owner 2026-12-05)', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { Zoom } = await import('./Zoom');
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  const panel = () => document.querySelector<HTMLElement>('[data-chart-zoom] > .card')!;
+  await act(async () => root.render(<Zoom open title="Fidelity" onClose={() => undefined}><p>chart</p></Zoom>));
+  expect(panel().className.split(' ')).toContain('h-full');
+  expect(panel().className).toContain('w-full');
+  expect(panel().className).not.toContain('max-w-');
+  await act(async () => root.render(<Zoom open title="Columns" size="narrow" onClose={() => undefined}><p>list</p></Zoom>));
+  expect(panel().className).toContain('max-w-4xl');
+  expect(panel().className.split(' ')).not.toContain('h-full');
+  await act(async () => root.unmount());
+});

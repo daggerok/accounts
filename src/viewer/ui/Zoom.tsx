@@ -11,7 +11,9 @@ import { CORNER_BUTTON, CloseIcon } from './icons';
 // reduced motion asked by the system it simply appears. `tools` sit next to the title, like on the card
 const EASE = 'cubic-bezier(.2,.8,.2,1)';
 const MS = 280;
-const WIDTH = { wide: 'max-w-[min(96vw,100rem)]', narrow: 'max-w-4xl', text: 'max-w-3xl' } as const;
+// wide = the full screen view (owner 2026-12-05: "fix should make it full screen view"): the whole window but the gutter,
+// so a chart in it can take all the height (ui/BalanceChart.tsx); narrow and text stay a window of their own size
+const WIDTH = { wide: 'h-full', narrow: 'max-w-4xl', text: 'max-w-3xl' } as const;
 
 // what Tab can reach inside the window: no disabled controls, no tabindex -1 (the ‹ › of a strip), nothing inert or hidden
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]';
@@ -105,7 +107,7 @@ export function Zoom({ open, title, onClose, children, tools, origin, size = 'wi
   // drawn into <body>, not inside the card: a card in the packed columns with its own view-transition layer would let
   // the next card paint over the window (owner 2026-11-24 found it)
   return createPortal((
-    <div ref={root} className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={title} data-chart-zoom
+    <div ref={root} className="fixed inset-0 z-50 flex items-center justify-center p-4 lg:p-6" role="dialog" aria-modal="true" aria-label={title} data-chart-zoom
       style={parked ? { visibility: 'hidden' } : undefined} inert={parked} aria-hidden={parked || undefined} data-parked={parked ? 'on' : undefined}>
       <div ref={back} className="absolute inset-0 bg-slate-950/60" onClick={onClose} />
       <div ref={panel} className={`card relative flex max-h-full w-full ${WIDTH[size]} flex-col gap-3 overflow-auto`} style={{ transformOrigin: 'top left' }}>

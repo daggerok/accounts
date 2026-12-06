@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { COLUMN_MIN, FIT_SELF_MS, columnWidth, fitCount, fitRestarts, nameRoom, phoneColumnWidth } from './fit';
+import { COLUMN_MIN, FIT_SELF_MS, columnWidth, fitCount, fitRestarts, nameRoom, phoneColumnWidth, roomHeight } from './fit';
 
 test('rows grow into the room left under the card and shrink when it runs past the footer, within min and max', () => {
   expect(fitCount(5, 130, 27 * 2, 5, 20)).toBe(7); // two more pairs of movers fit into 130 px
@@ -48,4 +48,11 @@ test('a name of several words takes two lines: the room is its wider line at the
   // the sorted column: the arrow stands after the last word
   expect(nameRoom("Today's %", w, 14)).toBe(70); // "%" and the arrow are still narrower than "Today's"
   expect(nameRoom('DRIP', w, 14)).toBe(54);
+});
+
+test('a full screen chart takes the room its box measured, never less than the least, the fallback before a measure', () => {
+  expect(roomHeight({ measured: 812.6, fallback: 480 })).toBe(812);
+  expect(roomHeight({ measured: 120, fallback: 480 })).toBe(200);
+  expect(roomHeight({ measured: 0, fallback: 480 })).toBe(480);
+  expect(roomHeight({ measured: 90, fallback: 480, least: 80 })).toBe(90);
 });
