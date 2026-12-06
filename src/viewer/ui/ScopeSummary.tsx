@@ -32,7 +32,9 @@ export function ScopeSummary({ ds, accounts, adp, hidden, title, fidelityTitle, 
   const view = useStore(prefs).summaryView;
   const fidelity = ds && accounts.length ? ds : null;
   const mode = summaryMode({ fidelity: !!fidelity, k401: !!adp }, view);
-  const gap = 'mt-8 lg:mt-10';
+  // the sources are as far apart as the cards inside them (16 px, 24 px from lg: Summary's columns gap and card margin;
+  // owner 2026-12-06: "inconsistent spacing" between the Fidelity cards and the ADP 401k card under them)
+  const gap = 'mt-4 lg:mt-6';
   return (
     <div className="flex flex-col" data-scope-summary={mode}>
       {summarySections(mode).map((s, i) => {
