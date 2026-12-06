@@ -57,12 +57,12 @@ const search = async (text: string) => {
   });
 };
 
-test('📖 sits between ⚙️ and the language and opens the Guide: the topics, then every column of the tables', async () => {
+test('📖 sits right before ⚙️ (owner 2026-12-05) and opens the Guide: the topics, then every column of the tables', async () => {
   await open();
   const nav = Array.from(document.querySelectorAll('#nav-buttons button'));
   const at = nav.indexOf(button());
-  expect(nav[at - 1]!.getAttribute('data-panel-button')).toBe('settings');
-  expect(nav[at + 1]!.hasAttribute('data-lang-button')).toBe(true);
+  expect(nav[at + 1]!.getAttribute('data-panel-button')).toBe('settings');
+  expect(nav[at + 2]!.hasAttribute('data-lang-button')).toBe(true);
   expect(dialog()).toBeNull();
   expect(button().getAttribute('aria-expanded')).toBe('false');
   await press(button());

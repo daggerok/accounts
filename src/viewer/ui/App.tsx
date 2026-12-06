@@ -297,9 +297,9 @@ export function App() {
                 onClick={() => void connectGoogle()}>{g.busy ? '⏳' : '☁️'}</button>}
               {/* 🚀 only while something needs setup; afterwards Get started lives in ⚙️ Settings (owner 2026-11-23) */}
               {settled && !done && <button type="button" className="tb" title={t('Get started: the setup steps')} aria-label={t('Get started: the setup steps')} onClick={openSetup} data-get-started-button>🚀</button>}
-              {/* order (owner 2026-11-23): settings, the Guide (pattern in-app-guide), language, then the theme last on the right */}
-              <button type="button" className={`tb ${showSettings ? 'on' : ''}`} title={t('Settings')} aria-label={t('Settings')} aria-expanded={showSettings} aria-controls="settings-wrap" data-panel-button="settings" onClick={toggleSettings}>⚙️</button>
+              {/* order (owner 2026-12-05: "switch on navbar settings and guide icons"): the Guide (pattern in-app-guide), settings, language, then the theme last on the right */}
               <GuideButton open={guideOpen} onOpen={() => setGuideOpen(true)} />
+              <button type="button" className={`tb ${showSettings ? 'on' : ''}`} title={t('Settings')} aria-label={t('Settings')} aria-expanded={showSettings} aria-controls="settings-wrap" data-panel-button="settings" onClick={toggleSettings}>⚙️</button>
               <LangButton />
               {phone ? <Slot slot={themeAway} /> : <ThemeButton theme={theme} />}
             </div>
