@@ -125,7 +125,7 @@ export function Notices() {
   const bottom = at === 'bottom-right' || at === 'bottom-left';
   const left = at === 'top-left' || at === 'bottom-left';
   const stack = (
-    <div className={`pointer-events-none z-50 flex flex-col gap-2 ${bottom ? `fixed bottom-4 w-[min(26rem,calc(100%-2rem))] lg:bottom-6 ${left ? 'left-4 lg:left-6' : 'right-4 lg:right-6'}` : `absolute top-0 w-[min(26rem,100%)] ${left ? 'left-0' : 'right-0'}`}`} data-notices data-notices-at={at}>
+    <div className={`pointer-events-none z-50 flex flex-col gap-2 ${bottom ? `fixed bottom-4 w-[min(26rem,calc(100%-2rem))] lg:bottom-6 ${left ? 'left-4 lg:left-6' : 'right-4 lg:right-6'}` : `absolute top-0 w-[min(26rem,100%)] ${left ? 'left-0' : 'right-0'}`}`} style={bottom ? undefined : { top: 'var(--notices-top, 0px)' }} data-notices data-notices-at={at}>
       {/* the newest nearest the corner: a popup that comes while another is still shown takes its place and moves it away
           from the corner (owner 2026-11-25: "next should move down previous toast"); the store keeps them oldest first */}
       {noticeOrder(list, at).map((n) => <NoticeItem key={keyOf(n)} n={n} leaving={gone.indexOf(keyOf(n)) >= 0} leave={leave} slot={slot} />)}

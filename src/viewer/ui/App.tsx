@@ -14,7 +14,8 @@ import { rovingIndex } from '../app/focus';
 import { squashed } from '../app/squash';
 import { taxYears } from '../app/taxes-page';
 import { hasPay } from '../app/pay-taxes';
-import { APP_VERSION, isOlder } from '../app/version';
+import { APP_VERSION } from '../app/version';
+import { ScriptUpdateBubble } from './ScriptUpdateBubble';
 import { loadConfig } from '../../shared/sheets/gis';
 import { Activity } from './Activity';
 import { AdpActivity } from './AdpActivity';
@@ -287,15 +288,11 @@ export function App() {
               onShown={(next) => animate(() => setPrefs({ adpHidden: next.has(LEAF_401K) ? [] : ADP_SOURCES.slice() }))}
               parts={{ hidden: pr.adpHidden, onChange: (c) => animate(() => setPrefs({ adpHidden: c.ticked.has(LEAF_401K) ? c.hidden : ADP_SOURCES.slice() })) }} />}
             <div className={`hidden flex-1 sm:block ${have ? 'lg:hidden' : ''}`} />
-            {/* one gap everywhere (owner 2026-11-24: consistent): 20 px of air between the logo, the accounts strip, the script
-                update pill and each icon. A .tb box is 36 px around an 18 px icon (9 px each side), so icons sit 2 px apart
-                and the group starts 9 px early when its first item is an icon */}
+            {/* one gap everywhere (owner 2026-11-24: consistent): 20 px of air between the logo, the accounts strip and each
+                icon. A .tb box is 36 px around an 18 px icon (9 px each side), so icons sit 2 px apart and the group, which
+                always starts with an icon (a newer script is told under 👀, ScriptUpdateBubble), starts 9 px early */}
             <div id="nav-buttons" className={`slide-wrap nav-fold ${menuOpen ? 'open' : ''}`} inert={phone && !menuOpen}><div className="slide-inner">
-            <div className={`flex w-full items-center justify-evenly gap-0.5 sm:w-auto sm:justify-end ${isOlder(userscript, APP_VERSION) ? '' : 'sm:-ml-[9px]'}`}>
-              {isOlder(userscript, APP_VERSION) && (
-                <a href="./accounts-sync.user.js" data-update-hint className="mr-[9px] rounded-full border border-blue-300 bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700 dark:border-blue-500/40 dark:bg-blue-500/10 dark:text-blue-300"
-                  title={t('The installed script is {installed}; this page serves {served}', { installed: userscript ?? '', served: APP_VERSION })}>{t('Script update {version} →', { version: APP_VERSION })}</a>
-              )}
+            <div className="flex w-full items-center justify-evenly gap-0.5 sm:-ml-[9px] sm:w-auto sm:justify-end">
               {/* 👀, the language and the theme are the icon switches of ui/IconButtons.tsx, drawn in ⚙️ Settings too */}
               <WatchButton userscript={userscript} />
               {/* ☁️ only until Google is connected, like 🚀; disconnecting lives in ⚙️ Settings (owner 2026-11-23) */}
@@ -313,6 +310,8 @@ export function App() {
             </div></div>
           </header>
           {phone && <Traveler away={menuOpen} home={themeHome} target={themeAway}><ThemeButton theme={theme} /></Traveler>}
+          {/* a newer script: a message under 👀 that stays until it is installed (ui/ScriptUpdateBubble.tsx) */}
+          <ScriptUpdateBubble installed={userscript} served={APP_VERSION} />
           {/* the 🔔 popups lie over the right end of the navbar (ui/Notices.tsx) */}
           <Notices />
           </div>
