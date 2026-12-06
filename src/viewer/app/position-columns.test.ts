@@ -3,7 +3,7 @@
 import { expect, test } from 'bun:test';
 import type { Position } from '../../shared/model';
 import { columnTypes, filterRows } from '../../shared/typed-columns';
-import { FIELD_COLUMNS, NEW_COLUMN_KEYS, fieldText, fieldValue, positionColumn, sortPositions } from './position-columns';
+import { FIELD_COLUMNS, NEW_COLUMN_KEYS, bandStarts, fieldText, fieldValue, positionColumn, sortPositions } from './position-columns';
 
 // made-up positions
 const pos = (symbol: string, more: Partial<Position> = {}): Position => ({ account: 'A', kind: 'position', symbol, description: `${symbol} DEMO`, fields: {}, ...more });
@@ -98,4 +98,13 @@ test('the rest of the Fidelity columns: one field each, shown in its format, sor
   expect<unknown[]>(sortPositions(rows, 'volume', -1).map((r) => r.fields.volume)).toEqual([300, 10, undefined]);
   expect(NEW_COLUMN_KEYS).toContain('todayGlBoth');
   expect(NEW_COLUMN_KEYS).toContain('cusip');
+});
+
+test('thin dividers: a line where F, the DRIPs, the 52-week ranges and the Fidelity columns meet, in the shown order', () => {
+  expect(bandStarts(['fundamentals', 'dripMinAdjUsd', 'dripAdj', 'high52', 'high52Pct', 'todayGlPct', 'lastPrice'])).toEqual([1, 3, 5]);
+  // a column moved in between makes its own band; a hidden band leaves no double line
+  expect(bandStarts(['dripAdj', 'lastPrice', 'drip', 'high52'])).toEqual([1, 2, 3]);
+  expect(bandStarts(['fundamentals', 'high52', 'sector'])).toEqual([1, 2]);
+  expect(bandStarts(['sector'])).toEqual([]);
+  expect(bandStarts([])).toEqual([]);
 });
