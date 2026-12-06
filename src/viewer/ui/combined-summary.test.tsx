@@ -46,7 +46,7 @@ test('a mix: Combined first with every check passing, then Fidelity only and the
   const parts = Array.from(document.querySelector('[data-summary-view]')!.children);
   expect(parts.findIndex((e) => e.hasAttribute('data-summary-words'))).toBe(parts.length - 1);
   expect(document.querySelector('[data-summary-words]')!.textContent).toBe('One set of numbers for everything ticked, then what cannot be combined');
-  const cards = Array.from(document.querySelectorAll('[data-combined-summary] > [data-card]')).map((c) => c.getAttribute('data-card'));
+  const cards = Array.from(document.querySelectorAll('[data-combined-summary] [data-card]')).map((c) => c.getAttribute('data-card'));
   expect(cards).toEqual(['mix-balance', 'mix-accounts', 'mix-pnl', 'mix-income', 'mix-put-in', 'mix-tax', 'mix-type', 'mix-sector']);
   // every check the page does on its own numbers holds
   expect(document.querySelectorAll('[data-check="fail"]').length).toBe(0);
