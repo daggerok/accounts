@@ -6,9 +6,12 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import type { Account, Dataset, Position } from '../../shared/model';
 
-beforeAll(() => {
+beforeAll(async () => {
   GlobalRegistrator.register({ url: 'https://daggerok.github.io/accounts/' });
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  // the price range columns are shown by default: a fresh made-up state, so the table asks the network for nothing
+  const { ranges } = await import('../app/price-ranges');
+  ranges.set({ bySource: { stocks: {}, etfs: {} }, loadedAt: Date.now(), failed: [], brands: [], asked: ['AAA', 'BBB', 'CCC'] });
 });
 afterAll(() => GlobalRegistrator.unregister());
 

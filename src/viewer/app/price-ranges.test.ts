@@ -1,0 +1,111 @@
+/// <reference types="bun" />
+/// <reference types="node" />
+/// <reference lib="esnext" />
+// The loader of the price range feeds with a fake fetcher: no network. Made-up brands, tickers and prices
+import { expect, test } from 'bun:test';
+import type { Position } from '../../shared/model';
+import { RANGE_WINDOWS, type SymbolRanges } from '../../shared/price-ranges';
+import { BRANDS_URL, RANGES_GAP_MS, RANGES_RETRY_MS, STOCKS_RANGES_URL, feedUrls, loadRanges, parseBrands, rangesDue, rangesFromJson, rangesToJson, withRanges, type Fetcher, type RangesState } from './price-ranges';
+
+const NOW = Date.UTC(2026, 11, 6, 12);
+const nine = (x: number) => RANGE_WINDOWS.map(() => x);
+const entry = (close: number) => ({ asOf: '2026-12-04', close, since: '2012-05-18', low: nine(close * 0.9), high: nine(close * 1.1) });
+const feed = (ranges: Record<string, unknown>) => ({ schemaVersion: 1, generatedAt: '2026-12-05T01:02:03Z', basis: 'Close', windows: RANGE_WINDOWS, counts: { symbols: Object.keys(ranges).length }, ranges });
+const BRANDS = [{ repo: 'Fake-One', brand: 'Fake One', slug: 'fake-one' }, { repo: 'FakeTwo', brand: 'Fake Two', slug: 'fake-two' }];
+const ONE_URL = 'https://daggerok.github.io/Fake-One/api/fake-one/ranges.json';
+const TWO_URL = 'https://daggerok.github.io/FakeTwo/api/fake-two/ranges.json';
+
+/** a fetcher answering from a table of URL -> JSON (a string is sent as it is: broken JSON); anything else is a 404 */
+const fake = (files: Record<string, unknown>, seen: string[] = []): Fetcher => async (url) => {
+  seen.push(url);
+  if (!(url in files)) return new Response('Not Found', { status: 404 });
+  const body = files[url];
+  return new Response(typeof body === 'string' ? body : JSON.stringify(body), { status: 200 });
+};
+
+test('the files: Stocks first, then one per brand of the hub', () => {
+  expect(feedUrls(parseBrands(BRANDS))).toEqual([
+    { url: 'https://daggerok.github.io/Stocks/api/stocks/ranges.json', source: 'stocks' },
+    { url: ONE_URL, source: 'etfs' },
+    { url: TWO_URL, source: 'etfs' },
+  ]);
+  expect(STOCKS_RANGES_URL).toBe('https://daggerok.github.io/Stocks/api/stocks/ranges.json');
+  expect(BRANDS_URL).toBe('https://daggerok.github.io/ETFs/brands.json');
+  // a foreign or unsafe name is no brand
+  expect(parseBrands([{ repo: '../x', slug: 'y' }, { repo: 'A' }, null, 5])).toEqual([]);
+  expect(parseBrands({ repo: 'A', slug: 'a' })).toEqual([]);
+});
+
+test('only the held symbols are kept, under any spelling; a 404 of a brand is quiet; Stocks and the brands go apart', async () => {
+  const seen: string[] = [];
+  const s = await loadRanges(['AAAA', 'BRK/B', 'EEEE', 'FFFFX'], fake({
+    [STOCKS_RANGES_URL]: feed({ AAAA: entry(10), 'BRK-B': entry(400), ZZZZ: entry(1) }),
+    [BRANDS_URL]: BRANDS,
+    [ONE_URL]: feed({ EEEE: entry(50), YYYY: entry(5) }),
+  }, seen), NOW);
+  expect(Object.keys(s.bySource.stocks).sort()).toEqual(['AAAA', 'BRK-B']);
+  expect(Object.keys(s.bySource.etfs)).toEqual(['EEEE']);
+  expect(s.bySource.etfs.EEEE!.source).toBe('etfs');
+  expect(s.failed).toEqual([TWO_URL]);
+  expect(s.loadedAt).toBe(NOW);
+  expect(s.brands).toEqual([{ repo: 'Fake-One', slug: 'fake-one' }, { repo: 'FakeTwo', slug: 'fake-two' }]);
+  expect(seen.sort()).toEqual([BRANDS_URL, ONE_URL, STOCKS_RANGES_URL, TWO_URL].sort());
+});
+
+test('a broken file keeps the others', async () => {
+  const s = await loadRanges(['AAAA', 'EEEE'], fake({ [STOCKS_RANGES_URL]: '{"windows": [', [BRANDS_URL]: BRANDS, [ONE_URL]: feed({ EEEE: entry(50) }), [TWO_URL]: { not: 'a feed' } }), NOW);
+  expect(s.bySource.stocks).toEqual({});
+  expect(Object.keys(s.bySource.etfs)).toEqual(['EEEE']);
+  expect(s.failed.sort()).toEqual([STOCKS_RANGES_URL, TWO_URL].sort());
+});
+
+test('a failed brands.json falls back to the brands of the cached state; nothing at all answering is tried again in 10 minutes', async () => {
+  const prev = await loadRanges(['AAAA', 'EEEE'], fake({ [STOCKS_RANGES_URL]: feed({ AAAA: entry(10) }), [BRANDS_URL]: BRANDS, [ONE_URL]: feed({ EEEE: entry(50) }) }), NOW);
+  const seen: string[] = [];
+  const s = await loadRanges(['AAAA', 'EEEE'], fake({ [STOCKS_RANGES_URL]: feed({ AAAA: entry(11) }), [ONE_URL]: feed({ EEEE: entry(51) }) }, seen), NOW + RANGES_GAP_MS, prev);
+  expect(seen).toContain(ONE_URL);
+  expect(s.failed).toContain(BRANDS_URL);
+  expect(s.bySource.etfs.EEEE!.close).toBe(51);
+  // offline: the earlier entries stay, the next try is 10 minutes away, not 6 hours
+  const off = await loadRanges(['AAAA', 'EEEE'], async () => { throw new Error('offline'); }, NOW + 2 * RANGES_GAP_MS, s);
+  expect(off.bySource.stocks.AAAA!.close).toBe(11);
+  expect(off.bySource.etfs.EEEE!.close).toBe(51);
+  expect(rangesDue(off, ['AAAA', 'EEEE'], NOW + 2 * RANGES_GAP_MS)).toBe(false);
+  expect(rangesDue(off, ['AAAA', 'EEEE'], NOW + 2 * RANGES_GAP_MS + RANGES_RETRY_MS)).toBe(true);
+});
+
+test('a load is due when never loaded, 6 hours old, or 10 minutes old with a symbol bought since', () => {
+  const s: RangesState = { bySource: { stocks: {}, etfs: {} }, loadedAt: NOW, failed: [], brands: [], asked: ['AAAA', 'FFFFX'] };
+  expect(rangesDue(null, ['AAAA'], NOW)).toBe(true);
+  expect(rangesDue(s, ['AAAA'], NOW + RANGES_GAP_MS - 1)).toBe(false);
+  expect(rangesDue(s, ['AAAA'], NOW + RANGES_GAP_MS)).toBe(true);
+  // a fund no feed lists (FFFFX) was looked for already: not asked again every 10 minutes
+  expect(rangesDue(s, ['AAAA', 'FFFFX'], NOW + RANGES_RETRY_MS)).toBe(false);
+  expect(rangesDue(s, ['AAAA', 'NEWW'], NOW + RANGES_RETRY_MS - 1)).toBe(false);
+  expect(rangesDue(s, ['AAAA', 'NEWW'], NOW + RANGES_RETRY_MS)).toBe(true);
+  expect(rangesDue(s, ['AAAA'], NOW - 1)).toBe(true); // the clock went back
+});
+
+test('the cache keeps the state and reads it back through the feed checks', async () => {
+  const s = await loadRanges(['AAAA', 'EEEE'], fake({ [STOCKS_RANGES_URL]: feed({ AAAA: entry(10) }), [BRANDS_URL]: BRANDS, [ONE_URL]: feed({ EEEE: entry(50) }) }), NOW);
+  expect(rangesFromJson(rangesToJson(s))).toEqual(s);
+  expect(rangesFromJson(null)).toBeNull();
+  expect(rangesFromJson('{"v":2}')).toBeNull();
+  expect(rangesFromJson('junk')).toBeNull();
+});
+
+test('the positions get their ranges: own feeds before Fidelity, a wrong match skipped; the same array when nothing changed', () => {
+  const r = (close: number, source: SymbolRanges['source']): SymbolRanges => ({ ...entry(close), source });
+  const state: RangesState = { bySource: { stocks: { AAAA: r(10, 'stocks') }, etfs: { EEEE: r(50, 'etfs'), WRNG: r(500, 'etfs') } }, loadedAt: NOW, failed: [], brands: [], asked: [] };
+  const fidelity = { FFFFX: r(20, 'fidelity'), EEEE: r(50, 'fidelity') };
+  const pos = (symbol: string, lastPrice: number, kind: Position['kind'] = 'position'): Position => ({ account: 'A', kind, symbol, description: '', lastPrice, fields: {} });
+  const ps = [pos('AAAA', 10.5), pos('EEEE', 49), pos('FFFFX', 21), pos('WRNG', 50), pos('SPAXX', 1, 'core')];
+  const out = withRanges(ps, state, fidelity);
+  expect(out.map((p) => p.ranges?.source ?? null)).toEqual(['stocks', 'etfs', 'fidelity', null, null]);
+  expect(withRanges(out, state, fidelity)).toBe(out);
+  expect(withRanges(ps, null, undefined)).toBe(ps);
+  // the feeds lost a symbol: its ranges go
+  const gone = withRanges(out, { ...state, bySource: { stocks: {}, etfs: state.bySource.etfs } }, fidelity);
+  expect(gone[0]!.ranges).toBeUndefined();
+  expect('ranges' in gone[0]!).toBe(false);
+});

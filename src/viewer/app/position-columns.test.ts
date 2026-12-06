@@ -3,7 +3,8 @@
 import { expect, test } from 'bun:test';
 import type { Position } from '../../shared/model';
 import { columnTypes, filterRows } from '../../shared/typed-columns';
-import { FIELD_COLUMNS, NEW_COLUMN_KEYS, bandStarts, fieldText, fieldValue, positionColumn, sortPositions } from './position-columns';
+import { FIELD_COLUMNS, NEW_COLUMN_KEYS, RANGE_KEYS, bandStarts, columnBand, fieldText, fieldValue, isRangeKey, positionColumn, sortPositions } from './position-columns';
+import { RANGE_WINDOWS, type SymbolRanges } from '../../shared/price-ranges';
 
 // made-up positions
 const pos = (symbol: string, more: Partial<Position> = {}): Position => ({ account: 'A', kind: 'position', symbol, description: `${symbol} DEMO`, fields: {}, ...more });
@@ -101,4 +102,33 @@ test('thin dividers: a line where F, the DRIPs and the Fidelity columns meet, in
   expect(bandStarts(['fundamentals', 'high52', 'sector'])).toEqual([1]);
   expect(bandStarts(['sector'])).toEqual([]);
   expect(bandStarts([])).toEqual([]);
+});
+
+test('the price ranges 1W to 10Y are a band of their own between the DRIPs and the Fidelity columns', () => {
+  const nine = RANGE_WINDOWS.map((w) => RANGE_KEYS[w]);
+  nine.forEach((k) => { expect(columnBand(k)).toBe('range'); expect(isRangeKey(k)).toBe(true); });
+  expect(columnBand('high52')).toBe('fidelity'); // Fidelity's own 52-week range stays among its columns
+  expect(isRangeKey('high52')).toBe(false);
+  // a line before 1W range and one after 10Y range
+  expect(bandStarts(['fundamentals', 'dripAdjUsd', 'dripAdj', ...nine, 'todayGlPct', 'marketCap', 'high52'])).toEqual([1, 3, 12]);
+  // some of them hidden: still one band
+  expect(bandStarts(['dripAdj', 'range1m', 'range10y', 'sector'])).toEqual([1, 3]);
+});
+
+test('a range column sorts and filters by where the last price sits, 0..100%, the ranges widened by it; empty cells last', () => {
+  const r = (low: Array<number | null>, high: Array<number | null>): SymbolRanges => ({ asOf: '2026-12-04', close: 50, since: '2025-03-05', low, high, source: 'stocks' });
+  const full = (lo: number, hi: number) => r(RANGE_WINDOWS.map(() => lo), RANGE_WINDOWS.map(() => hi));
+  const young = r([40, 40, 40, 40, 40, null, null, null, null], [60, 60, 60, 60, 60, null, null, null, null]);
+  const ps = [pos('LOW', { lastPrice: 42, ranges: full(40, 60) }), pos('NONE', { lastPrice: 10 }), pos('HIGH', { lastPrice: 58, ranges: full(40, 60) }), pos('NEW', { lastPrice: 70, ranges: young })];
+  const col = positionColumn('range1m');
+  expect(col.value!(ps[0]!)).toBeCloseTo(10);
+  expect(col.text(ps[0]!)).toBe('10.00%');
+  expect(col.value!(ps[3]!)).toBe(100); // a new high today: the window widened to it
+  expect(col.value!(ps[1]!)).toBeUndefined();
+  expect(columnTypes([col], ps).types.range1m).toBe('percent');
+  expect(syms(sortPositions(ps, 'range1m', -1))).toBe('NEW HIGH LOW NONE');
+  expect(syms(sortPositions(ps, 'range1m', 1))).toBe('LOW HIGH NEW NONE');
+  // a window the security is too young for is empty
+  expect(positionColumn('range2y').value!(ps[3]!)).toBeUndefined();
+  expect(syms(filterRows(ps, [col], { range1m: 'percent' }, { range1m: '>50' }))).toBe('HIGH NEW');
 });
