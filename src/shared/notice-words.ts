@@ -41,6 +41,9 @@ const K = {
   wfSigninFailed: 'ADP Workforce says "Sign In Failed"',
   wfSigninAgain: 'The tab goes to the ADP Workforce start page and signs in again',
   wfSigninLater: 'The next try is at {time}',
+  wfTrouble: 'ADP Workforce says "Something went wrong" on its side',
+  wfNoAnswer: 'ADP Workforce did not answer the pay statements read',
+  wfReloadLater: 'The tab reloads the page by itself at {time} and reads again',
   wfSsoForm: 'ADP Workforce asks to sign in even after the mykplan sign-in',
   wfSsoOwner: 'Sign in to ADP Workforce yourself: the mykplan session did not carry over',
   workforce: 'ADP pay statements updated',
@@ -144,6 +147,8 @@ export const workforceSigninFailed = (next: string | null): Word[] =>
  * ADP's sign-in of Workforce showed its form again right after the tab went there once mykplan had signed in (owner
  * 2026-12-05, option b: "Если ADP всё равно покажет форму, вкладка ждёт тебя"): the owner signs in there
  */
+/** a read of the pay statements failed on the connection or ADP's side: the tab reloads the page later (workforce-sync.ts adpTrouble) */
+export const workforceTrouble = (side: boolean, next: string): Word[] => [line(side ? K.wfTrouble : K.wfNoAnswer), line(K.wfReloadLater, { time: next })];
 export const WORKFORCE_SSO_OWNER: Word[] = [line(K.wfSsoForm), line(K.wfSsoOwner)];
 export const adpRead = (total: number, added: number, saved: boolean): Word[] => {
   if (saved) return sheet(line(K.adp), line(K.added, { n: Math.max(0, added) }), line(K.rows, { n: total }));

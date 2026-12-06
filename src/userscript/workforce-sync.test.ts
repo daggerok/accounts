@@ -3,7 +3,7 @@
 import { expect, test } from 'bun:test';
 import { payListUrl, taxStatementsUrl } from '../shared/adp/workforce';
 import { LOGOFF_GAP_MS } from './adp-sync';
-import { WORKFORCE_GAP_MS, failedNext, signinFailed, goToPayPage, isPayPage, isWorkforceLogout, openWorkforceNow, payPageReady, transient, waitFor, workerIdOf, workforceDue, workforceGet } from './workforce-sync';
+import { WORKFORCE_GAP_MS, adpTrouble, failedNext, signinFailed, goToPayPage, isPayPage, isWorkforceLogout, openWorkforceNow, payPageReady, transient, waitFor, workerIdOf, workforceDue, workforceGet } from './workforce-sync';
 
 // made-up ids (public repo)
 const W = 'WORKER0FAKE';
@@ -140,4 +140,12 @@ test('that page goes to the start page at once, once in 10 minutes, never while 
   expect(failedNext({ lastAt: now - LOGOFF_GAP_MS, now, downUntil: null })).toEqual({ next: 'go' });
   expect(failedNext({ lastAt: null, now, downUntil: now + 3600_000 })).toEqual({ next: 'wait', at: now + 3600_000, why: 'down' });
   expect(failedNext({ lastAt: null, now, downUntil: now - 1 })).toEqual({ next: 'go' });
+});
+
+test('ADP\'s own error boxes on Pay & Tax Statements are told apart from a normal page (owner 2026-12-05)', () => {
+  expect(adpTrouble('My Pay\nSomething went wrong. We\'re aware of the issue. Wait a few minutes and try again.\nRate: Frequency:')).toBe(true);
+  expect(adpTrouble('Tax Statements\nWe apologize. There is a problem. Please try again later.')).toBe(true);
+  expect(adpTrouble('Pay & Tax Statements\nMy Pay\nPay Date  Net Pay  Gross Pay\nTax Statements\nW-2')).toBe(false);
+  expect(adpTrouble('Something went wrong')).toBe(false); // the My Pay box says both sentences
+  expect(adpTrouble('')).toBe(false);
 });
