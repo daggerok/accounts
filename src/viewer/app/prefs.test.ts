@@ -135,5 +135,10 @@ test('a view saved before version 10 gets 52w $ and 52w % right after DRIP; a de
   expect(withMovedColumns([], 9)).toEqual([]); // the default order has them there already
   expect(withMovedColumns(['high52', 'sector'], 9)).toEqual(['high52', 'sector']); // no DRIP in the order: nothing to move next to
   expect(withMovedColumns(['symbol', 'dripAdj', 'lastPrice', 'high52'], 10)).toEqual(['symbol', 'dripAdj', 'lastPrice', 'high52']);
-  expect(load(JSON.stringify({ columns: ['dripAdj', 'high52', 'lastPrice'], columnsV: 9 })).columns).toEqual(['dripAdj', 'high52', 'high52Pct', 'lastPrice']);
+});
+
+test('a view saved before version 11 gets the 52W range back right after Market cap, also one moved next to DRIP in version 10', () => {
+  expect(withMovedColumns(['dripAdj', 'high52', 'high52Pct', 'lastPrice', 'marketCap', 'sector'], 10)).toEqual(['dripAdj', 'high52Pct', 'lastPrice', 'marketCap', 'high52', 'sector']);
+  expect(load(JSON.stringify({ columns: ['dripAdj', 'high52', 'lastPrice', 'marketCap', 'sector'], columnsV: 9 })).columns).toEqual(['dripAdj', 'high52Pct', 'lastPrice', 'marketCap', 'high52', 'sector']);
+  expect(withMovedColumns(['dripAdj', 'high52', 'marketCap'], 11)).toEqual(['dripAdj', 'high52', 'marketCap']);
 });
