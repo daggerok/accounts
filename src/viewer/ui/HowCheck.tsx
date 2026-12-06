@@ -6,10 +6,13 @@ import { t } from '../app/i18n';
 // correct"): a ✓ line, a check the page itself does on its numbers (the parts add up to the cent), and "How it is
 // computed", the formula with the card's own numbers, folded
 
-/** a check of the card's numbers: ✓ when it holds, ✗ (and red) when it does not */
+/**
+ * A check of the card's numbers: ✓ in the colour of the theme when it holds (owner 2026-12-06: "lets use color of the
+ * color theme instead" of the green of a gain, which read as one more amount), ✗ and red when it does not
+ */
 export function CheckLine({ ok, text }: { ok: boolean; text: string }) {
   return (
-    <p className={`text-xs ${ok ? 'gain' : 'loss'}`} data-check={ok ? 'ok' : 'fail'}>
+    <p className={`text-xs ${ok ? '' : 'loss'}`} style={ok ? { color: 'var(--brand)' } : undefined} data-check={ok ? 'ok' : 'fail'}>
       <span aria-hidden>{ok ? '✓' : '✗'}</span> <span className="sr-only">{ok ? t('Check passed:') : t('Check failed:')}</span>{text}
     </p>
   );
