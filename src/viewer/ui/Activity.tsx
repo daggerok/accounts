@@ -3,7 +3,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { Account, Dataset } from '../../shared/model';
 import type { TxnStore } from '../../shared/transactions';
 import type { TypedColumn } from '../../shared/typed-columns';
-import { ACTIVITY_PAGE, activityPeriods, distYields, earliestDay, inPeriod, nextPage, payLines, payParts, payTotals, shownActivityPeriod, type PayLine, type PayPart } from '../app/activity';
+import { ACTIVITY_PAGE, activityPeriods, distYields, earliestDay, securityKinds, type SecurityKind, inPeriod, nextPage, payLines, payParts, payTotals, shownActivityPeriod, type PayLine, type PayPart } from '../app/activity';
 import { choicesOf } from '../../shared/choice-filter';
 import { t } from '../app/i18n';
 import { likelyMarks, paymentTaxOf, taxText, taxTone, taxTotals, type LikelyMark, type SymbolTax } from '../app/qualified';
@@ -13,7 +13,7 @@ import { prefs, setPrefs } from '../app/prefs';
 import { ActivityPeriods } from './ActivityPeriods';
 import { NoMatch, TypedHead, type HeadColumn } from './TypedHead';
 import { ZOOM_HEAD } from './ZoomTable';
-import { maskAccount, pct, qty, siteDate, usd } from './format';
+import { DASH, maskAccount, pct, qty, siteDate, usd } from './format';
 import { useFill } from './useFill';
 import { PHONE_QUERY, useMedia } from './useMedia';
 import { useStore } from './useStore';
@@ -28,7 +28,7 @@ import { pulseKey } from '../app/pulse';
 // `tax`: what the payment is for the taxes, never empty (app/qualified.ts). A payment of a tax-free or tax-deferred
 // account drops Fidelity's mark, so the qualified and non-qualified dollars count the taxable accounts only. With no mark
 // yet, `likely`: the mark of the last earlier marked payment of the ticker in the account (owner 2026-12-03, F21)
-type Row = PayLine & { accountName: string; tax: SymbolTax; likely?: LikelyMark; distYield?: number };
+type Row = PayLine & { accountName: string; tax: SymbolTax; likely?: LikelyMark; distYield?: number; security?: SecurityKind };
 const accountText = (r: Row): string => `${r.accountName} ${maskAccount(r.account)}`.trim();
 const qualifiedText = (r: Row): string => taxText(r.tax, t);
 // the day the likely mark comes from, in a tooltip of its own
@@ -40,6 +40,8 @@ const likelyHint = (r: Row): string | undefined => {
     : t("Likely ordinary: Fidelity's tax info does not list this payment yet; the last earlier payment of {symbol} in this account that it marked, on {date}, was ordinary (non-qualified)", params);
 };
 const partText = (p: PayPart): string => (p === 'paid' ? t('Paid') : p === 'reinvested' ? t('Reinvested') : t('Left as cash'));
+// Stock or Fund by ticker from Positions (app/activity.ts securityKinds), "--" for a ticker no account holds
+const securityText = (r: Row): string => (r.security === 'stock' ? t('Stock') : r.security === 'fund' ? t('Fund') : DASH);
 const kindText = (r: Row): string => (r.pending ? t('Pending dividend') : r.kind === 'interest' ? t('Interest') : t('Dividend'));
 // Symbol first (owner 2026-11-28: "symbol I want to see first"; the default order is still by date, the newest first).
 // Account and Type can be picked from a list by their names: the values are the ones the lines hold
@@ -48,6 +50,7 @@ export const COLS = (rows: Row[]): (TypedColumn<Row> & HeadColumn)[] => [
   { key: 'account', label: t('Account'), text: accountText, choices: choicesOf(rows, accountText) },
   { key: 'date', label: t('Date'), text: (r) => siteDate(r.date) },
   { key: 'kind', label: t('Type'), text: kindText, choices: choicesOf(rows, kindText) },
+  { key: 'security', label: t('Security type'), hint: t('Stock or Fund, by the ticker in Positions: Stock is a company share or a REIT, Fund is an ETF, a mutual fund or a money market fund. "--" when no account holds the ticker any more'), text: securityText, choices: choicesOf(rows, securityText) },
   { key: 'qualified', label: t('Qualified'), hint: t("What the payment is for the taxes. Qualified or Ordinary (non-qualified, taxed as ordinary income): as Fidelity's tax info lists the dividend (this year's are preliminary until the 1099). Tax-free: paid in a Roth or HSA account. Tax-deferred: paid in another retirement account. Pending: not paid yet. Interest: taxed as ordinary income. Likely qualified or Likely ordinary: Fidelity's tax info does not list it yet, the last earlier payment of the same ticker in the same account it marked was so (the tooltip gives its day); the real mark replaces it once read. No data: Fidelity's tax info does not list it yet and marked no earlier payment of the ticker in this account"), text: qualifiedText, choices: choicesOf(rows, qualifiedText) },
   // the position's distribution yield by ticker (app/activity.ts distYields), "--" for a ticker not held, sorted as 0
   { key: 'distYield', label: t('Dist. yield %'), hint: t("Fidelity's distribution yield of the ticker today, as the Dist. rate of Positions: the yearly payments as a share of the price. The same on every line of the ticker; \"--\" when no account holds it any more, sorted as 0"), text: (r) => pct(r.distYield), value: (r) => r.distYield ?? 0 },
@@ -75,13 +78,15 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
   // the likely marks look at every payment of the account, also those before the period shown
   const likely = useMemo(() => likelyMarks(all), [all]);
   const yields = useMemo(() => distYields(ds.positions), [ds.positions]);
+  const kinds = useMemo(() => securityKinds(ds.positions), [ds.positions]);
   const rows = useMemo(() => inPeriod(all, period, today).map((l): Row => {
     const shelter = shelters.get(l.account) ?? null;
     const { qualified, ...rest } = l;
     const mark = likely.get(l.id);
     const distYield = yields.get(l.symbol);
-    return { ...rest, ...(qualified && !shelter ? { qualified } : {}), accountName: names.get(l.account) ?? '', tax: paymentTaxOf(l, shelter, mark), ...(mark ? { likely: mark } : {}), ...(distYield !== undefined ? { distYield } : {}) };
-  }), [all, likely, yields, period, today, names, shelters]);
+    const security = kinds.get(l.symbol);
+    return { ...rest, ...(qualified && !shelter ? { qualified } : {}), accountName: names.get(l.account) ?? '', tax: paymentTaxOf(l, shelter, mark), ...(mark ? { likely: mark } : {}), ...(distYield !== undefined ? { distYield } : {}), ...(security ? { security } : {}) };
+  }), [all, likely, yields, kinds, period, today, names, shelters]);
   const cols = useMemo(() => COLS(rows), [rows]);
   const table = useTypedTable(cols, rows);
   // drawn a part at a time, more when the end comes into view (app/activity.ts nextPage): the search, the order and the
@@ -141,6 +146,7 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
                     <td className={`${cell('account')} whitespace-nowrap`}>{r.accountName} <span className="text-xs font-normal text-slate-500 dark:text-slate-400" title={r.account}>{maskAccount(r.account)}</span></td>
                     <td className={`${cell('date')} whitespace-nowrap`}>{siteDate(r.date)}</td>
                     <td className={cell('kind')}>{kindText(r)}</td>
+                    <td className={cell('security')} data-security={r.security}>{securityText(r)}</td>
                     <td className={`${cell('qualified')} whitespace-nowrap ${TONE_CLASS[taxTone(r.tax)]}`} data-tax={r.tax} title={likelyHint(r)}>{qualifiedText(r)}</td>
                     <td className={cell('distYield')} data-dist-yield>{pct(r.distYield)}</td>
                     <td className={`${cell('amount')} text-[var(--gain)]`}>{r.amount === undefined ? '' : `+${usd(r.amount)}`}</td>

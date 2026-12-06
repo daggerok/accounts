@@ -3,7 +3,7 @@
 // Every name and number here is made up
 import { expect, test } from 'bun:test';
 import type { Txn } from '../../shared/transactions';
-import { ACTIVITY_PAGE, activityPeriods, asActivityPeriod, distYields, earliestDay, inPeriod, nextPage, pairBuys, payLines, payParts, payTotals, periodStart, securityName, shownActivityPeriod } from './activity';
+import { ACTIVITY_PAGE, activityPeriods, asActivityPeriod, distYields, earliestDay, securityKinds, inPeriod, nextPage, pairBuys, payLines, payParts, payTotals, periodStart, securityName, shownActivityPeriod } from './activity';
 
 const t = (o: Partial<Txn>): Txn => ({ account: 'T1', date: '2026-11-27', mnemonic: 'DIV', cat: 'DV', sub: 'VP', dir: 'D', symbol: 'AAA', qty: 0, net: 0, desc: '', cancelled: false, ...o });
 const paid = (symbol: string, net: number, o: Partial<Txn> = {}): Txn => t({ symbol, net, desc: `DIVIDEND RECEIVED ${symbol} DEMO FUND (${symbol}) (Cash)`, ...o });
@@ -152,4 +152,13 @@ test('distYields: the Dist. rate of a held ticker, the first one found; none for
   expect(y.get('BBB')).toBe(0);
   expect(y.has('CCC')).toBe(false);
   expect(y.size).toBe(2);
+});
+
+test('securityKinds: Equity and REITs are a Stock, ETFs, mutual and money market funds a Fund; first position wins', () => {
+  const k = securityKinds([
+    { symbol: 'EQ', securityType: 'Equity' }, { symbol: 'RT', securityType: 'Others', securitySubType: 'REITS' },
+    { symbol: 'ET', securityType: 'Exchange Traded' }, { symbol: 'MF', securityType: 'Mutual Fund' }, { symbol: 'MM', securityType: 'Money Market' },
+    { symbol: 'EQ', securityType: 'Exchange Traded' }, { securityType: 'Equity' },
+  ] as unknown as Parameters<typeof securityKinds>[0]);
+  expect(Array.from(k.entries())).toEqual([['EQ', 'stock'], ['RT', 'stock'], ['ET', 'fund'], ['MF', 'fund'], ['MM', 'fund']]);
 });
