@@ -141,6 +141,10 @@ export function fieldText(p: Position, c: FieldColumn): string {
 /** a number shown through one of the formats ($, %, shares) */
 const num = (f: (p: Position) => number | undefined, text: (n: number | undefined) => string): Cell => ({ text: (p) => text(f(p)), value: f });
 
+/** a dividend number where nothing means none: "--" shows as "--" but sorts and filters as 0, among the zeroes (owner
+ * 2026-12-05 on Dist. rate: "all zeroes and -- have same meaning"); the ascending order starts with them */
+const none0 = (f: (p: Position) => number | undefined, text: (n: number | undefined) => string): Cell => ({ text: (p) => text(f(p)), value: (p) => f(p) ?? 0 });
+
 /** "Large cap ($234.93B)" -> "$234.93B": the money inside Fidelity's market cap words */
 const capMoney = (text: string | undefined): string => /\$\s*[\d,.]+\s*[KMBT]?/i.exec(text ?? '')?.[0].replace(/\s/g, '') ?? '';
 const inRange = (p: Position): number | undefined => { const r = rangePos(p); return r === null ? undefined : r * 100; };
@@ -167,9 +171,9 @@ const CELLS: Record<string, Cell> = {
   quantity: num((p) => p.quantity, qty),
   lastPrice: num((p) => p.lastPrice, usd),
   percentOfAccount: num((p) => p.percentOfAccount, pct),
-  distRate: num((p) => p.distRate, pct),
-  secYield: num((p) => p.secYield, pct),
-  estAnnualIncome: num((p) => p.estAnnualIncome, usd),
+  distRate: none0((p) => p.distRate, pct),
+  secYield: none0((p) => p.secYield, pct),
+  estAnnualIncome: none0((p) => p.estAnnualIncome, usd),
   paymentFrequency: { text: (p) => p.paymentFrequency ?? '' },
   // money, also when Fidelity gave only its words ("Large cap ($234.93B)"): the number in them counts
   marketCap: { text: (p) => (p.marketCap !== undefined ? bigUsd(p.marketCap) : capMoney(p.marketCapText)), value: (p) => p.marketCap ?? parseCellValue(capMoney(p.marketCapText), 'currency') },

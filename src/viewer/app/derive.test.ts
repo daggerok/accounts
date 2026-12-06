@@ -5,7 +5,7 @@ import { describe, expect, test } from 'bun:test';
 import { ROWS, SIDEBAR } from '../../shared/fixtures/grid';
 import type { Account, Position } from '../../shared/model';
 import { buildDataset } from '../../shared/parse';
-import { sortPositions } from './position-columns';
+import { positionColumn, sortPositions } from './position-columns';
 import { median, incomeMedian, dripMin, asKind, moveChip, moveAccount, moveGroup, stepMove, orderAccounts, sortAccounts, allocation, groupsOf, movers, near52, positionsIn, rangeRows, payoutParts, payDatesIn, securitiesBySymbol, incomeFacts, kindOf, ofKind, toggleKind, kindOn, addMonths, localToday, incomeIn, periodBounds, rangePos, totalsOf, upcomingDividends, payoutTotal, weightedRate, adjustedDrip, rowDripAdj, rowDripAdjUsd, yieldNote, sortDividends, toggleDivSort, asDivSorts, divChips, divSizeOf, toggleDivChip, setDivSize, asDivSize, dripGap, perPayment, windowEnd, asDivWindow, symbolDrip, dripToBuy, dripMinAdj, dripMinAdjUsd } from './derive';
 
 const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: 't' });
@@ -49,6 +49,13 @@ test('allocation, dividends, 52-week, sort and search', () => {
   const rs = [near('LOW', 110, 100, 2000), near('TOP', 95, 50, 100), near('MID', 15, 10, 20), { ...secs[0]!, symbol: 'NONE', low52: undefined, high52: undefined }];
   expect(sortPositions(rs, 'high52', -1).map((p) => p.symbol)).toEqual(['TOP', 'MID', 'LOW', 'NONE']);
   expect(sortPositions(rs, 'high52', 1).map((p) => p.symbol)).toEqual(['LOW', 'MID', 'TOP', 'NONE']);
+
+  // a dividend rate: none ("--") is the same as 0, first going up and last going down, in the order the rows came
+  const rate = (symbol: string, distRate: number | undefined) => ({ ...secs[0]!, symbol, distRate });
+  const dr = [rate('NONE', undefined), rate('HIGH', 15.48), rate('ZERO', 0), rate('LOW', 0.02)];
+  expect(sortPositions(dr, 'distRate', 1).map((p) => p.symbol)).toEqual(['NONE', 'ZERO', 'LOW', 'HIGH']);
+  expect(sortPositions(dr, 'distRate', -1).map((p) => p.symbol)).toEqual(['HIGH', 'LOW', 'NONE', 'ZERO']);
+  expect(positionColumn('distRate').text(dr[0]!)).not.toBe(positionColumn('distRate').text(dr[2]!)); // still shows "--", not 0.00%
 });
 
 test('movers by % or $: the worst loser last; accounts sorted by the chosen measure', () => {
