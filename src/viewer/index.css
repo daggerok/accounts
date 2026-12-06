@@ -74,6 +74,10 @@ html[data-keys] .tb:focus-visible,html[data-keys].dark .tb:focus-visible{color:v
 .dark .panel-halo{background:color-mix(in srgb,#020617 70%,transparent)}
 @media (min-width:1024px){.panel-halo{--halo:1.5rem}}
 @media (prefers-reduced-motion:reduce){.slide-wrap{transition:none}}
+/* the tooltip of "How it is computed" (ui/HowCheck.tsx) fades in at its line */
+.how-tip{animation:how-tip-in .18s ease-out}
+@keyframes how-tip-in{from{opacity:0;transform:translateY(.25rem)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.how-tip{animation:none}}
 /* the phone navbar (ui/MobileMenu.tsx): the row of icon buttons folds under the logo; from sm up it is always there and
    its two wrappers leave no box, so the buttons lie in the navbar's own row as before */
 .nav-fold{width:100%}
