@@ -6,7 +6,7 @@ import { ROWS, SIDEBAR } from '../../shared/fixtures/grid';
 import type { Account, Position } from '../../shared/model';
 import { buildDataset } from '../../shared/parse';
 import { positionColumn, sortPositions } from './position-columns';
-import { median, incomeMedian, dripMin, asKind, securityKind, moveChip, moveAccount, moveGroup, stepMove, orderAccounts, sortAccounts, allocation, groupsOf, movers, near52, positionsIn, rangeRows, payoutParts, payDatesIn, securitiesBySymbol, incomeFacts, kindOf, ofKind, toggleKind, kindOn, addMonths, localToday, incomeIn, periodBounds, rangePos, totalsOf, upcomingDividends, payoutTotal, weightedRate, adjustedDrip, rowDripAdj, rowDripAdjUsd, yieldNote, sortDividends, toggleDivSort, asDivSorts, divChips, divSizeOf, toggleDivChip, setDivSize, asDivSize, dripGap, perPayment, windowEnd, asDivWindow, symbolDrip, dripToBuy, dripMinAdj, dripMinAdjUsd } from './derive';
+import { median, incomeMedian, dripMin, asKind, securityKind, moveChip, moveAccount, moveGroup, stepMove, orderAccounts, sortAccounts, allocation, groupsOf, movers, near52, positionsIn, rangeRows, payoutParts, payDatesIn, securitiesBySymbol, incomeFacts, kindOf, ofKind, toggleKind, kindOn, addMonths, localToday, incomeIn, periodBounds, range52Pct, rangePos, totalsOf, upcomingDividends, payoutTotal, weightedRate, adjustedDrip, rowDripAdj, rowDripAdjUsd, yieldNote, sortDividends, toggleDivSort, asDivSorts, divChips, divSizeOf, toggleDivChip, setDivSize, asDivSize, dripGap, perPayment, windowEnd, asDivWindow, symbolDrip, dripToBuy, dripMinAdj, dripMinAdjUsd } from './derive';
 
 const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: 't' });
 
@@ -36,6 +36,15 @@ test('allocation, dividends, 52-week, sort and search', () => {
   expect(parts.map((x) => x.account.number)).toEqual(ds.accounts.slice().reverse().filter((a) => parts.some((x) => x.account.number === a.number)).map((a) => a.number)); // the given order
   expect(parts.reduce((x, p) => x + p.shares, 0)).toBe(u!.shares);
   expect(rangePos(ps[1]!)).toBeCloseTo(100 / 110);
+  // 52w %: the same position, two stocks apart in % (low 40 high 60 at 55 vs low 10 high 90 at 70: both 75%)
+  const at = (lastPrice: number, low52: number, high52: number) => ({ ...ps[1]!, lastPrice, low52, high52 });
+  expect([rangePos(at(55, 40, 60)), rangePos(at(70, 10, 90))]).toEqual([0.75, 0.75]);
+  expect(range52Pct(at(55, 40, 60))!.fromLow).toBeCloseTo(37.5);
+  expect(range52Pct(at(55, 40, 60))!.fromHigh).toBeCloseTo(-8.333, 2);
+  expect(range52Pct(at(70, 10, 90))!.fromLow).toBeCloseTo(600);
+  expect(range52Pct(at(70, 10, 90))!.fromHigh).toBeCloseTo(-22.222, 2);
+  expect(range52Pct(at(5, 0, 10))!.fromLow).toBe(0); // no low above 0: nothing to measure from
+  expect(range52Pct({ ...ps[1]!, high52: undefined })).toBeNull();
   expect(near52(ps, 0.1).highs.map((p) => p.symbol)).toEqual(['AAAA']);
   const [row] = rangeRows(near52(ps, 0.1).highs);
   expect(row!.pos).toBeCloseTo(100 / 110);

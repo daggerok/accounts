@@ -7,7 +7,7 @@ import type { Position } from '../../shared/model';
 import { parseCellValue } from '../../shared/filter-engine';
 import { columnTypes, sortRows, type ColumnType, type TypedColumn } from '../../shared/typed-columns';
 import { DASH, bigNum, bigUsd, pct, qty, signedPct, signedQty, signedUsd, signedUsdPct, siteDate, usd } from '../ui/format';
-import { dripMin, dripMinAdj, dripMinAdjUsd, rangePos, rowDrip, rowDripAdj, rowDripAdjUsd } from './derive';
+import { dripMin, dripMinAdj, dripMinAdjUsd, range52Pct, rangePos, rowDrip, rowDripAdj, rowDripAdjUsd } from './derive';
 import type { MergeKind } from './merge';
 
 type Cell = Omit<TypedColumn<Position>, 'key'>;
@@ -107,6 +107,11 @@ export const NEW_COLUMNS_BY_V: Record<number, string[]> = {
  * to see fundamentals as a first column and name it Fund.")
  */
 export const FIRST_COLUMNS_BY_V: Record<number, string[]> = { 8: ['fundamentals'] };
+/**
+ * The columns that move right after another one in a view saved before that version, shown or hidden as they were (owner
+ * 2026-12-06: "existing 52w $ must be also moved near to our columns", the new 52w % beside it, both after the DRIPs)
+ */
+export const MOVED_COLUMNS_BY_V: Record<number, { keys: string[]; after: string }> = { 10: { keys: ['high52', 'high52Pct'], after: 'dripAdj' } };
 export const NEW_COLUMN_KEYS: string[] = Object.keys(NEW_COLUMNS_BY_V).map(Number).sort((a, b) => a - b).reduce<string[]>((all, v) => all.concat(NEW_COLUMNS_BY_V[v]!), []);
 /**
  * What a new browser hides (owner 2026-11-27: "Adj will be used for regular columns ... Non-adj ... which we won't be
@@ -179,6 +184,8 @@ const CELLS: Record<string, Cell> = {
   marketCap: { text: (p) => (p.marketCap !== undefined ? bigUsd(p.marketCap) : capMoney(p.marketCapText)), value: (p) => p.marketCap ?? parseCellValue(capMoney(p.marketCapText), 'currency') },
   // the 52-week range is where the last price sits in it, 0% = at the low, 100% = at the high
   high52: num(inRange, pct),
+  // 52w %: sorted and filtered by how far the price is below its 52-week high (0% at the high), the same bar as 52w $
+  high52Pct: num((p) => range52Pct(p)?.fromHigh, signedPct),
   exDate: { text: (p) => siteDate(p.exDate) },
   payDate: { text: (p) => siteDate(p.payDate) },
   sector: { text: (p) => p.sector ?? '' },
