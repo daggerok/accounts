@@ -87,7 +87,7 @@ export function guideTopics(): GuideTopic[] {
       title: t('Reports'),
       body: [
         t('The report is picked in the menu before ⬇ Export. Watchlist: every ticker of the shown accounts once, for a watchlist or a TradingView list. Investments: how much more to put in so a position costs $2, $3 and up to $100. Dividends: how much more so one payment buys 0.001 share, 2x, 3x and more. DRIPs: the positions whose next dividend does not buy 0.001 share yet'),
-        t('ETFs and Stocks chips and Qualified and Ordinary chips filter each report, and each report keeps its own'),
+        t('Funds and Stocks chips and Qualified and Ordinary chips filter each report, and each report keeps its own'),
       ],
     },
     {

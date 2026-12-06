@@ -17,7 +17,7 @@ test('every held ticker of the shown accounts once, largest market cap first, ca
   const rows = watchlist(PS, A, 'all');
   expect(rows.map((r) => r.symbol)).toEqual(['BRK/B', 'EEE', 'AAA', 'FXAIX']); // ZZZ is in an account not shown
   expect(rows.find((r) => r.symbol === 'AAA')!.accounts).toEqual(['Joint', 'Roth']);
-  expect(watchlist(PS, A, 'etf').map((r) => r.symbol)).toEqual(['EEE']);
+  expect(watchlist(PS, A, 'fund').map((r) => r.symbol)).toEqual(['EEE', 'FXAIX']); // Funds: the ETF and the mutual fund
   expect(watchlist(PS, A, 'stock').map((r) => r.symbol)).toEqual(['BRK/B', 'AAA']);
   expect(watchlist(PS, [A[1]!], 'all').map((r) => r.symbol)).toEqual(['AAA']);
   expect(skipped('SPAXX**')).toBe(true);

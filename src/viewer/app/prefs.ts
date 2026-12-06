@@ -57,7 +57,7 @@ export interface Prefs {
   dividendsSort: DivSort[]; // the order of the upcoming dividends, the first chosen first
   dividendsSize: DivSize; // the unit of the Dividends order chip, $ or %, kept while the chip is off (derive.ts DivChip)
   activityPeriod: ActivityPeriod; // how far back the Fidelity Activity page looks
-  // each report's own filters (owner 2026-12-01): ETFs and Stocks, Qualified and Ordinary (app/pair.ts)
+  // each report's own filters (owner 2026-12-01): Funds and Stocks, Qualified and Ordinary (app/pair.ts)
   reportOf: Partial<Record<Report, Kind>>;
   reportTax: Partial<Record<Report, TaxPick>>;
   report: Report; // the report shown on the Fidelity Reports page
