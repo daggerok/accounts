@@ -48,3 +48,22 @@ export function choicesOf<T>(rows: readonly T[], text: (row: T) => string): stri
   rows.forEach((r) => { const v = text(r).trim(); if (v) seen.add(v); });
   return Array.from(seen).sort((a, b) => a.localeCompare(b));
 }
+
+/** the most values a column may hold to be picked from a list without asking (more is typed into the filter) */
+export const ENUM_MAX = 24;
+/**
+ * The values of a column that reads like an enum (owner 2026-12-06: "for stuff which like enums we want to have quick
+ * filters for selection not typing ... for repeatable words ... like Freq, Qualified, Sector, Type"): its texts repeat
+ * (fewer different values than filled cells), 2 to ENUM_MAX of them; else none. Only text columns ask it (ui/TypedHead)
+ */
+export function enumChoices(texts: readonly string[], max = ENUM_MAX): string[] {
+  const filled = texts.map((x) => x.trim()).filter(Boolean);
+  const seen = new Set(filled);
+  return seen.size >= 2 && seen.size <= max && seen.size < filled.length ? Array.from(seen).sort((a, b) => a.localeCompare(b)) : [];
+}
+/** the list of every enum-like column of a table, by its key, from all its rows (before the filters, so a pick stays) */
+export function enumColumns<T>(cols: ReadonlyArray<{ key: string; text: (row: T) => string }>, rows: readonly T[], max = ENUM_MAX): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  cols.forEach((c) => { const values = enumChoices(rows.map((r) => c.text(r)), max); if (values.length) out[c.key] = values; });
+  return out;
+}

@@ -7,6 +7,7 @@ import type { Account, Dataset, Position } from '../../shared/model';
 import { dripMin, dripMinAdj, dripMinAdjUsd, weightedRate, positionsIn, rangePos, rowDrip, rowDripAdj, rowDripAdjUsd, securities, totalsOf } from '../app/derive';
 import { FIELD_COLUMNS, fieldText, fieldValue, positionColumn, type FieldGroup } from '../app/position-columns';
 import { mergeOn, mergePositions, totalPosition, type MergeKind } from '../app/merge';
+import { enumColumns } from '../../shared/choice-filter';
 import { activeFilters, columnTypes, nextSort, rowTest, sortRows, withFilter, withType } from '../../shared/typed-columns';
 import { NoMatch, TypedHead, type HeadColumn, type TableControl } from './TypedHead';
 import { lang, t } from '../app/i18n';
@@ -299,12 +300,15 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
     const kept = test ? securities(rows).filter(test) : securities(rows);
     return sortRows(kept, positionColumn(pr.sort.key), types[pr.sort.key] ?? columnTypes([positionColumn(pr.sort.key)], kept).types[pr.sort.key]!, pr.sort.dir);
   }, [rows, typed, types, filters, pr.sort.key, pr.sort.dir]);
+  // the quick lists of the enum-like columns (Freq, Qualified, Sector, ...), from every security shown, before the filters;
+  // Symbol is the search by symbol or name, never a list
+  const enums = useMemo(() => enumColumns(typed.filter((c) => c.key !== SYMBOL), securities(rows)), [typed, rows]);
   const control = useMemo((): TableControl => ({
-    sort: pr.sort, filters, types, detected,
+    sort: pr.sort, filters, types, detected, enums,
     onSort: (key) => setPrefs({ sort: nextSort(pr.sort, key, types[key] ?? 'string') }),
     onFilter: (key, value) => setPrefs(key === SYMBOL ? { search: value } : { filters: withFilter(prefs.get().filters, key, value) }),
     onType: (key, reset) => setPrefs({ types: withType(prefs.get().types, key, types[key] ?? 'string', detected[key] ?? 'string', reset) }),
-  }), [pr.sort, filters, types, detected]);
+  }), [pr.sort, filters, types, detected, enums]);
 
   const lines = useMemo(() => {
     const out: Line[] = [];

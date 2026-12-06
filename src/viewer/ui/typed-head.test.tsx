@@ -95,3 +95,38 @@ test('a table sorts, filters and changes a column type through its head', async 
   expect(badges()).toBe('ABC FRQ $');
   await act(async () => root.unmount());
 });
+
+test('a text column whose words repeat gets the quick list before its name; names, money and a lone word do not', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { TypedHead } = await import('./TypedHead');
+  const { useTypedTable } = await import('./useTypedTable');
+  interface Row { name: string; freq: string; sector: string; value: number }
+  const data: Row[] = [
+    { name: 'AAA', freq: 'Monthly', sector: 'Energy', value: 10 }, { name: 'BBB', freq: 'Quarterly', sector: 'Energy', value: 10 },
+    { name: 'CCC', freq: 'Monthly', sector: 'Energy', value: 25 },
+  ];
+  const cols = [
+    { key: 'name', label: 'Name', text: (r: Row) => r.name },
+    { key: 'freq', label: 'Freq', text: (r: Row) => r.freq },
+    { key: 'sector', label: 'Sector', text: (r: Row) => r.sector },
+    { key: 'value', label: 'Value', text: (r: Row) => `$${r.value.toFixed(2)}`, value: (r: Row) => r.value },
+  ];
+  function Table() {
+    const table = useTypedTable(cols, data);
+    return <table><TypedHead cols={cols} control={table.control} /><tbody>{table.rows.map((r) => <tr key={r.name} data-row={r.name} />)}</tbody></table>;
+  }
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  await act(async () => root.render(<Table />));
+  const listed = Array.from(document.querySelectorAll('[data-col] [data-choice-filter]')).map((el) => el.closest('[data-col]')!.getAttribute('data-col'));
+  expect(listed).toEqual(['freq']);
+  // the icon stands before the name
+  const head = document.querySelector('th[data-col="freq"] > div')!;
+  expect(head.firstElementChild!.hasAttribute('data-choice-filter')).toBe(true);
+  // a pick filters the rows through the filter text
+  await act(async () => document.querySelector<HTMLButtonElement>('th[data-col="freq"] [data-choice-button]')!.click());
+  await act(async () => { document.querySelector<HTMLInputElement>('[data-choice="Quarterly"] input')!.click(); });
+  expect(Array.from(document.querySelectorAll('[data-row]')).map((el) => el.getAttribute('data-row'))).toEqual(['BBB']);
+  await act(async () => root.unmount());
+});

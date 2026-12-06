@@ -10,7 +10,8 @@ import { ChoiceFilter } from './ChoiceFilter';
 // column type (ABC 123 % $ D FRQ; a click sets the next type, Shift+click returns to the detected one), and under it a
 // row of filter inputs. The rules are src/shared/typed-columns.ts over the workspace filter engine; this only draws
 // `wrap`: a narrow column whose extras may go to a second line (the Positions Symbol column, 120 px)
-// `choices`: the values to pick from a list by the column's name (ui/ChoiceFilter.tsx); the picks go into its filter text
+// `choices`: the values to pick from a list before the column's name (ui/ChoiceFilter.tsx); the picks go into its filter
+// text. Without them a text column whose words repeat gets the list found in its rows (TableControl.enums)
 // `noFilter`: a column with nothing to filter by (an action like Fund.'s ↗): no input under its name
 // `center`: the name and the values in the middle of the column (a one-letter column such as F)
 export interface HeadColumn { key: string; label: string; hint?: string; wrap?: boolean; choices?: readonly string[]; noFilter?: boolean; center?: boolean }
@@ -24,6 +25,9 @@ export interface TableControl {
   onSort: (key: string) => void;
   onFilter: (key: string, value: string) => void;
   onType: (key: string, reset: boolean) => void;
+  /** the enum-like columns' values from all the rows (shared/choice-filter.ts enumColumns): a text column without its
+   * own `choices` gets the quick list from here */
+  enums?: Record<string, readonly string[]>;
 }
 
 export const FILTER_DEBOUNCE_MS = 250;
@@ -127,11 +131,18 @@ export function TypedHead({ cols, control, className, th = '', filterTh = '', ex
                   2026-11-28, it stood at the right of the name since 2026-11-25) */}
               <div className={`flex items-end gap-1 ${c.wrap ? 'flex-wrap' : ''} ${c.center ? 'justify-center' : ''}`}>
                 {extras[c.key]}
+                {/* the quick list of an enum-like column BEFORE its name (owner 2026-12-06: "add icon before column header
+                    text for repeatable words which may be enums, like Freq, Qualified, Sector, Type"): the column's own
+                    choices, or found in the rows when its type is text or payment frequency */}
+                {(() => {
+                  const type = control.types[c.key] ?? 'string';
+                  const choices = c.choices ?? (type === 'string' || type === 'frequency' ? control.enums?.[c.key] : undefined);
+                  return choices && choices.length > 0 ? <ChoiceFilter label={c.label} choices={choices} value={control.filters[c.key] ?? ''} onChange={(v) => control.onFilter(c.key, v)} /> : null;
+                })()}
                 {/* pb-0.5: the name's last line stands on the middle line of the 18 px type badge (and of the columns icon in
                     Positions), not 2 px under it: measured in the browser, the name box is 13.2 px and all are bottom-aligned */}
                 <button type="button" className={`min-w-0 cursor-pointer whitespace-normal pb-0.5 ${c.center ? 'text-center' : 'text-left'} font-[inherit] hover:text-[var(--brand-strong)]`}
                   title={c.hint ?? t('Sort by {name}', { name: c.label })} onClick={() => control.onSort(c.key)} data-sort={c.key}>{c.label}{arrow(control.sort, c.key)}</button>
-                {c.choices && c.choices.length > 0 && <ChoiceFilter label={c.label} choices={c.choices} value={control.filters[c.key] ?? ''} onChange={(v) => control.onFilter(c.key, v)} />}
               </div>
             </th>
           );
