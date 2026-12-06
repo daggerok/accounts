@@ -6,7 +6,7 @@ import { ROWS, SIDEBAR } from '../../shared/fixtures/grid';
 import type { Account, Position } from '../../shared/model';
 import { buildDataset } from '../../shared/parse';
 import { positionColumn, sortPositions } from './position-columns';
-import { median, incomeMedian, dripMin, asKind, securityKind, moveChip, moveAccount, moveGroup, stepMove, orderAccounts, sortAccounts, allocation, groupsOf, movers, near52, positionsIn, rangeRows, payoutParts, payDatesIn, securitiesBySymbol, incomeFacts, kindOf, ofKind, toggleKind, kindOn, addMonths, localToday, incomeIn, periodBounds, range52Pct, rangePos, totalsOf, upcomingDividends, payoutTotal, weightedRate, adjustedDrip, rowDripAdj, rowDripAdjUsd, yieldNote, sortDividends, toggleDivSort, asDivSorts, divChips, divSizeOf, toggleDivChip, setDivSize, asDivSize, dripGap, perPayment, windowEnd, asDivWindow, symbolDrip, dripToBuy, dripMinAdj, dripMinAdjUsd } from './derive';
+import { median, incomeMedian, dripMin, asKind, securityKind, moveChip, moveAccount, moveGroup, stepMove, orderAccounts, sortAccounts, allocation, groupsOf, movers, near52, positionsIn, rangeRows, payoutParts, payDatesIn, securitiesBySymbol, incomeFacts, kindOf, ofKind, toggleKind, kindOn, addMonths, localToday, incomeIn, periodBounds, range52Pct, rangePos, posIn, windowOf, windowPos, totalsOf, upcomingDividends, payoutTotal, weightedRate, adjustedDrip, rowDripAdj, rowDripAdjUsd, yieldNote, sortDividends, toggleDivSort, asDivSorts, divChips, divSizeOf, toggleDivChip, setDivSize, asDivSize, dripGap, perPayment, windowEnd, asDivWindow, symbolDrip, dripToBuy, dripMinAdj, dripMinAdjUsd } from './derive';
 
 const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: 't' });
 
@@ -536,4 +536,19 @@ test('a chip moved on the strip as the owner\'s order: accounts within their gro
   expect(moveChip(d, 'fidelity:B', 'fidelity:A')).toEqual({ accountOrder: ['B', 'A', 'R1'] });
   expect(moveChip(d, 'group:fidelity/Retirement', 'group:fidelity/Investment')).toEqual({ groupOrder: ['Retirement', 'Investment'] });
   expect(moveChip(d, 'fidelity:A', 'group:fidelity/Retirement')).toBeNull();
+});
+
+test('where a price sits in a range: the 52-week one and a price range window, widened by the last price', () => {
+  expect(posIn(55, 40, 60)).toBe(0.75);
+  expect(posIn(30, 40, 60)).toBe(0); // under the low: at the low end
+  expect(posIn(55, 60, 60)).toBeNull(); // no room between the ends
+  expect(posIn(undefined, 40, 60)).toBeNull();
+  const ranges = { asOf: '2026-12-04', close: 24.1, since: '2025-03-05', low: [23.3, 23.3, 23.3, 19.75, 19.75, null, null, null, null], high: [24.1, 24.8, 24.8, 24.8, 24.8, null, null, null, null], source: 'etfs' as const };
+  const p: Position = { account: 'A', kind: 'position', symbol: 'BBBB', description: '', lastPrice: 24.05, ranges, fields: {} };
+  expect(windowOf(p, '1M')).toEqual({ low: 23.3, high: 24.8 });
+  expect(windowPos(p, '1M')).toBeCloseTo(0.5);
+  expect(windowPos({ ...p, lastPrice: 25 }, '1W')).toBe(1); // a new high: the window grows to it
+  expect(windowOf({ ...p, lastPrice: 23 }, '1W')).toEqual({ low: 23, high: 24.1 });
+  expect(windowPos(p, '2Y')).toBeNull();
+  expect(windowPos({ ...p, ranges: undefined }, '1W')).toBeNull();
 });

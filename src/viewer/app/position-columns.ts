@@ -7,7 +7,8 @@ import type { Position } from '../../shared/model';
 import { parseCellValue } from '../../shared/filter-engine';
 import { columnTypes, sortRows, type ColumnType, type TypedColumn } from '../../shared/typed-columns';
 import { DASH, bigNum, bigUsd, pct, qty, signedPct, signedQty, signedUsd, signedUsdPct, siteDate, usd } from '../ui/format';
-import { dripMin, dripMinAdj, dripMinAdjUsd, rangePos, rowDrip, rowDripAdj, rowDripAdjUsd } from './derive';
+import { dripMin, dripMinAdj, dripMinAdjUsd, rangePos, rowDrip, rowDripAdj, rowDripAdjUsd, windowPos } from './derive';
+import { RANGE_WINDOWS, type RangeWindow } from '../../shared/price-ranges';
 import type { MergeKind } from './merge';
 
 type Cell = Omit<TypedColumn<Position>, 'key'>;
@@ -107,6 +108,11 @@ export const NEW_COLUMNS_BY_V: Record<number, string[]> = {
  * to see fundamentals as a first column and name it Fund.")
  */
 export const FIRST_COLUMNS_BY_V: Record<number, string[]> = { 8: ['fundamentals'] };
+/** the column of each price range window (app/price-ranges.ts), our own band right after the DRIPs */
+export const RANGE_KEYS: Record<RangeWindow, string> = { '1W': 'range1w', '1M': 'range1m', '1Q': 'range1q', '6M': 'range6m', '1Y': 'range1y', '2Y': 'range2y', '3Y': 'range3y', '5Y': 'range5y', '10Y': 'range10y' };
+const RANGE_KEY_LIST: string[] = RANGE_WINDOWS.map((w) => RANGE_KEYS[w]);
+/** a price range column: its data is read only while one is shown, sorted by or filtered (ui/useRanges.ts) */
+export const isRangeKey = (key: string): boolean => RANGE_KEY_LIST.indexOf(key) >= 0;
 /**
  * The columns that move right after another one in a view saved before that version, shown or hidden as they were (owner
  * 2026-12-06: "existing 52w $ must be also moved near to our columns", the new 52w % beside it, both after the DRIPs)
@@ -115,6 +121,8 @@ export const MOVED_COLUMNS_BY_V: Record<number, { keys: string[]; after: string 
   10: { keys: ['high52', 'high52Pct'], after: 'dripAdj' },
   // owner 2026-12-06, the same day: 52w % removed, the 52-week range back among Fidelity's columns after Market cap
   11: { keys: ['high52'], after: 'marketCap' },
+  // owner 2026-12-06: the price ranges 1W to 10Y "right below" the DRIP columns, shown (plan price-ranges D5)
+  12: { keys: RANGE_WINDOWS.map((w) => RANGE_KEYS[w]), after: 'dripAdj' },
 };
 export const NEW_COLUMN_KEYS: string[] = Object.keys(NEW_COLUMNS_BY_V).map(Number).sort((a, b) => a - b).reduce<string[]>((all, v) => all.concat(NEW_COLUMNS_BY_V[v]!), []);
 /**
@@ -157,6 +165,7 @@ const none0 = (f: (p: Position) => number | undefined, text: (n: number | undefi
 /** "Large cap ($234.93B)" -> "$234.93B": the money inside Fidelity's market cap words */
 const capMoney = (text: string | undefined): string => /\$\s*[\d,.]+\s*[KMBT]?/i.exec(text ?? '')?.[0].replace(/\s/g, '') ?? '';
 const inRange = (p: Position): number | undefined => { const r = rangePos(p); return r === null ? undefined : r * 100; };
+const inWindow = (w: RangeWindow) => (p: Position): number | undefined => { const r = windowPos(p, w); return r === null ? undefined : r * 100; };
 
 const CELLS: Record<string, Cell> = {
   // the ticker first, so the order is by ticker; the name is in it for the search (owner 2026-11-24: symbol or name)
@@ -196,6 +205,8 @@ const CELLS: Record<string, Cell> = {
   totalGlBoth: { text: (p) => (p.totalGl === undefined ? '' : signedUsdPct(p.totalGl, p.totalGlPct)), value: (p) => p.totalGl },
   dayRange: { text: (p) => { const lo = num0(p.fields.day_range_low); const hi = num0(p.fields.day_range_high); return lo === undefined || hi === undefined ? '' : `${usd(lo)} - ${usd(hi)}`; }, value: (p) => num0(p.fields.day_range_low) },
 };
+// the price ranges the same way as the 52-week one: where the last price sits in each window, empty cells last
+RANGE_WINDOWS.forEach((w) => { CELLS[RANGE_KEYS[w]] = num(inWindow(w), pct); });
 FIELD_COLUMNS.forEach((c) => { CELLS[c.key] = { text: (p) => fieldText(p, c), value: (p) => fieldValue(p, c) }; });
 
 const fieldOf = (p: Position, key: string): string | number | boolean | undefined => (p as unknown as Record<string, string | number | undefined>)[key] ?? p.fields[key];
@@ -215,9 +226,10 @@ export function sortPositions(ps: Position[], key: string, dir: 1 | -1, type?: C
 
 /**
  * The band of a Positions column for the thin dividers (owner 2026-12-06: "add some thin dividers, for example to separate
- * our columns, F, DRIPs, 52w ranges, and then Fidelity columns"): F, the DRIPs, then every Fidelity column (its 52W range too)
+ * our columns, F, DRIPs, 52w ranges, and then Fidelity columns"): F, the DRIPs, the price ranges 1W to 10Y, then every
+ * Fidelity column (its 52W range too)
  */
-export const columnBand = (key: string): 'f' | 'drip' | 'fidelity' => (key === 'fundamentals' ? 'f' : key.startsWith('drip') ? 'drip' : 'fidelity');
+export const columnBand = (key: string): 'f' | 'drip' | 'range' | 'fidelity' => (key === 'fundamentals' ? 'f' : key.startsWith('drip') ? 'drip' : isRangeKey(key) ? 'range' : 'fidelity');
 /** the indexes of the shown columns (Symbol not counted) that start a new band, in the owner's order: a thin line on their left */
 export const bandStarts = (keys: readonly string[]): number[] =>
   keys.reduce<number[]>((at, k, i) => (i > 0 && columnBand(k) !== columnBand(keys[i - 1]!) ? at.concat(i) : at), []);

@@ -8,6 +8,7 @@ import { cleanBetas, type Betas } from './beta';
 import { cleanPerf, type Performance } from './performance';
 import { cleanTaxSummary, type TaxSummary } from './tax-summary';
 import { mergeHistory, type History } from './history';
+import type { SymbolRanges } from './price-ranges';
 
 export const DATASET_VERSION = 1;
 
@@ -64,6 +65,9 @@ export interface Position {
   industry?: string;
   low52?: number;
   high52?: number;
+  // the price ranges 1W to 10Y of the symbol (shared/price-ranges.ts): put on by the viewer from the published feeds
+  // (app/price-ranges.ts withRanges), never stored or written to the sheet
+  ranges?: SymbolRanges;
   // every field of the grid row, flattened (key -> value as shown, or the raw value): the "all columns" part
   fields: Record<string, string | number | boolean>;
 }

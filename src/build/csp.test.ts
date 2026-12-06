@@ -5,7 +5,7 @@ import { expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { cspFor, inlineScriptHashes, withCsp } from './csp';
+import { CONNECT, cspFor, inlineScriptHashes, withCsp } from './csp';
 
 const html = readFileSync(join(__dirname, '..', 'viewer', 'index.html'), 'utf8');
 
@@ -35,4 +35,9 @@ test('the meta goes right after the charset', () => {
 test('a page without the charset meta fails the build instead of shipping without a policy', () => {
   expect(() => withCsp('<html><head><title>x</title></head></html>')).toThrow('CSP');
   expect(withCsp("<meta charset='UTF-8'><title>x</title>")).toContain('Content-Security-Policy');
+});
+
+test("the price range feeds of the Stocks app and the ETF brands come from this origin: connect-src keeps 'self'", () => {
+  // app/price-ranges.ts reads https://daggerok.github.io/<repo>/api/<feed>/ranges.json, the origin of the Pages site
+  expect(CONNECT).toContain("'self'");
 });

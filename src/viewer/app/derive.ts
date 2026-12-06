@@ -7,6 +7,7 @@ import { incomeTax, type IncomeTax } from './income-tax';
 import { FIDELITY, fidelityLeaf, groupAccounts, groupId } from './scope-tree';
 import { addDays, addMonths } from '../../shared/dates';
 import { perYear } from '../../shared/typed-columns';
+import { windowRange, type RangeWindow } from '../../shared/price-ranges';
 
 export { addMonths };
 
@@ -544,11 +545,15 @@ export const rowDrip = (p: Position & { drip?: Drip | null }): Drip | null => (p
 /** the dollars to buy so every listed dividend reinvests: the plus DRIP $ of the rows summed */
 export const dripToBuy = (drips: (Drip | null)[]): number => Math.round(drips.reduce((x, d) => x + (d && d.usd > 0 ? d.usd : 0), 0) * 100) / 100;
 
+/** where a price sits between a low and a high, 0..1, or null (a missing end, or no room between them) */
+export const posIn = (last?: number, low?: number, high?: number): number | null =>
+  (low === undefined || high === undefined || last === undefined || high <= low ? null : Math.min(1, Math.max(0, (last - low) / (high - low))));
 /** where the last price sits in the 52-week range, 0..1, or null */
-export function rangePos(p: Position): number | null {
-  if (p.low52 === undefined || p.high52 === undefined || p.lastPrice === undefined || p.high52 <= p.low52) return null;
-  return Math.min(1, Math.max(0, (p.lastPrice - p.low52) / (p.high52 - p.low52)));
-}
+export const rangePos = (p: Position): number | null => posIn(p.lastPrice, p.low52, p.high52);
+/** the low and high of a price range window of the position, widened by its last price (shared/price-ranges.ts), or null */
+export const windowOf = (p: Position, w: RangeWindow): { low: number; high: number } | null => windowRange(p.ranges ?? null, w, p.lastPrice);
+/** where the last price sits in a price range window, 0..1, or null */
+export const windowPos = (p: Position, w: RangeWindow): number | null => { const r = windowOf(p, w); return r ? posIn(p.lastPrice, r.low, r.high) : null; };
 
 /**
  * How far the last price is from both ends of its 52-week range, in % of each end (the big 52-week table): `fromLow`

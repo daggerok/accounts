@@ -10,6 +10,8 @@ import { kindOf } from './derive';
 
 export const INVESTMENTS_URL = 'https://daggerok.github.io/investments/';
 export const STOCKS_URL = 'https://daggerok.github.io/Stocks/';
+// the ETFs hub: its brands.json lists the brand repos whose feeds the price range columns read (app/price-ranges.ts)
+export const ETFS_URL = 'https://daggerok.github.io/ETFs/';
 
 /** the ticker page of a stock on the investments site, or null (not a stock, no ticker) */
 export function fundamentalsUrl(p: Pick<Position, 'symbol' | 'securityType' | 'securitySubType'>): string | null {

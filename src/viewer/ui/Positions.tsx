@@ -4,8 +4,13 @@ import { TONE_CLASS } from './taxTone';
 const toneOf = (v: unknown): TaxTone => (v === 'free' || v === 'qualified' || v === 'ordinary' ? v : 'plain');
 import { SlidersIcon } from './icons';
 import type { Account, Dataset, Position } from '../../shared/model';
-import { dripMin, dripMinAdj, dripMinAdjUsd, weightedRate, positionsIn, rangePos, rowDrip, rowDripAdj, rowDripAdjUsd, securities, totalsOf } from '../app/derive';
-import { FIELD_COLUMNS, bandStarts, fieldText, fieldValue, positionColumn, type FieldGroup } from '../app/position-columns';
+import { dripMin, dripMinAdj, dripMinAdjUsd, weightedRate, positionsIn, rowDrip, rowDripAdj, rowDripAdjUsd, securities, totalsOf, windowOf } from '../app/derive';
+import { FIELD_COLUMNS, RANGE_KEYS, bandStarts, fieldText, fieldValue, isRangeKey, positionColumn, type FieldGroup } from '../app/position-columns';
+import { RANGE_WINDOWS, type RangeWindow } from '../../shared/price-ranges';
+import { withRanges } from '../app/price-ranges';
+import { useRanges } from './useRanges';
+import { RangeCell } from './RangeCell';
+import { RANGE_HINT, RANGE_LABEL, rangeTitle } from './RangeHints';
 import { mergeOn, mergePositions, totalPosition, type MergeKind } from '../app/merge';
 import { enumColumns } from '../../shared/choice-filter';
 import { activeFilters, columnTypes, nextSort, rowTest, sortRows, withFilter, withType } from '../../shared/typed-columns';
@@ -16,7 +21,6 @@ import { useStore } from './useStore';
 import { PHONE_QUERY, useMedia } from './useMedia';
 import { useFill } from './useFill';
 import { PHONE_EDGE, PHONE_SYMBOL_W, columnWidth, nameRoom, phoneColumnWidth } from '../app/fit';
-import { RangeBar } from './RangeBar';
 import { Zoom } from './Zoom';
 import { CellScroll } from './CellScroll';
 import { FundamentalsCell } from './Fundamentals';
@@ -45,17 +49,11 @@ const sum = (ps: Position[], f: (p: Position) => number | undefined) => ps.reduc
 const rateCell = (rate: number | undefined): string => (rate === undefined ? '' : pct(rate));
 const glCell = (v: number | undefined, text: string) => <span className={tone(v)}>{text}</span>;
 
-// The 52-week range as a bar with the low and high prices under it, the diamond at the last price. The cell fills its
-// column, at most 7rem: on a phone the two prices wrap onto a second line instead of running into the next column
-function Range({ p }: { p: Position }) {
-  const r = rangePos(p);
-  if (r === null) return <>{DASH}</>;
-  return (
-    <span data-range className="inline-flex w-full min-w-0 max-w-[7rem] flex-col items-stretch gap-0.5 align-middle" title={`${usd(p.low52)} - ${usd(p.high52)}`}>
-      <RangeBar pos={r} shape="diamond" />
-      <span className="flex flex-wrap justify-between gap-x-1 text-[10px] leading-tight text-slate-500 dark:text-slate-400"><span>{usd(p.low52)}</span><span className="ml-auto">{usd(p.high52)}</span></span>
-    </span>
-  );
+// a price range window of a position as a bar (ui/RangeCell.tsx); its own component, so the tooltip words are made
+// only for the cells drawn, not for every row the widths are measured over
+function WindowCell({ p, w }: { p: Position; w: RangeWindow }) {
+  const r = windowOf(p, w);
+  return <RangeCell last={p.lastPrice} low={r?.low} high={r?.high} title={rangeTitle(p, w)} />;
 }
 
 const dripOf = (p: Position, f: (d: { shares: number; usd: number }) => React.ReactNode, of = rowDrip) => { const d = of(p); return d ? f(d) : DASH; };
@@ -104,6 +102,13 @@ const fieldCols = (): Col[] => {
     return c.format === 'signedPct' || c.format === 'signedUsd' ? glCell(fieldValue(p, c), text) : text;
   } }));
 };
+// The price ranges 1W to 10Y (owner 2026-12-06: "1W range, 1M range, 1Q range, 6M range, 1Y range, 2Y range, 3Y range,
+// 5Y range, 10Y range" right below the DRIPs, "with the same logic as 52W range"): one column a window, static over
+// accounts like the 52-week range; shown by default
+const rangeCols = (): Col[] => {
+  const label = RANGE_LABEL();
+  return RANGE_WINDOWS.map((w) => ({ key: RANGE_KEYS[w], merge: 'static' as MergeKind, group: OURS(), label: label[w], hint: RANGE_HINT(w), cell: (p: Position) => <WindowCell p={p} w={w} /> }));
+};
 const lowHigh = (p: Position): string => { const lo = p.fields.day_range_low; const hi = p.fields.day_range_high; return typeof lo === 'number' && typeof hi === 'number' ? `${usd(lo)} - ${usd(hi)}` : DASH; };
 
 // The merge kind of each column (owner 2026-11-25, merge): "Today's $ should have sum of all Today's $ for all accounts.
@@ -131,6 +136,7 @@ export const COLUMNS = (): Col[] => [
   { key: 'dripAdjUsd', merge: 'sum', label: 'DRIP $', group: OURS(), hint: DRIP_ADJ_USD_HINT(), cell: (p) => { const v = rowDripAdjUsd(p); return v === null ? DASH : <DripValue value={v} as="usd" />; } },
   { key: 'drip', merge: 'sum', label: t('Non-adj. DRIP'), group: OURS(), hint: DRIP_HINT(), cell: (p) => dripOf(p, (d) => <DripValue value={d.shares} as="shares" />) },
   { key: 'dripAdj', merge: 'sum', label: 'DRIP', group: OURS(), hint: DRIP_ADJ_HINT(), cell: (p) => { const d = rowDripAdj(p); return d === null ? DASH : <DripValue value={d.shares} as="shares" />; } },
+  ...rangeCols(),
   { key: 'todayGlPct', merge: 'recomputed', group: GL(), label: t("Today's %"), hint: t("Today's gain/loss %"), cell: (p) => glCell(p.todayGlPct, signedPct(p.todayGlPct)), total: (_ps, a) => { const x = totalsOf(a); return glCell(x.todayGlPct ?? undefined, signedPct(x.todayGlPct)); } },
   { key: 'todayGl', merge: 'sum', group: GL(), label: t("Today's $"), hint: t("Today's gain/loss $"), cell: (p) => glCell(p.todayGl, signedUsd(p.todayGl)), total: (_ps, a) => { const x = totalsOf(a); return glCell(x.todayGl, signedUsd(x.todayGl)); } },
   { key: 'totalGlPct', merge: 'recomputed', group: GL(), label: t('Total %'), hint: t('Total gain/loss %'), cell: (p) => glCell(p.totalGlPct, signedPct(p.totalGlPct)), total: (_ps, a) => { const x = totalsOf(a); return glCell(x.totalGlPct ?? undefined, signedPct(x.totalGlPct)); } },
@@ -149,7 +155,7 @@ export const COLUMNS = (): Col[] => [
   { key: 'marketCap', merge: 'static', group: QUOTE(), label: t('Market cap'), cell: (p) => (p.marketCapText ?? bigUsd(p.marketCap)) },
   // Fidelity's 52-week range, back among its columns after Market cap (owner 2026-12-06: "remove that 52w % and then move
   // 52w $ range column where its previously was ... rename 52w $ to 52W range"; prefs MOVED_COLUMNS_BY_V 11)
-  { key: 'high52', merge: 'static', group: QUOTE(), label: t('52W range'), hint: t('52-week range: the low and high prices, the diamond is the last price'), cell: (p) => <Range p={p} /> },
+  { key: 'high52', merge: 'static', group: QUOTE(), label: t('52W range'), hint: t('52-week range: the low and high prices, the diamond is the last price'), cell: (p) => <RangeCell last={p.lastPrice} low={p.low52} high={p.high52} title={`${usd(p.low52)} - ${usd(p.high52)}`} /> },
   { key: 'exDate', merge: 'static', group: DIV(), label: t('Ex-date'), cell: (p) => siteDate(p.exDate) },
   { key: 'payDate', merge: 'static', group: DIV(), label: t('Pay date'), cell: (p) => siteDate(p.payDate) },
   { key: 'sector', merge: 'static', group: QUOTE(), label: t('Sector'), cell: (p) => p.sector ?? DASH },
@@ -171,7 +177,7 @@ const SYMBOL_W = 150;
 const OVERSCAN = 12;
 // only the columns that draw a bar keep a design width; a column of text is as wide as its widest value (owner
 // 2026-11-28: Frequency was 160 px for the word Quarterly)
-const WIDE: Record<string, number> = { high52: 150, dayRange: 160 };
+const WIDE: Record<string, number> = RANGE_WINDOWS.reduce<Record<string, number>>((all, w) => ({ ...all, [RANGE_KEYS[w]]: 150 }), { high52: 150, dayRange: 160 });
 // every column name on one line (owner 2026-11-25: "they all must be one-liners"): a column is at least as wide as its
 // name in the header font, plus the cell padding, the type badge and room for the sort arrow, in any language
 let ruler: CanvasRenderingContext2D | null | undefined;
@@ -286,7 +292,14 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   const txns = useStore(transactions);
   const qualified = useMemo(() => qualifiedBySymbol(txns?.rows ?? []), [txns]);
   const shelters = useMemo(() => new Map(ds.accounts.map((a) => [a.number, shelterOf(a)] as [string, ReturnType<typeof shelterOf>])), [ds.accounts]);
-  const all = useMemo(() => withQualified(positionsIn(ds, accounts), qualified, shelters, t), [ds, accounts, qualified, shelters]);
+  const base = useMemo(() => withQualified(positionsIn(ds, accounts), qualified, shelters, t), [ds, accounts, qualified, shelters]);
+  // the price ranges 1W to 10Y (app/price-ranges.ts): read only while a range column is shown, sorted by or filtered;
+  // looked for over every held symbol, so a switch of the accounts shown asks for nothing new
+  const held = useMemo(() => Array.from(new Set(ds.positions.filter((p) => p.kind === 'position' && p.symbol).map((p) => p.symbol))).sort(), [ds.positions]);
+  const rangesOn = cols.some((c) => isRangeKey(c.key)) || isRangeKey(pr.sort.key) || Object.keys(pr.filters).some((k) => isRangeKey(k) && !!pr.filters[k]!.trim());
+  const rangesState = useRanges(rangesOn, held);
+  // the third source, Fidelity's own price history of held funds, comes with the userscript later (plan price-ranges phase 4)
+  const all = useMemo(() => withRanges(base, rangesState, undefined), [base, rangesState]);
   const several = accounts.length > 1;
   // the table glows when a new read changed the shown positions (app/pulse.ts)
   const pulseOn = usePulse({ key: useMemo(() => pulseKey(all.map((p) => [p.account, p.symbol, p.quantity, p.lastPrice])), [all]), version: ds.builtAt, site: 'fidelity' }, t('Fidelity Positions'));
@@ -471,7 +484,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
       {/* one rounded box: the header table on top, the rows below it in their own scroll box; both tables share the column
           widths and neither has a scrollbar of its own (they line up), the rows' bars lie in the gutters (GutterScrollbars) */}
       <div ref={wrap} data-pulse={pulseOn ? 'on' : undefined} className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700" style={{ height: fill ?? '70vh' }} data-positions-box>
-        {/* the thin dividers between F, the DRIPs, the 52-week ranges and the Fidelity columns, in both tables (app/position-columns.ts bandStarts) */}
+        {/* the thin dividers between F, the DRIPs, the price ranges and the Fidelity columns, in both tables (app/position-columns.ts bandStarts) */}
         <style data-dividers>{dividerCss(bandStarts(cols.map((c) => c.key)))}</style>
         {/* head-scroll: clipped with a mouse, a sideways swipe scrolls it on a touch screen (index.css) */}
         <div ref={headBox} className="head-scroll flex-none bg-white dark:bg-[#0f172a]" data-positions-head>

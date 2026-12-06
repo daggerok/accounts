@@ -160,7 +160,7 @@ test('shares on loan: yes when on loan in any account (owner: "loaned should sho
 });
 
 test('every model field and every Fidelity column has a merge kind, and the raw fields agree with their properties', () => {
-  const sample: Required<Omit<Position, 'fields'>> = { account: '', kind: 'position', symbol: '', description: '', cusip: '', securityType: '', securitySubType: '', quantity: 0, lastPrice: 0, lastPriceChange: 0, lastPriceChangePct: 0, currentValue: 0, todayGl: 0, todayGlPct: 0, totalGl: 0, totalGlPct: 0, costBasisTotal: 0, costBasisPerShare: 0, percentOfAccount: 0, distRate: 0, secYield: 0, estAnnualIncome: 0, dividendAmount: 0, paymentFrequency: '', exDate: '', payDate: '', marketCap: 0, marketCapText: '', sector: '', industry: '', low52: 0, high52: 0 };
+  const sample: Required<Omit<Position, 'fields'>> = { account: '', kind: 'position', symbol: '', description: '', cusip: '', securityType: '', securitySubType: '', quantity: 0, lastPrice: 0, lastPriceChange: 0, lastPriceChangePct: 0, currentValue: 0, todayGl: 0, todayGlPct: 0, totalGl: 0, totalGlPct: 0, costBasisTotal: 0, costBasisPerShare: 0, percentOfAccount: 0, distRate: 0, secYield: 0, estAnnualIncome: 0, dividendAmount: 0, paymentFrequency: '', exDate: '', payDate: '', marketCap: 0, marketCapText: '', sector: '', industry: '', low52: 0, high52: 0, ranges: { asOf: '', close: 0, since: '', low: [], high: [], source: 'stocks' } };
   expect(Object.keys(PROPERTY_MERGE).sort()).toEqual(Object.keys(sample).sort());
   Object.values(PROPERTY_MERGE).forEach((k) => expect(MERGE_KINDS).toContain(k));
   FIELD_COLUMNS.forEach((c) => {
@@ -218,4 +218,13 @@ test('small lots of one stock with the same percent keep that percent merged (ce
   // a row with dollars and no percent still counts, by its dollars
   const mixed = [lot('T0000001', 100, -1), pos('T0000002', 'KOO', { currentValue: 99, todayGl: -1 })];
   expect(totalPosition(mixed, ACCOUNTS)!.todayGlPct).toBeLessThan(-0.2);
+});
+
+test('a merged line keeps the price ranges of its ticker, the same in every account (plan price-ranges)', () => {
+  const ranges = { asOf: '2026-12-04', close: 100, since: '2012-05-18', low: [99, 95, 90, 80, 72, 60, 55, 40, 12], high: [101, 104, 110, 110, 118, 118, 118, 118, 118], source: 'stocks' as const };
+  const merged = mergePositions(XYZ.map((p) => ({ ...p, ranges })), ACCOUNTS);
+  expect(merged[0]!.ranges).toBe(ranges);
+  expect(positionColumn('range1m').value!(merged[0]!)).toBeCloseTo(((100 - 95) / (104 - 95)) * 100);
+  // one account: its own row, its ranges as they are
+  expect(mergePositions([{ ...ONE, ranges }], ACCOUNTS)[0]!.ranges).toBe(ranges);
 });
