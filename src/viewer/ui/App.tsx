@@ -355,8 +355,10 @@ export function App() {
                 </div>
                 {/* drawn between Summary and Positions (owner 2026-11-27): the gap from Summary to the icon is the page
                     gutter (16 px, 24 px from lg), as between the tabs; the icon sits 4 px before the word it belongs to.
-                    Its box is slim (26 px around the 18 px icon), so the margins place the icon itself */}
-                {tabList.indexOf('positions') >= 0 && <MergeButton accounts={shownAccounts.length} here={open === 'positions'} open={() => pick('positions')} className="order-2 !w-[26px] -ml-1 -mr-4 lg:-mr-6" />}
+                    Its box is slim (26 px around the 18 px icon), so the margins place the icon itself; the diamond touches its box only
+                    with its tip, so it sits 3 px closer to Summary than the gap to look as far as the other tabs (owner
+                    2026-12-06: "inconsistent spacing") */}
+                {tabList.indexOf('positions') >= 0 && <MergeButton accounts={shownAccounts.length} here={open === 'positions'} open={() => pick('positions')} className="order-2 !w-[26px] -ml-[7px] -mr-4 lg:-mr-6" />}
               </div>
               </EdgeScrollRow>
               {/* on a phone it stands on its own line under the pages, in the middle (owner 2026-11-29) */}
