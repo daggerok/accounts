@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
-import { DARK_QUERY, isDarkTheme, nextThemeMode, readThemeMode, saveThemeMode, type ThemeMode } from '../../shared/theme';
+import { DARK_QUERY, DEFAULT_THEME_MODE, THEME_KEY, isDarkTheme, isThemeMode, nextThemeMode, readThemeMode, saveThemeMode, type ThemeMode } from '../../shared/theme';
 
 const storage = (): Storage | undefined => {
   try { return globalThis.localStorage; } catch { return undefined; }
@@ -20,6 +20,15 @@ export function useTheme() {
     const on = (e: MediaQueryListEvent) => setSystemDark(e.matches);
     mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);
+  }, []);
+
+  // another tab of this app saved a mode: follow it, write nothing
+  useEffect(() => {
+    const on = (e: StorageEvent) => {
+      if (e.key === THEME_KEY) setMode(isThemeMode(e.newValue) ? e.newValue : DEFAULT_THEME_MODE);
+    };
+    globalThis.addEventListener?.('storage', on);
+    return () => globalThis.removeEventListener?.('storage', on);
   }, []);
 
   const dark = isDarkTheme(mode, systemDark);
