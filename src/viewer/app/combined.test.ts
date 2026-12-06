@@ -8,7 +8,7 @@ import type { AdpStore } from '../../shared/adp/mykplan';
 import type { Account, Dataset } from '../../shared/model';
 import type { PerfFlow } from '../../shared/performance';
 import { pnlByKind } from './combine';
-import { byShelter, combinedHead, fidelityReturn, incomeOf, k401Numbers, mixExact, pnlColumns, sameUsd, shares, summaryMode, summarySections, whole } from './combined';
+import { byShelter, combinedHead, fidelityReturn, incomeOf, k401Numbers, mixExact, pnlColumns, sameUsd, shares, summaryMode, summarySections, hasSwitch, whole } from './combined';
 import { mergeSeries, sumUsd, type Series } from './series';
 
 const acct = (number: string, name: string, group: string, balance: number, totalGl: number, type = ''): Account => ({ number, name, group, type, balance, totalGl, asOf: '' });
@@ -34,9 +34,11 @@ test('the parts of a Summary: one source alone has no switch; both: the switch, 
   expect(summaryMode({ fidelity: false, k401: false }, 'combined')).toBe('none');
   expect(summaryMode({ fidelity: true, k401: true }, 'combined')).toBe('combined');
   expect(summarySections('fidelity')).toEqual(['fidelity']);
-  expect(summarySections('separate')).toEqual(['switch', 'fidelity', 'k401']);
-  expect(summarySections('combined')).toEqual(['switch', 'combined', 'fidelityOnly', 'k401Only']);
+  expect(summarySections('separate')).toEqual(['fidelity', 'k401']);
+  expect(summarySections('combined')).toEqual(['combined', 'fidelityOnly', 'k401Only']);
   expect(summarySections('none')).toEqual([]);
+  // the switch lives in the tabs panel (owner 2026-12-05) and only with both sources
+  expect((['none', 'fidelity', 'k401', 'separate', 'combined'] as const).filter(hasSwitch)).toEqual(['separate', 'combined']);
 });
 
 test('Fidelity: Total return from its own results, the money put in = balance - Total return; the 401k as on ADP Summary', () => {

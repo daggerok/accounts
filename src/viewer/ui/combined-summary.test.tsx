@@ -29,6 +29,7 @@ test('a mix: Combined first with every check passing, then Fidelity only and the
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { ScopeSummary } = await import('./ScopeSummary');
+  const { SummaryViewSwitch } = await import('./SummaryViewSwitch');
   const { prefs, setPrefs } = await import('../app/prefs');
   const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: '2026-12-02T21:00:00.000Z' });
   ds.history = { X10000001: [{ date: '2026-01-02', value: 1200 }, { date: '2026-12-01', value: 1525.5 }], '200000002': [{ date: '2026-01-02', value: 700 }, { date: '2026-12-01', value: 800 }] };
@@ -36,7 +37,7 @@ test('a mix: Combined first with every check passing, then Fidelity only and the
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
   const draw = (withFidelity: boolean, withAdp: boolean) => act(async () => root.render(
-    <ScopeSummary ds={ds} accounts={withFidelity ? ds.accounts : []} adp={withAdp ? STORE : null} hidden={[]} title="All" fidelityTitle="Fidelity" today="2026-12-02" />));
+    <><SummaryViewSwitch have={{ fidelity: withFidelity, k401: withAdp }} /><ScopeSummary ds={ds} accounts={withFidelity ? ds.accounts : []} adp={withAdp ? STORE : null} hidden={[]} title="All" fidelityTitle="Fidelity" today="2026-12-02" /></>));
   await draw(true, true);
   const box = () => document.querySelector('[data-scope-summary]')!;
   expect(box().getAttribute('data-scope-summary')).toBe('combined');

@@ -9,7 +9,7 @@ import { connectGoogle, sheets } from '../app/google';
 import { lang, t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
 import { REFERENCE_PAGES, oldestRead, openPage, pageFacts, pageName, referenceName, referenceSource, referenceTabs, shownPages, type Page, type Read, type RefTab } from '../app/pages';
-import { USERSCRIPT_ATTR, userscriptVersion } from '../app/status';
+import { userscriptVersion } from '../app/status';
 import { rovingIndex } from '../app/focus';
 import { squashed } from '../app/squash';
 import { taxYears } from '../app/taxes-page';
@@ -43,6 +43,8 @@ import { animate } from './animate';
 import { readTime } from './format';
 import { GutterScrollbars } from './GutterScrollbars';
 import { ScopeSummary } from './ScopeSummary';
+import { SummaryViewSwitch } from './SummaryViewSwitch';
+import { useUserscriptVersion } from './useUserscriptVersion';
 import { ReferenceNote, SiteMap } from './SiteMap';
 import { goPage, goReference, useRoute } from './useRoute';
 import { useStore } from './useStore';
@@ -105,13 +107,7 @@ export function App() {
   const pin = useStore(sheetPin);
   useEffect(() => { document.documentElement.lang = language; }, [language]);
 
-  const [userscript, setUserscript] = useState<string | null>(() => userscriptVersion(document.documentElement));
-  useEffect(() => {
-    const root = document.documentElement;
-    const obs = new MutationObserver(() => setUserscript(userscriptVersion(root)));
-    obs.observe(root, { attributes: true, attributeFilter: [USERSCRIPT_ATTR] });
-    return () => obs.disconnect();
-  }, []);
+  const userscript = useUserscriptVersion();
 
   // ⚙️ Settings hold Get started on top (owner 2026-11-23). They slide down by themselves while a required step is missing
   // (not after ✕ in this session) and slide up by themselves once all is done, or on Enter in a setup field; the script
@@ -363,6 +359,8 @@ export function App() {
                 {tabList.indexOf('positions') >= 0 && <MergeButton accounts={shownAccounts.length} here={open === 'positions'} open={() => pick('positions')} className="order-2 !w-[26px] -ml-1 -mr-4 lg:-mr-6" />}
               </div>
               </EdgeScrollRow>
+              {/* Combined | Separate of the Summary with both sources, right before As of (owner 2026-12-05) */}
+              {page === 'summary' && <SummaryViewSwitch have={{ fidelity: !!ds && accounts.length > 0, k401: facts.k401 && !!adp }} />}
               {/* on a phone it stands on its own line under the pages, in the middle (owner 2026-11-29) */}
               <span className="text-xs leading-none text-slate-500 max-sm:basis-full max-sm:text-center dark:text-slate-400" data-scope-title
                 title={reads.length > 1 ? reads.map((r) => `${r.name}: ${readTime(r.at, language)}`).join('\n') : undefined}>{asOf ? t('As of {at}', { at: readTime(asOf.at, language) }) : ''}</span>
