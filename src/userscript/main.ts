@@ -20,7 +20,7 @@ import { lastBeat, withBeat, withoutBeat } from './tab-beat';
 import { MYKPLAN_ROOT_SETTLE_MS, OPENED_MESSAGE, REACHED_POSITIONS, isMykplanRoot, toPositions } from './entry';
 import { WorkforceSignedOut, parseWorkforceStore, readWorkforce, sameWorkforce, workforceNews } from '../shared/adp/workforce';
 import { SSO_GAP_MS, nextRound, ownerNoticeDue, ssoRoundOf, workforceSigninNext, type SsoStep } from './workforce-signin';
-import { OPENED_FRESH_MS, SIGNIN_FAILED_WATCH_MS, blankNext, WORKFORCE_PAY_HASH, WORKFORCE_READY_MS, adpTrouble, failedNext, goToPayPage, isPayPage, openWorkforceNow, pageFetch, pageWindow, payPageReady, signinFailed, transient, waitFor, workerIdOf, workforceDue, workforceGet } from './workforce-sync';
+import { OPENED_FRESH_MS, SIGNIN_FAILED_WATCH_MS, blankNext, payPageDrawn, redrawNext, WORKFORCE_PAY_HASH, WORKFORCE_READY_MS, adpTrouble, failedNext, goToPayPage, isPayPage, openWorkforceNow, pageFetch, pageWindow, payPageReady, signinFailed, transient, waitFor, workerIdOf, workforceDue, workforceGet } from './workforce-sync';
 import { NEWEST_KEY, versionStep } from './version-sync';
 import { PAGE_TAG, askGrid, injectPageReader } from './inject';
 import { pagePost, readHistory } from './history-sync';
@@ -1346,6 +1346,22 @@ function onWorkforce(): void {
   };
   let busy = false;
   let again = false;
+  // a page that read fine but drew nothing (owner 2026-12-07: only the title, a reload showed My Pay and Tax Statements)
+  // loads again without a new read: after the read, and when the owner switches to the tab (workforce-sync.ts redrawNext)
+  const loadedAt = Date.now();
+  const drawn = (): boolean => payPageDrawn(document.body ? document.body.innerText : '');
+  const redraw = (seen: boolean) => {
+    if (busy || !isPayPage(location.hash) || failedShown()) return;
+    const down = downNow('workforce');
+    if (redrawNext({ drawn: drawn(), seen, lastAt: gmGet<unknown>(WORKFORCE_BLANK_KEY, null), now: Date.now(), downUntil: down ? down.until : null }) !== 'reload') return;
+    gmSet(WORKFORCE_BLANK_KEY, Date.now());
+    badge.status('~pay statements: the page drew nothing: loading it again (the read is done, no new read)');
+    location.reload();
+  };
+  const checkDrawn = () => void waitFor(drawn, WORKFORCE_READY_MS).then((ok) => { if (!ok) redraw(false); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && Date.now() - loadedAt > WORKFORCE_READY_MS) redraw(true);
+  });
   const run = async (asked: boolean) => {
     if (!isPayPage(location.hash)) { badge.status('open Myself -> Pay -> Pay & Tax Statements: the pay statements are read there'); return; }
     if (busy) { if (asked) again = true; return; }
@@ -1353,6 +1369,7 @@ function onWorkforce(): void {
     if (!asked && kept && !workforceDue(kept.at, Date.now())) {
       badge.status(`pay statements: ${kept.years.length} years, read ${new Date(kept.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} (👀 or a reload of the viewer reads again)`);
       try { await writeAdpSet('workforce', { ds: null, store: null, workforce: kept }, badge, 'adp_workforce_pay, adp_workforce_w2'); } catch (err) { badge.sheets(`!sheets: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200)); }
+      checkDrawn();
       return;
     }
     busy = true;
@@ -1379,6 +1396,7 @@ function onWorkforce(): void {
       badge.status(`pay statements: ${store.years.length} years (${statements} statements read), W-2: ${store.w2.length} · ${time()}`);
       const saved = await writeAdpSet('workforce', { ds: null, store: null, workforce: store }, badge, 'adp_workforce_pay, adp_workforce_w2');
       if (asked || saved || changed) announceNotice('ok', workforceRead(workforceNews(kept, store), store.years.length, store.w2.length), 'adp');
+      checkDrawn();
     } catch (err) {
       if (err instanceof WorkforceSignedOut && resumeTries(gmGet<unknown>(WORKFORCE_RELOAD_KEY, null), Date.now(), RESUME_MAX_AGE_MS) === 0) {
         // a load of the page passes ADP's sign-in (shared session; a form there asks mykplan to sign in first,
