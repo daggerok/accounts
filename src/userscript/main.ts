@@ -47,7 +47,7 @@ import { PIN_KEY, allowPin, declinePin, idTail, pinStep, readPin, type PinStep }
 import { DATA_SETS, type DataSet, type SetData } from '../shared/sheets/sync';
 import { memoByRaw } from './memo';
 import { createSheetsQueue } from './sheets-queue';
-import { attemptGap, fieldsShown, focusBackDue, holdsClaim, inFlow, mayType, refusalShown, passwordRefused, planSignin, pressTyped, signinStep, surfaceNow, type Login } from './signin';
+import { attemptGap, fieldsShown, focusBackDue, holdsClaim, inFlow, mayType, refusalShown, passwordRefused, planSignin, pressTyped, retryAt, signinStep, surfaceNow, type Login } from './signin';
 
 declare const GM_xmlhttpRequest: Parameters<typeof gmFetch>[0] | undefined;
 declare const __VERSION__: string;
@@ -65,6 +65,9 @@ const REFUSED_KEY = 'accounts.loginRefusedAt'; // the saved password was refused
 // the tab that types the saved login now, { id, at } (signin.ts mayType): one tab types into a sign-in at a time
 const LOGIN_CLAIM_KEY = 'accounts.loginClaim';
 const ADP_LOGIN_CLAIM_KEY = 'accounts.adpLoginClaim';
+// passwords sent that no signed-in page confirmed yet (signin.ts retryAt), per site
+const MISSES_KEY = 'accounts.loginMisses';
+const ADP_MISSES_KEY = 'accounts.adpLoginMisses';
 // the same for the ADP 401k sign-in (owner 2026-11-30: "auth for mykplan ... similarly to what we have in fidelity")
 const ADP_LOGIN_KEY = 'accounts.adpLogin'; // { user, pass }: never leaves Tampermonkey storage
 const ADP_AUTO_KEY = 'accounts.adpAutoLogin';
@@ -113,9 +116,9 @@ function panelHooks(): PanelHooks { return { open: () => gmGet<boolean>(PANEL_KE
 function followPanel(badge: Badge): void { gmWatch(PANEL_KEY, (v) => badge.panelOpen(v === true)); }
 // the keys of each sign-in: Fidelity's and ADP's never mix
 type Site = 'fidelity' | 'adp';
-const KEYS: Record<Site, { login: string; auto: string; resume: string; flowAt: string; passAt: string; refused: string; claim: string }> = {
-  fidelity: { login: LOGIN_KEY, auto: AUTO_KEY, resume: RESUME_KEY, flowAt: FLOW_KEY, passAt: PASS_KEY, refused: REFUSED_KEY, claim: LOGIN_CLAIM_KEY },
-  adp: { login: ADP_LOGIN_KEY, auto: ADP_AUTO_KEY, resume: ADP_RESUME_KEY, flowAt: ADP_FLOW_KEY, passAt: ADP_PASS_KEY, refused: ADP_REFUSED_KEY, claim: ADP_LOGIN_CLAIM_KEY },
+const KEYS: Record<Site, { login: string; auto: string; resume: string; flowAt: string; passAt: string; refused: string; claim: string; misses: string }> = {
+  fidelity: { login: LOGIN_KEY, auto: AUTO_KEY, resume: RESUME_KEY, flowAt: FLOW_KEY, passAt: PASS_KEY, refused: REFUSED_KEY, claim: LOGIN_CLAIM_KEY, misses: MISSES_KEY },
+  adp: { login: ADP_LOGIN_KEY, auto: ADP_AUTO_KEY, resume: ADP_RESUME_KEY, flowAt: ADP_FLOW_KEY, passAt: ADP_PASS_KEY, refused: ADP_REFUSED_KEY, claim: ADP_LOGIN_CLAIM_KEY, misses: ADP_MISSES_KEY },
 };
 const RESUME_MAX_AGE_MS = 30 * 60 * 1000;
 // a page of the signed-in site: the saved login worked, so the next session end may sign in again at once. The 30
@@ -126,6 +129,7 @@ const loginId = (site: Site): string => (site === 'adp' ? 'adp.login' : 'login')
 const loginWorked = (site: Site): void => {
   gmDelete(KEYS[site].flowAt);
   gmDelete(KEYS[site].passAt);
+  gmDelete(KEYS[site].misses);
   // the sign-in had come to the front by itself: the viewer seen last takes the focus back (onViewer)
   const surfaced = gmGet<{ at: number; site: Site } | null>(SURFACED_KEY, null);
   if (surfaced && surfaced.site === site && focusBackDue(surfaced, Date.now())) gmSet(FOCUS_BACK_KEY, { at: Date.now() });
@@ -239,7 +243,7 @@ function loginHooks(site: Site = 'fidelity') {
   const k = KEYS[site];
   return {
     saved: () => gmGet<Login | null>(k.login, null)?.user ?? null,
-    save: (user: string, pass: string) => { gmSet(k.login, { user, pass }); gmDelete(k.refused); gmDelete(k.flowAt); gmDelete(k.passAt); }, // a new Save clears the marks of earlier attempts
+    save: (user: string, pass: string) => { gmSet(k.login, { user, pass }); gmDelete(k.refused); gmDelete(k.flowAt); gmDelete(k.passAt); gmDelete(k.misses); }, // a new Save clears the marks of earlier attempts
     forget: () => gmDelete(k.login),
     auto: () => gmGet<boolean>(k.auto, true),
     setAuto: (on: boolean) => gmSet(k.auto, on),
@@ -868,6 +872,7 @@ function onLogin(site: Site = 'fidelity'): void {
     const at = Date.now();
     if (at - marks.flowAt >= 2 * 60 * 1000) gmSet(k.flowAt, at); // one-page form: the password step starts the flow
     gmSet(k.passAt, at);
+    gmSet(k.misses, gmGet<number>(k.misses, 0) + 1); // unconfirmed until a signed-in page (loginWorked)
     // Fidelity: after the login read the positions and end on the Summary (onPortfolio)
     if (site === 'fidelity') gmSet(RESUME_KEY, { at });
     badge.status('logging in with the saved login…');
@@ -914,7 +919,15 @@ function onLogin(site: Site = 'fidelity'): void {
       return;
     }
     if (step === 'mfa') { announceNotice('warning', codeAsked(name), site); badge.status('!type the one-time code: reading starts after the login'); }
-    if (step === 'too-soon') { badge.status(`!an automatic login was tried less than ${gapMinutes} minutes ago: log in yourself (no lockout)`); announceNotice('warning', loginTooSoon(name, gapMinutes), site); }
+    if (step === 'too-soon') {
+      // the end of the gap signs in by itself: a reload then gives a fresh form (signin.ts retryAt); past two sent
+      // passwords with no signed-in page after them the owner signs in
+      const at = retryAt(marks, now, gap, gmGet<number>(k.misses, 0));
+      if (at === null) { badge.status(`!an automatic login was tried less than ${gapMinutes} minutes ago: log in yourself (no lockout)`); announceNotice('warning', loginTooSoon(name, gapMinutes), site); } else {
+        badge.status(`an automatic login was tried less than ${gapMinutes} minutes ago: the next one at ${new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} by itself (no lockout), or log in yourself`);
+        setTimeout(() => location.reload(), at - now + 1000);
+      }
+    }
     // not one password field with a user name (a change-password or reset form?): nothing typed; looked at again each
     // second while the page renders, until the 2 minutes are over
     if (step === 'not-login') {
@@ -1043,7 +1056,7 @@ function onViewer(): void {
 // page code reads it (shared/rename.ts). A new key goes into this list (main-keys.test.ts checks it). The saved login
 // is the one key that is NOT moved: the password is never read outside the login form (login-guard.test.ts), so its
 // earlier copy is only dropped, unread, and the owner saves the login once more under 🔑
-export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, VIEW_NOTICE_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, READS_KEY, TRIP_KEY, SENT_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY, ADP_LEAD_KEY, ADP_REENTER_KEY, ADP_LOGOFF_KEY, SURFACED_KEY, VIEWER_SEEN_KEY, FOCUS_BACK_KEY, FIDELITY_TAB_KEY, FIDELITY_OPENED_KEY, NEWEST_KEY, WORKFORCE_KEY, WORKFORCE_TAB_KEY, WORKFORCE_OPENED_KEY, WORKFORCE_COMMAND_KEY, WORKFORCE_RELOAD_KEY, WORKFORCE_LOGOFF_KEY, WORKFORCE_TROUBLE_KEY, LOGIN_CLAIM_KEY, ADP_LOGIN_CLAIM_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, ADP_SORRY_LEFT_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY];
+export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, VIEW_NOTICE_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, READS_KEY, TRIP_KEY, SENT_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY, ADP_LEAD_KEY, ADP_REENTER_KEY, ADP_LOGOFF_KEY, SURFACED_KEY, VIEWER_SEEN_KEY, FOCUS_BACK_KEY, FIDELITY_TAB_KEY, FIDELITY_OPENED_KEY, NEWEST_KEY, WORKFORCE_KEY, WORKFORCE_TAB_KEY, WORKFORCE_OPENED_KEY, WORKFORCE_COMMAND_KEY, WORKFORCE_RELOAD_KEY, WORKFORCE_LOGOFF_KEY, WORKFORCE_TROUBLE_KEY, LOGIN_CLAIM_KEY, ADP_LOGIN_CLAIM_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, ADP_SORRY_LEFT_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY, MISSES_KEY, ADP_MISSES_KEY];
 gmMigrate(STORED_KEYS);
 gmDelete(`${EARLIER_NAME}.login`);
 // the panel's own "minimized" mark in the Fidelity page's localStorage
