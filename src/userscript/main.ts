@@ -13,7 +13,7 @@ import { COMMAND_KEY, SYNC_AT_KEY, freshCommand, syncAllowed } from './command';
 import { ACTION_LOG_KEY, ADP_KEY, DATASET_KEY, RUN_KEY, SHEETS_KEY, VIEW_NOTICE_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, TXNS_PARSER_KEY, gmDelete, gmGet, gmMigrate, gmOpenTab, gmSet, gmWatch } from './gm';
 import { EARLIER_NAME, migrateStorage } from '../shared/rename';
 import { ADP_FILL_GAP_MS, DAY_TRIES, NoPriceDay, SessionEnded, SiteTrouble, parseAdpStore, readAdpDays, readAdpHistory, seedDays, type AdpStore } from '../shared/adp/mykplan';
-import { adpAsk, adpDue, authPage, mayLead, mayLeaveLogoff, mayReenter, shouldOpenTab, timeoutNext, type Lead, mykplanPost, nextResume, resumeTries } from './adp-sync';
+import { LOGOFF_TRIPS, adpAsk, adpDue, authPage, logoffNext, logoffResume, mayLead, mayLeaveLogoff, mayReenter, shouldOpenTab, timeoutNext, type Lead, mykplanPost, nextResume, resumeTries } from './adp-sync';
 import { MYKPLAN_HOME, MYKPLAN_ROOT, POSITIONS_URL, SUMMARY_URL, WORKFORCE_URL } from './header';
 import { roleOf } from './role';
 import { DOWN_RETRY_MS, clearDown, downFor, downNoticeDue, downSite, downUntil, parseDown, probe, sorryNext, withDown, type Down } from './adp-down';
@@ -45,7 +45,7 @@ import { parseNoticeLog, recordNotice } from '../shared/notice-log';
 import { outageText, sourceSide } from '../shared/site-trouble';
 import { readAsOf, readSidebar } from './read';
 import { GOOGLE_KEY, gmFetch, handoffSheet, readAdpDaily, usableHandoff, setsAfterRead, writeKept, type GoogleHandoff, type KeptPrints } from './sheets-gm';
-import { NO_POSITIONS, NO_READER, OUTAGE_NOTICE_GAP_MS, VIEW_MISSING, VIEW_NOTICE_GAP_MS, jobTrouble, siteOutage, SHEETS_WAITING, balancesRead, betasFailed, betasRead, rangesFailed, rangesRead, fidelityChanged, adpDaysDone, adpDaysStart, adpMaintenance, adpRead, adpSiteDown, workforceSigninFailed, workforceTrouble, WORKFORCE_SSO_OWNER, perfRead, taxSummaryRead, workforceRead, codeAsked, loginNotForm, loginRefused, loginTooSoon, jobFailed, positionsRead, say, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
+import { NO_POSITIONS, NO_READER, OUTAGE_NOTICE_GAP_MS, VIEW_MISSING, VIEW_NOTICE_GAP_MS, jobTrouble, siteOutage, SHEETS_WAITING, balancesRead, betasFailed, betasRead, rangesFailed, rangesRead, fidelityChanged, adpDaysDone, adpDaysStart, adpLogoffLoop, adpMaintenance, adpRead, adpSiteDown, workforceSigninFailed, workforceTrouble, WORKFORCE_SSO_OWNER, perfRead, taxSummaryRead, workforceRead, codeAsked, loginNotForm, loginRefused, loginTooSoon, jobFailed, positionsRead, say, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
 import { PIN_KEY, allowPin, declinePin, idTail, pinStep, readPin, type PinStep } from './pin';
 import { DATA_SETS, type DataSet, type SetData } from '../shared/sheets/sync';
 import { memoByRaw } from './memo';
@@ -90,7 +90,7 @@ const ADP_TAB_KEY = 'accounts.adpTabSeen';
 const FIDELITY_TAB_KEY = 'accounts.fidelityTabSeen';
 const FIDELITY_OPENED_KEY = 'accounts.fidelityOpenedAt';
 const ADP_REENTER_KEY = 'accounts.adpReenterAt'; // when the tab last went through mykplan's entry for a fresh session
-const ADP_LOGOFF_KEY = 'accounts.adpLogoffAt'; // when a Log Off page last went to mykplan's start page
+const ADP_LOGOFF_KEY = 'accounts.adpLogoffAt'; // when Log Off pages went to mykplan's start page: the times in the last 10 minutes (adp-sync.ts logoffTrips)
 // a hidden sign-in came to the front {at, site}; the viewer tab seen last {id, at}; a login that ended: focus back {at}
 const SURFACED_KEY = 'accounts.surfaced';
 const VIEWER_SEEN_KEY = 'accounts.viewerSeen';
@@ -1265,36 +1265,48 @@ function countLife(key: string, page: string, scope: string): void {
   act(page, scope, 'session lifetime', 'warning', livesText(minutes, next.lives));
 }
 
-// mykplan's Log Off page of a timed-out session: back through the entry when a read is wanted (adp-sync.ts timeoutNext)
+// mykplan's Log Off page (owner 2026-12-07, F29: "after login we saw that page on a screen and nothing else has
+// happened ... we must fix it!"): the tab goes to mykplan's start page at once, also when a sign-in itself landed here;
+// the start page signs in with the saved login when the session is gone (onLogin keeps its own limits on passwords).
+// At most LOGOFF_TRIPS trips in 10 minutes (adp-sync.ts logoffNext): then the tab stays, says why, and only a read
+// wanted later (a reload of the viewer, 👀 and the hourly read due) moves it again once the window is free
 function onAdpTimeout(): void {
   countLife(ADP_LIFE_KEY, 'mykplan session ended', SCOPE_401K);
   const badge = audited(mountBadge(VERSION, () => {}, loginHooks('adp'), 'adp', panelHooks()), () => 'mykplan session ended', SCOPE_401K);
   followPanel(badge);
-  badge.status('mykplan ended the session: signing in again on the next read (a reload of the viewer, or 👀 hourly)');
+  badge.status('mykplan ended the session: going to its start page…');
   // an ADP tab is open: the viewer does not open another one, and this one takes the asks
   beatAdpTab();
+  const at = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   let gone = false;
-  const check = (asked: boolean) => {
+  let held = false; // the loop guard stopped this page: only a read wanted moves it again
+  const leave = (asked: boolean) => {
     if (gone) return;
+    const now = Date.now();
     const kept = parseAdpStore(gmGet<string>(ADP_KEY, ''));
     const watching = gmGet<boolean>(WATCH_KEY, false) === true;
-    if (timeoutNext({ asked, watching, due: !kept || adpDue(kept.at, Date.now()) }) !== 'enter') return;
-    // logged off again right after the last sign-in from here: wait and say it (no sign-in round and round)
-    if (!mayLeaveLogoff(gmGet<unknown>(ADP_LOGOFF_KEY, null), Date.now())) {
-      badge.status(`!mykplan logged off again right after the sign-in: open ${MYKPLAN_ROOT} and sign in, or wait 10 minutes for the next try`);
+    const due = !kept || adpDue(kept.at, now);
+    if (held && timeoutNext({ asked, watching, due }) !== 'enter') return;
+    const down = downNow('mykplan');
+    const step = logoffNext({ trips: gmGet<unknown>(ADP_LOGOFF_KEY, null), now, downUntil: down ? down.until : null });
+    if (step.next === 'wait') {
+      if (step.why === 'down') { badge.status(`~mykplan ended the session and ADP is down for maintenance: the tab goes to its start page after ${at(step.at)}`); return; }
+      badge.status(`!mykplan logged off again after ${LOGOFF_TRIPS} trips to its start page in 10 minutes: the tab stays here; sign in at ${MYKPLAN_ROOT} yourself, or the next read tries again after ${at(step.at)}`);
+      if (!held) { held = true; announceNotice('warning', adpLogoffLoop(at(step.at)), 'adp'); }
       return;
     }
     gone = true;
-    gmSet(ADP_LOGOFF_KEY, Date.now());
-    // the ask stays for the signed-in page (takeAdpCommand on load); the resume mark lets the sign-in and the read go on
-    gmSet(ADP_RESUME_KEY, nextResume(0, Date.now()));
-    badge.status('signing in to mykplan again for a read…');
+    gmSet(ADP_LOGOFF_KEY, step.trips);
+    // the ask stays for the signed-in page (takeAdpCommand on load); a stopped read keeps its own mark and its trips
+    const resume = logoffResume({ kept: resumeTries(gmGet<unknown>(ADP_RESUME_KEY, null), now, RESUME_MAX_AGE_MS) > 0, asked, watching, due });
+    if (resume === 'mark') gmSet(ADP_RESUME_KEY, nextResume(0, now));
+    badge.status('mykplan ended the session: going to its start page now (it signs in with the saved login when needed)…');
     // the start page, not the entry: after a Log Off it is the way that gives a fresh session (owner 2026-12-05)
     location.href = MYKPLAN_ROOT;
   };
-  check(!!freshCommand(gmGet<string | null>(ADP_COMMAND_KEY, null), Date.now()));
-  gmWatch(ADP_COMMAND_KEY, (raw) => check(!!freshCommand(raw, Date.now())));
-  setInterval(() => check(false), DUE_TICK_MS);
+  leave(!!freshCommand(gmGet<string | null>(ADP_COMMAND_KEY, null), Date.now()));
+  gmWatch(ADP_COMMAND_KEY, (raw) => leave(!!freshCommand(raw, Date.now())));
+  setInterval(() => leave(false), DUE_TICK_MS);
 }
 
 // Workforce's logged-out page (owner 2026-12-05): to the start page (the sign-in, then Pay & Tax Statements) on a fresh

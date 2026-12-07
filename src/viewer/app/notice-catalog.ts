@@ -8,7 +8,7 @@
 import { noticeOf, type Notice, type NoticeLevel, type NoticeSite } from '../../shared/notice';
 import { groupOfKind, noticeKind, type NoticeGroup, type NoticeLog } from '../../shared/notice-log';
 import {
-  NO_POSITIONS, NO_READER, SHEETS_WAITING, VIEW_MISSING, adpDaysDone, adpDaysStart, adpMaintenance, adpRead, adpSiteDown, balancesRead, betasFailed, betasRead, rangesFailed, rangesRead, codeAsked, fidelityChanged, jobFailed,
+  NO_POSITIONS, NO_READER, SHEETS_WAITING, VIEW_MISSING, adpDaysDone, adpDaysStart, adpLogoffLoop, adpMaintenance, adpRead, adpSiteDown, balancesRead, betasFailed, betasRead, rangesFailed, rangesRead, codeAsked, fidelityChanged, jobFailed,
   WORKFORCE_SSO_OWNER, jobTrouble, loginNotForm, loginRefused, loginTooSoon, perfRead, positionsRead, sheetWaitsAllow, sheetsFailed, siteOutage, taxRead, taxSummaryRead,
   transactionsFailed, transactionsRead, workforceRead, workforceSigninFailed, workforceTrouble, type Word,
 } from '../../shared/notice-words';
@@ -76,6 +76,7 @@ export const NOTICE_CATALOG: readonly CatalogEntry[] = [
   // ADP's maintenance page, with the time it names or none, and Workforce's "Sign In Failed" box (orange: the site's side)
   of('adp', 'warning', adpMaintenance('mykplan', 'Dec 5, 6:00 AM')),
   of('adp', 'warning', adpMaintenance('ADP', null)),
+  of('adp', 'warning', adpLogoffLoop('12:10 PM')),
   of('adp', 'warning', workforceSigninFailed(null), workforceSigninFailed('12:10 PM')),
   // ADP's sign-in of Workforce still asked for the form after the mykplan sign-in: the owner signs in there (orange)
   of('adp', 'warning', WORKFORCE_SSO_OWNER),

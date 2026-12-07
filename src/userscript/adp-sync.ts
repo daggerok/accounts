@@ -116,3 +116,44 @@ export const mayLeaveLogoff = (lastAt: unknown, now: number): boolean => typeof 
  * again would bring the sign-in to the front for nothing
  */
 export const timeoutNext = (s: { asked: boolean; watching: boolean; due: boolean }): 'enter' | 'wait' => (s.asked || (s.watching && s.due) ? 'enter' : 'wait');
+
+/**
+ * mykplan's Log Off page never stays on screen (owner 2026-12-07: "after login we saw that page on a screen and nothing
+ * else has happened ... we still see this session timeout page ... we must fix it!"): the tab goes to mykplan's start
+ * page at once, which sends to the sign-in when the session is gone and to the 401k home when it is not, also when a
+ * sign-in itself landed on a Log Off page. A loop guard: at most LOGOFF_TRIPS such trips in LOGOFF_TRIPS_MS, then the
+ * tab stops on the page and says why; a read asked later (a reload of the viewer, 👀 and the hourly read due) tries
+ * again once the window is free. The saved password stays bounded by the sign-in itself (signin.ts planSignin, retryAt)
+ */
+export const LOGOFF_TRIPS = 2;
+export const LOGOFF_TRIPS_MS = 10 * 60 * 1000;
+/**
+ * the trips from a Log Off page still inside the window, oldest first; the single time kept up to 0.1.113 counts as one
+ * trip, a time ahead of `now` (a clock set back) counts as none
+ */
+export function logoffTrips(raw: unknown, now: number): number[] {
+  const list: unknown[] = typeof raw === 'number' ? [raw] : Array.isArray(raw) ? raw : [];
+  return list
+    .filter((t): t is number => typeof t === 'number' && Number.isFinite(t) && t <= now && now - t < LOGOFF_TRIPS_MS)
+    .sort((a, b) => a - b)
+    .slice(-LOGOFF_TRIPS);
+}
+/**
+ * What the Log Off page does now: `go` to the start page (`trips`: the list to keep, this trip included), or `wait`
+ * until `at`: ADP is down for maintenance (`down`, the maintenance page handles the site meanwhile), or the loop guard
+ * holds (`loop`: LOGOFF_TRIPS trips in the window already)
+ */
+export type LogoffStep = { next: 'go'; trips: number[] } | { next: 'wait'; at: number; why: 'down' | 'loop' };
+export function logoffNext(s: { trips: unknown; now: number; downUntil: number | null }): LogoffStep {
+  if (s.downUntil !== null && s.downUntil > s.now) return { next: 'wait', at: s.downUntil, why: 'down' };
+  const trips = logoffTrips(s.trips, s.now);
+  if (trips.length >= LOGOFF_TRIPS) return { next: 'wait', at: trips[0]! + LOGOFF_TRIPS_MS, why: 'loop' };
+  return { next: 'go', trips: trips.concat(s.now) };
+}
+/**
+ * A trip from the Log Off page carries the mark of a read (the signed-in page reads at once) only when one is wanted: a
+ * fresh ask of the viewer, or 👀 on and the hourly read due; a mark a stopped read left before its sign-in is kept as it
+ * is (its trips count on). Otherwise the signed-in page reads only what is due, as on any page load
+ */
+export const logoffResume = (s: { kept: boolean; asked: boolean; watching: boolean; due: boolean }): 'keep' | 'mark' | 'none' =>
+  (s.kept ? 'keep' : timeoutNext(s) === 'enter' ? 'mark' : 'none');
