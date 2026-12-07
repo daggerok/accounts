@@ -16,21 +16,18 @@ const K = {
   sheets: 'Google Sheets updated',
   balancesOf: 'Daily balances, accounts: {read} of {accounts}',
   txnsAdded: 'New transactions: {n}',
-  txnsTotal: 'Transactions: {n}',
   betasOf: 'Betas: {found} of {held}',
   rangesOf: 'Price ranges of funds: {found} of {held}',
   balances: 'Daily balances updated',
   accountsOf: 'Accounts: {read} of {accounts}',
   txnsNew: 'Transactions updated',
-  txnsSame: 'Transactions checked',
-  added: 'New: {n}',
-  nothingNew: 'Nothing new',
-  total: 'Total: {n}',
+  txnsSame: 'Transactions checked: nothing new, {n} rows',
   txnsFailed: 'Failed transactions update',
   tax: 'Qualified dividends updated',
   adp: '401k history updated',
-  adpSame: '401k history checked',
-  rows: 'Rows: {n}',
+  adpSame: '401k history checked: nothing new, {n} rows',
+  newRows: 'New rows: {n}',
+  goneRows: 'Rows no longer there: {n}',
   failAdp: 'Failed 401k history read',
   adpDown: 'mykplan has a temporary problem on its side',
   adpNoPrice: 'It gives no last price day right now (its nightly update?)',
@@ -48,9 +45,10 @@ const K = {
   wfSsoForm: 'ADP Workforce asks to sign in even after the mykplan sign-in',
   wfSsoOwner: 'Sign in to ADP Workforce yourself: the mykplan session did not carry over',
   workforce: 'ADP pay statements updated',
-  workforceSame: 'ADP pay statements checked',
-  workforceYears: 'Years: {n}, statements read: {read}',
-  workforceW2: 'W-2 forms: {n}',
+  workforceSame: 'ADP pay statements checked: nothing new, {years} years, W-2 forms: {w2}',
+  workforcePay: 'New pay statements: {n}, the last on {day}',
+  workforceNewW2: 'New W-2 forms: {n}',
+  workforceAmounts: 'Amounts changed: {years}',
   failWorkforce: 'Failed ADP pay statements read',
   taxMarked: 'Payments marked: {n}',
   failTax: 'Failed qualified dividends read',
@@ -122,11 +120,13 @@ export const positionsRead = (accounts: number, positions: number, saved: boolea
   (saved ? sheet : (...l: Word[]) => [line(K.positions)].concat(l))(line(K.accounts, { n: accounts }), line(K.positionsCount, { n: positions }));
 /** the daily account values for the balance chart */
 export const balancesRead = (read: number, accounts: number, saved: boolean): Word[] => (saved ? sheet(line(K.balancesOf, { read, accounts })) : [line(K.balances), line(K.accountsOf, { read, accounts })]);
-/** the transactions history: how many rows are new, how many there are */
-export const transactionsRead = (total: number, added: number, saved: boolean): Word[] => {
-  if (saved) return sheet(line(K.txnsAdded, { n: Math.max(0, added) }), line(K.txnsTotal, { n: total }));
-  return added > 0 ? [line(K.txnsNew), line(K.added, { n: added }), line(K.total, { n: total })] : [line(K.txnsSame), line(K.nothingNew), line(K.total, { n: total })];
-};
+// A read that brought nothing is one line with what it counted; a read that brought something names only what is new,
+// never the totals that were just read again (owner 2026-12-07: "if nothing new, then we may combine in one line rows
+// number read/received and nothing new", "if there are updates I want to see what was updated and do not mix it with
+// what was just read but no updates"). Whether the sheet got a copy is the panel's business, not the notice's
+/** the transactions history: the new rows, or one line of nothing new */
+export const transactionsRead = (total: number, added: number): Word[] =>
+  (added > 0 ? [line(K.txnsNew), line(K.txnsAdded, { n: added })] : [line(K.txnsSame, { n: total })]);
 /** `reasons`: one line each, the account masked to its last 4 (owner 2026-11-30: the reason was missing) */
 export const transactionsFailed = (accounts: number, reasons: string[] = []): Word[] =>
   [line(K.txnsFailed), line(K.accountsFailed, { n: accounts })].concat(reasons.slice(0, NOTICE_LINES - 2).map((r) => line(K.reason, { error: r.slice(0, 120) })));
@@ -154,17 +154,21 @@ export const workforceSigninFailed = (next: string | null): Word[] =>
 /** a read of the pay statements failed on the connection or ADP's side: the tab reloads the page later (workforce-sync.ts adpTrouble) */
 export const workforceTrouble = (side: boolean, next: string): Word[] => [line(side ? K.wfTrouble : K.wfNoAnswer), line(K.wfReloadLater, { time: next })];
 export const WORKFORCE_SSO_OWNER: Word[] = [line(K.wfSsoForm), line(K.wfSsoOwner)];
-export const adpRead = (total: number, added: number, saved: boolean): Word[] => {
-  if (saved) return sheet(line(K.adp), line(K.added, { n: Math.max(0, added) }), line(K.rows, { n: total }));
-  return added !== 0 ? [line(K.adp), line(K.added, { n: Math.max(0, added) }), line(K.rows, { n: total })] : [line(K.adpSame), line(K.nothingNew), line(K.rows, { n: total })];
-};
+/** the ADP 401k history read on mykplan: the rows that came (or went), or one line of nothing new */
+export const adpRead = (total: number, added: number): Word[] =>
+  (added === 0 ? [line(K.adpSame, { n: total })] : [line(K.adp), added > 0 ? line(K.newRows, { n: added }) : line(K.goneRows, { n: -added })]);
+/** what a read of the pay statements brought (shared/adp/workforce.ts workforceNews) */
+export interface WorkforceNews { payDates: number; lastPayDate: string; w2: number; years: string[] }
 /**
- * the ADP Workforce pay statements and W-2 list (shared/adp/workforce.ts): the years kept, the statements read now;
- * `changed`: the numbers differ from the kept ones
+ * the ADP Workforce pay statements and W-2 list: what is new (pay statements, W-2 forms, amounts of a year that
+ * changed), or one line of nothing new with the years and W-2 forms kept
  */
-export const workforceRead = (years: number, read: number, w2: number, saved: boolean, changed: boolean): Word[] => {
-  const what = [line(K.workforceYears, { n: years, read }), line(K.workforceW2, { n: w2 })];
-  return saved ? sheet(line(K.workforce), ...what) : [line(changed ? K.workforce : K.workforceSame)].concat(what);
+export const workforceRead = (news: WorkforceNews, years: number, w2: number): Word[] => {
+  const what: Word[] = [];
+  if (news.payDates > 0) what.push(line(K.workforcePay, { n: news.payDates, day: news.lastPayDate }));
+  if (news.w2 > 0) what.push(line(K.workforceNewW2, { n: news.w2 }));
+  if (news.years.length) what.push(line(K.workforceAmounts, { years: news.years.join(', ') }));
+  return what.length ? [line(K.workforce)].concat(what) : [line(K.workforceSame, { years, w2 })];
 };
 /** the betas of the held symbols */
 export const betasRead = (found: number, held: number, saved: boolean): Word[] => (saved ? sheet(line(K.betasOf, { found, held })) : [line(K.betas), line(K.found, { found, held })]);

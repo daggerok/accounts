@@ -16,7 +16,7 @@ import { roleOf } from './role';
 import { DOWN_RETRY_MS, clearDown, downFor, downNoticeDue, downSite, downUntil, parseDown, probe, sorryNext, withDown, type Down } from './adp-down';
 import { lastBeat, withBeat, withoutBeat } from './tab-beat';
 import { MYKPLAN_ROOT_SETTLE_MS, OPENED_MESSAGE, REACHED_POSITIONS, isMykplanRoot, toPositions } from './entry';
-import { WorkforceSignedOut, parseWorkforceStore, readWorkforce, sameWorkforce } from '../shared/adp/workforce';
+import { WorkforceSignedOut, parseWorkforceStore, readWorkforce, sameWorkforce, workforceNews } from '../shared/adp/workforce';
 import { SSO_GAP_MS, nextRound, ownerNoticeDue, ssoRoundOf, workforceSigninNext, type SsoStep } from './workforce-signin';
 import { OPENED_FRESH_MS, SIGNIN_FAILED_WATCH_MS, WORKFORCE_PAY_HASH, WORKFORCE_READY_MS, adpTrouble, failedNext, goToPayPage, isPayPage, openWorkforceNow, pageFetch, pageWindow, payPageReady, signinFailed, transient, waitFor, workerIdOf, workforceDue, workforceGet } from './workforce-sync';
 import { NEWEST_KEY, versionStep } from './version-sync';
@@ -498,7 +498,7 @@ function onPortfolio(): void {
       const saved = await saveSets(['transactions']);
       // a recent read speaks only when something came or failed, so 👀 does not ring every 10 minutes for nothing
       if (failed.length) announce(why.every((w) => sourceSide(w)) ? 'warning' : 'error', transactionsFailed(failed.length, why));
-      else if (plan === 'full' || added > 0) announce('ok', transactionsRead(store.rows.length, added, saved));
+      else if (plan === 'full' || added > 0) announce('ok', transactionsRead(store.rows.length, added));
     } catch (err) {
       const line = `transactions: ${err instanceof Error ? err.message : String(err)}`;
       badge.status(`!${line}`);
@@ -1132,7 +1132,7 @@ function onMykplan(): void {
       badge.status(`401k history: ${store.rows.length} rows through ${store.through} (${months} months read) · ${time()}`);
       const saved = await write(store);
       const added = store.rows.length - (kept?.rows.length ?? 0);
-      if (!kept || added !== 0 || asked) announceNotice('ok', adpRead(store.rows.length, added, saved), 'adp');
+      if (!kept || added !== 0 || asked) announceNotice('ok', adpRead(store.rows.length, added), 'adp');
     } catch (err) {
       const trip = err instanceof SessionEnded ? nextResume(tries, Date.now()) : null;
       if (trip) {
@@ -1353,7 +1353,7 @@ function onWorkforce(): void {
       siteWorks('workforce'); // a maintenance kept for Workforce is over (onSorry)
       badge.status(`pay statements: ${store.years.length} years (${statements} statements read), W-2: ${store.w2.length} · ${time()}`);
       const saved = await writeAdpSet('workforce', { ds: null, store: null, workforce: store }, badge, 'adp_workforce_pay, adp_workforce_w2');
-      if (asked || saved || changed) announceNotice('ok', workforceRead(store.years.length, statements, store.w2.length, saved, changed), 'adp');
+      if (asked || saved || changed) announceNotice('ok', workforceRead(workforceNews(kept, store), store.years.length, store.w2.length), 'adp');
     } catch (err) {
       if (err instanceof WorkforceSignedOut && resumeTries(gmGet<unknown>(WORKFORCE_RELOAD_KEY, null), Date.now(), RESUME_MAX_AGE_MS) === 0) {
         // a load of the page passes ADP's sign-in (shared session; a form there asks mykplan to sign in first,

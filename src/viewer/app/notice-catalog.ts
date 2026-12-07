@@ -41,7 +41,7 @@ export const NOTICE_CATALOG: readonly CatalogEntry[] = [
   // Fidelity: each read that worked, saved to the sheet or not
   of('fidelity', 'ok', positionsRead(6, 120, true)), of('fidelity', 'ok', positionsRead(6, 120, false)),
   of('fidelity', 'ok', balancesRead(5, 6, true)), of('fidelity', 'ok', balancesRead(5, 6, false)),
-  of('fidelity', 'ok', transactionsRead(800, 12, true)), of('fidelity', 'ok', transactionsRead(800, 12, false)), of('fidelity', 'ok', transactionsRead(800, 0, false)),
+  of('fidelity', 'ok', transactionsRead(800, 12)), of('fidelity', 'ok', transactionsRead(800, 0)),
   of('fidelity', 'ok', taxRead(40, true)), of('fidelity', 'ok', taxRead(40, false)),
   of('fidelity', 'ok', betasRead(30, 32, true)), of('fidelity', 'ok', betasRead(30, 32, false)),
   of('fidelity', 'ok', rangesRead(4, 5, true)), of('fidelity', 'ok', rangesRead(4, 5, false)),
@@ -67,8 +67,8 @@ export const NOTICE_CATALOG: readonly CatalogEntry[] = [
   ...FIDELITY_JOBS.map((job) => of('fidelity', 'error', jobFailed(job, oops))),
   ...logins('fidelity', 'Fidelity'),
   // the ADP 401k on mykplan and the ADP Workforce pay statements
-  of('adp', 'ok', adpRead(90, 3, true)), of('adp', 'ok', adpRead(90, 3, false)), of('adp', 'ok', adpRead(90, 0, false)),
-  of('adp', 'ok', workforceRead(2, 4, 2, true, true)), of('adp', 'ok', workforceRead(2, 4, 2, false, true)), of('adp', 'ok', workforceRead(2, 0, 2, false, false)),
+  of('adp', 'ok', adpRead(90, 3), adpRead(90, -2)), of('adp', 'ok', adpRead(90, 0)),
+  of('adp', 'ok', workforceRead({ payDates: 1, lastPayDate: '2026-12-05', w2: 0, years: [] }, 2, 2), workforceRead({ payDates: 0, lastPayDate: '', w2: 1, years: ['2025'] }, 2, 2)), of('adp', 'ok', workforceRead({ payDates: 0, lastPayDate: '', w2: 0, years: [] }, 2, 2)),
   of('adp', 'warning', adpSiteDown('noPrice'), adpSiteDown('trouble')),
   // ADP's maintenance page, with the time it names or none, and Workforce's "Sign In Failed" box (orange: the site's side)
   of('adp', 'warning', adpMaintenance('mykplan', 'Dec 5, 6:00 AM')),
