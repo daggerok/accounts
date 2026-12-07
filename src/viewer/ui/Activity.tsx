@@ -8,7 +8,7 @@ import { choicesOf } from '../../shared/choice-filter';
 import { t } from '../app/i18n';
 import { likelyMarks, paymentTaxOf, taxText, taxTone, taxTotals, type LikelyMark, type SymbolTax } from '../app/qualified';
 import { TONE_CLASS } from './taxTone';
-import { CashLeft } from './CashLeft';
+import { PayNotes } from './PayNotes';
 import { shelterOf } from '../../shared/tax';
 import { prefs, setPrefs } from '../app/prefs';
 import { ActivityPeriods } from './ActivityPeriods';
@@ -59,7 +59,7 @@ export const COLS = (rows: Row[]): (TypedColumn<Row> & HeadColumn)[] => [
   { key: 'dripShares', label: t('DRIP shares'), hint: t('The shares the payment bought by DRIP that day; empty: it bought none, the payment was too small or DRIP is off'), text: (r) => (r.drip ? qty(r.drip.shares) : ''), value: (r) => r.drip?.shares },
   { key: 'dripPrice', label: t('DRIP price'), hint: t('The price of a share in the DRIP buy, as Fidelity gives it; empty for an older small buy whose price cannot be worked out'), text: (r) => (r.drip ? usd(r.drip.price) : ''), value: (r) => r.drip?.price },
   // short heads, the tooltip says it all (owner 2026-12-05: "Drip shares, DRIP price and DRIP $", "tooltips will show all")
-  { key: 'dripUsd', label: t('DRIP $'), hint: t("DRIP $: the dollars of the payment reinvested by DRIP, as Fidelity gives them: DRIP shares × DRIP price (the shares are shown to 0.001), in the color of the tax mark: a reinvested dividend is taxed like a paid one. Under it \"Cash: $0.01\": what the DRIP did not spend, added to the account as cash. Across the DRIP cells: no DRIP, the cash the payment added. \"pending: not paid yet\" before the pay date"), text: (r) => (r.drip ? usd(r.drip.usd) : ''), value: (r) => r.drip?.usd },
+  { key: 'dripUsd', label: t('DRIP $'), hint: t("DRIP $: the dollars of the payment reinvested by DRIP, as Fidelity gives them: DRIP shares × DRIP price (the shares are shown to 0.001), in the color of the tax mark: a reinvested dividend is taxed like a paid one. Under it \"Cash: $0.01\": what the DRIP did not spend, added to the account as cash, then \"-$0.01 foreign taxes\" or \"-$0.03 ADR fee\" only when Fidelity withheld them (its FOREIGN TAX PAID or FEE CHARGED row of the ticker). Across the DRIP cells: no DRIP, the cash the payment added. \"pending: not paid yet\" before the pay date"), text: (r) => (r.drip ? usd(r.drip.usd) : ''), value: (r) => r.drip?.usd },
 ];
 const RIGHT = ['distYield', 'amount', 'dripShares', 'dripPrice', 'dripUsd'];
 const CARD_PAD = 22; // the card's bottom padding and its borders: the rows end that far above the footer, the card at it
@@ -155,11 +155,11 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
                       <>
                         <td className={cell('dripShares')}>+{qty(r.drip.shares)}</td>
                         <td className={cell('dripPrice')}>{usd(r.drip.price)}</td>
-                        <td className={cell('dripUsd')}><span className={TONE_CLASS[taxTone(r.tax)]} data-drip-tone={taxTone(r.tax)}>{usd(r.drip.usd)}</span><CashLeft line={r} tone={taxTone(r.tax)} /></td>
+                        <td className={cell('dripUsd')}><span className={TONE_CLASS[taxTone(r.tax)]} data-drip-tone={taxTone(r.tax)}>{usd(r.drip.usd)}</span><PayNotes line={r} tone={taxTone(r.tax)} /></td>
                       </>
                     ) : (
                       // no DRIP: said once across the three cells, quietly
-                      <td colSpan={3} className="px-2 py-1.5 text-right text-xs font-normal text-slate-500 dark:text-slate-400" data-no-drip>{r.pending ? t('pending: not paid yet') : <CashLeft line={r} tone={taxTone(r.tax)} />}</td>
+                      <td colSpan={3} className="px-2 py-1.5 text-right text-xs font-normal text-slate-500 dark:text-slate-400" data-no-drip>{r.pending ? t('pending: not paid yet') : <PayNotes line={r} tone={taxTone(r.tax)} />}</td>
                     )}
                   </tr>
                 ))}
