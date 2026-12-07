@@ -591,6 +591,7 @@ export const RU: Record<string, string> = {
   'Watchlist': 'Список наблюдения',
   'Watchlist of': 'Список наблюдения из',
   'Copied': 'Скопировано',
+  'Click to copy {value}': 'Клик - скопировать {value}',
   'the watchlist as a file or in the clipboard': 'список наблюдения файлом или в буфер обмена',
   'Text, one ticker a line': 'Текст, тикер на строку',
   'For a brokerage watchlist import': 'Для импорта в список наблюдения брокера',

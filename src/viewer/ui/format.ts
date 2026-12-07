@@ -17,6 +17,9 @@ export const signedPct = (n: number | undefined | null): string => (typeof n ===
 /** "+$12.30 (+1.25%)" */
 export const signedUsdPct = (usd: number | undefined | null, pct: number | undefined | null): string => `${signedUsd(usd)} (${signedPct(pct)})`;
 export const qty = (n: number | undefined | null): string => (typeof n === 'number' && Number.isFinite(n) ? String(Math.round(n * 1000) / 1000) : DASH);
+/** a number for the clipboard, only the value (owner 2026-12-07: "do not copy pluses or minuses", "only the values"): no
+ * sign, no $, no thousands comma; shares to 0.001, dollars to the cent: -0.0291 shares -> "0.029", +$1,234.5 -> "1234.50" */
+export const clipNumber = (n: number, as: 'shares' | 'usd'): string => (as === 'shares' ? qty(Math.abs(n)) : Math.abs(n).toFixed(2));
 /** "+0.14", "-0.76", "0": a number of shares with its sign */
 export const signedQty = (n: number | undefined | null): string => (typeof n === 'number' && Number.isFinite(n) ? `${n > 0 ? '+' : ''}${qty(n)}` : DASH);
 export const tone = (n: number | undefined | null): string => (typeof n === 'number' && n > 0 ? 'gain' : typeof n === 'number' && n < 0 ? 'loss' : '');

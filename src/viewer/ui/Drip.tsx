@@ -1,9 +1,10 @@
 /// <reference lib="esnext" />
 import { t } from '../app/i18n';
-import { qty, signedQty, signedUsd, usd } from './format';
+import { CopyValue } from './CopyValue';
+import { clipNumber, qty, signedQty, signedUsd, usd } from './format';
 
 // A DRIP number the same way everywhere (Positions columns, Upcoming dividends): plus = still to buy, plain; minus = the
-// next payout already buys 0.001 share, green; the Min. DRIP columns plain
+// next payout already buys 0.001 share, green; the Min. DRIP columns plain. A click copies the number (CopyValue)
 // The DRIP columns come in pairs (owner 2026-11-27): the regular one is adjusted to an order Fidelity takes (worth at
 // least $1) and carries the plain name; its plain calculation is the "Non-adj." one, off unless turned on. Every hint
 // says which of the two it is
@@ -24,6 +25,6 @@ export const DRIP_MIN_ADJ_USD_HINT = (): string => adj(t('Dollars to type into a
 
 /** `min`: Min. DRIP and Min. DRIP $, a threshold to hold, plain with no sign */
 export function DripValue({ value, as, min = false }: { value: number; as: 'shares' | 'usd'; min?: boolean }) {
-  if (min) return <span>{as === 'shares' ? qty(value) : usd(value)}</span>;
-  return <span className={value <= 0 ? 'gain' : ''}>{as === 'shares' ? signedQty(value) : signedUsd(value)}</span>;
+  const text = min ? (as === 'shares' ? qty(value) : usd(value)) : as === 'shares' ? signedQty(value) : signedUsd(value);
+  return <CopyValue copy={clipNumber(value, as)} className={!min && value <= 0 ? 'gain' : ''}>{text}</CopyValue>;
 }
