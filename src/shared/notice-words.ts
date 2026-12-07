@@ -40,6 +40,7 @@ const K = {
   maintenance: '{site} is down for maintenance until {until}',
   maintenanceNow: '{site} is down for maintenance for now',
   maintenanceWait: 'Nothing is wrong with the app: no new ADP tab opens meanwhile, the tab goes back to the site by itself after it',
+  adpLogoffLoop: 'mykplan logs off right after each sign-in: the tab waits, sign in yourself or it tries again after {time}',
   wfSigninFailed: 'ADP Workforce says "Sign In Failed"',
   wfSigninAgain: 'The tab goes to the ADP Workforce start page and signs in again',
   wfSigninLater: 'The next try is at {time}',
@@ -148,6 +149,11 @@ export const adpSiteDown = (why: 'noPrice' | 'trouble'): Word[] => [line(K.adpDo
  */
 export const adpMaintenance = (site: string, until: string | null): Word[] =>
   [until ? line(K.maintenance, { site, until }) : line(K.maintenanceNow, { site }), line(K.maintenanceWait)];
+/**
+ * mykplan's Log Off page came back after the trips the loop guard allows (userscript/adp-sync.ts logoffNext): the tab
+ * stays there; `time`: when a read may try again, as the reader's browser writes it. One line (owner 2026-12-07)
+ */
+export const adpLogoffLoop = (time: string): Word[] => [line(K.adpLogoffLoop, { time })];
 /** Workforce's "Sign In Failed" box (owner 2026-12-05): the tab signs in again now, or at `next` (a time) */
 export const workforceSigninFailed = (next: string | null): Word[] =>
   [line(K.wfSigninFailed), next ? line(K.wfSigninLater, { time: next }) : line(K.wfSigninAgain)];

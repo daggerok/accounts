@@ -690,6 +690,7 @@ export const RU: Record<string, string> = {
   '{site} is down for maintenance until {until}': '{site} на техобслуживании до {until}',
   '{site} is down for maintenance for now': '{site} сейчас на техобслуживании',
   'Nothing is wrong with the app: no new ADP tab opens meanwhile, the tab goes back to the site by itself after it': 'С приложением всё в порядке, тебе ничего делать не нужно: новые вкладки ADP пока не откроются, после обслуживания вкладка сама вернётся на сайт',
+  'mykplan logs off right after each sign-in: the tab waits, sign in yourself or it tries again after {time}': 'mykplan выходит из сессии сразу после каждого входа: вкладка ждёт, войди сам или она попробует снова после {time}',
   'ADP Workforce says "Sign In Failed"': 'ADP Workforce пишет "Sign In Failed" (вход не удался)',
   'The tab goes to the ADP Workforce start page and signs in again': 'Вкладка сама откроет стартовую страницу ADP Workforce и войдёт заново, тебе ничего делать не нужно',
   'Rate of pay, year to date': 'Доля зарплаты с начала года',

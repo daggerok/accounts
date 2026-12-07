@@ -1,6 +1,10 @@
 /// <reference types="bun" />
+/// <reference types="node" />
 import { expect, test } from 'bun:test';
-import { ADP_GAP_MS, ADP_LEAD_FRESH_MS, REENTER_GAP_MS, mayReenter, ADP_OPEN_GAP_MS, RESUME_TRIES, adpAsk, mayLead, adpDue, authPage, mykplanAllowed, mykplanPost, nextResume, resumeTries, shouldOpenTab, isAdpTimeout, timeoutNext, LOGOFF_GAP_MS, mayLeaveLogoff } from './adp-sync';
+import { ADP_GAP_MS, ADP_LEAD_FRESH_MS, REENTER_GAP_MS, mayReenter, ADP_OPEN_GAP_MS, RESUME_TRIES, adpAsk, mayLead, adpDue, authPage, mykplanAllowed, mykplanPost, nextResume, resumeTries, shouldOpenTab, isAdpTimeout, timeoutNext, LOGOFF_GAP_MS, mayLeaveLogoff, LOGOFF_TRIPS, LOGOFF_TRIPS_MS, logoffTrips, logoffNext, logoffResume } from './adp-sync';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { ADP_ATTEMPT_GAP_MS, planSignin, retryAt } from './signin';
 
 test('only the history form is posted, with the page view state and the window', async () => {
   expect(mykplanAllowed('/ParticipantSecure_Net/TransactionHistory.aspx')).toBe(true);
@@ -94,7 +98,7 @@ test('a fresh mykplan session is tried at most once an hour', () => {
   expect(mayReenter(now + 60_000, now)).toBe(true); // a time from the future does not block
 });
 
-test('the timed-out tab goes to the entry when a read is wanted, else waits on the Log Off page', () => {
+test('a Log Off page held by the guard (and Workforce\'s) moves only when a read is wanted', () => {
   expect(isAdpTimeout('/ParticipantNonSecure_Net/ISITimeout.html')).toBe(true);
   expect(isAdpTimeout('/ParticipantNonSecure_Net/ISIlogout.html')).toBe(true); // "You have successfully logged off" (owner 2026-12-05)
   expect(isAdpTimeout('/ParticipantNonSecure_Net/Other.html')).toBe(false);
@@ -109,4 +113,97 @@ test('the timed-out tab goes to the entry when a read is wanted, else waits on t
   expect(timeoutNext({ asked: false, watching: true, due: true })).toBe('enter');
   expect(timeoutNext({ asked: false, watching: true, due: false })).toBe('wait');
   expect(timeoutNext({ asked: false, watching: false, due: true })).toBe('wait');
+});
+
+// tracker F29, owner 2026-12-07: "after login we saw that page on a screen and nothing else has happened"
+const T0 = Date.parse('2026-12-07T15:00:00Z');
+const MIN = 60_000;
+
+test('the Log Off page goes to the start page at once, with no read due and no ask', () => {
+  // before: an idle tab waited on ISITimeout.html until the hourly read; now the first trip is free
+  expect(logoffNext({ trips: null, now: T0, downUntil: null })).toEqual({ next: 'go', trips: [T0] });
+  // the single time kept by 0.1.113 and before counts as one trip, so one more goes
+  expect(logoffNext({ trips: T0 - MIN, now: T0, downUntil: null })).toEqual({ next: 'go', trips: [T0 - MIN, T0] });
+  // and no read is asked for it: the signed-in page reads only what is due
+  expect(logoffResume({ kept: false, asked: false, watching: true, due: false })).toBe('none');
+  expect(logoffResume({ kept: false, asked: false, watching: false, due: true })).toBe('none');
+});
+
+test('a read wanted on the Log Off page rides along; a stopped read keeps its own mark', () => {
+  expect(logoffResume({ kept: false, asked: true, watching: false, due: false })).toBe('mark');
+  expect(logoffResume({ kept: false, asked: false, watching: true, due: true })).toBe('mark');
+  // the 401k read that ended in the sign-in and landed here: its mark and its trip count stay as they are
+  expect(logoffResume({ kept: true, asked: false, watching: false, due: false })).toBe('keep');
+});
+
+test('the loop guard: at most two trips in 10 minutes, then the page waits until the oldest leaves the window', () => {
+  expect(LOGOFF_TRIPS).toBe(2);
+  expect(LOGOFF_TRIPS_MS).toBe(10 * MIN);
+  const trips = [T0, T0 + MIN];
+  expect(logoffNext({ trips, now: T0 + 2 * MIN, downUntil: null })).toEqual({ next: 'wait', at: T0 + 10 * MIN, why: 'loop' });
+  expect(logoffNext({ trips, now: T0 + 10 * MIN - 1, downUntil: null }).next).toBe('wait');
+  expect(logoffNext({ trips, now: T0 + 10 * MIN, downUntil: null })).toEqual({ next: 'go', trips: [T0 + MIN, T0 + 10 * MIN] });
+});
+
+test('the trips kept: only numbers inside the window, oldest first, never more than the guard needs', () => {
+  expect(logoffTrips(null, T0)).toEqual([]);
+  expect(logoffTrips('junk', T0)).toEqual([]);
+  expect(logoffTrips([T0 - 11 * MIN, 'x', NaN, T0 - 2 * MIN, T0 - 5 * MIN], T0)).toEqual([T0 - 5 * MIN, T0 - 2 * MIN]);
+  expect(logoffTrips([T0 - 3 * MIN, T0 - 2 * MIN, T0 - MIN], T0)).toEqual([T0 - 2 * MIN, T0 - MIN]);
+  // a time ahead of now (a clock set back) does not hold the page
+  expect(logoffTrips([T0 + MIN, T0 + 2 * MIN], T0)).toEqual([]);
+});
+
+test('ADP down for maintenance: the Log Off page waits for its end, the trips are not used up', () => {
+  expect(logoffNext({ trips: null, now: T0, downUntil: T0 + 30 * MIN })).toEqual({ next: 'wait', at: T0 + 30 * MIN, why: 'down' });
+  expect(logoffNext({ trips: null, now: T0 + 30 * MIN, downUntil: T0 + 30 * MIN })).toEqual({ next: 'go', trips: [T0 + 30 * MIN] });
+});
+
+test('a sign-in that lands on the Log Off page goes on, and the saved password is still sent at most twice', () => {
+  // flow (b), the owner's case, played with the rules of each page and the time injected
+  let trips: unknown = null;
+  let marks = { flowAt: 0, passAt: 0 };
+  let unconfirmed = 0;
+  const logoff = (now: number) => { const s = logoffNext({ trips, now, downUntil: null }); if (s.next === 'go') trips = s.trips; return s; };
+  const signin = (now: number): 'typed' | number | null => {
+    const plan = planSignin(marks, now, ADP_ATTEMPT_GAP_MS);
+    if (plan.user && plan.pass) { marks = { flowAt: now, passAt: now }; unconfirmed += 1; return 'typed'; }
+    return retryAt(marks, now, ADP_ATTEMPT_GAP_MS, unconfirmed); // reload then, or null: the owner signs in
+  };
+  // the idle tab is sent to ISITimeout.html: to the start page at once, which sends to the sign-in
+  expect(logoff(T0).next).toBe('go');
+  expect(signin(T0 + 20_000)).toBe('typed');
+  // mykplan lands the signed-in tab on ISITimeout.html again: it does not stay there
+  expect(logoff(T0 + MIN).next).toBe('go');
+  // the start page asks for the sign-in again: no second password inside the gap, a reload at its end
+  expect(signin(T0 + MIN + 20_000)).toBe(T0 + 20_000 + ADP_ATTEMPT_GAP_MS);
+  expect(signin(T0 + 20_000 + ADP_ATTEMPT_GAP_MS)).toBe('typed');
+  // landed on the Log Off page once more: the first two trips left the window, so it goes
+  expect(logoff(T0 + 11 * MIN).next).toBe('go');
+  // two passwords with no signed-in page after them: the sign-in waits for the owner
+  expect(signin(T0 + 11 * MIN + 20_000)).toBeNull();
+  expect(unconfirmed).toBe(2);
+});
+
+test('an idle tab of a working session: every timeout goes to the start page, one trip each', () => {
+  // flow (a): ADP ends an idle session after ~22 minutes, the signed-in page that follows confirms the login
+  let trips: unknown = null;
+  for (let i = 0; i < 6; i++) {
+    const s = logoffNext({ trips, now: T0 + i * 25 * MIN, downUntil: null });
+    expect(s.next).toBe('go');
+    if (s.next === 'go') trips = s.trips;
+  }
+});
+
+test('the Log Off page only navigates: no request to ADP, no login read, the start page right away', () => {
+  const main = readFileSync(join(__dirname, 'main.ts'), 'utf8');
+  const body = /\nfunction onAdpTimeout\(\): void \{[\s\S]*?\n\}\n/.exec(main)![0];
+  // the first look runs on load, not only on an ask or the hourly tick
+  expect(body).toContain('leave(!!freshCommand(gmGet<string | null>(ADP_COMMAND_KEY, null), Date.now()));');
+  expect(body).toContain('logoffNext({');
+  expect(body).toContain('location.href = MYKPLAN_ROOT;');
+  // a read wanted is asked only while the guard holds the page
+  expect(body).toContain("if (held && timeoutNext({ asked, watching, due }) !== 'enter') return;");
+  // read only: no fetch, no post, no new tab, and the saved login is never touched here
+  expect(body).not.toMatch(/\bfetch\b|mykplanPost|GM_xmlhttpRequest|gmOpenTab|window\.open|LOGIN_KEY|k\.login|\.pass\b/);
 });
