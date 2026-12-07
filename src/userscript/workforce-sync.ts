@@ -161,6 +161,26 @@ export function blankNext(s: { id: string; failed: boolean; lastAt: unknown; now
 }
 
 /**
+ * Pay & Tax Statements read fine but drew nothing (owner 2026-12-07: the tab showed only the title, a reload showed My
+ * Pay and Tax Statements): the worker id was there, so blankNext took it for a good page. Drawn = the My Pay card is on
+ * the page, or ADP's own error box (adpTrouble takes that one)
+ */
+export const payPageDrawn = (text: string): boolean => /\bmy\s+pay\b/i.test(text) || adpTrouble(text);
+/** a tab the owner switched to loads again at most this often while it stays undrawn */
+export const REDRAW_SEEN_GAP_MS = 60_000;
+/**
+ * What an undrawn page does: loads again, without a new read (the read already passed). After a read: at once the first
+ * time, then at most once in 10 minutes (failedNext, the gap of blankNext). When the owner switches to the tab (`seen`):
+ * again, at most once a minute, since someone is looking at it. Never during a maintenance
+ */
+export function redrawNext(s: { drawn: boolean; seen: boolean; lastAt: unknown; now: number; downUntil: number | null }): 'fine' | 'reload' | 'wait' {
+  if (s.drawn) return 'fine';
+  if (s.downUntil !== null && s.now < s.downUntil) return 'wait';
+  if (s.seen) return typeof s.lastAt === 'number' && s.now - s.lastAt < REDRAW_SEEN_GAP_MS ? 'wait' : 'reload';
+  return failedNext(s).next === 'go' ? 'reload' : 'wait';
+}
+
+/**
  * ADP's own error boxes on Pay & Tax Statements (owner 2026-12-05: a blank page said "Failed to fetch"; a full reload and
  * a few seconds later the page showed the real issue): My Pay "Something went wrong. We're aware of the issue. Wait a few
  * minutes and try again." and Tax Statements "We apologize. There is a problem. Please try again later." That is the

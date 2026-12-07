@@ -3,7 +3,7 @@
 import { expect, test } from 'bun:test';
 import { payListUrl, taxStatementsUrl } from '../shared/adp/workforce';
 import { LOGOFF_GAP_MS } from './adp-sync';
-import { WORKFORCE_GAP_MS, adpTrouble, blankNext, failedNext, signinFailed, goToPayPage, isPayPage, isWorkforceLogout, openWorkforceNow, payPageReady, transient, waitFor, workerIdOf, workforceDue, workforceGet } from './workforce-sync';
+import { REDRAW_SEEN_GAP_MS, WORKFORCE_GAP_MS, adpTrouble, blankNext, failedNext, payPageDrawn, redrawNext, signinFailed, goToPayPage, isPayPage, isWorkforceLogout, openWorkforceNow, payPageReady, transient, waitFor, workerIdOf, workforceDue, workforceGet } from './workforce-sync';
 
 // made-up ids (public repo)
 const W = 'WORKER0FAKE';
@@ -158,4 +158,21 @@ test('a blank Pay & Tax Statements page loads again at once, then at most once i
   expect(blankNext({ id: '', failed: false, lastAt: now - 60_000, now, downUntil: null })).toBe('give-up');
   expect(blankNext({ id: '', failed: false, lastAt: now - LOGOFF_GAP_MS - 1, now, downUntil: null })).toBe('reload');
   expect(blankNext({ id: '', failed: false, lastAt: null, now, downUntil: now + 60_000 })).toBe('give-up');
+});
+
+test('a page that read fine is drawn once My Pay or ADP\'s own error box is on it, not by its title alone', () => {
+  expect(payPageDrawn('Home Resources Myself\nPay & Tax Statements\nPrivacy Legal')).toBe(false);
+  expect(payPageDrawn('Pay & Tax Statements\nMy Pay\nYear\nAll')).toBe(true);
+  expect(payPageDrawn('Pay & Tax Statements\nSomething went wrong. We\'re aware of the issue. Wait a few minutes and try again.')).toBe(true);
+});
+
+test('an undrawn page loads again: after a read at once then once in 10 minutes, when looked at once a minute, never during a maintenance', () => {
+  const now = 1_000_000_000;
+  expect(redrawNext({ drawn: true, seen: true, lastAt: null, now, downUntil: null })).toBe('fine');
+  expect(redrawNext({ drawn: false, seen: false, lastAt: null, now, downUntil: null })).toBe('reload');
+  expect(redrawNext({ drawn: false, seen: false, lastAt: now - 60_000, now, downUntil: null })).toBe('wait');
+  expect(redrawNext({ drawn: false, seen: false, lastAt: now - LOGOFF_GAP_MS - 1, now, downUntil: null })).toBe('reload');
+  expect(redrawNext({ drawn: false, seen: true, lastAt: now - REDRAW_SEEN_GAP_MS - 1, now, downUntil: null })).toBe('reload');
+  expect(redrawNext({ drawn: false, seen: true, lastAt: now - 10_000, now, downUntil: null })).toBe('wait');
+  expect(redrawNext({ drawn: false, seen: true, lastAt: null, now, downUntil: now + 60_000 })).toBe('wait');
 });
