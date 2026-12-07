@@ -6,7 +6,7 @@ import type { TypedColumn } from '../../shared/typed-columns';
 import { ACTIVITY_PAGE, activityPeriods, cashLeft, distYields, earliestDay, securityKinds, type SecurityKind, inPeriod, nextPage, payLines, payParts, payTotals, shownActivityPeriod, type PayLine, type PayPart } from '../app/activity';
 import { choicesOf } from '../../shared/choice-filter';
 import { t } from '../app/i18n';
-import { likelyMarks, paidTone, paymentTaxOf, taxText, taxTone, taxTotals, type LikelyMark, type SymbolTax } from '../app/qualified';
+import { likelyMarks, paymentTaxOf, taxText, taxTone, taxTotals, type LikelyMark, type SymbolTax } from '../app/qualified';
 import { TONE_CLASS } from './taxTone';
 import { shelterOf } from '../../shared/tax';
 import { prefs, setPrefs } from '../app/prefs';
@@ -54,7 +54,7 @@ export const COLS = (rows: Row[]): (TypedColumn<Row> & HeadColumn)[] => [
   { key: 'qualified', label: t('Qualified'), hint: t("What the payment is for the taxes. Qualified or Ordinary (non-qualified, taxed as ordinary income): as Fidelity's tax info lists the dividend (this year's are preliminary until the 1099). Tax-free: paid in a Roth or HSA account. Tax-deferred: paid in another retirement account. Pending: not paid yet. Interest: taxed as ordinary income. Likely qualified or Likely ordinary: Fidelity's tax info does not list it yet, the last earlier payment of the same ticker in the same account it marked was so (the tooltip gives its day); the real mark replaces it once read. No data: Fidelity's tax info does not list it yet and marked no earlier payment of the ticker in this account"), text: qualifiedText, choices: choicesOf(rows, qualifiedText) },
   // the position's distribution yield by ticker (app/activity.ts distYields), "--" for a ticker not held, sorted as 0
   { key: 'distYield', label: t('Dist. yield %'), hint: t("Fidelity's distribution yield of the ticker today, as the Dist. rate of Positions: the yearly payments as a share of the price. The same on every line of the ticker; \"--\" when no account holds it any more, sorted as 0"), text: (r) => pct(r.distYield), value: (r) => r.distYield ?? 0 },
-  { key: 'amount', label: t('Paid'), hint: t('The dividend or the interest paid into the account; orange when it is ordinary or likely ordinary (taxed as income)'), text: (r) => usd(r.amount), value: (r) => r.amount },
+  { key: 'amount', label: t('Paid'), hint: t('The dividend or the interest paid into the account, in the color of its tax mark: green tax-free, white qualified, orange ordinary'), text: (r) => usd(r.amount), value: (r) => r.amount },
   { key: 'dripShares', label: t('DRIP shares'), hint: t('The shares the payment bought by DRIP that day; empty: it bought none, the payment was too small or DRIP is off'), text: (r) => (r.drip ? qty(r.drip.shares) : ''), value: (r) => r.drip?.shares },
   { key: 'dripPrice', label: t('DRIP price'), hint: t('The price of a share in the DRIP buy, as Fidelity gives it; empty for an older small buy whose price cannot be worked out'), text: (r) => (r.drip ? usd(r.drip.price) : ''), value: (r) => r.drip?.price },
   // short heads, the tooltip says it all (owner 2026-12-05: "Drip shares, DRIP price and DRIP $", "tooltips will show all")
@@ -149,7 +149,7 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
                     <td className={cell('security')} data-security={r.security}>{securityText(r)}</td>
                     <td className={`${cell('qualified')} whitespace-nowrap ${TONE_CLASS[taxTone(r.tax)]}`} data-tax={r.tax} title={likelyHint(r)}>{qualifiedText(r)}</td>
                     <td className={cell('distYield')} data-dist-yield>{pct(r.distYield)}</td>
-                    <td className={`${cell('amount')} ${TONE_CLASS[paidTone(r.tax)]}`} data-paid-tone={paidTone(r.tax)}>{r.amount === undefined ? '' : `+${usd(r.amount)}`}</td>
+                    <td className={`${cell('amount')} ${TONE_CLASS[taxTone(r.tax)]}`} data-paid-tone={taxTone(r.tax)}>{r.amount === undefined ? '' : `+${usd(r.amount)}`}</td>
                     {r.drip ? (
                       <>
                         <td className={cell('dripShares')}>+{qty(r.drip.shares)}</td>
