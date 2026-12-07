@@ -2,7 +2,7 @@
 // Daily account values for the viewer's chart and periods: Fidelity's own BalanceHistory, read with the page's session
 // (a read: the same request Fidelity's Summary chart makes). The first time 3Y per account (= since it opened), then 1M
 // every 6 hours to add the new days (when: schedule.ts). pagePost below asks only the URLs it lists
-import { BALANCE_HISTORY_URL, parseBalanceHistory, type History } from '../shared/history';
+import { BALANCE_HISTORY_URL, historyRange, parseBalanceHistory, type History } from '../shared/history';
 import { TRANSACTIONS_HEADERS, TRANSACTIONS_URL } from '../shared/transactions';
 import { TAX_DETAIL_URL } from '../shared/tax';
 import { PERF_FLOW_URL } from '../shared/performance';
@@ -11,11 +11,11 @@ import type { Account } from '../shared/model';
 
 export type Post = (url: string, body: unknown) => Promise<unknown>;
 
-/** one request per account: 3Y for an account without points yet, else 1M; a failed account is skipped */
-export async function readHistory(accounts: Account[], have: History | undefined, post: Post): Promise<History> {
+/** one request per account: 3Y for an account without points or with the newest older than 25 days, else 1M; a failed account is skipped */
+export async function readHistory(accounts: Account[], have: History | undefined, post: Post, today: string = new Date().toISOString().slice(0, 10)): Promise<History> {
   const out: History = {};
   for (const a of accounts) {
-    const range = have?.[a.number]?.length ? '1M' : '3Y';
+    const range = historyRange(have?.[a.number], today);
     try {
       const points = parseBalanceHistory(await post(BALANCE_HISTORY_URL, { range, acctList: [{ acctNum: a.number, acctType: a.type || 'Brokerage' }] }));
       if (points.length) out[a.number] = points;
