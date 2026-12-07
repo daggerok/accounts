@@ -237,20 +237,6 @@ export function payTotals(lines: PayLine[]): { paid: number; reinvested: number;
  * which leaves out its zero kinds too; the count of the payments always stays
  */
 export type PayPart = 'paid' | 'reinvested' | 'cash' | 'foreignTax' | 'fee';
-/**
- * The money of one payment that is not DRIP $, one note a line under it (ui/PayNotes.tsx), never joined on one line
- * (owner 2026-12-07: "i dont want to see: Cash: $0.05 · Foreign tax: $0.01"): what stayed as cash, then the foreign tax
- * and the ADR fee withheld; a pending payment has none (not known yet)
- */
-export type PayNote = { part: 'cash' | 'foreignTax' | 'fee'; usd: number };
-export function payNotes(l: Pick<PayLine, 'amount' | 'drip' | 'pending' | 'foreignTax' | 'fee'>): PayNote[] {
-  if (l.pending) return [];
-  const cash = cashLeft(l);
-  const out: PayNote[] = cash > 0 ? [{ part: 'cash', usd: cash }] : [];
-  if (l.foreignTax !== undefined) out.push({ part: 'foreignTax', usd: l.foreignTax });
-  if (l.fee !== undefined) out.push({ part: 'fee', usd: l.fee });
-  return out;
-}
 export function payParts(lines: PayLine[]): Array<{ part: PayPart; usd: number }> {
   const t = payTotals(lines);
   return (['paid', 'reinvested', 'cash', 'foreignTax', 'fee'] as const).map((part) => ({ part, usd: t[part] })).filter((x) => x.usd !== 0);
