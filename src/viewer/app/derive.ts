@@ -554,11 +554,12 @@ export const windowOf = (p: Position, w: RangeWindow): { low: number; high: numb
 /** where the last price sits in a price range window, 0..1, or null */
 export const windowPos = (p: Position, w: RangeWindow): number | null => { const r = windowOf(p, w); return r ? posIn(p.lastPrice, r.low, r.high) : null; };
 /**
- * 52W range % (owner 2026-12-07: "implement 52W range % and that must be enabled by default"): where the last price sits
- * in our OWN 1Y price range (the lowest and highest daily close of the last year, widened by the last price; the same
- * sources and order as the range columns), in percent: 0 = at the low, 100 = at the high; null without a 1Y range
+ * A range column in percent (owner 2026-12-07: "all our ranges also should be % based, and not dollar amount based"):
+ * where the last price sits in a price range window (the lowest and highest daily close of the window, widened by the
+ * last price), 0 = at the low, 100 = at the high; null without that window. 52W range % is the 1Y window (owner
+ * 2026-12-07: "implement 52W range % and that must be enabled by default")
  */
-export const ownRange52Pct = (p: Position): number | null => { const r = windowPos(p, '1Y'); return r === null ? null : r * 100; };
+export const windowPct = (p: Position, w: RangeWindow): number | null => { const r = windowPos(p, w); return r === null ? null : r * 100; };
 
 /**
  * How far the last price is from both ends of its 52-week range, in % of each end (the big 52-week table): `fromLow`

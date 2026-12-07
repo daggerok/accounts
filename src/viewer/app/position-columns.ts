@@ -7,7 +7,7 @@ import type { Position } from '../../shared/model';
 import { parseCellValue } from '../../shared/filter-engine';
 import { columnTypes, sortRows, type ColumnType, type TypedColumn } from '../../shared/typed-columns';
 import { DASH, bigNum, bigUsd, pct, qty, signedPct, signedQty, signedUsd, signedUsdPct, siteDate, usd } from '../ui/format';
-import { dripMin, dripMinAdj, dripMinAdjUsd, ownRange52Pct, rangePos, rowDrip, rowDripAdj, rowDripAdjUsd, windowPos } from './derive';
+import { dripMin, dripMinAdj, dripMinAdjUsd, rangePos, rowDrip, rowDripAdj, rowDripAdjUsd, windowPct } from './derive';
 import { RANGE_WINDOWS, type RangeWindow } from '../../shared/price-ranges';
 import type { MergeKind } from './merge';
 
@@ -108,15 +108,21 @@ export const NEW_COLUMNS_BY_V: Record<number, string[]> = {
  * to see fundamentals as a first column and name it Fund.")
  */
 export const FIRST_COLUMNS_BY_V: Record<number, string[]> = { 8: ['fundamentals'] };
-/** the column of each price range window (app/price-ranges.ts), our own band right after the DRIPs */
-export const RANGE_KEYS: Record<RangeWindow, string> = { '1W': 'range1w', '1M': 'range1m', '1Q': 'range1q', '6M': 'range6m', '1Y': 'range1y', '2Y': 'range2y', '3Y': 'range3y', '5Y': 'range5y', '10Y': 'range10y' };
-const RANGE_KEY_LIST: string[] = RANGE_WINDOWS.map((w) => RANGE_KEYS[w]);
-/** a price range column: its data is read only while one is shown, sorted by or filtered (ui/useRanges.ts) */
-export const isRangeKey = (key: string): boolean => RANGE_KEY_LIST.indexOf(key) >= 0;
-/** 52W range %: where the last price sits in our own 1Y range (derive.ts ownRange52Pct), among Fidelity's quote columns */
+/** 52W range %: where the last price sits in our own 1Y range of daily closes, the 1Y window of the range columns */
 export const RANGE52_PCT = 'range52Pct';
-/** a column that needs the price ranges data: the nine range columns and 52W range % */
-export const readsRanges = (key: string): boolean => isRangeKey(key) || key === RANGE52_PCT;
+/**
+ * The column of each price range window (app/price-ranges.ts), our own band right after the DRIPs in ascending order
+ * (owner 2026-12-07: "its position should be in agreed with other our custom ranges and be in proper asc column locations
+ * order"): the 1Y window is 52W range %, the same window, so there is no separate 1Y column (it was `range1y` until
+ * columns version 14, REPLACED_COLUMNS_BY_V)
+ */
+export const RANGE_KEYS: Record<RangeWindow, string> = { '1W': 'range1w', '1M': 'range1m', '1Q': 'range1q', '6M': 'range6m', '1Y': RANGE52_PCT, '2Y': 'range2y', '3Y': 'range3y', '5Y': 'range5y', '10Y': 'range10y' };
+const RANGE_KEY_LIST: string[] = RANGE_WINDOWS.map((w) => RANGE_KEYS[w]);
+/** a price range column (52W range % among them): its data is read only while one is shown, sorted by or filtered (ui/useRanges.ts) */
+export const isRangeKey = (key: string): boolean => RANGE_KEY_LIST.indexOf(key) >= 0;
+// the nine range columns as columns version 12 added them, 1Y as `range1y` (the lists below are history: never rebuilt
+// from RANGE_KEYS, which has 52W range % in that place now)
+const RANGES_V12 = ['range1w', 'range1m', 'range1q', 'range6m', 'range1y', 'range2y', 'range3y', 'range5y', 'range10y'];
 /**
  * The columns that move right after another one in a view saved before that version, shown or hidden as they were (owner
  * 2026-12-06: "existing 52w $ must be also moved near to our columns", the new 52w % beside it, both after the DRIPs)
@@ -126,23 +132,34 @@ export const MOVED_COLUMNS_BY_V: Record<number, { keys: string[]; after?: string
   // owner 2026-12-06, the same day: 52w % removed, the 52-week range back among Fidelity's columns after Market cap
   11: { keys: ['high52'], after: 'marketCap' },
   // owner 2026-12-06: the price ranges 1W to 10Y "right below" the DRIP columns, shown (plan price-ranges D5)
-  12: { keys: RANGE_WINDOWS.map((w) => RANGE_KEYS[w]), after: 'dripAdj' },
+  12: { keys: RANGES_V12, after: 'dripAdj' },
   // owner 2026-12-07: "implement 52W range % and that must be enabled by default", where the 52W range stands, shown
   13: { keys: [RANGE52_PCT], before: 'high52' },
 };
 /**
+ * A column that takes the place of another one in a view saved before that version (owner 2026-12-07): 52W range % goes
+ * where 1Y range stood among our ranges and 1Y range is gone. Without 1Y range in the saved order it goes after the
+ * nearest shorter window there, else before the nearest longer one. A view that showed 1Y range shows 52W range %; a
+ * hidden 1Y range hides nothing. A sort, filter or type of 1Y range moves to 52W range % (the same numbers)
+ */
+export interface ReplacedColumn { from: string; to: string; after: string[]; before: string[] }
+export const REPLACED_COLUMNS_BY_V: Record<number, ReplacedColumn[]> = {
+  14: [{ from: 'range1y', to: RANGE52_PCT, after: ['range6m', 'range1q', 'range1m', 'range1w'], before: ['range2y', 'range3y', 'range5y', 'range10y'] }],
+};
+/**
  * The columns hidden once in a view saved before that version; a later choice of the owner is kept (owner 2026-12-07:
  * "disable 52W range we currently have on fidelity from our positions view", "all other interval ranges should not be
- * enabled by default"): Fidelity's 52W range and the nine range columns 1W to 10Y, still in the columns window
+ * enabled by default"): Fidelity's 52W range and the nine range columns 1W to 10Y of that day, still in the columns window
  */
-export const HIDDEN_COLUMNS_BY_V: Record<number, string[]> = { 13: ['high52'].concat(RANGE_KEY_LIST) };
-const HIDDEN_ONCE_KEYS: string[] = Object.keys(HIDDEN_COLUMNS_BY_V).map(Number).sort((a, b) => a - b).reduce<string[]>((all, v) => all.concat(HIDDEN_COLUMNS_BY_V[v]!), []);
+export const HIDDEN_COLUMNS_BY_V: Record<number, string[]> = { 13: ['high52'].concat(RANGES_V12) };
+const GONE_KEYS: string[] = Object.keys(REPLACED_COLUMNS_BY_V).reduce<string[]>((all, v) => all.concat(REPLACED_COLUMNS_BY_V[Number(v)]!.map((r) => r.from)), []);
+const HIDDEN_ONCE_KEYS: string[] = Object.keys(HIDDEN_COLUMNS_BY_V).map(Number).sort((a, b) => a - b).reduce<string[]>((all, v) => all.concat(HIDDEN_COLUMNS_BY_V[v]!), []).filter((k) => GONE_KEYS.indexOf(k) < 0);
 export const NEW_COLUMN_KEYS: string[] = Object.keys(NEW_COLUMNS_BY_V).map(Number).sort((a, b) => a - b).reduce<string[]>((all, v) => all.concat(NEW_COLUMNS_BY_V[v]!), []);
 /**
  * What a new browser hides (owner 2026-11-27: "Adj will be used for regular columns ... Non-adj ... which we won't be
  * adding by default"): every later column but the regular DRIP pair (the adjusted order), and the two plain DRIP
  * calculations that used to show; and the columns hidden since a version (HIDDEN_COLUMNS_BY_V: Fidelity's 52W range, the
- * nine range columns)
+ * range columns but 52W range %)
  */
 export const DEFAULT_HIDDEN: string[] = NEW_COLUMN_KEYS.filter((k) => k !== 'dripAdj' && k !== 'dripAdjUsd').concat(['drip', 'dripUsd'], HIDDEN_ONCE_KEYS);
 
@@ -179,7 +196,7 @@ const none0 = (f: (p: Position) => number | undefined, text: (n: number | undefi
 /** "Large cap ($234.93B)" -> "$234.93B": the money inside Fidelity's market cap words */
 const capMoney = (text: string | undefined): string => /\$\s*[\d,.]+\s*[KMBT]?/i.exec(text ?? '')?.[0].replace(/\s/g, '') ?? '';
 const inRange = (p: Position): number | undefined => { const r = rangePos(p); return r === null ? undefined : r * 100; };
-const inWindow = (w: RangeWindow) => (p: Position): number | undefined => { const r = windowPos(p, w); return r === null ? undefined : r * 100; };
+const inWindow = (w: RangeWindow) => (p: Position): number | undefined => windowPct(p, w) ?? undefined;
 
 const CELLS: Record<string, Cell> = {
   // the ticker first, so the order is by ticker; the name is in it for the search (owner 2026-11-24: symbol or name)
@@ -211,8 +228,6 @@ const CELLS: Record<string, Cell> = {
   marketCap: { text: (p) => (p.marketCap !== undefined ? bigUsd(p.marketCap) : capMoney(p.marketCapText)), value: (p) => p.marketCap ?? parseCellValue(capMoney(p.marketCapText), 'currency') },
   // the 52-week range is where the last price sits in it, 0% = at the low, 100% = at the high
   high52: num(inRange, pct),
-  // 52W range %: the same 0..100% in our own 1Y range of daily closes, "--" without one
-  [RANGE52_PCT]: num((p) => ownRange52Pct(p) ?? undefined, pct),
   exDate: { text: (p) => siteDate(p.exDate) },
   payDate: { text: (p) => siteDate(p.payDate) },
   sector: { text: (p) => p.sector ?? '' },
@@ -221,7 +236,7 @@ const CELLS: Record<string, Cell> = {
   totalGlBoth: { text: (p) => (p.totalGl === undefined ? '' : signedUsdPct(p.totalGl, p.totalGlPct)), value: (p) => p.totalGl },
   dayRange: { text: (p) => { const lo = num0(p.fields.day_range_low); const hi = num0(p.fields.day_range_high); return lo === undefined || hi === undefined ? '' : `${usd(lo)} - ${usd(hi)}`; }, value: (p) => num0(p.fields.day_range_low) },
 };
-// the price ranges the same way as the 52-week one: where the last price sits in each window, empty cells last
+// the price ranges (52W range % the 1Y one): where the last price sits in each window, 0..100%, "--" and empty cells last
 RANGE_WINDOWS.forEach((w) => { CELLS[RANGE_KEYS[w]] = num(inWindow(w), pct); });
 FIELD_COLUMNS.forEach((c) => { CELLS[c.key] = { text: (p) => fieldText(p, c), value: (p) => fieldValue(p, c) }; });
 
@@ -242,8 +257,8 @@ export function sortPositions(ps: Position[], key: string, dir: 1 | -1, type?: C
 
 /**
  * The band of a Positions column for the thin dividers (owner 2026-12-06: "add some thin dividers, for example to separate
- * our columns, F, DRIPs, 52w ranges, and then Fidelity columns"): F, the DRIPs, the price ranges 1W to 10Y, then every
- * Fidelity column (its 52W range too)
+ * our columns, F, DRIPs, 52w ranges, and then Fidelity columns"): F, the DRIPs, the price ranges 1W to 10Y (52W range %
+ * among them), then every Fidelity column (its 52W range too)
  */
 export const columnBand = (key: string): 'f' | 'drip' | 'range' | 'fidelity' => (key === 'fundamentals' ? 'f' : key.startsWith('drip') ? 'drip' : isRangeKey(key) ? 'range' : 'fidelity');
 /** the indexes of the shown columns (Symbol not counted) that start a new band, in the owner's order: a thin line on their left */

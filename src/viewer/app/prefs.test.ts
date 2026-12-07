@@ -2,15 +2,19 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { COLUMNS_V, DEFAULT_PREFS, NAV_V, SORT_DEFAULT_V, loadPrefs, migrateNav, withFirstColumns, withMovedColumns } from './prefs';
+import { COLUMNS_V, DEFAULT_PREFS, NAV_V, SORT_DEFAULT_V, loadPrefs, migrateNav, withFirstColumns, withMovedColumns, withReplacedColumns } from './prefs';
 import { HIDDEN_COLUMNS_BY_V, NEW_COLUMNS_BY_V, NEW_COLUMN_KEYS, RANGE_KEYS } from './position-columns';
 import { RANGE_WINDOWS } from '../../shared/price-ranges';
 
 const load = (json: string | null) => loadPrefs({ getItem: () => json });
-// the price range columns 1W to 10Y, in their order (columns version 12)
+// the price range columns 1W to 10Y as columns version 12 added them, 1Y as range1y
+const RANGES_V12 = ['range1w', 'range1m', 'range1q', 'range6m', 'range1y', 'range2y', 'range3y', 'range5y', 'range10y'];
+// since version 14: 52W range % is the 1Y one (owner 2026-12-07: our ranges in ascending order)
 const RANGES = RANGE_WINDOWS.map((w) => RANGE_KEYS[w]);
-// hidden once since columns version 13: Fidelity's 52W range and the nine ranges
-const HIDDEN_13 = ['high52', ...RANGES];
+// hidden once by columns version 13: Fidelity's 52W range and the nine ranges of that day
+const HIDDEN_13 = ['high52', ...RANGES_V12];
+// what that leaves hidden since version 14: range1y is gone, 52W range % stays shown
+const HIDDEN_14 = HIDDEN_13.filter((k) => k !== 'range1y');
 
 test('no saved value or broken JSON gives the defaults', () => {
   expect(load(null)).toEqual(DEFAULT_PREFS);
@@ -73,28 +77,28 @@ test('the columns added later start hidden once: by default and for a choice sav
   expect(NEW_COLUMN_KEYS.length).toBeGreaterThan(40);
   // a new browser: every later column is hidden but the regular DRIP pair (the adjusted order), and so are the two
   // plain DRIP calculations
-  expect(DEFAULT_PREFS.hidden).toEqual(NEW_COLUMN_KEYS.filter((k) => k !== 'dripAdj' && k !== 'dripAdjUsd').concat(['drip', 'dripUsd'], HIDDEN_13));
+  expect(DEFAULT_PREFS.hidden).toEqual(NEW_COLUMN_KEYS.filter((k) => k !== 'dripAdj' && k !== 'dripAdjUsd').concat(['drip', 'dripUsd'], HIDDEN_14));
   expect(DEFAULT_PREFS.hidden).not.toContain('dripAdj');
   expect(DEFAULT_PREFS.hidden).toContain('dripMinAdj');
   const old = load(JSON.stringify({ hidden: ['sector'] }));
-  expect(old.hidden).toEqual(['sector'].concat(NEW_COLUMN_KEYS, HIDDEN_13));
+  expect(old.hidden).toEqual(['sector'].concat(NEW_COLUMN_KEYS, HIDDEN_14));
   expect(old.columnsV).toBe(COLUMNS_V);
   // turned on after the upgrade: stays on
   const later = load(JSON.stringify({ hidden: ['sector'], columnsV: COLUMNS_V }));
   expect(later.hidden).toEqual(['sector']);
   // seen version 2 with a version-2 column turned on: only the later columns get hidden, the chosen one stays
   const v2 = load(JSON.stringify({ hidden: ['sector'], columnsV: 2 }));
-  expect(v2.hidden).toEqual(['sector'].concat(NEW_COLUMNS_BY_V[3]!, NEW_COLUMNS_BY_V[4]!, NEW_COLUMNS_BY_V[5]!, NEW_COLUMNS_BY_V[6]!, NEW_COLUMNS_BY_V[7]!, HIDDEN_13));
+  expect(v2.hidden).toEqual(['sector'].concat(NEW_COLUMNS_BY_V[3]!, NEW_COLUMNS_BY_V[4]!, NEW_COLUMNS_BY_V[5]!, NEW_COLUMNS_BY_V[6]!, NEW_COLUMNS_BY_V[7]!, HIDDEN_14));
   expect(v2.hidden).not.toContain('bid');
   // seen version 3 with a version-3 column turned on and DRIP hidden: only the columns of version 4 and 5 get hidden
   const v3 = load(JSON.stringify({ hidden: ['drip'], columnsV: 3 }));
-  expect(v3.hidden).toEqual(['drip', 'dripMin', 'dripMinUsd', 'dripAdjUsd', 'dripMinAdjUsd', 'dripAdj', 'dripMinAdj', ...HIDDEN_13]);
+  expect(v3.hidden).toEqual(['drip', 'dripMin', 'dripMinUsd', 'dripAdjUsd', 'dripMinAdjUsd', 'dripAdj', 'dripMinAdj', ...HIDDEN_14]);
   // seen version 4 with Min. DRIP turned on: only the two adjusted columns get hidden
-  expect(load(JSON.stringify({ hidden: [], columnsV: 4 })).hidden).toEqual(['dripAdjUsd', 'dripMinAdjUsd', 'dripAdj', 'dripMinAdj', ...HIDDEN_13]);
+  expect(load(JSON.stringify({ hidden: [], columnsV: 4 })).hidden).toEqual(['dripAdjUsd', 'dripMinAdjUsd', 'dripAdj', 'dripMinAdj', ...HIDDEN_14]);
   // seen version 5: only the adjusted shares of versions 6 and 7 get hidden
-  expect(load(JSON.stringify({ hidden: [], columnsV: 5 })).hidden).toEqual(['dripAdj', 'dripMinAdj', ...HIDDEN_13]);
-  expect(load(JSON.stringify({ hidden: [], columnsV: 6 })).hidden).toEqual(['dripMinAdj', ...HIDDEN_13]);
-  expect(load(JSON.stringify({ hidden: [], columnsV: 7 })).hidden).toEqual(HIDDEN_13);
+  expect(load(JSON.stringify({ hidden: [], columnsV: 5 })).hidden).toEqual(['dripAdj', 'dripMinAdj', ...HIDDEN_14]);
+  expect(load(JSON.stringify({ hidden: [], columnsV: 6 })).hidden).toEqual(['dripMinAdj', ...HIDDEN_14]);
+  expect(load(JSON.stringify({ hidden: [], columnsV: 7 })).hidden).toEqual(HIDDEN_14);
   expect(load(JSON.stringify({ hidden: [], columnsV: 13 })).hidden).toEqual([]);
 });
 
@@ -137,48 +141,78 @@ test('the tax year of Fidelity Taxes: a four-digit year, else the newest one', (
 });
 
 test('a view saved before version 10 gets 52w $ and 52w % right after DRIP; a default or later order is left as it is', () => {
-  expect(withMovedColumns(['symbol', 'dripAdj', 'lastPrice', 'high52', 'sector'], 9)).toEqual(['symbol', 'dripAdj', ...RANGES, 'range52Pct', 'high52', 'high52Pct', 'lastPrice', 'sector']);
+  expect(withMovedColumns(['symbol', 'dripAdj', 'lastPrice', 'high52', 'sector'], 9)).toEqual(['symbol', 'dripAdj', ...RANGES_V12, 'range52Pct', 'high52', 'high52Pct', 'lastPrice', 'sector']);
   expect(withMovedColumns([], 9)).toEqual([]); // the default order has them there already
   expect(withMovedColumns(['high52', 'sector'], 9)).toEqual(['range52Pct', 'high52', 'sector']); // no DRIP in the order: the ranges stay out; 52W range % before 52W range (version 13)
-  expect(withMovedColumns(['symbol', 'dripAdj', 'lastPrice', 'high52'], 10)).toEqual(['symbol', 'dripAdj', ...RANGES, 'lastPrice', 'range52Pct', 'high52']);
+  expect(withMovedColumns(['symbol', 'dripAdj', 'lastPrice', 'high52'], 10)).toEqual(['symbol', 'dripAdj', ...RANGES_V12, 'lastPrice', 'range52Pct', 'high52']);
 });
 
 test('a view saved before version 11 gets the 52W range back right after Market cap, also one moved next to DRIP in version 10', () => {
-  expect(withMovedColumns(['dripAdj', 'high52', 'high52Pct', 'lastPrice', 'marketCap', 'sector'], 10)).toEqual(['dripAdj', ...RANGES, 'high52Pct', 'lastPrice', 'marketCap', 'range52Pct', 'high52', 'sector']);
-  expect(load(JSON.stringify({ columns: ['dripAdj', 'high52', 'lastPrice', 'marketCap', 'sector'], columnsV: 9 })).columns).toEqual(['dripAdj', ...RANGES, 'high52Pct', 'lastPrice', 'marketCap', 'range52Pct', 'high52', 'sector']);
-  expect(withMovedColumns(['dripAdj', 'high52', 'marketCap'], 11)).toEqual(['dripAdj', ...RANGES, 'range52Pct', 'high52', 'marketCap']);
+  expect(withMovedColumns(['dripAdj', 'high52', 'high52Pct', 'lastPrice', 'marketCap', 'sector'], 10)).toEqual(['dripAdj', ...RANGES_V12, 'high52Pct', 'lastPrice', 'marketCap', 'range52Pct', 'high52', 'sector']);
+  // loaded, it goes on through version 14: 52W range % in the place of 1Y range
+  expect(load(JSON.stringify({ columns: ['dripAdj', 'high52', 'lastPrice', 'marketCap', 'sector'], columnsV: 9 })).columns).toEqual(['dripAdj', ...RANGES, 'high52Pct', 'lastPrice', 'marketCap', 'high52', 'sector']);
+  expect(withMovedColumns(['dripAdj', 'high52', 'marketCap'], 11)).toEqual(['dripAdj', ...RANGES_V12, 'range52Pct', 'high52', 'marketCap']);
 });
 
 test('a view saved before version 12 gets the price ranges 1W to 10Y right after DRIP; hidden columns stay as they were', () => {
-  expect(RANGES).toEqual(['range1w', 'range1m', 'range1q', 'range6m', 'range1y', 'range2y', 'range3y', 'range5y', 'range10y']);
-  RANGES.forEach((k) => expect(NEW_COLUMN_KEYS).not.toContain(k));
-  expect(withMovedColumns(['fundamentals', 'dripAdjUsd', 'dripAdj', 'lastPrice', 'marketCap', 'high52'], 11)).toEqual(['fundamentals', 'dripAdjUsd', 'dripAdj', ...RANGES, 'lastPrice', 'marketCap', 'range52Pct', 'high52']);
+  RANGES_V12.forEach((k) => expect(NEW_COLUMN_KEYS).not.toContain(k));
+  expect(withMovedColumns(['fundamentals', 'dripAdjUsd', 'dripAdj', 'lastPrice', 'marketCap', 'high52'], 11)).toEqual(['fundamentals', 'dripAdjUsd', 'dripAdj', ...RANGES_V12, 'lastPrice', 'marketCap', 'range52Pct', 'high52']);
   // seen version 12: an order with the ranges moved elsewhere by the owner is kept
-  const later = ['dripAdj', 'lastPrice', ...RANGES];
+  const later = ['dripAdj', 'lastPrice', ...RANGES_V12];
   expect(withMovedColumns(later, 12)).toEqual(later);
   expect(withMovedColumns([], 11)).toEqual([]); // the default order has them there already
 });
 
 test('version 13 (owner 2026-12-07): 52W range % shown in the place of the 52W range, that one and the nine ranges hidden, once', () => {
-  expect(COLUMNS_V).toBe(13);
-  expect(DEFAULT_PREFS.columnsV).toBe(13);
   expect(HIDDEN_COLUMNS_BY_V[13]).toEqual(HIDDEN_13);
-  // a new browser and Default in the columns window: the ten hidden, 52W range % shown
-  HIDDEN_13.forEach((k) => expect(DEFAULT_PREFS.hidden).toContain(k));
-  expect(DEFAULT_PREFS.hidden).not.toContain('range52Pct');
-  // the owner's view saved with version 12: the ranges shown after DRIP, the 52W range after Market cap, Sector hidden
-  const v12 = { columns: ['fundamentals', 'dripAdjUsd', 'dripAdj', ...RANGES, 'lastPrice', 'marketCap', 'high52', 'sector'], hidden: ['sector', 'dripMin'], columnsV: 12 };
-  const saved = load(JSON.stringify(v12));
-  expect(saved.columns).toEqual(['fundamentals', 'dripAdjUsd', 'dripAdj', ...RANGES, 'lastPrice', 'marketCap', 'range52Pct', 'high52', 'sector']);
-  expect(saved.hidden).toEqual(['sector', 'dripMin', ...HIDDEN_13]);
-  expect(saved.columnsV).toBe(13);
-  // the 52W range moved by the owner: 52W range % goes where it stands
-  expect(load(JSON.stringify({ ...v12, columns: ['high52', 'dripAdj', 'marketCap'] })).columns).toEqual(['range52Pct', 'high52', 'dripAdj', 'marketCap']);
+  // the order of version 13 alone: 52W range % before the 52W range
+  expect(withMovedColumns(['dripAdj', ...RANGES_V12, 'marketCap', 'high52'], 12)).toEqual(['dripAdj', ...RANGES_V12, 'marketCap', 'range52Pct', 'high52']);
   // a hidden 52W range stays hidden once, no double entry
-  expect(load(JSON.stringify({ ...v12, hidden: ['high52'] })).hidden).toEqual(HIDDEN_13);
-  // already migrated: loaded again it stays as it is, and a later choice of the owner is kept
-  expect(load(JSON.stringify(saved))).toEqual(saved);
-  const mine = { ...saved, hidden: ['sector', 'range1y'], columns: ['range52Pct', ...saved.columns.filter((k) => k !== 'range52Pct')] };
-  expect(load(JSON.stringify(mine)).hidden).toEqual(['sector', 'range1y']);
+  expect(load(JSON.stringify({ hidden: ['high52'], columnsV: 12 })).hidden).toEqual(HIDDEN_14);
+});
+
+test('version 14 (owner 2026-12-07): 52W range % is the 1Y one of our ranges, 1W 1M 1Q 6M 52W 2Y 3Y 5Y 10Y, 1Y range gone', () => {
+  expect(COLUMNS_V).toBe(14);
+  expect(DEFAULT_PREFS.columnsV).toBe(14);
+  expect(RANGES).toEqual(['range1w', 'range1m', 'range1q', 'range6m', 'range52Pct', 'range2y', 'range3y', 'range5y', 'range10y']);
+  // a new browser and Default in the columns window: 52W range % shown, the other eight and Fidelity's 52W range hidden
+  expect(HIDDEN_14.every((k) => DEFAULT_PREFS.hidden.indexOf(k) >= 0)).toBe(true);
+  expect(DEFAULT_PREFS.hidden).not.toContain('range52Pct');
+  expect(DEFAULT_PREFS.hidden).not.toContain('range1y');
+  // v12 -> v14: the owner's view saved with version 12, the ranges shown after DRIP, the 52W range after Market cap
+  const v12 = { columns: ['fundamentals', 'dripAdjUsd', 'dripAdj', ...RANGES_V12, 'lastPrice', 'marketCap', 'high52', 'sector'], hidden: ['sector', 'dripMin'], columnsV: 12 };
+  const from12 = load(JSON.stringify(v12));
+  expect(from12.columns).toEqual(['fundamentals', 'dripAdjUsd', 'dripAdj', ...RANGES, 'lastPrice', 'marketCap', 'high52', 'sector']);
+  expect(from12.hidden).toEqual(['sector', 'dripMin', ...HIDDEN_14]);
+  expect(from12.columnsV).toBe(14);
+  // v13 -> v14: as version 13 left it, 52W range % after Market cap and 1Y range hidden
+  const v13 = { columns: ['fundamentals', 'dripAdjUsd', 'dripAdj', ...RANGES_V12, 'lastPrice', 'marketCap', 'range52Pct', 'high52', 'sector'], hidden: ['sector', 'dripMin', ...HIDDEN_13], columnsV: 13 };
+  const from13 = load(JSON.stringify(v13));
+  expect(from13.columns).toEqual(from12.columns);
+  expect(from13.hidden).toEqual(['sector', 'dripMin', ...HIDDEN_14]);
+  // v14 unchanged: loaded again it stays as it is
+  expect(load(JSON.stringify(from13))).toEqual(from13);
+  // a later manual choice is kept: 52W range % hidden or moved by the owner after version 14
+  const mine = { ...from13, hidden: ['sector', 'range52Pct'], columns: ['range52Pct', ...from13.columns.filter((k) => k !== 'range52Pct')] };
+  expect(load(JSON.stringify(mine)).hidden).toEqual(['sector', 'range52Pct']);
   expect(load(JSON.stringify(mine)).columns).toEqual(mine.columns);
+  // hidden by the owner after version 13 stays hidden; a 1Y range the owner turned on after version 13 shows 52W range %
+  expect(load(JSON.stringify({ ...v13, hidden: ['range52Pct', ...HIDDEN_13] })).hidden).toEqual(['range52Pct', ...HIDDEN_14]);
+  expect(load(JSON.stringify({ ...v13, hidden: ['range52Pct', ...HIDDEN_14] })).hidden).toEqual(HIDDEN_14);
+  // the sort, the filter and the type of 1Y range go over to 52W range %; a filter of its own wins
+  const sorted = load(JSON.stringify({ ...v13, sort: { key: 'range1y', dir: 1 }, filters: { range1y: '>50', sector: 'tech' }, types: { range1y: 'percent' } }));
+  expect([sorted.sort, sorted.filters, sorted.types]).toEqual([{ key: 'range52Pct', dir: 1 }, { sector: 'tech', range52Pct: '>50' }, { range52Pct: 'percent' }]);
+  expect(load(JSON.stringify({ ...v13, filters: { range1y: '>50', range52Pct: '<=50' } })).filters).toEqual({ range52Pct: '<=50' });
+});
+
+test('version 14 without 1Y range in the saved order: 52W range % after the nearest shorter window there, else before the nearest longer one', () => {
+  const base = { hidden: [] as string[], sort: { key: 'marketCap', dir: -1 as const }, filters: {}, types: {} };
+  expect(withReplacedColumns({ ...base, columns: ['dripAdj', 'range1w', 'range1m', 'marketCap', 'range52Pct', 'range5y'] }, 13).columns).toEqual(['dripAdj', 'range1w', 'range1m', 'range52Pct', 'marketCap', 'range5y']);
+  expect(withReplacedColumns({ ...base, columns: ['marketCap', 'range52Pct', 'dripAdj', 'range3y', 'range5y'] }, 13).columns).toEqual(['marketCap', 'dripAdj', 'range52Pct', 'range3y', 'range5y']);
+  // no range of ours in the order: left as it is
+  expect(withReplacedColumns({ ...base, columns: ['marketCap', 'range52Pct', 'high52'] }, 13).columns).toEqual(['marketCap', 'range52Pct', 'high52']);
+  expect(withReplacedColumns({ ...base, columns: [] }, 13).columns).toEqual([]);
+  // seen version 14: nothing to do
+  const mine = { ...base, columns: ['range1w', 'marketCap', 'range52Pct'] };
+  expect(withReplacedColumns(mine, 14)).toEqual(mine);
 });

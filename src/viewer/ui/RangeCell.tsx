@@ -4,8 +4,8 @@ import { RangeBar } from './RangeBar';
 import { DASH, usd } from './format';
 
 /**
- * A price range in a table cell: the bar with the diamond at the last price, the low and the high under it (the 52W range
- * and the ranges 1W to 10Y of Positions). The cell fills its column, at most 7rem: on a phone the two prices wrap onto a
+ * A price range in a table cell: the bar with the diamond at the last price, the low and the high under it (Fidelity's
+ * 52W range of Positions; our range columns show percents, ui/RangePct.tsx). The cell fills its column, at most 7rem: on a phone the two prices wrap onto a
  * second line instead of running into the next column. No range: "--", with the tooltip saying why when one is given
  */
 export function RangeCell({ last, low, high, title }: { last?: number; low?: number; high?: number; title?: string }) {

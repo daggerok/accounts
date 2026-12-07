@@ -3,7 +3,7 @@
 import { expect, test } from 'bun:test';
 import type { Position } from '../../shared/model';
 import { columnTypes, filterRows } from '../../shared/typed-columns';
-import { FIELD_COLUMNS, NEW_COLUMN_KEYS, RANGE52_PCT, RANGE_KEYS, bandStarts, columnBand, fieldText, fieldValue, isRangeKey, positionColumn, readsRanges, sortPositions } from './position-columns';
+import { FIELD_COLUMNS, NEW_COLUMN_KEYS, RANGE52_PCT, RANGE_KEYS, bandStarts, columnBand, fieldText, fieldValue, isRangeKey, positionColumn, sortPositions } from './position-columns';
 import { RANGE_WINDOWS, type SymbolRanges } from '../../shared/price-ranges';
 
 // made-up positions
@@ -104,8 +104,10 @@ test('thin dividers: a line where F, the DRIPs and the Fidelity columns meet, in
   expect(bandStarts([])).toEqual([]);
 });
 
-test('the price ranges 1W to 10Y are a band of their own between the DRIPs and the Fidelity columns', () => {
+test('the price ranges 1W to 10Y are a band of their own between the DRIPs and the Fidelity columns, 52W range % the 1Y one', () => {
   const nine = RANGE_WINDOWS.map((w) => RANGE_KEYS[w]);
+  expect(nine).toEqual(['range1w', 'range1m', 'range1q', 'range6m', RANGE52_PCT, 'range2y', 'range3y', 'range5y', 'range10y']);
+  expect(isRangeKey('range1y')).toBe(false); // gone since columns version 14
   nine.forEach((k) => { expect(columnBand(k)).toBe('range'); expect(isRangeKey(k)).toBe(true); });
   expect(columnBand('high52')).toBe('fidelity'); // Fidelity's own 52-week range stays among its columns
   expect(isRangeKey('high52')).toBe(false);
@@ -131,6 +133,11 @@ test('a range column sorts and filters by where the last price sits, 0..100%, th
   // a window the security is too young for is empty
   expect(positionColumn('range2y').value!(ps[3]!)).toBeUndefined();
   expect(syms(filterRows(ps, [col], { range1m: 'percent' }, { range1m: '>50' }))).toBe('HIGH NEW');
+  // the header examples: <=50 = in the lower half; 1W =0 = at or under every close of the week
+  expect(syms(filterRows(ps, [col], { range1m: 'percent' }, { range1m: '<=50' }))).toBe('LOW');
+  const week = positionColumn('range1w');
+  const lows = ps.concat(pos('UNDER', { lastPrice: 38, ranges: full(40, 60) }), pos('AT', { lastPrice: 40, ranges: full(40, 60) }));
+  expect(syms(filterRows(lows, [week], { range1w: 'percent' }, { range1w: '=0' }))).toBe('UNDER AT');
 });
 
 test('52W range %: where the last price sits in our own 1Y range, sorted and filtered as a percent, "--" and empty cells last', () => {
@@ -147,11 +154,11 @@ test('52W range %: where the last price sits in our own 1Y range, sorted and fil
   expect(syms(sortPositions(ps, RANGE52_PCT, 1))).toBe('LOW MID TOP NONE');
   expect(syms(filterRows(ps, [col], { range52Pct: 'percent' }, { range52Pct: '>50' }))).toBe('TOP');
   expect(syms(filterRows(ps, [col], { range52Pct: 'percent' }, { range52Pct: '>=50' }))).toBe('MID TOP');
-  // it needs the price ranges data like the nine, but stands among Fidelity's columns: no band, no divider of its own
-  expect(readsRanges(RANGE52_PCT)).toBe(true);
-  expect(readsRanges('range1y')).toBe(true);
-  expect(readsRanges('high52')).toBe(false);
-  expect(isRangeKey(RANGE52_PCT)).toBe(false);
-  expect(columnBand(RANGE52_PCT)).toBe('fidelity');
-  expect(bandStarts(['dripAdj', 'marketCap', RANGE52_PCT, 'high52'])).toEqual([1]);
+  // the discount filter: in the lower half of the year
+  expect(syms(filterRows(ps, [col], { range52Pct: 'percent' }, { range52Pct: '<=50' }))).toBe('MID LOW');
+  // one of our range columns: it reads the price ranges data and stands in their band
+  expect(isRangeKey(RANGE52_PCT)).toBe(true);
+  expect(isRangeKey('high52')).toBe(false);
+  expect(columnBand(RANGE52_PCT)).toBe('range');
+  expect(bandStarts(['dripAdj', RANGE52_PCT, 'marketCap', 'high52'])).toEqual([1, 2]);
 });
