@@ -1,0 +1,105 @@
+/// <reference lib="esnext" />
+// The rules of the Line | Candles view of a balance chart (plan accounts-candles-plan, owner 2026-12-07): which intervals
+// are honest for the scope, which interval and view are drawn, the candles of the chosen period in dollars or as a unit
+// price, and the words of a disabled control. Pure; ui/ChartControls.tsx and ui/BalanceChart.tsx only draw what this gives
+import { CANDLE_INTERVALS, alignFlows, bucketKey, candleSupport, shownInterval, toCandles, unitSeries, type Candle, type CandleSource, type DatedFlow, type Interval, type Support } from '../../shared/candles';
+import type { Point } from '../../shared/history';
+import type { CandleMode, ChartPick, ChartView } from './chart-pick';
+import { t } from './i18n';
+
+/** one source of the scope: its own points, its name in a hint, and the money put in (plus) or taken out (minus) */
+export interface FlowSource extends CandleSource { flows: readonly DatedFlow[] }
+
+export interface CandleState {
+  /** the support of every interval, D included (always `day`) */
+  support: Record<Interval, Support>;
+  /** the interval drawn: the chosen one when supported, else the nearest longer supported one, else the longest shorter one; null when none is */
+  interval: Interval | null;
+  /** the view drawn: Candles only when picked and an interval is drawn */
+  view: ChartView;
+  /** why Candles is off: no interval is honest for the scope; the first failing interval (W) and its reason */
+  off: { interval: Interval; support: Support } | null;
+}
+
+/** what a balance chart shows for the owner's pick over these sources (the saved pick itself never changes) */
+export function candleState(sources: readonly CandleSource[], pick: ChartPick, today: string): CandleState {
+  const support = {} as Record<Interval, Support>;
+  CANDLE_INTERVALS.forEach((i) => { support[i] = candleSupport(sources, i, today); });
+  const supported = CANDLE_INTERVALS.filter((i) => support[i].ok);
+  // a saved Y on a history inside one year: no longer interval, so the longest supported shorter one is drawn
+  const interval = shownInterval(pick.interval, supported) ?? supported[supported.length - 1] ?? null;
+  const first = CANDLE_INTERVALS.find((i) => i !== 'D' && !support[i].ok) ?? 'W';
+  return {
+    support,
+    interval,
+    view: pick.view === 'candles' && interval ? 'candles' : 'line',
+    off: supported.length ? null : { interval: first, support: support[first] },
+  };
+}
+
+/**
+ * The line the candles are made of: the balance itself, or for Return a unit price from 100 with the money in and out
+ * of every source taken out, each source's flows moved to its own next point first (shared/candles.ts alignFlows)
+ */
+export function candleLine(line: readonly Point[], sources: readonly FlowSource[], mode: CandleMode): Point[] {
+  if (mode === 'balance') return line.slice();
+  const flows = sources.reduce<DatedFlow[]>((all, s) => all.concat(alignFlows(s.points, s.flows)), []);
+  return unitSeries(line, flows);
+}
+
+/**
+ * Candles of a line over several sources: `n` of a candle is the smallest count of own points among the sources in its
+ * bucket (a carried 401k value adds no close of its own); one source keeps the count of the line. Points before the
+ * first candle (the merged line starts when every source has a value) are not counted
+ */
+export function withOwnCounts(candles: readonly Candle[], sources: readonly CandleSource[], interval: Interval): Candle[] {
+  if (sources.length < 2 || !candles.length) return candles.slice();
+  const start = candles[0]!.from;
+  const counts = sources.map((s) => {
+    const m = new Map<string, number>();
+    s.points.forEach((p) => { if (p.date >= start && p.value !== 0) { const k = bucketKey(p.date, interval); m.set(k, (m.get(k) ?? 0) + 1); } });
+    return m;
+  });
+  return candles.map((c) => ({ ...c, n: Math.min(...counts.map((m) => m.get(c.key) ?? 0)) }));
+}
+
+/** the candles of a line in one interval, for the chosen mode, with the counts of their own points */
+export function buildCandles(line: readonly Point[], sources: readonly FlowSource[], mode: CandleMode, interval: Interval, today: string): Candle[] {
+  return withOwnCounts(toCandles(candleLine(line, sources, mode), interval, today), sources, interval);
+}
+
+/**
+ * The candles of a period: those with a close on or after its first day (`from`, null = All); a period shorter than two
+ * candles (1M with M candles) reaches back to the last two, so the chart never shows a single candle
+ */
+export function periodCandles(candles: readonly Candle[], from: string | null, least = 2): Candle[] {
+  const inside = from === null ? candles.slice() : candles.filter((c) => c.date >= from);
+  return inside.length >= least ? inside : candles.slice(-least);
+}
+
+/** the change of a candle in percent of its open; null when it opens at 0 or below */
+export const candleChange = (c: Pick<Candle, 'open' | 'close'>): number | null => (c.open > 0 ? ((c.close - c.open) / c.open) * 100 : null);
+
+/**
+ * How far the daily 401k table is (shared/adp/mykplan.ts daysProgress): the days answered of all since the first money,
+ * and the name the 401k has as a candle source
+ */
+export interface DaysProgress { source: string; done: number; total: number }
+
+/**
+ * The words of a disabled interval or of a disabled Candles switch. W or M sparse because of the 401k while its daily
+ * table is still being read (plan section 7: "the viewer shows the same count as the hint of a disabled W or M pill"):
+ * how far the read is instead, they unlock by themselves when it is done
+ */
+export function supportHint(s: Support, interval: Interval, progress?: DaysProgress | null): string {
+  if (s.reason === 'day') return t('A day has one value: see Line');
+  if (s.reason === 'short' || !s.source) return t('Not enough history for candles');
+  const source = s.source;
+  if (progress && progress.source === source && progress.done < progress.total && (interval === 'W' || interval === 'M')) {
+    return t('401k daily balances: {done} of {total} days read', { done: progress.done, total: progress.total });
+  }
+  if (interval === 'W') return t('{source} has fewer than two values per week', { source });
+  if (interval === 'M') return t('{source} has fewer than two values per month', { source });
+  if (interval === 'Q') return t('{source} has fewer than two values per quarter', { source });
+  return t('{source} has fewer than two values per year', { source });
+}

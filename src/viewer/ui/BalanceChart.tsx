@@ -1,9 +1,15 @@
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { periodGain, periodsFor, shownPeriod, periodLabel, periodSlice, type Period, type Point } from '../../shared/history';
+import { buildCandles, candleState, periodCandles, type DaysProgress, type FlowSource } from '../app/candle-view';
+import { pickOf, withPick, type ChartPick, type PeriodPref } from '../app/chart-pick';
+import { localToday } from '../app/derive';
 import { headPeriods, type Flow } from '../app/pnl';
 import { roomHeight } from '../app/fit';
 import { t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
+import { CandleChart } from './CandleChart';
+import { ChartControls } from './ChartControls';
+import { shortUsd, usd } from './format';
 import { LineChart } from './LineChart';
 import { Pills } from './Pills';
 import { ChangeRow } from './BalanceHead';
@@ -17,8 +23,9 @@ const pnlText = (p: Period, short = false): string => (p === 'All' ? t('All-time
 /** the P&L of a period: the gain with the money put in or taken out during it set aside (shared/history.ts periodGain) */
 export type Flows = readonly Flow[];
 
-// the pref that holds a page's period: Fidelity Summary and ADP Summary each keep their own (owner 2026-11-30)
-export type PeriodPref = 'period' | 'adpPeriod' | 'mixPeriod';
+// the pref that holds a page's period: Fidelity Summary and ADP Summary each keep their own (owner 2026-11-30); it also
+// keys the page's Line | Candles pick (app/chart-pick.ts)
+export type { PeriodPref };
 
 /**
  * The P&L lines under the balance, rows of the card's Today table (owner 2026-11-24: under Today, aligned): the chosen
@@ -49,7 +56,17 @@ export const CARD_CHART_HEIGHT = 180;
 /** the zoomed chart's height before its box is measured */
 const BIG_CHART_FALLBACK = 480;
 
-export function BalanceChart({ series, big, empty, of = 'period', flows, exact, tall }: { series: Point[]; big?: boolean; empty?: string; of?: PeriodPref; flows: Flows; exact?: Exact; tall?: number }) {
+/** a unit price on the value lines and in the tooltip: 2 decimals, no dollar sign */
+const unit = (v: number): string => v.toFixed(2);
+
+// `sources`: the sources of the scope, each with its own points and money in and out (the Combined page passes Fidelity
+// and the 401k); without it the series is one source named `source`. They decide which candle intervals are honest and
+// take the money out of the Return candles (app/candle-view.ts). `today`: the owner's date, the candle of today's bucket is
+// live. `progress`: how far the daily 401k table is, said by a W or M pill the 401k keeps off
+export function BalanceChart({ series, big, empty, of = 'period', flows, exact, tall, sources, source = 'Fidelity', today = localToday(), progress }: {
+  series: Point[]; big?: boolean; empty?: string; of?: PeriodPref; flows: Flows; exact?: Exact; tall?: number;
+  sources?: readonly FlowSource[]; source?: string; today?: string; progress?: DaysProgress | null;
+}) {
   const pr = useStore(prefs);
   const room = useRef<HTMLDivElement>(null);
   // only the periods the series covers, then All; a chosen period the series does not cover draws All
@@ -58,6 +75,14 @@ export function BalanceChart({ series, big, empty, of = 'period', flows, exact, 
   const ch = exact?.(period) ?? periodGain(series, flows, period);
   const text = pnlText(period);
   const up = (ch?.change ?? 0) >= 0;
+  // Line or Candles (owner 2026-12-07): the page's own pick, what the scope's data allows, the candles of the period
+  const pick = pickOf(pr.balanceChart, of);
+  const srcs = useMemo((): readonly FlowSource[] => sources ?? [{ id: source, points: series, flows }], [sources, source, series, flows]);
+  const state = useMemo(() => candleState(srcs, pick, today), [srcs, pick.view, pick.interval, today]);
+  const candles = useMemo(() => (state.view === 'candles' && state.interval ? buildCandles(series, srcs, pick.mode, state.interval, today) : []), [state.view, state.interval, series, srcs, pick.mode, today]);
+  const shown = periodCandles(candles, period === 'All' ? null : slice[0]?.date ?? null);
+  const balances = useMemo(() => new Map(series.map((p) => [p.date, p.value] as [string, number])), [series]);
+  const onPick = (change: Partial<ChartPick>) => setPrefs({ balanceChart: withPick(prefs.get().balanceChart, of, change) });
   // every period on the card and in the zoom, in an EdgeScrollRow: what does not fit scrolls sideways, the fading side
   // with ‹ › says more are there and the chosen period is brought into view (owner 2026-11-28)
   const chips = (
@@ -70,14 +95,22 @@ export function BalanceChart({ series, big, empty, of = 'period', flows, exact, 
   // its box gets between the line above and the periods below (app/fit.ts roomHeight)
   const measured = useBoxHeight(room, !!big);
   const height = big ? roomHeight({ measured, fallback: BIG_CHART_FALLBACK }) : tall ?? CARD_CHART_HEIGHT;
-  const chart = series.length >= 2 ? <LineChart points={slice} up={up} height={height} />
-    : <div className="flex items-center justify-center rounded-lg border border-dashed border-slate-200 text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400" style={{ height }} data-chart-empty>{empty ?? t('No balance history yet')}</div>;
+  const balanceMode = pick.mode === 'balance';
+  const chart = series.length < 2
+    ? <div className="flex items-center justify-center rounded-lg border border-dashed border-slate-200 text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400" style={{ height }} data-chart-empty>{empty ?? t('No balance history yet')}</div>
+    : state.view === 'candles' && shown.length
+      ? <CandleChart candles={shown} height={height} format={balanceMode ? usd : unit} label={balanceMode ? shortUsd : unit} balanceAt={balanceMode ? undefined : (d) => balances.get(d) ?? null} />
+      : <LineChart points={slice} up={up} height={height} />;
   return (
     <div className={`flex flex-col gap-2 ${big ? 'min-h-0 flex-1' : ''}`} data-balance-chart={big ? 'big' : 'card'}>
       {big && head}
+      {/* Line | Candles, the interval and % | $ above the chart, the same in the card and in ⤢; always shown */}
+      <ChartControls pick={pick} state={state} onPick={onPick} progress={progress} />
       {/* no history yet: the chart's place and the periods stay, so the card keeps its size (owner 2026-11-30: "we should
           see all the controls no matter if there are some elements or not ... so our plates will jump less") */}
-      {big ? <div ref={room} className="min-h-0 flex-1 overflow-hidden" data-chart-room>{chart}</div> : chart}
+      {/* the room clips sideways only: the crosshair's tooltip stands above the chart (ChartTip), over the line and the
+          controls, and an overflow-hidden room cut it off in ⤢ */}
+      {big ? <div ref={room} className="min-h-0 flex-1 overflow-x-clip" data-chart-room>{chart}</div> : chart}
       {chips}
     </div>
   );

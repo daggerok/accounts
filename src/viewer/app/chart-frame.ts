@@ -39,3 +39,34 @@ export function chartFrame({ values, count, width, height, label, lastDate }: { 
   const dateWidth = Math.ceil(lastDate.length * 6.4);
   return { min, max, levels, pad, w, h, y, columns: chartColumns(count, w, rowGap, dateWidth) };
 }
+
+/** the widest a candle body gets, so three yearly candles on a wide chart do not turn into blocks */
+export const MAX_CANDLE_BODY = 32;
+
+export interface Slots {
+  /** the width of one item's slot */
+  slot: number;
+  /** the body width of a candle: 70% of the slot, at least 1 px, at most MAX_CANDLE_BODY */
+  body: number;
+  /** the x of an item: the middle of its slot */
+  x: (i: number) => number;
+  /** the item under a pointer `px` pixels from the box's left edge, kept inside the items */
+  at: (px: number) => number;
+}
+
+/**
+ * The x mapping of a chart whose items stand in equal slots across the plot (ui/CandleChart.tsx): item i in the slot
+ * `i - from`. The one place a chart window (phase 4 of the candles plan: zoom and pan) plugs in: it passes the first item
+ * shown as `from` and the items shown as `count`
+ */
+export function slots(count: number, frame: Pick<ChartFrame, 'pad' | 'w'>, from = 0): Slots {
+  const n = Math.max(1, count);
+  const slot = frame.w / n;
+  const body = Math.min(MAX_CANDLE_BODY, Math.max(1, Math.floor(slot * 0.7)));
+  return {
+    slot,
+    body,
+    x: (i) => frame.pad.l + (i - from + 0.5) * slot,
+    at: (px) => from + Math.max(0, Math.min(n - 1, Math.floor((px - frame.pad.l) / slot))),
+  };
+}

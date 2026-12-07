@@ -7,6 +7,7 @@ import { asSplits } from './split';
 import { asNoticeCorner, type NoticeCorner } from './notice-corner';
 import { asNoticeFilter, type NoticeFilter } from './notice-filter';
 import { asFundView, asTvIntervals, type FundView, type TvInterval } from './tv-chart';
+import { asBalanceCharts, type BalanceCharts } from './chart-pick';
 import { ALL_PERIODS, periodAlias, type Period } from '../../shared/history';
 import { createStore } from '../../shared/store';
 import { cleanFilters, cleanTypes, type ColumnType } from '../../shared/typed-columns';
@@ -44,6 +45,9 @@ export interface Prefs {
   period: Period; // the balance chart's period of Fidelity Summary
   adpPeriod: Period; // the same of ADP Summary: each page its own (owner 2026-11-30: "do not store same values for completly different pages")
   mixPeriod: Period; // the same of the Combined Summary of Fidelity and the 401k
+  // Line or Candles, the candle interval and Return or Balance of each page's balance chart, keyed by its period pref
+  // (app/chart-pick.ts; owner 2026-12-07: each page keeps its own)
+  balanceChart: BalanceCharts;
   summaryView: SummaryView; // Summary under a mix of Fidelity and the 401k: Combined (first, the owner's pick 2026-12-03) or Separate
   views: Record<string, 'bars' | 'pie'>; // each allocation card its own view (owner 2026-11-23: not one global switch)
   moversBy: 'pct' | 'usd'; // top and bottom movers by % or $
@@ -89,7 +93,7 @@ export interface Prefs {
   noticesFilter: NoticeFilter;
 }
 
-export const DEFAULT_PREFS: Prefs = { scope: [ROOT], tab: 'summary', navV: 2, sort: { key: 'marketCap', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), columnsV: 14, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'DTM', dividendsWhen: 'upcoming', dividendsPastWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', mixPeriod: '1Y', summaryView: 'combined', adpActivityPeriod: asActivityPeriod(undefined), fundamentalsView: 'page', fundamentalsIntervals: ['D'], fundamentalsBefore: [], fundamentalsSplit: {}, noticesAt: 'top-right', fundamentalsOpen: '', taxYear: '', noticesFilter: 'all' };
+export const DEFAULT_PREFS: Prefs = { scope: [ROOT], tab: 'summary', navV: 2, sort: { key: 'marketCap', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), columnsV: 14, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'DTM', dividendsWhen: 'upcoming', dividendsPastWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', mixPeriod: '1Y', balanceChart: {}, summaryView: 'combined', adpActivityPeriod: asActivityPeriod(undefined), fundamentalsView: 'page', fundamentalsIntervals: ['D'], fundamentalsBefore: [], fundamentalsSplit: {}, noticesAt: 'top-right', fundamentalsOpen: '', taxYear: '', noticesFilter: 'all' };
 const KEY = 'accounts.prefs';
 
 /** the navigation of the scope tree (owner 2026-12-03); prefs kept before it are moved over once */
@@ -137,6 +141,7 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
       period: (ALL_PERIODS as readonly string[]).indexOf(periodAlias(String(p.period))) >= 0 ? (periodAlias(String(p.period)) as Period) : '1Y',
       adpPeriod: (ALL_PERIODS as readonly string[]).indexOf(periodAlias(String(p.adpPeriod))) >= 0 ? (periodAlias(String(p.adpPeriod)) as Period) : '1Y',
       mixPeriod: (ALL_PERIODS as readonly string[]).indexOf(periodAlias(String(p.mixPeriod))) >= 0 ? (periodAlias(String(p.mixPeriod)) as Period) : '1Y',
+      balanceChart: asBalanceCharts(p.balanceChart),
       summaryView: p.summaryView === 'separate' ? 'separate' : 'combined',
       views: p.views && typeof p.views === 'object' && !Array.isArray(p.views) ? p.views : {},
       moversBy: p.moversBy === 'usd' ? 'usd' : 'pct',

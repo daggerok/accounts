@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { adpFlows, adpHoldings, adpIn, adpSeries, adpTotals, type AdpStore } from '../../shared/adp/mykplan';
+import { adpFlows, adpHoldings, adpIn, adpSeries, adpTotals, daysProgress, type AdpStore } from '../../shared/adp/mykplan';
 import { AdpHistoryTable } from './AdpHistoryTable';
 import { ContributionRates } from './ContributionRates';
 import { adpSlices, fundInfo } from '../app/adp-fund';
@@ -45,6 +45,8 @@ function HistoryTotals({ shown }: { shown: AdpRow[] }) {
 // `fit`: drawn under another part of the page (Separate under Fidelity Summary), where the footer is far below the card
 export const AdpSummary = memo(function AdpSummary({ store, hidden, today, rest: onlyRest, fit }: { store: AdpStore; hidden: readonly AdpSourceChip[]; today: string; rest?: boolean; fit?: boolean }) {
   const series = useMemo(() => adpSeries(store), [store]);
+  // how far the daily table is: the hint of a W or M candle pill while the past days are read
+  const progress = useMemo(() => ({ source: t('ADP 401k'), ...daysProgress(store) }), [store]);
   const holdings = useMemo(() => adpHoldings(store), [store]);
   const slices = useMemo(() => adpSlices(holdings), [holdings]);
   // the balance is the whole 401k (mykplan gives it per fund, not per source); the contributions and the earnings
@@ -110,7 +112,7 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today, rest:
           the same rows: Total return, Growth, Dividends, Cost basis (what was put in) at the bottom; no Cash or Pending
           (owner: "cash is not applicable for 401k"), the read time in the tabs bar */}
       <BalanceCard id="adp-balance" head="adp" pulse={mark(value, gain)} title={t('ADP 401k')}
-        series={series} of="adpPeriod" flows={flows} empty={read ? undefined : noBalance} tall={tall} value={read ? usd(value) : '--'}
+        series={series} of="adpPeriod" flows={flows} empty={read ? undefined : noBalance} tall={tall} source={t('ADP 401k')} today={today} progress={progress} value={read ? usd(value) : '--'}
         lines={<PnlRows series={series} of="adpPeriod" flows={flows} />}
         facts={<>
           <ReturnFacts facts={facts} />
