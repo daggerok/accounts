@@ -69,12 +69,15 @@ export function buildCandles(line: readonly Point[], sources: readonly FlowSourc
 }
 
 /**
- * The candles of a period: those with a close on or after its first day (`from`, null = All); a period shorter than two
- * candles (1M with M candles) reaches back to the last two, so the chart never shows a single candle
+ * The first candle of a period: the first with a close on or after its first day (`from`, null = All); a period shorter
+ * than two candles (1M with M candles) reaches back to the last two, so the chart never starts on a single candle. The
+ * chart gets every candle and starts its window here (app/chart-window.ts), so a zoom out shows the older ones
  */
-export function periodCandles(candles: readonly Candle[], from: string | null, least = 2): Candle[] {
-  const inside = from === null ? candles.slice() : candles.filter((c) => c.date >= from);
-  return inside.length >= least ? inside : candles.slice(-least);
+export function periodStart(candles: readonly { date: string }[], from: string | null, least = 2): number {
+  const last = Math.max(0, candles.length - least);
+  if (from === null) return 0;
+  const i = candles.findIndex((c) => c.date >= from);
+  return i < 0 ? last : Math.min(i, last);
 }
 
 /** the change of a candle in percent of its open; null when it opens at 0 or below */

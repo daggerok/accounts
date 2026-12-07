@@ -3,7 +3,7 @@ import { CANDLE_INTERVALS, type Interval } from '../../shared/candles';
 import { supportHint, type CandleState, type DaysProgress } from '../app/candle-view';
 import type { CandleInterval, ChartPick } from '../app/chart-pick';
 import { t } from '../app/i18n';
-import { CandlesIcon, LineIcon } from './icons';
+import { CandlesIcon, ICON_BUTTON, LineIcon, ResetIcon } from './icons';
 import { GROUP_GAP, Pills } from './Pills';
 import { Toggle } from './Toggle';
 
@@ -14,7 +14,9 @@ import { Toggle } from './Toggle';
 // buckets hold too few values (app/candle-view.ts), D always (a day has one value); in the Line view the interval and the
 // % | $ wait for the candles. The thumbs show what is drawn; the saved pick stays as it was (`onPick` changes it)
 // `progress`: how far the daily 401k table is, the hint of W and M while it is read
-export function ChartControls({ pick, state, onPick, progress }: { pick: ChartPick; state: CandleState; onPick: (change: Partial<ChartPick>) => void; progress?: DaysProgress | null }) {
+// ↺ (phase 4, zoom and pan): back to the chosen period, off while the chart shows it (`zoomed` false); a double click on
+// the chart and a period pill do the same
+export function ChartControls({ pick, state, onPick, progress, zoomed, onReset }: { pick: ChartPick; state: CandleState; onPick: (change: Partial<ChartPick>) => void; progress?: DaysProgress | null; zoomed: boolean; onReset: () => void }) {
   const line = state.view === 'line';
   const intervalOff = (v: Interval): string | null => {
     if (line) return t('Intervals are for candles');
@@ -28,10 +30,15 @@ export function ChartControls({ pick, state, onPick, progress }: { pick: ChartPi
         onChange={(view) => onPick({ view })} />
       <Pills items={CANDLE_INTERVALS} value={state.interval ?? pick.interval} label={t('Interval')} labelOf={(v) => v} dense
         disabledOf={intervalOff} onChange={(v) => { if (v !== 'D') onPick({ interval: v as CandleInterval }); }} />
-      <Toggle value={pick.mode} label={t('Return or balance')}
-        a={{ value: 'return', text: '%', title: t('Return: a unit price from 100, the money put in and taken out set aside') }} b={{ value: 'balance', text: '$', title: t('Balance in dollars') }}
-        disabled={line} hint={t('Return and Balance are for candles')}
-        onChange={(mode) => onPick({ mode })} />
+      {/* % | $ and ↺ as one group: the row stays one line on a 375 px phone (the ↺ drawing without its side padding, its
+          hit area kept) */}
+      <span className="flex items-center gap-2">
+        <Toggle value={pick.mode} label={t('Return or balance')}
+          a={{ value: 'return', text: '%', title: t('Return: a unit price from 100, the money put in and taken out set aside') }} b={{ value: 'balance', text: '$', title: t('Balance in dollars') }}
+          disabled={line} hint={t('Return and Balance are for candles')}
+          onChange={(mode) => onPick({ mode })} />
+        <button type="button" className={`${ICON_BUTTON} -mx-1`} disabled={!zoomed} onClick={onReset} title={t('Reset zoom')} aria-label={t('Reset zoom')} data-zoom-reset><ResetIcon /></button>
+      </span>
     </div>
   );
 }
