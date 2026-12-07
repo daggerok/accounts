@@ -36,7 +36,7 @@ test('the cell: the bar with the diamond and the two prices under it, or "--" wi
   await act(async () => root.unmount());
 });
 
-test('Positions: nine range columns right after the DRIPs, shown, drawn from the ranges loaded, a tooltip per cell, Russian names', async () => {
+test('Positions: 52W range % shown by default in the place of the 52W range; the nine range columns right after the DRIPs once turned on, drawn from the ranges loaded, a tooltip per cell, Russian names', async () => {
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { Positions } = await import('./Positions');
@@ -54,15 +54,27 @@ test('Positions: nine range columns right after the DRIPs, shown, drawn from the
   const root = createRoot(document.getElementById('root')!);
   await act(async () => root.render(<Positions ds={ds} accounts={[acct]} />));
   // the first row of the head: one cell a column, Symbol first
-  const keys = Array.from(document.querySelectorAll('[data-positions-head] tr:first-child th')).map((th) => th.getAttribute('data-col'));
+  const headKeys = () => Array.from(document.querySelectorAll('[data-positions-head] tr:first-child th')).map((th) => th.getAttribute('data-col'));
+  const rowOf = (symbol: string) => Array.from(document.querySelectorAll('[data-positions-box] tbody tr')).find((tr) => tr.querySelector('td')?.textContent?.startsWith(symbol))!;
+  // the defaults (owner 2026-12-07): 52W range % right after Market cap, Fidelity's 52W range and the nine ranges hidden
+  const first = headKeys();
+  expect(first.slice(first.indexOf('marketCap'), first.indexOf('marketCap') + 2)).toEqual(['marketCap', 'range52Pct']);
+  expect(first).not.toContain('high52');
+  RANGE_WINDOWS.forEach((w) => expect(first).not.toContain(`range${w.toLowerCase()}`));
+  // read from the ranges loaded although no range column is shown: BBBB 24.05 in 19.75..24.80, EEEE 55 in 40..60, NNNN none
+  const pctCell = (symbol: string) => rowOf(symbol).querySelectorAll('td')[first.indexOf('range52Pct')]!;
+  expect([pctCell('BBBB').textContent, pctCell('EEEE').textContent, pctCell('NNNN').textContent]).toEqual(['85.15%', '75.00%', '--']);
+  expect(pctCell('NNNN').querySelector<HTMLElement>('[title]')!.title).toBe('no price history for this symbol yet');
+  expect(pctCell('BBBB').querySelector<HTMLElement>('[title]')!.title).toStartWith('$19.75 - $24.80, closes ');
+  expect(document.querySelector('[data-positions-head] th[data-col="range52Pct"]')!.textContent).toStartWith('52W range %');
+  // the nine turned on in the columns window
+  await act(async () => { setPrefs({ hidden: DEFAULT_PREFS.hidden.filter((k) => !k.startsWith('range')) }); });
+  const keys = headKeys();
   const at = (key: string) => keys.indexOf(key);
   expect(keys.slice(at('dripAdj'), at('dripAdj') + 11)).toEqual(['dripAdj', 'range1w', 'range1m', 'range1q', 'range6m', 'range1y', 'range2y', 'range3y', 'range5y', 'range10y', 'todayGlPct']);
   expect(document.querySelector('[data-positions-head] th[data-col="range1m"]')!.textContent).toStartWith('1M range');
   // per row: the cells with a bar (52W has no data here); BBBB is young: 1W to 1Y only
-  const bars = (symbol: string) => {
-    const row = Array.from(document.querySelectorAll('[data-positions-box] tbody tr')).find((tr) => tr.querySelector('td')?.textContent?.startsWith(symbol))!;
-    return row.querySelectorAll('[data-range]').length;
-  };
+  const bars = (symbol: string) => rowOf(symbol).querySelectorAll('[data-range]').length;
   expect([bars('BBBB'), bars('EEEE'), bars('NNNN')]).toEqual([5, 9, 0]);
   const titles = Array.from(document.querySelectorAll<HTMLElement>('[data-positions-box] tbody [title]')).map((e) => e.title);
   expect(titles).toContain('$23.30 - $24.80, closes Nov-04-2026 to Dec-04-2026, Stocks app');
@@ -73,6 +85,7 @@ test('Positions: nine range columns right after the DRIPs, shown, drawn from the
   expect(document.querySelector('style[data-dividers]')!.textContent).toContain(`nth-child(${at('range10y') + 2})`);
   await act(async () => { lang.set('ru'); });
   expect(document.querySelector('[data-positions-head] th[data-col="range1m"]')!.textContent).toStartWith('Диапазон 1М');
+  expect(document.querySelector('[data-positions-head] th[data-col="range52Pct"]')!.textContent).toStartWith('Диапазон 52 нед. %');
   await act(async () => { lang.set('en'); });
   await act(async () => root.unmount());
   // the state was fresh and held every symbol: nothing was asked of the network

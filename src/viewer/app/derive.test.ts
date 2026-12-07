@@ -6,7 +6,7 @@ import { ROWS, SIDEBAR } from '../../shared/fixtures/grid';
 import type { Account, Position } from '../../shared/model';
 import { buildDataset } from '../../shared/parse';
 import { positionColumn, sortPositions } from './position-columns';
-import { median, incomeMedian, dripMin, asKind, securityKind, moveChip, moveAccount, moveGroup, stepMove, orderAccounts, sortAccounts, allocation, groupsOf, movers, near52, positionsIn, rangeRows, payoutParts, payDatesIn, securitiesBySymbol, incomeFacts, ofKind, toggleKind, kindOn, addMonths, localToday, incomeIn, periodBounds, range52Pct, rangePos, posIn, windowOf, windowPos, totalsOf, upcomingDividends, payoutTotal, weightedRate, adjustedDrip, rowDripAdj, rowDripAdjUsd, yieldNote, sortDividends, toggleDivSort, asDivSorts, divChips, divSizeOf, toggleDivChip, setDivSize, asDivSize, dripGap, perPayment, windowEnd, asDivWindow, symbolDrip, dripToBuy, dripMinAdj, dripMinAdjUsd, DRIP_MARGIN } from './derive';
+import { median, incomeMedian, dripMin, asKind, securityKind, moveChip, moveAccount, moveGroup, stepMove, orderAccounts, sortAccounts, allocation, groupsOf, movers, near52, positionsIn, rangeRows, payoutParts, payDatesIn, securitiesBySymbol, incomeFacts, ofKind, toggleKind, kindOn, addMonths, localToday, incomeIn, periodBounds, range52Pct, ownRange52Pct, rangePos, posIn, windowOf, windowPos, totalsOf, upcomingDividends, payoutTotal, weightedRate, adjustedDrip, rowDripAdj, rowDripAdjUsd, yieldNote, sortDividends, toggleDivSort, asDivSorts, divChips, divSizeOf, toggleDivChip, setDivSize, asDivSize, dripGap, perPayment, windowEnd, asDivWindow, symbolDrip, dripToBuy, dripMinAdj, dripMinAdjUsd, DRIP_MARGIN } from './derive';
 import { kindOf } from '../../shared/security-kind';
 
 const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: 't' });
@@ -557,4 +557,19 @@ test('where a price sits in a range: the 52-week one and a price range window, w
   expect(windowOf({ ...p, lastPrice: 23 }, '1W')).toEqual({ low: 23, high: 24.1 });
   expect(windowPos(p, '2Y')).toBeNull();
   expect(windowPos({ ...p, ranges: undefined }, '1W')).toBeNull();
+});
+
+test('52W range %: where the last price sits in our own 1Y range, 0 at the low, 100 at the high, null without a 1Y range', () => {
+  const ranges = { asOf: '2026-12-04', close: 30, since: '2025-03-05', low: [25, 25, 22, 21, 20, null, null, null, null], high: [30, 31, 35, 38, 40, null, null, null, null], source: 'stocks' as const };
+  const p: Position = { account: 'A', kind: 'position', symbol: 'CCCC', description: '', lastPrice: 30, ranges, fields: {} };
+  expect(ownRange52Pct(p)).toBeCloseTo(50); // 20..40, at 30
+  expect(ownRange52Pct({ ...p, lastPrice: 20 })).toBe(0);
+  expect(ownRange52Pct({ ...p, lastPrice: 45 })).toBe(100); // a new high: the year widens to it
+  expect(ownRange52Pct({ ...p, lastPrice: 15 })).toBe(0); // a new low the same way
+  // Fidelity's own 52-week low and high play no part
+  expect(ownRange52Pct({ ...p, low52: 29, high52: 31 })).toBeCloseTo(50);
+  // under a year of history, or none at all: no 1Y range
+  expect(ownRange52Pct({ ...p, ranges: { ...ranges, low: [25, 25, 22, 21, null, null, null, null, null], high: [30, 31, 35, 38, null, null, null, null, null] } })).toBeNull();
+  expect(ownRange52Pct({ ...p, ranges: undefined, low52: 20, high52: 40 })).toBeNull();
+  expect(ownRange52Pct({ ...p, lastPrice: undefined })).toBeNull();
 });

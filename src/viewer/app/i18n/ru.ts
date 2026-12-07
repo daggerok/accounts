@@ -268,6 +268,8 @@ export const RU: Record<string, string> = {
   '3-year': '3 года',
   '5-year': '5 лет',
   '52W range': 'Диапазон 52 нед.',
+  '52W range %': 'Диапазон 52 нед. %',
+  "52W range %: where the last price sits in its own 1-year range of daily closes, 0% = at the lowest close, 100% = at the highest; -- with less than a year of prices. From the price history of the Stocks and ETFs apps; funds they do not list come from Fidelity's price history. Fidelity's own 52W range, with the highs and lows inside a day, is in the columns list": 'Диапазон 52 нед. %: где последняя цена стоит в собственном годовом диапазоне дневных цен закрытия, 0% - на самом низком закрытии, 100% - на самом высоком; -- если цен меньше чем за год. Из истории цен приложений Stocks и ETFs; фонды, которых там нет, - из истории цен Fidelity. Собственный диапазон 52 нед. от Fidelity, с максимумами и минимумами внутри дня, есть в списке колонок',
   '52-week range: the low and high prices, the diamond is the last price': 'Диапазон 52 недель: минимум и максимум цены, ромб - последняя цена',
   // the price ranges 1W to 10Y (ui/RangeHints.ts)
   '1W range': 'Диапазон 1Н',

@@ -7,7 +7,7 @@ import type { Position } from '../../shared/model';
 import { parseCellValue } from '../../shared/filter-engine';
 import { columnTypes, sortRows, type ColumnType, type TypedColumn } from '../../shared/typed-columns';
 import { DASH, bigNum, bigUsd, pct, qty, signedPct, signedQty, signedUsd, signedUsdPct, siteDate, usd } from '../ui/format';
-import { dripMin, dripMinAdj, dripMinAdjUsd, rangePos, rowDrip, rowDripAdj, rowDripAdjUsd, windowPos } from './derive';
+import { dripMin, dripMinAdj, dripMinAdjUsd, ownRange52Pct, rangePos, rowDrip, rowDripAdj, rowDripAdjUsd, windowPos } from './derive';
 import { RANGE_WINDOWS, type RangeWindow } from '../../shared/price-ranges';
 import type { MergeKind } from './merge';
 
@@ -113,24 +113,38 @@ export const RANGE_KEYS: Record<RangeWindow, string> = { '1W': 'range1w', '1M': 
 const RANGE_KEY_LIST: string[] = RANGE_WINDOWS.map((w) => RANGE_KEYS[w]);
 /** a price range column: its data is read only while one is shown, sorted by or filtered (ui/useRanges.ts) */
 export const isRangeKey = (key: string): boolean => RANGE_KEY_LIST.indexOf(key) >= 0;
+/** 52W range %: where the last price sits in our own 1Y range (derive.ts ownRange52Pct), among Fidelity's quote columns */
+export const RANGE52_PCT = 'range52Pct';
+/** a column that needs the price ranges data: the nine range columns and 52W range % */
+export const readsRanges = (key: string): boolean => isRangeKey(key) || key === RANGE52_PCT;
 /**
  * The columns that move right after another one in a view saved before that version, shown or hidden as they were (owner
  * 2026-12-06: "existing 52w $ must be also moved near to our columns", the new 52w % beside it, both after the DRIPs)
  */
-export const MOVED_COLUMNS_BY_V: Record<number, { keys: string[]; after: string }> = {
+export const MOVED_COLUMNS_BY_V: Record<number, { keys: string[]; after?: string; before?: string }> = {
   10: { keys: ['high52', 'high52Pct'], after: 'dripAdj' },
   // owner 2026-12-06, the same day: 52w % removed, the 52-week range back among Fidelity's columns after Market cap
   11: { keys: ['high52'], after: 'marketCap' },
   // owner 2026-12-06: the price ranges 1W to 10Y "right below" the DRIP columns, shown (plan price-ranges D5)
   12: { keys: RANGE_WINDOWS.map((w) => RANGE_KEYS[w]), after: 'dripAdj' },
+  // owner 2026-12-07: "implement 52W range % and that must be enabled by default", where the 52W range stands, shown
+  13: { keys: [RANGE52_PCT], before: 'high52' },
 };
+/**
+ * The columns hidden once in a view saved before that version; a later choice of the owner is kept (owner 2026-12-07:
+ * "disable 52W range we currently have on fidelity from our positions view", "all other interval ranges should not be
+ * enabled by default"): Fidelity's 52W range and the nine range columns 1W to 10Y, still in the columns window
+ */
+export const HIDDEN_COLUMNS_BY_V: Record<number, string[]> = { 13: ['high52'].concat(RANGE_KEY_LIST) };
+const HIDDEN_ONCE_KEYS: string[] = Object.keys(HIDDEN_COLUMNS_BY_V).map(Number).sort((a, b) => a - b).reduce<string[]>((all, v) => all.concat(HIDDEN_COLUMNS_BY_V[v]!), []);
 export const NEW_COLUMN_KEYS: string[] = Object.keys(NEW_COLUMNS_BY_V).map(Number).sort((a, b) => a - b).reduce<string[]>((all, v) => all.concat(NEW_COLUMNS_BY_V[v]!), []);
 /**
  * What a new browser hides (owner 2026-11-27: "Adj will be used for regular columns ... Non-adj ... which we won't be
  * adding by default"): every later column but the regular DRIP pair (the adjusted order), and the two plain DRIP
- * calculations that used to show
+ * calculations that used to show; and the columns hidden since a version (HIDDEN_COLUMNS_BY_V: Fidelity's 52W range, the
+ * nine range columns)
  */
-export const DEFAULT_HIDDEN: string[] = NEW_COLUMN_KEYS.filter((k) => k !== 'dripAdj' && k !== 'dripAdjUsd').concat(['drip', 'dripUsd']);
+export const DEFAULT_HIDDEN: string[] = NEW_COLUMN_KEYS.filter((k) => k !== 'dripAdj' && k !== 'dripAdjUsd').concat(['drip', 'dripUsd'], HIDDEN_ONCE_KEYS);
 
 const num0 = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 /** the number behind a field column (its own field, or the one it sorts by) */
@@ -197,6 +211,8 @@ const CELLS: Record<string, Cell> = {
   marketCap: { text: (p) => (p.marketCap !== undefined ? bigUsd(p.marketCap) : capMoney(p.marketCapText)), value: (p) => p.marketCap ?? parseCellValue(capMoney(p.marketCapText), 'currency') },
   // the 52-week range is where the last price sits in it, 0% = at the low, 100% = at the high
   high52: num(inRange, pct),
+  // 52W range %: the same 0..100% in our own 1Y range of daily closes, "--" without one
+  [RANGE52_PCT]: num((p) => ownRange52Pct(p) ?? undefined, pct),
   exDate: { text: (p) => siteDate(p.exDate) },
   payDate: { text: (p) => siteDate(p.payDate) },
   sector: { text: (p) => p.sector ?? '' },
