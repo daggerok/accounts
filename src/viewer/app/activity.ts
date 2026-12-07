@@ -233,6 +233,21 @@ export function payTotals(lines: PayLine[]): { paid: number; reinvested: number;
  * which leaves out its zero kinds too; the count of the payments always stays
  */
 export type PayPart = 'paid' | 'reinvested' | 'cash' | 'foreignTax' | 'fee';
+/**
+ * What one payment shows under DRIP $ or in its no-DRIP cell (ui/PayNotes.tsx), one a line: the cash it added after the
+ * DRIP, from a cent, then what Fidelity withheld from it, only when it did (owner 2026-12-07: "if we have payout for $0.06
+ * and we received $0.05 because of -$0.01 foreign taxes, we can replace $0.05 with $0.05 / -$0.01 foreign taxes, but only
+ * if such cases"). None while pending (not known yet)
+ */
+export type PayNote = { part: 'cash' | 'foreignTax' | 'fee'; usd: number };
+export function payNotes(l: Pick<PayLine, 'amount' | 'drip' | 'pending' | 'foreignTax' | 'fee'>): PayNote[] {
+  if (l.pending) return [];
+  const cash = cashLeft(l);
+  const out: PayNote[] = cash > 0 ? [{ part: 'cash', usd: cash }] : [];
+  if (l.foreignTax) out.push({ part: 'foreignTax', usd: l.foreignTax });
+  if (l.fee) out.push({ part: 'fee', usd: l.fee });
+  return out;
+}
 export function payParts(lines: PayLine[]): Array<{ part: PayPart; usd: number }> {
   const t = payTotals(lines);
   return (['paid', 'reinvested', 'cash', 'foreignTax', 'fee'] as const).map((part) => ({ part, usd: t[part] })).filter((x) => x.usd !== 0);
