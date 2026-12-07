@@ -2,7 +2,7 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { ALL_PERIODS, coversPeriod, shortestFirst, chartColumns, chartLevels, chartLevelsShown, periodAlias, withZeroStart, periodGain, periodLabel, periodsFor, shownPeriod, resample, valueRange, combine, mergeHistory, parseBalanceHistory, periodSlice, type Period, type Point } from './history';
+import { ALL_PERIODS, coversPeriod, shortestFirst, chartColumns, chartLevels, chartLevelsShown, periodAlias, withZeroStart, periodGain, periodLabel, periodsFor, shownPeriod, resample, valueRange, combine, mergeHistory, historyRange, parseBalanceHistory, periodSlice, type Period, type Point } from './history';
 
 // weekdays only, like market closes, from 2025-10-15 to 2026-11-20 (a Friday), value = day number
 function closes(from: string, to: string): Point[] {
@@ -211,4 +211,13 @@ test('the balance charts keep exactly their periods (pinned before the year chec
     [months, '1D 2D 3D WTD 1W 2W 3W MTD 1M 2M 3M QTD 1Q 4M 5M 6M 7M 8M 3Q 10M 11M YTD 1Y 2Y 3Y All'],
   ];
   cases.forEach(([series, want]) => expect(periodsFor(series).join(' ')).toBe(want));
+});
+
+test('historyRange: long read without points or after a pause over 25 days, else 1M', () => {
+  const at = (date: string): Point[] => [{ date: '2026-01-01', value: 1 }, { date, value: 2 }];
+  expect(historyRange(undefined, '2026-11-20')).toBe('3Y');
+  expect(historyRange([], '2026-11-20')).toBe('3Y');
+  expect(historyRange(at('2026-11-17'), '2026-11-20')).toBe('1M'); // 3 days old
+  expect(historyRange(at('2026-10-26'), '2026-11-20')).toBe('1M'); // exactly 25 days old
+  expect(historyRange(at('2026-10-25'), '2026-11-20')).toBe('3Y'); // 26 days old
 });

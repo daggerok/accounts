@@ -22,6 +22,17 @@ export function parseBalanceHistory(json: unknown): Point[] {
   return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }
 
+/**
+ * The range of the next BalanceHistory read: no points, or the newest older than 25 days (the script paused longer than
+ * the 1M top-up reaches) -> 3Y, the long range of the first read; else 1M. Owner 2026-12-07: no looksCut check and no
+ * wider 10Y or 5Y read; the stored history keeps every day it ever got, so it grows past three years by itself, and a
+ * deleted tab is rewritten from the script storage
+ */
+export function historyRange(points: Point[] | undefined, today: string): '3Y' | '1M' {
+  const last = points?.length ? points[points.length - 1]!.date : '';
+  return !last || last < addDays(today, -25) ? '3Y' : '1M';
+}
+
 /** stored points + new ones; a date seen again takes the new value */
 export function mergePoints(prev: Point[], next: Point[]): Point[] {
   const m = new Map(prev.map((p) => [p.date, p.value]));
