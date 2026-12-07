@@ -592,6 +592,7 @@ export const RU: Record<string, string> = {
   'Watchlist of': 'Список наблюдения из',
   'Copied': 'Скопировано',
   'Click to copy {value}': 'Клик - скопировать {value}',
+  '{hint}; 0.001 share more than the calculation, as a margin, and the dollars are those shares at the last price': '{hint}; на 0.001 акции больше расчёта, с запасом, а доллары - это эти акции по последней цене',
   'the watchlist as a file or in the clipboard': 'список наблюдения файлом или в буфер обмена',
   'Text, one ticker a line': 'Текст, тикер на строку',
   'For a brokerage watchlist import': 'Для импорта в список наблюдения брокера',

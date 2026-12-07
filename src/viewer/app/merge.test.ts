@@ -105,24 +105,25 @@ test('DRIP of a merged line: each account\'s own DRIP added up (owner: "aggregat
   // the owner's example: the ticker needs 12 shares, one account holds 5 (+7), the other 20 (-8): the line shows -1
   const d = (account: string, quantity: number) => pos(account, 'DRP', { quantity, lastPrice: 1500, dividendAmount: 0.125 });
   const [m] = mergePositions([d('T0000001', 5), d('T0000002', 20)], ACCOUNTS);
-  expect(dripGap(d('T0000001', 5))).toEqual({ shares: 7, usd: 10500 });
-  expect(dripGap(d('T0000002', 20))).toEqual({ shares: -8, usd: -12000 });
-  expect(m!.drip).toEqual({ shares: -1, usd: -1500 });
-  // the DRIP columns read it (not dripGap of the summed 25 shares, which would say -13)
-  expect(value('drip', m!)).toBe(-1);
-  expect(value('dripUsd', m!)).toBe(-1500);
+  // (12.001 with the 0.001 share margin: +7.001 and -7.999 give -0.998)
+  expect(dripGap(d('T0000001', 5))).toEqual({ shares: 7.001, usd: 10501.5 });
+  expect(dripGap(d('T0000002', 20))).toEqual({ shares: -7.999, usd: -11998.5 });
+  expect(m!.drip).toEqual({ shares: -0.998, usd: -1497 });
+  // the DRIP columns read it (not dripGap of the summed 25 shares, which would say -12.999)
+  expect(value('drip', m!)).toBe(-0.998);
+  expect(value('dripUsd', m!)).toBe(-1497);
   // a ticker of one account: its own dripGap
   const [single] = mergePositions([d('T0000001', 5)], ACCOUNTS);
   expect(single!.drip).toEqual(dripGap(d('T0000001', 5)));
-  // Min. DRIP is the ticker's own: the merged line shows what each account shows, 12 shares or $18,000
-  expect(dripMin(m!)).toEqual({ shares: 12, usd: 18000 });
+  // Min. DRIP is the ticker's own: the merged line shows what each account shows, 12.001 shares or $18,001.50
+  expect(dripMin(m!)).toEqual({ shares: 12.001, usd: 18001.5 });
   expect(dripMin(d('T0000001', 5))).toEqual(dripMin(m!));
   expect(dripMin(d('T0000002', 20))).toEqual(dripMin(m!));
-  expect(value('dripMin', m!)).toBe(12);
-  expect(value('dripMinUsd', m!)).toBe(18000);
+  expect(value('dripMin', m!)).toBe(12.001);
+  expect(value('dripMinUsd', m!)).toBe(18001.5);
   // the adjusted dollars: far above a dollar here, so the same as DRIP $ and Min. DRIP $
-  expect(value('dripAdjUsd', m!)).toBe(-1500);
-  expect(value('dripMinAdjUsd', m!)).toBe(18000);
+  expect(value('dripAdjUsd', m!)).toBe(-1497);
+  expect(value('dripMinAdjUsd', m!)).toBe(18001.5);
 });
 
 test('Adj. DRIP $ of a merged line: the order of each account is brought up to one dollar first, then added up', () => {
