@@ -16,13 +16,20 @@ export const sectorPeUpdated = (added: number, updated: number): Word[] => {
 export const sectorPeSame = (total: number): Word[] => [{ key: 'Sector P/E history checked: nothing new, {n} rows', params: { n: total } }];
 export const sectorPeFailed = (error: string): Word[] => [{ key: 'Sector P/E history update failed' }, { key: '{error}', params: { error: error.slice(0, 200) } }];
 
+export const sectorPeUnreadable = (problem: 'json' | 'shape'): Word[] => [{ key: problem === 'json' ? 'Sector P/E: sectors.json is not valid JSON, the sheet is not updated' : 'Sector P/E: sectors.json has an unknown shape, the sheet is not updated' }];
+
 let lastFailure = '';
-/** the notice of a result, or none (skipped, no feed yet, a lost sign-in that the cloud button already shows, the same failure again) */
+let lastProblem = '';
+/** the notice of a result, or none (skipped, no feed yet, the same unreadable feed again, a lost sign-in that the cloud button already shows, the same failure again) */
 export function announceSectorPe(r: SectorPeResult): void {
   let n;
   if (r.kind === 'done') {
     lastFailure = '';
+    lastProblem = '';
     n = noticeOf('ok', r.added || r.updated ? sectorPeUpdated(r.added, r.updated) : sectorPeSame(r.total), Date.now());
+  } else if (r.kind === 'unreadable' && r.problem !== lastProblem) {
+    lastProblem = r.problem;
+    n = noticeOf('warning', sectorPeUnreadable(r.problem), Date.now());
   } else if (r.kind === 'failed' && !r.signIn && r.error !== lastFailure) {
     lastFailure = r.error;
     n = noticeOf('error', sectorPeFailed(r.error), Date.now());

@@ -21,7 +21,7 @@ test('the catalog holds every sentence a notice can say, each kind once, each sa
     if (e.group !== 'app') expect(e.sample.site).toBe(e.group);
   });
   // the viewer's own kinds are there, and every line of every sample is said in Russian too
-  expect(NOTICE_CATALOG.filter((e) => e.group === 'app').map((e) => e.level).sort()).toEqual(['error', 'ok', 'ok', 'ok', 'warning']);
+  expect(NOTICE_CATALOG.filter((e) => e.group === 'app').map((e) => e.level).sort()).toEqual(['error', 'ok', 'ok', 'ok', 'warning', 'warning', 'warning']);
   expect(Array.from(said).filter((k) => !(k in RU))).toEqual([]);
 });
 

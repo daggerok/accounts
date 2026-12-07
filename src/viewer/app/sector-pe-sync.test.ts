@@ -62,11 +62,17 @@ describe('syncSectorPe', () => {
     expect(fake.calls.slice(before).every((c) => c.method === 'GET')).toBe(true);
     expect(store.m.has(SECTOR_PE_SEEN_KEY)).toBe(true);
   });
-  test('a feed that is not there, broken or not a document does nothing and says nothing', async () => {
+  test('a feed that is not there (404) or unreachable does nothing and says nothing', async () => {
     const { fake, client, store } = setup();
     expect(await syncSectorPe(client, answer({}, 404), store)).toEqual({ kind: 'unavailable' });
     expect(await syncSectorPe(client, async () => { throw new Error('offline'); }, store)).toEqual({ kind: 'unavailable' });
-    expect(await syncSectorPe(client, answer({ hello: 1 }), store)).toEqual({ kind: 'unavailable' });
+    expect(fake.calls.length).toBe(0);
+  });
+  test('a feed that is there but unreadable is told: broken JSON and an unknown shape', async () => {
+    const { fake, client, store } = setup();
+    expect(await syncSectorPe(client, async () => new Response('<html>not json', { status: 200 }), store)).toEqual({ kind: 'unreadable', problem: 'json' });
+    expect(await syncSectorPe(client, answer({ hello: 1 }), store)).toEqual({ kind: 'unreadable', problem: 'shape' });
+    expect(await syncSectorPe(client, answer({ sectors: {} }), store)).toEqual({ kind: 'unreadable', problem: 'shape' });
     expect(fake.calls.length).toBe(0);
   });
   test('a failed write reports it, keeps no print, and the next run tries again', async () => {
@@ -93,7 +99,7 @@ describe('autoSectorPe and the notices', () => {
     await autoSectorPe(() => client, (r) => seen.push(r.kind), 1_000_000 + 6 * 60_000, fetcher);
     expect(asked).toBe(2);
   });
-  test('news is told by its counts, nothing new in one line, a failure once, skipped and no feed not at all', () => {
+  test('news is told by its counts, nothing new in one line, a failure and an unknown shape once each, skipped and a 404 not at all', () => {
     announceSectorPe({ kind: 'done', added: 5, updated: 2, unchanged: 1, total: 8 });
     announceSectorPe({ kind: 'done', added: 0, updated: 0, unchanged: 8, total: 8 });
     announceSectorPe({ kind: 'failed', error: 'HTTP 503', signIn: false });
@@ -103,6 +109,11 @@ describe('autoSectorPe and the notices', () => {
     announceSectorPe({ kind: 'unavailable' });
     const lines = notices.get().map((n) => (n.words ?? []).map((w) => w.key));
     expect(lines.length).toBe(3);
+    // the popup list keeps the newest 3: the unknown shape is checked on its own, told once
+    notices.set([]);
+    announceSectorPe({ kind: 'unreadable', problem: 'shape' });
+    announceSectorPe({ kind: 'unreadable', problem: 'shape' });
+    expect(notices.get().map((n) => (n.words ?? []).map((w) => w.key))).toEqual([['Sector P/E: sectors.json has an unknown shape, the sheet is not updated']]);
     expect(lines).toContainEqual(['Sector P/E history updated', 'New rows: {n}', 'Updated rows: {n}']);
     expect(lines).toContainEqual(['Sector P/E history checked: nothing new, {n} rows']);
     expect(lines).toContainEqual(['Sector P/E history update failed', '{error}']);

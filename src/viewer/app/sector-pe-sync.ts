@@ -21,6 +21,7 @@ export type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
 export type SectorPeResult =
   | { kind: 'unavailable' }
   | { kind: 'skipped' }
+  | { kind: 'unreadable'; problem: 'json' | 'shape' }
   | { kind: 'done'; added: number; updated: number; unchanged: number; total: number }
   | { kind: 'failed'; error: string; signIn: boolean };
 
@@ -34,15 +35,16 @@ const readSeen = (storage: Pick<Storage, 'getItem'>): Seen | null => {
 
 /** one run: the feed, then (when its document is new to this sheet) one values read and batched writes */
 export async function syncSectorPe(client: SheetsClient, fetcher: Fetcher, storage: Pick<Storage, 'getItem' | 'setItem'>): Promise<SectorPeResult> {
-  // a feed that is not there yet (404), broken or slow reads as nothing, quietly
+  // a feed that is not there yet (404), unreachable or slow reads as nothing, quietly
   let json: unknown;
   try {
     const res = await fetcher(SECTORS_URL, { signal: AbortSignal.timeout(TIMEOUT_MS) });
     if (!res.ok) return { kind: 'unavailable' };
-    json = await res.json();
+    try { json = await res.json(); } catch { return { kind: 'unreadable', problem: 'json' }; }
   } catch { return { kind: 'unavailable' }; }
+  // a feed that is there but cannot be read is told (autopilot: never silent forever); only a missing one is quiet
   const rows = rowsOfDoc(json);
-  if (!rows || !rows.length) return { kind: 'unavailable' };
+  if (!rows || !rows.length) return { kind: 'unreadable', problem: 'shape' };
   const stamp = docStamp(json, rows);
   const seen = readSeen(storage);
   if (seen && seen.sheet === client.spreadsheetId && seen.stamp === stamp) return { kind: 'skipped' };

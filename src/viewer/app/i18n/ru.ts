@@ -716,6 +716,8 @@ export const RU: Record<string, string> = {
   'Sector P/E history updated': 'История P/E секторов обновлена',
   'Updated rows: {n}': 'Изменено строк: {n}',
   'Sector P/E history checked: nothing new, {n} rows': 'История P/E секторов проверена: новых нет, строк {n}',
+  'Sector P/E: sectors.json has an unknown shape, the sheet is not updated': 'P/E секторов: у sectors.json неизвестный формат, таблица не обновлена',
+  'Sector P/E: sectors.json is not valid JSON, the sheet is not updated': 'P/E секторов: sectors.json не читается как JSON, таблица не обновлена',
   'Sector P/E history update failed': 'История P/E секторов не обновилась',
   '{site} has a temporary problem on its side': 'У {site} временная проблема на её стороне',
   '{site} says: {text}': '{site} пишет: {text}',
