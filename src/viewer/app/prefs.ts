@@ -10,7 +10,7 @@ import { asFundView, asTvIntervals, type FundView, type TvInterval } from './tv-
 import { ALL_PERIODS, periodAlias, type Period } from '../../shared/history';
 import { createStore } from '../../shared/store';
 import { cleanFilters, cleanTypes, type ColumnType } from '../../shared/typed-columns';
-import { DEFAULT_HIDDEN, FIRST_COLUMNS_BY_V, HIDDEN_COLUMNS_BY_V, MOVED_COLUMNS_BY_V, NEW_COLUMNS_BY_V } from './position-columns';
+import { DEFAULT_HIDDEN, FIRST_COLUMNS_BY_V, HIDDEN_COLUMNS_BY_V, MOVED_COLUMNS_BY_V, NEW_COLUMNS_BY_V, REPLACED_COLUMNS_BY_V, type ReplacedColumn } from './position-columns';
 import { asActivityPeriod, type ActivityPeriod } from './activity';
 import { asAdpHidden, type AdpSourceChip } from './adp-sources';
 import { INCOME_SPANS, SPANS, asSpans, type Span } from './spans';
@@ -89,7 +89,7 @@ export interface Prefs {
   noticesFilter: NoticeFilter;
 }
 
-export const DEFAULT_PREFS: Prefs = { scope: [ROOT], tab: 'summary', navV: 2, sort: { key: 'marketCap', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), columnsV: 13, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'DTM', dividendsWhen: 'upcoming', dividendsPastWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', mixPeriod: '1Y', summaryView: 'combined', adpActivityPeriod: asActivityPeriod(undefined), fundamentalsView: 'page', fundamentalsIntervals: ['D'], fundamentalsBefore: [], fundamentalsSplit: {}, noticesAt: 'top-right', fundamentalsOpen: '', taxYear: '', noticesFilter: 'all' };
+export const DEFAULT_PREFS: Prefs = { scope: [ROOT], tab: 'summary', navV: 2, sort: { key: 'marketCap', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), columnsV: 14, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'DTM', dividendsWhen: 'upcoming', dividendsPastWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', mixPeriod: '1Y', summaryView: 'combined', adpActivityPeriod: asActivityPeriod(undefined), fundamentalsView: 'page', fundamentalsIntervals: ['D'], fundamentalsBefore: [], fundamentalsSplit: {}, noticesAt: 'top-right', fundamentalsOpen: '', taxYear: '', noticesFilter: 'all' };
 const KEY = 'accounts.prefs';
 
 /** the navigation of the scope tree (owner 2026-12-03); prefs kept before it are moved over once */
@@ -117,19 +117,23 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
   try {
     const raw = storage?.getItem(KEY);
     const p = raw ? (JSON.parse(raw) as Partial<Prefs>) : {};
+    // the columns added, moved or hidden since the saved version, then the ones that took another's place (version 14)
+    const view = withReplacedColumns({
+      // the columns added later start hidden once, for a choice saved before them (owner 2026-11-24: all of Fidelity's
+      // columns, the table keeps the owner's view); no choice saved at all: the defaults of a new browser
+      hidden: Array.isArray(p.hidden) ? withFirstColumns(withNewColumns(p.hidden.filter((x): x is string => typeof x === 'string'), p.columnsV), [], p.columnsV).hidden : DEFAULT_HIDDEN.slice(),
+      columns: Array.isArray(p.columns) ? withMovedColumns(withFirstColumns([], p.columns.filter((x): x is string => typeof x === 'string'), p.columnsV).columns, p.columnsV) : [],
+      sort: savedSort(p.sort, p.columnsV),
+      filters: cleanFilters(p.filters),
+      types: cleanTypes(p.types),
+    }, p.columnsV, Array.isArray(p.hidden));
     return {
       ...DEFAULT_PREFS,
       ...p,
       ...migrateNav(p),
       search: typeof p.search === 'string' ? p.search : '',
-      filters: cleanFilters(p.filters),
-      types: cleanTypes(p.types),
-      // the columns added later start hidden once, for a choice saved before them (owner 2026-11-24: all of Fidelity's
-      // columns, the table keeps the owner's view)
-      // no choice saved at all: the defaults of a new browser
-      hidden: Array.isArray(p.hidden) ? withFirstColumns(withNewColumns(p.hidden.filter((x): x is string => typeof x === 'string'), p.columnsV), [], p.columnsV).hidden : DEFAULT_HIDDEN.slice(),
+      ...view,
       columnsV: COLUMNS_V,
-      columns: Array.isArray(p.columns) ? withMovedColumns(withFirstColumns([], p.columns.filter((x): x is string => typeof x === 'string'), p.columnsV).columns, p.columnsV) : [],
       period: (ALL_PERIODS as readonly string[]).indexOf(periodAlias(String(p.period))) >= 0 ? (periodAlias(String(p.period)) as Period) : '1Y',
       adpPeriod: (ALL_PERIODS as readonly string[]).indexOf(periodAlias(String(p.adpPeriod))) >= 0 ? (periodAlias(String(p.adpPeriod)) as Period) : '1Y',
       mixPeriod: (ALL_PERIODS as readonly string[]).indexOf(periodAlias(String(p.mixPeriod))) >= 0 ? (periodAlias(String(p.mixPeriod)) as Period) : '1Y',
@@ -157,7 +161,6 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
       adpContribSpans: asSpans(p.adpContribSpans),
       incomeSpans: asSpans(p.incomeSpans, INCOME_SPANS),
       adpIncomeSpans: asSpans(p.adpIncomeSpans),
-      sort: savedSort(p.sort, p.columnsV),
       fundamentalsView: asFundView(p.fundamentalsView),
       fundamentalsIntervals: asTvIntervals(p.fundamentalsIntervals, (p as { fundamentalsInterval?: unknown }).fundamentalsInterval),
       fundamentalsBefore: Array.isArray(p.fundamentalsBefore) ? asTvIntervals(p.fundamentalsBefore) : [],
@@ -173,7 +176,7 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
 }
 
 /** the version of the Positions columns list; a lower stored one hides the columns that came after it */
-export const COLUMNS_V = 13;
+export const COLUMNS_V = 14;
 /**
  * The positions sort starts by Market cap, the largest first (owner 2026-12-02: "lets use market cap by default as a sort
  * order"); a sort saved before version 9 gets it once, a sort chosen after that is kept
@@ -205,6 +208,45 @@ export function withMovedColumns(columns: string[], v: unknown): string[] {
     const at = after !== undefined ? anchor + 1 : anchor;
     return rest.slice(0, at).concat(keys, rest.slice(at));
   }, columns);
+}
+type View = Pick<Prefs, 'hidden' | 'columns' | 'sort' | 'filters' | 'types'>;
+/** `from` renamed to `to` in a map, unless `to` has its own value already */
+function renamed<T>(map: Record<string, T>, from: string, to: string): Record<string, T> {
+  if (!Object.prototype.hasOwnProperty.call(map, from)) return map;
+  const out: Record<string, T> = {};
+  Object.keys(map).forEach((k) => { if (k !== from) out[k] = map[k]!; });
+  if (!Object.prototype.hasOwnProperty.call(map, to)) out[to] = map[from]!;
+  return out;
+}
+/** an order with `r.to` in the place of `r.from`; without `r.from`: after the first of `r.after` there, else before the first of `r.before`, else as it is */
+function replacedOrder(columns: string[], r: ReplacedColumn): string[] {
+  if (!columns.length) return columns; // the default order has it there already
+  const rest = columns.filter((k) => k !== r.to);
+  if (rest.indexOf(r.from) >= 0) return rest.map((k) => (k === r.from ? r.to : k));
+  const after = r.after.find((k) => rest.indexOf(k) >= 0);
+  if (after !== undefined) { const at = rest.indexOf(after) + 1; return rest.slice(0, at).concat(r.to, rest.slice(at)); }
+  const before = r.before.find((k) => rest.indexOf(k) >= 0);
+  if (before !== undefined) { const at = rest.indexOf(before); return rest.slice(0, at).concat(r.to, rest.slice(at)); }
+  return columns;
+}
+/**
+ * A view saved before a version of REPLACED_COLUMNS_BY_V (owner 2026-12-07: 52W range % takes the place of 1Y range among
+ * our ranges, in ascending order): the new column where the old one stood, the old one gone; a view that showed the old
+ * one shows the new one, a hidden old one hides nothing (`savedHidden`: the hidden list is the owner's own, not the
+ * defaults); its sort, filter and type go over to the new one (the same numbers)
+ */
+export function withReplacedColumns(view: View, v: unknown, savedHidden = true): View {
+  const seen = typeof v === 'number' ? v : 1;
+  return Object.keys(REPLACED_COLUMNS_BY_V).map(Number).filter((n) => n > seen).sort((a, b) => a - b).reduce<View>((all, n) => REPLACED_COLUMNS_BY_V[n]!.reduce<View>((x, r) => {
+    const shown = savedHidden && x.hidden.indexOf(r.from) < 0;
+    return {
+      hidden: x.hidden.filter((k) => k !== r.from && !(shown && k === r.to)),
+      columns: replacedOrder(x.columns, r),
+      sort: x.sort.key === r.from ? { key: r.to, dir: x.sort.dir } : x.sort,
+      filters: renamed(x.filters, r.from, r.to),
+      types: renamed(x.types, r.from, r.to),
+    };
+  }, all), view);
 }
 /** a hidden list saved before a version: the columns added since then (NEW_COLUMNS_BY_V) and the ones hidden since then (HIDDEN_COLUMNS_BY_V) hidden once */
 export function withNewColumns(hidden: string[], v: unknown): string[] {
