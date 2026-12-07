@@ -161,6 +161,19 @@ export function planSignin(marks: { flowAt: number; passAt: number }, now: numbe
   return { user: newFlowOk, pass: inFlow(marks, now) || (newFlowOk && now - marks.passAt >= gap) };
 }
 
+/** passwords sent that no signed-in page confirmed (loginWorked clears the count); at this many the page waits for the owner */
+export const MAX_UNCONFIRMED = 2;
+/**
+ * A sign-in shown again before the gap is over (owner 2026-12-07, the ADP sign-in left alone after its session ended:
+ * "page wasnt handled properly"): it signs in by itself when the gap ends, as long as fewer than MAX_UNCONFIRMED sent
+ * passwords went without a signed-in page after them. A password that keeps coming back to the form without the words
+ * of a refusal is so sent at most twice, never once a gap for hours. null: stop, the owner signs in
+ */
+export function retryAt(marks: { flowAt: number; passAt: number }, now: number, gap: number, unconfirmed: number): number | null {
+  if (unconfirmed >= MAX_UNCONFIRMED) return null;
+  return Math.max(now, Math.max(marks.flowAt, marks.passAt) + gap);
+}
+
 // the words of a sign-in that refused a password (Fidelity: "The username or password you entered is incorrect")
 const REFUSED_WORDS = /incorrect|invalid|did ?n[o']?t match|not recogni[sz]ed|wrong|try again|unable to (sign|log) ?in|locked/i;
 /**

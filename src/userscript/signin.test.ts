@@ -111,6 +111,28 @@ test('the ADP 401k sign-in may try again after 10 minutes, Fidelity after 30 (ow
   expect(planSignin(sent, T - 10_000 + ATTEMPT_GAP_MS, attemptGap('fidelity'))).toEqual(ALL);
 });
 
+test('a sign-in shown too soon signs in by itself when the gap ends, at most two unconfirmed passwords (owner 2026-12-07)', async () => {
+  const { planSignin, retryAt, attemptGap, MAX_UNCONFIRMED } = await import('./signin');
+  const gap = attemptGap('adp');
+  const T = 1_000_000_000;
+  const sent = { flowAt: T, passAt: T };
+  // one password went and no signed-in page followed: the next try at the end of the gap, and the plan then allows it
+  const at = retryAt(sent, T + 3 * 60_000, gap, 1)!;
+  expect(at).toBe(T + gap);
+  expect(planSignin(sent, at, gap)).toEqual({ user: true, pass: true });
+  expect(planSignin(sent, at - 1, gap)).toEqual({ user: false, pass: false });
+  // a two-step flow: the later of its marks counts
+  expect(retryAt({ flowAt: T, passAt: T + 30_000 }, T + 60_000, gap, 1)).toBe(T + 30_000 + gap);
+  // nothing counted yet (marks of an older script): the same
+  expect(retryAt(sent, T + 60_000, gap, 0)).toBe(T + gap);
+  // the gap already over: now
+  expect(retryAt(sent, T + gap + 5, gap, 1)).toBe(T + gap + 5);
+  // two passwords with no signed-in page after them: stop, the owner signs in (never once a gap for hours)
+  expect(MAX_UNCONFIRMED).toBe(2);
+  expect(retryAt(sent, T + 60_000, gap, 2)).toBeNull();
+  expect(retryAt(sent, T + 60_000, attemptGap('fidelity'), 3)).toBeNull();
+});
+
 test('planSignin: one user step per 30 min, one password per flow', async () => {
   const { planSignin, inFlow, ATTEMPT_GAP_MS } = await import('./signin');
   const T = 10 * ATTEMPT_GAP_MS;
