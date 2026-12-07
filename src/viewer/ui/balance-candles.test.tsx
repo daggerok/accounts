@@ -54,8 +54,13 @@ test('Fidelity: Line first, Candles in W then M, D always off, % | $ switches; t
   // Candles: W of the year (1Y), the last week live, D off with its reason
   await act(async () => view(fid).click());
   expect(prefs.get().balanceChart).toEqual({ period: { view: 'candles', interval: 'W', mode: 'return' } });
+  // 49 weeks of the year do not fit the 200 px of a box the test cannot measure: the newest that fit at 4 px a candle,
+  // the floor's hint names M (phase 4: zoom and pan)
   const candles = fid.querySelectorAll('[data-candle]');
-  expect(candles.length).toBeGreaterThan(40);
+  const fit = Number(fid.querySelector<HTMLElement>('[data-candle-chart]')!.dataset.fit);
+  expect(fit).toBeGreaterThan(30);
+  expect(candles.length).toBe(fit);
+  expect(fid.querySelector('[data-fit-hint]')!.textContent).toBe('W does not fit: pan or pick M');
   expect(fid.querySelectorAll('[data-candle][data-live]').length).toBe(0);
   expect(pill(fid, 'D').getAttribute('aria-disabled')).toBe('true');
   expect(pill(fid, 'D').getAttribute('title')).toBe('A day has one value: see Line');

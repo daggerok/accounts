@@ -1,33 +1,47 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { resample, valueRange, type Point } from '../../shared/history';
-import { chartFrame } from '../app/chart-frame';
+import type { Span } from '../../shared/viewport';
+import { chartFrame, places } from '../app/chart-frame';
+import { lineWindow, spanOf, LINE_MIN } from '../app/chart-window';
 import { ChartGrid } from './ChartGrid';
 import { ChartTip } from './ChartTip';
 import { shortUsd, siteDate, usd } from './format';
 import { useBoxWidth } from './useBoxWidth';
+import { useChartWindow, useSpan } from './useChartWindow';
 
 // A light SVG line chart in the Fidelity look: the line with a soft fill over the shared grid (ChartGrid: five value
 // levels on the right, three when the rounded labels would repeat, dates below, each centred under its grid line, the
 // first day at the left edge and the last at the right), a crosshair with the date and value under the pointer
 // (ChartTip). Sizes itself to its box (useBoxWidth)
-export function LineChart({ points, height = 220, up }: { points: Point[]; height?: number; up: boolean }) {
+// Zoom and pan (plan accounts-candles-plan, phase 4): `points` is the whole series, `from` the first point of the chosen
+// period (its base close); the chart shows the period until a gesture (ui/useChartWindow.ts) zooms or pans it, then the
+// span of dates in `span` (the caller's with `onSpan`, else its own). No floor: a zoom out stops at the whole series.
+// The y scale fits the points shown. `plainWheel`: the ⤢ window, where a plain wheel zooms
+export function LineChart({ points, height = 220, up, from = 0, span, onSpan, plainWheel = false }: {
+  points: Point[]; height?: number; up: boolean; from?: number;
+  span?: Span | null; onSpan?: (span: Span | null) => void; plainWheel?: boolean;
+}) {
   const { box, width } = useBoxWidth();
-  const [hover, setHover] = useState<number | null>(null);
+  const [spanNow, setSpan] = useSpan(span, onSpan);
+  const { home, win } = lineWindow(points, from, spanNow);
+  const { hover, placing } = useChartWindow(box, { count: points.length, win, min: LINE_MIN, max: points.length, plainWheel, onWin: (w) => setSpan(spanOf(points, w, home)) });
+  const shownPoints = useMemo(() => points.slice(win.from, win.to + 1), [points, win.from, win.to]);
   // each chart's own fill: with one id for all, every chart on the page took the first chart's gradient (owner 2026-12-05:
   // "why green on edge but red in area?" - the 401k line was green, its area the red of the Fidelity chart above it)
   const fillId = `fa-fill-${useId().replace(/[^A-Za-z0-9_-]/g, '')}`;
   // morph between periods (owner 2026-11-24): the line in chart units (0 = bottom, 1 = top) is kept; when the period
-  // changes the old line is blended into the new one over 300 ms, then the exact line is drawn again
-  const N = Math.min(400, Math.max(2, points.length));
+  // changes the old line is blended into the new one over 300 ms, then the exact line is drawn again. Only a new period
+  // (or new data) morphs, never a zoom or a pan: the shape is the period's, not the window's
+  const N = Math.min(400, Math.max(2, shownPoints.length));
   const norm = useMemo(() => {
-    if (points.length < 2) return [];
-    const v = points.map((p) => p.value);
+    if (shownPoints.length < 2) return [];
+    const v = shownPoints.map((p) => p.value);
     const { min: lo, max: hi } = valueRange(v);
     return v.map((x) => (x - lo) / (hi - lo));
-  }, [points]);
+  }, [shownPoints]);
   const shown = useRef<number[] | null>(null);
   const [blend, setBlend] = useState<number[] | null>(null);
-  const shape = points.length ? `${points[0]!.date}|${points[points.length - 1]!.date}|${points.length}` : '';
+  const shape = points.length ? `${points[home.from]!.date}|${points[points.length - 1]!.date}|${home.to - home.from + 1}` : '';
   useEffect(() => {
     const from = shown.current;
     const to = resample(norm, N);
@@ -46,28 +60,29 @@ export function LineChart({ points, height = 220, up }: { points: Point[]; heigh
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [shape]);
-  if (points.length < 2) return <div ref={box} style={{ height }} />;
-  const dates = points.map((p) => p.date);
-  const frame = chartFrame({ values: points.map((p) => p.value), count: points.length, width, height, label: shortUsd, lastDate: siteDate(dates[dates.length - 1]) });
+  // a zoom or a pan: the next morph starts from the line as it is drawn now
+  useEffect(() => { shown.current = resample(norm, N); }, [norm, N]);
+  if (shownPoints.length < 2) return <div ref={box} style={{ height }} />;
+  const dates = shownPoints.map((p) => p.date);
+  const frame = chartFrame({ values: shownPoints.map((p) => p.value), count: shownPoints.length, width, height, label: shortUsd, lastDate: siteDate(dates[dates.length - 1]) });
   const { pad, w, h, y } = frame;
-  const x = (i: number) => pad.l + (i / (points.length - 1)) * w;
+  const place = places(shownPoints.length, frame, win.from);
+  placing.current = place;
+  // the x of a point shown, by its place in the window
+  const x = (i: number) => place.x(i + win.from);
   const line = blend
     ? blend.map((u, i) => `${i ? 'L' : 'M'}${(pad.l + (i / (blend.length - 1)) * w).toFixed(1)},${(pad.t + (1 - u) * h).toFixed(1)}`).join('')
-    : points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join('');
+    : shownPoints.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join('');
   const area = `${line}L${(pad.l + w).toFixed(1)},${pad.t + h}L${pad.l},${pad.t + h}Z`;
   const color = up ? 'var(--gain)' : 'var(--loss)';
-  const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    const i = Math.round(((e.clientX - r.left - pad.l) / w) * (points.length - 1));
-    setHover(Math.max(0, Math.min(points.length - 1, i)));
-  };
-  const hp = hover === null ? null : points[hover]!;
+  const hp = hover !== null && hover >= win.from && hover <= win.to ? points[hover]! : null;
+  const hx = hp ? place.x(hover!) : 0;
   return (
-    <div ref={box} className="relative w-full select-none" style={{ height }} data-chart>
-      {/* a vertical swipe over the chart scrolls the page on a phone (touch-pan-y; touch-none held the page still); a
-          sideways finger still moves the crosshair, and when the browser takes the swipe for the page it cancels the
-          pointer, so the crosshair goes away */}
-      <svg width={width} height={height} onPointerMove={onMove} onPointerLeave={() => setHover(null)} onPointerCancel={() => setHover(null)} className="block touch-pan-y">
+    // a vertical swipe over the chart scrolls the page on a phone (touch-pan-y; touch-none held the page still); a
+    // sideways finger pans, two pinch (useChartWindow); when the browser takes the swipe for the page it cancels the
+    // pointer, so the crosshair goes away
+    <div ref={box} className="relative w-full touch-pan-y select-none" style={{ height }} data-chart data-line-chart data-window={`${win.from}-${win.to}`}>
+      <svg width={width} height={height} className="block">
         <defs>
           <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor={color} stopOpacity="0.22" />
@@ -80,13 +95,13 @@ export function LineChart({ points, height = 220, up }: { points: Point[]; heigh
         </ChartGrid>
         {hp && (
           <g>
-            <line x1={x(hover!)} x2={x(hover!)} y1={pad.t} y2={pad.t + h} stroke="currentColor" strokeOpacity="0.35" />
-            <circle cx={x(hover!)} cy={y(hp.value)} r="4" fill={color} />
+            <line x1={hx} x2={hx} y1={pad.t} y2={pad.t + h} stroke="currentColor" strokeOpacity="0.35" />
+            <circle cx={hx} cy={y(hp.value)} r="4" fill={color} />
           </g>
         )}
       </svg>
       {hp && (
-        <ChartTip at={x(hover!)} width={width}>
+        <ChartTip at={hx} width={width}>
           <span className="num font-semibold">{usd(hp.value)}</span> <span className="text-slate-500 dark:text-slate-400">{siteDate(hp.date)}</span>
         </ChartTip>
       )}

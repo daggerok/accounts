@@ -5,7 +5,7 @@
 import { expect, test } from 'bun:test';
 import { addDays } from '../../shared/dates';
 import type { Point } from '../../shared/history';
-import { buildCandles, candleChange, candleLine, candleState, periodCandles, supportHint, withOwnCounts, type FlowSource } from './candle-view';
+import { buildCandles, candleChange, candleLine, candleState, periodStart, supportHint, withOwnCounts, type FlowSource } from './candle-view';
 import { PICK_DEFAULTS, type ChartPick } from './chart-pick';
 import { lang } from './i18n';
 import { mergeSeries } from './series';
@@ -110,10 +110,16 @@ test('a mixed candle counts the fewest own closes of its sources', () => {
 
 test('the candles of a period: closes on or after its first day, at least two', () => {
   const m = buildCandles(FIDELITY.points, [FIDELITY], 'balance', 'M', TODAY);
-  expect(periodCandles(m, null).length).toBe(12);
-  expect(periodCandles(m, '2026-06-01').map((c) => c.key)).toEqual(['2026-06-01', '2026-07-01', '2026-08-01', '2026-09-01', '2026-10-01', '2026-11-01', '2026-12-01']);
+  expect(m.length).toBe(12);
+  expect(periodStart(m, null)).toBe(0);
+  // June is the sixth month: from index 5 to December
+  expect(m[periodStart(m, '2026-06-01')]!.key).toBe('2026-06-01');
+  expect(periodStart(m, '2026-06-01')).toBe(5);
   // 1M with M candles: back to the last two
-  expect(periodCandles(m, '2026-11-09').map((c) => c.key)).toEqual(['2026-11-01', '2026-12-01']);
+  expect(periodStart(m, '2026-11-09')).toBe(10);
+  expect(m.slice(periodStart(m, '2026-11-09')).map((c) => c.key)).toEqual(['2026-11-01', '2026-12-01']);
+  // a start after the last close: the last two
+  expect(periodStart(m, '2027-01-01')).toBe(10);
   // the live bucket of December is the last one
   expect(m[m.length - 1]!.live).toBe(true);
 });

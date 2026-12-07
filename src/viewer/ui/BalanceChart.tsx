@@ -1,6 +1,8 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { CANDLE_INTERVALS } from '../../shared/candles';
 import { periodGain, periodsFor, shownPeriod, periodLabel, periodSlice, type Period, type Point } from '../../shared/history';
-import { buildCandles, candleState, periodCandles, type DaysProgress, type FlowSource } from '../app/candle-view';
+import type { Span } from '../../shared/viewport';
+import { buildCandles, candleState, periodStart, type DaysProgress, type FlowSource } from '../app/candle-view';
 import { pickOf, withPick, type ChartPick, type PeriodPref } from '../app/chart-pick';
 import { localToday } from '../app/derive';
 import { headPeriods, type Flow } from '../app/pnl';
@@ -63,9 +65,13 @@ const unit = (v: number): string => v.toFixed(2);
 // and the 401k); without it the series is one source named `source`. They decide which candle intervals are honest and
 // take the money out of the Return candles (app/candle-view.ts). `today`: the owner's date, the candle of today's bucket is
 // live. `progress`: how far the daily 401k table is, said by a W or M pill the 401k keeps off
-export function BalanceChart({ series, big, empty, of = 'period', flows, exact, tall, sources, source = 'Fidelity', today = localToday(), progress }: {
+// Zoom and pan (phase 4): both views get the whole series and start at the chosen period; the zoom's span of dates is
+// kept here, one for the card and one for its ⤢ copy, never saved; ↺, a double click, a period pill and a new `scope`
+// (the card's title: All accounts, a group, the accounts chosen) bring the period back. Line <-> Candles and an interval
+// change keep the span (it is dates)
+export function BalanceChart({ series, big, empty, of = 'period', flows, exact, tall, sources, source = 'Fidelity', today = localToday(), progress, scope = '' }: {
   series: Point[]; big?: boolean; empty?: string; of?: PeriodPref; flows: Flows; exact?: Exact; tall?: number;
-  sources?: readonly FlowSource[]; source?: string; today?: string; progress?: DaysProgress | null;
+  sources?: readonly FlowSource[]; source?: string; today?: string; progress?: DaysProgress | null; scope?: string;
 }) {
   const pr = useStore(prefs);
   const room = useRef<HTMLDivElement>(null);
@@ -80,14 +86,24 @@ export function BalanceChart({ series, big, empty, of = 'period', flows, exact, 
   const srcs = useMemo((): readonly FlowSource[] => sources ?? [{ id: source, points: series, flows }], [sources, source, series, flows]);
   const state = useMemo(() => candleState(srcs, pick, today), [srcs, pick.view, pick.interval, today]);
   const candles = useMemo(() => (state.view === 'candles' && state.interval ? buildCandles(series, srcs, pick.mode, state.interval, today) : []), [state.view, state.interval, series, srcs, pick.mode, today]);
-  const shown = periodCandles(candles, period === 'All' ? null : slice[0]?.date ?? null);
+  const candleFrom = periodStart(candles, period === 'All' ? null : slice[0]?.date ?? null);
+  // the zoom: back to the period when the period or the scope changes (the other copy may have changed the period)
+  const [span, setSpan] = useState<Span | null>(null);
+  const reset = `${period}|${scope}`;
+  const [seen, setSeen] = useState(reset);
+  if (seen !== reset) { setSeen(reset); setSpan(null); }
+  // the words at the candle floor: the next longer interval the scope supports, when there is one
+  const longer = state.interval ? CANDLE_INTERVALS.slice(CANDLE_INTERVALS.indexOf(state.interval) + 1).find((i) => state.support[i].ok) : undefined;
+  const fitHint = !state.interval ? undefined : longer
+    ? t('{interval} does not fit: pan or pick {longer}', { interval: state.interval, longer })
+    : t('{interval} does not fit: pan', { interval: state.interval });
   const balances = useMemo(() => new Map(series.map((p) => [p.date, p.value] as [string, number])), [series]);
   const onPick = (change: Partial<ChartPick>) => setPrefs({ balanceChart: withPick(prefs.get().balanceChart, of, change) });
   // every period on the card and in the zoom, in an EdgeScrollRow: what does not fit scrolls sideways, the fading side
   // with ‹ › says more are there and the chosen period is brought into view (owner 2026-11-28)
   const chips = (
     <Pills items={periodsFor(series)} value={period} label={t('Period')}
-      labelOf={(p) => (p === 'All' ? t('All') : periodLabel(p))} dense edges onChange={(p) => setPrefs({ [of]: p })}
+      labelOf={(p) => (p === 'All' ? t('All') : periodLabel(p))} dense edges onChange={(p) => { setSpan(null); setPrefs({ [of]: p }); }}
       storeKey={`accounts.periods-scroll.${of}${big ? '.big' : ''}`} />
   );
   const head = ch && <div className="text-sm"><GainLoss usd={ch.change} pct={ch.pct} /> <span className="text-slate-500 dark:text-slate-400">{text}</span></div>;
@@ -98,14 +114,15 @@ export function BalanceChart({ series, big, empty, of = 'period', flows, exact, 
   const balanceMode = pick.mode === 'balance';
   const chart = series.length < 2
     ? <div className="flex items-center justify-center rounded-lg border border-dashed border-slate-200 text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400" style={{ height }} data-chart-empty>{empty ?? t('No balance history yet')}</div>
-    : state.view === 'candles' && shown.length
-      ? <CandleChart candles={shown} height={height} format={balanceMode ? usd : unit} label={balanceMode ? shortUsd : unit} balanceAt={balanceMode ? undefined : (d) => balances.get(d) ?? null} />
-      : <LineChart points={slice} up={up} height={height} />;
+    : state.view === 'candles' && candles.length
+      ? <CandleChart candles={candles} from={candleFrom} span={span} onSpan={setSpan} plainWheel={!!big} fitHint={fitHint} height={height}
+        format={balanceMode ? usd : unit} label={balanceMode ? shortUsd : unit} balanceAt={balanceMode ? undefined : (d) => balances.get(d) ?? null} />
+      : <LineChart points={series} from={series.length - slice.length} span={span} onSpan={setSpan} plainWheel={!!big} up={up} height={height} />;
   return (
     <div className={`flex flex-col gap-2 ${big ? 'min-h-0 flex-1' : ''}`} data-balance-chart={big ? 'big' : 'card'}>
       {big && head}
       {/* Line | Candles, the interval and % | $ above the chart, the same in the card and in ⤢; always shown */}
-      <ChartControls pick={pick} state={state} onPick={onPick} progress={progress} />
+      <ChartControls pick={pick} state={state} onPick={onPick} progress={progress} zoomed={span !== null} onReset={() => setSpan(null)} />
       {/* no history yet: the chart's place and the periods stay, so the card keeps its size (owner 2026-11-30: "we should
           see all the controls no matter if there are some elements or not ... so our plates will jump less") */}
       {/* the room clips sideways only: the crosshair's tooltip stands above the chart (ChartTip), over the line and the
