@@ -1,0 +1,133 @@
+/// <reference types="bun" />
+/// <reference types="node" />
+/// <reference lib="esnext" />
+// The Line | Candles rules of a balance chart (plan accounts-candles-plan, 2026-12-07). Made-up values only
+import { expect, test } from 'bun:test';
+import { addDays } from '../../shared/dates';
+import type { Point } from '../../shared/history';
+import { buildCandles, candleChange, candleLine, candleState, periodCandles, supportHint, withOwnCounts, type FlowSource } from './candle-view';
+import { PICK_DEFAULTS, type ChartPick } from './chart-pick';
+import { lang } from './i18n';
+import { mergeSeries } from './series';
+
+const TODAY = '2026-12-07';
+/** a close every weekday from `from` to `to`, rising by 1 a day from `start` */
+function daily(from: string, to: string, start = 1000): Point[] {
+  const out: Point[] = [];
+  for (let d = from, v = start; d <= to; d = addDays(d, 1)) {
+    const wd = new Date(`${d}T00:00:00Z`).getUTCDay();
+    if (wd !== 0 && wd !== 6) out.push({ date: d, value: v++ });
+  }
+  return out;
+}
+/** the 401k as stored today: the month ends of 2026 and the last price day of the open month */
+const MONTH_ENDS: Point[] = ['01-30', '02-27', '03-31', '04-30', '05-29', '06-30', '07-31', '08-31', '09-30', '10-30', '11-30', '12-04']
+  .map((d, i) => ({ date: `2026-${d}`, value: 500 + i * 10 }));
+const FIDELITY: FlowSource = { id: 'Fidelity', points: daily('2026-01-02', '2026-12-04'), flows: [] };
+const K401: FlowSource = { id: 'ADP 401k', points: MONTH_ENDS, flows: [] };
+const pick = (p: Partial<ChartPick>): ChartPick => ({ ...PICK_DEFAULTS.period, ...p });
+
+test('daily closes: W M Q supported, Y short inside one year; Candles drawn in the chosen interval', () => {
+  const s = candleState([FIDELITY], pick({ view: 'candles', interval: 'M' }), TODAY);
+  expect(s.support.D).toEqual({ ok: false, reason: 'day' });
+  expect([s.support.W.ok, s.support.M.ok, s.support.Q.ok]).toEqual([true, true, true]);
+  expect(s.support.Y).toEqual({ ok: false, reason: 'short' });
+  expect(s.interval).toBe('M');
+  expect(s.view).toBe('candles');
+  expect(s.off).toBeNull();
+});
+
+test('a saved Y with no longer interval supported draws the longest supported shorter one; the Line pick draws the line', () => {
+  expect(candleState([FIDELITY], pick({ view: 'candles', interval: 'Y' }), TODAY).interval).toBe('Q');
+  expect(candleState([FIDELITY], pick({ view: 'line', interval: 'W' }), TODAY).view).toBe('line');
+});
+
+test('month ends: W and M sparse, Q drawn instead of a chosen W; the mix supports only what both do', () => {
+  const k = candleState([K401], pick({ view: 'candles', interval: 'W' }), TODAY);
+  expect(k.support.W).toEqual({ ok: false, reason: 'sparse', source: 'ADP 401k' });
+  expect(k.support.M).toEqual({ ok: false, reason: 'sparse', source: 'ADP 401k' });
+  expect(k.interval).toBe('Q');
+  expect(k.view).toBe('candles');
+  const mix = candleState([FIDELITY, K401], pick({ view: 'candles', interval: 'W' }), TODAY);
+  expect(mix.support.W.source).toBe('ADP 401k');
+  expect(mix.interval).toBe('Q');
+});
+
+test('no honest interval: Candles off with the first failing reason, the saved pick drawn as the line', () => {
+  const short: FlowSource = { id: 'ADP 401k', points: [{ date: '2026-10-30', value: 500 }, { date: '2026-11-30', value: 510 }], flows: [] };
+  const s = candleState([short], pick({ view: 'candles', interval: 'Q' }), TODAY);
+  expect(s.interval).toBeNull();
+  expect(s.view).toBe('line');
+  expect(s.off).toEqual({ interval: 'W', support: { ok: false, reason: 'sparse', source: 'ADP 401k' } });
+  expect(s.support.Q.reason).toBe('short');
+  // nothing at all: short everywhere
+  expect(candleState([{ id: 'Fidelity', points: [] }], pick({}), TODAY).off!.support.reason).toBe('short');
+});
+
+test('the hints in both languages', () => {
+  lang.set('en');
+  expect(supportHint({ ok: false, reason: 'day' }, 'D')).toBe('A day has one value: see Line');
+  expect(supportHint({ ok: false, reason: 'short' }, 'Y')).toBe('Not enough history for candles');
+  expect(supportHint({ ok: false, reason: 'sparse', source: 'ADP 401k' }, 'W')).toBe('ADP 401k has fewer than two values per week');
+  expect(supportHint({ ok: false, reason: 'sparse', source: 'Fidelity' }, 'M')).toBe('Fidelity has fewer than two values per month');
+  lang.set('ru');
+  expect(supportHint({ ok: false, reason: 'sparse', source: 'ADP 401k' }, 'Q')).toBe('У ADP 401k меньше двух значений за квартал');
+  expect(supportHint({ ok: false, reason: 'day' }, 'D')).toBe('В дне одно значение: смотри линию');
+  lang.set('en');
+});
+
+test('Return line: the plan worked week, the deposit taken out; Balance: the dollars as they are', () => {
+  const week = [{ date: '2026-12-04', value: 10000 }, { date: '2026-12-07', value: 10100 }, { date: '2026-12-08', value: 10050 }, { date: '2026-12-09', value: 12150 }, { date: '2026-12-10', value: 12028.5 }, { date: '2026-12-11', value: 12269.07 }];
+  // a Saturday deposit would land on Monday; this one is on Wednesday itself
+  const src: FlowSource = { id: 'Fidelity', points: week, flows: [{ date: '2026-12-09', net: 2000 }] };
+  const unit = candleLine(week, [src], 'return');
+  expect(unit[unit.length - 1]!.value).toBeCloseTo(102.4947, 4);
+  expect(candleLine(week, [src], 'balance')).toEqual(week);
+  const [, c] = buildCandles(week, [src], 'return', 'W', '2026-12-11');
+  expect(c!.live).toBe(true);
+  expect(c!.open).toBeCloseTo(100, 6);
+  expect(candleChange(c!)).toBeCloseTo(2.4947, 3);
+  expect(candleChange({ open: 0, close: 5 })).toBeNull();
+});
+
+test('a transfer between two shown sources cancels in the Return line', () => {
+  const a: FlowSource = { id: 'A', points: [{ date: '2026-12-01', value: 1000 }, { date: '2026-12-02', value: 500 }, { date: '2026-12-03', value: 510 }], flows: [{ date: '2026-12-02', net: -500 }] };
+  const b: FlowSource = { id: 'B', points: [{ date: '2026-12-01', value: 1000 }, { date: '2026-12-02', value: 1500 }, { date: '2026-12-03', value: 1530 }], flows: [{ date: '2026-12-02', net: 500 }] };
+  const merged = mergeSeries([a, b]);
+  const unit = candleLine(merged, [a, b], 'return');
+  expect(unit.map((p) => p.value)).toEqual([100, 100, 102]);
+});
+
+test('a mixed candle counts the fewest own closes of its sources', () => {
+  const merged = mergeSeries([FIDELITY, K401]);
+  const q = withOwnCounts(buildCandles(merged, [FIDELITY, K401], 'balance', 'Q', TODAY), [FIDELITY, K401], 'Q');
+  // Q2 2026: three month ends of the 401k against about 64 Fidelity closes
+  expect(q.find((c) => c.key === '2026-04-01')!.n).toBe(3);
+  // one source keeps the count of its line
+  const one = buildCandles(FIDELITY.points, [FIDELITY], 'balance', 'M', TODAY);
+  expect(withOwnCounts(one, [FIDELITY], 'M')).toEqual(one);
+});
+
+test('the candles of a period: closes on or after its first day, at least two', () => {
+  const m = buildCandles(FIDELITY.points, [FIDELITY], 'balance', 'M', TODAY);
+  expect(periodCandles(m, null).length).toBe(12);
+  expect(periodCandles(m, '2026-06-01').map((c) => c.key)).toEqual(['2026-06-01', '2026-07-01', '2026-08-01', '2026-09-01', '2026-10-01', '2026-11-01', '2026-12-01']);
+  // 1M with M candles: back to the last two
+  expect(periodCandles(m, '2026-11-09').map((c) => c.key)).toEqual(['2026-11-01', '2026-12-01']);
+  // the live bucket of December is the last one
+  expect(m[m.length - 1]!.live).toBe(true);
+});
+
+test('W or M kept off by the 401k while its daily table is read says how far the read is', () => {
+  const sparse = { ok: false, reason: 'sparse' as const, source: 'ADP 401k' };
+  const progress = { source: 'ADP 401k', done: 120, total: 900 };
+  expect(supportHint(sparse, 'W', progress)).toBe('401k daily balances: 120 of 900 days read');
+  expect(supportHint(sparse, 'M', progress)).toBe('401k daily balances: 120 of 900 days read');
+  // Q, another source, or a table read in full: the usual words
+  expect(supportHint({ ...sparse }, 'Q', progress)).toBe('ADP 401k has fewer than two values per quarter');
+  expect(supportHint({ ...sparse, source: 'Fidelity' }, 'W', progress)).toBe('Fidelity has fewer than two values per week');
+  expect(supportHint(sparse, 'W', { ...progress, done: 900 })).toBe('ADP 401k has fewer than two values per week');
+  lang.set('ru');
+  expect(supportHint(sparse, 'W', progress)).toBe('Дневные балансы 401k: прочитано 120 из 900 дней');
+  lang.set('en');
+});

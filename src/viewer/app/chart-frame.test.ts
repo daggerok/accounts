@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { chartFrame } from './chart-frame';
+import { chartFrame, slots } from './chart-frame';
 
 const label = (v: number) => `$${v}`;
 
@@ -33,4 +33,19 @@ test('a flat series still has a span: one level, in the middle of the plot', () 
   const f = chartFrame({ values: [50, 50, 50, 50], count: 4, width: 400, height: 120, label, lastDate: 'Jan 6' });
   expect(f.levels).toEqual([50]);
   expect(f.y(50)).toBeCloseTo(f.pad.t + f.h / 2, 10);
+});
+
+test('slots: each item in the middle of its own slot, the body 70% of it within 1 and 32 px, the pointer finds its item', () => {
+  const frame = { pad: { l: 4, r: 40, t: 10, b: 24 }, w: 100 };
+  const s = slots(4, frame);
+  expect(s.slot).toBe(25);
+  expect(s.body).toBe(17);
+  expect([0, 1, 3].map(s.x)).toEqual([16.5, 41.5, 91.5]);
+  expect([0, 4, 29, 104, 500].map(s.at)).toEqual([0, 0, 1, 3, 3]);
+  expect(slots(500, frame).body).toBe(1);
+  expect(slots(2, { ...frame, w: 1000 }).body).toBe(32);
+  // a window from item 10 (the zoom of a later phase): item 10 stands in the first slot
+  const w = slots(4, frame, 10);
+  expect(w.x(10)).toBe(16.5);
+  expect(w.at(30)).toBe(11);
 });

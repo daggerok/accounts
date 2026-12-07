@@ -1,6 +1,7 @@
 /// <reference lib="esnext" />
 import type { ReactNode } from 'react';
 import type { Point } from '../../shared/history';
+import type { DaysProgress, FlowSource } from '../app/candle-view';
 import type { PulseMark } from '../app/pulse';
 import { BalanceChart, type Exact, type Flows, type PeriodPref } from './BalanceChart';
 import { BalanceHead } from './BalanceHead';
@@ -11,15 +12,18 @@ import { Card } from './Card';
 // balance with its change lines on the left, the facts on the right), the chart with its periods under it, and the
 // chart big in the ⤢ window. Each page keeps its own period (`of`)
 // `extra`: under the chart (the combined card's check line and how it is computed)
-export function BalanceCard({ id, head, title, titleHint, pulse, value, lines, facts, series, of, flows, exact, empty, tall, extra }: {
+// `sources`, `source`, `progress`: the sources of the scope for the Line | Candles view and how far the daily 401k table
+// is (ui/BalanceChart.tsx), the same in the card and in ⤢
+export function BalanceCard({ id, head, title, titleHint, pulse, value, lines, facts, series, of, flows, exact, empty, tall, extra, sources, source, today, progress }: {
   id: string; head: string; title: string; titleHint?: string; pulse: PulseMark;
   value: string; lines: ReactNode; facts: ReactNode;
   series: Point[]; of?: PeriodPref; flows: Flows; exact?: Exact; empty?: string; tall?: number; extra?: ReactNode;
+  sources?: readonly FlowSource[]; source?: string; today?: string; progress?: DaysProgress | null;
 }) {
   return (
-    <Card id={id} pulse={pulse} title={title} titleHint={titleHint} expand={<BalanceChart series={series} of={of} flows={flows} exact={exact} big empty={empty} />}>
+    <Card id={id} pulse={pulse} title={title} titleHint={titleHint} expand={<BalanceChart series={series} of={of} flows={flows} exact={exact} big empty={empty} sources={sources} source={source} today={today} progress={progress} />}>
       <BalanceHead id={head} value={value} lines={lines} facts={facts} />
-      <BalanceChart series={series} of={of} flows={flows} exact={exact} empty={empty} tall={tall} />
+      <BalanceChart series={series} of={of} flows={flows} exact={exact} empty={empty} tall={tall} sources={sources} source={source} today={today} progress={progress} />
       {extra}
     </Card>
   );

@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 import { memo, useMemo } from 'react';
 import type { AdpStore } from '../../shared/adp/mykplan';
-import { adpIn } from '../../shared/adp/mykplan';
+import { adpIn, daysProgress } from '../../shared/adp/mykplan';
 import { combine, periodLabel, periodSlice, shownPeriod, withZeroStart } from '../../shared/history';
 import type { Account, Dataset } from '../../shared/model';
 import { pnlByKind, slicesOf, taxTreatment, type PnlKind } from '../app/combine';
@@ -60,6 +60,9 @@ export const CombinedSummary = memo(function CombinedSummary({ ds, accounts, adp
   const fFlows = useMemo(() => fidelityFlows(ds.history, numbers, txns?.rows ?? []), [ds.history, numbers, txns]);
   const list = useMemo((): Series[] => [{ id: 'fidelity', points: withZeroStart(combine(ds.history, numbers)), flows: fFlows }, { id: 'k401', points: k.series, flows: k.flows }], [ds.history, numbers, fFlows, k]);
   const merged = useMemo(() => mergeSeries(list), [list]);
+  // the same two sources under their names, for the Line | Candles view: a candle interval only when both support it
+  const sources = useMemo(() => list.map((s) => ({ ...s, id: s.id === 'k401' ? t('ADP 401k') : 'Fidelity' })), [list, lang.get()]);
+  const progress = useMemo(() => ({ source: t('ADP 401k'), ...daysProgress(adp) }), [adp, lang.get()]);
   const flows = useMemo(() => fFlows.concat(k.flows), [fFlows, k]);
   const exact = useMemo(() => mixExact(list, merged, head ? { change: head.total, pct: head.totalPct } : null), [list, merged, head?.total, head?.totalPct]);
   const mark = (...parts: unknown[]): PulseMark => ({ key: pulseKey(...parts), version: `${ds.builtAt}|${adp.at}|${txns?.at ?? ''}`, site: 'fidelity' });
@@ -121,7 +124,7 @@ export const CombinedSummary = memo(function CombinedSummary({ ds, accounts, adp
   return (
     <div className="-mb-4 gap-4 md:columns-2 lg:-mb-6 lg:gap-6 xl:columns-3" data-combined-summary>
       <BalanceCard id="mix-balance" head="mix" pulse={mark(head?.balance, head?.total)} title={title}
-        series={merged} of="mixPeriod" flows={flows} exact={exact} value={usd(head?.balance ?? sumUsd([f.balance, k.balance]))}
+        series={merged} of="mixPeriod" flows={flows} exact={exact} sources={sources} progress={progress} today={today} value={usd(head?.balance ?? sumUsd([f.balance, k.balance]))}
         lines={<>
           <ChangeRow usd={head?.today} pct={head?.todayPct} text={t('Today')} />
           <PnlRows series={merged} of="mixPeriod" flows={flows} exact={exact} />

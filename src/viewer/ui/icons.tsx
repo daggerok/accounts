@@ -17,6 +17,10 @@ const glyph = (children: React.ReactNode) => (
 export const PieIcon = () => glyph(<><circle cx="8" cy="8" r="4.7" /><path d="M8 3.3V8h4.7A4.7 4.7 0 0 0 8 3.3Z" fill="currentColor" stroke="none" /></>);
 /** three bars (☰) */
 export const BarsIcon = () => glyph(<path d="M3.5 4h9M3.5 8h9M3.5 12h9" />);
+/** a line going up and down (the Line view of a balance chart) */
+export const LineIcon = () => glyph(<path d="M2.5 11.5l3.5-4 3 2.5 4.5-6" strokeLinejoin="round" />);
+/** two candles, one filled, each with its wick (the Candles view of a balance chart) */
+export const CandlesIcon = () => glyph(<><path d="M5 2.5V5M5 10v3.5M11 2.5v2.2M11 9.8v3.7" /><rect x="3.4" y="5" width="3.2" height="5" rx="0.4" fill="currentColor" stroke="none" /><rect x="9.6" y="4.7" width="2.8" height="5.1" rx="0.4" strokeWidth="1.3" /></>);
 export const CloseIcon = () => svg(<path d="M18 6 6 18M6 6l12 12" />);
 /** Export: an arrow down into a tray, the common sign of a download (owner 2026-12-04: one icon for Export in every app,
  * the word in the tooltip); Import is the same tray with the arrow up; the same drawings as fundamentals ui/icons.tsx */
