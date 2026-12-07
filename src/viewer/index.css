@@ -309,3 +309,11 @@ details.setup[open] > summary .chev{transform:rotate(90deg)}
 [data-notices-at^='bottom'] .notice { animation-name: notice-up; }
 [data-notices-at^='bottom'] .notice.out { transform: translateY(.5rem); }
 @media (prefers-reduced-motion: reduce) { .notice { animation: none; transition: none; } }
+
+/* a number a click copies (ui/CopyValue.tsx, the DRIP columns): looks like the text around it, a dotted line under the
+   mouse, the brand colour for a moment after the copy; the keys see the focus as the brand colour, like .tb */
+.copy-value{font:inherit;background:none;border:0;padding:0 .125rem;margin:0 -.125rem;border-radius:.25rem;cursor:copy;transition:background-color .15s,color .15s}
+.copy-value:hover{text-decoration:underline dotted;text-underline-offset:2px}
+.copy-value.copied,.dark .copy-value.copied{color:var(--brand);background:var(--brand-soft)}
+.copy-value:focus,.copy-value:focus-visible{outline:none}
+html[data-keys] .copy-value:focus-visible{color:var(--brand);text-decoration:underline}

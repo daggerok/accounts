@@ -2,7 +2,17 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { clockTime, maskAccount, rate, readTime, shortUsd, signedUsdPct } from './format';
+import { clipNumber, clockTime, maskAccount, rate, readTime, shortUsd, signedUsdPct } from './format';
+
+test('clipNumber copies only the value: no plus, minus, dollar sign or thousands comma', () => {
+  expect(clipNumber(0.029, 'shares')).toBe('0.029');
+  expect(clipNumber(-0.0291, 'shares')).toBe('0.029');
+  expect(clipNumber(12, 'shares')).toBe('12');
+  expect(clipNumber(1.01, 'usd')).toBe('1.01');
+  expect(clipNumber(-39.7, 'usd')).toBe('39.70');
+  expect(clipNumber(1234.5, 'usd')).toBe('1234.50');
+  expect(clipNumber(0, 'usd')).toBe('0.00');
+});
 
 test('shortUsd prints thousands as K and a million and more as M', () => {
   expect(shortUsd(850000)).toBe('$850.0K');
