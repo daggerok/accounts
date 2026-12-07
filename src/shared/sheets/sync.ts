@@ -18,7 +18,7 @@ import type { AdpBalance, AdpStore, AdpTxn } from '../adp/mykplan';
 import type { PayYear, W2, WorkforceStore } from '../adp/workforce';
 import { statusOf, type ChunkPrint, type SheetsClient } from './client';
 import type { TabSpec } from './tabs';
-import { ACCOUNTS, ADP_BALANCES, ADP_TRANSACTIONS, BALANCES, BETAS, PERFORMANCE, POSITIONS, PRICE_RANGES, RANGE_COLUMNS, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED, UPDATES, WIDE_FIRST, WIDE_TAB, WORKFORCE_PAY, WORKFORCE_W2, growHeader, wideSpec, type BalanceRow, type BetaRow, type PositionRow, type PriceRangeRow, type TxnSyncedRow, type UpdateRow } from './tabs';
+import { ACCOUNTS, ADP_BALANCES, ADP_DAILY, ADP_TRANSACTIONS, BALANCES, BETAS, PERFORMANCE, POSITIONS, PRICE_RANGES, RANGE_COLUMNS, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED, UPDATES, WIDE_FIRST, WIDE_TAB, WORKFORCE_PAY, WORKFORCE_W2, growHeader, wideSpec, type BalanceRow, type BetaRow, type PositionRow, type PriceRangeRow, type TxnSyncedRow, type UpdateRow } from './tabs';
 
 // adp: the ADP 401k history, written from a mykplan tab (owner 2026-11-30); taxes: Fidelity's Tax Info YTD summary
 // (owner 2026-12-03; `tax` is the name of the qualified marks' read time, here.ts); workforce: the ADP pay statements
@@ -35,7 +35,7 @@ export const SET_TABS: Record<DataSet, string[]> = {
   transactions: [TRANSACTIONS.name, TXN_SYNCED.name],
   betas: [BETAS.name],
   ranges: [PRICE_RANGES.name],
-  adp: [ADP_TRANSACTIONS.name, ADP_BALANCES.name],
+  adp: [ADP_TRANSACTIONS.name, ADP_BALANCES.name, ADP_DAILY.name],
   performance: [PERFORMANCE.name],
   taxes: [TAX_SUMMARY.name],
   workforce: [WORKFORCE_PAY.name, WORKFORCE_W2.name],
@@ -121,12 +121,14 @@ export async function pushTransactions(client: SheetsClient, store: TxnStore, lo
   return r.chunks ?? [];
 }
 
-/** adp: every row of the ADP 401k history */
+/** adp: every row of the ADP 401k history, the month-end balances and the daily balances */
 export async function pushAdp(client: SheetsClient, adp: AdpStore, log: Log): Promise<void> {
   const r = await client.writeAll(ADP_TRANSACTIONS, adp.rows);
   log(`${ADP_TRANSACTIONS.name}: ${r.written} rows`);
   const b = await client.writeAll(ADP_BALANCES, adp.balances ?? []);
   log(`${ADP_BALANCES.name}: ${b.written} rows`);
+  const d = await client.writeAll(ADP_DAILY, adp.daily ?? []);
+  log(`${ADP_DAILY.name}: ${d.written} rows`);
 }
 
 /** workforce: one row per year of the ADP pay statements and one per W-2 */
@@ -232,7 +234,7 @@ export function fingerprint(set: DataSet, data: SetData): string | null {
     json = JSON.stringify([data.workforce.years.map(({ asOf: _asOf, ...y }) => y), data.workforce.w2.map(({ asOf: _asOf, ...w }) => w)]);
   } else if (set === 'adp') {
     if (!data.adp?.rows.length) return null;
-    json = JSON.stringify([data.adp.rows, data.adp.balances ?? []]);
+    json = JSON.stringify([data.adp.rows, data.adp.balances ?? [], data.adp.daily ?? [], data.adp.closed ?? []]);
   } else {
     if (!data.store) return null;
     // 'repeats': the tab now holds every transaction, also those that are the same in every column (0.1.31). The mark
@@ -266,7 +268,7 @@ export function changedSets(sheet: Partial<Record<DataSet, string>>, seen: Parti
 }
 
 /** what the viewer reads back for some sets; a set left out stays undefined */
-export interface SheetTabs { accounts?: Account[]; positions?: PositionRow[]; days?: BalanceRow[]; txns?: Txn[]; synced?: TxnSyncedRow[]; betas?: BetaRow[]; ranges?: PriceRangeRow[]; adp?: AdpTxn[]; adpBalances?: AdpBalance[]; performance?: PerfRow[]; taxes?: TaxSummaryRow[]; workforcePay?: PayYear[]; workforceW2?: W2[] }
+export interface SheetTabs { accounts?: Account[]; positions?: PositionRow[]; days?: BalanceRow[]; txns?: Txn[]; synced?: TxnSyncedRow[]; betas?: BetaRow[]; ranges?: PriceRangeRow[]; adp?: AdpTxn[]; adpBalances?: AdpBalance[]; adpDaily?: AdpBalance[]; performance?: PerfRow[]; taxes?: TaxSummaryRow[]; workforcePay?: PayYear[]; workforceW2?: W2[] }
 /** the rows of a tab; a tab not created yet (400 "Unable to parse range") reads as empty, other errors surface */
 export async function readTab<T>(client: Pick<SheetsClient, 'readRows'>, spec: TabSpec<T>): Promise<T[]> {
   try {
@@ -288,7 +290,7 @@ export async function readSets(client: Pick<SheetsClient, 'readRows'>, sets: rea
     sets.includes('performance') ? readTab(client, PERFORMANCE).then((p) => { out.performance = p; }) : null,
     sets.includes('taxes') ? readTab(client, TAX_SUMMARY).then((t) => { out.taxes = t; }) : null,
     sets.includes('workforce') ? Promise.all([readTab(client, WORKFORCE_PAY), readTab(client, WORKFORCE_W2)]).then(([p, w]) => { out.workforcePay = p; out.workforceW2 = w; }) : null,
-    sets.includes('adp') ? Promise.all([readTab(client, ADP_TRANSACTIONS), readTab(client, ADP_BALANCES)]).then(([a, b]) => { out.adp = a; out.adpBalances = b; }) : null,
+    sets.includes('adp') ? Promise.all([readTab(client, ADP_TRANSACTIONS), readTab(client, ADP_BALANCES), readTab(client, ADP_DAILY)]).then(([a, b, d]) => { out.adp = a; out.adpBalances = b; out.adpDaily = d; }) : null,
   ]);
   return out;
 }

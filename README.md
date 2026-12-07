@@ -94,6 +94,7 @@ Sheet tabs:
 | `fidelity_transactions` | the transactions history of every account | rewritten after its daily read |
 | `adp_mykplan_transactions` | the ADP 401k history: date, pay date, fund, type, category, source (roth, pretax, match, nec), quantity, price, net amount | rewritten after each read on mykplan |
 | `adp_mykplan_balances_monthly` | the 401k balance of each fund at the end of every month read and on the last price day: date, fund, quantity, price, balance | rewritten after each read on mykplan |
+| `adp_mykplan_balances_daily` | the 401k balance of each fund on a trading day, one row per fund and day (no total row, the viewer sums a day's funds): date, fund, quantity, price, balance. Since 0.1.111 each read adds its last price day; the ADP Summary chart uses these days and the month ends only where a day is missing | rewritten after each read on mykplan |
 | `adp_workforce_pay` | one row per calendar year of the ADP pay statements: tax year, last pay date, pay dates, the pay date of the YTD amounts, gross wages, federal income, social security, medicare, state income, state disability, family leave, state unemployment and other taxes, pre-tax 401(k), Roth 401(k), other pre-tax (all YTD), every tax line as JSON, as of | rewritten after each read on Workforce |
 | `adp_workforce_w2` | one row per W-2 of the list: tax year, form, jurisdiction, amount, its label, as of | rewritten after each read on Workforce |
 | `fidelity_transactions_synced` | how far each account's transactions were read | rewritten with it |

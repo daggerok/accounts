@@ -43,8 +43,25 @@ export interface AdpBalance { date: string; fund: string; quantity: number; pric
  * stays a real balance
  */
 export const priced = (b: { quantity: number; price: number }): boolean => !(b.quantity > 0 && !(b.price > 0));
-/** `through`: the last day read; `at`: when; `balances`: the end of every month read, per fund (since 0.1.51) */
-export interface AdpStore { version: 1; at: string; through: string; rows: AdpTxn[]; balances?: AdpBalance[] }
+/**
+ * `through`: the last day read; `at`: when; `balances`: the end of every month read, per fund (since 0.1.51); `daily`:
+ * the balance of each fund on a trading day, one row per fund and day (since 0.1.111, tab adp_mykplan_balances_daily,
+ * owner 2026-12-07: "a table with data, for every day since I have some money in my account"); `closed`: weekdays
+ * mykplan has no price for (holidays), never asked again. Both are kept across reads
+ */
+export interface AdpStore { version: 1; at: string; through: string; rows: AdpTxn[]; balances?: AdpBalance[]; daily?: AdpBalance[]; closed?: string[] }
+
+/** Monday to Friday: the only days a trading day can be (weekends are never stored nor asked) */
+export const weekday = (iso: string): boolean => { const d = new Date(`${iso}T00:00:00Z`).getUTCDay(); return d >= 1 && d <= 5; };
+const byDayFund = (x: AdpBalance, y: AdpBalance): number => (x.date < y.date ? -1 : x.date > y.date ? 1 : x.fund < y.fund ? -1 : x.fund > y.fund ? 1 : 0);
+/**
+ * The daily balances with the fresh rows put in: a day that comes again replaces every stored row of that day (a day's
+ * answer lists all its funds), the other days stay. Oldest first, by fund within a day
+ */
+export function mergeDays(kept: readonly AdpBalance[], fresh: readonly AdpBalance[]): AdpBalance[] {
+  const days = new Set(fresh.map((b) => b.date));
+  return kept.filter((b) => !days.has(b.date)).concat(fresh).sort(byDayFund);
+}
 
 const SOURCES: Array<[RegExp, AdpSource]> = [[/Roth/i, 'roth'], [/Before-Tax|Pre-Tax/i, 'pretax'], [/Match/i, 'match'], [/Non-?Elective|NEC\b/i, 'nec']];
 export function kindOf(type: string): { kind: AdpKind; source: AdpSource } | null {
@@ -207,6 +224,8 @@ export async function readAdpHistory(store: AdpStore | null, today: string, post
   let months = 0;
   let tables = 0;
   const ends: AdpBalance[] = [];
+  // the ending balances of the newest window read: its end is the last price day (or today when today is priced)
+  let lastEnds: AdpBalance[] = [];
   for (const w of monthWindows(from, today)) {
     let [a, b] = w;
     let page = await post(a, b);
@@ -236,7 +255,9 @@ export async function readAdpHistory(store: AdpStore | null, today: string, post
     }
     const win = parseWindow(page.html);
     const rows = win ? win.rows : null;
-    if (win) win.ends.forEach((e) => ends.push({ date: b, ...e }));
+    const winEnds: AdpBalance[] = win ? win.ends.map((e) => ({ date: b, ...e })) : [];
+    ends.push(...winEnds);
+    lastEnds = winEnds;
     if (rows === null && GLOBAL_ERROR.test(page.url)) throw new SiteTrouble();
     if (rows === null && /ErrorP/i.test(page.url)) throw new Error(`mykplan answered an error page for ${a}..${b}: ${errorText(page.html)}`);
     // a month after the first one that had the table always has it (its beginning and ending balance at least), and so
@@ -251,8 +272,12 @@ export async function readAdpHistory(store: AdpStore | null, today: string, post
     if (last) break;
   }
   const rows = replaceFrom(store?.rows ?? [], from, fresh);
-  const balances = (store?.balances ?? []).filter((x) => x.date < from).concat(ends).sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : x.fund < y.fund ? -1 : 1));
-  return { store: { version: 1, at: now(), through: through || store?.through || addDays(from, -1), rows, balances }, months };
+  const balances = (store?.balances ?? []).filter((x) => x.date < from).concat(ends).sort(byDayFund);
+  // the hourly read keeps its last price day as a daily row for free: the newest window ends on it, a weekday with
+  // prices; month ends before it may be weekends and stay monthly only
+  const day = through && lastEnds.length && weekday(through) ? lastEnds : [];
+  const daily = mergeDays(store?.daily ?? [], day);
+  return { store: { version: 1, at: now(), through: through || store?.through || addDays(from, -1), rows, balances, daily, closed: store?.closed ?? [] }, months };
 }
 
 /**
@@ -260,13 +285,17 @@ export async function readAdpHistory(store: AdpStore | null, today: string, post
  * empty cell comes back missing (no pay date, no source): every field gets its plain empty value, as the script wrote it
  */
 const cleanRow = (r: Partial<AdpTxn>): AdpTxn => ({ date: r.date!, payDate: r.payDate ?? '', fund: r.fund ?? '', type: r.type ?? '', kind: r.kind ?? 'other', source: r.source ?? '', quantity: r.quantity ?? 0, price: r.price ?? 0, net: r.net ?? 0 });
-export function adpStoreFromRows(read: Array<Partial<AdpTxn>>, at: string, balances: Array<Partial<AdpBalance>> = []): AdpStore | null {
+/** balances read back from a tab: a row needs its day and dollars, an empty cell reads as 0 or '', an unpriced day is left out */
+const cleanBalances = (read: Array<Partial<AdpBalance>>): AdpBalance[] =>
+  read.filter((b) => !!b.date && typeof b.value === 'number').map((b) => ({ date: b.date!, fund: b.fund ?? '', quantity: b.quantity ?? 0, price: b.price ?? 0, value: b.value! })).filter(priced).sort(byDayFund);
+export function adpStoreFromRows(read: Array<Partial<AdpTxn>>, at: string, balances: Array<Partial<AdpBalance>> = [], daily: Array<Partial<AdpBalance>> = []): AdpStore | null {
   const rows: AdpTxn[] = read.filter((r) => !!r.date).map(cleanRow);
   if (!rows.length) return null;
   const sorted = rows.slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-  const bal = balances.filter((b) => !!b.date && typeof b.value === 'number').map((b) => ({ date: b.date!, fund: b.fund ?? '', quantity: b.quantity ?? 0, price: b.price ?? 0, value: b.value! })).filter(priced).sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
-  const last = [sorted[sorted.length - 1]!.date, bal[bal.length - 1]?.date ?? ''].sort().pop()!;
-  return { version: 1, at, through: last, rows: sorted, balances: bal };
+  const bal = cleanBalances(balances);
+  const days = cleanBalances(daily).filter((b) => weekday(b.date));
+  const last = [sorted[sorted.length - 1]!.date, bal[bal.length - 1]?.date ?? '', days[days.length - 1]?.date ?? ''].sort().pop()!;
+  return { version: 1, at, through: last, rows: sorted, balances: bal, daily: days };
 }
 
 /** what some rows add up to: my contributions (Roth and before tax), the employer's (match and non-elective), dividends */
@@ -284,13 +313,18 @@ export function adpTotals(rows: readonly AdpTxn[]): { mine: number; employer: nu
 }
 
 /**
- * The plan's value over time: the funds' ending balances summed per day, oldest first. It starts at $0 the day before
- * the first money came in (owner 2026-12-01: "start the ADP chart from $0"): the first balance is a month end, weeks
- * after the first contribution, and the line began there as if the plan had always held that much
+ * The plan's value over time: the funds' ending balances summed per day, oldest first. The daily table gives the days it
+ * has (the sum of that day's funds, no stored total); the month ends fill only the days it lacks, so a day is never the
+ * sum of both. It starts at $0 the day before the first money came in (owner 2026-12-01: "start the ADP chart from
+ * $0"): the first balance is a month end, weeks after the first contribution, and the line began there as if the plan
+ * had always held that much
  */
 export function adpSeries(store: AdpStore): Array<{ date: string; value: number }> {
   const by = new Map<string, number>();
-  (store.balances ?? []).forEach((b) => by.set(b.date, (by.get(b.date) ?? 0) + b.value));
+  const daily = store.daily ?? [];
+  const inDaily = new Set(daily.map((b) => b.date));
+  daily.forEach((b) => by.set(b.date, (by.get(b.date) ?? 0) + b.value));
+  (store.balances ?? []).forEach((b) => { if (!inDaily.has(b.date)) by.set(b.date, (by.get(b.date) ?? 0) + b.value); });
   const out = Array.from(by.keys()).sort().map((date) => ({ date, value: Math.round(by.get(date)! * 100) / 100 }));
   const first = store.rows.reduce((d, r) => ((r.kind === 'contribution' || r.kind === 'transferIn') && (!d || r.date < d) ? r.date : d), '');
   if (!out.length || !first || first > out[0]!.date) return out;
@@ -330,7 +364,15 @@ export function parseAdpStore(json: unknown): AdpStore | null {
   try {
     const s = typeof json === 'string' ? JSON.parse(json) : json;
     // a copy cached before the rows were cleaned (0.1.46 viewer) may hold missing fields: cleaned here too
-    return s && s.version === 1 && Array.isArray(s.rows) && typeof s.through === 'string' ? { ...(s as AdpStore), rows: (s.rows as Array<Partial<AdpTxn>>).filter((r) => !!r?.date).map(cleanRow), ...(Array.isArray(s.balances) ? { balances: (s.balances as AdpBalance[]).filter((b) => !!b && priced(b)) } : {}) } : null;
+    if (!(s && s.version === 1 && Array.isArray(s.rows) && typeof s.through === 'string')) return null;
+    const goodBalances = (list: unknown): AdpBalance[] => (list as AdpBalance[]).filter((b) => !!b && priced(b));
+    return {
+      ...(s as AdpStore),
+      rows: (s.rows as Array<Partial<AdpTxn>>).filter((r) => !!r?.date).map(cleanRow),
+      ...(Array.isArray(s.balances) ? { balances: goodBalances(s.balances) } : {}),
+      ...(Array.isArray(s.daily) ? { daily: goodBalances(s.daily) } : {}),
+      ...(Array.isArray(s.closed) ? { closed: (s.closed as unknown[]).filter((d): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) } : {}),
+    };
   } catch {
     return null;
   }
