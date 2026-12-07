@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { AUTH_WAIT, NoPriceDay, SiteTrouble, adpFlows, errorText, noPriceDay, priced, adpHoldings, adpIn, adpSeries, parseWindow, adpStoreFromRows, adpTotals, FIRST_MONTH, SessionEnded, earliestDay, hiddenFields, historyFields, isoDay, kindOf, lastPriceDay, num, parseAdpStore, parseHistory, readAdpHistory, replaceFrom, startOf, usDay, type AdpStore, type AdpTxn } from './mykplan';
+import { AUTH_WAIT, NoPriceDay, SiteTrouble, adpFlows, mergeDays, weekday, errorText, noPriceDay, priced, adpHoldings, adpIn, adpSeries, parseWindow, adpStoreFromRows, adpTotals, FIRST_MONTH, SessionEnded, earliestDay, hiddenFields, historyFields, isoDay, kindOf, lastPriceDay, num, parseAdpStore, parseHistory, readAdpHistory, replaceFrom, startOf, usDay, type AdpStore, type AdpTxn } from './mykplan';
 
 // made-up funds and amounts in the page's shape: 12 cells a row, the fund on the first row of its block
 const row = (fund: string, date: string, pay: string, type: string, units: string, price: string, amount: string) =>
@@ -209,4 +209,69 @@ test('the plan value starts at $0 the day before the first money came in', () =>
   // no money row before the first balance (a history read from the middle): no zero
   expect(adpSeries({ ...store, rows: [r('2023-08-05', 'contribution')] })).toEqual([{ date: '2023-07-31', value: 201 }]);
   expect(adpSeries({ ...store, balances: [] })).toEqual([]);
+});
+
+test('the daily balances: the hourly read keeps its last price day, month ends that fall on a weekend stay monthly', async () => {
+  // made-up fund, units and prices; 2026-10-31 is a Saturday, 2026-11-27 a Friday, 2026-11-29 a Sunday
+  expect([weekday('2026-11-27'), weekday('2026-11-28'), weekday('2026-11-29'), weekday('2026-11-30')]).toEqual([true, false, false, true]);
+  const ending = (us: string, units: string, price: string, amount: string) => page([row('DEMO INDEX FUND', us, '', 'Ending Balance', units, price, amount)]);
+  const ok = (html: string) => ({ url: 'https://mykplan.adp.com/ParticipantSecure_Net/TransactionHistoryPrint.aspx', html });
+  const mon = { date: '2026-11-23', fund: 'DEMO INDEX FUND', quantity: 100, price: 20, value: 2000 };
+  const before: AdpStore = { version: 1, at: 'x', through: '2026-11-23', rows: [], balances: [{ date: '2026-10-31', fund: 'DEMO INDEX FUND', quantity: 99, price: 19, value: 1881 }], daily: [mon], closed: ['2026-11-26'] };
+  const post = (price: string, amount: string) => async (from: string, to: string) => {
+    if (to > '2026-11-27') return { url: 'https://mykplan.adp.com/ParticipantSecure_Net/ErrorP.aspx', html: 'The ending date must be prior to or equal to the last price date: 11/27/2026' };
+    return ok(from === '2026-10-01' ? ending('10/31/2026', '99.000', '19.0000', '$1,881.00') : ending('11/27/2026', '101.000', price, amount));
+  };
+  const { store } = await readAdpHistory(before, '2026-11-30', post('21.0000', '$2,121.00'), () => 'now');
+  expect(store.daily).toEqual([mon, { date: '2026-11-27', fund: 'DEMO INDEX FUND', quantity: 101, price: 21, value: 2121 }]);
+  expect(store.closed).toEqual(['2026-11-26']);
+  expect(store.balances!.map((b) => b.date)).toEqual(['2026-10-31', '2026-11-27']);
+  // the same day read again replaces its row, the other days stay
+  const again = await readAdpHistory(store, '2026-11-30', post('21.5000', '$2,171.50'), () => 'now');
+  expect(again.store.daily!.map((b) => `${b.date} ${b.value}`)).toEqual(['2026-11-23 2000', '2026-11-27 2171.5']);
+  // a read that ends on a weekend day adds no daily row
+  const sunday = await readAdpHistory(null, '2026-11-29', async (from, to) => ok(from >= '2026-11-01' ? ending(`${to.slice(5, 7)}/${to.slice(8, 10)}/2026`, '101.000', '21.0000', '$2,121.00') : page([])), () => 'now');
+  expect(sunday.store.through).toBe('2026-11-29');
+  expect(sunday.store.daily).toEqual([]);
+  expect(sunday.store.closed).toEqual([]);
+  // an unpriced day is no row (parseWindow leaves it out), so nothing is added either
+  const unpriced = await readAdpHistory(before, '2026-11-30', post('0.000000', '$0.00'), () => 'now');
+  expect(unpriced.store.daily).toEqual([mon]);
+});
+
+test('a day comes again whole: mergeDays replaces every fund of that day and keeps the order by day and fund', () => {
+  const b = (date: string, fund: string, value: number) => ({ date, fund, quantity: 1, price: value, value });
+  const kept = [b('2026-11-23', 'B FUND', 1), b('2026-11-24', 'A FUND', 2), b('2026-11-24', 'B FUND', 3)];
+  expect(mergeDays(kept, [b('2026-11-24', 'A FUND', 5), b('2026-11-20', 'Z FUND', 9)])).toEqual([b('2026-11-20', 'Z FUND', 9), b('2026-11-23', 'B FUND', 1), b('2026-11-24', 'A FUND', 5)]);
+  expect(mergeDays(kept, [])).toEqual(kept);
+});
+
+test('the plan value takes the daily table where it has the day, the month ends only where it does not', () => {
+  const r: AdpTxn = { date: '2026-09-02', payDate: '', fund: 'F', type: '', kind: 'contribution', source: 'roth', quantity: 1, price: 1, net: 100 };
+  const bal = (date: string, fund: string, value: number) => ({ date, fund, quantity: 1, price: value, value });
+  const store: AdpStore = {
+    version: 1, at: 'x', through: '2026-11-27', rows: [r],
+    balances: [bal('2026-09-30', 'A FUND', 100), bal('2026-10-30', 'A FUND', 210), bal('2026-11-27', 'A FUND', 300), bal('2026-11-27', 'B FUND', 20)],
+    daily: [bal('2026-10-29', 'A FUND', 200), bal('2026-10-29', 'B FUND', 5), bal('2026-10-30', 'A FUND', 205), bal('2026-10-30', 'B FUND', 6), bal('2026-11-27', 'A FUND', 300), bal('2026-11-27', 'B FUND', 20)],
+  };
+  // 10-30 and 11-27 come from the daily table alone (no double sum with the month end), 09-30 from the month end
+  expect(adpSeries(store)).toEqual([{ date: '2026-09-01', value: 0 }, { date: '2026-09-30', value: 100 }, { date: '2026-10-29', value: 205 }, { date: '2026-10-30', value: 211 }, { date: '2026-11-27', value: 320 }]);
+  expect(adpSeries({ ...store, daily: [] }).map((p) => p.date)).toEqual(['2026-09-01', '2026-09-30', '2026-10-30', '2026-11-27']);
+});
+
+test('the daily table read back from the sheet and the cached store keep the daily rows and the closed days', () => {
+  const r: AdpTxn = { date: '2026-11-20', payDate: '', fund: 'DEMO INDEX FUND', type: 't', kind: 'dividend', source: '', quantity: 0, price: 0, net: 1 };
+  const day = { date: '2026-11-24', fund: 'DEMO INDEX FUND', quantity: 100, price: 20, value: 2000 };
+  // a weekend row and a day with units but no price are left out; a missing cell reads as 0
+  const fromSheet = adpStoreFromRows([r], 'at', [], [day, { ...day, date: '2026-11-28' }, { ...day, date: '2026-11-25', price: 0, value: 0 }, { date: '2026-11-23', fund: 'DEMO INDEX FUND', value: 0 }])!;
+  expect(fromSheet.daily).toEqual([{ date: '2026-11-23', fund: 'DEMO INDEX FUND', quantity: 0, price: 0, value: 0 }, day]);
+  expect(fromSheet.through).toBe('2026-11-24');
+  expect(adpStoreFromRows([r], 'at')!.daily).toEqual([]);
+  const cached = parseAdpStore(JSON.stringify({ version: 1, at: 'x', through: '2026-11-24', rows: [r], daily: [day, { ...day, date: '2026-11-25', price: 0 }], closed: ['2026-11-26', 'x', 7] }))!;
+  expect(cached.daily).toEqual([day]);
+  expect(cached.closed).toEqual(['2026-11-26']);
+  // a store kept before 0.1.111 has neither
+  const old = parseAdpStore(JSON.stringify({ version: 1, at: 'x', through: '2026-11-24', rows: [r] }))!;
+  expect(old.daily).toBeUndefined();
+  expect(old.closed).toBeUndefined();
 });

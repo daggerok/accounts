@@ -6,7 +6,7 @@ import { ROWS, SIDEBAR } from '../fixtures/grid';
 import { buildDataset } from '../parse';
 import { SheetsError } from './client';
 import { DATA_SETS, SET_TABS, balanceRows, betaRows, betasFromRows, rangeRows, rangesFromRows, changedSets, readSets, datasetFromTabs, dayOf, fingerprint, parseSignal, positionRows, syncedRows, txnStoreFromTabs, wideRows } from './sync';
-import { ACCOUNTS, ADP_BALANCES, ADP_TRANSACTIONS, BALANCES, BETAS, POSITIONS, PRICE_RANGES, TAB_NAMES, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED } from './tabs';
+import { ACCOUNTS, ADP_BALANCES, ADP_DAILY, ADP_TRANSACTIONS, BALANCES, BETAS, POSITIONS, PRICE_RANGES, TAB_NAMES, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED } from './tabs';
 import { taxSummaryRows, type TaxSummary } from '../tax-summary';
 import type { TxnStore } from '../transactions';
 
@@ -214,4 +214,25 @@ test('price ranges round-trip through fidelity_price_ranges, go into the shown d
   expect(DATA_SETS).toContain('ranges');
   const missing = { readRows: async <T,>(spec: { name: string }): Promise<T[]> => { throw new SheetsError(`Google Sheets 400 on read ${spec.name}`, 400); } };
   expect(await readSets(missing, ['ranges'])).toEqual({ ranges: [] });
+});
+
+test('the 401k daily balances: their own tab with the monthly columns, in the adp set, its print and its read', async () => {
+  // made-up fund and amounts (public repo)
+  expect(ADP_DAILY.name).toBe('adp_mykplan_balances_daily');
+  expect(ADP_DAILY.columns).toEqual(ADP_BALANCES.columns);
+  expect(ADP_DAILY.columns).toEqual(['date', 'fund_name', 'quantity', 'price', 'balance']);
+  expect(TAB_NAMES).toContain('adp_mykplan_balances_daily');
+  expect(SET_TABS.adp).toEqual(['adp_mykplan_transactions', 'adp_mykplan_balances_monthly', 'adp_mykplan_balances_daily']);
+  const day = { date: '2026-11-24', fund: 'DEMO INDEX FUND', quantity: 100.5, price: 20.25, value: 2035.13 };
+  expect(ADP_DAILY.idOf(day)).toBe('2026-11-24|DEMO INDEX FUND');
+  expect(ADP_DAILY.fromRow(ADP_DAILY.toRow(day))).toEqual(day);
+  const adp = { version: 1 as const, at: 'x', through: '2026-11-24', rows: [{ date: '2026-11-20', payDate: '', fund: 'DEMO INDEX FUND', type: 't', kind: 'dividend' as const, source: '' as const, quantity: 0, price: 0, net: 1 }], balances: [], daily: [day], closed: [] };
+  const print = fingerprint('adp', { ds: null, store: null, adp })!;
+  expect(fingerprint('adp', { ds: null, store: null, adp: { ...adp, daily: [{ ...day, value: 2040 }] } })).not.toBe(print);
+  expect(fingerprint('adp', { ds: null, store: null, adp: { ...adp, closed: ['2026-11-26'] } })).not.toBe(print);
+  expect(fingerprint('adp', { ds: null, store: null, adp: JSON.parse(JSON.stringify(adp)) })).toBe(print);
+  const fake = { readRows: async <T,>(spec: { name: string }): Promise<T[]> => (spec.name === ADP_DAILY.name ? ([day] as unknown as T[]) : []) };
+  expect(await readSets(fake, ['adp'])).toEqual({ adp: [], adpBalances: [], adpDaily: [day] });
+  const missing = { readRows: async <T,>(spec: { name: string }): Promise<T[]> => { throw new SheetsError(`Google Sheets 400 on read ${spec.name}`, 400); } };
+  expect(await readSets(missing, ['adp'])).toEqual({ adp: [], adpBalances: [], adpDaily: [] });
 });

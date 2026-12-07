@@ -5,6 +5,7 @@ import { describe, expect, test } from 'bun:test';
 import { fakeSheets, type FakeCall } from '../shared/sheets/fake-sheets';
 import { TRANSACTIONS } from '../shared/sheets/tabs';
 import type { Txn, TxnStore } from '../shared/transactions';
+import type { AdpStore } from '../shared/adp/mykplan';
 import { gmFetch, handoffSheet, setsAfterRead, usableHandoff, writeKept, writeSets, type KeptPrints } from './sheets-gm';
 
 test('gmFetch turns GM_xmlhttpRequest into a Response', async () => {
@@ -141,4 +142,21 @@ describe('fidelity_transactions in parts, prints kept per spreadsheet (writeKept
 test('a read that is a job offers every set to the sheet, a quiet read of the watch only what it read', () => {
   expect(setsAfterRead(true)).toEqual(['summary', 'positions', 'transactions', 'betas', 'ranges', 'performance', 'taxes']);
   expect(setsAfterRead(false)).toEqual(['summary', 'positions']);
+});
+
+test('the adp set writes the 401k daily balances to their own tab and writes it again when it is deleted', async () => {
+  // made-up fund and amounts (public repo)
+  const f = fakeSheets();
+  const g = { token: 't', expiresAt: Date.now() + 3600_000, spreadsheetId: 'book' };
+  const day = (date: string, value: number) => ({ date, fund: 'DEMO INDEX FUND', quantity: 10, price: value / 10, value });
+  const adp: AdpStore = { version: 1, at: 'x', through: '2026-11-24', rows: [{ date: '2026-11-20', payDate: '', fund: 'DEMO INDEX FUND', type: 't', kind: 'dividend', source: '', quantity: 0, price: 0, net: 1 }], balances: [day('2026-10-30', 190)], daily: [day('2026-11-23', 200), day('2026-11-24', 210)], closed: [] };
+  const first = await writeSets(['adp'], { ds: null, store: null, adp }, {}, g, f.fetch, () => {});
+  expect(first.done).toEqual(['adp']);
+  expect(f.tabs['adp_mykplan_balances_daily']!.values).toEqual([['date', 'fund_name', 'quantity', 'price', 'balance'], ['2026-11-23', 'DEMO INDEX FUND', 10, 20, 200], ['2026-11-24', 'DEMO INDEX FUND', 10, 21, 210]]);
+  // nothing new and every tab there: skipped
+  expect((await writeSets(['adp'], { ds: null, store: null, adp }, first.prints, g, f.fetch, () => {})).done).toEqual([]);
+  // the daily tab deleted by hand: the same content is written again
+  delete f.tabs['adp_mykplan_balances_daily'];
+  expect((await writeSets(['adp'], { ds: null, store: null, adp }, first.prints, g, f.fetch, () => {})).done).toEqual(['adp']);
+  expect(f.tabs['adp_mykplan_balances_daily']!.values.length).toBe(3);
 });

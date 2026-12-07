@@ -363,14 +363,19 @@ export const ADP_TRANSACTIONS = defineTab<AdpTxn>('adp_mykplan_transactions', [
 ], (r) => key(r.date, r.fund, r.type, String(r.net)));
 // two paychecks of the same day and dollars are two rows
 ADP_TRANSACTIONS.repeats = true;
-// the 401k balance of each fund at the end of every month read (the open month: its last price day)
-export const ADP_BALANCES = defineTab<AdpBalance>('adp_mykplan_balances_monthly', [
+// the 401k balances of each fund per day: the same columns in both tabs (one name per thing), key date|fund_name
+const adpBalanceTab = (name: string): TabSpec<AdpBalance> => defineTab<AdpBalance>(name, [
   { key: 'date', kind: 'text' },
   { key: 'fund', as: 'fund_name', kind: 'text' },
   { key: 'quantity', kind: 'num', optional: true },
   { key: 'price', kind: 'num', optional: true },
   { key: 'value', as: 'balance', kind: 'num' },
 ], (r) => key(r.date, r.fund));
+// the 401k balance of each fund at the end of every month read (the open month: its last price day)
+export const ADP_BALANCES = adpBalanceTab('adp_mykplan_balances_monthly');
+// the 401k balance of each fund on every trading day (owner 2026-12-07): one row per fund and day, no total row (the
+// viewer sums a day's funds); rewritten as a whole with the set, so rows deleted by hand come back on the next write
+export const ADP_DAILY = adpBalanceTab('adp_mykplan_balances_daily');
 
 // ADP Workforce Now (shared/adp/workforce.ts): one row per calendar year, the YTD amounts of its newest pay statement,
 // and one row per W-2 of the list; rewritten after each read on workforcenow.adp.com. Banking lines, ids and the
@@ -413,4 +418,4 @@ export const UPDATES = defineTab<UpdateRow>('fidelity_updates', [
   { key: 'at', as: 'updated_at', kind: 'text' },
 ], (r) => r.set);
 
-export const TAB_NAMES = [ACCOUNTS.name, POSITIONS.name, BALANCES.name, WIDE_TAB, TRANSACTIONS.name, TXN_SYNCED.name, BETAS.name, PRICE_RANGES.name, PERFORMANCE.name, TAX_SUMMARY.name, UPDATES.name, ADP_TRANSACTIONS.name, ADP_BALANCES.name, WORKFORCE_PAY.name, WORKFORCE_W2.name];
+export const TAB_NAMES = [ACCOUNTS.name, POSITIONS.name, BALANCES.name, WIDE_TAB, TRANSACTIONS.name, TXN_SYNCED.name, BETAS.name, PRICE_RANGES.name, PERFORMANCE.name, TAX_SUMMARY.name, UPDATES.name, ADP_TRANSACTIONS.name, ADP_BALANCES.name, ADP_DAILY.name, WORKFORCE_PAY.name, WORKFORCE_W2.name];

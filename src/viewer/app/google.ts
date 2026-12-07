@@ -231,7 +231,7 @@ export async function loadFromSheets(sets: readonly DataSet[] = DATA_SETS): Prom
     if (ds) accept(ds, 'sheets');
     if (tabs.txns && tabs.synced) { const store = txnStoreFromTabs(tabs.txns, tabs.synced); if (store) acceptTxns(store); }
     if (tabs.workforcePay) { const wf = workforceFromRows(tabs.workforcePay, tabs.workforceW2 ?? [], marks.workforce ?? new Date().toISOString()); if (wf) acceptWorkforce(wf); }
-    if (tabs.adp) { const adp = adpStoreFromRows(tabs.adp, marks.adp ?? new Date().toISOString(), tabs.adpBalances ?? []); if (adp) acceptAdp(adp); }
+    if (tabs.adp) { const adp = adpStoreFromRows(tabs.adp, marks.adp ?? new Date().toISOString(), tabs.adpBalances ?? [], tabs.adpDaily ?? []); if (adp) acceptAdp(adp); }
     sets.forEach((d) => { if (marks[d]) seen[d] = marks[d]; });
     saveSeen();
     sheets.set((s) => ({ ...s, busy: false }));
