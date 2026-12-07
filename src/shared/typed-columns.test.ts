@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { ALL_TYPES, activeFilters, cleanFilters, cleanTypes, columnTypes, compile, detectType, filterRows, isoDates, nextSort, perYear, sortRows, withFilter, withType, type TypedColumn } from './typed-columns';
+import { ALL_TYPES, activeFilters, cleanFilters, cleanTypes, columnTypes, compile, detectType, filterRows, isoDates, nextSort, perYear, sortRows, withFilter, withType, type ColumnType, type TypedColumn } from './typed-columns';
 
 // made-up rows
 interface Row { sym: string; price?: number; yld?: number; ex?: string; freq?: string; cap?: number; note?: string }
@@ -152,4 +152,29 @@ test('a column may say its type when its text cannot: a duration is not a time o
   expect(columnTypes([{ key: 'ago', text, value: (r) => r.s, type: 'number' }], rows).types.ago).toBe('number');
   // a type picked in the head still wins
   expect(columnTypes([{ key: 'ago', text, value: (r) => r.s, type: 'number' }], rows, { ago: 'string' }).types.ago).toBe('string');
+});
+
+test('every example of the filter help and every placeholder is a filter its type accepts', async () => {
+  const { TYPE_HELP, TYPE_PLACEHOLDERS } = await import('./typed-columns');
+  const bad: string[] = [];
+  ALL_TYPES.forEach((type) => {
+    TYPE_HELP[type].slice(1).map((line) => line.slice(0, line.indexOf(' - '))).concat(TYPE_PLACEHOLDERS[type]).forEach((example) => {
+      if (!compile(example, type)?.ok) bad.push(`${type}: ${example}`);
+    });
+  });
+  expect(bad).toEqual([]);
+});
+
+test('the examples of the help do what their line says: a space is AND, a comma is OR, ! is NOT', () => {
+  const kept = (f: string, type: ColumnType, values: string[]) => filterRows(values, [{ key: 'v', text: (r: string) => r }], { v: type }, { v: f });
+  expect(kept('>10 <50', 'number', ['5', '30', '60'])).toEqual(['30']);
+  expect(kept('<10,>50', 'number', ['5', '30', '60'])).toEqual(['5', '60']);
+  expect(kept('!10..50', 'number', ['30', '60'])).toEqual(['60']);
+  expect(kept('<10,>50', 'currency', ['$5.00', '$30.00', '$60.00'])).toEqual(['$5.00', '$60.00']);
+  expect(kept('<0,>10', 'percent', ['-1%', '5%', '11%'])).toEqual(['-1%', '11%']);
+  expect(kept('2024-01,2024-03', 'date', ['2024-03-05', '2024-02-05', '2024-01-09'])).toEqual(['2024-03-05', '2024-01-09']);
+  expect(kept('<09:30,>16:00', 'time', ['09:00', '12:00', '17:00'])).toEqual(['09:00', '17:00']);
+  expect(kept('monthly,quarterly', 'frequency', ['Monthly', 'Quarterly', 'Annually'])).toEqual(['Monthly', 'Quarterly']);
+  expect(kept('apple,pear', 'string', ['pear tart', 'plum', 'apple'])).toEqual(['pear tart', 'apple']);
+  expect(kept('apple pie', 'string', ['apple pie', 'apple tart'])).toEqual(['apple pie']);
 });
