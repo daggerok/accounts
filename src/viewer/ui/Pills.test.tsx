@@ -1,0 +1,66 @@
+/// <reference types="bun" />
+/// <reference types="node" />
+/// <reference lib="esnext" />
+// A pill of a choice of one can be off with a hint (disabledOf): dimmed, the hint as its tooltip, a click changes nothing;
+// the other pills and a row without disabledOf work as before
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { GlobalRegistrator } from '@happy-dom/global-registrator';
+
+beforeAll(() => {
+  GlobalRegistrator.register({ url: 'http://localhost:1237/' });
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+});
+afterAll(() => GlobalRegistrator.unregister());
+
+const ITEMS = ['D', 'W', 'M', 'Q', 'Y'] as const;
+type Item = (typeof ITEMS)[number];
+
+async function draw(disabledOf?: (v: Item) => string | null) {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { Pills } = await import('./Pills');
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  const seen: Item[] = [];
+  await act(async () => root.render(<Pills items={ITEMS} value="Q" label="Interval" labelOf={(v) => v} onChange={(v) => seen.push(v)} disabledOf={disabledOf} />));
+  const pill = (v: Item) => Array.from(document.querySelectorAll<HTMLButtonElement>('[role=radio]')).find((b) => b.textContent === v)!;
+  const click = (v: Item) => act(async () => pill(v).click());
+  return { seen, pill, click, unmount: () => act(async () => root.unmount()) };
+}
+
+test('an off pill is dimmed, says why in its tooltip and ignores a click; the others still choose', async () => {
+  const { seen, pill, click, unmount } = await draw((v) => (v === 'D' ? 'A day has one value: see Line' : v === 'W' ? 'The 401k has fewer than two values per week' : null));
+  expect(pill('D').getAttribute('aria-disabled')).toBe('true');
+  expect(pill('D').title).toBe('A day has one value: see Line');
+  expect(pill('D').className.split(' ')).toEqual(expect.arrayContaining(['cursor-not-allowed', 'opacity-50']));
+  expect(pill('W').title).toBe('The 401k has fewer than two values per week');
+  await click('D');
+  await click('W');
+  expect(seen).toEqual([]);
+  expect(pill('M').hasAttribute('aria-disabled')).toBe(false);
+  expect(pill('M').hasAttribute('title')).toBe(false);
+  expect(pill('M').className).not.toContain('opacity-50');
+  await click('M');
+  await click('Y');
+  expect(seen).toEqual(['M', 'Y']);
+  await unmount();
+});
+
+test('the whole row off with one hint (the Line view), the chosen pill still shown as chosen', async () => {
+  const { seen, pill, click, unmount } = await draw(() => 'Intervals are for candles');
+  for (const v of ITEMS) {
+    expect(pill(v).getAttribute('aria-disabled')).toBe('true');
+    await click(v);
+  }
+  expect(pill('Q').getAttribute('aria-checked')).toBe('true');
+  expect(seen).toEqual([]);
+  await unmount();
+});
+
+test('without disabledOf nothing is off', async () => {
+  const { seen, click, unmount } = await draw();
+  expect(document.querySelectorAll('[aria-disabled], [role=radio][title]')).toHaveLength(0);
+  await click('D');
+  expect(seen).toEqual(['D']);
+  await unmount();
+});
