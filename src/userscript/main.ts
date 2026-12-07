@@ -7,6 +7,7 @@ import { mergeDatasets, parseDataset, type Account } from '../shared/model';
 import { fromThisPage } from './bridge';
 import { maskUser, mountBadge, type Badge, type PanelHooks } from './badge';
 import { act, audited } from './audit';
+import { livesText, parseSessionLives, sessionAlive, sessionEnded } from './session-life';
 import { SCOPE_401K, SCOPE_ADP, SCOPE_FIDELITY, SCOPE_PAY, fidelityScope } from '../shared/action-log';
 import { COMMAND_KEY, SYNC_AT_KEY, freshCommand, syncAllowed } from './command';
 import { ACTION_LOG_KEY, ADP_KEY, DATASET_KEY, RUN_KEY, SHEETS_KEY, VIEW_NOTICE_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, TXNS_PARSER_KEY, gmDelete, gmGet, gmMigrate, gmOpenTab, gmSet, gmWatch } from './gm';
@@ -105,6 +106,8 @@ const WORKFORCE_RELOAD_KEY = 'accounts.workforceReload';
 const WORKFORCE_LOGOFF_KEY = 'accounts.workforceLogoffAt'; // when Workforce's logged-out page last went to its start page
 const WORKFORCE_TROUBLE_KEY = 'accounts.workforceTroubleAt'; // when a failed pay statements read last reloaded the page
 const WORKFORCE_BLANK_KEY = 'accounts.workforceBlankAt'; // when a blank Pay & Tax Statements page last loaded again
+const ADP_LIFE_KEY = 'accounts.adpSessionLife'; // mykplan: the last activity of the script and the session lifetimes (session-life.ts)
+const WORKFORCE_LIFE_KEY = 'accounts.workforceSessionLife'; // ADP Workforce: the same
 // Workforce signs in through mykplan (owner 2026-12-05, option b; workforce-signin.ts): when a signed-in mykplan page last
 // loaded or read (ms), and the round of the Workforce sign-in tab { askedAt, wentAt, told }
 const MYKPLAN_SIGNED_KEY = 'accounts.mykplanSignedInAt';
@@ -1020,7 +1023,7 @@ function onViewer(): void {
     // Fidelity login stays: 🔑 on Fidelity manages it). The spreadsheet pin (PIN_KEY) and the time of the last sync command
     // stay too: any page of this origin can post this message, so a reset must not open the way to another sheet. With
     // the prints gone the next handoff cannot be adopted either: the same sheet as the pin writes on, another one asks
-    if (e.data.type === 'accounts:forget') [DATASET_KEY, RUN_KEY, GOOGLE_KEY, COMMAND_KEY, RESUME_KEY, WATCH_KEY, CONTRACT_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, PRINTS_KEY, TRIP_KEY, SENT_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, ACTION_LOG_KEY, READS_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY].forEach(gmDelete);
+    if (e.data.type === 'accounts:forget') [DATASET_KEY, RUN_KEY, GOOGLE_KEY, COMMAND_KEY, RESUME_KEY, WATCH_KEY, CONTRACT_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, PRINTS_KEY, TRIP_KEY, SENT_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, ACTION_LOG_KEY, ADP_LIFE_KEY, WORKFORCE_LIFE_KEY, READS_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY].forEach(gmDelete);
     if (e.data.type === 'accounts:hello') { post('accounts:login', JSON.stringify({ saved: !!gmGet<Login | null>(LOGIN_KEY, null) })); postLogins(); postWatch(); postNotify(); postPin(); postNoticeLog(); postActionLog(); }
     // Clear map on the notifications map: the log alone goes, from this page only (any page of this origin can post)
     if (e.data.type === 'accounts:notice-log-clear' && fromThisPage(e)) gmDelete(NOTICE_LOG_KEY);
@@ -1072,7 +1075,7 @@ function onViewer(): void {
 // page code reads it (shared/rename.ts). A new key goes into this list (main-keys.test.ts checks it). The saved login
 // is the one key that is NOT moved: the password is never read outside the login form (login-guard.test.ts), so its
 // earlier copy is only dropped, unread, and the owner saves the login once more under 🔑
-export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, VIEW_NOTICE_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, READS_KEY, TRIP_KEY, SENT_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY, ADP_LEAD_KEY, ADP_REENTER_KEY, ADP_LOGOFF_KEY, SURFACED_KEY, VIEWER_SEEN_KEY, FOCUS_BACK_KEY, FIDELITY_TAB_KEY, FIDELITY_OPENED_KEY, NEWEST_KEY, WORKFORCE_KEY, WORKFORCE_TAB_KEY, WORKFORCE_OPENED_KEY, WORKFORCE_COMMAND_KEY, WORKFORCE_RELOAD_KEY, WORKFORCE_LOGOFF_KEY, WORKFORCE_TROUBLE_KEY, LOGIN_CLAIM_KEY, ADP_LOGIN_CLAIM_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, ADP_SORRY_LEFT_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY, MISSES_KEY, ADP_MISSES_KEY, ACTION_LOG_KEY, WORKFORCE_BLANK_KEY];
+export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, VIEW_NOTICE_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, READS_KEY, TRIP_KEY, SENT_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY, ADP_LEAD_KEY, ADP_REENTER_KEY, ADP_LOGOFF_KEY, SURFACED_KEY, VIEWER_SEEN_KEY, FOCUS_BACK_KEY, FIDELITY_TAB_KEY, FIDELITY_OPENED_KEY, NEWEST_KEY, WORKFORCE_KEY, WORKFORCE_TAB_KEY, WORKFORCE_OPENED_KEY, WORKFORCE_COMMAND_KEY, WORKFORCE_RELOAD_KEY, WORKFORCE_LOGOFF_KEY, WORKFORCE_TROUBLE_KEY, LOGIN_CLAIM_KEY, ADP_LOGIN_CLAIM_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, ADP_SORRY_LEFT_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY, MISSES_KEY, ADP_MISSES_KEY, ACTION_LOG_KEY, WORKFORCE_BLANK_KEY, ADP_LIFE_KEY, WORKFORCE_LIFE_KEY];
 gmMigrate(STORED_KEYS);
 gmDelete(`${EARLIER_NAME}.login`);
 // the panel's own "minimized" mark in the Fidelity page's localStorage
@@ -1108,6 +1111,7 @@ function onMykplan(): void {
   siteWorks('mykplan'); // a maintenance kept for mykplan is over (onSorry)
   // a signed-in mykplan page: a Workforce sign-in tab that waits for it goes to the Workforce start page (onWorkforceSignin)
   gmSet(MYKPLAN_SIGNED_KEY, Date.now());
+  markAlive(ADP_LIFE_KEY); // a signed-in page loaded: the session was active now
   // this tab is open (👀 in the viewer does not open another one) and, if no other ADP tab works, the working one; a tab
   // that takes over later reads at once and takes an ask left waiting
   beatAdpTab((lead) => { if (lead) { void run(false); takeAdpCommand(gmGet<string | null>(ADP_COMMAND_KEY, null), true); } });
@@ -1144,6 +1148,7 @@ function onMykplan(): void {
       const post = mykplanPost(fetch, undefined, (from) => badge.status(`401k history: reading ${from.slice(0, 7)}…`));
       const { store, months } = await readAdpHistory(kept, nyDay(new Date()), post);
       gmSet(ADP_KEY, JSON.stringify(store));
+      markAlive(ADP_LIFE_KEY);
       gmSet(MYKPLAN_SIGNED_KEY, Date.now()); // the read went through: the session is alive (a queued ask reloads nothing)
       badge.status(`401k history: ${store.rows.length} rows through ${store.through} (${months} months read) · ${time()}`);
       const saved = await write(store);
@@ -1205,8 +1210,18 @@ function onMykplan(): void {
   setInterval(() => { if (watching()) void run(false); }, DUE_TICK_MS);
 }
 
+// How long an ADP session lives (owner 2026-12-07, F29 option a: measure first): the last activity of the script on a
+// site is marked; ADP's own timed-out page counts the minutes since then and writes them to the Script audit
+const markAlive = (key: string): void => { gmSet(key, JSON.stringify(sessionAlive(parseSessionLives(gmGet<string | null>(key, null)), Date.now()))); };
+function countLife(key: string, page: string, scope: string): void {
+  const { next, minutes } = sessionEnded(parseSessionLives(gmGet<string | null>(key, null)), Date.now());
+  gmSet(key, JSON.stringify(next));
+  act(page, scope, 'session lifetime', 'warning', livesText(minutes, next.lives));
+}
+
 // mykplan's Log Off page of a timed-out session: back through the entry when a read is wanted (adp-sync.ts timeoutNext)
 function onAdpTimeout(): void {
+  countLife(ADP_LIFE_KEY, 'mykplan session ended', SCOPE_401K);
   const badge = audited(mountBadge(VERSION, () => {}, loginHooks('adp'), 'adp', panelHooks()), () => 'mykplan session ended', SCOPE_401K);
   followPanel(badge);
   badge.status('mykplan ended the session: signing in again on the next read (a reload of the viewer, or 👀 hourly)');
@@ -1239,6 +1254,7 @@ function onAdpTimeout(): void {
 // Workforce's logged-out page (owner 2026-12-05): to the start page (the sign-in, then Pay & Tax Statements) on a fresh
 // ask of the viewer or with 👀 on and the hourly read due, at most once in 10 minutes; otherwise it waits and says so
 function onWorkforceLogout(): void {
+  countLife(WORKFORCE_LIFE_KEY, 'ADP Workforce logout', SCOPE_PAY);
   beatTab(WORKFORCE_TAB_KEY);
   const badge = audited(mountBadge(VERSION, () => {}, loginHooks('adp'), 'adp', panelHooks()), () => 'ADP Workforce logout', SCOPE_PAY);
   followPanel(badge);
@@ -1270,6 +1286,7 @@ function onWorkforceLogout(): void {
 // statement of each year and the W-2 list, three GETs of the page's own API with its session, READ ONLY
 // (shared/adp/workforce.ts, workforce-sync.ts); kept here, written to adp_workforce_pay and adp_workforce_w2
 function onWorkforce(): void {
+  markAlive(WORKFORCE_LIFE_KEY); // a signed-in Workforce page loaded: the session was active now
   beatTab(WORKFORCE_TAB_KEY);
   const watching = () => gmGet<boolean>(WATCH_KEY, false) === true;
   const notifying = () => gmGet<boolean>(NOTIFY_KEY, false) === true;
@@ -1391,6 +1408,7 @@ function onWorkforce(): void {
       const raw = JSON.stringify(store);
       const changed = !kept || !sameWorkforce(kept, store);
       gmSet(WORKFORCE_KEY, raw);
+      markAlive(WORKFORCE_LIFE_KEY);
       gmDelete(WORKFORCE_RELOAD_KEY);
       siteWorks('workforce'); // a maintenance kept for Workforce is over (onSorry)
       badge.status(`pay statements: ${store.years.length} years (${statements} statements read), W-2: ${store.w2.length} · ${time()}`);
