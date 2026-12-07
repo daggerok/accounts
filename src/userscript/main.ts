@@ -6,8 +6,10 @@ import { buildDataset, type GridRow } from '../shared/parse';
 import { mergeDatasets, parseDataset, type Account } from '../shared/model';
 import { fromThisPage } from './bridge';
 import { maskUser, mountBadge, type Badge, type PanelHooks } from './badge';
+import { act, audited } from './audit';
+import { SCOPE_401K, SCOPE_ADP, SCOPE_FIDELITY, SCOPE_PAY, fidelityScope } from '../shared/action-log';
 import { COMMAND_KEY, SYNC_AT_KEY, freshCommand, syncAllowed } from './command';
-import { ADP_KEY, DATASET_KEY, RUN_KEY, SHEETS_KEY, VIEW_NOTICE_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, TXNS_PARSER_KEY, gmDelete, gmGet, gmMigrate, gmOpenTab, gmSet, gmWatch } from './gm';
+import { ACTION_LOG_KEY, ADP_KEY, DATASET_KEY, RUN_KEY, SHEETS_KEY, VIEW_NOTICE_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, TXNS_PARSER_KEY, gmDelete, gmGet, gmMigrate, gmOpenTab, gmSet, gmWatch } from './gm';
 import { EARLIER_NAME, migrateStorage } from '../shared/rename';
 import { NoPriceDay, SessionEnded, SiteTrouble, parseAdpStore, readAdpHistory, type AdpStore } from '../shared/adp/mykplan';
 import { adpAsk, adpDue, authPage, mayLead, mayLeaveLogoff, mayReenter, shouldOpenTab, timeoutNext, type Lead, mykplanPost, nextResume, resumeTries } from './adp-sync';
@@ -18,7 +20,7 @@ import { lastBeat, withBeat, withoutBeat } from './tab-beat';
 import { MYKPLAN_ROOT_SETTLE_MS, OPENED_MESSAGE, REACHED_POSITIONS, isMykplanRoot, toPositions } from './entry';
 import { WorkforceSignedOut, parseWorkforceStore, readWorkforce, sameWorkforce, workforceNews } from '../shared/adp/workforce';
 import { SSO_GAP_MS, nextRound, ownerNoticeDue, ssoRoundOf, workforceSigninNext, type SsoStep } from './workforce-signin';
-import { OPENED_FRESH_MS, SIGNIN_FAILED_WATCH_MS, WORKFORCE_PAY_HASH, WORKFORCE_READY_MS, adpTrouble, failedNext, goToPayPage, isPayPage, openWorkforceNow, pageFetch, pageWindow, payPageReady, signinFailed, transient, waitFor, workerIdOf, workforceDue, workforceGet } from './workforce-sync';
+import { OPENED_FRESH_MS, SIGNIN_FAILED_WATCH_MS, blankNext, WORKFORCE_PAY_HASH, WORKFORCE_READY_MS, adpTrouble, failedNext, goToPayPage, isPayPage, openWorkforceNow, pageFetch, pageWindow, payPageReady, signinFailed, transient, waitFor, workerIdOf, workforceDue, workforceGet } from './workforce-sync';
 import { NEWEST_KEY, versionStep } from './version-sync';
 import { PAGE_TAG, askGrid, injectPageReader } from './inject';
 import { pagePost, readHistory } from './history-sync';
@@ -102,6 +104,7 @@ const WORKFORCE_COMMAND_KEY = 'accounts.workforceCommand';
 const WORKFORCE_RELOAD_KEY = 'accounts.workforceReload';
 const WORKFORCE_LOGOFF_KEY = 'accounts.workforceLogoffAt'; // when Workforce's logged-out page last went to its start page
 const WORKFORCE_TROUBLE_KEY = 'accounts.workforceTroubleAt'; // when a failed pay statements read last reloaded the page
+const WORKFORCE_BLANK_KEY = 'accounts.workforceBlankAt'; // when a blank Pay & Tax Statements page last loaded again
 // Workforce signs in through mykplan (owner 2026-12-05, option b; workforce-signin.ts): when a signed-in mykplan page last
 // loaded or read (ms), and the round of the Workforce sign-in tab { askedAt, wentAt, told }
 const MYKPLAN_SIGNED_KEY = 'accounts.mykplanSignedInAt';
@@ -330,7 +333,7 @@ function onPortfolio(): void {
   // a sync (the viewer, 👀 every 10 minutes): on Positions its own refresh and a read, elsewhere the round trip
   const syncNow = () => { if (onPositions()) refreshAndRead(); else goPositions(); };
 
-  const badge: Badge = mountBadge(VERSION, (a) => {
+  const badge: Badge = audited(mountBadge(VERSION, (a) => {
     if (a === 'watch') gmSet(WATCH_KEY, !watching());
     if (a === 'notify') gmSet(NOTIFY_KEY, !notifying());
     if (a === 'json') { const saved = gmGet<string | null>(DATASET_KEY, null); if (saved) download(`accounts-${new Date().toISOString().slice(0, 10)}.json`, saved); }
@@ -346,7 +349,7 @@ function onPortfolio(): void {
       } else checkPin();
     }
     if (a === 'sheet-keep' && askedId) { gmSet(PIN_KEY, declinePin(readPin(gmGet<unknown>(PIN_KEY, null)), askedId)); checkPin(); }
-  }, loginHooks(), 'fidelity', panelHooks());
+  }, loginHooks(), 'fidelity', panelHooks()), () => `Fidelity ${pageName(location.href)}`, SCOPE_FIDELITY);
   followPanel(badge);
   badge.notifying(notifying());
   gmWatch(NOTIFY_KEY, () => badge.notifying(notifying()));
@@ -432,7 +435,14 @@ function onPortfolio(): void {
   // the accounts of the login that is signed in on this page (here.ts): the API reads ask only for these
   const here = () => accountsHere(storedDataset()?.accounts ?? [], readSidebar(document));
   const readAt = (kind: ReadKind) => oldestRead(readsOf(gmGet<unknown>(READS_KEY, null)), here(), kind);
-  const wasRead = (accounts: Account[], kind: ReadKind) => gmSet(READS_KEY, markRead(readsOf(gmGet<unknown>(READS_KEY, null)), accounts, kind, new Date().toISOString()));
+  // each account read is a line of its own in the audit (owner 2026-12-07: "accounts row which will be specifying what
+  // acount data is related to"), a failed one with its reason; its number stays in this browser, the viewer names it
+  const READ_ACTIONS: Partial<Record<ReadKind, string>> = { history: 'daily values', txns: 'transactions', tax: 'qualified dividends', taxSummary: 'tax summary' };
+  const wasRead = (accounts: Account[], kind: ReadKind, failed: Record<string, string> = {}) => {
+    gmSet(READS_KEY, markRead(readsOf(gmGet<unknown>(READS_KEY, null)), accounts, kind, new Date().toISOString()));
+    const action = READ_ACTIONS[kind];
+    if (action) accounts.forEach((a) => act(`Fidelity ${pageName(location.href)}`, fidelityScope(a.number), action, a.number in failed ? 'failed' : 'ok', failed[a.number] ?? ''));
+  };
 
   // the daily values for the chart (BalanceHistory): 3Y the first time, then 1M
   const syncHistory = async () => {
@@ -489,8 +499,10 @@ function onPortfolio(): void {
         gmSet(TXNS_KEY, raw);
         txnsMemo.prime(raw, store);
       }
-      wasRead(mine, 'txns');
-      if (plan === 'full') { wasRead(mine, 'txnsFull'); gmSet(TXNS_PARSER_KEY, PARSER); }
+      const failedWhy: Record<string, string> = {};
+      failed.forEach((n) => { failedWhy[n] = read.reasons[n] ?? 'unknown'; });
+      wasRead(mine, 'txns', failedWhy);
+      if (plan === 'full') { wasRead(mine, 'txnsFull', failedWhy); gmSet(TXNS_PARSER_KEY, PARSER); }
       const added = store.rows.length - before.rows.length;
       const line = `transactions: ${store.rows.length} rows${added > 0 ? `, ${added} new` : ''}${failed.length ? `, ${failed.length} accounts failed` : ''}`;
       badge.status(`${failed.length ? '!' : ''}${line} · ${time()}${why.length ? `\n${why.join('\n')}` : ''}`);
@@ -825,7 +837,7 @@ function onLogin(site: Site = 'fidelity'): void {
   // the gap between two automatic sign-ins: 30 minutes on Fidelity, 10 on ADP (owner 2026-12-05, signin.ts attemptGap)
   const gap = attemptGap(site);
   const gapMinutes = Math.round(gap / 60_000);
-  const badge = mountBadge(VERSION, () => {}, loginHooks(site), site === 'adp' ? 'adp' : 'fidelity', panelHooks());
+  const badge = audited(mountBadge(VERSION, () => {}, loginHooks(site), site === 'adp' ? 'adp' : 'fidelity', panelHooks()), () => `${name} sign-in`, site === 'adp' ? SCOPE_ADP : SCOPE_FIDELITY);
   followPanel(badge);
   badge.status('log in (or save the login under 🔑): reading starts after the login');
   if (site === 'adp') beatAdpTab(); else beatFidelityTab();
@@ -967,6 +979,8 @@ function onViewer(): void {
   // the last notice of each kind for the notifications map (shared/notice-log.ts): status of the jobs, no data; a log
   // dropped (Clear map, Full reset) goes over as an empty one
   const postNoticeLog = () => post('accounts:notice-log', gmGet<string | null>(NOTICE_LOG_KEY, null) ?? '{}');
+  // the audit of the script's actions (shared/action-log.ts) for ⚙️ Settings, again at every change (in real time)
+  const postActionLog = () => post('accounts:action-log', gmGet<string | null>(ACTION_LOG_KEY, null) ?? '{}');
   // a handed-over spreadsheet that waits for Allow (or was declined) on the Fidelity panel (pin.ts): status only, the tail
   // of the id, so the viewer can say where to confirm. A sheet the Fidelity tab will pin by itself (adopt) does not wait
   const postPin = () => {
@@ -1006,8 +1020,8 @@ function onViewer(): void {
     // Fidelity login stays: 🔑 on Fidelity manages it). The spreadsheet pin (PIN_KEY) and the time of the last sync command
     // stay too: any page of this origin can post this message, so a reset must not open the way to another sheet. With
     // the prints gone the next handoff cannot be adopted either: the same sheet as the pin writes on, another one asks
-    if (e.data.type === 'accounts:forget') [DATASET_KEY, RUN_KEY, GOOGLE_KEY, COMMAND_KEY, RESUME_KEY, WATCH_KEY, CONTRACT_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, PRINTS_KEY, TRIP_KEY, SENT_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, READS_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY].forEach(gmDelete);
-    if (e.data.type === 'accounts:hello') { post('accounts:login', JSON.stringify({ saved: !!gmGet<Login | null>(LOGIN_KEY, null) })); postLogins(); postWatch(); postNotify(); postPin(); postNoticeLog(); }
+    if (e.data.type === 'accounts:forget') [DATASET_KEY, RUN_KEY, GOOGLE_KEY, COMMAND_KEY, RESUME_KEY, WATCH_KEY, CONTRACT_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, PRINTS_KEY, TRIP_KEY, SENT_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, ACTION_LOG_KEY, READS_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY].forEach(gmDelete);
+    if (e.data.type === 'accounts:hello') { post('accounts:login', JSON.stringify({ saved: !!gmGet<Login | null>(LOGIN_KEY, null) })); postLogins(); postWatch(); postNotify(); postPin(); postNoticeLog(); postActionLog(); }
     // Clear map on the notifications map: the log alone goes, from this page only (any page of this origin can post)
     if (e.data.type === 'accounts:notice-log-clear' && fromThisPage(e)) gmDelete(NOTICE_LOG_KEY);
     // the logins are set up in the viewer (owner 2026-11-30: "setup everything inside our viewer and not spread different
@@ -1045,6 +1059,8 @@ function onViewer(): void {
   gmWatch(NOTICE_KEY, (v) => post('accounts:notice', v));
   postNoticeLog();
   gmWatch(NOTICE_LOG_KEY, postNoticeLog);
+  postActionLog();
+  gmWatch(ACTION_LOG_KEY, postActionLog);
   post('accounts:contract', gmGet(CONTRACT_KEY, null));
   gmWatch(CONTRACT_KEY, (v) => post('accounts:contract', v));
   postPin();
@@ -1056,7 +1072,7 @@ function onViewer(): void {
 // page code reads it (shared/rename.ts). A new key goes into this list (main-keys.test.ts checks it). The saved login
 // is the one key that is NOT moved: the password is never read outside the login form (login-guard.test.ts), so its
 // earlier copy is only dropped, unread, and the owner saves the login once more under 🔑
-export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, VIEW_NOTICE_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, READS_KEY, TRIP_KEY, SENT_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY, ADP_LEAD_KEY, ADP_REENTER_KEY, ADP_LOGOFF_KEY, SURFACED_KEY, VIEWER_SEEN_KEY, FOCUS_BACK_KEY, FIDELITY_TAB_KEY, FIDELITY_OPENED_KEY, NEWEST_KEY, WORKFORCE_KEY, WORKFORCE_TAB_KEY, WORKFORCE_OPENED_KEY, WORKFORCE_COMMAND_KEY, WORKFORCE_RELOAD_KEY, WORKFORCE_LOGOFF_KEY, WORKFORCE_TROUBLE_KEY, LOGIN_CLAIM_KEY, ADP_LOGIN_CLAIM_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, ADP_SORRY_LEFT_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY, MISSES_KEY, ADP_MISSES_KEY];
+export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, VIEW_NOTICE_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, READS_KEY, TRIP_KEY, SENT_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY, ADP_LEAD_KEY, ADP_REENTER_KEY, ADP_LOGOFF_KEY, SURFACED_KEY, VIEWER_SEEN_KEY, FOCUS_BACK_KEY, FIDELITY_TAB_KEY, FIDELITY_OPENED_KEY, NEWEST_KEY, WORKFORCE_KEY, WORKFORCE_TAB_KEY, WORKFORCE_OPENED_KEY, WORKFORCE_COMMAND_KEY, WORKFORCE_RELOAD_KEY, WORKFORCE_LOGOFF_KEY, WORKFORCE_TROUBLE_KEY, LOGIN_CLAIM_KEY, ADP_LOGIN_CLAIM_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, ADP_SORRY_LEFT_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY, MISSES_KEY, ADP_MISSES_KEY, ACTION_LOG_KEY, WORKFORCE_BLANK_KEY];
 gmMigrate(STORED_KEYS);
 gmDelete(`${EARLIER_NAME}.login`);
 // the panel's own "minimized" mark in the Fidelity page's localStorage
@@ -1082,7 +1098,7 @@ function onMykplan(): void {
   // ADP's SSO pages on the way in (and a sign-in or timeout page) are under this host too: wait for the page after them,
   // keep the mark of a stopped read for it (it was used up here, so the read gave up after one sign-in)
   if (authPage(location.href, document.documentElement.outerHTML)) {
-    const badge = mountBadge(VERSION, () => {}, loginHooks('adp'), 'adp', panelHooks());
+    const badge = audited(mountBadge(VERSION, () => {}, loginHooks('adp'), 'adp', panelHooks()), () => 'mykplan sign-in', SCOPE_401K);
     followPanel(badge);
     badge.status('signing in to mykplan: the 401k read goes on after it');
     beatAdpTab();
@@ -1101,11 +1117,11 @@ function onMykplan(): void {
   const notifying = () => gmGet<boolean>(NOTIFY_KEY, false) === true;
   // the same buttons as the viewer and the Fidelity panel (owner 2026-11-30: "same icons like viewer"): 👀 and 🔔 are
   // the one switch each that the viewer shows; 👀 on: this tab reads the 401k history again every hour while it is open
-  const badge = mountBadge(VERSION, (a) => {
+  const badge = audited(mountBadge(VERSION, (a) => {
     if (a === 'watch') gmSet(WATCH_KEY, !watching());
     if (a === 'notify') gmSet(NOTIFY_KEY, !notifying());
     if (a === 'json') { const saved = gmGet<string | null>(ADP_KEY, null); if (saved) download(`accounts-adp-401k-${new Date().toISOString().slice(0, 10)}.json`, saved); }
-  }, loginHooks('adp'), 'adp', panelHooks());
+  }, loginHooks('adp'), 'adp', panelHooks()), () => 'mykplan', SCOPE_401K);
   followPanel(badge);
   badge.watching(watching());
   badge.notifying(notifying());
@@ -1191,7 +1207,7 @@ function onMykplan(): void {
 
 // mykplan's Log Off page of a timed-out session: back through the entry when a read is wanted (adp-sync.ts timeoutNext)
 function onAdpTimeout(): void {
-  const badge = mountBadge(VERSION, () => {}, loginHooks('adp'), 'adp', panelHooks());
+  const badge = audited(mountBadge(VERSION, () => {}, loginHooks('adp'), 'adp', panelHooks()), () => 'mykplan session ended', SCOPE_401K);
   followPanel(badge);
   badge.status('mykplan ended the session: signing in again on the next read (a reload of the viewer, or 👀 hourly)');
   // an ADP tab is open: the viewer does not open another one, and this one takes the asks
@@ -1224,7 +1240,7 @@ function onAdpTimeout(): void {
 // ask of the viewer or with 👀 on and the hourly read due, at most once in 10 minutes; otherwise it waits and says so
 function onWorkforceLogout(): void {
   beatTab(WORKFORCE_TAB_KEY);
-  const badge = mountBadge(VERSION, () => {}, loginHooks('adp'), 'adp', panelHooks());
+  const badge = audited(mountBadge(VERSION, () => {}, loginHooks('adp'), 'adp', panelHooks()), () => 'ADP Workforce logout', SCOPE_PAY);
   followPanel(badge);
   badge.status('ADP Workforce ended the session: signing in again on the next read (a reload of the viewer, or 👀 hourly)');
   let gone = false;
@@ -1257,11 +1273,11 @@ function onWorkforce(): void {
   beatTab(WORKFORCE_TAB_KEY);
   const watching = () => gmGet<boolean>(WATCH_KEY, false) === true;
   const notifying = () => gmGet<boolean>(NOTIFY_KEY, false) === true;
-  const badge = mountBadge(VERSION, (a) => {
+  const badge = audited(mountBadge(VERSION, (a) => {
     if (a === 'watch') gmSet(WATCH_KEY, !watching());
     if (a === 'notify') gmSet(NOTIFY_KEY, !notifying());
     if (a === 'json') { const saved = gmGet<string | null>(WORKFORCE_KEY, null); if (saved) download(`accounts-adp-pay-${new Date().toISOString().slice(0, 10)}.json`, saved); }
-  }, loginHooks('adp'), 'adp', panelHooks());
+  }, loginHooks('adp'), 'adp', panelHooks()), () => 'ADP Workforce', SCOPE_PAY);
   followPanel(badge);
   badge.watching(watching());
   badge.notifying(notifying());
@@ -1344,6 +1360,15 @@ function onWorkforce(): void {
       const id = await worker();
       // the "Sign In Failed" box: no read and no "changed" notice, signInAgain takes the page
       if (failedShown()) { badge.status('~ADP Workforce says "Sign In Failed": signing in again from its start page'); return; }
+      // a page that stayed blank loads again by itself (workforce-sync.ts blankNext), the read follows at once
+      const down = downNow('workforce');
+      if (blankNext({ id, failed: false, lastAt: gmGet<unknown>(WORKFORCE_BLANK_KEY, null), now: Date.now(), downUntil: down ? down.until : null }) === 'reload') {
+        gmSet(WORKFORCE_BLANK_KEY, Date.now());
+        gmSet(WORKFORCE_OPENED_KEY, Date.now());
+        badge.status('~pay statements: the page stayed blank for 30 seconds: loading it again, the read goes on by itself');
+        location.reload();
+        return;
+      }
       if (!id) throw new Error('ADP Workforce changed: the page gives no worker id (globalContextObject)');
       const { store, statements } = await readWorkforce(workforceGet(pageFetch()), id, kept, new Date().toISOString(), (step) => badge.status(`pay statements: reading the ${step}…`));
       const raw = JSON.stringify(store);
@@ -1397,7 +1422,7 @@ function onWorkforce(): void {
 // 2026-12-05, option b; workforce-signin.ts). The form again right after that: the owner signs in
 function onWorkforceSignin(): void {
   beatTab(WORKFORCE_TAB_KEY);
-  const badge = mountBadge(VERSION, () => {}, null, 'adp', panelHooks());
+  const badge = audited(mountBadge(VERSION, () => {}, null, 'adp', panelHooks()), () => 'ADP Workforce sign-in', SCOPE_PAY);
   followPanel(badge);
   const IDLE = '~ADP Workforce asks to sign in: the pay statements are read after it (the saved login is typed only on the 401k sign-in)';
   badge.status(IDLE);
@@ -1463,7 +1488,7 @@ function onSorry(): void {
   if (site !== 'mykplan') beatTab(WORKFORCE_TAB_KEY);
   const name = workforce ? 'ADP Workforce' : site === 'mykplan' ? 'mykplan' : 'ADP';
   const startUrl = workforce ? WORKFORCE_URL : MYKPLAN_ROOT;
-  const badge = mountBadge(VERSION, () => {}, null, 'adp', panelHooks());
+  const badge = audited(mountBadge(VERSION, () => {}, null, 'adp', panelHooks()), () => `${name} unavailable`, workforce ? SCOPE_PAY : site === 'mykplan' ? SCOPE_401K : SCOPE_ADP);
   followPanel(badge);
   const when = (ms: number) => new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   // the time on the page, kept for the openers (with no time: down for the next try's gap, renewed while the page is open)

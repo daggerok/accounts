@@ -11,6 +11,8 @@ import { createStore } from '../../shared/store';
 import type { Report } from '../../shared/contract';
 import { freshNotice, noticeOf, pushNotice, type Notice } from '../../shared/notice';
 import { parseNoticeLog } from '../../shared/notice-log';
+import { parseActionLog } from '../../shared/action-log';
+import { actionLog } from './action-audit';
 import type { Word } from '../../shared/notice-words';
 import { SUMMARY_URL, MYKPLAN_ROOT } from '../../userscript/header';
 import { FIDELITY_TAB_NAME, OPENED_MESSAGE } from '../../userscript/entry';
@@ -195,6 +197,8 @@ export function startData(): void {
     }
     // the script's log of the last notice of each kind, for the notifications map (shared/notice-log.ts)
     if (e.data.type === 'accounts:notice-log') scriptNoticeLog.set(parseNoticeLog(e.data.json));
+    // the audit of the script's actions for ⚙️ Settings (app/action-audit.ts), at every change
+    if (e.data.type === 'accounts:action-log') actionLog.set(parseActionLog(e.data.json));
     if (e.data.type === 'accounts:login') {
       try { loginSaved.set(!!(JSON.parse(e.data.json) as { saved?: boolean }).saved); } catch { /* ignore */ }
     }

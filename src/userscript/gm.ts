@@ -11,6 +11,8 @@ declare const GM_addValueChangeListener: ((key: string, fn: (name: string, oldVa
 
 // the script's own copy of the last read (written to the sheet from it); the viewer never gets it directly
 export const DATASET_KEY = 'accounts.dataset';
+// the audit of the script's actions (shared/action-log.ts), shown in ⚙️ Settings of the viewer; never in the sheet
+export const ACTION_LOG_KEY = 'accounts.actionLog';
 // state of the last read for the viewer: { status, message, at, accounts, positions }
 export const RUN_KEY = 'accounts.run';
 // when the script last told that the Positions view lacks the Sector and dividend columns (once a day, VIEW_MISSING)

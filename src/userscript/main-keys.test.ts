@@ -30,3 +30,13 @@ test('the log of the notifications map is sent to the viewer and goes on Full re
   const announce = /function announceNotice[\s\S]*?\n}/.exec(main)![0];
   expect(announce.indexOf('NOTICE_LOG_KEY')).toBeLessThan(announce.indexOf('NOTIFY_KEY'));
 });
+
+test('the audit of the actions is sent to the viewer at hello and at every change, and goes on Full reset', () => {
+  const main = readFileSync(join(__dirname, 'main.ts'), 'utf8');
+  const forget = /accounts:forget'\) \[([^\]]+)\]/.exec(main)![1]!.split(',').map((s) => s.trim());
+  expect(forget).toContain('ACTION_LOG_KEY');
+  expect(main).toContain('gmWatch(ACTION_LOG_KEY, postActionLog)');
+  expect(main).toContain('postNoticeLog(); postActionLog(); }');
+  // every panel writes its lines down: no badge is mounted outside audited()
+  expect(main.match(/mountBadge\(/g)!.length).toBe(main.match(/audited\(mountBadge\(/g)!.length);
+});

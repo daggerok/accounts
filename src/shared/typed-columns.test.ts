@@ -144,3 +144,12 @@ test('header rules: sort direction, a filter set and removed, the type cycle, sa
   expect(cleanFilters({ a: '>1', b: '', c: 3 })).toEqual({ a: '>1' });
   expect(cleanTypes({ a: 'percent', b: 'x' })).toEqual({ a: 'percent' });
 });
+
+test('a column may say its type when its text cannot: a duration is not a time of day', () => {
+  const rows = [{ s: 40 }, { s: 750 }];
+  const text = (r: { s: number }) => `${Math.floor(r.s / 60)}:${String(r.s % 60).padStart(2, '0')}`;
+  expect(columnTypes([{ key: 'ago', text }], rows).types.ago).toBe('time');
+  expect(columnTypes([{ key: 'ago', text, value: (r) => r.s, type: 'number' }], rows).types.ago).toBe('number');
+  // a type picked in the head still wins
+  expect(columnTypes([{ key: 'ago', text, value: (r) => r.s, type: 'number' }], rows, { ago: 'string' }).types.ago).toBe('string');
+});
