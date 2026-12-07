@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-// What the sector P/E mirror says (notification rules of the repo: one thing a line, nothing new = one line with counts, a
+// What the sector P/E mirror says (notification rules of the repo: one thing a line under "... updated:" or "... checked:", a
 // failure titled "... failed" with the error under it). Words are keys of i18n/ru.ts
 import type { Word } from '../../shared/notice-words';
 import { noticeOf, pushNotice } from '../../shared/notice';
@@ -8,12 +8,12 @@ import { noteOwn } from './notice-logs';
 import type { SectorPeResult } from './sector-pe-sync';
 
 export const sectorPeUpdated = (added: number, updated: number): Word[] => {
-  const out: Word[] = [{ key: 'Sector P/E history updated' }];
-  if (added) out.push({ key: 'New rows: {n}', params: { n: added } });
-  if (updated) out.push({ key: 'Updated rows: {n}', params: { n: updated } });
+  const out: Word[] = [{ key: 'Sector P/E history updated:' }];
+  if (added) out.push({ key: '{n} new rows', params: { n: added } });
+  if (updated) out.push({ key: '{n} updated rows', params: { n: updated } });
   return out;
 };
-export const sectorPeSame = (total: number): Word[] => [{ key: 'Sector P/E history checked: nothing new, {n} rows', params: { n: total } }];
+export const sectorPeSame = (total: number): Word[] => [{ key: 'Sector P/E history checked:' }, { key: 'nothing new in {n} rows', params: { n: total } }];
 export const sectorPeFailed = (error: string): Word[] => [{ key: 'Sector P/E history update failed' }, { key: '{error}', params: { error: error.slice(0, 200) } }];
 
 export const sectorPeUnreadable = (problem: 'json' | 'shape'): Word[] => [{ key: problem === 'json' ? 'Sector P/E: sectors.json is not valid JSON, the sheet is not updated' : 'Sector P/E: sectors.json has an unknown shape, the sheet is not updated' }];

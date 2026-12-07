@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 import { noticeAccent, type Notice, type NoticeLevel, type NoticeSite } from '../../shared/notice';
 import { lines, type Word } from '../../shared/notice-words';
-import { lang, t } from '../app/i18n';
+import { lang, ruPlural, t } from '../app/i18n';
 import { useStore } from './useStore';
 
 // The parts every notice is drawn with, the 🔔 popups (ui/Notices.tsx) and the notifications map (ui/NoticesMap.tsx)
@@ -21,5 +21,5 @@ export function NoticeSiteLabel({ site, level }: { site: NoticeSite; level: Noti
 /** sentences -> their lines in the app's language, numbers grouped its way; a notice of plain text is its text */
 export function useNoticeLines(): (words: readonly Word[] | null | undefined, n?: Notice) => string[] {
   const language = useStore(lang);
-  return (words, n) => (words ? lines(words, (key) => t(key), language === 'ru' ? 'ru-RU' : 'en-US') : n ? [n.text] : []);
+  return (words, n) => (words ? lines(words, (key) => t(key), language === 'ru' ? 'ru-RU' : 'en-US', language === 'ru' ? ruPlural : () => 0) : n ? [n.text] : []);
 }

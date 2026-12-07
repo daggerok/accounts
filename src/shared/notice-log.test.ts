@@ -14,7 +14,7 @@ test('the kind of a notice: its site, level and first sentence; the job after th
   const saved = noticeOf('ok', positionsRead(6, 120, true), 1, 'fidelity');
   expect(kindLines(saved)).toBe(2);
   expect(noticeKind(saved)).toBe('fidelity:ok:Google Sheets updated | Accounts: {n}');
-  expect(noticeKind(noticeOf('ok', transactionsRead(10, 2), 1, 'fidelity'))).toBe('fidelity:ok:Transactions updated');
+  expect(noticeKind(noticeOf('ok', transactionsRead(10, 2), 1, 'fidelity'))).toBe('fidelity:ok:Transactions updated:');
   // the viewer's own: group app, also when it names a site; plain text: its first line
   expect(noticeKind(noticeOf('ok', [{ key: 'Updated on this page' }], 1, 'adp'), true)).toBe('app:ok:Updated on this page');
   expect(noticeKind({ at: 1, level: 'warning', text: 'Blocked\nmore' })).toBe('app:warning:Blocked');

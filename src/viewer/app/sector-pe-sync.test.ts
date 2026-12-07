@@ -114,8 +114,8 @@ describe('autoSectorPe and the notices', () => {
     announceSectorPe({ kind: 'unreadable', problem: 'shape' });
     announceSectorPe({ kind: 'unreadable', problem: 'shape' });
     expect(notices.get().map((n) => (n.words ?? []).map((w) => w.key))).toEqual([['Sector P/E: sectors.json has an unknown shape, the sheet is not updated']]);
-    expect(lines).toContainEqual(['Sector P/E history updated', 'New rows: {n}', 'Updated rows: {n}']);
-    expect(lines).toContainEqual(['Sector P/E history checked: nothing new, {n} rows']);
+    expect(lines).toContainEqual(['Sector P/E history updated:', '{n} new rows', '{n} updated rows']);
+    expect(lines).toContainEqual(['Sector P/E history checked:', 'nothing new in {n} rows']);
     expect(lines).toContainEqual(['Sector P/E history update failed', '{error}']);
   });
 });

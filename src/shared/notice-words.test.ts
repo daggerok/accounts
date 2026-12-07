@@ -15,18 +15,23 @@ describe('notification words', () => {
   test('the other jobs', () => {
     expect(lines(balancesRead(4, 6, false))).toEqual(['Daily balances updated', 'Accounts: 4 of 6']);
     // something new: only what is new, never the totals just read again (owner 2026-12-07)
-    expect(lines(transactionsRead(18005, 5))).toEqual(['Transactions updated', 'New transactions: 5']);
+    expect(lines(transactionsRead(18005, 5))).toEqual(['Transactions updated:', '5 new rows']);
     expect(lines(balancesRead(6, 6, true))).toEqual(['Google Sheets updated', 'Daily balances, accounts: 6 of 6']);
     expect(lines(betasRead(210, 217, true))).toEqual(['Google Sheets updated', 'Betas: 210 of 217']);
-    // nothing new: one line with what was counted (owner 2026-12-07: "combine in one line")
-    expect(lines(transactionsRead(18000, 0))).toEqual(['Transactions checked: nothing new, 18,000 rows']);
-    expect(lines(adpRead(839, 0))).toEqual(['401k history checked: nothing new, 839 rows']);
-    expect(lines(adpRead(842, 3))).toEqual(['401k history updated', 'New rows: 3']);
-    expect(lines(adpRead(837, -2))).toEqual(['401k history updated', 'Rows no longer there: 2']);
+    // nothing new: what was checked, then "nothing new in" each count (owner 2026-12-07: "401k history checked: / nothing new in 839 rows")
+    expect(lines(transactionsRead(18000, 0))).toEqual(['Transactions checked:', 'nothing new in 18,000 rows']);
+    expect(lines(adpRead(839, 0))).toEqual(['401k history checked:', 'nothing new in 839 rows']);
+    expect(lines(adpRead(842, 3))).toEqual(['401k history updated:', '3 new rows']);
+    expect(lines(adpRead(837, -2))).toEqual(['401k history updated:', '2 rows no longer there']);
     const none = { payDates: 0, lastPayDate: '', w2: 0, years: [] };
-    expect(lines(workforceRead(none, 4, 3))).toEqual(['Pay statements checked: nothing new, 4 years, W-2 forms: 3']);
-    expect(lines(workforceRead({ ...none, payDates: 1, lastPayDate: '2026-12-05' }, 4, 3))).toEqual(['Pay statements updated', 'New pay statements: 1, the last on 2026-12-05']);
-    expect(lines(workforceRead({ ...none, w2: 1, years: ['2025'] }, 4, 4))).toEqual(['Pay statements updated', 'New W-2 forms: 1', 'Amounts changed: 2025']);
+    expect(lines(workforceRead(none, 4, 3))).toEqual(['Pay statements checked:', 'nothing new in 4 years', 'nothing new in 3 W-2 forms']);
+    expect(lines(workforceRead({ ...none, payDates: 1, lastPayDate: '2026-12-05' }, 4, 3))).toEqual(['Pay statements updated:', '1 new pay statements, the last on 2026-12-05']);
+    expect(lines(workforceRead({ ...none, w2: 1, years: ['2025'] }, 4, 4))).toEqual(['Pay statements updated:', '1 new W-2 forms', 'amounts changed in 2025']);
+    // the Russian forms of a count (one|few|many) follow its n
+    const ru = (key: string) => RU[key] ?? key;
+    const ruN = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? 0 : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 1 : 2);
+    expect(lines(adpRead(839, 0), ru, 'en-US', ruN)).toEqual(['История 401k проверена:', 'новых нет среди 839 строк']);
+    expect(lines(workforceRead(none, 4, 1), ru, 'en-US', ruN)).toEqual(['Расчётные листы проверены:', 'новых нет за 4 года', 'новых нет среди 1 формы W-2']);
     expect(lines(betasRead(210, 217, false))).toEqual(['Betas updated', 'Found: 210 of 217']);
     expect(lines(rangesRead(4, 5, true))).toEqual(['Google Sheets updated', 'Price ranges of funds: 4 of 5']);
     expect(lines(rangesRead(4, 5, false))).toEqual(['Price ranges of funds updated', 'Found: 4 of 5']);
@@ -49,7 +54,8 @@ describe('notification words', () => {
 
   test('every line has a Russian line with the same placeholders, and the viewer says it in Russian', () => {
     const holes = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join();
-    NOTICE_KEYS.forEach((key) => { expect(RU[key], key).toBeString(); expect(holes(RU[key]!), key).toBe(holes(key)); });
+    // a line with Russian forms (one|few|many) holds the same placeholders in each form
+    NOTICE_KEYS.forEach((key) => { expect(RU[key], key).toBeString(); RU[key]!.split('|').forEach((form) => expect(holes(form), key).toBe(holes(key))); });
     expect(lines(positionsRead(6, 1090, true), (key) => RU[key] ?? key, 'ru-RU').map((s) => s.replace(/\s/g, ' '))).toEqual(['Google Sheets обновлён', 'Счетов: 6', 'Позиций: 1 090']);
   });
 
