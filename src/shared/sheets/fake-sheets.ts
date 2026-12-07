@@ -16,7 +16,9 @@ export function fakeSheets(opts: { expiredTokens?: string[]; gridRows?: number }
   const json = (status: number, body: unknown): Response => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
   const rangeOf = (url: string): { tab: string; r1: number; r2: number } => {
     const m = /\/values\/([^?:]+)/.exec(url);
-    const a1 = decodeURIComponent(m ? m[1]! : '');
+    return parseA1(decodeURIComponent(m ? m[1]! : ''));
+  };
+  const parseA1 = (a1: string): { tab: string; r1: number; r2: number } => {
     // whole tab ("'fidelity_rate'") and whole rows ("'fidelity_rate'!1:1"), as the client uses for old layouts
     if (a1.indexOf('!') === -1) return { tab: a1.replace(/^'|'$/g, ''), r1: 1, r2: -1 };
     const rows = /^(.+)!(\d+):(\d+)$/.exec(a1);
@@ -44,6 +46,19 @@ export function fakeSheets(opts: { expiredTokens?: string[]; gridRows?: number }
         properties: { title: 'Book' },
         sheets: Object.keys(tabs).map((t) => ({ properties: { title: t, sheetId: tabs[t]!.sheetId, gridProperties: { rowCount: tabs[t]!.rows, frozenRowCount: tabs[t]!.frozen || undefined } } })),
       });
+    }
+    // values:batchUpdate: each data range is written like a PUT (a range that starts inside the grid grows it)
+    if (method === 'POST' && url.endsWith('/values:batchUpdate')) {
+      const data = (body as { data: Array<{ range: string; values: unknown[][] }> }).data;
+      for (const d of data) {
+        const r = parseA1(d.range);
+        const tab = tabs[r.tab];
+        if (!tab) return json(400, { error: { message: 'Unable to parse range: ' + r.tab } });
+        if (r.r1 > tab.rows) return json(400, { error: { message: `Range (${r.tab}!A${r.r1}) exceeds grid limits. Max rows: ${tab.rows}` } });
+        d.values.forEach((row, i) => { const next = (tab.values[r.r1 - 1 + i] || []).slice(); row.forEach((v, j) => { next[j] = v; }); tab.values[r.r1 - 1 + i] = next; });
+        tab.rows = Math.max(tab.rows, r.r1 - 1 + d.values.length);
+      }
+      return json(200, { totalUpdatedRows: data.reduce((n, d) => n + d.values.length, 0) });
     }
     if (method === 'POST' && url.endsWith(':batchUpdate')) {
       const req = (body as { requests: Record<string, { properties: { title?: string; sheetId?: number; gridProperties?: { frozenRowCount?: number } } }>[] }).requests[0]!;

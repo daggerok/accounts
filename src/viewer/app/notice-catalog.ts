@@ -16,6 +16,7 @@ import { BLOCKED_WINDOW } from './data';
 import { attemptGap } from '../../userscript/signin';
 import type { NoticeFilter } from './notice-filter';
 import { updateWords } from './pulse-notice';
+import { sectorPeFailed, sectorPeSame, sectorPeUpdated } from './sector-pe-notice';
 
 /** one kind: its group and level, the sample the map shows until it happens, `also` its other forms (the same kind) */
 export interface CatalogEntry { kind: string; group: NoticeGroup; level: NoticeLevel; sample: Notice; also: Notice[] }
@@ -88,6 +89,10 @@ export const NOTICE_CATALOG: readonly CatalogEntry[] = [
   // the viewer's own: the browser blocked the Fidelity window, cards that glowed with new data
   own('warning', BLOCKED_WINDOW),
   own('ok', updateWords(['Balance', 'Positions']), 'fidelity'),
+  // the Stocks sector P/E history mirrored into the sheet: new or changed rows, nothing new, a failure
+  entry('app', 'ok', undefined, sectorPeUpdated(12, 0), [sectorPeUpdated(0, 3), sectorPeUpdated(12, 3)]),
+  own('ok', sectorPeSame(1650)),
+  own('error', sectorPeFailed('Google Sheets 503 on update rows of stocks_sector_pe: The service is currently unavailable.')),
 ];
 
 /** one line of the map: the kind, its last notice (null: not seen yet) and the sample shown until then */
