@@ -8,8 +8,10 @@ import { clipNumber, qty, signedQty, signedUsd, usd } from './format';
 // The DRIP columns come in pairs (owner 2026-11-27): the regular one is adjusted to an order Fidelity takes (worth at
 // least $1) and carries the plain name; its plain calculation is the "Non-adj." one, off unless turned on. Every hint
 // says which of the two it is
-const adj = (hint: string): string => t('Adj.: {hint}', { hint });
-const nonAdj = (hint: string): string => t('Non-adj.: {hint}', { hint });
+// every DRIP number holds 0.001 share more than the calculation (derive.ts DRIP_MARGIN), and every hint says so
+const margin = (hint: string): string => t('{hint}; 0.001 share more than the calculation, as a margin, and the dollars are those shares at the last price', { hint });
+const adj = (hint: string): string => margin(t('Adj.: {hint}', { hint }));
+const nonAdj = (hint: string): string => margin(t('Non-adj.: {hint}', { hint }));
 // each hint says the whole thing by itself (owner 2026-11-27: "each column should be self descriptive and not expect that
 // some other column needs to be read"): what the number is, for what, and how it is rounded
 export const DRIP_HINT = (): string => nonAdj(t('Shares to buy so the next dividend buys 0.001 share by DRIP, the plain calculation: it may be worth under $1, which Fidelity does not sell; minus: the dividend already buys 0.001 share'));

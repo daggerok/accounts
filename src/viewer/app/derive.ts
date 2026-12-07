@@ -377,23 +377,30 @@ export function perPayment(p: Position): number | undefined {
  * the need is rounded up (to 0.001 share, to a cent), so a plus bought is always enough. null: no dividend or no price
  */
 export interface Drip { shares: number; usd: number }
-/** the DRIP threshold of a ticker: the shares whose next payment makes the cents that buy 0.001 share, unrounded, and the
- * price; null: no dividend or no price */
+/** a share more than the calculation asks for (owner 2026-12-07: "for shares we have values for 0.001 share more then
+ * calculated", "make sure that 100% drip will happen if price will be changed unexpectedly"; asked whether a margin on
+ * the price would fit better, the owner chose this literal one): every DRIP and Min. DRIP holds it, the dollars follow */
+export const DRIP_MARGIN = 0.001;
+/** the DRIP threshold of a ticker: the shares whose next payment makes the cents that buy 0.001 share, unrounded, plus
+ * DRIP_MARGIN, and the price; null: no dividend or no price */
 function dripNeed(p: Position): { need: number; price: number } | null {
   const price = p.lastPrice;
   const per = perPayment(p);
   if (p.kind !== 'position' || !price || price <= 0 || !per || per <= 0) return null;
   const cash = Math.ceil(DRIP_MIN * price * 100 - 1e-9) / 100; // the cents that buy 0.001 share
-  return { need: cash / per, price };
+  return { need: cash / per + DRIP_MARGIN, price };
 }
 // a need rounded up (to 0.001 share, to a cent), so it is always enough; a margin to the nearest
 const up = (x: number, k: number) => Math.ceil(x * k - 1e-9) / k;
 const near = (x: number, k: number) => Math.round(x * k) / k || 0; // || 0: no "-0"
+// the dollars are the shares shown at the last price, rounded up to a cent (owner 2026-12-07: "DRIP $ and DRIP columns
+// must be in sync ... DRIP $ also should reflect actual dollar amount"), never the unrounded need
+const toBuy = (shares: number, price: number): Drip => ({ shares, usd: up(shares * price, 100) });
 export function dripGap(p: Position): Drip | null {
   const n = dripNeed(p);
   if (!n) return null;
   const gap = n.need - (p.quantity ?? 0);
-  return gap > 0 ? { shares: up(gap, 1000), usd: up(gap * n.price, 100) } : { shares: near(gap, 1000), usd: near(gap * n.price, 100) };
+  return gap > 0 ? toBuy(up(gap, 1000), n.price) : { shares: near(gap, 1000), usd: near(gap * n.price, 100) };
 }
 /**
  * Min. DRIP and Min. DRIP $ (owner 2026-11-25: "these values are related only to: div frequency, last price and div %, so
@@ -403,7 +410,7 @@ export function dripGap(p: Position): Drip | null {
  */
 export function dripMin(p: Position): Drip | null {
   const n = dripNeed(p);
-  return n ? { shares: up(n.need, 1000), usd: up(n.need * n.price, 100) } : null;
+  return n ? toBuy(up(n.need, 1000), n.price) : null;
 }
 
 /** the calendar month, quarter and year around `today`, first and last day */
