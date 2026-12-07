@@ -12,6 +12,8 @@ import { accept, acceptAdp, acceptTxns, acceptWorkforce, cacheRestored, clearDat
 import { adpStoreFromRows } from '../../shared/adp/mykplan';
 import { workforceFromRows } from '../../shared/adp/workforce';
 import { t } from './i18n';
+import { autoSectorPe } from './sector-pe-sync';
+import { announceSectorPe } from './sector-pe-notice';
 
 export const auth = new GoogleAuth({ config: loadConfig });
 
@@ -112,6 +114,7 @@ async function connected(line: string): Promise<void> {
     // cached copy, or every set when nothing is shown yet
     if (dataset.get().ds && Object.keys(seen).length) await checkSheet();
     else await loadFromSheets();
+    mirrorSectorPe();
   } catch (err) {
     sheets.set((s) => ({ ...s, connected: false, error: err instanceof Error ? err.message : String(err) }));
   }
@@ -253,12 +256,18 @@ export async function checkSheet(): Promise<void> {
   if (changed.length) await loadFromSheets(changed);
 }
 
+/** the Stocks sector P/E history into its tab: on connect, on every tick and on a return to the tab (throttled inside) */
+export function mirrorSectorPe(): void {
+  if (!loadConfig().spreadsheetId || !sheets.get().connected) return;
+  void autoSectorPe(client, announceSectorPe);
+}
+
 export const CHECK_EVERY_MS = 10 * 60_000; // rare (owner 2026-11-24: "very not often" polling when no signal comes)
 let watchTimer: ReturnType<typeof setInterval> | null = null;
 function watchSheet(): void {
   if (watchTimer || typeof window === 'undefined') return;
-  watchTimer = setInterval(() => { if (document.visibilityState === 'visible') void checkSheet(); }, CHECK_EVERY_MS);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void checkSheet(); });
+  watchTimer = setInterval(() => { if (document.visibilityState === 'visible') { void checkSheet(); mirrorSectorPe(); } }, CHECK_EVERY_MS);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { void checkSheet(); mirrorSectorPe(); } });
   // the script's signal after a write in the Fidelity tab of this computer: check at once
   window.addEventListener('message', (e) => {
     if (e.origin === location.origin && e.data?.type === 'accounts:sheets' && parseSignal(e.data.json)) void checkSheet();

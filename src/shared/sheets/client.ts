@@ -268,6 +268,59 @@ export class SheetsClient {
     return out;
   }
 
+  /** Every record of a tab with its sheet row number, and the last row that holds anything (1 = only the header). Rows without an id are skipped. */
+  async readRowsAt<T>(spec: TabSpec<T>): Promise<{ rows: { row: number; rec: T }[]; last: number }> {
+    const r = await this.call<{ values?: unknown[][] }>('GET', this.base + '/values/' + enc(spec.name, 'A2:' + spec.lastCol) + '?valueRenderOption=UNFORMATTED_VALUE&majorDimension=ROWS', undefined, 'read ' + spec.name);
+    const values = r && r.values ? r.values : [];
+    const rows: { row: number; rec: T }[] = [];
+    values.forEach((cells, i) => {
+      const rec = spec.fromRow(cells);
+      if (rec) rows.push({ row: i + 2, rec });
+    });
+    return { rows, last: values.length + 1 };
+  }
+
+  /**
+   * A batch of edits to a tab that ensureTab returned: the changed rows and the rows to blank in ONE values:batchUpdate (rows next
+   * to each other share a range), and the new rows from `appendAt` on in PUTs of under CHUNK_CHARS (the grid grows first, so a part
+   * past its last row is no 400). Nothing else in the tab is touched, so a request count is 0 to 2 + parts, never one a row
+   */
+  async writeRowEdits<T>(spec: TabSpec<T>, tab: TabInfo, edits: { updates: { row: number; cells: Cell[] }[]; clears: number[]; appendAt: number; appends: Cell[][] }): Promise<void> {
+    const blank: Cell[] = spec.columns.map(() => '');
+    const changed = edits.updates.concat(edits.clears.map((row) => ({ row, cells: blank }))).sort((a, b) => a.row - b.row);
+    const data: { range: string; majorDimension: string; values: Cell[][] }[] = [];
+    changed.forEach((e) => {
+      const last = data[data.length - 1];
+      const lastRow = last ? Number(/(\d+)$/.exec(last.range)![1]) : -1;
+      if (last && lastRow === e.row - 1) {
+        last.values.push(e.cells);
+        last.range = last.range.replace(/\d+$/, String(e.row));
+      } else {
+        data.push({ range: a1(spec.name, 'A' + e.row + ':' + spec.lastCol + e.row), majorDimension: 'ROWS', values: [e.cells] });
+      }
+    });
+    for (let start = 0; start < data.length;) {
+      let size = 0;
+      let end = start;
+      while (end < data.length && (end === start || size < CHUNK_CHARS)) { size += JSON.stringify(data[end]!.values).length; end += 1; }
+      await this.call('POST', this.base + '/values:batchUpdate', { valueInputOption: 'RAW', data: data.slice(start, end) }, 'update rows of ' + spec.name);
+      start = end;
+    }
+    const need = edits.appendAt - 1 + edits.appends.length;
+    if (edits.appends.length && need > tab.rows && tab.sheetId >= 0) {
+      await this.call('POST', this.base + ':batchUpdate', { requests: [{ appendDimension: { sheetId: tab.sheetId, dimension: 'ROWS', length: need - tab.rows } }] }, 'add rows to ' + spec.name);
+      this.remember({ title: tab.title, sheetId: tab.sheetId, rows: need, frozenRows: tab.frozenRows });
+    }
+    for (let start = 0; start < edits.appends.length;) {
+      let size = 0;
+      let end = start;
+      while (end < edits.appends.length && (end === start || size < CHUNK_CHARS)) { size += JSON.stringify(edits.appends[end]).length; end += 1; }
+      const cells = 'A' + (edits.appendAt + start) + ':' + spec.lastCol + (edits.appendAt + end - 1);
+      await this.call('PUT', this.base + '/values/' + enc(spec.name, cells) + '?valueInputOption=RAW', { range: a1(spec.name, cells), majorDimension: 'ROWS', values: edits.appends.slice(start, end) }, 'add rows to ' + spec.name);
+      start = end;
+    }
+  }
+
   /**
    * Replace the tab's rows with these records: header ensured, rows 2..n+1 in one PUT (the grid grows as
    * needed), then the old rows past n+1 cleared up to the grid row count. Duplicate ids: the last one wins.

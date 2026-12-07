@@ -1,0 +1,39 @@
+/// <reference lib="esnext" />
+// What the sector P/E mirror says (notification rules of the repo: one thing a line, nothing new = one line with counts, a
+// failure titled "... failed" with the error under it). Words are keys of i18n/ru.ts
+import type { Word } from '../../shared/notice-words';
+import { noticeOf, pushNotice } from '../../shared/notice';
+import { notices, notifyOn } from './data';
+import { noteOwn } from './notice-logs';
+import type { SectorPeResult } from './sector-pe-sync';
+
+export const sectorPeUpdated = (added: number, updated: number): Word[] => {
+  const out: Word[] = [{ key: 'Sector P/E history updated' }];
+  if (added) out.push({ key: 'New rows: {n}', params: { n: added } });
+  if (updated) out.push({ key: 'Updated rows: {n}', params: { n: updated } });
+  return out;
+};
+export const sectorPeSame = (total: number): Word[] => [{ key: 'Sector P/E history checked: nothing new, {n} rows', params: { n: total } }];
+export const sectorPeFailed = (error: string): Word[] => [{ key: 'Sector P/E history update failed' }, { key: '{error}', params: { error: error.slice(0, 200) } }];
+
+export const sectorPeUnreadable = (problem: 'json' | 'shape'): Word[] => [{ key: problem === 'json' ? 'Sector P/E: sectors.json is not valid JSON, the sheet is not updated' : 'Sector P/E: sectors.json has an unknown shape, the sheet is not updated' }];
+
+let lastFailure = '';
+let lastProblem = '';
+/** the notice of a result, or none (skipped, no feed yet, the same unreadable feed again, a lost sign-in that the cloud button already shows, the same failure again) */
+export function announceSectorPe(r: SectorPeResult): void {
+  let n;
+  if (r.kind === 'done') {
+    lastFailure = '';
+    lastProblem = '';
+    n = noticeOf('ok', r.added || r.updated ? sectorPeUpdated(r.added, r.updated) : sectorPeSame(r.total), Date.now());
+  } else if (r.kind === 'unreadable' && r.problem !== lastProblem) {
+    lastProblem = r.problem;
+    n = noticeOf('warning', sectorPeUnreadable(r.problem), Date.now());
+  } else if (r.kind === 'failed' && !r.signIn && r.error !== lastFailure) {
+    lastFailure = r.error;
+    n = noticeOf('error', sectorPeFailed(r.error), Date.now());
+  } else return;
+  noteOwn(n);
+  if (notifyOn.get()) notices.set(pushNotice(notices.get(), n));
+}
