@@ -4,16 +4,114 @@
 // in ./filter-engine.ts, copied verbatim and never edited here. This module wraps it with the two things our data needs
 // and the block lacks: the payment frequency type and Fidelity's own date form (Dec-12-2026); both could move into the
 // block later. It also holds the typed sort and the small state rules of a table header. Pure, no DOM
-import { ALL_COL_TYPES, COL_TYPE_HELP, COL_TYPE_LABELS, COL_TYPE_NAMES, COL_TYPE_PLACEHOLDERS, compileFilter, detectColType, isEmptyCell, parseCellValue, type ColType, type CompiledFilter } from './filter-engine';
+import { ALL_COL_TYPES, COL_TYPE_LABELS, COL_TYPE_NAMES, compileFilter, detectColType, isEmptyCell, parseCellValue, type ColType, type CompiledFilter } from './filter-engine';
 
 export type ColumnType = ColType | 'frequency';
 export const ALL_TYPES: ColumnType[] = (ALL_COL_TYPES as ColumnType[]).concat('frequency');
 export const TYPE_LABELS: Record<ColumnType, string> = { ...COL_TYPE_LABELS, frequency: 'FRQ' };
 export const TYPE_NAMES: Record<ColumnType, string> = { ...COL_TYPE_NAMES, frequency: 'payment frequency' };
-export const TYPE_PLACEHOLDERS: Record<ColumnType, string> = { ...COL_TYPE_PLACEHOLDERS, date: '>2026-12, -30d..', datetime: '>2026-12-01T09:30', frequency: 'monthly, >=4' };
-export const TYPE_HELP: Record<ColumnType, string> = {
-  ...COL_TYPE_HELP,
-  frequency: 'Frequency filter: monthly, quarterly, semi-annually, annually, or payments a year: >=4, 2..12, space = AND, comma = OR, ! = NOT, ? = empty.',
+// one example of a filter, no comma (owner 2026-12-07: a comma in a sample read as two examples, while it means OR)
+export const TYPE_PLACEHOLDERS: Record<ColumnType, string> = { string: 'apple !pie', number: '>10 <50', percent: '>5 <20', currency: '>1B', date: '>2026-12', datetime: '>2026-12-01T09:30', time: '>09:30 <16:00', frequency: 'monthly' };
+/**
+ * The help of a filter (the title of its input), one example a line with what it does (owner 2026-12-07: "each example
+ * we can put as a separate line in tooltip, so it will be clean that comma is not a divider for filter examples"):
+ * a comma inside an example is part of that one filter (OR). Each line is translated on its own
+ */
+export const TYPE_HELP: Record<ColumnType, readonly string[]> = {
+  string: [
+    'Text filter, one example a line:',
+    'apple pie - a space = AND: both words',
+    'apple,pear - a comma = OR: either word',
+    '!apple - without the word (NOT)',
+    '"apple pie" - the exact phrase',
+    '=apple - exactly this text',
+    '^app - starts with',
+    'pie$ - ends with',
+    '/^a.*e$/ - a regular expression',
+    '? - empty',
+    '!? - has a value',
+  ],
+  number: [
+    'Number filter, one example a line:',
+    '>10 - above 10 (also >= < <= =22 !=22)',
+    '10..50 - from 10 to 50',
+    '..50 - up to 50',
+    '10.. - from 10',
+    '>1.5K - suffixes K M B T',
+    '>10 <50 - a space = AND: above 10 and below 50',
+    '<10,>50 - a comma = OR: below 10 or above 50',
+    '!10..50 - NOT: outside 10 to 50',
+    '? - unavailable',
+    '!? - available',
+  ],
+  percent: [
+    'Percentage filter, one example a line:',
+    '>5 - above 5%',
+    '10..15 - from 10% to 15%',
+    '=12.5 - rounds like the shown value',
+    '>5 <20 - a space = AND: above 5% and below 20%',
+    '<0,>10 - a comma = OR: below 0% or above 10%',
+    '!10..15 - NOT: outside 10% to 15%',
+    '? - unavailable',
+    '!? - available',
+  ],
+  currency: [
+    'Money filter, one example a line:',
+    '>1B - above 1 billion (suffixes K M B T)',
+    '>$1B - the same: the $ is optional',
+    '..500M - up to 500 million',
+    '10..20 - from $10 to $20',
+    '>10 <50 - a space = AND: above $10 and below $50',
+    '<10,>50 - a comma = OR: below $10 or above $50',
+    '!10..20 - NOT: outside $10 to $20',
+    '? - unavailable',
+    '!? - available',
+  ],
+  date: [
+    'Date filter, one example a line:',
+    '>2024-06-01 - after the day',
+    '2024 - the whole year',
+    '2024-06 - the whole month',
+    '2024-01..2024-06 - from January to June 2024',
+    'today - also yesterday',
+    '-7d.. - the last 7 days (d w m y = days weeks months years; + ahead)',
+    '>2024-01 <2024-07 - a space = AND: both hold',
+    '2024-01,2024-03 - a comma = OR: January or March',
+    '!2024 - NOT: outside 2024',
+    '? - empty',
+  ],
+  datetime: [
+    'Date and time filter, one example a line:',
+    '>2024-06-01T09:30 - after that minute',
+    '2024-06-01 - the whole day',
+    '2024-01..2024-06 - from January to June 2024',
+    'today - the whole day of today',
+    '-7d.. - the last 7 days',
+    '>2024-06-01T09:30 <2024-06-01T16:00 - a space = AND: both hold',
+    '2024-06-01,2024-06-03 - a comma = OR: either day',
+    '!today - NOT: any day but today',
+    '? - empty',
+  ],
+  time: [
+    'Time filter, one example a line:',
+    '>09:30 - after 09:30',
+    '09:30..16:00 - from 09:30 to 16:00',
+    '=12:00 - the whole minute',
+    '>09:30 <16:00 - a space = AND: both hold',
+    '<09:30,>16:00 - a comma = OR: before 09:30 or after 16:00',
+    '!12:00 - NOT: any minute but 12:00',
+    '? - empty',
+  ],
+  frequency: [
+    'Frequency filter, one example a line:',
+    'monthly - by name (or quarterly or semi-annually or annually)',
+    '>=4 - payments a year: 4 or more',
+    '2..12 - from 2 to 12 payments a year',
+    '>=2 <=4 - a space = AND: both hold',
+    'monthly,quarterly - a comma = OR: either one',
+    '!monthly - NOT: any but monthly',
+    '? - empty',
+  ],
 };
 export const asType = (v: unknown): ColumnType | undefined => (ALL_TYPES.indexOf(v as ColumnType) >= 0 ? (v as ColumnType) : undefined);
 

@@ -15,8 +15,21 @@ beforeAll(() => {
 afterAll(() => GlobalRegistrator.unregister());
 
 test('the type names and the filter help of every type have a Russian line', () => {
-  const missing = ALL_TYPES.map((type) => TYPE_NAMES[type]).concat(ALL_TYPES.map((type) => TYPE_HELP[type])).filter((text) => !(text in RU));
+  const missing = ALL_TYPES.map((type) => TYPE_NAMES[type]).concat(ALL_TYPES.reduce<string[]>((all, type) => all.concat(TYPE_HELP[type]), [])).filter((text) => !(text in RU));
   expect(missing).toEqual([]);
+});
+
+test('the filter help is one example a line: the example before " - ", what it does after it', () => {
+  ALL_TYPES.forEach((type) => {
+    const [head, ...examples] = TYPE_HELP[type];
+    expect(head).toMatch(/one example a line:$/);
+    examples.forEach((line) => expect(line).toMatch(/^\S+( \S+)* - \S/));
+    // a comma only inside an example, where it means OR, never in the words after it
+    examples.forEach((line) => expect(line.slice(line.indexOf(' - ') + 3)).not.toContain(','));
+    // the AND and the OR are each shown with an example of their own
+    expect(examples.some((l) => l.indexOf('a space = AND') > 0)).toBe(true);
+    expect(examples.some((l) => /^\S*,\S* - a comma = OR/.test(l))).toBe(true);
+  });
 });
 
 const wait = (ms: number) => new Promise((done) => { setTimeout(done, ms); });
@@ -54,7 +67,7 @@ test('a table sorts, filters and changes a column type through its head', async 
 
   expect(rows()).toBe('beta alpha gamma'); // no sort chosen: the order the rows came in
   expect(badges()).toBe('ABC FRQ $');
-  expect(q<HTMLInputElement>('[data-filter="value"]').placeholder).toBe('>1B, ..500M');
+  expect(q<HTMLInputElement>('[data-filter="value"]').placeholder).toBe('>1B');
 
   // sort: text starts A to Z, frequency with the most frequent first, a second click turns it around
   await act(async () => q<HTMLButtonElement>('[data-sort="name"]').click());

@@ -83,7 +83,8 @@ export function FilterInput({ name, label, value, type, onChange, placeholder, n
   const active = text.trim() !== '';
   const compiled = active ? compile(text, type) : null;
   const error = compiled && !compiled.ok ? compiled.error : '';
-  const help = `${error ? `${t('Cannot apply this filter: {error}', { error })}. ` : ''}${word(TYPE_HELP[type])}`;
+  // one example a line (shared/typed-columns.ts TYPE_HELP), a filter that cannot apply says why on the first line
+  const help = (error ? [`${t('Cannot apply this filter: {error}', { error })}.`] : []).concat(TYPE_HELP[type].map(word)).join('\n');
   return (
     <div className="relative flex items-center">
       {/* the column's type badge sits inside the input, at its left (owner 2026-11-28: the head holds the name alone, so a
