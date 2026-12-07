@@ -317,3 +317,9 @@ details.setup[open] > summary .chev{transform:rotate(90deg)}
 .copy-value.copied,.dark .copy-value.copied{color:var(--brand);background:var(--brand-soft)}
 .copy-value:focus,.copy-value:focus-visible{outline:none}
 html[data-keys] .copy-value:focus-visible{color:var(--brand);text-decoration:underline}
+
+/* the surface of every popup over the page (notices, the how-it-is-computed tooltip, a link's tooltip; owner 2026-12-07:
+   "tooltips are still not really transparent and blured"): the page shows through, blurred so the text stays readable
+   (checked 2026-12-07: a 16px blur under 50% hid the page entirely and still read as solid; 4px keeps its shapes) */
+.glass{background:color-mix(in srgb,#fff 50%,transparent);-webkit-backdrop-filter:blur(4px) saturate(1.4);backdrop-filter:blur(4px) saturate(1.4)}
+.dark .glass{background:color-mix(in srgb,#0f172a 45%,transparent)}

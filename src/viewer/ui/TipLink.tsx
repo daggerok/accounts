@@ -25,7 +25,7 @@ export function TipLink({ href, tip, className = '', children }: { href: string;
   return (
     <a ref={box} href={href} target="_blank" rel="noreferrer" title={tip} onClick={onClick} className={`relative ${className}`} data-tip-link>
       {children}
-      {shown && <span role="tooltip" className="absolute left-0 top-full z-10 mt-1 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-normal text-slate-700 shadow dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">{tip}</span>}
+      {shown && <span role="tooltip" className="absolute left-0 top-full z-10 mt-1 whitespace-nowrap glass rounded-md border border-slate-200 px-2 py-1 text-xs font-normal text-slate-700 shadow dark:border-slate-700 dark:text-slate-200">{tip}</span>}
     </a>
   );
 }
