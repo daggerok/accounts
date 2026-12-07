@@ -3,7 +3,7 @@
 import { expect, test } from 'bun:test';
 import type { Position } from '../../shared/model';
 import { columnTypes, filterRows } from '../../shared/typed-columns';
-import { FIELD_COLUMNS, NEW_COLUMN_KEYS, RANGE_KEYS, bandStarts, columnBand, fieldText, fieldValue, isRangeKey, positionColumn, sortPositions } from './position-columns';
+import { FIELD_COLUMNS, NEW_COLUMN_KEYS, RANGE52_PCT, RANGE_KEYS, bandStarts, columnBand, fieldText, fieldValue, isRangeKey, positionColumn, readsRanges, sortPositions } from './position-columns';
 import { RANGE_WINDOWS, type SymbolRanges } from '../../shared/price-ranges';
 
 // made-up positions
@@ -131,4 +131,27 @@ test('a range column sorts and filters by where the last price sits, 0..100%, th
   // a window the security is too young for is empty
   expect(positionColumn('range2y').value!(ps[3]!)).toBeUndefined();
   expect(syms(filterRows(ps, [col], { range1m: 'percent' }, { range1m: '>50' }))).toBe('HIGH NEW');
+});
+
+test('52W range %: where the last price sits in our own 1Y range, sorted and filtered as a percent, "--" and empty cells last', () => {
+  const r = (lo: number | null, hi: number | null): SymbolRanges => ({ asOf: '2026-12-04', close: 50, since: '2016-03-05', low: RANGE_WINDOWS.map(() => lo), high: RANGE_WINDOWS.map(() => hi), source: 'etfs' });
+  // Fidelity's own 52-week ends differ on purpose: the column reads only the 1Y range
+  const ps = [pos('MID', { lastPrice: 50, ranges: r(40, 60), low52: 49, high52: 51 }), pos('NONE', { lastPrice: 10, low52: 5, high52: 20 }), pos('TOP', { lastPrice: 59, ranges: r(40, 60) }), pos('LOW', { lastPrice: 41, ranges: r(40, 60) })];
+  const col = positionColumn(RANGE52_PCT);
+  expect(RANGE52_PCT).toBe('range52Pct');
+  expect(col.text(ps[0]!)).toBe('50.00%');
+  expect(col.text(ps[1]!)).toBe('--');
+  expect(col.value!(ps[1]!)).toBeUndefined();
+  expect(columnTypes([col], ps).types.range52Pct).toBe('percent');
+  expect(syms(sortPositions(ps, RANGE52_PCT, -1))).toBe('TOP MID LOW NONE');
+  expect(syms(sortPositions(ps, RANGE52_PCT, 1))).toBe('LOW MID TOP NONE');
+  expect(syms(filterRows(ps, [col], { range52Pct: 'percent' }, { range52Pct: '>50' }))).toBe('TOP');
+  expect(syms(filterRows(ps, [col], { range52Pct: 'percent' }, { range52Pct: '>=50' }))).toBe('MID TOP');
+  // it needs the price ranges data like the nine, but stands among Fidelity's columns: no band, no divider of its own
+  expect(readsRanges(RANGE52_PCT)).toBe(true);
+  expect(readsRanges('range1y')).toBe(true);
+  expect(readsRanges('high52')).toBe(false);
+  expect(isRangeKey(RANGE52_PCT)).toBe(false);
+  expect(columnBand(RANGE52_PCT)).toBe('fidelity');
+  expect(bandStarts(['dripAdj', 'marketCap', RANGE52_PCT, 'high52'])).toEqual([1]);
 });

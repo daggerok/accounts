@@ -4,13 +4,13 @@ import { TONE_CLASS } from './taxTone';
 const toneOf = (v: unknown): TaxTone => (v === 'free' || v === 'qualified' || v === 'ordinary' ? v : 'plain');
 import { SlidersIcon } from './icons';
 import type { Account, Dataset, Position } from '../../shared/model';
-import { dripMin, dripMinAdj, dripMinAdjUsd, weightedRate, positionsIn, rowDrip, rowDripAdj, rowDripAdjUsd, securities, totalsOf, windowOf } from '../app/derive';
-import { FIELD_COLUMNS, RANGE_KEYS, bandStarts, fieldText, fieldValue, isRangeKey, positionColumn, type FieldGroup } from '../app/position-columns';
+import { dripMin, dripMinAdj, dripMinAdjUsd, ownRange52Pct, weightedRate, positionsIn, rowDrip, rowDripAdj, rowDripAdjUsd, securities, totalsOf, windowOf } from '../app/derive';
+import { FIELD_COLUMNS, RANGE52_PCT, RANGE_KEYS, bandStarts, fieldText, fieldValue, positionColumn, readsRanges, type FieldGroup } from '../app/position-columns';
 import { RANGE_WINDOWS, type RangeWindow } from '../../shared/price-ranges';
 import { withRanges } from '../app/price-ranges';
 import { useRanges } from './useRanges';
 import { RangeCell } from './RangeCell';
-import { RANGE_HINT, RANGE_LABEL, rangeTitle } from './RangeHints';
+import { RANGE52_PCT_HINT, RANGE_HINT, RANGE_LABEL, rangeTitle } from './RangeHints';
 import { mergeOn, mergePositions, totalPosition, type MergeKind } from '../app/merge';
 import { enumColumns } from '../../shared/choice-filter';
 import { activeFilters, columnTypes, nextSort, rowTest, sortRows, withFilter, withType } from '../../shared/typed-columns';
@@ -54,6 +54,11 @@ const glCell = (v: number | undefined, text: string) => <span className={tone(v)
 function WindowCell({ p, w }: { p: Position; w: RangeWindow }) {
   const r = windowOf(p, w);
   return <RangeCell last={p.lastPrice} low={r?.low} high={r?.high} title={rangeTitle(p, w)} />;
+}
+
+// 52W range %: the percent of our own 1Y range (derive.ts ownRange52Pct), the cell tooltip names that range and its source
+function Range52PctCell({ p }: { p: Position }) {
+  return <span title={rangeTitle(p, '1Y')}>{pct(ownRange52Pct(p))}</span>;
 }
 
 const dripOf = (p: Position, f: (d: { shares: number; usd: number }) => React.ReactNode, of = rowDrip) => { const d = of(p); return d ? f(d) : DASH; };
@@ -153,6 +158,9 @@ export const COLUMNS = (): Col[] => [
   { key: 'estAnnualIncome', merge: 'sum', group: DIV(), label: t('Est. income'), hint: t('Est. annual income'), cell: (p) => usd(p.estAnnualIncome), total: (ps) => usd(sum(ps, (p) => p.estAnnualIncome)) },
   { key: 'paymentFrequency', merge: 'static', group: DIV(), label: t('Frequency'), hint: t('Payment frequency'), cell: (p) => p.paymentFrequency ?? DASH },
   { key: 'marketCap', merge: 'static', group: QUOTE(), label: t('Market cap'), cell: (p) => (p.marketCapText ?? bigUsd(p.marketCap)) },
+  // 52W range % in the place of the 52W range (owner 2026-12-07: "implement 52W range % and that must be enabled by
+  // default"): our own 1Y range, shown; the 52W range after it is hidden by default (prefs HIDDEN_COLUMNS_BY_V 13)
+  { key: RANGE52_PCT, merge: 'static', group: QUOTE(), label: t('52W range %'), hint: RANGE52_PCT_HINT(), cell: (p) => <Range52PctCell p={p} /> },
   // Fidelity's 52-week range, back among its columns after Market cap (owner 2026-12-06: "remove that 52w % and then move
   // 52w $ range column where its previously was ... rename 52w $ to 52W range"; prefs MOVED_COLUMNS_BY_V 11)
   { key: 'high52', merge: 'static', group: QUOTE(), label: t('52W range'), hint: t('52-week range: the low and high prices, the diamond is the last price'), cell: (p) => <RangeCell last={p.lastPrice} low={p.low52} high={p.high52} title={`${usd(p.low52)} - ${usd(p.high52)}`} /> },
@@ -296,7 +304,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   // the price ranges 1W to 10Y (app/price-ranges.ts): read only while a range column is shown, sorted by or filtered;
   // looked for over every held symbol, so a switch of the accounts shown asks for nothing new
   const held = useMemo(() => Array.from(new Set(ds.positions.filter((p) => p.kind === 'position' && p.symbol).map((p) => p.symbol))).sort(), [ds.positions]);
-  const rangesOn = cols.some((c) => isRangeKey(c.key)) || isRangeKey(pr.sort.key) || Object.keys(pr.filters).some((k) => isRangeKey(k) && !!pr.filters[k]!.trim());
+  const rangesOn = cols.some((c) => readsRanges(c.key)) || readsRanges(pr.sort.key) || Object.keys(pr.filters).some((k) => readsRanges(k) && !!pr.filters[k]!.trim());
   const rangesState = useRanges(rangesOn, held);
   // the third source: Fidelity's own price history of held funds, read once a day by the userscript (fidelity_price_ranges)
   const all = useMemo(() => withRanges(base, rangesState, ds.ranges), [base, rangesState, ds.ranges]);

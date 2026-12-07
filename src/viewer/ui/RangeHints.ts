@@ -28,6 +28,9 @@ export const RANGE_HINT = (w: RangeWindow): string => {
   return w === '1Y' ? `${text}. ${t('Nearly the 52W range. That one is Fidelity\'s own and counts the highs and lows inside a day; this one counts daily closes, so its ends can sit a little inside')}` : text;
 };
 
+/** the header hint of 52W range % (app/derive.ts ownRange52Pct) */
+export const RANGE52_PCT_HINT = (): string => t("52W range %: where the last price sits in its own 1-year range of daily closes, 0% = at the lowest close, 100% = at the highest; -- with less than a year of prices. From the price history of the Stocks and ETFs apps; funds they do not list come from Fidelity's price history. Fidelity's own 52W range, with the highs and lows inside a day, is in the columns list");
+
 /** the tooltip of a cell: the range with its days and its source, or why it is empty */
 export function rangeTitle(p: Position, w: RangeWindow): string {
   const r = p.ranges;

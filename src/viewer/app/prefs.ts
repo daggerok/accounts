@@ -10,7 +10,7 @@ import { asFundView, asTvIntervals, type FundView, type TvInterval } from './tv-
 import { ALL_PERIODS, periodAlias, type Period } from '../../shared/history';
 import { createStore } from '../../shared/store';
 import { cleanFilters, cleanTypes, type ColumnType } from '../../shared/typed-columns';
-import { DEFAULT_HIDDEN, FIRST_COLUMNS_BY_V, MOVED_COLUMNS_BY_V, NEW_COLUMNS_BY_V } from './position-columns';
+import { DEFAULT_HIDDEN, FIRST_COLUMNS_BY_V, HIDDEN_COLUMNS_BY_V, MOVED_COLUMNS_BY_V, NEW_COLUMNS_BY_V } from './position-columns';
 import { asActivityPeriod, type ActivityPeriod } from './activity';
 import { asAdpHidden, type AdpSourceChip } from './adp-sources';
 import { INCOME_SPANS, SPANS, asSpans, type Span } from './spans';
@@ -89,7 +89,7 @@ export interface Prefs {
   noticesFilter: NoticeFilter;
 }
 
-export const DEFAULT_PREFS: Prefs = { scope: [ROOT], tab: 'summary', navV: 2, sort: { key: 'marketCap', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), columnsV: 12, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'DTM', dividendsWhen: 'upcoming', dividendsPastWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', mixPeriod: '1Y', summaryView: 'combined', adpActivityPeriod: asActivityPeriod(undefined), fundamentalsView: 'page', fundamentalsIntervals: ['D'], fundamentalsBefore: [], fundamentalsSplit: {}, noticesAt: 'top-right', fundamentalsOpen: '', taxYear: '', noticesFilter: 'all' };
+export const DEFAULT_PREFS: Prefs = { scope: [ROOT], tab: 'summary', navV: 2, sort: { key: 'marketCap', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), columnsV: 13, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'DTM', dividendsWhen: 'upcoming', dividendsPastWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', mixPeriod: '1Y', summaryView: 'combined', adpActivityPeriod: asActivityPeriod(undefined), fundamentalsView: 'page', fundamentalsIntervals: ['D'], fundamentalsBefore: [], fundamentalsSplit: {}, noticesAt: 'top-right', fundamentalsOpen: '', taxYear: '', noticesFilter: 'all' };
 const KEY = 'accounts.prefs';
 
 /** the navigation of the scope tree (owner 2026-12-03); prefs kept before it are moved over once */
@@ -173,7 +173,7 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
 }
 
 /** the version of the Positions columns list; a lower stored one hides the columns that came after it */
-export const COLUMNS_V = 12;
+export const COLUMNS_V = 13;
 /**
  * The positions sort starts by Market cap, the largest first (owner 2026-12-02: "lets use market cap by default as a sort
  * order"); a sort saved before version 9 gets it once, a sort chosen after that is kept
@@ -192,22 +192,26 @@ export function withFirstColumns(hidden: string[], columns: string[], v: unknown
   return { hidden: hidden.filter((k) => first.indexOf(k) < 0), columns: columns.length ? first.concat(columns.filter((k) => first.indexOf(k) < 0)) : columns };
 }
 /**
- * A saved order from before a version of MOVED_COLUMNS_BY_V: those columns right after their anchor. An empty order is the
- * default one, which has them there already; an order without the anchor stays as it is
+ * A saved order from before a version of MOVED_COLUMNS_BY_V: those columns right after (or right before) their anchor. An
+ * empty order is the default one, which has them there already; an order without the anchor stays as it is
  */
 export function withMovedColumns(columns: string[], v: unknown): string[] {
   const seen = typeof v === 'number' ? v : 1;
   return Object.keys(MOVED_COLUMNS_BY_V).map(Number).filter((n) => n > seen).sort((a, b) => a - b).reduce((order, n) => {
-    const { keys, after } = MOVED_COLUMNS_BY_V[n]!;
+    const { keys, after, before } = MOVED_COLUMNS_BY_V[n]!;
     const rest = order.filter((k) => keys.indexOf(k) < 0);
-    const at = rest.indexOf(after);
-    return at < 0 ? order : rest.slice(0, at + 1).concat(keys, rest.slice(at + 1));
+    const anchor = rest.indexOf((after ?? before)!);
+    if (anchor < 0) return order;
+    const at = after !== undefined ? anchor + 1 : anchor;
+    return rest.slice(0, at).concat(keys, rest.slice(at));
   }, columns);
 }
+/** a hidden list saved before a version: the columns added since then (NEW_COLUMNS_BY_V) and the ones hidden since then (HIDDEN_COLUMNS_BY_V) hidden once */
 export function withNewColumns(hidden: string[], v: unknown): string[] {
   const seen = typeof v === 'number' ? v : 1;
-  const added = Object.keys(NEW_COLUMNS_BY_V).map(Number).filter((n) => n > seen).reduce<string[]>((all, n) => all.concat(NEW_COLUMNS_BY_V[n]!), []);
-  return hidden.concat(added.filter((k) => hidden.indexOf(k) < 0));
+  const since = (by: Record<number, string[]>): string[] => Object.keys(by).map(Number).filter((n) => n > seen).sort((a, b) => a - b).reduce<string[]>((all, n) => all.concat(by[n]!), []);
+  const added = since(NEW_COLUMNS_BY_V).concat(since(HIDDEN_COLUMNS_BY_V));
+  return hidden.concat(added.filter((k, i) => hidden.indexOf(k) < 0 && added.indexOf(k) === i));
 }
 
 export const prefs = createStore<Prefs>(loadPrefs());
