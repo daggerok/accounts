@@ -63,7 +63,7 @@ export function How({ children }: { children: ReactNode }) {
         <span>{t('How it is computed')}</span>
       </button>
       {spot && createPortal(
-        <div id={id} role="tooltip" className="how-tip fixed z-[70] flex flex-col gap-1.5 overflow-auto rounded-xl border border-slate-200 bg-white/90 px-4 py-3 text-xs text-slate-600 shadow-lg backdrop-blur-md dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-300 [&_b]:font-semibold [&_b]:text-slate-800 dark:[&_b]:text-slate-100"
+        <div id={id} role="tooltip" className="how-tip fixed z-[70] flex flex-col gap-1.5 overflow-auto glass rounded-xl border border-slate-200 px-4 py-3 text-xs text-slate-600 shadow-lg dark:border-slate-700 dark:text-slate-300 [&_b]:font-semibold [&_b]:text-slate-800 dark:[&_b]:text-slate-100"
           style={{ left: spot.left, top: spot.top, bottom: spot.bottom, maxHeight: spot.maxHeight, width: Math.min(TIP_W, window.innerWidth - 16) }} onPointerEnter={() => clearTimeout(leave.current)} onPointerLeave={later} data-how-tip>
           {children}
         </div>,
