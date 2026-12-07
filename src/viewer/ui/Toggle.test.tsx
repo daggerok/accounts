@@ -43,3 +43,31 @@ test('the switch has the track of the pills, draws icon choices and flips on a c
   expect(seen).toEqual(['bars']);
   await act(async () => root.unmount());
 });
+
+test('disabled: dimmed, the hint is its tooltip, a click changes nothing; without it the switch is as before', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { Toggle } = await import('./Toggle');
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  const seen: string[] = [];
+  const draw = (disabled?: boolean) => act(async () => root.render(<Toggle value="line" label="Chart view" disabled={disabled} hint="Not enough history for candles"
+    a={{ value: 'line', text: 'L', title: 'Show the line' }} b={{ value: 'candles', text: 'C', title: 'Show candles' }} onChange={(v) => seen.push(v)} />));
+  await draw(true);
+  const button = document.querySelector<HTMLButtonElement>('[data-toggle]')!;
+  expect(button.getAttribute('aria-disabled')).toBe('true');
+  expect(button.disabled).toBe(false);
+  expect(button.title).toBe('Not enough history for candles');
+  expect(button.className.split(' ')).toEqual(expect.arrayContaining(['cursor-not-allowed', 'opacity-50']));
+  expect(button.className.split(' ')).not.toContain('cursor-pointer');
+  await act(async () => button.click());
+  expect(seen).toEqual([]);
+  await draw(false);
+  expect(button.hasAttribute('aria-disabled')).toBe(false);
+  expect(button.title).toBe('Show candles');
+  expect(button.className.split(' ')).toContain('cursor-pointer');
+  expect(button.className).not.toContain('opacity-50');
+  await act(async () => button.click());
+  expect(seen).toEqual(['candles']);
+  await act(async () => root.unmount());
+});

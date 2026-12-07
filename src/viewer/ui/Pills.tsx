@@ -29,11 +29,17 @@ export const segmentClass = (on: boolean, dense = false): string => `hit whitesp
 // `edges`: a dense row too long for a phone (the 25 periods of the balance chart, on the card and in its ⤢ copy) scrolls in an EdgeScrollRow, whose
 // fading sides and ‹ › tell that more pills hide there
 // `storeKey`: an edge-scrolled row keeps its scroll position across reloads (EdgeScrollRow)
-export function Pills<T extends string>({ items, value, label, labelOf, onChange, className = '', dense = false, edges = false, storeKey }: { items: readonly T[]; value: T; label: string; labelOf: (v: T) => string; onChange: (v: T) => void; className?: string; dense?: boolean; edges?: boolean; storeKey?: string }) {
-  const pills = items.map((v) => (
-    <button key={v} type="button" role="radio" aria-checked={v === value} onClick={() => onChange(v)}
-      className={`${dense ? 'flex-none ' : ''}${segmentClass(v === value, dense)}`}>{labelOf(v)}</button>
-  ));
+// `disabledOf`: the hint why a pill is off, null when it is on; an off pill is dimmed, a click on it changes nothing and
+// the hint is its tooltip (aria-disabled, so the hint still shows on hover and the keys still reach it)
+export function Pills<T extends string>({ items, value, label, labelOf, onChange, className = '', dense = false, edges = false, storeKey, disabledOf }: { items: readonly T[]; value: T; label: string; labelOf: (v: T) => string; onChange: (v: T) => void; className?: string; dense?: boolean; edges?: boolean; storeKey?: string; disabledOf?: (v: T) => string | null }) {
+  const pills = items.map((v) => {
+    const hint = disabledOf?.(v) ?? null;
+    return (
+      <button key={v} type="button" role="radio" aria-checked={v === value} aria-disabled={hint === null ? undefined : true} title={hint ?? undefined}
+        onClick={() => { if (hint === null) onChange(v); }}
+        className={`${dense ? 'flex-none ' : ''}${segmentClass(v === value, dense)}${hint === null ? '' : ' cursor-not-allowed opacity-50'}`}>{labelOf(v)}</button>
+    );
+  });
   if (dense && edges) {
     return (
       <EdgeScrollRow label={label} items="[role=radio]" storeKey={storeKey} prevLabel={t('Previous periods')} nextLabel={t('Next periods')} reveal="[aria-checked=true]" revealKey={value} className={className}>
