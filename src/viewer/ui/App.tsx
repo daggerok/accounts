@@ -85,6 +85,8 @@ export function App() {
   // All -> ADP -> 401k, Work once the Workforce pay is read (the plan: "with Workforce pay it becomes ADP -> 401k, Pay")
   const tree = useMemo(() => buildTree({ fidelity: ds?.accounts ?? NO_ACCOUNTS, k401, pay }, words), [ds, k401, pay, words]);
   const ticked = useMemo(() => tickedOf(tree, pr.scope), [tree, pr.scope]);
+  // the audit in ⚙️ Settings follows the same boxes (ui/ActionAudit.tsx)
+  const auditScope = useMemo(() => ({ tree, ticked: Array.from(ticked) }), [tree, ticked]);
   const leaves = useMemo(() => shownLeaves(tree, ticked), [tree, ticked]);
   const leafKey = leaves.join(',');
   // the pages with data under the scope, in the table's order (app/pages.ts; owner 2026-12-03: "we will show only
@@ -317,7 +319,7 @@ export function App() {
       <Guide open={guideOpen} onClose={closeGuide} />
       <SlidePanel id="settings-wrap" open={showSettings} title={`⚙️ ${t('Settings')}`} onClose={closeSettings} tools={<SettingsTools />}>
         <div onKeyDown={onSettingsKey}>
-          <SettingsPanel userscript={userscript} done={done} fresh={!setupStarted(setupState(userscript))} expand={expandSetup} theme={theme} />
+          <SettingsPanel userscript={userscript} done={done} fresh={!setupStarted(setupState(userscript))} expand={expandSetup} theme={theme} scope={auditScope} />
         </div>
       </SlidePanel>
       {/* the page scrolls in this box; its own scrollbar is hidden and ours runs in the middle of the gutter right of the

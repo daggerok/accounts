@@ -150,6 +150,17 @@ export function failedNext(s: { lastAt: unknown; now: number; downUntil: number 
 }
 
 /**
+ * Pay & Tax Statements that stayed blank (owner 2026-12-07: a blank page that only a hard refresh fixed): no worker id
+ * after WORKFORCE_READY_MS and no "Sign In Failed" box. The page loads again by itself, at once the first time, then at
+ * most once in 10 minutes and never during a maintenance (failedNext); blank again inside that gap is a real change of
+ * the page: 'give-up' (the "changed" notice)
+ */
+export function blankNext(s: { id: string; failed: boolean; lastAt: unknown; now: number; downUntil: number | null }): 'read' | 'reload' | 'give-up' {
+  if (s.id || s.failed) return 'read';
+  return failedNext(s).next === 'go' ? 'reload' : 'give-up';
+}
+
+/**
  * ADP's own error boxes on Pay & Tax Statements (owner 2026-12-05: a blank page said "Failed to fetch"; a full reload and
  * a few seconds later the page showed the real issue): My Pay "Something went wrong. We're aware of the issue. Wait a few
  * minutes and try again." and Tax Statements "We apologize. There is a problem. Please try again later." That is the

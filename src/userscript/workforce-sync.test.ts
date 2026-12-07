@@ -3,7 +3,7 @@
 import { expect, test } from 'bun:test';
 import { payListUrl, taxStatementsUrl } from '../shared/adp/workforce';
 import { LOGOFF_GAP_MS } from './adp-sync';
-import { WORKFORCE_GAP_MS, adpTrouble, failedNext, signinFailed, goToPayPage, isPayPage, isWorkforceLogout, openWorkforceNow, payPageReady, transient, waitFor, workerIdOf, workforceDue, workforceGet } from './workforce-sync';
+import { WORKFORCE_GAP_MS, adpTrouble, blankNext, failedNext, signinFailed, goToPayPage, isPayPage, isWorkforceLogout, openWorkforceNow, payPageReady, transient, waitFor, workerIdOf, workforceDue, workforceGet } from './workforce-sync';
 
 // made-up ids (public repo)
 const W = 'WORKER0FAKE';
@@ -148,4 +148,14 @@ test('ADP\'s own error boxes on Pay & Tax Statements are told apart from a norma
   expect(adpTrouble('Pay & Tax Statements\nMy Pay\nPay Date  Net Pay  Gross Pay\nTax Statements\nW-2')).toBe(false);
   expect(adpTrouble('Something went wrong')).toBe(false); // the My Pay box says both sentences
   expect(adpTrouble('')).toBe(false);
+});
+
+test('a blank Pay & Tax Statements page loads again at once, then at most once in 10 minutes, never during a maintenance', () => {
+  const now = 1_000_000_000;
+  expect(blankNext({ id: 'W1', failed: false, lastAt: null, now, downUntil: null })).toBe('read');
+  expect(blankNext({ id: '', failed: true, lastAt: null, now, downUntil: null })).toBe('read');
+  expect(blankNext({ id: '', failed: false, lastAt: null, now, downUntil: null })).toBe('reload');
+  expect(blankNext({ id: '', failed: false, lastAt: now - 60_000, now, downUntil: null })).toBe('give-up');
+  expect(blankNext({ id: '', failed: false, lastAt: now - LOGOFF_GAP_MS - 1, now, downUntil: null })).toBe('reload');
+  expect(blankNext({ id: '', failed: false, lastAt: null, now, downUntil: now + 60_000 })).toBe('give-up');
 });

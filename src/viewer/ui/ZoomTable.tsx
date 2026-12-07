@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-import type { TypedColumn } from '../../shared/typed-columns';
+import type { Sort, TypedColumn } from '../../shared/typed-columns';
 import { NoMatch, TypedHead, type HeadColumn } from './TypedHead';
 import { useTypedTable } from './useTypedTable';
 
@@ -13,19 +13,21 @@ const ZOOM_FILTER_TH = 'min-w-[6.5rem] px-2 pb-2 font-normal';
  * over `cols` (useTypedTable keeps them while the window is open) and the row that says no row matches the filters.
  * `row` draws one row of a plain table (all rows in one body, the no-match row in it); a table of its own shape (a total
  * on top, a body per symbol or per part) draws its bodies with `body` from the rows left and puts `noMatch` where it
- * belongs. `name` is the table's data attribute (data-movers, data-range-table, ...); `head`, `th` and `filterTh` the
+ * belongs. `sort` the sort it opens with. `name` is the table's data attribute (data-movers, data-range-table, ...); `head`, `th` and `filterTh` the
  * head's classes when its cells are padded unlike the others (the dividends table)
  */
-export function ZoomTable<T>({ cols, rows, name, className = 'w-full text-sm', head = ZOOM_HEAD, th = ZOOM_TH, filterTh = ZOOM_FILTER_TH, ...draw }: {
+export function ZoomTable<T>({ cols, rows, name, sort = null, className = 'w-full text-sm', head = ZOOM_HEAD, th = ZOOM_TH, filterTh = ZOOM_FILTER_TH, ...draw }: {
   cols: (TypedColumn<T> & HeadColumn)[];
   rows: T[];
   name: string;
+  /** the sort it opens with (a header click changes it); none keeps the order the rows came in */
+  sort?: Sort | null;
   className?: string;
   head?: string;
   th?: string;
   filterTh?: string;
 } & ({ row: (r: T) => React.ReactNode } | { body: (shown: T[], noMatch: React.ReactNode) => React.ReactNode })) {
-  const table = useTypedTable(cols, rows);
+  const table = useTypedTable(cols, rows, sort);
   const noMatch = table.rows.length ? null : <tr><NoMatch span={cols.length} /></tr>;
   return (
     <div className="overflow-x-auto">

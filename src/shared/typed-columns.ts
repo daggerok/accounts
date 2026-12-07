@@ -25,6 +25,8 @@ export interface TypedColumn<T> {
   key: string;
   text: (row: T) => string;
   value?: (row: T) => number | null | undefined;
+  /** the type when the text cannot tell it (a duration "12:40" reads as a time of day); a picked type still wins */
+  type?: ColumnType;
 }
 
 // ---- payment frequency: an ordinal, compared by payments a year ----------------------------------------------------
@@ -87,7 +89,7 @@ export function columnTypes<T>(cols: TypedColumn<T>[], sample: T[], overrides: R
       const text = c.text(sample[i]!);
       if (!isEmptyCell(text)) texts.push(text);
     }
-    out.detected[c.key] = detectType(texts);
+    out.detected[c.key] = c.type ?? detectType(texts);
     out.types[c.key] = overrides[c.key] ?? out.detected[c.key]!;
   });
   return out;
