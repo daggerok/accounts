@@ -24,17 +24,17 @@ describe('notification words', () => {
     expect(lines(adpRead(842, 3))).toEqual(['401k history updated', 'New rows: 3']);
     expect(lines(adpRead(837, -2))).toEqual(['401k history updated', 'Rows no longer there: 2']);
     const none = { payDates: 0, lastPayDate: '', w2: 0, years: [] };
-    expect(lines(workforceRead(none, 4, 3))).toEqual(['ADP pay statements checked: nothing new, 4 years, W-2 forms: 3']);
-    expect(lines(workforceRead({ ...none, payDates: 1, lastPayDate: '2026-12-05' }, 4, 3))).toEqual(['ADP pay statements updated', 'New pay statements: 1, the last on 2026-12-05']);
-    expect(lines(workforceRead({ ...none, w2: 1, years: ['2025'] }, 4, 4))).toEqual(['ADP pay statements updated', 'New W-2 forms: 1', 'Amounts changed: 2025']);
+    expect(lines(workforceRead(none, 4, 3))).toEqual(['Pay statements checked: nothing new, 4 years, W-2 forms: 3']);
+    expect(lines(workforceRead({ ...none, payDates: 1, lastPayDate: '2026-12-05' }, 4, 3))).toEqual(['Pay statements updated', 'New pay statements: 1, the last on 2026-12-05']);
+    expect(lines(workforceRead({ ...none, w2: 1, years: ['2025'] }, 4, 4))).toEqual(['Pay statements updated', 'New W-2 forms: 1', 'Amounts changed: 2025']);
     expect(lines(betasRead(210, 217, false))).toEqual(['Betas updated', 'Found: 210 of 217']);
     expect(lines(rangesRead(4, 5, true))).toEqual(['Google Sheets updated', 'Price ranges of funds: 4 of 5']);
     expect(lines(rangesRead(4, 5, false))).toEqual(['Price ranges of funds updated', 'Found: 4 of 5']);
-    expect(lines(rangesFailed(3, 5, ['ranges.chart']))).toEqual(['Failed price ranges update', 'Found: 3 of 5', 'Failed: ranges.chart']);
-    expect(lines(jobFailed('ranges', new Error('HTTP 500')))).toEqual(['Failed price ranges read', 'HTTP 500']);
-    expect(lines(jobFailed('positions', new Error('no grid')))).toEqual(['Failed positions update', 'no grid']);
+    expect(lines(rangesFailed(3, 5, ['ranges.chart']))).toEqual(['Price ranges update failed', 'Found: 3 of 5', 'Failed: ranges.chart']);
+    expect(lines(jobFailed('ranges', new Error('HTTP 500')))).toEqual(['Price ranges read failed', 'HTTP 500']);
+    expect(lines(jobFailed('positions', new Error('no grid')))).toEqual(['Positions update failed', 'no grid']);
     expect(say(sheetsFailed('x'.repeat(500))).length).toBeLessThan(260);
-    expect(lines(sheetsFailed(new Error('403 forbidden')))).toEqual(['Failed Google Sheets update', '403 forbidden']);
+    expect(lines(sheetsFailed(new Error('403 forbidden')))).toEqual(['Google Sheets update failed', '403 forbidden']);
     expect(lines(fidelityChanged(['no POSITION rows', 'no POSITION rows', 'a new row kind: HOLDING']))).toEqual(['Fidelity changed something this script reads', 'no POSITION rows', 'a new row kind: HOLDING', 'Details are in ⚙️ Settings of the viewer']);
   });
 

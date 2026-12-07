@@ -25,13 +25,13 @@ test('a popup appears animated, fades out on ✕ and leaves only after the fade'
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
   await act(async () => { root.render(<Notices />); });
-  await act(async () => { notices.set([{ at: 1, level: 'error', text: 'Failed positions update', words: [{ key: 'Failed positions update' }, { key: '{error}', params: { error: 'no grid' } }] }]); });
+  await act(async () => { notices.set([{ at: 1, level: 'error', text: 'Positions update failed', words: [{ key: 'Positions update failed' }, { key: '{error}', params: { error: 'no grid' } }] }]); });
   const popup = document.querySelector('[data-notice]')!;
   expect(popup.classList.contains('notice')).toBe(true);
   expect(popup.classList.contains('out')).toBe(false);
   // the operation in bold on the first line, the details under it
   const rows = Array.from(popup.querySelectorAll('[data-notice-lines] > span'));
-  expect(rows.map((r) => r.textContent)).toEqual(['Failed positions update', 'no grid']);
+  expect(rows.map((r) => r.textContent)).toEqual(['Positions update failed', 'no grid']);
   expect(rows[0]!.className).toContain('font-bold');
   expect(rows[1]!.className).not.toContain('font-bold');
   // only the title is bright, the data a step quieter
@@ -61,7 +61,7 @@ test('a click elsewhere on the page closes a popup, but not in its first 2 secon
   Date.now = () => now;
   try {
     await act(async () => { root.render(<Notices />); });
-    await act(async () => { notices.set([{ at: 2, level: 'error', text: 'Failed positions update' }]); });
+    await act(async () => { notices.set([{ at: 2, level: 'error', text: 'Positions update failed' }]); });
     const down = (el: Element) => el.dispatchEvent(new Event('pointerdown', { bubbles: true }));
     now += NOTICE_CLICK_AWAY_MS - 1;
     await act(async () => { down(document.getElementById('elsewhere')!); });

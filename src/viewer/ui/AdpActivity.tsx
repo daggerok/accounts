@@ -31,7 +31,7 @@ export const AdpActivity = memo(function AdpActivity({ store, hidden, today }: {
   const period = shownActivityPeriod(pr.adpActivityPeriod, periods);
   const rows = useMemo(() => inPeriod(all, period, today), [all, period, today]);
   // the box glows when a new 401k read brought new rows (app/pulse.ts)
-  const glowing = usePulse({ key: pulseKey(store.rows.length, store.through), version: store.at, site: 'adp' }, t('ADP Activity'));
+  const glowing = usePulse({ key: pulseKey(store.rows.length, store.through), version: store.at, site: 'adp' }, t('Activity'));
   return (
     <section className="card flex min-h-0 flex-col gap-3" data-adp-activity data-pulse={glowing ? 'on' : undefined}>
       <AdpHistoryTable rows={rows} resetKey={`${hidden.join()}|${period}`} box={box} maxHeight={phone || fill === null ? undefined : fill - CARD_PAD}

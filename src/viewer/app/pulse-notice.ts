@@ -9,7 +9,7 @@ import { notices, notifyOn } from './data';
 import { noteOwn } from './notice-logs';
 
 /** one line: what happened and the cards that glowed (owner 2026-12-07: "more consise and concrete notifications") */
-export const updateWords = (names: readonly string[]): Word[] => [{ key: 'Updated on this page: {cards}', params: { cards: names.join(', ') } }];
+export const updateWords = (names: readonly string[]): Word[] => [{ key: '{cards} updated on this page', params: { cards: names.join(', ') } }];
 
 /** how long the glows of one data arrival are gathered before the notice */
 export const GATHER_MS = 900;

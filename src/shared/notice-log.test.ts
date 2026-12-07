@@ -6,9 +6,9 @@ import { NOTICE_LOG_MAX, detailWords, groupOfKind, kindLines, noticeKind, parseN
 import { codeAsked, jobFailed, jobTrouble, positionsRead, transactionsRead } from './notice-words';
 
 test('the kind of a notice: its site, level and first sentence; the job after the generic sheet line', () => {
-  expect(noticeKind(noticeOf('error', jobFailed('positions', new Error('x')), 1, 'fidelity'))).toBe('fidelity:error:Failed positions update');
+  expect(noticeKind(noticeOf('error', jobFailed('positions', new Error('x')), 1, 'fidelity'))).toBe('fidelity:error:Positions update failed');
   // the same sentence on the site's side is another kind: orange, not red
-  expect(noticeKind(noticeOf('warning', jobTrouble('positions', new Error('HTTP 503')), 1, 'fidelity'))).toBe('fidelity:warning:Failed positions update');
+  expect(noticeKind(noticeOf('warning', jobTrouble('positions', new Error('HTTP 503')), 1, 'fidelity'))).toBe('fidelity:warning:Positions update failed');
   expect(noticeKind(noticeOf('warning', codeAsked('ADP'), 1, 'adp'))).toBe('adp:warning:{site} asks for a one-time code');
   // every job saved to the sheet starts with "Google Sheets updated": the line under it tells the job
   const saved = noticeOf('ok', positionsRead(6, 120, true), 1, 'fidelity');
@@ -30,8 +30,8 @@ test('the log keeps one notice a kind, the newest, and at most max kinds', () =>
   let log = recordNotice({}, a1);
   log = recordNotice(log, b);
   log = recordNotice(log, a2);
-  expect(Object.keys(log).sort()).toEqual(['fidelity:error:Failed betas read', 'fidelity:warning:Failed betas read']);
-  expect(log['fidelity:error:Failed betas read']!.at).toBe(200);
+  expect(Object.keys(log).sort()).toEqual(['fidelity:error:Betas read failed', 'fidelity:warning:Betas read failed']);
+  expect(log['fidelity:error:Betas read failed']!.at).toBe(200);
   // an older one arriving late does not replace the newer (and the log is the same object)
   expect(recordNotice(log, a1)).toBe(log);
   // the viewer's own go under app
