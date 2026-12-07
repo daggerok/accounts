@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { t } from '../app/i18n';
 import { forgetLogin, logins, saveLogin, setLoginAuto, type LoginSite } from '../app/logins';
+import { Switch } from './Switch';
 import { useStore } from './useStore';
 
 // The saved login of one site, in that site's own ⚙️ Settings section (owner 2026-11-30: "section Fidelity and section
@@ -38,10 +39,11 @@ export function LoginForm({ site, userscript, open, openLabel }: { site: LoginSi
         <button type="button" className="btn sm" disabled={disabled || !state?.saved} onClick={() => forgetLogin(site)}>{t('Forget')}</button>
         <button type="button" className="btn sm" onClick={open}>{openLabel}</button>
       </form>
-      <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-        <input type="checkbox" checked={state?.auto ?? true} disabled={disabled || !state} onChange={(e) => setLoginAuto(site, e.target.checked)} />
+      {/* an on/off setting is a switch, not a checkbox (owner 2026-12-05): the whole line switches */}
+      <Switch checked={state?.auto ?? true} disabled={disabled || !state} onChange={(on) => setLoginAuto(site, on)}
+        className="self-start text-xs text-slate-600 dark:text-slate-300" trackClassName={state?.auto ?? true ? 'text-[var(--brand)]' : ''}>
         {t('log in by itself whenever the sign-in page opens')}
-      </label>
+      </Switch>
       <span className="text-xs text-slate-500 dark:text-slate-400">{t('Optional. Each login is handed to the script once and kept only in its Tampermonkey storage on this computer (never here, in the repo or in Sheets); Tampermonkey itself can read it, and a backup of script storage includes it. The script logs in by itself when the site asks, at most once in 30 minutes on Fidelity and once in 10 minutes on ADP, never again after a refused password; a one-time code you type yourself.')}</span>
     </div>
   );
