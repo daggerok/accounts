@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { WORKFORCE_API, parsePayList, parseStatement, parseW2, parseWorkforceStore, payDatesByYear, payListUrl, payOfYear, payYear, readWorkforce, sameWorkforce, statementUrl, statementsToRead, taxStatementsUrl, workforceAllowed, workforceFromRows, type PayYear } from './workforce';
+import { WORKFORCE_API, parsePayList, parseStatement, parseW2, parseWorkforceStore, payDatesByYear, payListUrl, payOfYear, payYear, readWorkforce, sameWorkforce, statementUrl, statementsToRead, taxStatementsUrl, workforceAllowed, workforceFromRows, workforceNews, type PayYear } from './workforce';
 
 // every id and amount here is made up (public repo)
 const W = 'WORKER0FAKE';
@@ -148,6 +148,15 @@ test('the whole read: list, the statements due, the W-2 list, through the given 
   expect(sameWorkforce(store, again.store)).toBe(true);
   expect(sameWorkforce(store, { ...again.store, years: again.store.years.map((y, i) => (i ? y : { ...y, wages: 1 })) })).toBe(false);
   await expect(readWorkforce(get, '', null, 'T')).rejects.toThrow('worker id');
+  // what a read brought, for the notice (owner 2026-12-07: "I want to see what was updated")
+  const none = { payDates: 0, lastPayDate: '', w2: 0, years: [] };
+  expect(workforceNews(store, again.store)).toEqual(none); // read again, nothing new
+  expect(workforceNews(null, store)).toEqual({ payDates: 5, lastPayDate: '2026-11-27', w2: 2, years: [] }); // the first read: all new
+  const y26 = store.years[0]!;
+  const paid = { ...store, years: [{ ...y26, payDates: y26.payDates + 1, lastPayDate: '2026-12-11', wages: y26.wages + 1000 }, ...store.years.slice(1)] };
+  expect(workforceNews(store, paid)).toEqual({ ...none, payDates: 1, lastPayDate: '2026-12-11' });
+  const fixed = { ...store, years: store.years.map((y) => (y.year === '2025' ? { ...y, wages: y.wages + 1 } : y)), w2: store.w2.concat({ ...store.w2[0]!, form: 'W-2c' }) };
+  expect(workforceNews(store, fixed)).toEqual({ ...none, w2: 1, years: ['2025'] });
 });
 
 test('the stored copy and the sheet rows read back', () => {

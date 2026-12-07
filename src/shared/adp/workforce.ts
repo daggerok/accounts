@@ -5,6 +5,7 @@
 // the year so far. What is kept: wages, each tax, the pre-tax 401(k), the Roth, the other pre-tax money, the pay dates;
 // per W-2 its year, form, jurisdiction and summary amount. Never kept: Banking lines, pay distributions, direct
 // deposits, account numbers, the employer, any id. Pure: the fetch comes from the caller (userscript/workforce-sync.ts)
+import type { WorkforceNews } from '../notice-words';
 
 /** the API's root as the page calls it; the worker id and the statement ids are personal, never written anywhere */
 export const WORKFORCE_API = 'https://my.adp.com/myadp_prefix';
@@ -204,6 +205,27 @@ export async function readWorkforce(get: WorkforceGet, worker: string, kept: Wor
   seen('tax statements');
   const w2 = parseW2(await get(taxStatementsUrl(worker)), now);
   return { store: { version: 1, at: now, years, w2 }, statements: picks.length };
+}
+
+/**
+ * What a read brought against the kept copy (owner 2026-12-07: "if there are updates I want to see what was updated"):
+ * the new pay dates and the newest of them, the W-2 forms not there before, the years whose amounts changed with no new
+ * pay date (a correction). Nothing kept: everything read is new
+ */
+export function workforceNews(kept: WorkforceStore | null, now: WorkforceStore): WorkforceNews {
+  const before = new Map((kept?.years ?? []).map((y) => [y.year, y] as const));
+  const plain = ({ asOf: _asOf, ...y }: PayYear) => JSON.stringify(y);
+  let payDates = 0;
+  let lastPayDate = '';
+  const years: string[] = [];
+  now.years.forEach((y) => {
+    const b = before.get(y.year);
+    const more = y.payDates - (b?.payDates ?? 0);
+    if (more > 0) { payDates += more; if (y.lastPayDate > lastPayDate) lastPayDate = y.lastPayDate; } else if (b && plain(b) !== plain(y)) years.push(y.year);
+  });
+  const key = (w: W2) => `${w.year}|${w.form}|${w.jurisdiction}|${w.label}`;
+  const had = new Set((kept?.w2 ?? []).map(key));
+  return { payDates, lastPayDate, w2: now.w2.filter((w) => !had.has(key(w))).length, years };
 }
 
 /** the same pay and W-2 numbers, whatever the read times */
