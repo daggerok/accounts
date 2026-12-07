@@ -29,6 +29,10 @@ const K = {
   newRows: 'New rows: {n}',
   goneRows: 'Rows no longer there: {n}',
   failAdp: '401k history read failed',
+  adpDays: '401k daily balances: reading the past',
+  adpDaysOf: '{n} trading days since {date}, in parts',
+  adpDaysDone: '401k daily balances complete',
+  adpDaysDoneOf: '{n} days since {date}',
   adpDown: 'mykplan has a temporary problem on its side',
   adpNoPrice: 'It gives no last price day right now (its nightly update?)',
   adpTrouble: 'It shows its own error page: "An error occurred while processing this request"',
@@ -157,6 +161,12 @@ export const WORKFORCE_SSO_OWNER: Word[] = [line(K.wfSsoForm), line(K.wfSsoOwner
 /** the ADP 401k history read on mykplan: the rows that came (or went), or one line of nothing new */
 export const adpRead = (total: number, added: number): Word[] =>
   (added === 0 ? [line(K.adpSame, { n: total })] : [line(K.adp), added > 0 ? line(K.newRows, { n: added }) : line(K.goneRows, { n: -added })]);
+/**
+ * The read of the past 401k days (shared/adp/mykplan.ts readAdpDays): told when its first part starts and when the
+ * last one ends, nothing in between (the panel and the Script audit carry "{done} of {total} days")
+ */
+export const adpDaysStart = (n: number, date: string): Word[] => [line(K.adpDays), line(K.adpDaysOf, { n, date })];
+export const adpDaysDone = (n: number, date: string): Word[] => [line(K.adpDaysDone), line(K.adpDaysDoneOf, { n, date })];
 /** what a read of the pay statements brought (shared/adp/workforce.ts workforceNews) */
 export interface WorkforceNews { payDates: number; lastPayDate: string; w2: number; years: string[] }
 /**

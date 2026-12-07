@@ -3,9 +3,7 @@ import { expect, test } from 'bun:test';
 import { AUTH_WAIT, NoPriceDay, SiteTrouble, adpFlows, mergeDays, weekday, errorText, noPriceDay, priced, adpHoldings, adpIn, adpSeries, parseWindow, adpStoreFromRows, adpTotals, FIRST_MONTH, SessionEnded, earliestDay, hiddenFields, historyFields, isoDay, kindOf, lastPriceDay, num, parseAdpStore, parseHistory, readAdpHistory, replaceFrom, startOf, usDay, type AdpStore, type AdpTxn } from './mykplan';
 
 // made-up funds and amounts in the page's shape: 12 cells a row, the fund on the first row of its block
-const row = (fund: string, date: string, pay: string, type: string, units: string, price: string, amount: string) =>
-  `<tr><td></td><td>${fund}</td><td></td><td>${date}</td><td></td><td>${pay}</td><td></td><td>${type}</td><td>${units}</td><td>${price}</td><td>${amount}</td><td></td></tr>`;
-const page = (rows: string[]) => `<html><body><table><tr><td></td><td>Investment Fund</td><td></td><td>Activity Date</td><td></td><td>Pay Check Date</td><td></td><td>Transaction Type</td><td>Unit/Share Balance</td><td>Price</td><td>Amount</td><td></td></tr>${rows.join('')}</table></body></html>`;
+import { page, row } from '../fixtures/mykplan-pages';
 const OCT = page([
   row('DEMO INDEX FUND', '10/1/2026', '', 'Beginning Balance', '100.000', '20.0000', '$2,000.00'),
   row('', '10/9/2026', '10/09/2026', 'Contribution - Employee Roth 401k', '2.500', '20.0000', '$50.00'),

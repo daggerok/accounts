@@ -5,8 +5,8 @@ import { describe, expect, test } from 'bun:test';
 import { fakeSheets, type FakeCall } from '../shared/sheets/fake-sheets';
 import { TRANSACTIONS } from '../shared/sheets/tabs';
 import type { Txn, TxnStore } from '../shared/transactions';
-import type { AdpStore } from '../shared/adp/mykplan';
-import { gmFetch, handoffSheet, setsAfterRead, usableHandoff, writeKept, writeSets, type KeptPrints } from './sheets-gm';
+import { seedDays, type AdpStore } from '../shared/adp/mykplan';
+import { gmFetch, handoffSheet, readAdpDaily, setsAfterRead, usableHandoff, writeKept, writeSets, type KeptPrints } from './sheets-gm';
 
 test('gmFetch turns GM_xmlhttpRequest into a Response', async () => {
   const seen: Array<{ method: string; url: string; headers?: Record<string, string>; data?: string }> = [];
@@ -159,4 +159,22 @@ test('the adp set writes the 401k daily balances to their own tab and writes it 
   delete f.tabs['adp_mykplan_balances_daily'];
   expect((await writeSets(['adp'], { ds: null, store: null, adp }, first.prints, g, f.fetch, () => {})).done).toEqual(['adp']);
   expect(f.tabs['adp_mykplan_balances_daily']!.values.length).toBe(3);
+});
+
+test('a store that lost its daily rows reads them back from the tab, so its whole-tab write keeps every day', async () => {
+  // made-up fund and amounts (public repo)
+  const f = fakeSheets();
+  const g = { token: 't', expiresAt: Date.now() + 3600_000, spreadsheetId: 'book' };
+  // no tab yet: nothing to read back
+  expect(await readAdpDaily(g, f.fetch)).toEqual([]);
+  const day = (date: string, value: number) => ({ date, fund: 'DEMO INDEX FUND', quantity: 10, price: value / 10, value });
+  const rows: AdpStore['rows'] = [{ date: '2026-11-20', payDate: '', fund: 'DEMO INDEX FUND', type: 't', kind: 'contribution', source: 'roth', quantity: 1, price: 19, net: 19 }];
+  const adp: AdpStore = { version: 1, at: 'x', through: '2026-11-24', rows, balances: [], daily: [day('2026-11-20', 190), day('2026-11-23', 200), day('2026-11-24', 210)], closed: [] };
+  await writeSets(['adp'], { ds: null, store: null, adp }, {}, g, f.fetch, () => {});
+  // the script's store lost: the hourly read knows only its last price day, the tab still has all three
+  const lost: AdpStore = { ...adp, daily: [day('2026-11-24', 211)] };
+  const back = seedDays(lost, await readAdpDaily(g, f.fetch));
+  expect(back.daily).toEqual([day('2026-11-20', 190), day('2026-11-23', 200), day('2026-11-24', 211)]);
+  await writeSets(['adp'], { ds: null, store: null, adp: back }, {}, g, f.fetch, () => {});
+  expect(f.tabs['adp_mykplan_balances_daily']!.values.length).toBe(4);
 });
