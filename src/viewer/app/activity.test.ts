@@ -3,7 +3,7 @@
 // Every name and number here is made up
 import { expect, test } from 'bun:test';
 import type { Txn } from '../../shared/transactions';
-import { ACTIVITY_PAGE, activityPeriods, asActivityPeriod, distYields, earliestDay, securityKinds, inPeriod, nextPage, pairBuys, payLines, payParts, payTotals, periodStart, securityName, shownActivityPeriod } from './activity';
+import { ACTIVITY_PAGE, activityPeriods, asActivityPeriod, cashLeft, distYields, earliestDay, securityKinds, inPeriod, nextPage, pairBuys, payLines, payParts, payTotals, periodStart, securityName, shownActivityPeriod } from './activity';
 
 const t = (o: Partial<Txn>): Txn => ({ account: 'T1', date: '2026-11-27', mnemonic: 'DIV', cat: 'DV', sub: 'VP', dir: 'D', symbol: 'AAA', qty: 0, net: 0, desc: '', cancelled: false, ...o });
 const paid = (symbol: string, net: number, o: Partial<Txn> = {}): Txn => t({ symbol, net, desc: `DIVIDEND RECEIVED ${symbol} DEMO FUND (${symbol}) (Cash)`, ...o });
@@ -161,4 +161,23 @@ test('securityKinds: Equity and REITs are a Stock, ETFs, mutual and money market
     { symbol: 'EQ', securityType: 'Exchange Traded' }, { securityType: 'Equity' },
   ] as unknown as Parameters<typeof securityKinds>[0]);
   expect(Array.from(k.entries())).toEqual([['EQ', 'stock'], ['RT', 'stock'], ['ET', 'fund'], ['MF', 'fund'], ['MM', 'fund']]);
+});
+
+test('the cash a payment left: all of it with no DRIP, the cents the buy did not spend with DRIP (owner 2026-12-07)', () => {
+  const line = (rows: Txn[]) => payLines(rows, ALL)[0]!;
+  // $1 paid, the buy spent $0.99: a cent stays in the account
+  const one = line([paid('AAA', 1), bought('AAA', 0.99, 0.001, { price: 990 })]);
+  expect([one.amount, one.drip!.usd, cashLeft(one)]).toEqual([1, 0.99, 0.01]);
+  // $0.05 paid, $0.04 bought
+  expect(cashLeft(line([paid('AAA', 0.05), bought('AAA', 0.04, 0.002, { price: 20.21 })]))).toBe(0.01);
+  // all of it reinvested: nothing left
+  expect(cashLeft(line([paid('AAA', 0.95), bought('AAA', 0.95, 0.019, { price: 51.06 })]))).toBe(0);
+  // no DRIP: the whole payment
+  expect(cashLeft(line([paid('BBB', 0.06)]))).toBe(0.06);
+  // a buy above the payment never shows a minus
+  expect(cashLeft(line([paid('AAA', 0.5), bought('AAA', 0.52, 0.01, { price: 52 })]))).toBe(0);
+  // pending: not known yet
+  expect(cashLeft({ amount: 0.08, drip: null, pending: true })).toBe(0);
+  // the totals count the cents left beside a DRIP too
+  expect(payTotals(payLines([paid('AAA', 1), bought('AAA', 0.99, 0.001, { price: 990 }), paid('BBB', 0.06)], ALL))).toEqual({ paid: 1.06, reinvested: 0.99, cash: 0.07 });
 });

@@ -166,11 +166,24 @@ export const inPeriod = <T extends { date: string }>(lines: T[], period: Activit
   return from ? lines.filter((l) => l.date >= from) : lines;
 };
 
-/** what the lines add up to: paid, reinvested, left as cash (paid with no reinvestment); by tax: app/qualified.ts taxTotals */
+/**
+ * The money of a payment that stayed in the account as cash (owner 2026-12-07: "we bouth 0.001 for $0.99 so we can left
+ * 1 cent ... we can see that there are 1 cent should be placed to our account"): all of it with no DRIP; with DRIP the
+ * cents the buy did not spend, Paid less DRIP $ (both as Fidelity gives them), from a cent up. 0 for a pending payment
+ * (not known yet) and for a buy with no payment beside it
+ */
+export function cashLeft(l: Pick<PayLine, 'amount' | 'drip' | 'pending'>): number {
+  if (l.pending || l.amount === undefined) return 0;
+  if (!l.drip) return l.amount;
+  const left = cents(l.amount - l.drip.usd);
+  return left >= 0.01 ? left : 0;
+}
+
+/** what the lines add up to: paid, reinvested, left as cash (cashLeft); by tax: app/qualified.ts taxTotals */
 export function payTotals(lines: PayLine[]): { paid: number; reinvested: number; cash: number } {
   let paid = 0, reinvested = 0, cash = 0;
   // a pending payment counts as paid (it is on its way) but as neither reinvested nor left as cash: that is not known yet
-  lines.forEach((l) => { paid += l.amount ?? 0; reinvested += l.drip?.usd ?? 0; if (!l.drip && !l.pending) cash += l.amount ?? 0; });
+  lines.forEach((l) => { paid += l.amount ?? 0; reinvested += l.drip?.usd ?? 0; cash += cashLeft(l); });
   return { paid: cents(paid), reinvested: cents(reinvested), cash: cents(cash) };
 }
 /**

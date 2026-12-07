@@ -107,6 +107,12 @@ export function paymentTaxOf(line: Parameters<typeof paymentTax>[0], shelter: Sh
 /** the colour group of a tax kind: tax-free, qualified (sure or likely), ordinary (sure or likely), the rest quiet (ui/taxTone.ts draws it) */
 export type TaxTone = 'free' | 'qualified' | 'ordinary' | 'plain';
 export const taxTone = (kind: SymbolTax): TaxTone => (kind === 'free' ? 'free' : kind === 'yes' || kind === 'likelyYes' ? 'qualified' : kind === 'no' || kind === 'likelyNo' ? 'ordinary' : 'plain');
+/**
+ * The colour of a Paid amount on Activity (owner 2026-12-07: "where we have Likely ordinary (orange color), paid column
+ * also must be in orange"): an ordinary or likely ordinary payment in the ordinary tone, any other in the gain green
+ * (the 'free' tone draws it), as before
+ */
+export const paidTone = (kind: SymbolTax): TaxTone => (taxTone(kind) === 'ordinary' ? 'ordinary' : 'free');
 
 // a fund that pays out of option premiums, bonds, commodities or a hedge: ordinary income, not qualified dividends
 const ORDINARY_FUND = /derivative income|hedged|option|covered call|buy-?write|premium income|commodit|bond|treasury|muni|preferred|loan|credit|money market|currency|leveraged|inverse|trading|real estate/i;

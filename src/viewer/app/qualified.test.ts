@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test';
 import type { Position } from '../../shared/model';
 import type { Shelter } from '../../shared/tax';
-import { QUALIFIED_FIELD, QUALIFIED_TONE_FIELD, taxTotals, paysDividend, taxTone, guessQualified, holdersOf, likelyMarks, paymentTax, paymentTaxOf, symbolTax, symbolTaxHint, symbolTaxText, taxKindText, taxSide, taxText, withQualified } from './qualified';
+import { QUALIFIED_FIELD, QUALIFIED_TONE_FIELD, taxTotals, paysDividend, paidTone, taxTone, guessQualified, holdersOf, likelyMarks, paymentTax, paymentTaxOf, symbolTax, symbolTaxHint, symbolTaxText, taxKindText, taxSide, taxText, withQualified } from './qualified';
 
 const say = (key: string, params?: Record<string, string | number>): string => key.replace(/\{(\w+)\}/g, (_, k: string) => String(params?.[k] ?? ''));
 
@@ -172,4 +172,13 @@ test('payments by tax: the likely parts split Undefined, zero parts are left out
   const lines = [{ tax: 'yes' as const, amount: 3 }, { tax: 'likelyYes' as const, amount: 1.25 }, { tax: 'likelyNo' as const, amount: 0.5 }, { tax: 'none' as const, amount: 0.1 }, { tax: 'likelyNo' as const, amount: 0 }];
   expect(taxTotals(lines)).toEqual([{ kind: 'yes', usd: 3 }, { kind: 'likelyYes', usd: 1.25 }, { kind: 'likelyNo', usd: 0.5 }, { kind: 'none', usd: 0.1 }]);
   expect(taxTotals([{ tax: 'likelyYes' as const, amount: 0 }, { tax: 'none' as const }])).toEqual([]);
+});
+
+test('a Paid amount is orange when the payment is ordinary or likely ordinary, green otherwise (owner 2026-12-07)', () => {
+  expect(paidTone('likelyNo')).toBe('ordinary');
+  expect(paidTone('no')).toBe('ordinary');
+  expect(paidTone('free')).toBe('free');
+  expect(paidTone('yes')).toBe('free');
+  expect(paidTone('likelyYes')).toBe('free');
+  expect(paidTone('none')).toBe('free');
 });
