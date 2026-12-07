@@ -3,7 +3,7 @@
 // Every name and number here is made up
 import { expect, test } from 'bun:test';
 import type { Txn } from '../../shared/transactions';
-import { ACTIVITY_PAGE, activityPeriods, asActivityPeriod, cashLeft, distYields, earliestDay, securityKinds, inPeriod, nextPage, pairBuys, payLines, payParts, payTotals, periodStart, securityName, shownActivityPeriod } from './activity';
+import { ACTIVITY_PAGE, WITHHELD_DAYS, activityPeriods, asActivityPeriod, cashLeft, distYields, earliestDay, securityKinds, inPeriod, nextPage, pairBuys, payLines, payParts, payTotals, periodStart, securityName, shownActivityPeriod } from './activity';
 
 const t = (o: Partial<Txn>): Txn => ({ account: 'T1', date: '2026-11-27', mnemonic: 'DIV', cat: 'DV', sub: 'VP', dir: 'D', symbol: 'AAA', qty: 0, net: 0, desc: '', cancelled: false, ...o });
 const paid = (symbol: string, net: number, o: Partial<Txn> = {}): Txn => t({ symbol, net, desc: `DIVIDEND RECEIVED ${symbol} DEMO FUND (${symbol}) (Cash)`, ...o });
@@ -72,7 +72,7 @@ test('periods end today; totals add up what was paid, reinvested and left as cas
   const lines = payLines([paid('AAA', 13.18), bought('AAA', 13.18, 0.131), paid('BBB', 0.01), paid('OLD', 7, { date: '2026-06-01' })], ALL);
   expect(inPeriod(lines, '1M', '2026-11-28').map((l) => l.symbol)).toEqual(['AAA', 'BBB']);
   expect(inPeriod(lines, 'All', '2026-11-28')).toHaveLength(3);
-  expect(payTotals(inPeriod(lines, '1M', '2026-11-28'))).toEqual({ paid: 13.19, reinvested: 13.18, cash: 0.01 });
+  expect(payTotals(inPeriod(lines, '1M', '2026-11-28'))).toEqual({ paid: 13.19, reinvested: 13.18, cash: 0.01, foreignTax: 0, fee: 0 });
 });
 
 test('a pending dividend is a line of its own: the amount comes from its words, nothing is reinvested or left as cash yet', () => {
@@ -81,7 +81,7 @@ test('a pending dividend is a line of its own: the amount comes from its words, 
   const p = lines.find((l) => l.symbol === 'PPP')!;
   expect(p).toMatchObject({ amount: 0.08, pending: true, drip: null, name: 'DEMO CORPORATION PLC', kind: 'dividend' });
   expect(lines.find((l) => l.symbol === 'AAA')!.pending).toBe(false);
-  expect(payTotals(lines)).toEqual({ paid: 1.08, reinvested: 1, cash: 0 });
+  expect(payTotals(lines)).toEqual({ paid: 1.08, reinvested: 1, cash: 0, foreignTax: 0, fee: 0 });
   // pending lines stand on top, whatever their date, then the newest first
   const mixed = payLines([paid('NEW', 2, { date: '2026-11-28' }), { ...pending, date: '2026-11-20' }, paid('OLD', 3, { date: '2026-11-10' })], ALL);
   expect(mixed.map((l) => l.symbol)).toEqual(['PPP', 'NEW', 'OLD']);
@@ -179,5 +179,45 @@ test('the cash a payment left: all of it with no DRIP, the cents the buy did not
   // pending: not known yet
   expect(cashLeft({ amount: 0.08, drip: null, pending: true })).toBe(0);
   // the totals count the cents left beside a DRIP too
-  expect(payTotals(payLines([paid('AAA', 1), bought('AAA', 0.99, 0.001, { price: 990 }), paid('BBB', 0.06)], ALL))).toEqual({ paid: 1.06, reinvested: 0.99, cash: 0.07 });
+  expect(payTotals(payLines([paid('AAA', 1), bought('AAA', 0.99, 0.001, { price: 990 }), paid('BBB', 0.06)], ALL))).toEqual({ paid: 1.06, reinvested: 0.99, cash: 0.07, foreignTax: 0, fee: 0 });
+});
+
+test('a foreign dividend gets its FOREIGN TAX PAID row: it is not cash, and the cash left is what remains (owner 2026-12-07)', () => {
+  const tax = (symbol: string, net: number, date: string): Txn => t({ symbol, net: -net, mnemonic: 'FRN', sub: 'TX', cat: 'ZZ', dir: 'W', date, desc: `FOREIGN TAX PAID DEMO ADR (${symbol}) (Cash)` });
+  const frn = (symbol: string, net: number): Txn => ({ ...paid(symbol, net), mnemonic: 'FRN' });
+  // $1.00 paid, $0.79 reinvested, $0.21 tax posted two days before: no cash left
+  const one = payLines([frn('FFF', 1), bought('FFF', 0.79, 0.01, { price: 79 }), tax('FFF', 0.21, '2026-11-23')], ALL)[0]!;
+  expect([one.foreignTax, cashLeft(one)]).toEqual([0.21, 0]);
+  // the tax row is not a line of its own
+  expect(payLines([tax('FFF', 0.21, '2026-11-23')], ALL)).toEqual([]);
+  // a tax and a real cent left
+  const both = payLines([frn('FFF', 1), bought('FFF', 0.78, 0.01, { price: 78 }), tax('FFF', 0.21, '2026-11-25')], ALL)[0]!;
+  expect([both.foreignTax, cashLeft(both)]).toEqual([0.21, 0.01]);
+  // no DRIP: the payment less its tax stayed as cash
+  const cash = payLines([frn('FFF', 1), tax('FFF', 0.15, '2026-11-25')], ALL)[0]!;
+  expect([cash.foreignTax, cashLeft(cash)]).toEqual([0.15, 0.85]);
+  // too long before the payment, after it, another ticker or another account: not this payment's tax
+  expect(payLines([frn('FFF', 1), tax('FFF', 0.15, '2026-11-01')], ALL)[0]!.foreignTax).toBeUndefined();
+  expect(payLines([frn('FFF', 1), tax('FFF', 0.15, '2026-11-28')], ALL)[0]!.foreignTax).toBeUndefined();
+  expect(payLines([frn('FFF', 1), tax('GGG', 0.15, '2026-11-24')], ALL)[0]!.foreignTax).toBeUndefined();
+  expect(WITHHELD_DAYS).toBe(7);
+  // the totals: paid = reinvested + cash + foreign tax
+  const lines = payLines([frn('FFF', 1), bought('FFF', 0.78, 0.01, { price: 78 }), tax('FFF', 0.21, '2026-11-25'), paid('BBB', 0.06)], ALL);
+  expect(payTotals(lines)).toEqual({ paid: 1.06, reinvested: 0.78, cash: 0.07, foreignTax: 0.21, fee: 0 });
+  expect(payParts(lines).map((x) => x.part)).toEqual(['paid', 'reinvested', 'cash', 'foreignTax']);
+});
+
+test('an ADR fee is withheld like the foreign tax: a FEE CHARGED row of the ticker before the payment, not cash', () => {
+  const fee = (symbol: string, net: number, date: string): Txn => t({ symbol, net: -net, mnemonic: 'FEE', sub: 'OC', cat: 'ZZ', dir: 'W', date, desc: `FEE CHARGED as of ${date} DEMO ADR (${symbol}) (Cash)` });
+  const tax = (symbol: string, net: number, date: string): Txn => t({ symbol, net: -net, mnemonic: 'FRN', sub: 'TX', cat: 'ZZ', dir: 'W', date, desc: `FOREIGN TAX PAID DEMO ADR (${symbol}) (Cash)` });
+  const frn = (symbol: string, net: number): Txn => ({ ...paid(symbol, net), mnemonic: 'FRN' });
+  // $1.00 paid, $0.94 reinvested, a $0.06 fee four days before
+  const one = payLines([frn('FFF', 1), bought('FFF', 0.94, 0.01, { price: 94 }), fee('FFF', 0.06, '2026-11-23')], ALL)[0]!;
+  expect([one.fee, one.foreignTax, cashLeft(one)]).toEqual([0.06, undefined, 0]);
+  // both: the tax first, then the fee of what is left
+  const both = payLines([frn('FFF', 1), bought('FFF', 0.75, 0.01, { price: 75 }), tax('FFF', 0.21, '2026-11-25'), fee('FFF', 0.04, '2026-11-24')], ALL)[0]!;
+  expect([both.foreignTax, both.fee, cashLeft(both)]).toEqual([0.21, 0.04, 0]);
+  expect(payTotals([both])).toEqual({ paid: 1, reinvested: 0.75, cash: 0, foreignTax: 0.21, fee: 0.04 });
+  // a fee with no ticker is not a dividend's
+  expect(payLines([frn('FFF', 1), { ...fee('FFF', 0.06, '2026-11-23'), symbol: '' }], ALL)[0]!.fee).toBeUndefined();
 });

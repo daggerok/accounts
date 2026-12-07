@@ -25,11 +25,24 @@ export interface PayLine {
   pending: boolean;
   // qualified or not, as Fidelity's tax info of the year lists the payment (shared/tax.ts); none when it does not
   qualified?: 'yes' | 'no';
+  // what was withheld from this payment (withheldOf): the foreign tax, Fidelity's "FOREIGN TAX PAID" row, and the ADR
+  // fee, its "FEE CHARGED" row, of the same account and ticker
+  foreignTax?: number;
+  fee?: number;
 }
 
 // DV = dividend or interest (Fidelity's category), paid in (D) or spent on the reinvestment buy (W, RIN or sub RN)
 const isPay = (t: Txn): boolean => t.cat === 'DV' && t.dir === 'D';
 const isReinvest = (t: Txn): boolean => t.mnemonic === 'RIN' || t.sub === 'RN' || (t.cat === 'DV' && t.dir === 'W');
+/** "FOREIGN TAX PAID ...": what the source country kept of a foreign dividend, Fidelity's own row (FRN, sub TX) */
+export const isForeignTax = (t: Txn): boolean => (t.mnemonic === 'FRN' && t.sub === 'TX') || /^\s*FOREIGN TAX PAID\b/i.test(t.desc);
+/** "FEE CHARGED ...": the depositary (ADR) fee of a ticker, taken from its dividend (FEE with the ticker) */
+export const isAdrFee = (t: Txn): boolean => t.mnemonic === 'FEE' && !!t.symbol && /^\s*FEE CHARGED\b/i.test(t.desc);
+/**
+ * How many days before its payment Fidelity posts the foreign tax or the ADR fee (seen live 2026-12-07: the foreign tax
+ * of 82 payments the same day or 1 to 5 days before, the fee of 3 payments 2 to 4 days before)
+ */
+export const WITHHELD_DAYS = 7;
 // "DIV OF $0.08 PENDING REINVESTMENT as of 2026-11-27 EATON CORPORATION PLC (ETN) (Cash)": the amount is in the words
 const PENDING = /^\s*DIV OF \$([\d,]*\.?\d+) PENDING\b/i;
 const pendingAmount = (t: Txn): number | undefined => { const m = PENDING.exec(t.desc); return m ? Number(m[1]!.replace(/,/g, '')) : undefined; };
@@ -44,6 +57,32 @@ export function securityName(desc: string, symbol: string): string {
 }
 
 const cents = (x: number): number => Math.round(x * 100) / 100;
+
+/**
+ * Gives each paid dividend what was withheld from it (owner 2026-12-07: "I just want to make sure that we are seeing data
+ * which is 100% correct"; a foreign dividend that bought shares for less than it paid had its tax or its ADR fee taken,
+ * not cash left): rows of one kind (`field`) of the same account and ticker, posted on the payment day or up to
+ * WITHHELD_DAYS before it. First the rows whose dollars are exactly what the reinvestment did not spend (less what an
+ * earlier kind took), then the nearest day; each row once
+ */
+export function withheldOf(lines: PayLine[], rows: Txn[], field: 'foreignTax' | 'fee'): void {
+  const left = rows.slice();
+  const near = (l: PayLine, t: Txn) => t.account === l.account && t.symbol === l.symbol && t.date <= l.date && t.date >= addDays(l.date, -WITHHELD_DAYS);
+  const paid = lines.filter((l) => l.amount !== undefined && !l.pending && l.kind === 'dividend');
+  const give = (l: PayLine, at: number) => { l[field] = cents(Math.abs(left[at]!.net)); left.splice(at, 1); };
+  paid.forEach((l) => {
+    if (!l.drip) return;
+    const gap = Math.round((l.amount! - l.drip.usd - (l.foreignTax ?? 0) - (l.fee ?? 0)) * 100);
+    const at = gap > 0 ? left.findIndex((t) => near(l, t) && Math.round(Math.abs(t.net) * 100) === gap) : -1;
+    if (at >= 0) give(l, at);
+  });
+  paid.forEach((l) => {
+    if (l[field] !== undefined) return;
+    let best = -1;
+    left.forEach((t, i) => { if (near(l, t) && (best < 0 || t.date > left[best]!.date)) best = i; });
+    if (best >= 0) give(l, best);
+  });
+}
 /**
  * The price of a share in a reinvestment: Fidelity's own when the row has it (read since 0.1.40). For an older row it
  * is worked out from the dollars and the shares, but only for a buy of 0.05 share or more: the shares are rounded to
@@ -80,8 +119,12 @@ export function pairBuys(pays: Txn[], buys: Txn[]): Array<Txn | undefined> {
  */
 export function payLines(rows: Txn[], accounts: Set<string>): PayLine[] {
   const groups = new Map<string, { pays: Txn[]; buys: Txn[] }>();
+  const taxes: Txn[] = [];
+  const fees: Txn[] = [];
   rows.forEach((t) => {
     if (t.cancelled || !accounts.has(t.account)) return;
+    if (isForeignTax(t)) { taxes.push(t); return; }
+    if (isAdrFee(t)) { fees.push(t); return; }
     const pay = isPay(t);
     if (!pay && !isReinvest(t)) return;
     const key = `${t.account}|${t.date}|${t.symbol}`;
@@ -113,6 +156,8 @@ export function payLines(rows: Txn[], accounts: Set<string>): PayLine[] {
       });
     }
   });
+  withheldOf(out, taxes, 'foreignTax');
+  withheldOf(out, fees, 'fee');
   // the pending ones on top, as Fidelity lists them (it dates them by the day they will post, which the history does not
   // give us: ours carry the day they were announced, so by date alone they hid among that day's paid lines)
   return out.sort((a, b) => (a.pending !== b.pending ? (a.pending ? -1 : 1) : a.date < b.date ? 1 : a.date > b.date ? -1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -172,29 +217,29 @@ export const inPeriod = <T extends { date: string }>(lines: T[], period: Activit
  * cents the buy did not spend, Paid less DRIP $ (both as Fidelity gives them), from a cent up. 0 for a pending payment
  * (not known yet) and for a buy with no payment beside it
  */
-export function cashLeft(l: Pick<PayLine, 'amount' | 'drip' | 'pending'>): number {
+export function cashLeft(l: Pick<PayLine, 'amount' | 'drip' | 'pending' | 'foreignTax' | 'fee'>): number {
   if (l.pending || l.amount === undefined) return 0;
-  if (!l.drip) return l.amount;
-  const left = cents(l.amount - l.drip.usd);
+  // the foreign tax and the ADR fee are not cash: they were withheld (withheldOf)
+  const left = cents(l.amount - (l.drip?.usd ?? 0) - (l.foreignTax ?? 0) - (l.fee ?? 0));
   return left >= 0.01 ? left : 0;
 }
 
 /** what the lines add up to: paid, reinvested, left as cash (cashLeft); by tax: app/qualified.ts taxTotals */
-export function payTotals(lines: PayLine[]): { paid: number; reinvested: number; cash: number } {
-  let paid = 0, reinvested = 0, cash = 0;
+export function payTotals(lines: PayLine[]): { paid: number; reinvested: number; cash: number; foreignTax: number; fee: number } {
+  let paid = 0, reinvested = 0, cash = 0, foreignTax = 0, fee = 0;
   // a pending payment counts as paid (it is on its way) but as neither reinvested nor left as cash: that is not known yet
-  lines.forEach((l) => { paid += l.amount ?? 0; reinvested += l.drip?.usd ?? 0; cash += cashLeft(l); });
-  return { paid: cents(paid), reinvested: cents(reinvested), cash: cents(cash) };
+  lines.forEach((l) => { paid += l.amount ?? 0; reinvested += l.drip?.usd ?? 0; cash += cashLeft(l); foreignTax += l.foreignTax ?? 0; fee += l.fee ?? 0; });
+  return { paid: cents(paid), reinvested: cents(reinvested), cash: cents(cash), foreignTax: cents(foreignTax), fee: cents(fee) };
 }
 /**
  * The money parts of the totals line that are not zero, in their order (owner 2026-12-03: "so we should see only if
  * there are some non zero non empty value"): paid, reinvested, left as cash. The tax parts: app/qualified.ts taxTotals,
  * which leaves out its zero kinds too; the count of the payments always stays
  */
-export type PayPart = 'paid' | 'reinvested' | 'cash';
+export type PayPart = 'paid' | 'reinvested' | 'cash' | 'foreignTax' | 'fee';
 export function payParts(lines: PayLine[]): Array<{ part: PayPart; usd: number }> {
   const t = payTotals(lines);
-  return (['paid', 'reinvested', 'cash'] as const).map((part) => ({ part, usd: t[part] })).filter((x) => x.usd !== 0);
+  return (['paid', 'reinvested', 'cash', 'foreignTax', 'fee'] as const).map((part) => ({ part, usd: t[part] })).filter((x) => x.usd !== 0);
 }
 
 /**
