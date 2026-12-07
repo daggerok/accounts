@@ -3,7 +3,7 @@
 // Every name and number here is made up
 import { expect, test } from 'bun:test';
 import type { Txn } from '../../shared/transactions';
-import { ACTIVITY_PAGE, WITHHELD_DAYS, activityPeriods, asActivityPeriod, cashLeft, distYields, earliestDay, securityKinds, inPeriod, nextPage, pairBuys, payLines, payParts, payTotals, periodStart, securityName, shownActivityPeriod } from './activity';
+import { ACTIVITY_PAGE, WITHHELD_DAYS, activityPeriods, asActivityPeriod, cashLeft, distYields, earliestDay, securityKinds, inPeriod, nextPage, pairBuys, payLines, payNotes, payParts, payTotals, periodStart, securityName, shownActivityPeriod } from './activity';
 
 const t = (o: Partial<Txn>): Txn => ({ account: 'T1', date: '2026-11-27', mnemonic: 'DIV', cat: 'DV', sub: 'VP', dir: 'D', symbol: 'AAA', qty: 0, net: 0, desc: '', cancelled: false, ...o });
 const paid = (symbol: string, net: number, o: Partial<Txn> = {}): Txn => t({ symbol, net, desc: `DIVIDEND RECEIVED ${symbol} DEMO FUND (${symbol}) (Cash)`, ...o });
@@ -220,4 +220,11 @@ test('an ADR fee is withheld like the foreign tax: a FEE CHARGED row of the tick
   expect(payTotals([both])).toEqual({ paid: 1, reinvested: 0.75, cash: 0, foreignTax: 0.21, fee: 0.04 });
   // a fee with no ticker is not a dividend's
   expect(payLines([frn('FFF', 1), { ...fee('FFF', 0.06, '2026-11-23'), symbol: '' }], ALL)[0]!.fee).toBeUndefined();
+});
+
+test('the notes of a payment: one a line, cash first, then the foreign tax and the ADR fee; none while pending (owner 2026-12-07)', () => {
+  expect(payNotes({ amount: 0.06, drip: null, pending: false, foreignTax: 0.01 })).toEqual([{ part: 'cash', usd: 0.05 }, { part: 'foreignTax', usd: 0.01 }]);
+  expect(payNotes({ amount: 0.05, drip: { shares: 0.002, usd: 0.04, price: 20.21 }, pending: false, foreignTax: 0.01 })).toEqual([{ part: 'foreignTax', usd: 0.01 }]);
+  expect(payNotes({ amount: 1, drip: null, pending: false, foreignTax: 0.9, fee: 0.1 })).toEqual([{ part: 'foreignTax', usd: 0.9 }, { part: 'fee', usd: 0.1 }]);
+  expect(payNotes({ amount: 0.5, drip: null, pending: true })).toEqual([]);
 });

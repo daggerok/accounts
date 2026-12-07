@@ -837,6 +837,7 @@ export const RU: Record<string, string> = {
   'Date': 'Дата',
   'Interest': 'Проценты',
   'Paid': 'Выплачено',
+  'Paid $': 'Выплачено $',
   'DRIP shares': 'Акции DRIP',
   'DRIP price': 'Цена DRIP',
   'Reinvested': 'Реинвестировано',
