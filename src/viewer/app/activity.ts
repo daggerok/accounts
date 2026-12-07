@@ -59,28 +59,24 @@ export function securityName(desc: string, symbol: string): string {
 const cents = (x: number): number => Math.round(x * 100) / 100;
 
 /**
- * Gives each paid dividend what was withheld from it (owner 2026-12-07: "I just want to make sure that we are seeing data
- * which is 100% correct"; a foreign dividend that bought shares for less than it paid had its tax or its ADR fee taken,
- * not cash left): rows of one kind (`field`) of the same account and ticker, posted on the payment day or up to
- * WITHHELD_DAYS before it. First the rows whose dollars are exactly what the reinvestment did not spend (less what an
- * earlier kind took), then the nearest day; each row once
+ * Gives each paid dividend what Fidelity withheld from it, only from its own transactions, never a guess (owner
+ * 2026-12-07: "if fidelity subtracted 0.01 and you can see it from transactions - then I should see $0.04 but if its your
+ * second quessing - no!"). A row of one kind (`field`: FOREIGN TAX PAID or FEE CHARGED) belongs to the paid dividend of
+ * the same account and ticker posted on its day or up to WITHHELD_DAYS after it. When only one payment can own it, it is
+ * that payment's, and every such row adds up (seen live: two foreign tax rows of one payment). When several can (a
+ * regular and a special dividend of one day), it goes only to the one whose reinvestment is short by exactly its dollars,
+ * else to none. Checked live 2026-12-07: on all 51 payments with a DRIP and a withheld row, Paid less DRIP $ less the rows
+ * is $0.00; a fee with no payment in reach (ADR custody fees charged on their own) belongs to none
  */
 export function withheldOf(lines: PayLine[], rows: Txn[], field: 'foreignTax' | 'fee'): void {
-  const left = rows.slice();
-  const near = (l: PayLine, t: Txn) => t.account === l.account && t.symbol === l.symbol && t.date <= l.date && t.date >= addDays(l.date, -WITHHELD_DAYS);
   const paid = lines.filter((l) => l.amount !== undefined && !l.pending && l.kind === 'dividend');
-  const give = (l: PayLine, at: number) => { l[field] = cents(Math.abs(left[at]!.net)); left.splice(at, 1); };
-  paid.forEach((l) => {
-    if (!l.drip) return;
-    const gap = Math.round((l.amount! - l.drip.usd - (l.foreignTax ?? 0) - (l.fee ?? 0)) * 100);
-    const at = gap > 0 ? left.findIndex((t) => near(l, t) && Math.round(Math.abs(t.net) * 100) === gap) : -1;
-    if (at >= 0) give(l, at);
-  });
-  paid.forEach((l) => {
-    if (l[field] !== undefined) return;
-    let best = -1;
-    left.forEach((t, i) => { if (near(l, t) && (best < 0 || t.date > left[best]!.date)) best = i; });
-    if (best >= 0) give(l, best);
+  const owns = (l: PayLine, t: Txn) => t.account === l.account && t.symbol === l.symbol && t.date <= l.date && t.date >= addDays(l.date, -WITHHELD_DAYS);
+  const short = (l: PayLine) => (l.drip ? Math.round((l.amount! - l.drip.usd - (l.foreignTax ?? 0) - (l.fee ?? 0)) * 100) : 0);
+  rows.forEach((t) => {
+    const can = paid.filter((l) => owns(l, t));
+    const usd = Math.round(Math.abs(t.net) * 100);
+    const l = can.length === 1 ? can[0] : can.find((x) => short(x) === usd);
+    if (l) l[field] = cents((l[field] ?? 0) + usd / 100);
   });
 }
 /**

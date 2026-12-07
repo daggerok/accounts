@@ -221,3 +221,20 @@ test('an ADR fee is withheld like the foreign tax: a FEE CHARGED row of the tick
   // a fee with no ticker is not a dividend's
   expect(payLines([frn('FFF', 1), { ...fee('FFF', 0.06, '2026-11-23'), symbol: '' }], ALL)[0]!.fee).toBeUndefined();
 });
+
+test('a withheld row is a payment\'s only when the transactions say so, never a guess (owner 2026-12-07)', () => {
+  const tax = (symbol: string, net: number, date: string): Txn => t({ symbol, net: -net, mnemonic: 'FRN', sub: 'TX', cat: 'ZZ', dir: 'W', date, desc: `FOREIGN TAX PAID DEMO ADR (${symbol}) (Cash)` });
+  const fee = (symbol: string, net: number, date: string): Txn => t({ symbol, net: -net, mnemonic: 'FEE', sub: 'OC', cat: 'ZZ', dir: 'W', date, desc: `FEE CHARGED as of ${date} DEMO ADR (${symbol}) (Cash)` });
+  const frn = (symbol: string, net: number, o: Partial<Txn> = {}): Txn => ({ ...paid(symbol, net, o), mnemonic: 'FRN' });
+  // two tax rows of the one payment in reach: both are its own, the cash is what is left of them
+  const two = payLines([frn('FFF', 0.5), tax('FFF', 0.04, '2026-11-23'), tax('FFF', 0.03, '2026-11-23')], ALL)[0]!;
+  expect([two.foreignTax, cashLeft(two)]).toEqual([0.07, 0.43]);
+  // a regular and a special dividend of one day: the tax goes to the one whose reinvestment is short by exactly it
+  const day = payLines([frn('FFF', 1), frn('FFF', 0.2), bought('FFF', 0.9, 0.01, { price: 90 }), bought('FFF', 0.2, 0.002, { price: 100 }), tax('FFF', 0.1, '2026-11-25')], ALL);
+  expect(day.map((l) => [l.amount, l.foreignTax])).toEqual([[1, 0.1], [0.2, undefined]]);
+  // the same day with no reinvestment to tell them apart: nobody's, so no cash is made up
+  const none = payLines([frn('FFF', 1), frn('FFF', 0.2), tax('FFF', 0.1, '2026-11-25')], ALL);
+  expect(none.map((l) => [l.foreignTax, cashLeft(l)])).toEqual([[undefined, 1], [undefined, 0.2]]);
+  // an ADR fee with no payment in reach (a custody fee charged on its own) belongs to none
+  expect(payLines([frn('FFF', 1), fee('FFF', 0.05, '2026-10-01')], ALL)[0]!.fee).toBeUndefined();
+});
