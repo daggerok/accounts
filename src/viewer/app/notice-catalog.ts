@@ -8,7 +8,7 @@
 import { noticeOf, type Notice, type NoticeLevel, type NoticeSite } from '../../shared/notice';
 import { groupOfKind, noticeKind, type NoticeGroup, type NoticeLog } from '../../shared/notice-log';
 import {
-  NO_POSITIONS, NO_READER, SHEETS_WAITING, VIEW_MISSING, adpMaintenance, adpRead, adpSiteDown, balancesRead, betasFailed, betasRead, rangesFailed, rangesRead, codeAsked, fidelityChanged, jobFailed,
+  NO_POSITIONS, NO_READER, SHEETS_WAITING, VIEW_MISSING, adpDaysDone, adpDaysStart, adpMaintenance, adpRead, adpSiteDown, balancesRead, betasFailed, betasRead, rangesFailed, rangesRead, codeAsked, fidelityChanged, jobFailed,
   WORKFORCE_SSO_OWNER, jobTrouble, loginNotForm, loginRefused, loginTooSoon, perfRead, positionsRead, sheetWaitsAllow, sheetsFailed, siteOutage, taxRead, taxSummaryRead,
   transactionsFailed, transactionsRead, workforceRead, workforceSigninFailed, workforceTrouble, type Word,
 } from '../../shared/notice-words';
@@ -69,6 +69,8 @@ export const NOTICE_CATALOG: readonly CatalogEntry[] = [
   ...logins('fidelity', 'Fidelity'),
   // the ADP 401k on mykplan and the ADP Workforce pay statements
   of('adp', 'ok', adpRead(90, 3), adpRead(90, -2)), of('adp', 'ok', adpRead(90, 0)),
+  // the read of the past 401k days: its first part and its end
+  of('adp', 'ok', adpDaysStart(880, '2023-07-05')), of('adp', 'ok', adpDaysDone(860, '2023-07-05')),
   of('adp', 'ok', workforceRead({ payDates: 1, lastPayDate: '2026-12-05', w2: 0, years: [] }, 2, 2), workforceRead({ payDates: 0, lastPayDate: '', w2: 1, years: ['2025'] }, 2, 2)), of('adp', 'ok', workforceRead({ payDates: 0, lastPayDate: '', w2: 0, years: [] }, 2, 2)),
   of('adp', 'warning', adpSiteDown('noPrice'), adpSiteDown('trouble')),
   // ADP's maintenance page, with the time it names or none, and Workforce's "Sign In Failed" box (orange: the site's side)

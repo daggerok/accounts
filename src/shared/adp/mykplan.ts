@@ -49,9 +49,17 @@ export const priced = (b: { quantity: number; price: number }): boolean => !(b.q
  * owner 2026-12-07: "a table with data, for every day since I have some money in my account"); `closed`: weekdays
  * mykplan has no price for (holidays), never asked again. Both are kept across reads
  */
-export interface AdpStore { version: 1; at: string; through: string; rows: AdpTxn[]; balances?: AdpBalance[]; daily?: AdpBalance[]; closed?: string[] }
+export interface AdpStore { version: 1; at: string; through: string; rows: AdpTxn[]; balances?: AdpBalance[]; daily?: AdpBalance[]; closed?: string[]; fill?: DaysFill }
+/**
+ * How the read of the past days goes (readAdpDays, since 0.1.113). Not a cursor: the missing days are the state
+ * (missingDays); this only paces the parts and keeps what a notice or a stubborn day needs. `at`: when the last part
+ * started; `announced`: the first-part notice was given and the complete one is still due; `seeded`: the daily rows of
+ * the tab were read back once into this store; `misses`: per day, the runs it answered with no usable page
+ */
+export interface DaysFill { at?: string; announced?: boolean; seeded?: boolean; misses?: Record<string, number> }
 
 /** Monday to Friday: the only days a trading day can be (weekends are never stored nor asked) */
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 export const weekday = (iso: string): boolean => { const d = new Date(`${iso}T00:00:00Z`).getUTCDay(); return d >= 1 && d <= 5; };
 const byDayFund = (x: AdpBalance, y: AdpBalance): number => (x.date < y.date ? -1 : x.date > y.date ? 1 : x.fund < y.fund ? -1 : x.fund > y.fund ? 1 : 0);
 /**
@@ -119,12 +127,17 @@ export function parseHistory(html: string): AdpTxn[] | null {
   return parseWindow(html)?.rows ?? null;
 }
 
-export function parseWindow(html: string): { rows: AdpTxn[]; ends: Array<{ fund: string; quantity: number; price: number; value: number }> } | null {
+/**
+ * `ends`: the priced ending balance of each fund; `unpriced`: the funds whose ending balance has units and no price (a
+ * day mykplan has not priced, see `priced`), left out of `ends`
+ */
+export function parseWindow(html: string): { rows: AdpTxn[]; ends: Array<{ fund: string; quantity: number; price: number; value: number }>; unpriced: string[] } | null {
   const rows = html.split(/<tr[\s>]/i);
   const head = rows.findIndex((r) => /Investment Fund/.test(r) && /Unit\/Share Balance/.test(r));
   if (head < 0) return null;
   const out: AdpTxn[] = [];
   const ends: Array<{ fund: string; quantity: number; price: number; value: number }> = [];
+  const unpriced: string[] = [];
   let fund = '';
   rows.slice(head + 1).forEach((r) => {
     const c = cellsOf(r);
@@ -135,7 +148,8 @@ export function parseWindow(html: string): { rows: AdpTxn[]; ends: Array<{ fund:
       const q = num(c[8] ?? '');
       const pr = num(c[9] ?? '');
       const end = { fund, quantity: Number.isFinite(q) ? q : 0, price: Number.isFinite(pr) ? pr : 0, value: v };
-      if (Number.isFinite(v) && priced(end)) ends.push(end);
+      if (!priced(end)) unpriced.push(fund);
+      else if (Number.isFinite(v)) ends.push(end);
       return;
     }
     const k = kindOf(c[7] ?? '');
@@ -146,7 +160,7 @@ export function parseWindow(html: string): { rows: AdpTxn[]; ends: Array<{ fund:
     const price = num(c[9] ?? '');
     out.push({ date, payDate: isoDay(c[5] ?? ''), fund, type: c[7]!, ...k, quantity: Number.isFinite(q) ? q : 0, price: Number.isFinite(price) ? price : 0, net });
   });
-  return { rows: out, ends };
+  return { rows: out, ends, unpriced };
 }
 
 /**
@@ -277,7 +291,7 @@ export async function readAdpHistory(store: AdpStore | null, today: string, post
   // prices; month ends before it may be weekends and stay monthly only
   const day = through && lastEnds.length && weekday(through) ? lastEnds : [];
   const daily = mergeDays(store?.daily ?? [], day);
-  return { store: { version: 1, at: now(), through: through || store?.through || addDays(from, -1), rows, balances, daily, closed: store?.closed ?? [] }, months };
+  return { store: { version: 1, at: now(), through: through || store?.through || addDays(from, -1), rows, balances, daily, closed: store?.closed ?? [], ...(store?.fill ? { fill: store.fill } : {}) }, months };
 }
 
 /**
@@ -298,6 +312,268 @@ export function adpStoreFromRows(read: Array<Partial<AdpTxn>>, at: string, balan
   return { version: 1, at, through: last, rows: sorted, balances: bal, daily: days };
 }
 
+// The past days of the 401k, one day a query (owner 2026-12-07, decision 3 of the candles plan: "a table with data, for
+// every day since I have some money in my account ... same process will go if we would remove our tables in the google
+// sheet doc"). The only form is the TransactionHistory query the history read posts, with the window [day, day]: its
+// ending balances are that day's. Nothing is invented: a day is a trading day only when mykplan answers it with prices
+
+/** days in one part of the read of the past (a part is about 60 requests, under 3 minutes) */
+export const DAYS_PART = 30;
+/** between two days of a part; each day is a GET of the form and its POST a second apart (userscript/adp-sync.ts mykplanPost) */
+export const DAY_PAUSE_MS = 3000;
+/** at most one part this often, whatever asks for reads (a reload of the viewer, 👀) */
+export const ADP_FILL_GAP_MS = 30 * 60 * 1000;
+/** the store is saved after this many days of a part: a closed tab or a sign-out loses at most 4 days */
+export const DAYS_SAVE_EVERY = 5;
+/** runs a day may answer with no usable page; the last one leaves it out (closed), so the read never loops */
+export const DAY_TRIES = 3;
+
+/** Monday to Friday from `from` to `to`, both included, oldest first */
+export function weekdays(from: string, to: string): string[] {
+  const out: string[] = [];
+  if (!ISO_DAY.test(from) || !ISO_DAY.test(to)) return out;
+  for (let d = from; d <= to; d = addDays(d, 1)) if (weekday(d)) out.push(d);
+  return out;
+}
+
+/** the weekdays from the first money day to the last price day (`through`): the days the daily table must answer */
+const candidates = (store: AdpStore | null): string[] => {
+  const first = store ? firstMoney(store.rows) : '';
+  return first && store?.through ? weekdays(first, store.through) : [];
+};
+
+/**
+ * The days still to ask, newest first: the candidates minus the days stored and the closed ones. There is no cursor and
+ * no "done" flag: a lost store, a deleted gap or a part cut short show up here by themselves
+ */
+export function missingDays(store: AdpStore | null): string[] {
+  if (!store) return [];
+  const known = new Set((store.daily ?? []).map((b) => b.date).concat(store.closed ?? []));
+  return candidates(store).filter((d) => !known.has(d)).reverse();
+}
+
+/** how far the daily table is: the candidate days answered (stored or closed) of all of them, since the first money day */
+export function daysProgress(store: AdpStore): { done: number; total: number; since: string; days: number } {
+  const total = candidates(store).length;
+  const since = firstMoney(store.rows);
+  const days = new Set((store.daily ?? []).filter((b) => b.date >= since).map((b) => b.date)).size;
+  return { done: total - missingDays(store).length, total, since, days };
+}
+
+type End = { fund: string; quantity: number; price: number; value: number };
+/** the same funds with the same units at the same price */
+const sameHoldings = (a: readonly End[], b: readonly End[]): boolean =>
+  a.length > 0 && a.length === b.length && a.every((x) => b.some((y) => y.fund === x.fund && y.quantity === x.quantity && y.price === x.price));
+
+/**
+ * The funds whose price is not the same on every stored day. Only a day holding one of them can be told a holiday with
+ * carried prices: a plan held only in a fund of a constant price (a stable value fund) has equal days that are trading days
+ */
+export function movingFunds(daily: readonly AdpBalance[]): Set<string> {
+  const first = new Map<string, number>();
+  const moving = new Set<string>();
+  daily.forEach((b) => { const p = first.get(b.fund); if (p === undefined) first.set(b.fund, b.price); else if (p !== b.price) moving.add(b.fund); });
+  return moving;
+}
+
+/**
+ * The stored rows of the trading day next to `day` (`step` -1: before it, +1: after it): the nearest weekday that is not
+ * closed. [] when that day is not stored (yet)
+ */
+export function neighbour(store: AdpStore, day: string, step: -1 | 1): AdpBalance[] {
+  const daily = store.daily ?? [];
+  if (!daily.length) return [];
+  const closed = new Set(store.closed ?? []);
+  const edge = step < 0 ? daily[0]!.date : daily[daily.length - 1]!.date;
+  for (let d = addDays(day, step); step < 0 ? d >= edge : d <= edge; d = addDays(d, step)) {
+    if (weekday(d) && !closed.has(d)) return daily.filter((b) => b.date === d);
+  }
+  return [];
+}
+
+/** what one day's answer means for the daily table (dayAnswer) */
+export type DayAnswer =
+  | { kind: 'priced'; ends: End[] }
+  | { kind: 'closed'; why: 'unpriced' | 'empty' | 'carried' | 'dateRule' | 'beforeStart' }
+  | { kind: 'session' }
+  | { kind: 'noPrice' }
+  | { kind: 'failed'; why: string };
+
+/** words of an error page that refuse the day itself (not a price day), not the read */
+const DAY_REFUSED = /business day|trading day|valuation date|holiday|market (?:was |is )?closed/i;
+
+/**
+ * The answer of the window [day, day]. `prev`: the stored rows of the trading day before it (neighbour), given only when
+ * they can tell a carried holiday (movingFunds)
+ * - the table with priced ending balances: rows of that day
+ * - the table with units and no price, or with no ending balance at all: no price that day, closed
+ * - priced, every fund with the units and the price of `prev`, and no transaction that day: a holiday answered with the
+ *   prices carried from the day before, closed
+ * - the date rule naming a last price day on or after the day, the start rule naming a first day after it, or an error
+ *   that refuses the day (business day, holiday...): closed
+ * - a sign-in or SSO page, or an error page about the session: the session ended, nothing is marked
+ * - the date rule with the date left empty (mykplan's nightly update): the read waits, nothing is marked
+ * - anything else without the table (an error page, mykplan's own error page, some funds priced and some not): failed,
+ *   the day is tried again on the next run
+ */
+export function dayAnswer(day: string, page: { url: string; html: string }, prev: readonly End[] = []): DayAnswer {
+  const { url, html } = page;
+  if (signedOut(url, html)) return { kind: 'session' };
+  const win = parseWindow(html);
+  if (win) {
+    if (win.unpriced.length && win.ends.length) return { kind: 'failed', why: `${day}: some funds have no price yet` };
+    if (win.unpriced.length) return { kind: 'closed', why: 'unpriced' };
+    if (!win.ends.length) return { kind: 'closed', why: 'empty' };
+    if (!win.rows.length && sameHoldings(win.ends, prev)) return { kind: 'closed', why: 'carried' };
+    return { kind: 'priced', ends: win.ends };
+  }
+  const errorPage = /ErrorP/i.test(url);
+  if ((errorPage || GLOBAL_ERROR.test(url)) && SESSION_WORDS.test(errorText(html))) return { kind: 'session' };
+  if (errorPage) {
+    if (noPriceDay(html)) return { kind: 'noPrice' };
+    const last = lastPriceDay(html);
+    if (last) return last >= day ? { kind: 'closed', why: 'dateRule' } : { kind: 'failed', why: `${day}: after the last price day ${last}` };
+    const earliest = earliestDay(html);
+    if (earliest) return earliest > day ? { kind: 'closed', why: 'beforeStart' } : { kind: 'failed', why: `${day}: ${errorText(html)}` };
+    if (DAY_REFUSED.test(errorText(html))) return { kind: 'closed', why: 'dateRule' };
+    return { kind: 'failed', why: `${day}: ${errorText(html)}` };
+  }
+  if (GLOBAL_ERROR.test(url)) return { kind: 'failed', why: `${day}: mykplan answered its own error page` };
+  return { kind: 'failed', why: `${day}: answered without the history table` };
+}
+
+/**
+ * The daily rows of the sheet's tab put into a store that lost its own (a reinstall, a reset): read back once, so only
+ * what the tab lacks is asked again. The store's own rows win for a day both have
+ */
+export function seedDays(store: AdpStore, tab: Array<Partial<AdpBalance>>): AdpStore {
+  const read = cleanBalances(tab).filter((b) => weekday(b.date));
+  return { ...store, daily: mergeDays(read, store.daily ?? []), fill: { ...store.fill, seeded: true } };
+}
+
+export interface DaysRun {
+  store: AdpStore;
+  /** days asked in this part */
+  asked: number;
+  /** days answered (stored or closed) of all candidates, after the part */
+  done: number;
+  total: number;
+  since: string;
+  /** the last part started less than ADP_FILL_GAP_MS ago: nothing asked */
+  waited: boolean;
+  /** why the part stopped early on a day ('' when it did not) */
+  stopped: string;
+  /** days left out after DAY_TRIES runs with no usable answer */
+  gaveUp: string[];
+}
+export interface DaysOptions {
+  now?: () => number;
+  sleep?: (ms: number) => Promise<void>;
+  /** keeps the store (Tampermonkey storage): at the start, every DAYS_SAVE_EVERY days and at the end, also on a throw */
+  save?: (store: AdpStore) => void;
+  /** the day being asked and how many are answered of all */
+  seen?: (day: string, done: number, total: number) => void;
+  /** the first part of a read that takes several ('start', the days still to ask) and its end ('done', the days stored) */
+  notice?: (kind: 'start' | 'done', n: number, since: string) => void;
+}
+
+/**
+ * One part of the read of the past days (run after readAdpHistory): the newest DAYS_PART missing days, DAY_PAUSE_MS
+ * apart, at most one part per ADP_FILL_GAP_MS. Nothing missing: nothing asked. A day that fails stops the part and is
+ * asked again on the next run, after DAY_TRIES runs it is closed. A sign-in page throws SessionEnded and the date rule
+ * with no date NoPriceDay, after the days read so far are saved
+ */
+export async function readAdpDays(store: AdpStore, post: PostWindow, o: DaysOptions = {}): Promise<DaysRun> {
+  const now = o.now ?? Date.now;
+  const sleep = o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const save = o.save ?? (() => {});
+  const missing = missingDays(store);
+  const run = (s: AdpStore, more: Partial<DaysRun>): DaysRun => {
+    const p = daysProgress(s);
+    return { store: s, asked: 0, done: p.done, total: p.total, since: p.since, waited: false, stopped: '', gaveUp: [], ...more };
+  };
+  if (!missing.length) {
+    if (!store.fill?.announced) return run(store, {});
+    // the last days came another way (the hourly read): the read of the past is complete all the same
+    const s: AdpStore = { ...store, fill: { ...store.fill, announced: false } };
+    save(s);
+    o.notice?.('done', daysProgress(s).days, daysProgress(s).since);
+    return run(s, {});
+  }
+  const at = Date.parse(store.fill?.at ?? '');
+  if (Number.isFinite(at) && at <= now() && now() - at < ADP_FILL_GAP_MS) return run(store, { waited: true });
+  let daily = store.daily ?? [];
+  const closed = new Set(store.closed ?? []);
+  const misses: Record<string, number> = { ...(store.fill?.misses ?? {}) };
+  const fill: DaysFill = { ...store.fill, at: new Date(now()).toISOString() };
+  const snap = (): AdpStore => {
+    const f: DaysFill = { ...fill, misses: { ...misses } };
+    if (!Object.keys(misses).length) delete f.misses;
+    return { ...store, daily, closed: Array.from(closed).sort(), fill: f };
+  };
+  const since = firstMoney(store.rows);
+  if (missing.length > DAYS_PART && !fill.announced) {
+    fill.announced = true;
+    o.notice?.('start', missing.length, since);
+  }
+  save(snap());
+  const total = candidates(store).length;
+  const gaveUp: string[] = [];
+  let asked = 0;
+  let stopped = '';
+  try {
+    const part = missing.slice(0, DAYS_PART);
+    for (let i = 0; i < part.length; i++) {
+      const day = part[i]!;
+      if (i > 0) await sleep(DAY_PAUSE_MS);
+      o.seen?.(day, total - missing.length + i, total);
+      const s = snap();
+      const moving = movingFunds(daily);
+      const before = neighbour(s, day, -1);
+      const prev = before.some((b) => moving.has(b.fund)) ? before : [];
+      asked += 1;
+      let a = dayAnswer(day, await post(day, day), prev);
+      // the site fails now and then: asked once more before it counts
+      if (a.kind === 'failed') { await sleep(DAY_PAUSE_MS); a = dayAnswer(day, await post(day, day), prev); }
+      if (a.kind === 'session') throw new SessionEnded();
+      if (a.kind === 'noPrice') throw new NoPriceDay();
+      if (a.kind === 'failed') {
+        const n = (misses[day] ?? 0) + 1;
+        if (n >= DAY_TRIES) { delete misses[day]; closed.add(day); gaveUp.push(day); } else misses[day] = n;
+        stopped = a.why;
+        break;
+      }
+      delete misses[day];
+      if (a.kind === 'closed') closed.add(day);
+      else {
+        const rows = a.ends.map((e) => ({ date: day, ...e }));
+        daily = mergeDays(daily, rows);
+        // asked newest first, the day after this one is usually stored already: a holiday after it answered with this
+        // day's prices is told only now
+        const after = neighbour(snap(), day, 1);
+        const d = after[0]?.date ?? '';
+        const moved = movingFunds(daily);
+        if (d && after.some((b) => moved.has(b.fund)) && !store.rows.some((r) => r.date === d) && sameHoldings(after, rows)) {
+          daily = daily.filter((b) => b.date !== d);
+          closed.add(d);
+        }
+      }
+      if ((i + 1) % DAYS_SAVE_EVERY === 0) save(snap());
+    }
+  } finally {
+    save(snap());
+  }
+  let s = snap();
+  const p = daysProgress(s);
+  if (p.done === p.total && fill.announced) {
+    fill.announced = false;
+    s = snap();
+    save(s);
+    o.notice?.('done', p.days, p.since);
+  }
+  return run(s, { asked, stopped, gaveUp });
+}
+
 /** what some rows add up to: my contributions (Roth and before tax), the employer's (match and non-elective), dividends */
 export function adpTotals(rows: readonly AdpTxn[]): { mine: number; employer: number; dividends: number } {
   let mine = 0;
@@ -311,6 +587,10 @@ export function adpTotals(rows: readonly AdpTxn[]): { mine: number; employer: nu
   const c = (x: number) => Math.round(x * 100) / 100;
   return { mine: c(mine), employer: c(employer), dividends: c(dividends) };
 }
+
+/** the first day money came into the plan (a contribution or a transfer in), '' when none */
+export const firstMoney = (rows: readonly AdpTxn[]): string =>
+  rows.reduce((d, r) => ((r.kind === 'contribution' || r.kind === 'transferIn') && (!d || r.date < d) ? r.date : d), '');
 
 /**
  * The plan's value over time: the funds' ending balances summed per day, oldest first. The daily table gives the days it
@@ -326,7 +606,7 @@ export function adpSeries(store: AdpStore): Array<{ date: string; value: number 
   daily.forEach((b) => by.set(b.date, (by.get(b.date) ?? 0) + b.value));
   (store.balances ?? []).forEach((b) => { if (!inDaily.has(b.date)) by.set(b.date, (by.get(b.date) ?? 0) + b.value); });
   const out = Array.from(by.keys()).sort().map((date) => ({ date, value: Math.round(by.get(date)! * 100) / 100 }));
-  const first = store.rows.reduce((d, r) => ((r.kind === 'contribution' || r.kind === 'transferIn') && (!d || r.date < d) ? r.date : d), '');
+  const first = firstMoney(store.rows);
   if (!out.length || !first || first > out[0]!.date) return out;
   const before = new Date(Date.parse(`${first}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
   return [{ date: before, value: 0 }].concat(out);
@@ -359,6 +639,21 @@ export function adpIn(rows: readonly AdpTxn[], from: string, to: string): { roth
   return { roth: c(roth), pretax: c(pretax), employer: c(employer), dividends: c(dividends) };
 }
 
+/** the pacing marks of the days read as stored, wrong fields dropped; undefined when none */
+function cleanFill(raw: unknown): DaysFill | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const f = raw as Record<string, unknown>;
+  const misses: Record<string, number> = {};
+  const m = f.misses && typeof f.misses === 'object' ? (f.misses as Record<string, unknown>) : {};
+  Object.keys(m).forEach((d) => { const n = m[d]; if (ISO_DAY.test(d) && typeof n === 'number' && n > 0) misses[d] = n; });
+  return {
+    ...(typeof f.at === 'string' ? { at: f.at } : {}),
+    ...(f.announced === true ? { announced: true } : {}),
+    ...(f.seeded === true ? { seeded: true } : {}),
+    ...(Object.keys(misses).length ? { misses } : {}),
+  };
+}
+
 /** the stored history, or null */
 export function parseAdpStore(json: unknown): AdpStore | null {
   try {
@@ -372,6 +667,7 @@ export function parseAdpStore(json: unknown): AdpStore | null {
       ...(Array.isArray(s.balances) ? { balances: goodBalances(s.balances) } : {}),
       ...(Array.isArray(s.daily) ? { daily: goodBalances(s.daily) } : {}),
       ...(Array.isArray(s.closed) ? { closed: (s.closed as unknown[]).filter((d): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) } : {}),
+      fill: cleanFill(s.fill),
     };
   } catch {
     return null;

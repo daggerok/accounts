@@ -12,7 +12,7 @@ import { SCOPE_401K, SCOPE_ADP, SCOPE_FIDELITY, SCOPE_PAY, fidelityScope } from 
 import { COMMAND_KEY, SYNC_AT_KEY, freshCommand, syncAllowed } from './command';
 import { ACTION_LOG_KEY, ADP_KEY, DATASET_KEY, RUN_KEY, SHEETS_KEY, VIEW_NOTICE_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, TXNS_PARSER_KEY, gmDelete, gmGet, gmMigrate, gmOpenTab, gmSet, gmWatch } from './gm';
 import { EARLIER_NAME, migrateStorage } from '../shared/rename';
-import { NoPriceDay, SessionEnded, SiteTrouble, parseAdpStore, readAdpHistory, type AdpStore } from '../shared/adp/mykplan';
+import { ADP_FILL_GAP_MS, DAY_TRIES, NoPriceDay, SessionEnded, SiteTrouble, parseAdpStore, readAdpDays, readAdpHistory, seedDays, type AdpStore } from '../shared/adp/mykplan';
 import { adpAsk, adpDue, authPage, mayLead, mayLeaveLogoff, mayReenter, shouldOpenTab, timeoutNext, type Lead, mykplanPost, nextResume, resumeTries } from './adp-sync';
 import { MYKPLAN_HOME, MYKPLAN_ROOT, POSITIONS_URL, SUMMARY_URL, WORKFORCE_URL } from './header';
 import { roleOf } from './role';
@@ -44,8 +44,8 @@ import { NOTICE_KEY, NOTICE_LOG_KEY, NOTIFY_KEY, noticeOf, type NoticeLevel, typ
 import { parseNoticeLog, recordNotice } from '../shared/notice-log';
 import { outageText, sourceSide } from '../shared/site-trouble';
 import { readAsOf, readSidebar } from './read';
-import { GOOGLE_KEY, gmFetch, handoffSheet, usableHandoff, setsAfterRead, writeKept, type KeptPrints } from './sheets-gm';
-import { NO_POSITIONS, NO_READER, OUTAGE_NOTICE_GAP_MS, VIEW_MISSING, VIEW_NOTICE_GAP_MS, jobTrouble, siteOutage, SHEETS_WAITING, balancesRead, betasFailed, betasRead, rangesFailed, rangesRead, fidelityChanged, adpMaintenance, adpRead, adpSiteDown, workforceSigninFailed, workforceTrouble, WORKFORCE_SSO_OWNER, perfRead, taxSummaryRead, workforceRead, codeAsked, loginNotForm, loginRefused, loginTooSoon, jobFailed, positionsRead, say, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
+import { GOOGLE_KEY, gmFetch, handoffSheet, readAdpDaily, usableHandoff, setsAfterRead, writeKept, type GoogleHandoff, type KeptPrints } from './sheets-gm';
+import { NO_POSITIONS, NO_READER, OUTAGE_NOTICE_GAP_MS, VIEW_MISSING, VIEW_NOTICE_GAP_MS, jobTrouble, siteOutage, SHEETS_WAITING, balancesRead, betasFailed, betasRead, rangesFailed, rangesRead, fidelityChanged, adpDaysDone, adpDaysStart, adpMaintenance, adpRead, adpSiteDown, workforceSigninFailed, workforceTrouble, WORKFORCE_SSO_OWNER, perfRead, taxSummaryRead, workforceRead, codeAsked, loginNotForm, loginRefused, loginTooSoon, jobFailed, positionsRead, say, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
 import { PIN_KEY, allowPin, declinePin, idTail, pinStep, readPin, type PinStep } from './pin';
 import { DATA_SETS, type DataSet, type SetData } from '../shared/sheets/sync';
 import { memoByRaw } from './memo';
@@ -1081,15 +1081,21 @@ gmDelete(`${EARLIER_NAME}.login`);
 // the panel's own "minimized" mark in the Fidelity page's localStorage
 if (location.hostname === 'digital.fidelity.com') { try { migrateStorage(localStorage); } catch { /* not kept */ } }
 
-// a set read on an ADP tab (the 401k history, the Workforce pay) to the pinned spreadsheet only (pin.ts), like the Fidelity
-// sets; `tabs` names them on the panel. True when the sheet got something new
-async function writeAdpSet(set: DataSet, data: SetData, badge: Badge, tabs: string): Promise<boolean> {
+// the pinned spreadsheet (pin.ts) an ADP tab may use now with the fetch that reaches it, or null with the reason on the panel
+function adpSheet(badge: Badge): { g: GoogleHandoff; fetcher: ReturnType<typeof gmFetch> } | null {
   const g = usableHandoff(gmGet<string | null>(GOOGLE_KEY, null), Date.now());
-  if (!g || typeof GM_xmlhttpRequest !== 'function') { badge.sheets('sheets: waiting for ☁️ in the viewer (it hands over the Google sign-in)'); return false; }
+  if (!g || typeof GM_xmlhttpRequest !== 'function') { badge.sheets('sheets: waiting for ☁️ in the viewer (it hands over the Google sign-in)'); return null; }
   let step = pinFor(g.spreadsheetId);
   if (step === 'adopt') { gmSet(PIN_KEY, allowPin(g.spreadsheetId)); step = 'write'; }
-  if (step !== 'write') { badge.sheets(`sheets: spreadsheet ${idTail(g.spreadsheetId)} waits for Allow on the panel of a Fidelity tab`); return false; }
-  const done = await writeKept([set], data, g, gmFetch(GM_xmlhttpRequest), { get: () => gmGet<KeptPrints | null>(PRINTS_KEY, null), set: (k) => { gmSet(PRINTS_KEY, k); } });
+  if (step !== 'write') { badge.sheets(`sheets: spreadsheet ${idTail(g.spreadsheetId)} waits for Allow on the panel of a Fidelity tab`); return null; }
+  return { g, fetcher: gmFetch(GM_xmlhttpRequest) };
+}
+
+// a set read on an ADP tab (the 401k history, the Workforce pay) to the pinned spreadsheet only (pin.ts), like the Fidelity
+// sets; `tabs` names them on the panel; `sheet`: the one adpSheet gave the caller already. True when the sheet got something new
+async function writeAdpSet(set: DataSet, data: SetData, badge: Badge, tabs: string, sheet = adpSheet(badge)): Promise<boolean> {
+  if (!sheet) return false;
+  const done = await writeKept([set], data, sheet.g, sheet.fetcher, { get: () => gmGet<KeptPrints | null>(PRINTS_KEY, null), set: (k) => { gmSet(PRINTS_KEY, k); } });
   if (done.length) gmSet(SHEETS_KEY, JSON.stringify({ at: Date.now(), sets: done }));
   badge.sheets(`sheets: ${done.length ? `${tabs} written` : 'nothing new'} ${time()}`);
   return done.length > 0;
@@ -1131,29 +1137,69 @@ function onMykplan(): void {
   badge.notifying(notifying());
   gmWatch(WATCH_KEY, () => badge.watching(watching()));
   gmWatch(NOTIFY_KEY, () => badge.notifying(notifying()));
-  const write = (adp: AdpStore): Promise<boolean> => writeAdpSet('adp', { ds: null, store: null, adp }, badge, 'adp_mykplan_transactions');
+  // The store to the adp_mykplan_* tabs. A store without its daily rows (a reinstall, a reset) first reads them back from
+  // the tab once (seedDays), with the same spreadsheet and token as the write: the whole-tab write never replaces the
+  // tab's days with fewer. Returns the store as written (seeded) and whether the sheet got something new
+  const write = async (adp: AdpStore): Promise<{ store: AdpStore; saved: boolean }> => {
+    const sheet = adpSheet(badge);
+    if (!sheet) return { store: adp, saved: false };
+    let store = adp;
+    if (!store.fill?.seeded) {
+      store = seedDays(store, await readAdpDaily(sheet.g, sheet.fetcher));
+      gmSet(ADP_KEY, JSON.stringify(store));
+    }
+    return { store, saved: await writeAdpSet('adp', { ds: null, store: null, adp: store }, badge, 'adp_mykplan_transactions', sheet) };
+  };
+  // The past days of the 401k (owner 2026-12-07: every trading day since the first money, on autopilot): one part of
+  // the missing days after each run, at most one part per 30 minutes (shared/adp/mykplan.ts readAdpDays); the store is
+  // kept every 5 days, the sheet written once per part. A sign-in page or the empty price day throw as in the history read
+  const fillDays = async (from: AdpStore): Promise<void> => {
+    // only after the tab's days were read back (write): mykplan is never asked for a day the sheet already holds
+    if (!from.fill?.seeded) return;
+    const days = await readAdpDays(from, mykplanPost(fetch), {
+      save: (s) => { gmSet(ADP_KEY, JSON.stringify(s)); },
+      seen: (day, done, total) => badge.status(`401k daily balances: reading ${day}, ${done} of ${total} days…`),
+      notice: (kind, n, since) => announceNotice('ok', kind === 'start' ? adpDaysStart(n, since) : adpDaysDone(n, since), 'adp'),
+    });
+    days.gaveUp.forEach((d) => act('mykplan', SCOPE_401K, '401k day left out', 'warning', `${d}: no usable answer in ${DAY_TRIES} runs, left out of the daily table`));
+    if (days.asked) {
+      markAlive(ADP_LIFE_KEY);
+      badge.status(days.stopped
+        ? `~401k daily balances: ${days.done} of ${days.total} days\n${days.stopped}: asked again on the next run`
+        : `401k daily balances: ${days.done} of ${days.total} days · ${time()}`);
+      await write(days.store);
+    } else if (days.waited) {
+      const next = new Date(Date.parse(days.store.fill?.at ?? '') + ADP_FILL_GAP_MS).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      badge.status(`401k daily balances: ${days.done} of ${days.total} days, the next part after ${next}`);
+    }
+  };
   const run = async (asked: boolean) => {
     if (!adpLeads()) { badge.status('another mykplan tab reads the 401k: this one waits'); return; }
     if (busy) { if (asked) again = true; return; }
     const kept = parseAdpStore(gmGet<string>(ADP_KEY, ''));
-    // every ask of the viewer (each reload) reads: a read goes on from the last month kept, a few requests (owner
-    // 2026-11-30: "its fine to re read something")
-    if (!asked && kept && !adpDue(kept.at, Date.now())) {
-      badge.status(`401k history: ${kept.rows.length} rows through ${kept.through}, read ${new Date(kept.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} (👀 or a reload of the viewer reads again)`);
-      try { await write(kept); } catch (err) { badge.sheets(`!sheets: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200)); }
-      return;
-    }
     busy = true;
     try {
+      // every ask of the viewer (each reload) reads: a read goes on from the last month kept, a few requests (owner
+      // 2026-11-30: "its fine to re read something")
+      if (!asked && kept && !adpDue(kept.at, Date.now())) {
+        badge.status(`401k history: ${kept.rows.length} rows through ${kept.through}, read ${new Date(kept.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} (👀 or a reload of the viewer reads again)`);
+        let store = kept;
+        try { store = (await write(kept)).store; } catch (err) { badge.sheets(`!sheets: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200)); return; }
+        await fillDays(store);
+        return;
+      }
       const post = mykplanPost(fetch, undefined, (from) => badge.status(`401k history: reading ${from.slice(0, 7)}…`));
-      const { store, months } = await readAdpHistory(kept, nyDay(new Date()), post);
+      const read = await readAdpHistory(kept, nyDay(new Date()), post);
+      const months = read.months;
+      let store = read.store;
       gmSet(ADP_KEY, JSON.stringify(store));
       markAlive(ADP_LIFE_KEY);
       gmSet(MYKPLAN_SIGNED_KEY, Date.now()); // the read went through: the session is alive (a queued ask reloads nothing)
       badge.status(`401k history: ${store.rows.length} rows through ${store.through} (${months} months read) · ${time()}`);
-      const saved = await write(store);
+      store = (await write(store)).store;
       const added = store.rows.length - (kept?.rows.length ?? 0);
       if (!kept || added !== 0 || asked) announceNotice('ok', adpRead(store.rows.length, added), 'adp');
+      await fillDays(store);
     } catch (err) {
       const trip = err instanceof SessionEnded ? nextResume(tries, Date.now()) : null;
       if (trip) {

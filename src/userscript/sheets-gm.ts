@@ -3,8 +3,9 @@
 // sync.ts): the viewer hands over its Google token and the spreadsheet id through Tampermonkey storage after ☁️ and on
 // every silent renew; requests to sheets.googleapis.com go through GM_xmlhttpRequest (page CSP and CORS do not apply)
 import { SheetsClient, chunkPrintsOf, type ChunkPrint, type FetchLike } from '../shared/sheets/client';
-import { SET_TABS, fingerprint, markUpdated, pushAdp, pushBetas, pushPerformance, pushRanges, pushPositions, pushSummary, pushTaxSummary, pushTransactions, pushWorkforce, type DataSet, type SetData } from '../shared/sheets/sync';
-import { TRANSACTIONS } from '../shared/sheets/tabs';
+import { SET_TABS, fingerprint, markUpdated, readTab, pushAdp, pushBetas, pushPerformance, pushRanges, pushPositions, pushSummary, pushTaxSummary, pushTransactions, pushWorkforce, type DataSet, type SetData } from '../shared/sheets/sync';
+import { ADP_DAILY, TRANSACTIONS } from '../shared/sheets/tabs';
+import type { AdpBalance } from '../shared/adp/mykplan';
 
 export const GOOGLE_KEY = 'accounts.google'; // JSON { token, expiresAt, spreadsheetId }
 export interface GoogleHandoff { token: string; expiresAt: number; spreadsheetId: string }
@@ -55,6 +56,19 @@ export function handoffSheet(raw: unknown): string {
   }
 }
 
+/** a client of the handed-over spreadsheet; no renew here: an expired token fails clearly and the data waits for the viewer */
+const clientOf = (g: GoogleHandoff, fetcher: FetchLike): SheetsClient => new SheetsClient({
+  fetch: fetcher,
+  spreadsheetId: g.spreadsheetId,
+  getToken: async (force) => { if (force) throw new Error('the Google token expired: open the viewer, it renews it'); return g.token; },
+});
+
+/**
+ * The rows of adp_mykplan_balances_daily as the sheet holds them (a missing tab reads as empty): a mykplan tab whose
+ * store lost its daily rows reads them back once before it writes or asks mykplan (shared/adp/mykplan.ts seedDays)
+ */
+export const readAdpDaily = (g: GoogleHandoff, fetcher: FetchLike): Promise<AdpBalance[]> => readTab(clientOf(g, fetcher), ADP_DAILY);
+
 export type Prints = Partial<Record<DataSet, string>>;
 /** the chunk prints of a tab written in parts, by tab name (only fidelity_transactions has them) */
 export type TabChunks = Partial<Record<string, ChunkPrint[]>>;
@@ -67,12 +81,7 @@ export type TabChunks = Partial<Record<string, ChunkPrint[]>>;
  * about that set first: a write cut short (an error, the page left) must not leave prints that claim the new content
  */
 export async function writeSets(sets: readonly DataSet[], data: SetData, prints: Prints, g: GoogleHandoff, fetcher: FetchLike, log: (line: string) => void, more: { chunks?: TabChunks; starting?: (set: DataSet) => void } = {}): Promise<{ done: DataSet[]; prints: Prints; chunks: TabChunks }> {
-  const client = new SheetsClient({
-    fetch: fetcher,
-    spreadsheetId: g.spreadsheetId,
-    // no renew here: an expired token fails clearly and the data waits for the viewer
-    getToken: async (force) => { if (force) throw new Error('the Google token expired: open the viewer, it renews it'); return g.token; },
-  });
+  const client = clientOf(g, fetcher);
   const done: DataSet[] = [];
   const next: Prints = { ...prints };
   const chunks: TabChunks = { ...(more.chunks ?? {}) };
