@@ -6,6 +6,7 @@ import { prefs, setPrefs } from '../app/prefs';
 import { NotifyButton, PanelButton } from './IconButtons';
 import { Pills } from './Pills';
 import { SettingRow } from './SettingRow';
+import { Toggle } from './Toggle';
 import { useStore } from './useStore';
 
 // 🔔 Notifications in ⚙️ (owner 2026-11-25: off by default, "user can change"): the same switch as 🔔 on the Fidelity
@@ -39,6 +40,18 @@ export function NoticesMapSetting() {
   return (
     <SettingRow control={<button type="button" className="btn sm" onClick={openNotices} data-open-notices>{t('Notifications map')}</button>}>
       {t('The last notification of each kind, kept even while the popups are off')}
+    </SettingRow>
+  );
+}
+
+// the take profit notice of the Sweeps (owner 2026-12-07, plan swing-low-screener; app/sweep-notice.ts): off by default;
+// on, a held position whose last week or month closed back below a swept high, or a month below its all-time high, pops
+// up once for that symbol, chip and candle. A notice of the viewer itself: it needs no script
+export function SweepNoticeSetting() {
+  const on = useStore(prefs).sweepNotices;
+  return (
+    <SettingRow control={<Toggle value={on ? 'on' : 'off'} label={t('Take profit notifications')} a={{ value: 'off', text: '🔕', title: t('Switch the take profit notifications off') }} b={{ value: 'on', text: '🔔', title: t('Switch the take profit notifications on') }} onChange={(v) => setPrefs({ sweepNotices: v === 'on' })} />}>
+      {t('Tell me when a held position closes back below a swept week, month or all-time high')}
     </SettingRow>
   );
 }

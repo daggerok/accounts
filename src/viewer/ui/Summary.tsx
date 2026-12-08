@@ -1,6 +1,7 @@
 /// <reference lib="esnext" />
 import type { Account, Dataset, Position } from '../../shared/model';
-import { FundamentalsLink, hasFundamentals } from './Fundamentals';
+import { Tickers } from './Tickers';
+import { SweepsCard } from './SweepsCard';
 import { ACCOUNT_SORTS, movers, ofKind, payoutTotal, sortAccounts, sortDividends, yieldNote, DIV_CHIPS, DIV_WINDOWS, DIV_WHEN, PAST_WINDOWS, windowStart, divChips, divSizeOf, setDivSize, toggleDivChip, type AccountSort, type DivChip, type MedianSpan } from '../app/derive';
 import { MOVERS_MAX, accountBetas, dividendsView, incomeView, summaryBase } from '../app/summary';
 import { PnlRows } from './BalanceChart';
@@ -54,30 +55,13 @@ const INCOME_TILE = (): Record<MedianSpan, IncomeWords> => ({
   Y: { expected: t('est. yearly'), receivedHint: t('Dividends and interest paid into the shown accounts since January 1, from the transactions history'), median: t('Median year'), periods: t('years') },
 });
 
-// a line of tickers in one colour, the commas plain
-// a stock's ticker opens its Fundamentals window (owner 2026-12-02), an ETF's stays plain text
-function Tickers({ ps, tone, title }: { ps: Position[]; tone: 'gain' | 'loss'; title: string }) {
-  const one = Array.from(new Map(ps.map((p) => [p.symbol, p] as [string, Position])).values());
-  return (
-    <div title={title} data-tickers={tone}>
-      {one.map((p, i) => (
-        <span key={p.symbol}>{i > 0 && <span className="text-slate-400">, </span>}
-          {hasFundamentals(p)
-            ? <FundamentalsLink p={p} className={`${tone} font-medium underline decoration-dotted underline-offset-2 hover:decoration-solid`}>{p.symbol}</FundamentalsLink>
-            : <span className={`${tone} font-medium`}>{p.symbol}</span>}
-        </span>
-      ))}
-    </div>
-  );
-}
-
 // Summary: cards of information like the Fidelity summary page, for the chosen scope, each card a Card (Card.tsx)
 // `title`: the name of what is shown (All accounts, a group, the accounts chosen), the Balance card's title; `today`: the
 // owner's date (localToday) from App, so the numbers move to the next day on App's first draw after midnight, as before
 // Memoised with stable props from App (the accounts under useMemo, the rest strings), so a status message of the script
 // or a line of the Sheets log, which draw App again, do not draw the cards again; each part of the numbers is worked out
 // again only when its own inputs change (app/summary.ts)
-// `rest`: only the cards the Combined Summary cannot combine (Movers, Dividends, Income, Near a 52-week high or low), under it
+// `rest`: only the cards the Combined Summary cannot combine (Movers, Dividends, Income, Near a 52-week high or low, Sweeps), under it
 export const Summary = memo(function Summary({ ds, accounts, title, titleHint, today, rest }: { ds: Dataset; accounts: Account[]; title: string; titleHint?: string; today: string; rest?: boolean }) {
   // the words follow the language on their own: App drawing again no longer draws this
   useStore(lang);
@@ -312,6 +296,9 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
           </div>
         ) : <Empty text={t('Nothing within 3% of its 52-week high or low')} />}
       </Card>
+
+      {/* right after the 52-week card (owner 2026-12-07, plan swing-low-screener): the swept levels of the held symbols */}
+      <SweepsCard ds={ds} ps={ps} />
     </div>
   );
 });

@@ -50,6 +50,7 @@ import { goPage, goReference, useRoute } from './useRoute';
 import { useStore } from './useStore';
 import { useTheme } from './useTheme';
 import { PHONE_QUERY, useMedia } from './useMedia';
+import { useSweepNotice } from './useSweepNotice';
 
 const TAB_PANEL = 'main-tabpanel';
 
@@ -76,6 +77,8 @@ export function App() {
   const taxYearsRead = taxYears(rawDs?.taxSummary).length > 0;
   // the owner's own order of accounts applies everywhere: the bar, Positions, the Accounts card
   const ds = useMemo(() => (rawDs ? orderAccounts(rawDs, pr.accountOrder, pr.groupOrder) : null), [rawDs, pr.accountOrder, pr.groupOrder]);
+  // the take profit notice of the Sweeps over every held position, on any page (app/sweep-notice.ts)
+  useSweepNotice(rawDs);
   // a browser with only the 401k (or only the Workforce pay) read shows it too (the scope tree plan: "a 401k-only browser works")
   const have = !!ds || !!adp || pay;
   // the scope tree of what is read (owner 2026-12-03: "All group ... two other sub groups: Fidelity and ADP"), the strip's

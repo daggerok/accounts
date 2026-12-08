@@ -8,7 +8,7 @@
 import { noticeOf, type Notice, type NoticeLevel, type NoticeSite } from '../../shared/notice';
 import { groupOfKind, noticeKind, type NoticeGroup, type NoticeLog } from '../../shared/notice-log';
 import {
-  NO_POSITIONS, NO_READER, SHEETS_WAITING, VIEW_MISSING, adpDaysDone, adpDaysStart, adpLogoffLoop, adpMaintenance, adpRead, adpSiteDown, balancesRead, betasFailed, betasRead, rangesFailed, rangesRead, codeAsked, fidelityChanged, jobFailed,
+  NO_POSITIONS, NO_READER, SHEETS_WAITING, VIEW_MISSING, adpDaysDone, adpDaysStart, adpLogoffLoop, adpMaintenance, adpRead, adpSiteDown, balancesRead, betasFailed, betasRead, rangesFailed, rangesRead, codeAsked, sweepSell, fidelityChanged, jobFailed,
   WORKFORCE_SSO_OWNER, jobTrouble, loginNotForm, loginRefused, loginTooSoon, perfRead, positionsRead, sheetWaitsAllow, sheetsFailed, siteOutage, taxRead, taxSummaryRead,
   transactionsFailed, transactionsRead, workforceRead, workforceSigninFailed, workforceTrouble, type Word,
 } from '../../shared/notice-words';
@@ -92,6 +92,8 @@ export const NOTICE_CATALOG: readonly CatalogEntry[] = [
   // the viewer's own: the browser blocked the Fidelity window, cards that glowed with new data
   own('warning', BLOCKED_WINDOW),
   own('ok', updateWords(['Balance', 'Positions']), 'fidelity'),
+  // the take profit notice of the Sweeps (app/sweep-notice.ts): made-up symbols, more than a notice holds
+  own('ok', sweepSell(['AAAA', 'BBBB', 'CCCC', 'DDDD', 'EEEE', 'FFFF', 'GGGG'].map((symbol, i) => ({ symbol, chips: i ? 'PWH' : 'ATH PMH' }))), 'fidelity'),
   // the Stocks sector P/E history mirrored into the sheet: new or changed rows, nothing new, a failure
   entry('app', 'ok', undefined, sectorPeUpdated(12, 0), [sectorPeUpdated(0, 3), sectorPeUpdated(12, 3)]),
   own('ok', sectorPeSame(1650)),
