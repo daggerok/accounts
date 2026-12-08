@@ -581,27 +581,36 @@ export function near52(ps: Position[], within = 0.03): { highs: Position[]; lows
 }
 
 /**
+ * One symbol held over the shown accounts, as the ⤢ tables of the Summary show it (the 52-week table, the Sweeps table):
+ * the first row's name, sector and price, shares, value and total gain summed, the total % over the summed cost
+ */
+export interface Holding { symbol: string; description: string; sector?: string; lastPrice?: number; dayPct?: number; shares: number; value: number; totalGl: number; totalGlPct: number | null }
+export function holdingOf(group: readonly Position[]): Holding {
+  const p = group[0]!;
+  let shares = 0;
+  let value = 0;
+  let totalGl = 0;
+  let cost = 0;
+  group.forEach((g) => { shares += g.quantity ?? 0; value += g.currentValue ?? 0; totalGl += g.totalGl ?? 0; cost += g.costBasisTotal ?? 0; });
+  return { symbol: p.symbol, description: p.description, sector: p.sector, lastPrice: p.lastPrice, dayPct: p.lastPriceChangePct, shares, value, totalGl, totalGlPct: cost > 0 ? (totalGl / cost) * 100 : null };
+}
+/** the rows of each symbol, in the order the symbols first come */
+export function bySymbol(ps: readonly Position[]): Position[][] {
+  const by = new Map<string, Position[]>();
+  ps.forEach((p) => { const g = by.get(p.symbol); if (g) g.push(p); else by.set(p.symbol, [p]); });
+  return Array.from(by.values());
+}
+
+/**
  * The big 52-week table (owner 2026-11-24: "more info here"): one row per symbol over the shown accounts, shares, value
  * and total gain summed; where the price sits in the range and how far it is from the high and the low, in %
  */
-export interface RangeRow { symbol: string; description: string; sector?: string; low52: number; high52: number; lastPrice: number; dayPct?: number; pos: number; fromHigh: number; fromLow: number; shares: number; value: number; totalGl: number; totalGlPct: number | null }
+export interface RangeRow extends Holding { low52: number; high52: number; lastPrice: number; pos: number; fromHigh: number; fromLow: number }
 export function rangeRows(ps: Position[]): RangeRow[] {
-  const by = new Map<string, RangeRow & { cost: number }>();
-  ps.forEach((p) => {
-    const pos = rangePos(p);
-    if (pos === null) return;
-    const cur = by.get(p.symbol);
-    if (cur) {
-      cur.shares += p.quantity ?? 0; cur.value += p.currentValue ?? 0; cur.totalGl += p.totalGl ?? 0; cur.cost += p.costBasisTotal ?? 0;
-      return;
-    }
-    by.set(p.symbol, {
-      symbol: p.symbol, description: p.description, sector: p.sector, low52: p.low52!, high52: p.high52!, lastPrice: p.lastPrice!, dayPct: p.lastPriceChangePct,
-      pos, ...range52Pct(p)!,
-      shares: p.quantity ?? 0, value: p.currentValue ?? 0, totalGl: p.totalGl ?? 0, cost: p.costBasisTotal ?? 0, totalGlPct: null,
-    });
+  return bySymbol(ps.filter((p) => rangePos(p) !== null)).map((g) => {
+    const p = g[0]!;
+    return { ...holdingOf(g), low52: p.low52!, high52: p.high52!, lastPrice: p.lastPrice!, pos: rangePos(p)!, ...range52Pct(p)! };
   });
-  return Array.from(by.values()).map(({ cost, ...r }) => ({ ...r, totalGlPct: cost > 0 ? (r.totalGl / cost) * 100 : null }));
 }
 
 /**

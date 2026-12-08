@@ -8,6 +8,7 @@ import { dripMin, dripMinAdj, dripMinAdjUsd, weightedRate, positionsIn, rowDrip,
 import { ATH_COL, FIELD_COLUMNS, LEVEL_COLUMNS, RANGE_KEYS, SWEEP_COL, bandStarts, fieldText, fieldValue, isCandleKey, isRangeKey, positionColumn, type FieldGroup } from '../app/position-columns';
 import { RANGE_WINDOWS } from '../../shared/price-ranges';
 import { RANGES, withRanges } from '../app/price-ranges';
+import { heldSymbols } from '../app/feeds';
 import { CANDLES, candleToday, withCandles } from '../app/price-candles';
 import { SWEEP_CHIPS, sweeps } from '../../shared/price-candles';
 import { useFeed } from './useFeed';
@@ -309,7 +310,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   const base = useMemo(() => withQualified(positionsIn(ds, accounts), qualified, shelters, t), [ds, accounts, qualified, shelters]);
   // the price ranges 1W to 10Y (app/price-ranges.ts): read only while a range column is shown, sorted by or filtered;
   // looked for over every held symbol, so a switch of the accounts shown asks for nothing new
-  const held = useMemo(() => Array.from(new Set(ds.positions.filter((p) => p.kind === 'position' && p.symbol).map((p) => p.symbol))).sort(), [ds.positions]);
+  const held = useMemo(() => heldSymbols(ds.positions), [ds.positions]);
   const inUse = (is: (key: string) => boolean): boolean => cols.some((c) => is(c.key)) || is(pr.sort.key) || Object.keys(pr.filters).some((k) => is(k) && !!pr.filters[k]!.trim());
   const rangesState = useFeed(RANGES, inUse(isRangeKey), held);
   // the candles (app/price-candles.ts): read the same way, only while a candle column is shown, sorted by or filtered

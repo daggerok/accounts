@@ -163,3 +163,6 @@ export function withFeed<K extends 'ranges' | 'candles'>(ps: Position[], prop: K
   });
   return changed ? out : ps;
 }
+
+/** the symbols a feed is asked for: every held security over all accounts, so a switch of the accounts shown asks for nothing new */
+export const heldSymbols = (ps: readonly Position[]): string[] => Array.from(new Set(ps.filter((p) => p.kind === 'position' && p.symbol).map((p) => p.symbol))).sort();

@@ -107,6 +107,9 @@ const K = {
   outageWait: 'Nothing is wrong with the app: it reads again by itself once {site} works',
   jobTrouble: 'A temporary problem on the site\'s side or the connection: it is read again next time',
   viewMissingFix: 'Choose My View on Fidelity Positions: the values come back on the next read',
+  sweepSell: 'Take profit candidates: closed back below a swept high',
+  sweepLine: '{symbol}: {chips}',
+  sweepMore: 'and {n} more',
 } as const;
 
 /** every key a notice can carry: the viewer's Russian dictionary must hold each one */
@@ -267,4 +270,18 @@ export function wordsOf(raw: unknown): Word[] | null {
     out.push(Object.keys(params).length ? { key: w.key, params } : { key: w.key });
   }
   return out;
+}
+
+/** one symbol of the sweep notice and its new chips ("PWH ATH") */
+export interface SweepItem { symbol: string; chips: string }
+/**
+ * The take profit notice of the viewer (owner 2026-12-07, plan swing-low-screener): held positions whose last week or
+ * month closed back below a swept high, or a month back below the all-time high; one symbol a line, the most a notice
+ * holds, the rest counted on the last line
+ */
+export function sweepSell(items: readonly SweepItem[]): Word[] {
+  const room = NOTICE_LINES - 1;
+  const shown = items.length > room ? items.slice(0, room - 1) : items;
+  const out = [line(K.sweepSell)].concat(shown.map((i) => line(K.sweepLine, { symbol: i.symbol, chips: i.chips })));
+  return items.length > shown.length ? out.concat(line(K.sweepMore, { n: items.length - shown.length })) : out;
 }
