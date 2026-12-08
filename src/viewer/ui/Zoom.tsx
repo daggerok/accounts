@@ -14,6 +14,10 @@ const MS = 280;
 // wide = the full screen view (owner 2026-12-05: "fix should make it full screen view"): the whole window but the gutter,
 // so a chart in it can take all the height (ui/BalanceChart.tsx); narrow and text stay a window of their own size
 const WIDTH = { wide: 'h-full', narrow: 'max-w-4xl', text: 'max-w-3xl' } as const;
+// the full screen view never scrolls as a whole (owner 2026-12-08: "same for positions and other zoomed cards", "use as
+// much as possible on our screens"): its head stays, the body under it takes every pixel down to the bottom padding and
+// scrolls itself; a chart, a frame or a table box in it takes that room with `min-h-0 flex-1` (pattern zoom-window)
+const SCROLL = { wide: 'overflow-hidden', narrow: 'overflow-auto', text: 'overflow-auto' } as const;
 
 // what Tab can reach inside the window: no disabled controls, no tabindex -1 (the ‹ › of a strip), nothing inert or hidden
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]';
@@ -110,7 +114,7 @@ export function Zoom({ open, title, onClose, children, tools, origin, size = 'wi
     <div ref={root} className="fixed inset-0 z-50 flex items-center justify-center p-4 lg:p-6" role="dialog" aria-modal="true" aria-label={title} data-chart-zoom
       style={parked ? { visibility: 'hidden' } : undefined} inert={parked} aria-hidden={parked || undefined} data-parked={parked ? 'on' : undefined}>
       <div ref={back} className="absolute inset-0 bg-slate-950/60" onClick={onClose} />
-      <div ref={panel} className={`card relative flex max-h-full w-full ${WIDTH[size]} flex-col gap-3 overflow-auto`} style={{ transformOrigin: 'top left' }}>
+      <div ref={panel} className={`card relative flex max-h-full w-full ${WIDTH[size]} flex-col gap-3 ${SCROLL[size]}`} style={{ transformOrigin: 'top left' }}>
         {/* the tools sit on the right next to ✕, as on the card next to ⤢ (owner 2026-11-24: "move all buttons to the right") */}
         {/* a text to read scrolls under its head: the title, the tools (the Guide's search) and ✕ stay in view; the head
             reaches over the card's padding (1.25rem 1.5rem, index.css .card) so the text passes under it, not beside it */}
@@ -121,7 +125,7 @@ export function Zoom({ open, title, onClose, children, tools, origin, size = 'wi
           {tools && <span className={`-my-1 flex flex-wrap items-center justify-end gap-2 ${oneLine ? 'order-2 ml-auto' : 'order-3 w-full sm:order-2 sm:ml-auto sm:w-auto'}`} data-zoom-tools>{tools}</span>}
           <button ref={closeButton} type="button" className={`${CORNER_BUTTON} ${!tools ? 'order-2 !ml-auto' : oneLine ? 'order-3 !-ml-1' : 'order-2 !ml-auto sm:order-3 sm:!-ml-1'}`} title={t('Close')} aria-label={t('Close')} onClick={onClose}><CloseIcon /></button>
         </div>
-        {children}
+        {size === 'wide' ? <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto" data-zoom-body>{children}</div> : children}
       </div>
     </div>
   ), document.body);
