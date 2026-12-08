@@ -29,6 +29,9 @@ export interface TaxRules {
     niitRate: number;
     niitThreshold: number; // modified AGI
     childCredit: ChildCredit;
+    // the 402(g) limit of the employee's 401(k) deferrals (pre-tax and Roth together) and the catch-up from age 50
+    electiveDeferralLimit: number;
+    catchUp50: number;
   };
   nj: { brackets: NjBracket[]; exemptionPerSpouse: number; exemptionPerDependent: number };
 }
@@ -65,6 +68,9 @@ export const RULES_2026: TaxRules = {
     // 1,000 step are the law, not indexed, and the refundable part's 15% of earned income over 2,500 too (26 U.S.C. 24(b),
     // (d), (h)): https://www.law.cornell.edu/uscode/text/26/24 and the Schedule 8812 instructions
     childCredit: { perChild: 2_200, refundablePerChild: 1_700, phaseOutFrom: 400_000, phaseOutStep: 1_000, phaseOutPerStep: 50, earnedFloor: 2_500, earnedRate: 0.15 },
+    // Rev. Proc. 2025-32 (Notice 2025-67): the 2026 402(g) limit 24,500, the age 50 catch-up 8,000 (no age setting yet)
+    electiveDeferralLimit: 24_500,
+    catchUp50: 8_000,
   },
   nj: {
     // Table B (married filing jointly) of the NJ-1040-ES: https://www.nj.gov/treasury/taxation/pdf/current/1040esi.pdf

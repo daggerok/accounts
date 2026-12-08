@@ -101,12 +101,12 @@ test('the positions get their ranges: own feeds before Fidelity, a wrong match s
   const fidelity = { FFFFX: r(20, 'fidelity'), EEEE: r(50, 'fidelity') };
   const pos = (symbol: string, lastPrice: number, kind: Position['kind'] = 'position'): Position => ({ account: 'A', kind, symbol, description: '', lastPrice, fields: {} });
   const ps = [pos('AAAA', 10.5), pos('EEEE', 49), pos('FFFFX', 21), pos('WRNG', 50), pos('SPAXX', 1, 'core')];
-  const out = withRanges(ps, state, fidelity);
+  const out = withRanges(ps, state, fidelity, '2026-12-07');
   expect(out.map((p) => p.ranges?.source ?? null)).toEqual(['stocks', 'etfs', 'fidelity', null, null]);
-  expect(withRanges(out, state, fidelity)).toBe(out);
-  expect(withRanges(ps, null, undefined)).toBe(ps);
+  expect(withRanges(out, state, fidelity, '2026-12-07')).toBe(out);
+  expect(withRanges(ps, null, undefined, '2026-12-07')).toBe(ps);
   // the feeds lost a symbol: its ranges go
-  const gone = withRanges(out, { ...state, bySource: { stocks: {}, etfs: state.bySource.etfs } }, fidelity);
+  const gone = withRanges(out, { ...state, bySource: { stocks: {}, etfs: state.bySource.etfs } }, fidelity, '2026-12-07');
   expect(gone[0]!.ranges).toBeUndefined();
   expect('ranges' in gone[0]!).toBe(false);
 });

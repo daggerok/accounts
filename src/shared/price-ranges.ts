@@ -3,6 +3,7 @@
 // as 52W range"). One file format and one set of rules for every source, the workspace pattern price-ranges-feed: the
 // Stocks app and the ETF brands publish `api/<feed>/ranges.json`, the userscript builds the same entry from Fidelity's
 // daily price history for held funds (userscript/ranges-sync.ts). Framework free: the viewer and the userscript use it
+import { sessionDate, workdaysBetween } from './price-candles';
 
 export const RANGE_WINDOWS = ['1W', '1M', '1Q', '6M', '1Y', '2Y', '3Y', '5Y', '10Y'] as const;
 export type RangeWindow = (typeof RANGE_WINDOWS)[number];
@@ -117,19 +118,23 @@ export function rangeTickers(symbol: string): string[] {
  * match, or a split the feed does not have yet); no last price, no guard. The ranges and the candles (shared/price-candles.ts)
  * pick the same way (pattern price-ranges-feed D6, candles-feed reader rule 6)
  */
-export function pickEntry<E extends { close: number }>(symbol: string, lastPrice: number | undefined, sources: ReadonlyArray<Record<string, E> | undefined>): E | null {
+export function pickEntry<E extends { close: number }>(symbol: string, lastPrice: number | undefined, sources: ReadonlyArray<Record<string, E> | undefined>, fresh?: (e: E) => boolean): E | null {
   const names = rangeTickers(symbol);
   for (const src of sources) {
     if (!src) continue;
     for (const n of names) {
       const r = Object.prototype.hasOwnProperty.call(src, n) ? src[n] : undefined;
-      if (r && (!isPrice(lastPrice) || Math.abs(lastPrice / r.close - 1) <= 0.5)) return r;
+      if (r && (!fresh || fresh(r)) && (!isPrice(lastPrice) || Math.abs(lastPrice / r.close - 1) <= 0.5)) return r;
     }
   }
   return null;
 }
-/** the ranges of one symbol (pickEntry) */
-export const pickRanges = (symbol: string, lastPrice: number | undefined, sources: ReadonlyArray<Record<string, SymbolRanges> | undefined>): SymbolRanges | null => pickEntry(symbol, lastPrice, sources);
+/**
+ * the ranges of one symbol (pickEntry). With `today` (the New York date) an entry more than one workday behind the session
+ * date is skipped, the rule of the candles (candleView): a stale feed does not win over a fresh one, all stale gives null
+ */
+export const pickRanges = (symbol: string, lastPrice: number | undefined, sources: ReadonlyArray<Record<string, SymbolRanges> | undefined>, today?: string): SymbolRanges | null =>
+  pickEntry(symbol, lastPrice, sources, today ? (e) => workdaysBetween(e.asOf, sessionDate(today)) <= 1 : undefined);
 
 /**
  * The low and high of one window, widened by the last price (the files hold closes up to their last update, the diamond

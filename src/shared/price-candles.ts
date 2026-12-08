@@ -64,7 +64,7 @@ export function sessionDate(today: string): string {
   return d === 6 ? addDays(today, 2) : d === 0 ? addDays(today, 1) : today;
 }
 /** the Monday to Friday dates strictly between two dates */
-function workdaysBetween(from: string, to: string): number {
+export function workdaysBetween(from: string, to: string): number {
   let n = 0;
   for (let d = addDays(from, 1); d < to && n < 3; d = addDays(d, 1)) { const w = weekday(d); if (w !== 0 && w !== 6) n += 1; }
   return n;

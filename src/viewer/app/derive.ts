@@ -360,15 +360,19 @@ export function weightedRate(ps: Position[], rate: (p: Position) => number | und
 /** the sum of the payouts of a list of upcoming dividends */
 export const payoutTotal = (rows: Upcoming[]): number => Math.round(rows.reduce((x, r) => x + (r.payout ?? 0), 0) * 100) / 100;
 
-const STEP_MONTHS: Record<string, number> = { Monthly: 1, Quarterly: 3, 'Semi-annually': 6, Annually: 12 };
+/** the step between two pay dates: a number of months, or a number of days (a weekly payer) */
+export type PayStep = number | { days: number };
+const STEPS: Record<string, PayStep> = { Weekly: { days: 7 }, Monthly: 1, Quarterly: 3, 'Semi-annually': 6, Annually: 12 };
 
 /** the smallest piece DRIP buys: Fidelity reinvests in fractional shares to 3 decimal places */
 export const DRIP_MIN = 0.001;
 /** the dividend per share of one payment: Fidelity's own, else the estimated annual income split by the payments a year */
 export function perPayment(p: Position): number | undefined {
   if (p.dividendAmount !== undefined) return p.dividendAmount;
-  const step = STEP_MONTHS[p.paymentFrequency ?? ''];
-  return step && p.estAnnualIncome && p.quantity ? p.estAnnualIncome / p.quantity / (12 / step) : undefined;
+  const step = STEPS[p.paymentFrequency ?? ''];
+  // a weekly payer pays 52 times a year
+  const perYear = step === undefined ? 0 : typeof step === 'number' ? 12 / step : 52;
+  return perYear && p.estAnnualIncome && p.quantity ? p.estAnnualIncome / p.quantity / perYear : undefined;
 }
 /**
  * DRIP and DRIP $ of the positions table (owner 2026-11-24): how many shares, or dollars at the last price, to buy so the
@@ -429,8 +433,22 @@ export function periodBounds(today: string): { month: [string, string]; quarter:
  * inside that month, so step k falls in the month of the pay date + k * step, and the steps whose month lies outside
  * from's to to's month cannot be inside
  */
-export function payDatesIn(payDate: string, step: number | undefined, from: string, to: string): string[] {
+export function payDatesIn(payDate: string, step: PayStep | undefined, from: string, to: string): string[] {
   if (!step) return payDate >= from && payDate <= to ? [payDate] : [];
+  if (typeof step === 'object') {
+    // a weekly payer: whole weeks from the pay date, the first one inside [from, to] on
+    const day = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))) / 86_400_000;
+    const days = step.days;
+    const reach = Math.ceil(730 / days);
+    const first = Math.max(-reach, Math.ceil((day(from) - day(payDate)) / days));
+    const out: string[] = [];
+    for (let k = first; k <= reach; k += 1) {
+      const d = addDays(payDate, k * days);
+      if (d > to) break;
+      if (d >= from) out.push(d);
+    }
+    return out;
+  }
   const reach = Math.ceil(24 / step);
   const month = (iso: string) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1;
   const at = month(payDate);
@@ -456,7 +474,7 @@ export function incomeIn(ps: Position[], from: string, to: string, today: string
   securities(ps).forEach((p) => {
     if (p.dividendAmount === undefined || !p.payDate || !p.quantity) return;
     const amount = p.dividendAmount * p.quantity;
-    payDatesIn(p.payDate, STEP_MONTHS[p.paymentFrequency ?? ''], from, to).forEach((d) => {
+    payDatesIn(p.payDate, STEPS[p.paymentFrequency ?? ''], from, to).forEach((d) => {
       if (d <= today) paid += amount; else coming += amount;
     });
   });

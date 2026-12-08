@@ -136,3 +136,16 @@ test('the card of a year: both views from the store, last year for the frequency
   expect([alone.projection?.kind, !!alone.ytd, alone.full]).toEqual(['unknown', true, null]);
   expect(totalCard(RULES_2026, DEFAULT_SETTINGS, store, '2024', income, '2026-01-20')).toEqual({ pay: null, projection: null, ytd: null, full: null });
 });
+
+test('the carried-on 401(k) deferrals stop at the 402(g) limit', () => {
+  const at = (patch: Partial<PayYear>) => projectPay(pay({ lastPayDate: '2026-11-30', readPayDate: '2026-11-30', payDates: 22, ...patch }), pay({ year: '2025', payDates: 24 }), '2026-12-05').pay!;
+  // 22 of 24 pay dates, 23,800 so far: the plain scale would be 25,963.64
+  expect(at({ pretax401k: 23_800 }).pretax401k).toBe(24_500);
+  // maxed at pay date 12 of 24: the plain scale would be 49,000
+  expect(at({ pretax401k: 24_500, payDates: 12, lastPayDate: '2026-06-30', readPayDate: '2026-06-30' }).pretax401k).toBe(24_500);
+  // already over the limit: stays as it is
+  expect(at({ pretax401k: 30_000 }).pretax401k).toBe(30_000);
+  // pre-tax and Roth share the one limit
+  const both = at({ pretax401k: 20_000, roth401k: 3_800 });
+  expect(both.pretax401k + both.roth401k).toBeCloseTo(24_500, 1);
+});
