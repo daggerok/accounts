@@ -268,6 +268,9 @@ export async function readAdpHistory(store: AdpStore | null, today: string, post
       if (signedOut(page.url, page.html) || (/ErrorP/i.test(page.url) && SESSION_WORDS.test(errorText(page.html)))) throw new SessionEnded();
     }
     const win = parseWindow(page.html);
+    // the header is there and nothing under it, not even the balance lines: the table changed its shape (a column added), it is
+    // not a quiet month; the stored rows stay
+    if (win && !win.rows.length && !win.ends.length && !win.unpriced.length) throw new Error('mykplan changed its history table');
     const rows = win ? win.rows : null;
     const winEnds: AdpBalance[] = win ? win.ends.map((e) => ({ date: b, ...e })) : [];
     ends.push(...winEnds);

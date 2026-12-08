@@ -1,11 +1,12 @@
 /// <reference types="bun" />
 /// <reference types="node" />
 /// <reference lib="esnext" />
-import { describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { fakeSheets, type FakeCall } from '../shared/sheets/fake-sheets';
 import { TRANSACTIONS } from '../shared/sheets/tabs';
 import type { Txn, TxnStore } from '../shared/transactions';
 import { seedDays, type AdpStore } from '../shared/adp/mykplan';
+import { setRetrySleep } from '../shared/sheets/client';
 import { gmFetch, handoffSheet, readAdpDaily, setsAfterRead, usableHandoff, writeKept, writeSets, type KeptPrints } from './sheets-gm';
 
 test('gmFetch turns GM_xmlhttpRequest into a Response', async () => {
@@ -37,6 +38,8 @@ test('the spreadsheet of a handoff is known even when its token expired', () => 
 });
 
 describe('fidelity_transactions in parts, prints kept per spreadsheet (writeKept)', () => {
+  beforeAll(() => setRetrySleep(async () => {}));
+  afterAll(() => setRetrySleep());
   // made-up rows only, sorted by date like the store; about 6,000 rows per part
   const row = (i: number, tag = ''): Txn => ({ account: `X${i % 7}`, date: `2026-${String(1 + Math.floor(i / 2600)).padStart(2, '0')}-${String(1 + (Math.floor(i / 100) % 26)).padStart(2, '0')}`, mnemonic: 'DIV', cat: 'DV', sub: 'VP', dir: 'D', symbol: `SYM${i % 300}`, qty: i % 13, net: i / 100, desc: `MADE UP ROW ${i}${tag} DIVIDEND RECEIVED MADE UP SECURITY NAME CLASS A`, cancelled: false });
   const rows = (n: number, from = 0): Txn[] => Array.from({ length: n }, (_, i) => row(from + i));
@@ -99,7 +102,9 @@ describe('fidelity_transactions in parts, prints kept per spreadsheet (writeKept
       await writeKept(['transactions'], { ds: null, store: s1 }, g, a.fetch, kept);
       await full(b, s1);
       let n = 0;
+      // a part that fails on all 4 tries of the call (a single 503 is retried, client.test.ts)
       a.failures.push({ when: (x) => isTxnRows(x) && ++n === 2, status: 503 });
+      for (let k = 0; k < 3; k++) a.failures.push({ when: (x) => isTxnRows(x) && n >= 2, status: 503 });
       await expect(writeKept(['transactions'], { ds: null, store: s2 }, g, a.fetch, kept)).rejects.toThrow('503');
       // nothing kept claims the half-written tab
       expect(kept.get()!.prints!.transactions).toBeUndefined();

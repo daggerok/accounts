@@ -77,7 +77,7 @@ describe('syncSectorPe', () => {
   });
   test('a failed write reports it, keeps no print, and the next run tries again', async () => {
     const { fake, client, store } = setup();
-    fake.failures.push({ when: (c) => c.method === 'PUT' && c.url.includes('/values/') && c.url.includes('A2'), status: 503 });
+    fake.failures.push({ when: (c) => c.method === 'PUT' && c.url.includes('/values/') && c.url.includes('A2'), status: 403 }); // not a retried status
     const r = await syncSectorPe(client, answer(feed()), store);
     expect(r.kind).toBe('failed');
     expect(store.m.has(SECTOR_PE_SEEN_KEY)).toBe(false);

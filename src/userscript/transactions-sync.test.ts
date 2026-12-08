@@ -119,3 +119,34 @@ test('rows read by an older parser get a full read at once (owner 2026-12-05: "u
   expect(parserBehind(PARSER)).toBe(false);
   expect(parserBehind(PARSER + 1)).toBe(false); // a newer script wrote it, nothing to redo here
 });
+
+const row = (date: string, over: Partial<Txn> = {}): Txn => ({ account: 'X1', date, mnemonic: 'DIV', cat: 'DV', sub: 'VP', dir: 'D', symbol: 'AAA', qty: 0, net: 1.5, desc: 'DIVIDEND', cancelled: false, ...over });
+const answer = (rows: unknown[]) => async () => ({ data: { transactions: rows } });
+
+test('an empty answer where rows were stored keeps the rows and the synced day', async () => {
+  const stored: TxnStore = { version: 1, at: 't', synced: { X1: '2026-11-20' }, rows: [row('2026-11-12'), row('2026-11-15'), row('2026-11-18')] };
+  const r = await readTransactions([accounts[0]!], stored, undefined, '2026-11-24', answer([]), undefined, 0);
+  expect(r.failed).toEqual(['X1']);
+  expect(r.reasons['X1']).toContain('empty answer where 3 rows were stored');
+  expect(r.store.rows).toEqual(stored.rows);
+  expect(r.store.synced).toEqual({ X1: '2026-11-20' });
+});
+
+test('an empty answer is fine for a new account and for a quiet one', async () => {
+  const fresh = await readTransactions([accounts[0]!], EMPTY_STORE, undefined, '2026-11-24', answer([]), undefined, 0);
+  expect(fresh.failed).toEqual([]);
+  expect(fresh.store.synced).toEqual({ X1: '2026-11-24' });
+  // rows only before the window (synced 2026-11-20 -> window starts 2026-11-10)
+  const quiet: TxnStore = { version: 1, at: 't', synced: { X1: '2026-11-20' }, rows: [row('2026-09-01')] };
+  const r = await readTransactions([accounts[0]!], quiet, undefined, '2026-11-24', answer([]), undefined, 0);
+  expect(r.failed).toEqual([]);
+  expect(r.store.synced).toEqual({ X1: '2026-11-24' });
+});
+
+test('five or more rows with no amount at all are a renamed field, not a quiet account', async () => {
+  const raw = Array.from({ length: 5 }, () => ({ acctNum: 'X1', date: 1, amtDetail: {}, catDetail: { txnCatCode: 'DV' }, brokerageDetail: { additionalDetail: { depositWithdrawalCode: 'D' } } }));
+  const r = await readTransactions([accounts[0]!], EMPTY_STORE, undefined, '2026-11-24', answer(raw), undefined, 0);
+  expect(r.failed).toEqual(['X1']);
+  expect(r.reasons['X1']).toContain('amounts are gone');
+  expect(r.store.rows).toEqual([]);
+});

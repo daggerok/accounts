@@ -107,13 +107,28 @@ export const emptyDataset = (builtAt: string): Dataset => ({ version: DATASET_VE
 // tod_gl_pct) reads like a new one, so nothing has to be read again from Fidelity for the columns to show
 const snakeFields = (p: Position): Position => { const f = p && p.fields && typeof p.fields === 'object' ? fieldNames(p.fields) : p?.fields; return f === p?.fields ? p : { ...p, fields: f }; };
 
+const POSITION_KINDS: readonly string[] = ['position', 'core', 'pending'];
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** one account of a stored copy: its number must be text, the words a missing one reads as empty; anything else is dropped */
+export function cleanAccount(v: unknown): Account | null {
+  if (!isObject(v) || typeof v.number !== 'string' || !v.number) return null;
+  return { ...(v as unknown as Account), number: v.number, name: typeof v.name === 'string' ? v.name : '', group: typeof v.group === 'string' ? v.group : '', asOf: typeof v.asOf === 'string' ? v.asOf : '' };
+}
+
+/** one position of a stored copy: account, kind and symbol must be text (the kind one of the three), `fields` an object, else {} */
+export function cleanPosition(v: unknown): Position | null {
+  if (!isObject(v) || typeof v.account !== 'string' || typeof v.symbol !== 'string' || typeof v.kind !== 'string' || POSITION_KINDS.indexOf(v.kind) < 0) return null;
+  return { ...(v as unknown as Position), description: typeof v.description === 'string' ? v.description : '', fields: isObject(v.fields) ? (v.fields as Position['fields']) : {} };
+}
+
 // a stored or received copy; anything else (older layout, junk) is refused
 export function parseDataset(json: string): Dataset | null {
   try {
     const d = JSON.parse(json) as Partial<Dataset>;
     if (!d || d.version !== DATASET_VERSION || typeof d.builtAt !== 'string') return null;
     const history = d.history && typeof d.history === 'object' && !Array.isArray(d.history) ? d.history : undefined;
-    return { version: d.version, builtAt: d.builtAt, asOf: d.asOf ?? null, accounts: Array.isArray(d.accounts) ? d.accounts : [], positions: Array.isArray(d.positions) ? d.positions.map(snakeFields) : [], warnings: Array.isArray(d.warnings) ? d.warnings : [], history, historyAt: typeof d.historyAt === 'string' ? d.historyAt : undefined, betas: cleanBetas(d.betas), betasAt: typeof d.betasAt === 'string' ? d.betasAt : undefined, performance: cleanPerf(d.performance), performanceAt: typeof d.performanceAt === 'string' ? d.performanceAt : undefined, taxSummary: cleanTaxSummary(d.taxSummary), taxSummaryAt: typeof d.taxSummaryAt === 'string' ? d.taxSummaryAt : undefined, ranges: cleanRanges(d.ranges), rangesAt: typeof d.rangesAt === 'string' ? d.rangesAt : undefined };
+    return { version: d.version, builtAt: d.builtAt, asOf: d.asOf ?? null, accounts: Array.isArray(d.accounts) ? d.accounts.map(cleanAccount).filter((a): a is Account => a !== null) : [], positions: Array.isArray(d.positions) ? d.positions.map(cleanPosition).filter((p): p is Position => p !== null).map(snakeFields) : [], warnings: Array.isArray(d.warnings) ? d.warnings : [], history, historyAt: typeof d.historyAt === 'string' ? d.historyAt : undefined, betas: cleanBetas(d.betas), betasAt: typeof d.betasAt === 'string' ? d.betasAt : undefined, performance: cleanPerf(d.performance), performanceAt: typeof d.performanceAt === 'string' ? d.performanceAt : undefined, taxSummary: cleanTaxSummary(d.taxSummary), taxSummaryAt: typeof d.taxSummaryAt === 'string' ? d.taxSummaryAt : undefined, ranges: cleanRanges(d.ranges), rangesAt: typeof d.rangesAt === 'string' ? d.rangesAt : undefined };
   } catch {
     return null;
   }

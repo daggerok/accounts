@@ -1,8 +1,8 @@
 /// <reference types="bun" />
 /// <reference types="node" />
 /// <reference lib="esnext" />
-import { describe, expect, test } from 'bun:test';
-import { CHUNK_CHARS, SheetsClient, chunkPrintsOf, type ChunkPrint } from './client';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { CHUNK_CHARS, SheetsClient, chunkPrintsOf, setRetrySleep, type ChunkPrint, type FetchLike } from './client';
 import { fakeSheets, type FakeCall } from './fake-sheets';
 import { TRANSACTIONS as FIDELITY_TRANSACTIONS, columnLetter, defineTab, growHeader, wideSpec } from './tabs';
 import type { Txn } from '../transactions';
@@ -454,5 +454,56 @@ describe('chunk prints: unchanged parts of a big tab are not sent again (fidelit
     // a write without prints (or once that part changes) puts it back
     await client(fake).c.writeAll(TABS.fund, many(61));
     expect(fake.tabs.fidelity_fund!.values[3]).toEqual([big(2).name]);
+  });
+});
+
+describe('SheetsClient retries (FT9)', () => {
+  const sleeps: number[] = [];
+  beforeAll(() => setRetrySleep(async (ms) => { sleeps.push(ms); }));
+  afterAll(() => setRetrySleep());
+  const fresh = () => { sleeps.length = 0; const fake = fakeSheets(); return { fake, c: new SheetsClient({ fetch: fake.fetch, getToken: async () => 't', spreadsheetId: 'book' }) }; };
+
+  test('a 503 on a read is sent again after 1 s and the caller sees one answer', async () => {
+    const { fake, c } = fresh();
+    fake.failures.push({ when: (x) => x.method === 'GET', status: 503 });
+    const r = await c.listTabs();
+    expect(r.title).toBe('Book');
+    expect(fake.calls.filter((x) => x.method === 'GET').length).toBe(2);
+    expect(sleeps).toEqual([1000]);
+  });
+
+  test('four 503 in a row give up after pauses of 1, 4 and 10 s with the error', async () => {
+    const { fake, c } = fresh();
+    for (let i = 0; i < 4; i++) fake.failures.push({ when: (x) => x.method === 'GET', status: 503 });
+    await expect(c.listTabs()).rejects.toThrow('503');
+    expect(sleeps).toEqual([1000, 4000, 10000]);
+    expect(fake.calls.length).toBe(4);
+  });
+
+  test('Retry-After of a 429 names the pause; other statuses are not retried', async () => {
+    sleeps.length = 0;
+    let n = 0;
+    const f: FetchLike = async () => (++n === 1 ? new Response('{}', { status: 429, headers: { 'Retry-After': '7' } }) : new Response(JSON.stringify({ properties: { title: 'T' }, sheets: [] }), { status: 200 }));
+    const c = new SheetsClient({ fetch: f, getToken: async () => 't', spreadsheetId: 'book' });
+    expect((await c.listTabs()).title).toBe('T');
+    expect(sleeps).toEqual([7000]);
+    n = 0;
+    const g: FetchLike = async () => { n++; return new Response('{}', { status: 404 }); };
+    await expect(new SheetsClient({ fetch: g, getToken: async () => 't', spreadsheetId: 'book' }).listTabs()).rejects.toThrow('404');
+    expect(n).toBe(1);
+  });
+
+  test('a network error is sent again; adding rows to a tab is never repeated', async () => {
+    sleeps.length = 0;
+    let n = 0;
+    const f: FetchLike = async () => { if (++n === 1) throw new TypeError('network'); return new Response(JSON.stringify({ properties: { title: 'T' }, sheets: [] }), { status: 200 }); };
+    expect((await new SheetsClient({ fetch: f, getToken: async () => 't', spreadsheetId: 'book' }).listTabs()).title).toBe('T');
+    expect(n).toBe(2);
+    const { fake, c } = fresh();
+    await c.ensureTab(TABS.tx);
+    fake.calls.length = 0;
+    fake.failures.push({ when: (x) => x.url.endsWith(':batchUpdate') && !x.url.endsWith('/values:batchUpdate'), status: 503 });
+    await expect(c.call('POST', '/spreadsheets/book:batchUpdate', { requests: [{ appendDimension: { sheetId: 1, dimension: 'ROWS', length: 5 } }] }, 'add rows')).rejects.toThrow('503');
+    expect(fake.calls.length).toBe(1);
   });
 });

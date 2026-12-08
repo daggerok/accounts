@@ -5,7 +5,7 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { CLAUSES, brokenProblems, checkBalanceHistory, checkTransactions, checkGridRows, checkPage, describe, findingsOf, mergeReport, type Finding } from './contract';
+import { CLAUSES, brokenProblems, checkBalanceHistory, checkTransactions, checkGridRows, checkPage, describe, findingsOf, mergeReport, shouldStore, type Finding } from './contract';
 import { ROWS } from './fixtures/grid';
 
 beforeAll(() => GlobalRegistrator.register({ url: 'https://digital.fidelity.com/ftgw/digital/portfolio/positions' }));
@@ -88,4 +88,16 @@ test('a Positions view with only the overview columns is told at once (owner 202
   expect(errors(checkGridRows(overview))).toEqual([]);
   expect(checkGridRows(overview).filter((f) => f.id === 'grid.view')).toEqual([{ id: 'grid.view', level: 'warning', problem: 'the Positions view has no Sector, Ex-date or Dist. yield column: choose a view with them on Fidelity Positions' }]);
   expect(checkGridRows(clone()).some((f) => f.id === 'grid.view')).toBe(false);
+});
+
+test('shouldStore: a lost field or a changed percent unit stops the store, a missing view or a warning does not', () => {
+  const gone = clone().map((r) => { if (r.rowType === 'POSITION') delete r.curVal; return r; });
+  expect(shouldStore(checkGridRows(gone))).toBe(false);
+  const unit = clone().map((r) => (r.rowType === 'POSITION' && r.todGLPct ? { ...r, todGLPct: { val: 1.5, disp: '+150.00%' } } : r));
+  expect(shouldStore(checkGridRows(unit))).toBe(false);
+  expect(shouldStore(checkGridRows([]))).toBe(false);
+  const overview = clone().map((r) => { if (r.rowType === 'POSITION') { delete r.sector; delete r.exDvDte; delete r.distYld; } return r; });
+  expect(shouldStore(checkGridRows(overview))).toBe(true);
+  expect(shouldStore(checkGridRows(clone()))).toBe(true);
+  expect(shouldStore([{ id: 'grid.view', level: 'error', problem: 'x' }, { id: 'grid.fields', level: 'warning', problem: 'y' }])).toBe(true);
 });

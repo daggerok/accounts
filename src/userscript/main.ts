@@ -34,7 +34,7 @@ import { TAX_DETAIL_URL, markQualified, mergeMarks, parseTaxDetail, parseTaxStor
 import { EMPTY_STORE, OVERLAP_DAYS, PARSER, RECENT_DAYS, lastTxnsRead, needRefill, parserBehind, readTransactions, refill, refilled, sameTxns } from './transactions-sync';
 import { betaRequest, betasDue, readBetas } from './beta-sync';
 import { rangesDue, rangesRequest, readRanges } from './ranges-sync';
-import { brokenProblems, checkBalanceHistory, checkGridRows, checkPage, checkTransactions, findingsOf, mergeReport, type Finding, type Report } from '../shared/contract';
+import { brokenProblems, checkBalanceHistory, checkGridRows, checkPage, checkTransactions, findingsOf, mergeReport, shouldStore, type Finding, type Report } from '../shared/contract';
 // what a read of the positions grid checks (contract.ts ids)
 const GRID_CHECKS = ['grid.api', 'grid.rowTypes', 'grid.fields', 'grid.dates', 'grid.percents', 'grid.view', 'sidebar', 'asOf', 'refresh'];
 import { FORCE_READ_MS, WATCH_KEY, WATCH_REFRESH_MS, acceptRead, findRefreshButton, sheetsDue } from './watch';
@@ -743,15 +743,21 @@ function onPortfolio(): void {
       // Fidelity's own outage banner on the page: a temporary problem of the source, never "Fidelity changed"
       const outage = outageText(document.body ? document.body.innerText : '');
       const broken = outage ? [] : mine.filter((f) => f.level === 'error');
+      // a read whose rows cannot be trusted (a field gone, percents in other units) is kept out of the stored copy and the sheet
+      const store = shouldStore(mine);
       if (outage) badge.sheets(`Fidelity: ${outage}`);
       if (broken.length) badge.sheets(`!Fidelity changed: ${broken.map((f) => f.id).join(', ')} (details in ⚙️ of the viewer)`);
       const ds = buildDataset({ rows, sidebar: readSidebar(document), asOf: readAsOf(document), builtAt: new Date().toISOString() });
-      const merged = mergeDatasets(storedDataset(), ds);
-      gmSet(DATASET_KEY, JSON.stringify(merged));
-      gmSet(RUN_KEY, JSON.stringify({ status: 'done', at: Date.now(), accounts: merged.accounts.length, positions: merged.positions.length, message: ds.asOf }));
+      if (store) {
+        const merged = mergeDatasets(storedDataset(), ds);
+        gmSet(DATASET_KEY, JSON.stringify(merged));
+        gmSet(RUN_KEY, JSON.stringify({ status: 'done', at: Date.now(), accounts: merged.accounts.length, positions: merged.positions.length, message: ds.asOf }));
+      } else {
+        gmSet(RUN_KEY, JSON.stringify({ status: 'failed', at: Date.now(), message: `Fidelity changed: ${mine.filter((f) => f.level === 'error').map((f) => f.id).join(', ')}` }));
+      }
       const line = `read: ${ds.accounts.length} accounts, ${ds.positions.length} positions`;
       badge.status(`${line} · ${time()}${watching() ? ' · watching' : ''}${back}${ds.asOf ? `\n${ds.asOf}` : ''}`);
-      const write = sheetsDue({ asked: wasAsked, watching: watching(), now, lastWrite });
+      const write = store && sheetsDue({ asked: wasAsked, watching: watching(), now, lastWrite });
       if (write) lastWrite = now;
       // a sync or the first read of a page is a job worth a notice; the reads of 👀 between them (every 30 s) are not
       const told = wasAsked || first;

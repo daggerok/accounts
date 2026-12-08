@@ -15,6 +15,10 @@ const OCT = page([
   row('OTHER DEMO FUND', '10/20/2026', '', 'Transfer In', '2.000', '10.5000', '$21.00'),
 ]);
 
+// a quiet month: the balance lines and nothing else; before the first activity the page has no table at all
+const QUIET = page([row('DEMO INDEX FUND', '11/1/2026', '', 'Beginning Balance', '100.000', '20.0000', '$2,000.00'), row('', '11/30/2026', '', 'Ending Balance', '100.000', '20.0000', '$2,000.00')]);
+const NO_TABLE = '<html><body>No activity in this period</body></html>';
+
 test('the history table of one window: rows with kind and source, the balance lines left out', () => {
   const rows = parseHistory(OCT)!;
   expect(rows.map((r) => [r.fund, r.date, r.kind, r.source, r.net])).toEqual([
@@ -71,7 +75,7 @@ test('reading the months: an end after the last price day is asked again up to i
   const post = async (from: string, to: string) => {
     asked.push(`${from}..${to}`);
     if (to > '2026-11-27') return { url: 'https://mykplan.adp.com/ParticipantSecure_Net/ErrorP.aspx', html: 'The ending date must be prior to or equal to the last price date: 11/27/2026' };
-    return { url: 'https://mykplan.adp.com/ParticipantSecure_Net/TransactionHistoryPrint.aspx', html: from === '2026-10-01' ? OCT : page([]) };
+    return { url: 'https://mykplan.adp.com/ParticipantSecure_Net/TransactionHistoryPrint.aspx', html: from === '2026-10-01' ? OCT : QUIET };
   };
   const before: AdpStore = { version: 1, at: 'x', through: '2026-11-20', balances: [{ date: '2026-10-31', fund: 'F', quantity: 1, price: 1, value: 1 }], rows: [{ date: '2026-09-15', payDate: '', fund: 'F', type: 't', kind: 'dividend', source: '', quantity: 0, price: 0, net: 1 }] };
   const { store, months } = await readAdpHistory(before, '2026-11-30', post, () => 'now');
@@ -84,7 +88,7 @@ test('reading the months: an end after the last price day is asked again up to i
   const first = await readAdpHistory(null, '2023-06-10', async (from, to) => {
     early.push(`${from}..${to}`);
     if (from < '2023-05-12') return { url: 'https://mykplan.adp.com/ParticipantSecure_Net/ErrorP.aspx', html: 'The start date can be no earlier than 5/12/2023. To continue, ...' };
-    return { url: 'https://mykplan.adp.com/ParticipantSecure_Net/TransactionHistoryPrint.aspx', html: page([]) };
+    return { url: 'https://mykplan.adp.com/ParticipantSecure_Net/TransactionHistoryPrint.aspx', html: NO_TABLE };
   }, () => 'now');
   expect(early).toEqual(['2023-05-01..2023-05-31', '2023-05-12..2023-05-31', '2023-06-01..2023-06-10']);
   expect(first.store.through).toBe('2023-06-10');
@@ -109,7 +113,7 @@ test('an SSO page or a month without the table never replaces stored rows', asyn
 test('the ending balances of each window make the value of the plan over time', async () => {
   expect(parseWindow(OCT)!.ends).toEqual([{ fund: 'DEMO INDEX FUND', quantity: 102.85, price: 21, value: 2066.1 }]);
   const post = async (from: string, to: string) => ({ url: 'https://mykplan.adp.com/ParticipantSecure_Net/TransactionHistoryPrint.aspx', html: from === '2026-10-01' ? OCT : page([row('DEMO INDEX FUND', `${to.slice(5, 7)}/1/${to.slice(0, 4)}`, '', 'Ending Balance', '103.000', '22.0000', '$2,266.00')]) });
-  const { store } = await readAdpHistory(null, '2026-11-20', async (from, to) => (from < '2026-10-01' ? { url: 'https://mykplan.adp.com/ParticipantSecure_Net/TransactionHistoryPrint.aspx', html: page([]) } : post(from, to)), () => 'now');
+  const { store } = await readAdpHistory(null, '2026-11-20', async (from, to) => (from < '2026-10-01' ? { url: 'https://mykplan.adp.com/ParticipantSecure_Net/TransactionHistoryPrint.aspx', html: NO_TABLE } : post(from, to)), () => 'now');
   expect(adpSeries(store).slice(-2)).toEqual([{ date: '2026-10-31', value: 2066.1 }, { date: '2026-11-20', value: 2266 }]);
   expect(adpHoldings(store)).toEqual([{ date: '2026-11-20', fund: 'DEMO INDEX FUND', quantity: 103, price: 22, value: 2266 }]);
   // a store from before the balances is read again from the start
@@ -146,7 +150,7 @@ test('an error page with no date rule is asked once more; twice in a row says wh
   const asked: string[] = [];
   await readAdpHistory(before, '2026-10-31', async (from, to) => {
     asked.push(`${from}..${to}`);
-    return asked.length === 1 ? { url: ERR, html: bad } : { url: OK, html: from === '2026-10-01' ? OCT : page([]) };
+    return asked.length === 1 ? { url: ERR, html: bad } : { url: OK, html: from === '2026-10-01' ? OCT : QUIET };
   }, () => 'now');
   // the first window asked twice (the error, then its answer), the read went on
   expect(asked[0]).toBe(asked[1]!);
@@ -228,7 +232,7 @@ test('the daily balances: the hourly read keeps its last price day, month ends t
   const again = await readAdpHistory(store, '2026-11-30', post('21.5000', '$2,171.50'), () => 'now');
   expect(again.store.daily!.map((b) => `${b.date} ${b.value}`)).toEqual(['2026-11-23 2000', '2026-11-27 2171.5']);
   // a read that ends on a weekend day adds no daily row
-  const sunday = await readAdpHistory(null, '2026-11-29', async (from, to) => ok(from >= '2026-11-01' ? ending(`${to.slice(5, 7)}/${to.slice(8, 10)}/2026`, '101.000', '21.0000', '$2,121.00') : page([])), () => 'now');
+  const sunday = await readAdpHistory(null, '2026-11-29', async (from, to) => ok(from >= '2026-11-01' ? ending(`${to.slice(5, 7)}/${to.slice(8, 10)}/2026`, '101.000', '21.0000', '$2,121.00') : NO_TABLE), () => 'now');
   expect(sunday.store.through).toBe('2026-11-29');
   expect(sunday.store.daily).toEqual([]);
   expect(sunday.store.closed).toEqual([]);
@@ -272,4 +276,15 @@ test('the daily table read back from the sheet and the cached store keep the dai
   const old = parseAdpStore(JSON.stringify({ version: 1, at: 'x', through: '2026-11-24', rows: [r] }))!;
   expect(old.daily).toBeUndefined();
   expect(old.closed).toBeUndefined();
+});
+
+test('a header with no row under it, not even the balances, is a changed table, not a quiet month', async () => {
+  const stored: AdpStore = { version: 1, at: 'x', through: '2026-11-20', rows: [{ date: '2026-10-09', payDate: '', fund: 'F', type: 't', kind: 'dividend', source: '', quantity: 0, price: 0, net: 1 }] };
+  const ok = 'https://mykplan.adp.com/ParticipantSecure_Net/TransactionHistoryPrint.aspx';
+  // a 13th cell in every row: no row has 12 cells any more
+  const wide = OCT.replace(/<td><\/td><\/tr>/g, '<td></td><td></td></tr>');
+  await expect(readAdpHistory(stored, '2026-11-30', async () => ({ url: ok, html: wide }))).rejects.toThrow('changed its history table');
+  expect(stored.rows.length).toBe(1);
+  const quiet = await readAdpHistory(stored, '2026-11-30', async () => ({ url: ok, html: QUIET }));
+  expect(quiet.store.through).toBe('2026-11-30');
 });

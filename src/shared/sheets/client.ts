@@ -21,6 +21,16 @@ export interface SheetsClientOptions {
   spreadsheetId: string;
 }
 
+/** the pauses before the 2nd, 3rd and 4th try of a call that Google or the network failed */
+export const RETRY_PAUSES_MS = [1000, 4000, 10000];
+const RETRY_STATUSES = [429, 500, 502, 503, 504];
+const MAX_RETRY_AFTER_MS = 30000;
+/** reads, writes of values and clears do the same thing twice; adding a tab or rows would be done twice, so those never repeat */
+let pause = (ms: number): Promise<void> => new Promise<void>((r) => setTimeout(r, ms));
+/** tests swap the timer (and get the real one back by calling it with no argument) */
+export const setRetrySleep = (fn?: (ms: number) => Promise<void>): void => { pause = fn ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms))); };
+const repeatable = (method: string, path: string): boolean => method === 'GET' || method === 'PUT' || path.includes('/values:batchUpdate') || path.endsWith(':clear');
+
 export interface TabInfo {
   title: string;
   sheetId: number;
@@ -111,10 +121,10 @@ export class SheetsClient {
   /** One Sheets call; a 401 renews the token and repeats once. Errors carry the status and Google's message. */
   async call<T>(method: string, path: string, body?: unknown, what?: string): Promise<T> {
     let token = await this.opts.getToken(false);
-    let res = await this.send(method, path, token, body);
+    let res = await this.sendRetrying(method, path, token, body);
     if (res.status === 401) {
       token = await this.opts.getToken(true);
-      res = await this.send(method, path, token, body);
+      res = await this.sendRetrying(method, path, token, body);
     }
     const textBody = await res.text();
     let json: unknown = null;
@@ -129,6 +139,26 @@ export class SheetsClient {
       throw new SheetsError('Google Sheets ' + res.status + ' on ' + (what || method + ' ' + path.split('?')[0]) + ': ' + msg + hint, res.status);
     }
     return json as T;
+  }
+
+  /** send, and on 429, 5xx or a network error send again after 1 s, 4 s, 10 s (Retry-After when Google names a pause) */
+  private async sendRetrying(method: string, path: string, token: string, body: unknown): Promise<Response> {
+    const again = repeatable(method, path);
+    for (let attempt = 0; ; attempt++) {
+      const last = !again || attempt >= RETRY_PAUSES_MS.length;
+      let res: Response;
+      try {
+        res = await this.send(method, path, token, body);
+      } catch (err) {
+        if (last) throw err;
+        await pause(RETRY_PAUSES_MS[attempt]!);
+        continue;
+      }
+      if (last || RETRY_STATUSES.indexOf(res.status) < 0) return res;
+      const header = res.headers && res.headers.get ? res.headers.get('Retry-After') : null;
+      const named = header ? Number(header) : NaN;
+      await pause(Number.isFinite(named) && named >= 0 ? Math.min(named * 1000, MAX_RETRY_AFTER_MS) : RETRY_PAUSES_MS[attempt]!);
+    }
   }
 
   private send(method: string, path: string, token: string, body: unknown): Promise<Response> {
