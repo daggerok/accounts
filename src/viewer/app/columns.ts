@@ -51,3 +51,12 @@ export function turnOnFirst(all: string[], order: string[], hidden: string[], ke
   arranged.splice(before === undefined ? arranged.length : arranged.indexOf(before), 0, key);
   return arranged;
 }
+
+/**
+ * The thin dividers of the table: the indexes of the shown columns (Symbol not counted) whose section of the columns
+ * window differs from the shown column before it, a line on their left (owner 2026-12-07: "can u see clear sections like
+ * Gain/losse? this is needsto be our separators"). `groups`: the section of each shown column in the table's order, the
+ * same names the window heads its lists with; a hidden column is not in the list, so it never makes a line
+ */
+export const groupStarts = (groups: readonly string[]): number[] =>
+  groups.reduce<number[]>((at, g, i) => (i > 0 && g !== groups[i - 1] ? at.concat(i) : at), []);

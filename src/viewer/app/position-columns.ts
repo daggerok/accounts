@@ -115,7 +115,7 @@ export const FIRST_COLUMNS_BY_V: Record<number, string[]> = { 8: ['fundamentals'
 /** 52W range %: where the last price sits in our own 1Y range of daily closes, the 1Y window of the range columns */
 export const RANGE52_PCT = 'range52Pct';
 /**
- * The column of each price range window (app/price-ranges.ts), our own band right after the DRIPs in ascending order
+ * The column of each price range window (app/price-ranges.ts), our own columns right after the DRIPs in ascending order
  * (owner 2026-12-07: "its position should be in agreed with other our custom ranges and be in proper asc column locations
  * order"): the 1Y window is 52W range %, the same window, so there is no separate 1Y column (it was `range1y` until
  * columns version 14, REPLACED_COLUMNS_BY_V)
@@ -276,13 +276,3 @@ export function sortPositions(ps: Position[], key: string, dir: 1 | -1, type?: C
   const col = positionColumn(key);
   return sortRows(ps, col, type ?? columnTypes([col], ps).types[key]!, dir);
 }
-
-/**
- * The band of a Positions column for the thin dividers (owner 2026-12-06: "add some thin dividers, for example to separate
- * our columns, F, DRIPs, 52w ranges, and then Fidelity columns"): F, the DRIPs, the price ranges 1W to 10Y (52W range %
- * among them), the candle levels with ATH % and Sweep, then every Fidelity column (its 52W range too)
- */
-export const columnBand = (key: string): 'f' | 'drip' | 'range' | 'level' | 'fidelity' => (key === 'fundamentals' ? 'f' : key.startsWith('drip') ? 'drip' : isRangeKey(key) ? 'range' : isCandleKey(key) ? 'level' : 'fidelity');
-/** the indexes of the shown columns (Symbol not counted) that start a new band, in the owner's order: a thin line on their left */
-export const bandStarts = (keys: readonly string[]): number[] =>
-  keys.reduce<number[]>((at, k, i) => (i > 0 && columnBand(k) !== columnBand(keys[i - 1]!) ? at.concat(i) : at), []);

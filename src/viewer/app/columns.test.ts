@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { arrange, filterColumns, moveKey, orderAfterDrag, shownKeys, toggleKeys, turnOnFirst } from './columns';
+import { arrange, filterColumns, groupStarts, moveKey, orderAfterDrag, shownKeys, toggleKeys, turnOnFirst } from './columns';
 
 const ALL = ['drip', 'dripUsd', 'gl', 'value', 'price'];
 
@@ -54,4 +54,23 @@ test('an own column switched on goes to the front, in its default place among th
   expect(shown(turnOnFirst(all, moved, ['o3', 'o4'], 'o2', own), ['o3', 'o4'])).toEqual(['o2', 'b', 'o1', 'a', 'c']);
   // every key is still there, once
   expect(order.slice().sort()).toEqual(all.slice().sort());
+});
+
+test('a divider only where two shown neighbours stand in different sections of the columns window', () => {
+  // F, the DRIPs, the ranges, the candle levels and Sweep are one section: no line inside it, one where Gain/loss starts
+  expect(groupStarts(['Our columns', 'Our columns', 'Our columns', 'Our columns', 'Gain/loss', 'Gain/loss'])).toEqual([4]);
+  // two Fidelity sections side by side, and back again: a line at every change
+  expect(groupStarts(['Gain/loss', 'Gain/loss', 'Account specifics', 'Quote data', 'Account specifics'])).toEqual([2, 3, 4]);
+  // our column moved in among Fidelity's: a line on each side of it
+  expect(groupStarts(['Gain/loss', 'Our columns', 'Gain/loss'])).toEqual([1, 2]);
+  expect(groupStarts(['Quote data'])).toEqual([]);
+  expect(groupStarts([])).toEqual([]);
+});
+
+test('a hidden column between two of one section makes no line: only the shown neighbours count', () => {
+  const group: Record<string, string> = { fundamentals: 'Our columns', dripAdj: 'Our columns', range52Pct: 'Our columns', lastPrice: 'Quote data', todayGlPct: 'Gain/loss', todayGl: 'Gain/loss' };
+  const all = ['fundamentals', 'dripAdj', 'lastPrice', 'range52Pct', 'todayGlPct', 'todayGl'];
+  const at = (hidden: string[]) => groupStarts(shownKeys(all, [], hidden).map((k) => group[k]!));
+  expect(at([])).toEqual([2, 3, 4]); // Quote data stands between our columns: three lines
+  expect(at(['lastPrice'])).toEqual([3]); // hidden: F, DRIP and 52W range % meet without a line, one line before Today's %
 });
