@@ -8,11 +8,12 @@ import { fromThisPage } from './bridge';
 import { maskUser, mountBadge, type Badge, type PanelHooks } from './badge';
 import { act, audited } from './audit';
 import { livesText, parseSessionLives, sessionAlive, sessionEnded } from './session-life';
+import { KEEP_ALIVE_TICK_MS, keepAliveDue, keepAliveMs, keepAliveText, keepAliveUrl, viewerOpens } from './keep-alive';
 import { SCOPE_401K, SCOPE_ADP, SCOPE_FIDELITY, SCOPE_PAY, fidelityScope } from '../shared/action-log';
 import { COMMAND_KEY, SYNC_AT_KEY, freshCommand, syncAllowed } from './command';
 import { ACTION_LOG_KEY, ADP_KEY, DATASET_KEY, RUN_KEY, SHEETS_KEY, VIEW_NOTICE_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, TXNS_PARSER_KEY, gmDelete, gmGet, gmMigrate, gmOpenTab, gmSet, gmWatch } from './gm';
 import { EARLIER_NAME, migrateStorage } from '../shared/rename';
-import { ADP_FILL_GAP_MS, DAY_TRIES, NoPriceDay, SessionEnded, SiteTrouble, parseAdpStore, readAdpDays, readAdpHistory, seedDays, type AdpStore } from '../shared/adp/mykplan';
+import { ADP_FILL_GAP_MS, DAY_TRIES, NoPriceDay, SessionEnded, SiteTrouble, missingDays, parseAdpStore, readAdpDays, readAdpHistory, seedDays, type AdpStore } from '../shared/adp/mykplan';
 import { LOGOFF_TRIPS, adpAsk, adpDue, authPage, logoffNext, logoffResume, mayLead, mayLeaveLogoff, mayReenter, shouldOpenTab, timeoutNext, type Lead, mykplanPost, nextResume, resumeTries } from './adp-sync';
 import { MYKPLAN_HOME, MYKPLAN_ROOT, POSITIONS_URL, SUMMARY_URL, WORKFORCE_URL } from './header';
 import { roleOf } from './role';
@@ -197,12 +198,13 @@ function openFidelityTab(): void {
   gmSet(FIDELITY_OPENED_KEY, now);
   gmOpenTab(SUMMARY_URL); // the start page first, Positions after the sign-in (entry.ts)
 }
-function openAdpTab(asked = false): void {
+function openAdpTab(asked = false): boolean {
   const now = Date.now();
-  if (downNow('mykplan')) return; // ADP is down for maintenance (onSorry): no new tab until then
-  if (!shouldOpenTab({ seen: tabSeen(ADP_TAB_KEY), openedAt: gmGet<number>(ADP_OPENED_KEY, 0), now, fresh: ADP_TAB_FRESH_MS, asked })) return;
+  if (downNow('mykplan')) return false; // ADP is down for maintenance (onSorry): no new tab until then
+  if (!shouldOpenTab({ seen: tabSeen(ADP_TAB_KEY), openedAt: gmGet<number>(ADP_OPENED_KEY, 0), now, fresh: ADP_TAB_FRESH_MS, asked })) return false;
   gmSet(ADP_OPENED_KEY, now);
   gmOpenTab(MYKPLAN_ROOT); // the start page first (entry.ts)
+  return true;
 }
 // the Workforce tab in the background, third, from a signed-in mykplan page (onMykplan): never while one beats or one was
 // opened in the last 5 minutes
@@ -963,6 +965,18 @@ function onViewer(): void {
   seen();
   document.addEventListener('visibilitychange', seen);
   window.addEventListener('focus', seen);
+  // a viewer that closes drops its mark, so another open viewer takes over the timer below
+  window.addEventListener('pagehide', () => { if (gmGet<{ id?: string } | null>(VIEWER_SEEN_KEY, null)?.id === me) gmDelete(VIEWER_SEEN_KEY); });
+  // 👀 on keeps a mykplan tab open (owner 2026-12-07: "you must always do refreshes and keep it open active"): a tab
+  // closed meanwhile opens again in the background once no ADP tab beat for ADP_TAB_FRESH_MS and none was opened in the
+  // last ADP_OPEN_GAP_MS (openAdpTab, adp-sync.ts shouldOpenTab); until then only the viewer's 👀 or reload opened it
+  setInterval(() => {
+    if (gmGet<boolean>(WATCH_KEY, false) !== true || !viewerOpens(gmGet<unknown>(VIEWER_SEEN_KEY, null), me)) return;
+    const seenAt = tabSeen(ADP_TAB_KEY);
+    if (!openAdpTab()) return;
+    const ago = seenAt ? `the last mykplan tab beat ${Math.round((Date.now() - seenAt) / 60_000)} min ago` : 'no mykplan tab was open';
+    act('viewer', SCOPE_401K, 'mykplan tab opened again', 'ok', `${ago}: opened in the background (👀 on)`);
+  }, 60_000);
   gmWatch(FOCUS_BACK_KEY, (raw) => {
     const last = gmGet<{ id: string } | null>(VIEWER_SEEN_KEY, null);
     if (focusBackDue(raw as { at: number } | null, Date.now()) && last?.id === me) { try { window.focus(); } catch { /* no grant */ } }
@@ -1151,7 +1165,7 @@ function onMykplan(): void {
     return { store, saved: await writeAdpSet('adp', { ds: null, store: null, adp: store }, badge, 'adp_mykplan_transactions', sheet) };
   };
   // The past days of the 401k (owner 2026-12-07: every trading day since the first money, on autopilot): one part of
-  // the missing days after each run, at most one part per 30 minutes (shared/adp/mykplan.ts readAdpDays); the store is
+  // the missing days after each run, at most one part per 10 minutes (shared/adp/mykplan.ts readAdpDays); the store is
   // kept every 5 days, the sheet written once per part. A sign-in page or the empty price day throw as in the history read
   const fillDays = async (from: AdpStore): Promise<void> => {
     // only after the tab's days were read back (write): mykplan is never asked for a day the sheet already holds
@@ -1254,6 +1268,19 @@ function onMykplan(): void {
   gmWatch(ADP_COMMAND_KEY, (raw) => takeAdpCommand(raw, false));
   // 👀 on: the history again every hour while this tab is open
   setInterval(() => { if (watching()) void run(false); }, DUE_TICK_MS);
+  // 👀 on: the working tab loads its page again before the session would time out (keep-alive.ts; owner 2026-12-07:
+  // "you must always do refreshes and keep it open active"), never while a read or a part of days runs; the load reads
+  // what is due and goes on with the daily table, as any load does
+  const loadedAt = Date.now();
+  let usedAt = 0;
+  const used = () => { usedAt = Date.now(); };
+  ['pointerdown', 'keydown'].forEach((e) => window.addEventListener(e, used, true));
+  setInterval(() => {
+    const lives = parseSessionLives(gmGet<string | null>(ADP_LIFE_KEY, null)).lives;
+    if (!keepAliveDue({ watching: watching(), lead: adpLeads(), busy, loadedAt, usedAt, now: Date.now(), period: keepAliveMs(lives) })) return;
+    act('mykplan', SCOPE_401K, 'keep-alive reload', 'ok', keepAliveText(lives));
+    location.replace(keepAliveUrl(location.href)); // a GET of the same page, never a form sent again
+  }, KEEP_ALIVE_TICK_MS);
 }
 
 // How long an ADP session lives (owner 2026-12-07, F29 option a: measure first): the last activity of the script on a
@@ -1286,7 +1313,9 @@ function onAdpTimeout(): void {
     const kept = parseAdpStore(gmGet<string>(ADP_KEY, ''));
     const watching = gmGet<boolean>(WATCH_KEY, false) === true;
     const due = !kept || adpDue(kept.at, now);
-    if (held && timeoutNext({ asked, watching, due }) !== 'enter') return;
+    // the daily table still lacks days: with 👀 on the backfill counts as due, it never waits for the hourly read
+    const filling = missingDays(kept).length > 0;
+    if (held && timeoutNext({ asked, watching, due, filling }) !== 'enter') return;
     const down = downNow('mykplan');
     const step = logoffNext({ trips: gmGet<unknown>(ADP_LOGOFF_KEY, null), now, downUntil: down ? down.until : null });
     if (step.next === 'wait') {
@@ -1298,8 +1327,10 @@ function onAdpTimeout(): void {
     gone = true;
     gmSet(ADP_LOGOFF_KEY, step.trips);
     // the ask stays for the signed-in page (takeAdpCommand on load); a stopped read keeps its own mark and its trips
-    const resume = logoffResume({ kept: resumeTries(gmGet<unknown>(ADP_RESUME_KEY, null), now, RESUME_MAX_AGE_MS) > 0, asked, watching, due });
+    const resume = logoffResume({ kept: resumeTries(gmGet<unknown>(ADP_RESUME_KEY, null), now, RESUME_MAX_AGE_MS) > 0, asked, watching, due, filling });
     if (resume === 'mark') gmSet(ADP_RESUME_KEY, nextResume(0, now));
+    const why = asked ? 'a read asked by the viewer' : resume === 'keep' ? 'a stopped read goes on' : resume === 'mark' ? 'the hourly read is due' : filling && watching ? 'the daily table still misses days' : 'the session ended';
+    act('mykplan session ended', SCOPE_401K, 're-entry', 'ok', `to the start page, trip ${step.trips.length} of ${LOGOFF_TRIPS} in 10 min (${why}); it signs in with the saved login when needed`);
     badge.status('mykplan ended the session: going to its start page now (it signs in with the saved login when needed)…');
     // the start page, not the entry: after a Log Off it is the way that gives a fresh session (owner 2026-12-05)
     location.href = MYKPLAN_ROOT;
@@ -1329,6 +1360,7 @@ function onWorkforceLogout(): void {
     }
     gone = true;
     gmSet(WORKFORCE_LOGOFF_KEY, Date.now());
+    act('ADP Workforce logout', SCOPE_PAY, 're-entry', 'ok', `to the start page (${asked ? 'a read asked by the viewer' : 'the hourly read is due'}); the sign-in goes through mykplan`);
     // the ask is taken here; the fresh opening mark sends the signed-in tab to Pay & Tax Statements and reads at once
     gmDelete(WORKFORCE_COMMAND_KEY);
     gmSet(WORKFORCE_OPENED_KEY, Date.now());
@@ -1506,6 +1538,16 @@ function onWorkforce(): void {
   window.addEventListener('hashchange', () => { if (isPayPage(location.hash)) void run(false); });
   // 👀 on: again every hour while this tab is open
   setInterval(() => { if (watching()) void run(false); }, DUE_TICK_MS);
+  // 👀 on: the page loads again before the Workforce session would time out (keep-alive.ts), never while it reads
+  let usedAt = 0;
+  const used = () => { usedAt = Date.now(); };
+  ['pointerdown', 'keydown'].forEach((e) => window.addEventListener(e, used, true));
+  setInterval(() => {
+    const lives = parseSessionLives(gmGet<string | null>(WORKFORCE_LIFE_KEY, null)).lives;
+    if (!keepAliveDue({ watching: watching(), lead: true, busy, loadedAt, usedAt, now: Date.now(), period: keepAliveMs(lives) })) return;
+    act('ADP Workforce', SCOPE_PAY, 'keep-alive reload', 'ok', keepAliveText(lives));
+    location.reload();
+  }, KEEP_ALIVE_TICK_MS);
 }
 
 // ADP's sign-in of Workforce (role.ts workforceSignin): the Workforce tab of the script waits here for a sign-in. It beats

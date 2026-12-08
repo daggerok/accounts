@@ -112,10 +112,12 @@ export const mayLeaveLogoff = (lastAt: unknown, now: number): boolean => typeof 
 /**
  * What the timed-out tab does (owner 2026-12-01: "if session expired we need to open from scratch and login"): mykplan's
  * entry again, so its sign-in types the saved login and the read goes on, when there is a reason to read: a fresh ask of
- * the viewer (a reload), or 👀 on and the hourly read due. Otherwise it waits on the page: signing in only to time out
- * again would bring the sign-in to the front for nothing
+ * the viewer (a reload), or 👀 on and the hourly read due, or 👀 on and the daily table still missing days (`filling`,
+ * owner 2026-12-07: "you must always do refreshes and keep it open active": the backfill does not wait for the hourly
+ * read). Otherwise it waits on the page: signing in only to time out again would bring the sign-in to the front for nothing
  */
-export const timeoutNext = (s: { asked: boolean; watching: boolean; due: boolean }): 'enter' | 'wait' => (s.asked || (s.watching && s.due) ? 'enter' : 'wait');
+export const timeoutNext = (s: { asked: boolean; watching: boolean; due: boolean; filling?: boolean }): 'enter' | 'wait' =>
+  (s.asked || (s.watching && (s.due || s.filling === true)) ? 'enter' : 'wait');
 
 /**
  * mykplan's Log Off page never stays on screen (owner 2026-12-07: "after login we saw that page on a screen and nothing
@@ -151,9 +153,10 @@ export function logoffNext(s: { trips: unknown; now: number; downUntil: number |
   return { next: 'go', trips: trips.concat(s.now) };
 }
 /**
- * A trip from the Log Off page carries the mark of a read (the signed-in page reads at once) only when one is wanted: a
- * fresh ask of the viewer, or 👀 on and the hourly read due; a mark a stopped read left before its sign-in is kept as it
- * is (its trips count on). Otherwise the signed-in page reads only what is due, as on any page load
+ * A trip from the Log Off page carries the mark of a read (the signed-in page reads the history at once) only when one is
+ * wanted: a fresh ask of the viewer, or 👀 on and the hourly read due; a mark a stopped read left before its sign-in is
+ * kept as it is (its trips count on). Days still missing (`filling`) need no mark: every signed-in page load runs the next
+ * part of the daily table when its gap passed, so the history is not read again for them
  */
-export const logoffResume = (s: { kept: boolean; asked: boolean; watching: boolean; due: boolean }): 'keep' | 'mark' | 'none' =>
-  (s.kept ? 'keep' : timeoutNext(s) === 'enter' ? 'mark' : 'none');
+export const logoffResume = (s: { kept: boolean; asked: boolean; watching: boolean; due: boolean; filling?: boolean }): 'keep' | 'mark' | 'none' =>
+  (s.kept ? 'keep' : timeoutNext({ asked: s.asked, watching: s.watching, due: s.due }) === 'enter' ? 'mark' : 'none');
