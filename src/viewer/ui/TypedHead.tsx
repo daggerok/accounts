@@ -4,6 +4,7 @@ import { COL_TYPE_CLASSES } from '../../shared/filter-engine';
 import { TYPE_HELP, TYPE_LABELS, TYPE_NAMES, TYPE_PLACEHOLDERS, compile, type ColumnType, type Sort } from '../../shared/typed-columns';
 import { t } from '../app/i18n';
 import { ChoiceFilter } from './ChoiceFilter';
+import type { ChoiceMatch } from '../../shared/choice-filter';
 
 // The head of every table (owner 2026-11-24: type autodetection, sort and a filter for every column, in Positions and in
 // the ⤢ tables, like the investments apps): a row of column names, each a sort button with its ▲ ▼ and the badge of the
@@ -12,9 +13,10 @@ import { ChoiceFilter } from './ChoiceFilter';
 // `wrap`: a narrow column whose extras may go to a second line (the Positions Symbol column, 120 px)
 // `choices`: the values to pick from a list before the column's name (ui/ChoiceFilter.tsx); the picks go into its filter
 // text. Without them a text column whose words repeat gets the list found in its rows (TableControl.enums)
+// `match`: how a pick of its list matches a cell, the whole cell or one word in it (shared/choice-filter.ts ChoiceMatch)
 // `noFilter`: a column with nothing to filter by (an action like Fund.'s ↗): no input under its name
 // `center`: the name and the values in the middle of the column (a one-letter column such as F)
-export interface HeadColumn { key: string; label: string; hint?: string; wrap?: boolean; choices?: readonly string[]; noFilter?: boolean; center?: boolean }
+export interface HeadColumn { key: string; label: string; hint?: string; wrap?: boolean; choices?: readonly string[]; match?: ChoiceMatch; noFilter?: boolean; center?: boolean }
 
 /** what a table hands its head: the state and what a click or typing does to it (useTypedTable, or Positions from prefs) */
 export interface TableControl {
@@ -138,7 +140,7 @@ export function TypedHead({ cols, control, className, th = '', filterTh = '', ex
                 {(() => {
                   const type = control.types[c.key] ?? 'string';
                   const choices = c.choices ?? (type === 'string' || type === 'frequency' ? control.enums?.[c.key] : undefined);
-                  return choices && choices.length > 0 ? <ChoiceFilter label={c.label} choices={choices} value={control.filters[c.key] ?? ''} onChange={(v) => control.onFilter(c.key, v)} /> : null;
+                  return choices && choices.length > 0 ? <ChoiceFilter label={c.label} choices={choices} match={c.match} value={control.filters[c.key] ?? ''} onChange={(v) => control.onFilter(c.key, v)} /> : null;
                 })()}
                 {/* pb-0.5: the name's last line stands on the middle line of the 18 px type badge (and of the columns icon in
                     Positions), not 2 px under it: measured in the browser, the name box is 13.2 px and all are bottom-aligned */}

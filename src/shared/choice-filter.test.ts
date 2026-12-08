@@ -59,3 +59,24 @@ test('All picks every value, None takes every pick out; typed parts stay; the bu
   expect(listButtons('="Monthly"', choices)).toEqual({ all: true, none: true });
   expect(listButtons(pickAll('', choices), choices)).toEqual({ all: false, none: true }); // all picked: All does nothing
 });
+
+test('contains: a pick is the bare value, a cell holding several values is found by any of them; comma = OR', () => {
+  const rows = ['PWH PWL', 'PML', '', 'ATH PQH', 'PMH'].map((sweep) => ({ sweep }));
+  const cols = [{ key: 'sweep', text: (r: { sweep: string }) => r.sweep }];
+  const found = (filter: string) => filterRows(rows, cols, { sweep: 'string' }, { sweep: filter }).map((r) => r.sweep);
+  const chips = ['PWL', 'PWH', 'PML', 'PMH', 'PQL', 'PQH', 'PYL', 'PYH', 'ATH'];
+  expect(choicePart('PWL', 'contains')).toBe('PWL');
+  // an exact pick would never find the cell with two chips
+  expect(found(toggleChoice('', 'PWL'))).toEqual([]);
+  expect(found(toggleChoice('', 'PWL', 'contains'))).toEqual(['PWH PWL']);
+  const sells = toggleChoice(toggleChoice('', 'PMH', 'contains'), 'ATH', 'contains');
+  expect(sells).toBe('PMH, ATH');
+  expect(found(sells)).toEqual(['ATH PQH', 'PMH']);
+  expect(pickedChoices(sells, chips, 'contains')).toEqual(['PMH', 'ATH']);
+  expect(toggleChoice(sells, 'PMH', 'contains')).toBe('ATH');
+  expect(listButtons(sells, chips, 'contains')).toEqual({ all: true, none: true });
+  expect(pickAll('', chips, 'contains')).toBe(chips.join(', '));
+  expect(clearChoices('>x, PMH, ATH', chips, 'contains')).toBe('>x');
+  // an exact pick of the same word is not a contains pick
+  expect(pickedChoices('="PMH"', chips, 'contains')).toEqual([]);
+});

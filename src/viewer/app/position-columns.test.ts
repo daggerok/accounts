@@ -3,8 +3,10 @@
 import { expect, test } from 'bun:test';
 import type { Position } from '../../shared/model';
 import { columnTypes, filterRows } from '../../shared/typed-columns';
-import { FIELD_COLUMNS, NEW_COLUMN_KEYS, RANGE52_PCT, RANGE_KEYS, bandStarts, columnBand, fieldText, fieldValue, isRangeKey, positionColumn, sortPositions } from './position-columns';
+import { FIELD_COLUMNS, LEVEL_COLUMNS, NEW_COLUMN_KEYS, NEW_COLUMNS_BY_V, RANGE52_PCT, RANGE_KEYS, bandStarts, columnBand, fieldText, fieldValue, isCandleKey, isRangeKey, positionColumn, sortPositions } from './position-columns';
 import { RANGE_WINDOWS, type SymbolRanges } from '../../shared/price-ranges';
+import type { Candle, SymbolCandles } from '../../shared/price-candles';
+import { setCandleClock } from './price-candles';
 
 // made-up positions
 const pos = (symbol: string, more: Partial<Position> = {}): Position => ({ account: 'A', kind: 'position', symbol, description: `${symbol} DEMO`, fields: {}, ...more });
@@ -161,4 +163,46 @@ test('52W range %: where the last price sits in our own 1Y range, sorted and fil
   expect(isRangeKey('high52')).toBe(false);
   expect(columnBand(RANGE52_PCT)).toBe('range');
   expect(bandStarts(['dripAdj', RANGE52_PCT, 'marketCap', 'high52'])).toEqual([1, 2]);
+});
+
+// made-up candles, the feed's last day Friday 2026-12-04 (the reader's today is set below): B = the week before, P = the last closed week
+const candles = (P: Candle, more: Partial<SymbolCandles> = {}): SymbolCandles => ({ asOf: '2026-12-04', close: 50, since: '2012-05-18', D: [null, ['2026-12-03', 49, 49, 49], ['2026-12-04', 50, 50, 50]], W: [['2026-11-16', 40, 50, 45], P, ['2026-11-30', 48, 50, 50]], M: [null, null, ['2026-12-01', 48, 50, 50]], Q: [null, null, null], Y: [null, null, null], ath: [null, [60, '2026-01-05']], source: 'stocks', ...more });
+
+test('the candle columns: a band of their own after our ranges, hidden once by columns version 15', () => {
+  const keys = LEVEL_COLUMNS.map((c) => c.key).concat('athPct', 'sweep');
+  expect(keys).toEqual(['pdlPct', 'pdhPct', 'pwlPct', 'pwhPct', 'pmlPct', 'pmhPct', 'pqlPct', 'pqhPct', 'pylPct', 'pyhPct', 'athPct', 'sweep']);
+  expect(NEW_COLUMNS_BY_V[15]).toEqual(keys);
+  keys.forEach((k) => { expect(isCandleKey(k)).toBe(true); expect(isRangeKey(k)).toBe(false); expect(columnBand(k)).toBe('level'); });
+  expect(isCandleKey('range1w')).toBe(false);
+  // a line before PDL %, one after Sweep
+  expect(bandStarts(['dripAdj', 'range52Pct', 'pwlPct', 'sweep', 'todayGlPct'])).toEqual([1, 2, 4]);
+});
+
+test('a level column sorts and filters by the last price against the previous candle; ATH % never above 0; empty cells last', () => {
+  setCandleClock(() => Date.UTC(2026, 11, 4, 18));
+  const ps = [
+    pos('DIP', { lastPrice: 38, candles: candles(['2026-11-23', 39, 46, 44]) }), // swept the low 40, closed back above: PWL
+    pos('TOP', { lastPrice: 49, candles: candles(['2026-11-23', 42, 52, 48]) }), // swept the high 50, closed back under: PWH
+    pos('BOTH', { lastPrice: 41, candles: candles(['2026-11-23', 38, 51, 45]) }), // an outside week: both
+    pos('NONE', { lastPrice: 10 }),
+  ];
+  const pwl = positionColumn('pwlPct');
+  expect(pwl.value!(ps[0]!)).toBeCloseTo((38 / 39 - 1) * 100);
+  expect(pwl.text(ps[0]!)).toBe('-2.56%');
+  expect(pwl.text(ps[3]!)).toBe('--');
+  expect(columnTypes([pwl], ps).types.pwlPct).toBe('percent');
+  expect(syms(sortPositions(ps, 'pwlPct', 1))).toBe('DIP BOTH TOP NONE');
+  expect(syms(filterRows(ps, [pwl], { pwlPct: 'percent' }, { pwlPct: '<0' }))).toBe('DIP');
+  const ath = positionColumn('athPct');
+  expect(ath.value!(ps[1]!)).toBeCloseTo((49 / 60 - 1) * 100);
+  expect(ath.value!(pos('NEW', { lastPrice: 70, candles: candles(['2026-11-23', 42, 52, 48]) }))).toBe(0);
+  // Sweep: the chips as text, A to Z = the strongest first (two chips over one), empty cells last both ways
+  const sweep = positionColumn('sweep');
+  expect(ps.map((p) => sweep.text(p))).toEqual(['PWL', 'PWH', 'PWH PWL', '']);
+  expect(columnTypes([sweep], ps).types.sweep).toBe('string');
+  expect(syms(sortPositions(ps, 'sweep', 1))).toBe('BOTH DIP TOP NONE');
+  expect(syms(sortPositions(ps, 'sweep', -1))).toBe('DIP TOP BOTH NONE');
+  expect(syms(filterRows(ps, [sweep], { sweep: 'string' }, { sweep: 'PWL' }))).toBe('DIP BOTH');
+  expect(syms(filterRows(ps, [sweep], { sweep: 'string' }, { sweep: 'PWH, PMH' }))).toBe('TOP BOTH');
+  setCandleClock(null);
 });

@@ -5,7 +5,8 @@
 import { expect, test } from 'bun:test';
 import type { Position } from '../../shared/model';
 import { RANGE_WINDOWS, type SymbolRanges } from '../../shared/price-ranges';
-import { BRANDS_URL, RANGES_GAP_MS, RANGES_RETRY_MS, STOCKS_RANGES_URL, feedUrls, loadRanges, parseBrands, rangesDue, rangesFromJson, rangesToJson, withRanges, type Fetcher, type RangesState } from './price-ranges';
+import { BRANDS_URL, feedUrls, parseBrands, type Fetcher } from './feeds';
+import { RANGES_FILE, RANGES_GAP_MS, RANGES_RETRY_MS, STOCKS_RANGES_URL, loadRanges, rangesDue, rangesFromJson, rangesToJson, withRanges, type RangesState } from './price-ranges';
 
 const NOW = Date.UTC(2026, 11, 6, 12);
 const nine = (x: number) => RANGE_WINDOWS.map(() => x);
@@ -24,7 +25,7 @@ const fake = (files: Record<string, unknown>, seen: string[] = []): Fetcher => a
 };
 
 test('the files: Stocks first, then one per brand of the hub', () => {
-  expect(feedUrls(parseBrands(BRANDS))).toEqual([
+  expect(feedUrls(parseBrands(BRANDS), RANGES_FILE)).toEqual([
     { url: 'https://daggerok.github.io/Stocks/api/stocks/ranges.json', source: 'stocks' },
     { url: ONE_URL, source: 'etfs' },
     { url: TWO_URL, source: 'etfs' },

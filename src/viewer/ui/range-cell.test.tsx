@@ -40,13 +40,13 @@ test('Positions: our range % columns right after the DRIPs in ascending order, 5
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { Positions } = await import('./Positions');
-  const { ranges } = await import('../app/price-ranges');
+  const { RANGES } = await import('../app/price-ranges');
   const { setPrefs, DEFAULT_PREFS } = await import('../app/prefs');
   const { lang } = await import('../app/i18n');
   setPrefs({ columns: [], hidden: DEFAULT_PREFS.hidden.slice(), search: '', filters: {}, merge: false });
   const nine = (x: number | null) => RANGE_WINDOWS.map(() => x);
   const young = { asOf: '2026-12-04', close: 24.1, since: '2025-03-05', low: [23.3, 23.3, 23.3, 19.75, 19.75, null, null, null, null], high: [24.1, 24.8, 24.8, 24.8, 24.8, null, null, null, null], source: 'stocks' as const };
-  ranges.set({ bySource: { stocks: { BBBB: young }, etfs: { EEEE: { asOf: '2026-12-04', close: 50, since: '2012-05-18', low: nine(40), high: nine(60), source: 'etfs' } } }, loadedAt: Date.now(), failed: [], brands: [], asked: ['BBBB', 'EEEE', 'NNNN'] });
+  RANGES.store.set({ bySource: { stocks: { BBBB: young }, etfs: { EEEE: { asOf: '2026-12-04', close: 50, since: '2012-05-18', low: nine(40), high: nine(60), source: 'etfs' } } }, loadedAt: Date.now(), failed: [], brands: [], asked: ['BBBB', 'EEEE', 'NNNN'] });
   const acct: Account = { number: 'T0000001', name: 'Demo', group: 'G', balance: 1000, asOf: '' };
   const pos = (symbol: string, lastPrice: number): Position => ({ account: acct.number, kind: 'position', symbol, description: `${symbol} DEMO`, quantity: 1, lastPrice, currentValue: lastPrice, fields: {} });
   const ds: Dataset = { version: 1, builtAt: '2026-12-06T15:00:00Z', asOf: null, warnings: [], accounts: [acct], positions: [pos('BBBB', 24.05), pos('EEEE', 55), pos('NNNN', 10)] };

@@ -125,6 +125,9 @@ export interface TypedColumn<T> {
   value?: (row: T) => number | null | undefined;
   /** the type when the text cannot tell it (a duration "12:40" reads as a time of day); a picked type still wins */
   type?: ColumnType;
+  /** a text column's own order (the Sweep chips by strength): the number its cells sort by as text, smaller first in A
+   * to Z; an empty cell stays last */
+  rank?: (row: T) => number;
 }
 
 // ---- payment frequency: an ordinal, compared by payments a year ----------------------------------------------------
@@ -215,13 +218,13 @@ export function cellNumber<T>(col: TypedColumn<T>, row: T, type: ColumnType): nu
  */
 export function sortRows<T>(rows: T[], col: TypedColumn<T>, type: ColumnType, dir: 1 | -1): T[] {
   const keyed = rows.map((row, i) => {
-    if (type === 'string') { const text = col.text(row).trim(); return { row, i, text, num: 0, empty: isEmptyCell(text) }; }
+    if (type === 'string') { const text = col.text(row).trim(); return { row, i, text, num: col.rank ? col.rank(row) : 0, empty: isEmptyCell(text) }; }
     const num = cellNumber(col, row, type);
     return { row, i, text: '', num, empty: Number.isNaN(num) };
   });
   keyed.sort((a, b) => {
     if (a.empty || b.empty) return a.empty === b.empty ? a.i - b.i : a.empty ? 1 : -1;
-    const d = type === 'string' ? a.text.localeCompare(b.text, undefined, { numeric: true, sensitivity: 'base' }) : a.num - b.num;
+    const d = type === 'string' && !col.rank ? a.text.localeCompare(b.text, undefined, { numeric: true, sensitivity: 'base' }) : a.num - b.num;
     return d ? d * dir : a.i - b.i;
   });
   return keyed.map((k) => k.row);

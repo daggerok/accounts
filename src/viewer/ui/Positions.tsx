@@ -5,15 +5,20 @@ const toneOf = (v: unknown): TaxTone => (v === 'free' || v === 'qualified' || v 
 import { SlidersIcon } from './icons';
 import type { Account, Dataset, Position } from '../../shared/model';
 import { dripMin, dripMinAdj, dripMinAdjUsd, weightedRate, positionsIn, rowDrip, rowDripAdj, rowDripAdjUsd, securities, totalsOf } from '../app/derive';
-import { FIELD_COLUMNS, RANGE_KEYS, bandStarts, fieldText, fieldValue, isRangeKey, positionColumn, type FieldGroup } from '../app/position-columns';
+import { ATH_COL, FIELD_COLUMNS, LEVEL_COLUMNS, RANGE_KEYS, SWEEP_COL, bandStarts, fieldText, fieldValue, isCandleKey, isRangeKey, positionColumn, type FieldGroup } from '../app/position-columns';
 import { RANGE_WINDOWS } from '../../shared/price-ranges';
-import { withRanges } from '../app/price-ranges';
-import { useRanges } from './useRanges';
+import { RANGES, withRanges } from '../app/price-ranges';
+import { CANDLES, candleToday, withCandles } from '../app/price-candles';
+import { SWEEP_CHIPS, sweeps } from '../../shared/price-candles';
+import { useFeed } from './useFeed';
+import { ATH_HINT, ATH_LABEL, LEVEL_HINT, SWEEP_HINT, SWEEP_LABEL, levelLabel } from './LevelHints';
+import { AthCell, LevelCell } from './LevelCell';
+import { SweepChips } from './SweepChips';
 import { RangeCell } from './RangeCell';
 import { RANGE_HINT, RANGE_LABEL } from './RangeHints';
 import { RangePctCell } from './RangePct';
 import { mergeOn, mergePositions, totalPosition, type MergeKind } from '../app/merge';
-import { enumColumns } from '../../shared/choice-filter';
+import { enumColumns, type ChoiceMatch } from '../../shared/choice-filter';
 import { activeFilters, columnTypes, nextSort, rowTest, sortRows, withFilter, withType } from '../../shared/typed-columns';
 import { NoMatch, TypedHead, type HeadColumn, type TableControl } from './TypedHead';
 import { lang, t } from '../app/i18n';
@@ -43,7 +48,7 @@ import { DASH, bigUsd, maskAccount, pct, qty, signedPct, signedUsd, signedUsdPct
 // Fidelity's. Columns are chosen in a window like the ⤢ of the cards and remembered. Every column has a detected type,
 // sorts by it and has a filter under its name (owner 2026-11-24; TypedHead, what a column reads: app/position-columns.ts)
 // `merge`: how the column joins a ticker's rows of several accounts when merge is on (app/merge.ts), chosen with the column
-interface Col { key: string; label: string; group: string; merge: MergeKind; hint?: string; noFilter?: boolean; center?: boolean; full?: string; cell: (p: Position) => React.ReactNode; total?: (ps: Position[], a: Account[]) => React.ReactNode; weighed?: boolean }
+interface Col { key: string; label: string; group: string; merge: MergeKind; hint?: string; noFilter?: boolean; center?: boolean; full?: string; choices?: readonly string[]; match?: ChoiceMatch; cell: (p: Position) => React.ReactNode; total?: (ps: Position[], a: Account[]) => React.ReactNode; weighed?: boolean }
 
 const sum = (ps: Position[], f: (p: Position) => number | undefined) => ps.reduce((s, p) => s + (f(p) ?? 0), 0);
 // a total with nothing to weigh stays empty, not "--": the row is a total, not a position
@@ -104,6 +109,16 @@ const rangeCols = (): Col[] => {
   const label = RANGE_LABEL();
   return RANGE_WINDOWS.map((w) => ({ key: RANGE_KEYS[w], merge: 'static' as MergeKind, group: OURS(), label: label[w], hint: RANGE_HINT(w), cell: (p: Position) => <RangePctCell p={p} w={w} /> }));
 };
+// The candle levels (owner 2026-12-07, plan swing-low-screener section 0: "PDL % PDH % PWL % PWH % PML % PMH % PQL % PQH %
+// PYL % PYH % ATH % and Sweep"): the last price against the previous candle's lowest and highest daily close, ATH %, and
+// the confirmed sweeps as chips, right after our ranges behind a thin line, static over accounts like the ranges; all
+// hidden by default (app/position-columns.ts NEW_COLUMNS_BY_V 15). Sweep offers its nine chips in a list; a pick finds
+// a cell holding the chip among others (contains)
+const levelCols = (): Col[] => [
+  ...LEVEL_COLUMNS.map((c) => ({ key: c.key, merge: 'static' as MergeKind, group: OURS(), label: levelLabel(c.tf, c.side), hint: LEVEL_HINT(c.tf, c.side), cell: (p: Position) => <LevelCell p={p} tf={c.tf} side={c.side} /> })),
+  { key: ATH_COL, merge: 'static', group: OURS(), label: ATH_LABEL, hint: ATH_HINT(), cell: (p: Position) => <AthCell p={p} /> },
+  { key: SWEEP_COL, merge: 'static', group: OURS(), label: SWEEP_LABEL, hint: SWEEP_HINT(), choices: SWEEP_CHIPS, match: 'contains', cell: (p: Position) => <SweepChips p={p} list={sweeps(p.candles, candleToday())} /> },
+];
 const lowHigh = (p: Position): string => { const lo = p.fields.day_range_low; const hi = p.fields.day_range_high; return typeof lo === 'number' && typeof hi === 'number' ? `${usd(lo)} - ${usd(hi)}` : DASH; };
 
 // The merge kind of each column (owner 2026-11-25, merge): "Today's $ should have sum of all Today's $ for all accounts.
@@ -132,6 +147,7 @@ export const COLUMNS = (): Col[] => [
   { key: 'drip', merge: 'sum', label: t('Non-adj. DRIP'), group: OURS(), hint: DRIP_HINT(), cell: (p) => dripOf(p, (d) => <DripValue value={d.shares} as="shares" />) },
   { key: 'dripAdj', merge: 'sum', label: 'DRIP', group: OURS(), hint: DRIP_ADJ_HINT(), cell: (p) => { const d = rowDripAdj(p); return d === null ? DASH : <DripValue value={d.shares} as="shares" />; } },
   ...rangeCols(),
+  ...levelCols(),
   { key: 'todayGlPct', merge: 'recomputed', group: GL(), label: t("Today's %"), hint: t("Today's gain/loss %"), cell: (p) => glCell(p.todayGlPct, signedPct(p.todayGlPct)), total: (_ps, a) => { const x = totalsOf(a); return glCell(x.todayGlPct ?? undefined, signedPct(x.todayGlPct)); } },
   { key: 'todayGl', merge: 'sum', group: GL(), label: t("Today's $"), hint: t("Today's gain/loss $"), cell: (p) => glCell(p.todayGl, signedUsd(p.todayGl)), total: (_ps, a) => { const x = totalsOf(a); return glCell(x.todayGl, signedUsd(x.todayGl)); } },
   { key: 'totalGlPct', merge: 'recomputed', group: GL(), label: t('Total %'), hint: t('Total gain/loss %'), cell: (p) => glCell(p.totalGlPct, signedPct(p.totalGlPct)), total: (_ps, a) => { const x = totalsOf(a); return glCell(x.totalGlPct ?? undefined, signedPct(x.totalGlPct)); } },
@@ -173,6 +189,9 @@ const OVERSCAN = 12;
 // only the columns that draw a bar keep a design width; a column of text is as wide as its widest value (owner
 // 2026-11-28: Frequency was 160 px for the word Quarterly)
 const WIDE: Record<string, number> = { high52: 150, dayRange: 160 };
+// on a phone the Sweep chips stand in one line, three of them in view (a fourth scrolls inside the cell): the plain phone
+// column (60 to 84 px) wrapped them one under another and made the row taller than the others
+const PHONE_WIDE: Record<string, number> = { sweep: 112 };
 // every column name on one line (owner 2026-11-25: "they all must be one-liners"): a column is at least as wide as its
 // name in the header font, plus the cell padding, the type badge and room for the sort arrow, in any language
 let ruler: CanvasRenderingContext2D | null | undefined;
@@ -212,7 +231,7 @@ const measureValue = (text: string): number => {
 // elsewhere a column is as wide as what it holds (app/fit.ts columnWidth, owner 2026-11-28): `widest` is the width of
 // its widest value among the positions, `sorted` says the sort arrow stands in its head
 const width = (c: { key: string; label: string; noFilter?: boolean }, phone = 0, widest = 0, sorted = false): number => (phone
-  ? (WIDE[c.key] ? Math.round(WIDE[c.key]! * 0.62) : phone)
+  ? (PHONE_WIDE[c.key] ?? (WIDE[c.key] ? Math.round(WIDE[c.key]! * 0.62) : phone))
   : columnWidth({ head: nameRoom(c.label, nameWidth, sorted ? ARROW : 0) + HEAD_PAD, value: c.noFilter ? 0 : widest, fixed: WIDE[c.key], min: c.noFilter ? 0 : undefined }));
 const SYMBOL = 'symbol';
 // what a total of found rows shows: the columns that add up or are worked out from sums, when they hold money or percents
@@ -240,7 +259,7 @@ const Cols = memo(function Cols({ cols, phone, needs }: { cols: { key: string; l
 // columns (new with the language too), the sort, the filters or the counts change
 const PositionsHead = memo(function PositionsHead({ cols, control, tableWidth, phone, needs, shown, total, on, showCols, colsButton, onCols }: { cols: Col[]; control: TableControl; tableWidth: number; phone: number; needs: Needs; shown: number; total: number; on: number; showCols: boolean; colsButton: React.RefObject<HTMLButtonElement | null>; onCols: (open: boolean) => void }) {
   const head: HeadColumn[] = [{ key: SYMBOL, label: t('Symbol'), wrap: true }];
-  cols.forEach((c) => head.push({ key: c.key, label: c.label, hint: c.hint, noFilter: c.noFilter, center: c.center }));
+  cols.forEach((c) => head.push({ key: c.key, label: c.label, hint: c.hint, noFilter: c.noFilter, center: c.center, choices: c.choices, match: c.match }));
   return (
     <table className={`pos-table border-separate border-spacing-0 text-sm ${phone ? 'compact' : ''}`} style={{ tableLayout: 'fixed', width: tableWidth, minWidth: '100%' }}>
       <Cols cols={cols} phone={phone} needs={needs} />
@@ -291,10 +310,13 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   // the price ranges 1W to 10Y (app/price-ranges.ts): read only while a range column is shown, sorted by or filtered;
   // looked for over every held symbol, so a switch of the accounts shown asks for nothing new
   const held = useMemo(() => Array.from(new Set(ds.positions.filter((p) => p.kind === 'position' && p.symbol).map((p) => p.symbol))).sort(), [ds.positions]);
-  const rangesOn = cols.some((c) => isRangeKey(c.key)) || isRangeKey(pr.sort.key) || Object.keys(pr.filters).some((k) => isRangeKey(k) && !!pr.filters[k]!.trim());
-  const rangesState = useRanges(rangesOn, held);
+  const inUse = (is: (key: string) => boolean): boolean => cols.some((c) => is(c.key)) || is(pr.sort.key) || Object.keys(pr.filters).some((k) => is(k) && !!pr.filters[k]!.trim());
+  const rangesState = useFeed(RANGES, inUse(isRangeKey), held);
+  // the candles (app/price-candles.ts): read the same way, only while a candle column is shown, sorted by or filtered
+  const candlesState = useFeed(CANDLES, inUse(isCandleKey), held);
   // the third source: Fidelity's own price history of held funds, read once a day by the userscript (fidelity_price_ranges)
-  const all = useMemo(() => withRanges(base, rangesState, ds.ranges), [base, rangesState, ds.ranges]);
+  const ranged = useMemo(() => withRanges(base, rangesState, ds.ranges), [base, rangesState, ds.ranges]);
+  const all = useMemo(() => withCandles(ranged, candlesState), [ranged, candlesState]);
   const several = accounts.length > 1;
   // the table glows when a new read changed the shown positions (app/pulse.ts)
   const pulseOn = usePulse({ key: useMemo(() => pulseKey(all.map((p) => [p.account, p.symbol, p.quantity, p.lastPrice])), [all]), version: ds.builtAt, site: 'fidelity' }, t('Positions'));
@@ -479,7 +501,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
       {/* one rounded box: the header table on top, the rows below it in their own scroll box; both tables share the column
           widths and neither has a scrollbar of its own (they line up), the rows' bars lie in the gutters (GutterScrollbars) */}
       <div ref={wrap} data-pulse={pulseOn ? 'on' : undefined} className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700" style={{ height: fill ?? '70vh' }} data-positions-box>
-        {/* the thin dividers between F, the DRIPs, the price ranges and the Fidelity columns, in both tables (app/position-columns.ts bandStarts) */}
+        {/* the thin dividers between F, the DRIPs, the price ranges, the candle levels and the Fidelity columns, in both tables (app/position-columns.ts bandStarts) */}
         <style data-dividers>{dividerCss(bandStarts(cols.map((c) => c.key)))}</style>
         {/* head-scroll: clipped with a mouse, a sideways swipe scrolls it on a touch screen (index.css) */}
         <div ref={headBox} className="head-scroll flex-none bg-white dark:bg-[#0f172a]" data-positions-head>
