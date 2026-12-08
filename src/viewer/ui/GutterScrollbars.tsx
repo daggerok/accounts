@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { controlUnder, gutterBars, movedAxes, scrollFor, type Bar } from '../app/gutter-bars';
+import { gutterBars, movedAxes, scrollFor, type Bar } from '../app/gutter-bars';
 import { gutterSides, type GutterSide } from '../app/gutter-sides';
 import { shownMs } from '../app/scroll-shown';
 import { useStore } from './useStore';
@@ -10,7 +10,8 @@ import { useStore } from './useStore';
 // (app/gutter-bars.ts says where): the box carries `scrollbar-hidden`, so its own bars take no room and cover no value.
 // They show while the box scrolls and the seconds chosen in ⚙️ Settings after (app/scroll-shown.ts; only the bars of the
 // way it moved: a scroll down shows no sideways bar), and while the pointer is over them; the thumb drags, a press on the
-// track moves the thumb there. `frame`: the card around the box (default: the closest .card)
+// track moves the thumb there. A control that floats in a gutter (data-over-bars) is drawn over the bars and takes its
+// own press (index.css .gutter-bar). `frame`: the card around the box (default: the closest .card)
 type Dir = 'v' | 'l' | 'h' | 't'; // the right and left gutters scroll down, the bottom and top ones sideways
 const across = (d: Dir): boolean => d === 'h' || d === 't';
 // the side chosen in ⚙️ Settings for each bar (app/gutter-sides.ts)
@@ -92,9 +93,6 @@ export function GutterScrollbars({ box, frame }: { box: React.RefObject<HTMLElem
     const b = live.current[dir];
     if (!b || e.button !== 0) return;
     e.preventDefault();
-    // a control in the gutter under the track (Clear Filters) gets the press instead of the bar
-    const control = controlUnder(document.elementsFromPoint(e.clientX, e.clientY));
-    if (control) { control.click(); return; }
     const along = !across(dir) ? e.clientY : e.clientX;
     const onThumb = along >= b.start + b.at && along <= b.start + b.at + b.thumb;
     // a press on the track brings the thumb's middle there, then it drags from there
@@ -105,8 +103,7 @@ export function GutterScrollbars({ box, frame }: { box: React.RefObject<HTMLElem
   };
   const move = (e: React.PointerEvent<HTMLDivElement>): void => {
     const d = drag.current;
-    // over such a control the track shows the hand of a button, not its own arrow
-    if (!d) { e.currentTarget.style.cursor = controlUnder(document.elementsFromPoint(e.clientX, e.clientY)) ? 'pointer' : ''; return; }
+    if (!d) return;
     scrollTo(d.dir, d.at + (!across(d.dir) ? e.clientY : e.clientX) - d.from);
   };
   const up = (): void => { drag.current = null; };

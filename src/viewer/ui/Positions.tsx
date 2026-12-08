@@ -490,10 +490,10 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
           2026-11-25: "button clear filters should not make our panels jump, it must be on top, like in between two panels
           ... when we click it should not change structure of our page"): it floats in the middle of the gutter between
           the tabs panel and the table (16 px, 24 px on a big screen: main's top padding), taking no room; the filters of
-          hidden columns count too. The top gutter bar (Above) lies over the same strip: data-over-bars lets the button win the
-          press (GutterScrollbars, owner 2026-12-04) */}
+          hidden columns count too. The top gutter bar (Above) runs through the same strip: data-over-bars draws the button over
+          it, so it stays whole and takes its own press while the bar shows, is hovered or dragged (index.css .gutter-bar) */}
       {on > 0 && (
-        <button type="button" className="hit absolute left-1/2 top-0 z-10 -translate-x-1/2 -translate-y-[calc(50%+0.5rem)] rounded-md border border-[var(--brand-ring)] bg-white px-2 text-xs font-medium leading-5 text-[var(--brand-strong)] hover:bg-[var(--brand-soft)] dark:bg-slate-900 lg:-translate-y-[calc(50%+0.75rem)]"
+        <button type="button" className="hit absolute left-1/2 top-0 -translate-x-1/2 -translate-y-[calc(50%+0.5rem)] rounded-md border border-[var(--brand-ring)] bg-white px-2 text-xs font-medium leading-5 text-[var(--brand-strong)] hover:bg-[var(--brand-soft)] dark:bg-slate-900 lg:-translate-y-[calc(50%+0.75rem)]"
           title={t('Clear all {n} filters', { n: on })} onClick={() => setPrefs({ search: '', filters: {} })} data-clear-filters data-over-bars>{t('Clear Filters')}</button>
       )}
       <Zoom open={showCols} title={t('Columns')} origin={colsButton} size="narrow" onClose={() => setShowCols(false)}>

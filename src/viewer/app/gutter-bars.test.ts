@@ -1,7 +1,10 @@
 /// <reference types="bun" />
+/// <reference types="node" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { MIN_THUMB, controlUnder, gutterBars, movedAxes, scrollFor } from './gutter-bars';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { MIN_THUMB, gutterBars, movedAxes, scrollFor } from './gutter-bars';
 
 // a wide window with the 24 px gutter: the card fills the page down to the footer strip, the table box sits inside it
 const view = { width: 1456, height: 829 };
@@ -68,21 +71,20 @@ test('a scroll down shows only the bars that scroll down, a sideways one only th
   expect(movedAxes({ top: 5, left: 5 }, { top: 5, left: 5 })).toEqual({ down: false, across: false });
 });
 
-test('a control in the gutter wins over the bar: the first element under the pointer inside data-over-bars, else none', async () => {
-  const { GlobalRegistrator } = await import('@happy-dom/global-registrator');
-  GlobalRegistrator.register({ url: 'http://localhost/' });
-  try {
-    document.body.innerHTML = '<div class="gutter-bar"></div><button data-over-bars data-clear-filters><span>Clear Filters</span></button><main></main>';
-    const bar = document.querySelector('.gutter-bar')!;
-    const button = document.querySelector<HTMLElement>('[data-clear-filters]')!;
-    const word = button.querySelector('span')!;
-    const page = document.querySelector('main')!;
-    // the bar's track is on top, the button's word under it: the button wins
-    expect(controlUnder([bar, word, button, page])).toBe(button);
-    // nothing of that kind under the pointer: the bar keeps the press
-    expect(controlUnder([bar, page])).toBeNull();
-    expect(controlUnder([])).toBeNull();
-  } finally {
-    await GlobalRegistrator.unregister();
-  }
+test('a control in a gutter (Clear Filters) is drawn over the bars, the bars under the sticky tabs panel', () => {
+  const css = readFileSync(join(__dirname, '..', 'index.css'), 'utf8');
+  const app = readFileSync(join(__dirname, '..', 'ui', 'App.tsx'), 'utf8');
+  const z = (re: RegExp, text: string): number => Number(text.match(re)?.[1]);
+  const bars = z(/\.gutter-bar \{[^}]*z-index: (\d+)/, css);
+  const control = z(/\[data-over-bars\] \{[^}]*z-index: (\d+)/, css);
+  const tabs = z(/ref=\{tabsBox\} className=\{`z-(\d+)/, app);
+  expect(bars).toBeGreaterThan(10); // over the cards' sticky parts and z-10 controls
+  expect(control).toBeGreaterThan(bars);
+  expect(tabs).toBeGreaterThan(control); // the tabs panel and its menus cover both when the page scrolls under it
+  // the button carries no z-10 of its own that would put it back under the bar
+  const positions = readFileSync(join(__dirname, '..', 'ui', 'Positions.tsx'), 'utf8');
+  const at = positions.indexOf('data-clear-filters');
+  const button = positions.slice(positions.lastIndexOf('<button', at), positions.indexOf('\n', at));
+  expect(button).toContain('data-over-bars');
+  expect(button).not.toMatch(/\bz-\d/);
 });

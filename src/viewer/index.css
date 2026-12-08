@@ -40,8 +40,13 @@ html.dark[data-palette='blue'] { --brand: #60a5fa; --brand-soft: #172554; --bran
 .scrollbar-hidden { scrollbar-width: none; }
 .scrollbar-hidden::-webkit-scrollbar { display: none; }
 /* the bars of a table box drawn in the gutters outside its card (ui/GutterScrollbars.tsx), in the same colour and with the
-   same 3 s as the rest; the pointer over a track shows it too */
-.gutter-bar { position: fixed; z-index: 40; opacity: 0; transition: opacity .2s; touch-action: none; }
+   same 3 s as the rest; the pointer over a track shows it too. Their layer (15) lies over the cards and their sticky parts
+   (10 and less) and under the sticky tabs panel (20), its menus and every overlay; a control that floats in a gutter
+   (data-over-bars: Clear Filters of Positions) lies one above them (owner 2026-12-07: "button should be located above a
+   scroll ... even if we moving scrol with mouse button should stay on top"): it is drawn over the bar and takes the
+   press itself, while the bar shows, is hovered or dragged */
+.gutter-bar { position: fixed; z-index: 15; opacity: 0; transition: opacity .2s; touch-action: none; }
+[data-over-bars] { z-index: 16; }
 .gutter-bar[data-shown], .gutter-bar:hover { opacity: 1; }
 .gutter-thumb { position: absolute; border-radius: 9999px; background: var(--scroll-thumb); }
 .gutter-bar[data-dir='v'] .gutter-thumb { left: 3px; width: 6px; }
