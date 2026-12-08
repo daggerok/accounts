@@ -2,7 +2,7 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { ALL_PERIODS, coversPeriod, shortestFirst, chartColumns, chartLevels, chartLevelsShown, periodAlias, withZeroStart, periodGain, periodLabel, periodsFor, shownPeriod, resample, valueRange, combine, mergeHistory, historyRange, parseBalanceHistory, periodSlice, type Period, type Point } from './history';
+import { ALL_PERIODS, coversPeriod, shortestFirst, columnsAt, nearestIndex, resampleAt, chartLevels, chartLevelsShown, periodAlias, withZeroStart, periodGain, periodLabel, periodsFor, shownPeriod, resample, valueRange, combine, mergeHistory, historyRange, parseBalanceHistory, periodSlice, type Period, type Point } from './history';
 
 // weekdays only, like market closes, from 2025-10-15 to 2026-11-20 (a Friday), value = day number
 function closes(from: string, to: string): Point[] {
@@ -164,24 +164,54 @@ test('five value lines while their labels differ, three when the rounding repeat
   expect(chartLevelsShown([5, 5], k)).toEqual([5]);
 });
 
+/** `n` points spread evenly over a plot `w` px wide: the x grid of points one step apart */
+const even = (n: number, w: number) => Array.from({ length: n }, (_, i) => (n > 1 ? (i / (n - 1)) * w : 0));
+
 test('the x grid: sections about as wide as the value lines are apart, each wide enough for a date to its right', () => {
   // 900 px plot, value lines 150 px apart: 6 sections, 5 inner lines over 61 points; the date at the last one (750 px)
   // would reach 832 px, past the last date of the series that starts at 830 px: its line stays, its date goes
   // a wide plot: six sections by the value lines, every inner line with its date
-  expect(chartColumns(61, 900, 150)).toEqual([10, 20, 30, 40, 50]);
+  expect(columnsAt(even(61, 900), 900, 150)).toEqual([10, 20, 30, 40, 50]);
   // a card's 300 px plot with lines 46 px apart: 7 by the rows, but a section must hold one and a half dates and a gap
   // (117 px): two sections, one line in the middle with its date, the last date at the right edge
-  expect(chartColumns(31, 300, 46)).toEqual([15]);
-  expect(chartColumns(5, 800, 200)).toEqual([1, 2, 3]);
+  expect(columnsAt(even(31, 300), 300, 46)).toEqual([15]);
+  expect(columnsAt(even(5, 800), 800, 200)).toEqual([1, 2, 3]);
   // the owner's card (2026-12-03, a 360 px plot, 71 px dates): three sections, two lines, both with dates
-  expect(chartColumns(150, 360, 33, 71)).toEqual([50, 99]);
+  expect(columnsAt(even(150, 360), 360, 33, 71)).toEqual([50, 99]);
   // a line pushed by rounding so its date would touch the last date is not drawn at all, never a line without a date
-  expect(chartColumns(4, 300, 100)).toEqual([]);
+  expect(columnsAt(even(4, 300), 300, 100)).toEqual([]);
   // the same on the left: a first line rounded so close to the left edge that its date would touch the first day's date
-  // is not drawn (4 sections, the first line at 94 px, its date from 59 px; the first day's date ends at 70 + 12)
-  expect(chartColumns(6, 470, 117)).toEqual([3]);
-  expect(chartColumns(2, 900, 150)).toEqual([]);
-  expect(chartColumns(61, 60, 150)).toEqual([]);
+  // is not drawn (4 sections, the first line at 94 px, its date from 59 px; the first day's date ends at 70 + 12); the
+  // middle section (235 px) is as near to the point at 188 as to the one at 282 and takes the earlier one
+  expect(columnsAt(even(6, 470), 470, 117)).toEqual([2]);
+  expect(columnsAt(even(2, 900), 900, 150)).toEqual([]);
+  expect(columnsAt(even(61, 60), 60, 150)).toEqual([]);
+});
+
+test('the x grid on a time axis: each line goes to the point nearest its section, never to a crowd at the left', () => {
+  // 600 px, value lines 150 px apart: 4 sections at 150, 300 and 450 px. Six points crowd the first 100 px (two values a
+  // month), then one at 300 and one at 600 (a value every day stretches less): the line at 150 takes the point at 100,
+  // whose date would touch the first day's date (it starts at 65 px, the first ends at 82), so it is not drawn; 300 takes
+  // the point at 300; 450 is as near to 300 as to 600 and takes 300 again, which already has its line
+  expect(columnsAt([0, 20, 40, 60, 80, 100, 300, 600], 600, 150)).toEqual([6]);
+});
+
+test('nearestIndex: the nearest of a sorted list, the lower one on a tie, -1 for none', () => {
+  expect(nearestIndex([0, 10, 20], 4)).toBe(0);
+  expect(nearestIndex([0, 10, 20], 6)).toBe(1);
+  expect(nearestIndex([0, 10, 20], 5)).toBe(0);
+  expect(nearestIndex([0, 10, 20], 99)).toBe(2);
+  expect(nearestIndex([0, 10, 20], -5)).toBe(0);
+  expect(nearestIndex([], 1)).toBe(-1);
+});
+
+test('resampleAt: equal steps of time along points that stand unevenly', () => {
+  // points at 0, 0.25 and 1 of the time: 3 samples at 0, 0.5 and 1; 0.5 is a third of the way from 0.25 to 1
+  expect(resampleAt([0, 0.25, 1], [0, 1, 4], 3)).toEqual([0, 2, 4]);
+  // evenly placed points give the same as resample
+  expect(resampleAt([0, 0.5, 1], [10, 20, 40], 5)).toEqual(resample([10, 20, 40], 5));
+  expect(resampleAt([0], [7], 3)).toEqual([7, 7, 7]);
+  expect(resampleAt([], [], 3)).toEqual([]);
 });
 
 test('a balance series starts at $0 the day before its first value; an empty or zero-start series stays', () => {

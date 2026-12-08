@@ -25,7 +25,7 @@ test('the grid: value lines, date lines, the plot, then the first and the last d
   const { ChartGrid } = await import('./ChartGrid');
   const { chartFrame } = await import('../app/chart-frame');
   const dates = ['2026-01-02', '2026-01-05', '2026-01-06'];
-  const frame = chartFrame({ values: [100, 110, 120], count: 3, width: 600, height: 220, label: (v) => `$${v}`, lastDate: 'Jan 6, 2026' });
+  const frame = chartFrame({ values: [100, 110, 120], at: [0, 0.5, 1], width: 600, height: 220, label: (v) => `$${v}`, lastDate: 'Jan 6, 2026' });
   const x = (i: number) => frame.pad.l + (i / 2) * frame.w;
   const unmount = await render(
     <svg><ChartGrid frame={frame} width={600} height={220} x={x} dates={dates} label={(v) => `$${v}`}><path data-plot d="M0,0" /></ChartGrid></svg>,

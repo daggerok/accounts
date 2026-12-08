@@ -40,9 +40,10 @@ export interface CandleWindow {
 /**
  * The candles' window. How many fit depends on the plot's width, which depends on the value labels of the candles shown:
  * the window is fitted to the frame of what it shows, at most three times (a narrower window has shorter or equal labels,
- * so it settles at once in practice). `frameOf`: the frame of a window (app/chart-frame.ts chartFrame of its candles)
+ * so it settles at once in practice). `frameOf`: the frame of a window (app/chart-frame.ts chartFrame of its candles);
+ * `fit`: how many of the newest candles fit on a plot that wide (`fitByTime` on a time axis)
  */
-export function candleWindow(items: readonly Dated[], from: number, span: Span | null, frameOf: (win: Win) => ChartFrame): CandleWindow {
+export function candleWindow(items: readonly Dated[], from: number, span: Span | null, frameOf: (win: Win) => ChartFrame, fit: (w: number) => number = candlesThatFit): CandleWindow {
   const count = items.length;
   const start = Math.max(0, Math.min(from, count - 1));
   const place = (max: number) => {
@@ -53,11 +54,25 @@ export function candleWindow(items: readonly Dated[], from: number, span: Span |
   let { home, win } = place(max);
   let frame = frameOf(win);
   for (let k = 0; k < 3; k++) {
-    max = Math.min(count, candlesThatFit(frame.w));
+    max = Math.max(1, Math.min(count, fit(frame.w)));
     if (winSize(win) <= max) break;
     ({ home, win } = place(max));
     frame = frameOf(win);
   }
   ({ home } = place(max));
   return { home, win, max, frame, atFloor: count > max && winSize(win) >= max };
+}
+
+/**
+ * The newest candles that fit on a time axis (owner 2026-12-07: "x axis by date"): a plot `w` px wide holds w / 4 buckets
+ * at the floor of MIN_CANDLE_PX, so the candles of the last that many buckets of time fit; a bucket with no closes takes
+ * its room too. `starts` and `ends`: the first day of every candle's bucket and of the next one (day numbers), oldest first
+ */
+export function fitByTime(starts: readonly number[], ends: readonly number[], bucketDays: number): (w: number) => number {
+  return (w) => {
+    const end = ends[ends.length - 1];
+    if (end === undefined) return 1;
+    const from = end - candlesThatFit(w) * bucketDays;
+    return Math.max(1, starts.filter((s) => s >= from - 0.5).length);
+  };
 }

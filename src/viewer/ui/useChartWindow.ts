@@ -1,14 +1,12 @@
 /// <reference lib="esnext" />
 import { useEffect, useRef, useState } from 'react';
-import { panBy, sameWin, zoomAt, type Span, type Win } from '../../shared/viewport';
+import { panDays, sameWin, zoomDays, type Span, type Win } from '../../shared/viewport';
 import type { Placing } from '../app/chart-frame';
 
-/** where the items stand along x, set by the chart on every render (app/chart-frame.ts slots or places) */
-export type ChartPlacing = Pick<Placing, 'at' | 'step'>;
+/** where the items stand along the time axis, set by the chart on every render (app/chart-frame.ts timeSlots or timePlaces) */
+export type ChartPlacing = Pick<Placing, 'at' | 'days' | 'perPx' | 'dayAt'>;
 
 export interface ChartWindowOptions {
-  /** the items of the whole series */
-  count: number;
   /** the window drawn now */
   win: Win;
   /** the fewest and the most items a zoom may show (the most: the candles that fit at the floor, the whole line) */
@@ -63,13 +61,19 @@ export function useChartWindow(box: React.RefObject<HTMLDivElement | null>, o: C
     if (!el) return undefined;
     const pointers = new Map<number, { x: number; y: number }>();
     let mode: Mode = 'idle';
-    let start = { x: 0, y: 0, win: cur.current, dist: 1, anchor: 0 };
+    // anchor: the day a zoom keeps in place; perPx: the days a pixel spanned when the gesture began
+    let start = { x: 0, y: 0, win: cur.current, dist: 1, anchor: 0, perPx: 0 };
     let timer = 0;
     let zoomAcc = 0;
     let panAcc = 0;
     let touchShown = false;
 
     const left = (clientX: number) => clientX - el.getBoundingClientRect().left;
+    const lastDay = (w: Win): number => placing.current?.days[w.to] ?? 0;
+    const dayAt = (clientX: number): number | null => {
+      const d = Number.isFinite(clientX) ? placing.current?.dayAt(left(clientX)) : undefined;
+      return d !== undefined && Number.isFinite(d) ? d : null;
+    };
     const itemAt = (clientX: number): number | null => {
       const i = Number.isFinite(clientX) ? placing.current?.at(left(clientX)) : undefined;
       return i !== undefined && Number.isFinite(i) ? i : null;
@@ -84,8 +88,12 @@ export function useChartWindow(box: React.RefObject<HTMLDivElement | null>, o: C
       });
     };
     const zoom = (from: Win, anchor: number, factor: number): Win => {
-      const { count, min, max } = opts.current;
-      return zoomAt(from, anchor, factor, count, min, max);
+      const days = placing.current?.days;
+      return days ? zoomDays(days, from, anchor, factor, opts.current.min, opts.current.max) : from;
+    };
+    const pan = (from: Win, px: number, perPx: number): Win => {
+      const days = placing.current?.days;
+      return days && perPx > 0 ? panDays(days, from, px * perPx) : from;
     };
     const showAt = (clientX: number) => setHover(itemAt(clientX));
     const clearTimer = () => { if (timer) { clearTimeout(timer); timer = 0; } };
@@ -102,16 +110,16 @@ export function useChartWindow(box: React.RefObject<HTMLDivElement | null>, o: C
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pointers.size === 2) {
-        // two fingers: pinch around the item between them
+        // two fingers: pinch around the day between them
         clearTimer();
         mode = 'pinch';
         setHover(null);
-        start = { ...start, win: cur.current, dist: distance(), anchor: itemAt(midX()) ?? cur.current.to };
+        start = { ...start, win: cur.current, dist: distance(), anchor: dayAt(midX()) ?? lastDay(cur.current) };
         return;
       }
       if (pointers.size > 2) return;
       mode = 'maybe';
-      start = { x: e.clientX, y: e.clientY, win: cur.current, dist: 1, anchor: 0 };
+      start = { x: e.clientX, y: e.clientY, win: cur.current, dist: 1, anchor: 0, perPx: placing.current?.perPx ?? 0 };
       if (e.pointerType === 'touch') {
         timer = window.setTimeout(() => {
           timer = 0;
@@ -145,8 +153,8 @@ export function useChartWindow(box: React.RefObject<HTMLDivElement | null>, o: C
         }
       }
       if (mode === 'pan') {
-        const step = placing.current?.step ?? 0;
-        if (step > 0) send(panBy(start.win, -(e.clientX - start.x) / step, opts.current.count));
+        // the days under the pointer stay under it: a drag of x pixels moves the window by x pixels of time
+        send(pan(start.win, -(e.clientX - start.x), start.perPx));
         return;
       }
       // a mouse over the chart: the crosshair follows it
@@ -197,17 +205,16 @@ export function useChartWindow(box: React.RefObject<HTMLDivElement | null>, o: C
       if (Math.abs(dx) > Math.abs(dy)) {
         // sideways: pan (also keeps the Mac's swipe from going back a page)
         e.preventDefault();
-        const step = placing.current?.step ?? 0;
-        if (step <= 0) return;
-        panAcc += dx / step;
-        const items = Math.trunc(panAcc);
-        if (items) { panAcc -= items; send(panBy(cur.current, items, opts.current.count)); }
+        panAcc += dx;
+        const next = pan(cur.current, panAcc, placing.current?.perPx ?? 0);
+        // a step too small to bring in a new item is kept for the next one
+        if (!sameWin(next, cur.current)) { panAcc = 0; send(next); }
         return;
       }
       if (!zooms) return;
       e.preventDefault();
       zoomAcc += Math.max(-WHEEL_CAP, Math.min(WHEEL_CAP, dy)) * (Math.abs(dy) < PINCH_STEP ? PINCH_ZOOM : WHEEL_ZOOM);
-      const anchor = itemAt(e.clientX) ?? cur.current.to;
+      const anchor = dayAt(e.clientX) ?? lastDay(cur.current);
       const next = zoom(cur.current, anchor, Math.exp(zoomAcc));
       // a step too small to change the count of items is kept for the next one
       if (!sameWin(next, cur.current)) { zoomAcc = 0; send(next); }
@@ -219,7 +226,7 @@ export function useChartWindow(box: React.RefObject<HTMLDivElement | null>, o: C
       if (pointers.size) return;
       e.preventDefault();
       const g = e as Event & { clientX?: number };
-      gestureStart = { win: cur.current, anchor: (g.clientX === undefined ? null : itemAt(g.clientX)) ?? cur.current.to };
+      gestureStart = { win: cur.current, anchor: (g.clientX === undefined ? null : dayAt(g.clientX)) ?? lastDay(cur.current) };
     };
     const onGestureChange = (e: Event) => {
       if (pointers.size) return;

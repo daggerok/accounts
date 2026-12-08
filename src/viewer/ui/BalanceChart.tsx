@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { CANDLE_INTERVALS } from '../../shared/candles';
 import { periodGain, periodsFor, shownPeriod, periodLabel, periodSlice, type Period, type Point } from '../../shared/history';
 import type { Span } from '../../shared/viewport';
-import { buildCandles, candleState, periodStart, type DaysProgress, type FlowSource } from '../app/candle-view';
+import { buildCandles, candleState, drawable, periodStart, supportHint, type DaysProgress, type FlowSource } from '../app/candle-view';
 import { pickOf, withPick, type ChartPick, type PeriodPref } from '../app/chart-pick';
 import { localToday } from '../app/derive';
 import { headPeriods, type Flow } from '../app/pnl';
@@ -92,8 +92,10 @@ export function BalanceChart({ series, big, empty, of = 'period', flows, exact, 
   const reset = `${period}|${scope}`;
   const [seen, setSeen] = useState(reset);
   if (seen !== reset) { setSeen(reset); setSpan(null); }
-  // the words at the candle floor: the next longer interval the scope supports, when there is one
-  const longer = state.interval ? CANDLE_INTERVALS.slice(CANDLE_INTERVALS.indexOf(state.interval) + 1).find((i) => state.support[i].ok) : undefined;
+  // the words at the candle floor: the next longer interval the scope can draw, when there is one
+  const longer = state.interval ? CANDLE_INTERVALS.slice(CANDLE_INTERVALS.indexOf(state.interval) + 1).find((i) => drawable(state.support[i])) : undefined;
+  // why some candles of the drawn interval hold one close (the 401k before its daily table is read)
+  const note = state.interval && state.thin ? supportHint(state.thin, state.interval, progress) : undefined;
   const fitHint = !state.interval ? undefined : longer
     ? t('{interval} does not fit: pan or pick {longer}', { interval: state.interval, longer })
     : t('{interval} does not fit: pan', { interval: state.interval });
@@ -114,8 +116,8 @@ export function BalanceChart({ series, big, empty, of = 'period', flows, exact, 
   const balanceMode = pick.mode === 'balance';
   const chart = series.length < 2
     ? <div className="flex items-center justify-center rounded-lg border border-dashed border-slate-200 text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400" style={{ height }} data-chart-empty>{empty ?? t('No balance history yet')}</div>
-    : state.view === 'candles' && candles.length
-      ? <CandleChart candles={candles} from={candleFrom} span={span} onSpan={setSpan} plainWheel={!!big} fitHint={fitHint} height={height}
+    : state.view === 'candles' && state.interval && candles.length
+      ? <CandleChart candles={candles} interval={state.interval} note={note} from={candleFrom} span={span} onSpan={setSpan} plainWheel={!!big} fitHint={fitHint} height={height}
         format={balanceMode ? usd : unit} label={balanceMode ? shortUsd : unit} balanceAt={balanceMode ? undefined : (d) => balances.get(d) ?? null} />
       : <LineChart points={series} from={series.length - slice.length} span={span} onSpan={setSpan} plainWheel={!!big} up={up} height={height} />;
   return (

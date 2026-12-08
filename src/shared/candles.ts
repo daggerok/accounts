@@ -49,6 +49,16 @@ export function bucketEnd(key: string, interval: Interval): string {
   return new Date(Date.UTC(y, m - 1 + months, 0)).toISOString().slice(0, 10);
 }
 
+/** the first day of the next bucket: where a bucket ends on a time axis (a week runs Monday to Monday there) */
+export function bucketNext(key: string, interval: Interval): string {
+  if (interval === 'D') return addDays(key, 1);
+  if (interval === 'W') return addDays(key, 7);
+  return addDays(bucketEnd(key, interval), 1);
+}
+
+/** the usual length of a bucket in days: the width of a candle's slot on a time axis */
+export const INTERVAL_DAYS: Readonly<Record<Interval, number>> = { D: 1, W: 7, M: 365.25 / 12, Q: 365.25 / 4, Y: 365.25 };
+
 /** a leading point worth 0 (`withZeroStart`, `adpSeries`) is not a close: kept, the first candle would open at 0 */
 function dropZeroStart<T extends { value: number }>(points: readonly T[]): T[] {
   let i = 0;

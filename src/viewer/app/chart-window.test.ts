@@ -6,7 +6,7 @@ import { expect, test } from 'bun:test';
 import { addDays } from '../../shared/dates';
 import { winSize, type Win } from '../../shared/viewport';
 import type { ChartFrame } from './chart-frame';
-import { candleWindow, lineWindow, spanOf } from './chart-window';
+import { candleWindow, fitByTime, lineWindow, spanOf } from './chart-window';
 
 /** `n` weekly candles from Mon 2017-01-02: each from its Monday to its Friday */
 const weeks = (n: number) => Array.from({ length: n }, (_, i) => ({ from: addDays('2017-01-02', 7 * i), date: addDays('2017-01-06', 7 * i) }));
@@ -70,4 +70,17 @@ test('spanOf: the period again is null (the reset is off), anything else its dat
   expect(spanOf(items, { from: 20, to: 29 }, home)).toBeNull();
   expect(spanOf(items, null, home)).toBeNull();
   expect(spanOf(items, { from: 0, to: 29 }, home)).toEqual({ from: '2026-01-01', to: '2026-01-30' });
+});
+
+test('fitByTime: a plot holds w / 4 buckets of time; the candles in the newest that many fit, an empty week takes its room', () => {
+  // weekly buckets 0-7, 7-14, then a gap of two weeks, then 28-35 and 35-42 (day numbers)
+  const starts = [0, 7, 28, 35];
+  const ends = [7, 14, 35, 42];
+  const fit = fitByTime(starts, ends, 7);
+  // 16 px = 4 buckets = 28 days back from day 42: from day 14, the last two candles
+  expect(fit(16)).toBe(2);
+  // 24 px = 6 buckets = from day 0: all four
+  expect(fit(24)).toBe(4);
+  expect(fit(2)).toBe(1);
+  expect(fitByTime([], [], 7)(400)).toBe(1);
 });

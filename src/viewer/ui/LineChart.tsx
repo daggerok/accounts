@@ -1,7 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { resample, valueRange, type Point } from '../../shared/history';
+import { dayNumber } from '../../shared/dates';
+import { resample, resampleAt, valueRange, type Point } from '../../shared/history';
 import type { Span } from '../../shared/viewport';
-import { chartFrame, places } from '../app/chart-frame';
+import { chartFrame, timePlaces, timeShares } from '../app/chart-frame';
 import { lineWindow, spanOf, LINE_MIN } from '../app/chart-window';
 import { ChartGrid } from './ChartGrid';
 import { ChartTip } from './ChartTip';
@@ -13,6 +14,8 @@ import { useChartWindow, useSpan } from './useChartWindow';
 // levels on the right, three when the rounded labels would repeat, dates below, each centred under its grid line, the
 // first day at the left edge and the last at the right), a crosshair with the date and value under the pointer
 // (ChartTip). Sizes itself to its box (useBoxWidth)
+// A time axis (owner 2026-12-07: "x axis by date"): every point stands at its date, so a stretch with two values a month
+// and one with a value every day keep their real lengths; zoom and pan move by time too
 // Zoom and pan (plan accounts-candles-plan, phase 4): `points` is the whole series, `from` the first point of the chosen
 // period (its base close); the chart shows the period until a gesture (ui/useChartWindow.ts) zooms or pans it, then the
 // span of dates in `span` (the caller's with `onSpan`, else its own). No floor: a zoom out stops at the whole series.
@@ -24,27 +27,30 @@ export function LineChart({ points, height = 220, up, from = 0, span, onSpan, pl
   const { box, width } = useBoxWidth();
   const [spanNow, setSpan] = useSpan(span, onSpan);
   const { home, win } = lineWindow(points, from, spanNow);
-  const { hover, placing } = useChartWindow(box, { count: points.length, win, min: LINE_MIN, max: points.length, plainWheel, onWin: (w) => setSpan(spanOf(points, w, home)) });
+  const { hover, placing } = useChartWindow(box, { win, min: LINE_MIN, max: points.length, plainWheel, onWin: (w) => setSpan(spanOf(points, w, home)) });
+  const days = useMemo(() => points.map((p) => dayNumber(p.date)), [points]);
   const shownPoints = useMemo(() => points.slice(win.from, win.to + 1), [points, win.from, win.to]);
+  const at = useMemo(() => timeShares(days, win), [days, win.from, win.to]);
   // each chart's own fill: with one id for all, every chart on the page took the first chart's gradient (owner 2026-12-05:
   // "why green on edge but red in area?" - the 401k line was green, its area the red of the Fidelity chart above it)
   const fillId = `fa-fill-${useId().replace(/[^A-Za-z0-9_-]/g, '')}`;
   // morph between periods (owner 2026-11-24): the line in chart units (0 = bottom, 1 = top) is kept; when the period
   // changes the old line is blended into the new one over 300 ms, then the exact line is drawn again. Only a new period
-  // (or new data) morphs, never a zoom or a pan: the shape is the period's, not the window's
+  // (or new data) morphs, never a zoom or a pan: the shape is the period's, not the window's. The blend is sampled at equal
+  // steps of time, so it ends on the line as the time axis draws it
   const N = Math.min(400, Math.max(2, shownPoints.length));
   const norm = useMemo(() => {
     if (shownPoints.length < 2) return [];
     const v = shownPoints.map((p) => p.value);
     const { min: lo, max: hi } = valueRange(v);
-    return v.map((x) => (x - lo) / (hi - lo));
-  }, [shownPoints]);
+    return resampleAt(at, v.map((x) => (x - lo) / (hi - lo)), N);
+  }, [shownPoints, at, N]);
   const shown = useRef<number[] | null>(null);
   const [blend, setBlend] = useState<number[] | null>(null);
   const shape = points.length ? `${points[home.from]!.date}|${points[points.length - 1]!.date}|${home.to - home.from + 1}` : '';
   useEffect(() => {
     const from = shown.current;
-    const to = resample(norm, N);
+    const to = norm;
     shown.current = to;
     const reduced = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (!from || !to.length || reduced) return undefined;
@@ -61,14 +67,14 @@ export function LineChart({ points, height = 220, up, from = 0, span, onSpan, pl
     return () => cancelAnimationFrame(frame);
   }, [shape]);
   // a zoom or a pan: the next morph starts from the line as it is drawn now
-  useEffect(() => { shown.current = resample(norm, N); }, [norm, N]);
+  useEffect(() => { shown.current = norm; }, [norm]);
   if (shownPoints.length < 2) return <div ref={box} style={{ height }} />;
   const dates = shownPoints.map((p) => p.date);
-  const frame = chartFrame({ values: shownPoints.map((p) => p.value), count: shownPoints.length, width, height, label: shortUsd, lastDate: siteDate(dates[dates.length - 1]) });
+  const frame = chartFrame({ values: shownPoints.map((p) => p.value), at, width, height, label: shortUsd, lastDate: siteDate(dates[dates.length - 1]) });
   const { pad, w, h, y } = frame;
-  const place = places(shownPoints.length, frame, win.from);
+  const place = timePlaces(days, win, frame);
   placing.current = place;
-  // the x of a point shown, by its place in the window
+  // the x of a point shown, by its date
   const x = (i: number) => place.x(i + win.from);
   const line = blend
     ? blend.map((u, i) => `${i ? 'L' : 'M'}${(pad.l + (i / (blend.length - 1)) * w).toFixed(1)},${(pad.t + (1 - u) * h).toFixed(1)}`).join('')

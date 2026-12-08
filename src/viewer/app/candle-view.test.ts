@@ -5,7 +5,7 @@
 import { expect, test } from 'bun:test';
 import { addDays } from '../../shared/dates';
 import type { Point } from '../../shared/history';
-import { buildCandles, candleChange, candleLine, candleState, periodStart, supportHint, withOwnCounts, type FlowSource } from './candle-view';
+import { buildCandles, candleChange, candleLine, candleState, drawable, periodStart, supportHint, withOwnCounts, type FlowSource } from './candle-view';
 import { PICK_DEFAULTS, type ChartPick } from './chart-pick';
 import { lang } from './i18n';
 import { mergeSeries } from './series';
@@ -33,6 +33,7 @@ test('daily closes: W M Q supported, Y short inside one year; Candles drawn in t
   expect([s.support.W.ok, s.support.M.ok, s.support.Q.ok]).toEqual([true, true, true]);
   expect(s.support.Y).toEqual({ ok: false, reason: 'short' });
   expect(s.interval).toBe('M');
+  expect(s.thin).toBeNull();
   expect(s.view).toBe('candles');
   expect(s.off).toBeNull();
 });
@@ -42,37 +43,44 @@ test('a saved Y with no longer interval supported draws the longest supported sh
   expect(candleState([FIDELITY], pick({ view: 'line', interval: 'W' }), TODAY).view).toBe('line');
 });
 
-test('month ends: W and M sparse, Q drawn instead of a chosen W; the mix supports only what both do', () => {
+test('month ends: W and M sparse but drawn as picked, the reason kept for the hint; Q honest; the mix the same', () => {
+  // owner 2026-12-07: "interval must be properly working": a W click draws W, with the hint why candles hold one close
   const k = candleState([K401], pick({ view: 'candles', interval: 'W' }), TODAY);
   expect(k.support.W).toEqual({ ok: false, reason: 'sparse', source: 'ADP 401k' });
   expect(k.support.M).toEqual({ ok: false, reason: 'sparse', source: 'ADP 401k' });
-  expect(k.interval).toBe('Q');
+  expect(k.interval).toBe('W');
+  expect(k.thin).toEqual({ ok: false, reason: 'sparse', source: 'ADP 401k' });
   expect(k.view).toBe('candles');
+  const q = candleState([K401], pick({ view: 'candles', interval: 'Q' }), TODAY);
+  expect([q.interval, q.thin]).toEqual(['Q', null]);
   const mix = candleState([FIDELITY, K401], pick({ view: 'candles', interval: 'W' }), TODAY);
   expect(mix.support.W.source).toBe('ADP 401k');
-  expect(mix.interval).toBe('Q');
+  expect(mix.interval).toBe('W');
+  expect(drawable(mix.support.W)).toBe(true);
 });
 
-test('no honest interval: Candles off with the first failing reason, the saved pick drawn as the line', () => {
-  const short: FlowSource = { id: 'ADP 401k', points: [{ date: '2026-10-30', value: 500 }, { date: '2026-11-30', value: 510 }], flows: [] };
+test('no interval with two candles: Candles off with the first reason, the saved pick drawn as the line', () => {
+  // two closes in one week: every interval has a single bucket
+  const short: FlowSource = { id: 'ADP 401k', points: [{ date: '2026-12-01', value: 500 }, { date: '2026-12-02', value: 510 }], flows: [] };
   const s = candleState([short], pick({ view: 'candles', interval: 'Q' }), TODAY);
   expect(s.interval).toBeNull();
   expect(s.view).toBe('line');
-  expect(s.off).toEqual({ interval: 'W', support: { ok: false, reason: 'sparse', source: 'ADP 401k' } });
+  expect(s.off).toEqual({ interval: 'W', support: { ok: false, reason: 'short' } });
   expect(s.support.Q.reason).toBe('short');
+  // two month ends: W and M can be drawn (sparse), Q and Y cannot; a saved Q draws the longest shorter one, M
+  const months: FlowSource = { id: 'ADP 401k', points: [{ date: '2026-10-30', value: 500 }, { date: '2026-11-30', value: 510 }], flows: [] };
+  expect(candleState([months], pick({ view: 'candles', interval: 'Q' }), TODAY).interval).toBe('M');
   // nothing at all: short everywhere
   expect(candleState([{ id: 'Fidelity', points: [] }], pick({}), TODAY).off!.support.reason).toBe('short');
 });
 
 test('the hints in both languages', () => {
   lang.set('en');
-  expect(supportHint({ ok: false, reason: 'day' }, 'D')).toBe('A day has one value: see Line');
   expect(supportHint({ ok: false, reason: 'short' }, 'Y')).toBe('Not enough history for candles');
   expect(supportHint({ ok: false, reason: 'sparse', source: 'ADP 401k' }, 'W')).toBe('ADP 401k has fewer than two values per week');
   expect(supportHint({ ok: false, reason: 'sparse', source: 'Fidelity' }, 'M')).toBe('Fidelity has fewer than two values per month');
   lang.set('ru');
   expect(supportHint({ ok: false, reason: 'sparse', source: 'ADP 401k' }, 'Q')).toBe('У ADP 401k меньше двух значений за квартал');
-  expect(supportHint({ ok: false, reason: 'day' }, 'D')).toBe('В дне одно значение: смотри линию');
   lang.set('en');
 });
 

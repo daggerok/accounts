@@ -16,3 +16,9 @@ export function addMonths(iso: string, n: number): string {
   first.setUTCDate(Math.min(d, last));
   return first.toISOString().slice(0, 10);
 }
+
+/** a date as a count of days since 1970-01-01 (UTC): the position of a date on a chart's time axis */
+export const dayNumber = (iso: string): number => Date.parse(`${iso}T00:00:00Z`) / 86400000;
+
+/** the ISO date of a day number (rounded down to its day) */
+export const dayDate = (day: number): string => new Date(Math.floor(day) * 86400000).toISOString().slice(0, 10);
