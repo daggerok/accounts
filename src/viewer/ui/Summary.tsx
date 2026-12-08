@@ -1,7 +1,6 @@
 /// <reference lib="esnext" />
 import type { Account, Dataset, Position } from '../../shared/model';
 import { Tickers } from './Tickers';
-import { SweepsCard } from './SweepsCard';
 import { ACCOUNT_SORTS, movers, ofKind, payoutTotal, sortAccounts, sortDividends, yieldNote, DIV_CHIPS, DIV_WINDOWS, DIV_WHEN, PAST_WINDOWS, windowStart, divChips, divSizeOf, setDivSize, toggleDivChip, type AccountSort, type DivChip, type MedianSpan } from '../app/derive';
 import { MOVERS_MAX, accountBetas, dividendsView, incomeView, summaryBase } from '../app/summary';
 import { PnlRows } from './BalanceChart';
@@ -296,9 +295,6 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
           </div>
         ) : <Empty text={t('Nothing within 3% of its 52-week high or low')} />}
       </Card>
-
-      {/* right after the 52-week card (owner 2026-12-07, plan swing-low-screener): the swept levels of the held symbols */}
-      <SweepsCard ds={ds} ps={ps} />
     </div>
   );
 });

@@ -7,7 +7,7 @@ import { qty, signedPct, signedUsd, tone, usd } from './format';
 
 // The cells every ⤢ table of a Summary card has for a symbol held over the shown accounts (app/derive.ts Holding): the
 // symbol with its sector and name, the last price with today's move, and the shares, value and total gain at the end.
-// One place for the 52-week table (RangeTable) and the Sweeps table (SweepsTable), their columns and their cells
+// The columns and cells of the 52-week table (RangeTable)
 type Col<T> = TypedColumn<T> & HeadColumn;
 
 export const symbolCol = <T extends Holding>(): Col<T> => ({ key: 'symbol', label: t('Symbol'), text: (r) => `${r.symbol} ${r.sector ?? ''} ${r.description}` });
