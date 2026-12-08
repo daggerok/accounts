@@ -219,6 +219,19 @@ export function chartLevelsShown(values: number[], label: (v: number) => string)
   return texts.every((s, i) => texts.indexOf(s) === i) ? five : chartLevels(values, 3);
 }
 
+/** the index of the value of a sorted list nearest to `v` (the lower one on a tie) */
+export function nearestIndex(sorted: readonly number[], v: number): number {
+  let lo = 0;
+  let hi = sorted.length - 1;
+  if (hi < 0) return -1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (sorted[mid]! < v) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo > 0 && v - sorted[lo - 1]! <= sorted[lo]! - v ? lo - 1 : lo;
+}
+
 /**
  * The x grid of a chart: the points under its inner vertical lines, each date centred under its line (owner 2026-12-03:
  * "we should see line in a mid on top of label and label should represent it, left border we dont care, but right would
@@ -226,22 +239,42 @@ export function chartLevelsShown(values: number[], label: (v: number) => string)
  * left edge, the last day ends at its right edge). The lines cut the plot into equal sections about as far apart as the
  * value lines (owner 2026-12-01), never so close that two dates touch: a section is at least one and a half dates and
  * `gap` wide, so the first and the last line's dates also clear the edge dates. Every line has its date: a
- * line whose date would not fit is not drawn. None when the plot is too narrow. `count`: points in the series,
- * `labelWidth`: the width of one date
+ * line whose date would not fit is not drawn. None when the plot is too narrow. On a time axis (owner 2026-12-07: "x axis
+ * by date") the items stand at `at` pixels from the plot's left edge, oldest first and uneven: each line goes to the item
+ * nearest to its section. `labelWidth`: the width of one date
  */
-export function chartColumns(count: number, plotWidth: number, rowGap: number, labelWidth = 70, gap = 12): number[] {
+export function columnsAt(at: readonly number[], plotWidth: number, rowGap: number, labelWidth = 70, gap = 12): number[] {
+  const count = at.length;
   if (count < 3 || plotWidth <= 0 || rowGap <= 0) return [];
   const n = Math.min(Math.max(1, Math.round(plotWidth / rowGap)), Math.floor(plotWidth / (1.5 * labelWidth + gap)), count - 1);
   const out: number[] = [];
-  let free = labelWidth + gap; // where the next date may start: after the first day's date at the left edge
+  let free = labelWidth + gap;
   for (let k = 1; k < n; k++) {
-    const i = Math.round((k / n) * (count - 1));
-    const at = (i / (count - 1)) * plotWidth;
-    if (out[out.length - 1] === i || at - labelWidth / 2 < free || at + labelWidth / 2 + gap > plotWidth - labelWidth) continue;
+    const i = nearestIndex(at, (k / n) * plotWidth);
+    const x = at[i]!;
+    if (out[out.length - 1] === i || x - labelWidth / 2 < free || x + labelWidth / 2 + gap > plotWidth - labelWidth) continue;
     out.push(i);
-    free = at + labelWidth / 2 + gap;
+    free = x + labelWidth / 2 + gap;
   }
   return out;
+}
+
+/**
+ * `n` values at equal steps of time along a line whose points stand at `at` (0 = the first point, 1 = the last, oldest
+ * first), linear between the points: the morph of LineChart blends two periods on a time axis
+ */
+export function resampleAt(at: readonly number[], values: readonly number[], n: number): number[] {
+  if (!values.length || n < 1) return [];
+  if (values.length === 1 || n === 1) return Array.from({ length: n }, () => values[0]!);
+  let j = 0;
+  return Array.from({ length: n }, (_, i) => {
+    const f = i / (n - 1);
+    while (j < at.length - 2 && at[j + 1]! < f) j++;
+    const a = at[j]!;
+    const b = at[j + 1]!;
+    const k = b > a ? Math.max(0, Math.min(1, (f - a) / (b - a))) : 0;
+    return values[j]! + (values[j + 1]! - values[j]!) * k;
+  });
 }
 
 /**

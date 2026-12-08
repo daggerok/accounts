@@ -9,9 +9,12 @@ export type PeriodPref = 'period' | 'adpPeriod' | 'mixPeriod';
 export const PERIOD_PREFS: readonly PeriodPref[] = ['period', 'adpPeriod', 'mixPeriod'];
 
 export type ChartView = 'line' | 'candles';
-/** D is never picked: a day has one value, so D stays the line */
+/**
+ * The intervals the owner can pick, the pills of ui/ChartControls.tsx. No D (owner 2026-12-07: "why we have D if we have
+ * no data for D?"): Fidelity and the 401k keep one close a day, a D candle would be that close alone
+ */
 export type CandleInterval = 'W' | 'M' | 'Q' | 'Y';
-const PICKABLE: readonly CandleInterval[] = ['W', 'M', 'Q', 'Y'];
+export const PICK_INTERVALS: readonly CandleInterval[] = ['W', 'M', 'Q', 'Y'];
 /** Return = a unit price from 100 with the money in and out taken out; Balance = the raw dollars */
 export type CandleMode = 'return' | 'balance';
 export interface ChartPick { view: ChartView; interval: CandleInterval; mode: CandleMode }
@@ -33,7 +36,7 @@ export function asChartPick(v: unknown, of: PeriodPref): ChartPick {
   const o = v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
   return {
     view: o.view === 'candles' || o.view === 'line' ? o.view : d.view,
-    interval: (PICKABLE as readonly unknown[]).indexOf(o.interval) >= 0 ? (o.interval as CandleInterval) : d.interval,
+    interval: (PICK_INTERVALS as readonly unknown[]).indexOf(o.interval) >= 0 ? (o.interval as CandleInterval) : d.interval,
     mode: o.mode === 'balance' || o.mode === 'return' ? o.mode : d.mode,
   };
 }

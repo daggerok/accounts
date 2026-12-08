@@ -2,7 +2,12 @@
 /// <reference lib="esnext" />
 // The chart window (plan accounts-candles-plan, phase 4): expected values worked by hand. Made-up dates only
 import { expect, test } from 'bun:test';
-import { clampWin, datesOfWin, fitNewest, panBy, sameWin, winOfDates, winSize, zoomAt } from './viewport';
+import { clampWin, datesOfWin, fitNewest, panDays, sameWin, winOfDates, winOfDays, winSize, zoomDays } from './viewport';
+
+/** a day number for each of `n` items, one a day: day i is item i */
+const daily = (n: number) => Array.from({ length: n }, (_, i) => i);
+/** three month ends, then a value every day for 11 days (the 401k before and after its daily table) */
+const mixed = [0, 30, 60, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100];
 
 test('clampWin: an end past the series slides back with its width, too wide keeps the newest, too narrow grows right', () => {
   expect(clampWin({ from: -3, to: 4 }, 10, 2, 10)).toEqual({ from: 0, to: 7 });
@@ -18,36 +23,41 @@ test('clampWin: an end past the series slides back with its width, too wide keep
   expect(clampWin({ from: 0, to: 5 }, 0, 5, 10)).toEqual({ from: 0, to: -1 });
 });
 
-test('zoomAt in: the item under the pointer keeps its place (right end, left end, the middle between two items)', () => {
-  const win = { from: 10, to: 29 }; // 20 items
-  // half: 10 items; the anchor at the right end stays the last item
-  expect(zoomAt(win, 29, 0.5, 100, 5, 100)).toEqual({ from: 20, to: 29 });
-  // at the left end it stays the first
-  expect(zoomAt(win, 10, 0.5, 100, 5, 100)).toEqual({ from: 10, to: 19 });
-  // 19.5 is the middle of 10..29: the middle of the new 10 items, 15..24, is 19.5 again
-  expect(zoomAt(win, 19.5, 0.5, 100, 5, 100)).toEqual({ from: 15, to: 24 });
-  // a quarter of the way in (anchor 15 of 10..29, share 5/19): from = round(15 - 5/19 * 9) = round(12.63) = 13
-  expect(zoomAt(win, 15, 0.5, 100, 5, 100)).toEqual({ from: 13, to: 22 });
+test('zoomDays in: the day under the pointer keeps its place (right end, left end); the stretch of time halves', () => {
+  const days = daily(100);
+  const win = { from: 10, to: 29 }; // days 10 to 29
+  // half of 19 days = 9.5, ending at day 29: from day 19.5, so items 20..29
+  expect(zoomDays(days, win, 29, 0.5, 5, 100)).toEqual({ from: 20, to: 29 });
+  // at the left end: days 10 to 19.5
+  expect(zoomDays(days, win, 10, 0.5, 5, 100)).toEqual({ from: 10, to: 19 });
 });
 
-test('zoomAt out: grows around the anchor, slides back inside the series, stops at max (the candle floor)', () => {
-  // 10 items x 3 = 30, anchored at the last item: 0..29
-  expect(zoomAt({ from: 20, to: 29 }, 29, 3, 100, 5, 100)).toEqual({ from: 0, to: 29 });
-  // x 10 = 100 wanted, anchored at 29: -70..29 slides to 0..99
-  expect(zoomAt({ from: 20, to: 29 }, 29, 10, 100, 5, 100)).toEqual({ from: 0, to: 99 });
+test('zoomDays on uneven points: halving the time keeps the dense days, not half of the points', () => {
+  // days 0 to 100 (14 points), halved at the right end: days 50 to 100, the month end at 60 and the 11 daily values
+  expect(zoomDays(mixed, { from: 0, to: 13 }, 100, 0.5, 5, 14)).toEqual({ from: 2, to: 13 });
+});
+
+test('zoomDays out: grows around the anchor, slides back inside the series, stops at max (the candle floor)', () => {
+  const days = daily(100);
+  // 9 days x 3 = 27 days ending at day 29: from day 2
+  expect(zoomDays(days, { from: 20, to: 29 }, 29, 3, 5, 100)).toEqual({ from: 2, to: 29 });
+  // x 10 = 90 days ending at 29: days -61..29 slide to 0..90
+  expect(zoomDays(days, { from: 20, to: 29 }, 29, 10, 5, 100)).toEqual({ from: 0, to: 90 });
   // the floor lets 40 fit: 60..99 and no further
-  expect(zoomAt({ from: 90, to: 99 }, 99, 10, 100, 5, 40)).toEqual({ from: 60, to: 99 });
-  expect(zoomAt({ from: 60, to: 99 }, 99, 2, 100, 5, 40)).toEqual({ from: 60, to: 99 });
+  expect(zoomDays(days, { from: 90, to: 99 }, 99, 10, 5, 40)).toEqual({ from: 60, to: 99 });
+  const full = { from: 60, to: 99 };
+  expect(zoomDays(days, full, 99, 2, 5, 40)).toBe(full);
 });
 
-test('zoomAt: never under the minimum, a window already narrower keeps its width, a tiny step changes nothing', () => {
-  expect(zoomAt({ from: 0, to: 9 }, 0, 0.1, 10, 5, 10)).toEqual({ from: 0, to: 4 });
-  // 1M of M candles shows 2: zooming in keeps 2, zooming out x2 gives 4 ending at the anchor
-  expect(zoomAt({ from: 8, to: 9 }, 9, 0.5, 10, 5, 10)).toEqual({ from: 8, to: 9 });
-  expect(zoomAt({ from: 8, to: 9 }, 9, 2, 10, 5, 10)).toEqual({ from: 6, to: 9 });
-  // 20 x 1.01 = 20.2 rounds to 20: the same window back, the gesture keeps adding to its factor
+test('zoomDays: never under the minimum, a window already narrower keeps its width, a tiny step changes nothing', () => {
+  expect(zoomDays(daily(10), { from: 0, to: 9 }, 0, 0.1, 5, 10)).toEqual({ from: 0, to: 4 });
+  // 1M of M candles shows 2: zooming in keeps 2, zooming out x2 gives 2 days ending at the anchor
+  const two = { from: 8, to: 9 };
+  expect(zoomDays(daily(10), two, 9, 0.5, 5, 10)).toBe(two);
+  expect(zoomDays(daily(10), two, 9, 2, 5, 10)).toEqual({ from: 7, to: 9 });
+  // 19 days x 1.01 still holds the same 20 items: the same window back, the gesture keeps adding to its factor
   const win = { from: 0, to: 19 };
-  expect(zoomAt(win, 5, 1.01, 100, 5, 100)).toBe(win);
+  expect(zoomDays(daily(100), win, 5, 1.01, 5, 100)).toBe(win);
 });
 
 test('fitNewest: the newest that fit, never before the period start', () => {
@@ -59,11 +69,25 @@ test('fitNewest: the newest that fit, never before the period start', () => {
   expect(winSize(fitNewest(520, 72))).toBe(72);
 });
 
-test('panBy: moves by whole items, stops at both ends with its width', () => {
-  expect(panBy({ from: 10, to: 19 }, 5, 100)).toEqual({ from: 15, to: 24 });
-  expect(panBy({ from: 10, to: 19 }, -20, 100)).toEqual({ from: 0, to: 9 });
-  expect(panBy({ from: 80, to: 99 }, 7, 100)).toEqual({ from: 80, to: 99 });
-  expect(panBy({ from: 80, to: 99 }, -2.6, 100)).toEqual({ from: 77, to: 96 });
+test('panDays: moves by days, keeps the stretch of time, stops at both ends with its item count', () => {
+  const days = daily(100);
+  expect(panDays(days, { from: 10, to: 19 }, 5)).toEqual({ from: 15, to: 24 });
+  expect(panDays(days, { from: 10, to: 19 }, -20)).toEqual({ from: 0, to: 9 });
+  expect(panDays(days, { from: 80, to: 99 }, 7)).toEqual({ from: 80, to: 99 });
+  // 2.6 days back: days 77.4 to 96.4, the nearest items 77..96
+  expect(panDays(days, { from: 80, to: 99 }, -2.6)).toEqual({ from: 77, to: 96 });
+  // the 10 daily days moved back a month: days 60 to 70 hold one month end
+  expect(panDays(mixed, { from: 3, to: 13 }, -30)).toEqual({ from: 2, to: 2 });
+  const win = { from: 10, to: 19 };
+  expect(panDays(days, win, 0.2)).toBe(win);
+});
+
+test('winOfDays: the items between two days; a stretch between two items gives the one nearest its middle', () => {
+  expect(winOfDays(mixed, 25, 92)).toEqual({ from: 1, to: 5 });
+  // between the month ends at 30 and 60: the middle 42.5 is nearer to 30, the middle 54 to 60
+  expect(winOfDays(mixed, 35, 50)).toEqual({ from: 1, to: 1 });
+  expect(winOfDays(mixed, 50, 58)).toEqual({ from: 2, to: 2 });
+  expect(winOfDays([], 0, 1)).toEqual({ from: 0, to: -1 });
 });
 
 test('winOfDates and datesOfWin: points round trip; a candle half inside counts; a gap gives the nearest item', () => {

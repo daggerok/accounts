@@ -4,7 +4,7 @@
 // price, and the words of a disabled control. Pure; ui/ChartControls.tsx and ui/BalanceChart.tsx only draw what this gives
 import { CANDLE_INTERVALS, alignFlows, bucketKey, candleSupport, shownInterval, toCandles, unitSeries, type Candle, type CandleSource, type DatedFlow, type Interval, type Support } from '../../shared/candles';
 import type { Point } from '../../shared/history';
-import type { CandleMode, ChartPick, ChartView } from './chart-pick';
+import { PICK_INTERVALS, type CandleMode, type ChartPick, type ChartView } from './chart-pick';
 import { t } from './i18n';
 
 /** one source of the scope: its own points, its name in a hint, and the money put in (plus) or taken out (minus) */
@@ -13,27 +13,38 @@ export interface FlowSource extends CandleSource { flows: readonly DatedFlow[] }
 export interface CandleState {
   /** the support of every interval, D included (always `day`) */
   support: Record<Interval, Support>;
-  /** the interval drawn: the chosen one when supported, else the nearest longer supported one, else the longest shorter one; null when none is */
+  /** the interval drawn: the chosen one when it can be drawn, else the nearest longer one, else the longest shorter one; null when none can */
   interval: Interval | null;
+  /** the drawn interval has buckets with fewer than two closes (`sparse`): drawn anyway, its hint says so on the chart */
+  thin: Support | null;
   /** the view drawn: Candles only when picked and an interval is drawn */
   view: ChartView;
-  /** why Candles is off: no interval is honest for the scope; the first failing interval (W) and its reason */
+  /** why Candles is off: no interval can be drawn (under two candles); the first failing interval (W) and its reason */
   off: { interval: Interval; support: Support } | null;
 }
 
-/** what a balance chart shows for the owner's pick over these sources (the saved pick itself never changes) */
+/** an interval the chart can draw: honest (`ok`), or with too few closes in some buckets (`sparse`, shown with a hint) */
+export const drawable = (s: Support): boolean => s.ok || s.reason === 'sparse';
+
+/**
+ * What a balance chart shows for the owner's pick over these sources (the saved pick itself never changes). Every interval
+ * pill works (owner 2026-12-07: "I should be able to click on buttons if they are here", "interval must be properly
+ * working"): the picked interval is drawn whenever it gives two candles or more; when some of its buckets hold a single
+ * close (`sparse`, the 401k before its daily table) it is drawn anyway and `thin` carries the reason for the chart's hint
+ */
 export function candleState(sources: readonly CandleSource[], pick: ChartPick, today: string): CandleState {
   const support = {} as Record<Interval, Support>;
   CANDLE_INTERVALS.forEach((i) => { support[i] = candleSupport(sources, i, today); });
-  const supported = CANDLE_INTERVALS.filter((i) => support[i].ok);
-  // a saved Y on a history inside one year: no longer interval, so the longest supported shorter one is drawn
-  const interval = shownInterval(pick.interval, supported) ?? supported[supported.length - 1] ?? null;
-  const first = CANDLE_INTERVALS.find((i) => i !== 'D' && !support[i].ok) ?? 'W';
+  const can = PICK_INTERVALS.filter((i) => drawable(support[i]));
+  // a saved Y on a history inside one year: no longer interval, so the longest shorter one is drawn
+  const interval = shownInterval(pick.interval, can) ?? can[can.length - 1] ?? null;
+  const first = PICK_INTERVALS.find((i) => !drawable(support[i])) ?? 'W';
   return {
     support,
     interval,
+    thin: interval && !support[interval].ok ? support[interval] : null,
     view: pick.view === 'candles' && interval ? 'candles' : 'line',
-    off: supported.length ? null : { interval: first, support: support[first] },
+    off: can.length ? null : { interval: first, support: support[first] },
   };
 }
 
@@ -95,7 +106,6 @@ export interface DaysProgress { source: string; done: number; total: number }
  * how far the read is instead, they unlock by themselves when it is done
  */
 export function supportHint(s: Support, interval: Interval, progress?: DaysProgress | null): string {
-  if (s.reason === 'day') return t('A day has one value: see Line');
   if (s.reason === 'short' || !s.source) return t('Not enough history for candles');
   const source = s.source;
   if (progress && progress.source === source && progress.done < progress.total && (interval === 'W' || interval === 'M')) {
