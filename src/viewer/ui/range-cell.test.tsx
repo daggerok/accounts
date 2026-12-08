@@ -87,7 +87,7 @@ test('Positions: our range % columns right after the DRIPs in ascending order, 5
   expect(titles).toContain('$23.30 - $24.80, closes Nov-04-2026 to Dec-04-2026, Stocks app');
   expect(titles).toContain('prices since Mar-05-2025: under 2 years');
   expect(titles).toContain('no price history for this symbol yet');
-  // the dividers follow the sections of the columns window: none between the DRIPs and the ranges (both Our columns),
+  // the dividers follow the sections of the columns window: none between the DRIPs and the ranges (two different topic sections, both ours),
   // one where Gain/loss starts after 10Y range
   const dividers = document.querySelector('style[data-dividers]')!.textContent!;
   expect(dividers).not.toContain(`nth-child(${at('range1w') + 1})`);

@@ -260,7 +260,7 @@ details.setup[open] > summary .chev{transform:rotate(90deg)}
 .pos-table tr.acct-row{background:#f1f5f9}
 .pos-table tr.cash-row{background:#fefce8}
 .pos-table tr.total-row{background:#f8fafc;font-weight:600}
-/* the thin dividers between the sections of the columns window (ui/Positions.tsx dividerCss): a 1 px inset line, so no column changes its width */
+/* the one divider between our columns and the Fidelity ones (ui/Positions.tsx dividerCss): a 1 px inset line, so no column changes its width */
 .pos-table{--pos-divide:#cbd5e1}
 .dark .pos-table{--pos-divide:#475569}
 .dark .pos-table th{background:#0f172a;border-color:#334155}
