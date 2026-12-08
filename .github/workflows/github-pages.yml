@@ -35,6 +35,8 @@ jobs:
       # exactly what bun.lock says: a changed lockfile fails the build
       - run: bun install --frozen-lockfile
       - run: bun test
+      # no tsconfig: src/build/typecheck.ts checks every file of src with inline options (review OPS6)
+      - run: bun run typecheck
       # postbuild also bundles the userscript here: its sha is what the assemble job compares the clean copy with
       - run: bun run build-github-pages
       - id: sha
