@@ -1,16 +1,11 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { historyDue, nyDay, taxDue, txnsPlan } from './schedule';
+import { historyDue, taxDue, txnsPlan } from './schedule';
 
 const at = (iso: string) => new Date(iso);
 const H = 60 * 60_000;
 const ago = (now: Date, ms: number) => new Date(now.getTime() - ms).toISOString();
-
-test('the New York day of a time', () => {
-  expect(nyDay(at('2026-11-25T03:00:00Z'))).toBe('2026-11-24'); // 22:00 the evening before in New York
-  expect(nyDay(at('2026-11-25T12:00:00Z'))).toBe('2026-11-25');
-});
 
 test('daily values and tax info: every 6 hours, at any hour of any day', () => {
   const sat = at('2026-11-28T08:00:00Z'); // a Saturday, 3:00 New York: no market hours anywhere

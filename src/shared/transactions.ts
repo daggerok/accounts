@@ -43,8 +43,8 @@ const NY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year
 export const nyDate = (epochS: number): string => NY.format(new Date(epochS * 1000));
 /** an ISO day at New York midnight, as epoch seconds (what the request takes) */
 export const nyEpoch = (iso: string): number => {
-  const guess = Date.parse(`${iso}T05:00:00Z`) / 1000; // 5 h covers EST; EDT is 4 h, 1 h before midnight is still that day
-  return nyDate(guess) === iso ? guess : guess - 3600;
+  const g = Date.parse(`${iso}T04:00:00Z`) / 1000; // midnight EDT; in EST that moment is 23:00 of the day before, midnight is 1 h later
+  return nyDate(g) === iso ? g : g + 3600;
 };
 
 /** the request body of one account and window [from, to] (both days included) */

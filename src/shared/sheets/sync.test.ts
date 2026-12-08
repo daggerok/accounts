@@ -14,7 +14,9 @@ const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: 'As of Nov-20-2026
 
 test('the day of the numbers comes from the page, else from the read', () => {
   expect(dayOf(ds)).toBe('2026-11-20');
-  expect(dayOf({ ...ds, asOf: null })).toBe('2026-11-21');
+  // no label: the New York day of the read (02:00Z is still the evening before there)
+  expect(dayOf({ ...ds, asOf: null })).toBe('2026-11-20');
+  expect(dayOf({ ...ds, asOf: null, builtAt: '2026-12-09T01:30:00.000Z' })).toBe('2026-12-08');
 });
 
 test('rows of the fidelity_* tabs round-trip and keep account numbers as text', () => {
@@ -235,4 +237,11 @@ test('the 401k daily balances: their own tab with the monthly columns, in the ad
   expect(await readSets(fake, ['adp'])).toEqual({ adp: [], adpBalances: [], adpDaily: [day] });
   const missing = { readRows: async <T,>(spec: { name: string }): Promise<T[]> => { throw new SheetsError(`Google Sheets 400 on read ${spec.name}`, 400); } };
   expect(await readSets(missing, ['adp'])).toEqual({ adp: [], adpBalances: [], adpDaily: [] });
+});
+
+test('no balance row for the day of a Saturday or a Sunday', () => {
+  const at = (asOf: string) => balanceRows({ ...ds, history: undefined, asOf }).length;
+  expect(at('As of Nov-21-2026 9:00 a.m. ET')).toBe(0); // Saturday
+  expect(at('As of Nov-22-2026 9:00 a.m. ET')).toBe(0); // Sunday
+  expect(at('As of Nov-20-2026 4:01 p.m. ET')).toBe(2); // Friday
 });

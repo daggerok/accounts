@@ -92,7 +92,7 @@ function printOf(json: string, count: number): string {
   let h2 = 0x811c9dc5;
   for (let i = 0; i < json.length; i++) {
     const c = json.charCodeAt(i);
-    h1 = ((h1 * 33) ^ c) >>> 0;
+    h1 = (Math.imul(h1, 33) ^ c) >>> 0;
     h2 = Math.imul(h2 ^ c, 0x01000193) >>> 0;
   }
   return `${count}:${json.length}:${h1.toString(36)}:${h2.toString(36)}`;

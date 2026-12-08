@@ -22,3 +22,11 @@ export const dayNumber = (iso: string): number => Date.parse(`${iso}T00:00:00Z`)
 
 /** the ISO date of a day number (rounded down to its day) */
 export const dayDate = (day: number): string => new Date(Math.floor(day) * 86400000).toISOString().slice(0, 10);
+
+const NY_DAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
+/** the New York calendar day (YYYY-MM-DD) of a moment: the last day a read asks for, the day a balance belongs to */
+export function nyDay(now: Date): string {
+  const parts = NY_DAY.formatToParts(now);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
+  return `${get('year')}-${get('month')}-${get('day')}`;
+}

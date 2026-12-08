@@ -4,6 +4,7 @@
 // clicks or submits anything there except the login form with the owner's saved login
 import { buildDataset, type GridRow } from '../shared/parse';
 import { mergeDatasets, parseDataset, type Account } from '../shared/model';
+import { nyDay } from '../shared/dates';
 import { fromThisPage } from './bridge';
 import { maskUser, mountBadge, type Badge, type PanelHooks } from './badge';
 import { act, audited } from './audit';
@@ -38,7 +39,7 @@ import { brokenProblems, checkBalanceHistory, checkGridRows, checkPage, checkTra
 // what a read of the positions grid checks (contract.ts ids)
 const GRID_CHECKS = ['grid.api', 'grid.rowTypes', 'grid.fields', 'grid.dates', 'grid.percents', 'grid.view', 'sidebar', 'asOf', 'refresh'];
 import { FORCE_READ_MS, WATCH_KEY, WATCH_REFRESH_MS, acceptRead, findRefreshButton, sheetsDue } from './watch';
-import { DUE_TICK_MS, historyDue, nyDay, taxDue, txnsPlan } from './schedule';
+import { DUE_TICK_MS, historyDue, taxDue, txnsPlan } from './schedule';
 import { READS_KEY, accountsHere, markRead, oldestRead, readsOf, type ReadKind } from './here';
 import { SENT_KEY, TRIP_KEY, backNow, backToSummary, handAtLoad, pageName, tripFrom, tripOfPositions } from './trip';
 import { NOTICE_KEY, NOTICE_LOG_KEY, NOTIFY_KEY, noticeOf, type NoticeLevel, type NoticeSite } from '../shared/notice';
@@ -480,7 +481,7 @@ function onPortfolio(): void {
       if (!stored || !mine.length) return;
       badge.status(`transactions: reading${plan === 'recent' ? ' the last days' : ''}…`);
       const now = new Date();
-      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const today = nyDay(now);
       const kept = storedTxns();
       const before = kept ?? EMPTY_STORE;
       // an account whose rows lack the fields added later is read once more from its first day (transactions-sync.ts)
@@ -1012,6 +1013,8 @@ function onViewer(): void {
     post('accounts:sheet-pin', JSON.stringify(step === 'ask' || step === 'declined' ? { waiting: step, tail: idTail(id) } : { waiting: null }));
   };
   window.addEventListener('message', (e) => {
+    // a message the browser delivered (postMessage), never an event a page script built and dispatched itself
+    if (!e.isTrusted) return;
     if (e.origin !== location.origin || !e.data) return;
     // the Google token after ☁️ and each silent renew: the Fidelity tab writes the fidelity_* tabs with it, to the pinned
     // spreadsheet only (a page of this origin may post another id: it waits for Allow on Fidelity, pin.ts)
