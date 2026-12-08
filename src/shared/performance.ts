@@ -84,7 +84,10 @@ export function perfOf(perf: Performance | undefined, accounts: readonly string[
   return { start, end, begin: sum('begin'), endBalance: sum('endBalance'), deposits: sum('deposits'), withdrawals: sum('withdrawals'), dividends: sum('dividends'), interest: sum('interest'), fees: sum('fees'), market: sum('market'), gain: sum('gain') };
 }
 
-/** a P&L of the flows: the gain, its percent over the start plus the money put in (the simple way Fidelity's Balance change reads) */
+/**
+ * a P&L of the flows: the gain, its percent over the start plus the money put in (the simple way Fidelity's Balance change
+ * reads); kept simple on purpose, the flows carry no dates to weigh (architect review FIN2), the viewer's hint says so
+ */
 export function perfChange(f: PerfFlow | null): { change: number; pct: number | null } | null {
   if (!f) return null;
   const base = f.begin + Math.max(0, f.deposits - f.withdrawals);

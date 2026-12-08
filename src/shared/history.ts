@@ -170,20 +170,26 @@ export interface Change { from: Point; to: Point; change: number; pct: number | 
 /**
  * The gain of a period with the money put in or taken out during it set aside (owner 2026-11-30, the 401k: "+6113%" was
  * the balance since the first month end, almost all of it contributions): end minus start minus the flows dated after
- * the start up to the end; the percent over the start plus what was put in. All starts from nothing, so it equals the
- * balance minus everything put in up to the last point. `flows`: dated amounts, minus = out
+ * the start up to the end. All starts from nothing, so it equals the balance minus everything put in up to the last
+ * point. The percent the Modified Dietz way (architect review 2026-12-08, FIN2; the same rule as app/series.ts
+ * periodChange): over the start plus each flow weighed by the share of the period it was in, (end - date) / (end -
+ * start) in days; All's period starts at its first point or its first flow, whichever is earlier. `flows`: dated
+ * amounts, minus = out
  */
 export function periodGain(series: Point[], flows: readonly { date: string; net: number }[], period: Period): Change | null {
   const slice = periodSlice(series, period);
   if (slice.length < 2) return null;
   const to = slice[slice.length - 1]!;
   const from = period === 'All' ? { date: '', value: 0 } : slice[0]!;
-  let put = 0;
-  for (const f of flows) if (f.date > from.date && f.date <= to.date) put += f.net;
+  const inside = flows.filter((f) => f.date > from.date && f.date <= to.date);
+  const put = inside.reduce((s, f) => s + f.net, 0);
   const change = Math.round((to.value - from.value - put) * 100) / 100;
-  const base = from.value + Math.max(0, put);
+  const start = period === 'All' ? inside.reduce((d, f) => (f.date < d ? f.date : d), slice[0]!.date) : from.date;
+  const span = Math.max(1, dayGap(start, to.date));
+  const base = from.value + inside.reduce((s, f) => s + f.net * Math.min(1, dayGap(f.date, to.date) / span), 0);
   return { from, to, change, pct: base > 0 ? (change / base) * 100 : null };
 }
+const dayGap = (a: string, b: string): number => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 
 /** the balance change of a period of a series; null when the series is too short */
 
