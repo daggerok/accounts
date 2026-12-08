@@ -38,11 +38,12 @@ export function FactRow({ name, children, hint, strong }: { name: string; childr
 }
 
 /** one line under the balance: the change in dollars and percent, then its words (Today, 3M balance change, All-time gain) */
-export function ChangeRow({ usd, pct, text, period }: { usd: number | undefined; pct: number | null | undefined; text: string; period?: boolean }) {
+// `hint`: how its percent is worked out, a tooltip on the words
+export function ChangeRow({ usd, pct, text, period, hint }: { usd: number | undefined; pct: number | null | undefined; text: string; period?: boolean; hint?: string }) {
   return (
     <tr data-period-change={period ? '' : undefined}>
       <td className="whitespace-nowrap pr-3 align-top"><GainLoss usd={usd} pct={pct} /></td>
-      <td className="text-slate-500 dark:text-slate-400">{text}</td>
+      <td className="text-slate-500 dark:text-slate-400" title={hint}>{text}</td>
     </tr>
   );
 }

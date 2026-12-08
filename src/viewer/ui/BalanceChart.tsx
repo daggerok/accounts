@@ -22,6 +22,11 @@ import { useStore } from './useStore';
 // the name of a P&L line: the period itself, All as "All-time" (owner 2026-11-30: "instead of All-time gain -> All-time";
 // Fidelity's "1Y balance change" went with the balance change)
 const pnlText = (p: Period, short = false): string => (p === 'All' ? t('All-time') : periodLabel(p, short));
+// how the percent of a P&L line is worked out (architect review FIN2): Fidelity's own numbers carry no dated flows, so
+// their percent is the simple one; our estimate from the history weighs every flow by the days it was in
+const pnlHint = (fidelity: boolean): string => (fidelity
+  ? t('Fidelity\'s own P&L; % simple: the gain over the start plus the money put in')
+  : t('% Modified Dietz: the gain over the start plus each deposit or withdrawal weighed by the days it was in'));
 /** the P&L of a period: the gain with the money put in or taken out during it set aside (shared/history.ts periodGain) */
 export type Flows = readonly Flow[];
 
@@ -41,8 +46,9 @@ export function PnlRows({ series, of = 'period', flows, exact }: { series: Point
   return (
     <>
       {headPeriods(chosen, periodsFor(series)).map((p) => {
-        const ch = exact?.(p) ?? periodGain(series, flows, p);
-        return ch ? <ChangeRow key={p} usd={ch.change} pct={ch.pct} text={pnlText(p, true)} period={p === chosen} /> : null;
+        const own = exact?.(p) ?? null;
+        const ch = own ?? periodGain(series, flows, p);
+        return ch ? <ChangeRow key={p} usd={ch.change} pct={ch.pct} text={pnlText(p, true)} period={p === chosen} hint={pnlHint(!!own)} /> : null;
       })}
     </>
   );
@@ -78,7 +84,8 @@ export function BalanceChart({ series, big, empty, of = 'period', flows, exact, 
   // only the periods the series covers, then All; a chosen period the series does not cover draws All
   const period = shownPeriod(series, pr[of]);
   const slice = periodSlice(series, period);
-  const ch = exact?.(period) ?? periodGain(series, flows, period);
+  const own = exact?.(period) ?? null;
+  const ch = own ?? periodGain(series, flows, period);
   const text = pnlText(period);
   const up = (ch?.change ?? 0) >= 0;
   // Line or Candles (owner 2026-12-07): the page's own pick, what the scope's data allows, the candles of the period
@@ -112,7 +119,7 @@ export function BalanceChart({ series, big, empty, of = 'period', flows, exact, 
       labelOf={(p) => (p === 'All' ? t('All') : periodLabel(p))} dense edges onChange={(p) => { setSpan(null); setPrefs({ [of]: p }); }}
       storeKey={`accounts.periods-scroll.${of}${big ? '.big' : ''}`} />
   );
-  const head = ch && <div className="text-sm"><GainLoss usd={ch.change} pct={ch.pct} /> <span className="text-slate-500 dark:text-slate-400">{text}</span></div>;
+  const head = ch && <div className="text-sm"><GainLoss usd={ch.change} pct={ch.pct} /> <span className="text-slate-500 dark:text-slate-400" title={pnlHint(!!own)}>{text}</span></div>;
   // the zoomed chart fills the full screen window (owner 2026-12-05: it was smaller than on its card): it takes the room
   // its box gets between the line above and the periods below (app/fit.ts roomHeight)
   const measured = useBoxHeight(room, !!big);

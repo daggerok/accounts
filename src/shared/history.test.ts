@@ -105,17 +105,36 @@ test('a period gain sets the money put in aside: All starts from nothing', () =>
   // made-up month ends: 100 put in each month, the market adds a little
   const s = [{ date: '2025-01-31', value: 100 }, { date: '2025-02-28', value: 205 }, { date: '2025-03-31', value: 320 }];
   const flows = [{ date: '2025-01-15', net: 100 }, { date: '2025-02-15', net: 100 }, { date: '2025-03-15', net: 100 }, { date: '2025-04-15', net: 100 }];
-  // All: 320 now, 300 put in up to the last point (April is after it)
+  // All: 320 now, 300 put in up to the last point (April is after it); its period starts at the first flow, Jan 15, 75
+  // days to Mar 31: the flows weigh 1, 44/75 and 16/75 of 100 = 180
   const all = periodGain(s, flows, 'All')!;
   expect(all.change).toBe(20);
-  expect(all.pct).toBeCloseTo(20 / 3, 6);
-  // 1M: from 205 to 320 with 100 put in: 15 over 305
+  expect(all.pct).toBeCloseTo((20 / 180) * 100, 6);
+  // 1M: from 205 to 320 with 100 put in on Mar 15, 16 of the 31 days before the end: 15 over 205 + 100 x 16/31
   const m = periodGain(s, flows, '1M')!;
   expect(m.change).toBe(15);
-  expect(m.pct).toBeCloseTo((15 / 305) * 100, 6);
+  expect(m.pct).toBeCloseTo((15 / (205 + (100 * 16) / 31)) * 100, 6);
   // money taken out is not a loss
   expect(periodGain([{ date: '2025-01-31', value: 100 }, { date: '2025-02-28', value: 60 }], [{ date: '2025-02-10', net: -50 }], '1M')!.change).toBe(10);
   expect(periodGain([s[0]!], flows, 'All')).toBeNull();
+});
+
+test('a period gain percent is Modified Dietz: each flow weighs by the days it was in (architect review FIN2)', () => {
+  // made-up: 10,000 at the start of the year, 1,000 put in at each month end, 24,000 at the end: the gain 2,000 over
+  // 10,000 + 1,000 x (334 + 306 + ... + 31 + 0) / 365 days = 12.88%, not 2,000 / 22,000 = 9.09%
+  const year = [{ date: '2025-12-31', value: 10_000 }, { date: '2026-12-31', value: 24_000 }];
+  const monthEnds = ['01-31', '02-28', '03-31', '04-30', '05-31', '06-30', '07-31', '08-31', '09-30', '10-31', '11-30', '12-31'].map((d) => ({ date: `2026-${d}`, net: 1_000 }));
+  const ytd = periodGain(year, monthEnds, 'YTD')!;
+  expect(ytd.change).toBe(2_000);
+  expect(ytd.pct!).toBeCloseTo(12.88, 2);
+  // 50,000 at the start, 50,000 put in ten days before the end, 106,000 at the end: 6,000 over 50,000 + 50,000 x 10/365
+  const late = periodGain([{ date: '2025-12-31', value: 50_000 }, { date: '2026-12-31', value: 106_000 }], [{ date: '2026-12-21', net: 50_000 }], '1Y')!;
+  expect(late.change).toBe(6_000);
+  expect(late.pct!).toBeCloseTo(11.68, 2);
+  // a withdrawal lowers the base the same way; a base of nothing or less has no percent
+  const out = periodGain([{ date: '2026-01-01', value: 100 }, { date: '2026-01-11', value: 60 }], [{ date: '2026-01-06', net: -50 }], '1M')!;
+  expect(out.pct!).toBeCloseTo((10 / (100 - 25)) * 100, 6);
+  expect(periodGain([{ date: '2026-01-01', value: 0 }, { date: '2026-01-11', value: 5 }], [], '1M')!.pct).toBeNull();
 });
 
 test('periods go shortest first by the series last day: a to-date period moves between the fixed ones', () => {
