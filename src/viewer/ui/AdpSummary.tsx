@@ -6,7 +6,7 @@ import { ContributionRates } from './ContributionRates';
 import { adpSlices, fundInfo } from '../app/adp-fund';
 import { adpRows, adpShown, sourceTone, taxSlices, type AdpRow, type AdpSourceChip, type SourceKey } from '../app/adp-sources';
 import { TONE_CLASS } from './taxTone';
-import { t } from '../app/i18n';
+import { lang, t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
 import { shownSpans, spanBounds, type Span } from '../app/spans';
 import { CARD_CHART_HEIGHT, PnlRows } from './BalanceChart';
@@ -55,7 +55,8 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today, rest:
   // each span's sums once (owner 2026-12-01: MTD QTD YTD 1Y All, each card shows the spans chosen on it)
   const sums = useMemo(() => new Map((['MTD', 'QTD', 'YTD', '1Y', 'All'] as const).map((s) => { const [from, to] = spanBounds(s, today); return [s, adpIn(rows, from, to)] as const; })), [rows, today]);
   const pr = useStore(prefs);
-  const taxes = useMemo(() => taxSlices(sums.get('All')!, { roth: t('Roth'), pretax: t('Pre-tax'), employer: t('Employer') }, { free: t('Tax-free'), deferred: t('Tax-deferred') }), [sums]);
+  const language = useStore(lang);
+  const taxes = useMemo(() => taxSlices(sums.get('All')!, { roth: t('Roth'), pretax: t('Pre-tax'), employer: t('Employer') }, { free: t('Tax-free'), deferred: t('Tax-deferred') }), [sums, language]);
   const contribSpans = shownSpans(pr.adpContribSpans);
   // the full views of Contributions and of Dividends and earnings: every such row since the plan began, the newest first,
   // in the table of ADP Activity (owner 2026-12-02: "zoom contributions window ... a complete history in reverse order

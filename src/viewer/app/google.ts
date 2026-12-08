@@ -270,6 +270,9 @@ function watchSheet(): void {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { void checkSheet(); mirrorSectorPe(); } });
   // the script's signal after a write in the Fidelity tab of this computer: check at once
   window.addEventListener('message', (e) => {
-    if (e.origin === location.origin && e.data?.type === 'accounts:sheets' && parseSignal(e.data.json)) void checkSheet();
+    if (e.origin === location.origin && e.data?.type === 'accounts:sheets' && parseSignal(e.data.json)) {
+      // a hidden tab asks for nothing: the check on its return (visibilitychange above) catches up once
+      if (document.visibilityState === 'visible') void checkSheet();
+    }
   });
 }

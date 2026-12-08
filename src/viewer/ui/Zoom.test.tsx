@@ -72,3 +72,13 @@ test('the wide window is the full screen view, a window of controls or text keep
   expect(document.querySelector('[data-zoom-body]')).toBeNull();
   await act(async () => root.unmount());
 });
+
+test('zoomOpen: a parked ticker window is not an open window, a shown one is (review finding UX2)', async () => {
+  const { zoomOpen } = await import('../app/overlay');
+  document.body.innerHTML = '';
+  expect(zoomOpen(document)).toBe(false);
+  document.body.innerHTML = '<div role="dialog" data-chart-zoom data-parked="on"></div>';
+  expect(zoomOpen(document)).toBe(false);
+  document.body.innerHTML = '<div role="dialog" data-chart-zoom data-parked="on"></div><div role="dialog" data-chart-zoom></div>';
+  expect(zoomOpen(document)).toBe(true);
+});

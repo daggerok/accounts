@@ -314,7 +314,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   const txns = useStore(transactions);
   const qualified = useMemo(() => qualifiedBySymbol(txns?.rows ?? []), [txns]);
   const shelters = useMemo(() => new Map(ds.accounts.map((a) => [a.number, shelterOf(a)] as [string, ReturnType<typeof shelterOf>])), [ds.accounts]);
-  const base = useMemo(() => withQualified(positionsIn(ds, accounts), qualified, shelters, t), [ds, accounts, qualified, shelters]);
+  const base = useMemo(() => withQualified(positionsIn(ds, accounts), qualified, shelters, t), [ds, accounts, qualified, shelters, language]);
   // the price ranges 1W to 10Y (app/price-ranges.ts): read only while a range column is shown, sorted by or filtered;
   // looked for over every held symbol, so a switch of the accounts shown asks for nothing new
   const held = useMemo(() => heldSymbols(ds.positions), [ds.positions]);
@@ -403,7 +403,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
     if (several && !filtered) out.push({ key: 'grand', cls: 'total-row', cells: () => <><td>{t('Grand total')}</td>{cols.map((c) => <td key={c.key}>{c.total ? c.total(rows, accounts) : ''}</td>)}</> });
     return out;
     // cols follow colKeys; the rest are the inputs of the rows (no lint in this repo)
-  }, [all, rows, shown, accounts, filtered, colKeys, several, merging, types]);
+  }, [all, rows, shown, accounts, filtered, colKeys, several, merging, types, language]);
 
   const box = useRef<HTMLDivElement>(null);
   const headBox = useRef<HTMLDivElement>(null);
