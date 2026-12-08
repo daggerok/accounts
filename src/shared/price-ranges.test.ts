@@ -121,6 +121,20 @@ test('an entry far from the last price is skipped: a 10x wrong match falls throu
   expect(pickRanges('AAAA', undefined, [stocks])!.source).toBe('stocks');
 });
 
+test('a stale entry is skipped by the New York session date: more than one workday behind', () => {
+  const at = (asOf: string, source: SymbolRanges['source']): SymbolRanges => ({ ...r(100, source), asOf });
+  // Friday Dec 4 on Monday Dec 7: nothing between, kept
+  expect(pickRanges('AAAA', 100, [{ AAAA: at('2026-12-04', 'stocks') }], '2026-12-07')!.source).toBe('stocks');
+  // Sunday Dec 6 counts as the Monday session
+  expect(pickRanges('AAAA', 100, [{ AAAA: at('2026-12-04', 'stocks') }], '2026-12-06')!.source).toBe('stocks');
+  // Nov 20 on Dec 7: skipped, the fresh Fidelity entry is reached; all stale gives null
+  const fresh = { AAAA: at('2026-12-04', 'fidelity') };
+  expect(pickRanges('AAAA', 100, [{ AAAA: at('2026-11-20', 'stocks') }, undefined, fresh], '2026-12-07')!.source).toBe('fidelity');
+  expect(pickRanges('AAAA', 100, [{ AAAA: at('2026-11-20', 'stocks') }], '2026-12-07')).toBeNull();
+  // without today there is no rule
+  expect(pickRanges('AAAA', 100, [{ AAAA: at('2026-11-20', 'stocks') }])!.source).toBe('stocks');
+});
+
 test('a window widens by the last price both ways; an empty window stays empty', () => {
   const e: SymbolRanges = { asOf: '2026-12-04', close: 24.1, since: '2025-03-05', low: [23.3, 23.3, 23.3, 19.75, 19.75, null, null, null, null], high: [24.1, 24.8, 24.8, 24.8, 24.8, null, null, null, null], source: 'etfs' };
   expect(windowRange(e, '1W')).toEqual({ low: 23.3, high: 24.1 });
