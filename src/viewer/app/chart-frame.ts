@@ -16,7 +16,7 @@ export interface ChartFrame {
   h: number;
   /** the y of a value */
   y: (v: number) => number;
-  /** the items under the inner vertical lines, each with its date centred under it (chartColumns) */
+  /** the items under the inner vertical lines, each with its date centred under it (columnsAt) */
   columns: number[];
 }
 
