@@ -2,7 +2,7 @@
 import { chartLevelsShown, columnsAt, nearestIndex, valueRange } from '../../shared/history';
 import type { Win } from '../../shared/viewport';
 
-export interface ChartPad { l: number; r: number; t: number; b: number }
+interface ChartPad { l: number; r: number; t: number; b: number }
 
 export interface ChartFrame {
   /** the value range of the plot, 5% of the span over the highest and under the lowest value (valueRange) */
@@ -47,7 +47,7 @@ export function chartFrame({ values, at, width, height, label, lastDate }: { val
  * spaces in between candles will be smaller ... candle near to other candle ... not matter timeframe"): no upper limit,
  * three yearly candles on a wide chart are wide too
  */
-export const CANDLE_BODY_SHARE = 0.8;
+const CANDLE_BODY_SHARE = 0.8;
 /**
  * The narrowest a candle gets (owner 2026-12-07: "at some point if candle bodies are too thin we simply should stop
  * making them thinner"): a 3 px body and a 1 px gap. Zooming out stops there; the rest of the series is reached by panning
@@ -69,7 +69,7 @@ export interface Placing {
   dayAt: (px: number) => number;
 }
 
-export interface Slots extends Placing {
+interface Slots extends Placing {
   /** the width of one bucket's slot */
   slot: number;
   /** the body width of a candle: CANDLE_BODY_SHARE of the slot, at least 1 px; at the floor (a 4 px slot) 3 px */

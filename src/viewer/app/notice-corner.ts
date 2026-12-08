@@ -21,7 +21,7 @@ export type Rect = { top: number; left: number; right: number; width: number };
 /** where the top popups stand on the screen (position fixed): their top, the side they hug and their width */
 export type TopSpot = { top: number; side: number; width: number };
 /** the popups are at most this wide (26rem) */
-export const NOTICE_MAX_WIDTH = 416;
+const NOTICE_MAX_WIDTH = 416;
 
 /**
  * The top popups over that end of the navbar, as a fixed box (owner 2026-11-25: "put the popup over the right end of the

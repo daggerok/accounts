@@ -5,8 +5,8 @@
 import { expect, test } from 'bun:test';
 import type { Position } from '../../shared/model';
 import { RANGE_WINDOWS, type SymbolRanges } from '../../shared/price-ranges';
-import { BRANDS_URL, feedUrls, parseBrands, type Fetcher } from './feeds';
-import { RANGES_FILE, RANGES_GAP_MS, RANGES_RETRY_MS, STOCKS_RANGES_URL, loadRanges, rangesDue, rangesFromJson, rangesToJson, withRanges, type RangesState } from './price-ranges';
+import { BRANDS_URL, FEED_GAP_MS, FEED_RETRY_MS, feedDue, feedFromJson, feedToJson, feedUrls, loadFeed, parseBrands, type Fetcher } from './feeds';
+import { RANGES_FILE, RANGES_KIND, STOCKS_RANGES_URL, withRanges, type RangesState } from './price-ranges';
 
 const NOW = Date.UTC(2026, 11, 6, 12);
 const nine = (x: number) => RANGE_WINDOWS.map(() => x);
@@ -39,7 +39,7 @@ test('the files: Stocks first, then one per brand of the hub', () => {
 
 test('only the held symbols are kept, under any spelling; a 404 of a brand is quiet; Stocks and the brands go apart', async () => {
   const seen: string[] = [];
-  const s = await loadRanges(['AAAA', 'BRK/B', 'EEEE', 'FFFFX'], fake({
+  const s = await loadFeed(RANGES_KIND, ['AAAA', 'BRK/B', 'EEEE', 'FFFFX'], fake({
     [STOCKS_RANGES_URL]: feed({ AAAA: entry(10), 'BRK-B': entry(400), ZZZZ: entry(1) }),
     [BRANDS_URL]: BRANDS,
     [ONE_URL]: feed({ EEEE: entry(50), YYYY: entry(5) }),
@@ -54,45 +54,45 @@ test('only the held symbols are kept, under any spelling; a 404 of a brand is qu
 });
 
 test('a broken file keeps the others', async () => {
-  const s = await loadRanges(['AAAA', 'EEEE'], fake({ [STOCKS_RANGES_URL]: '{"windows": [', [BRANDS_URL]: BRANDS, [ONE_URL]: feed({ EEEE: entry(50) }), [TWO_URL]: { not: 'a feed' } }), NOW);
+  const s = await loadFeed(RANGES_KIND, ['AAAA', 'EEEE'], fake({ [STOCKS_RANGES_URL]: '{"windows": [', [BRANDS_URL]: BRANDS, [ONE_URL]: feed({ EEEE: entry(50) }), [TWO_URL]: { not: 'a feed' } }), NOW);
   expect(s.bySource.stocks).toEqual({});
   expect(Object.keys(s.bySource.etfs)).toEqual(['EEEE']);
   expect(s.failed.sort()).toEqual([STOCKS_RANGES_URL, TWO_URL].sort());
 });
 
 test('a failed brands.json falls back to the brands of the cached state; nothing at all answering is tried again in 10 minutes', async () => {
-  const prev = await loadRanges(['AAAA', 'EEEE'], fake({ [STOCKS_RANGES_URL]: feed({ AAAA: entry(10) }), [BRANDS_URL]: BRANDS, [ONE_URL]: feed({ EEEE: entry(50) }) }), NOW);
+  const prev = await loadFeed(RANGES_KIND, ['AAAA', 'EEEE'], fake({ [STOCKS_RANGES_URL]: feed({ AAAA: entry(10) }), [BRANDS_URL]: BRANDS, [ONE_URL]: feed({ EEEE: entry(50) }) }), NOW);
   const seen: string[] = [];
-  const s = await loadRanges(['AAAA', 'EEEE'], fake({ [STOCKS_RANGES_URL]: feed({ AAAA: entry(11) }), [ONE_URL]: feed({ EEEE: entry(51) }) }, seen), NOW + RANGES_GAP_MS, prev);
+  const s = await loadFeed(RANGES_KIND, ['AAAA', 'EEEE'], fake({ [STOCKS_RANGES_URL]: feed({ AAAA: entry(11) }), [ONE_URL]: feed({ EEEE: entry(51) }) }, seen), NOW + FEED_GAP_MS, prev);
   expect(seen).toContain(ONE_URL);
   expect(s.failed).toContain(BRANDS_URL);
   expect(s.bySource.etfs.EEEE!.close).toBe(51);
   // offline: the earlier entries stay, the next try is 10 minutes away, not 6 hours
-  const off = await loadRanges(['AAAA', 'EEEE'], async () => { throw new Error('offline'); }, NOW + 2 * RANGES_GAP_MS, s);
+  const off = await loadFeed(RANGES_KIND, ['AAAA', 'EEEE'], async () => { throw new Error('offline'); }, NOW + 2 * FEED_GAP_MS, s);
   expect(off.bySource.stocks.AAAA!.close).toBe(11);
   expect(off.bySource.etfs.EEEE!.close).toBe(51);
-  expect(rangesDue(off, ['AAAA', 'EEEE'], NOW + 2 * RANGES_GAP_MS)).toBe(false);
-  expect(rangesDue(off, ['AAAA', 'EEEE'], NOW + 2 * RANGES_GAP_MS + RANGES_RETRY_MS)).toBe(true);
+  expect(feedDue(off, ['AAAA', 'EEEE'], NOW + 2 * FEED_GAP_MS)).toBe(false);
+  expect(feedDue(off, ['AAAA', 'EEEE'], NOW + 2 * FEED_GAP_MS + FEED_RETRY_MS)).toBe(true);
 });
 
 test('a load is due when never loaded, 6 hours old, or 10 minutes old with a symbol bought since', () => {
   const s: RangesState = { bySource: { stocks: {}, etfs: {} }, loadedAt: NOW, failed: [], brands: [], asked: ['AAAA', 'FFFFX'] };
-  expect(rangesDue(null, ['AAAA'], NOW)).toBe(true);
-  expect(rangesDue(s, ['AAAA'], NOW + RANGES_GAP_MS - 1)).toBe(false);
-  expect(rangesDue(s, ['AAAA'], NOW + RANGES_GAP_MS)).toBe(true);
+  expect(feedDue(null, ['AAAA'], NOW)).toBe(true);
+  expect(feedDue(s, ['AAAA'], NOW + FEED_GAP_MS - 1)).toBe(false);
+  expect(feedDue(s, ['AAAA'], NOW + FEED_GAP_MS)).toBe(true);
   // a fund no feed lists (FFFFX) was looked for already: not asked again every 10 minutes
-  expect(rangesDue(s, ['AAAA', 'FFFFX'], NOW + RANGES_RETRY_MS)).toBe(false);
-  expect(rangesDue(s, ['AAAA', 'NEWW'], NOW + RANGES_RETRY_MS - 1)).toBe(false);
-  expect(rangesDue(s, ['AAAA', 'NEWW'], NOW + RANGES_RETRY_MS)).toBe(true);
-  expect(rangesDue(s, ['AAAA'], NOW - 1)).toBe(true); // the clock went back
+  expect(feedDue(s, ['AAAA', 'FFFFX'], NOW + FEED_RETRY_MS)).toBe(false);
+  expect(feedDue(s, ['AAAA', 'NEWW'], NOW + FEED_RETRY_MS - 1)).toBe(false);
+  expect(feedDue(s, ['AAAA', 'NEWW'], NOW + FEED_RETRY_MS)).toBe(true);
+  expect(feedDue(s, ['AAAA'], NOW - 1)).toBe(true); // the clock went back
 });
 
 test('the cache keeps the state and reads it back through the feed checks', async () => {
-  const s = await loadRanges(['AAAA', 'EEEE'], fake({ [STOCKS_RANGES_URL]: feed({ AAAA: entry(10) }), [BRANDS_URL]: BRANDS, [ONE_URL]: feed({ EEEE: entry(50) }) }), NOW);
-  expect(rangesFromJson(rangesToJson(s))).toEqual(s);
-  expect(rangesFromJson(null)).toBeNull();
-  expect(rangesFromJson('{"v":2}')).toBeNull();
-  expect(rangesFromJson('junk')).toBeNull();
+  const s = await loadFeed(RANGES_KIND, ['AAAA', 'EEEE'], fake({ [STOCKS_RANGES_URL]: feed({ AAAA: entry(10) }), [BRANDS_URL]: BRANDS, [ONE_URL]: feed({ EEEE: entry(50) }) }), NOW);
+  expect(feedFromJson(RANGES_KIND, feedToJson(RANGES_KIND, s))).toEqual(s);
+  expect(feedFromJson(RANGES_KIND, null)).toBeNull();
+  expect(feedFromJson(RANGES_KIND, '{"v":2}')).toBeNull();
+  expect(feedFromJson(RANGES_KIND, 'junk')).toBeNull();
 });
 
 test('the positions get their ranges: own feeds before Fidelity, a wrong match skipped; the same array when nothing changed', () => {

@@ -30,7 +30,7 @@ const COLS = (): (TypedColumn<BetaRow> & HeadColumn)[] => [
 ];
 
 /** the table of the window: totals in words on top, then one row per position (those without a beta last) */
-export function BetaBreakdownTable({ breakdown }: { breakdown: BetaBreakdown }) {
+function BetaBreakdownTable({ breakdown }: { breakdown: BetaBreakdown }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       <p className="text-sm text-slate-500 dark:text-slate-400" data-beta-totals>

@@ -79,7 +79,7 @@ export const balanceRows = (ds: Dataset): BalanceRow[] => {
 };
 
 // a stored row keeps the fields a new row of the same day does not have (a history value never wipes today's gains)
-export const keepFilled = (stored: BalanceRow, incoming: BalanceRow): BalanceRow => {
+const keepFilled = (stored: BalanceRow, incoming: BalanceRow): BalanceRow => {
   const out: BalanceRow = { ...stored };
   (Object.keys(incoming) as Array<keyof BalanceRow>).forEach((k) => { if (incoming[k] !== undefined) (out as unknown as Record<string, unknown>)[k] = incoming[k]; });
   return out;
@@ -298,7 +298,7 @@ export function changedSets(sheet: Partial<Record<DataSet, string>>, seen: Parti
 }
 
 /** what the viewer reads back for some sets; a set left out stays undefined */
-export interface SheetTabs { accounts?: Account[]; positions?: PositionRow[]; days?: BalanceRow[]; txns?: Txn[]; synced?: TxnSyncedRow[]; betas?: BetaRow[]; ranges?: PriceRangeRow[]; adp?: AdpTxn[]; adpBalances?: AdpBalance[]; adpDaily?: AdpBalance[]; performance?: PerfRow[]; taxes?: TaxSummaryRow[]; workforcePay?: PayYear[]; workforceW2?: W2[] }
+interface SheetTabs { accounts?: Account[]; positions?: PositionRow[]; days?: BalanceRow[]; txns?: Txn[]; synced?: TxnSyncedRow[]; betas?: BetaRow[]; ranges?: PriceRangeRow[]; adp?: AdpTxn[]; adpBalances?: AdpBalance[]; adpDaily?: AdpBalance[]; performance?: PerfRow[]; taxes?: TaxSummaryRow[]; workforcePay?: PayYear[]; workforceW2?: W2[] }
 /** the rows of a tab; a tab not created yet (400 "Unable to parse range") reads as empty, other errors surface */
 export async function readTab<T>(client: Pick<SheetsClient, 'readRows'>, spec: TabSpec<T>): Promise<T[]> {
   try {

@@ -9,7 +9,7 @@ import type { Position } from '../../shared/model';
 import { kindOf } from '../../shared/security-kind';
 import { stocksTicker } from '../../shared/ticker-forms';
 
-export const INVESTMENTS_URL = 'https://daggerok.github.io/investments/';
+const INVESTMENTS_URL = 'https://daggerok.github.io/investments/';
 export const STOCKS_URL = 'https://daggerok.github.io/Stocks/';
 /** the only origin whose messages the Fundamentals window takes (the Stocks embed says how its loading goes) */
 export const STOCKS_ORIGIN = new URL(STOCKS_URL).origin;

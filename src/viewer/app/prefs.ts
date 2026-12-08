@@ -25,7 +25,7 @@ export type Report = (typeof REPORTS)[number];
 
 // the ticked leaves of the scope tree (app/scope-tree.ts tickedOf): 'fidelity:<number>', 'adp:401k'; a node id ('all',
 // 'fidelity', 'adp', 'group:fidelity/<name>') stands for its leaves until the next tick writes them
-export type Scope = string[];
+type Scope = string[];
 
 /** Summary under a mix of Fidelity and the 401k: one set of numbers, or each source as on its own page */
 export const SUMMARY_VIEWS = ['combined', 'separate'] as const;
@@ -193,7 +193,7 @@ export const COLUMNS_V = 15;
  * order"); a sort saved before version 9 gets it once, a sort chosen after that is kept
  */
 export const SORT_DEFAULT_V = 9;
-export function savedSort(sort: unknown, v: unknown): Prefs['sort'] {
+function savedSort(sort: unknown, v: unknown): Prefs['sort'] {
   const seen = typeof v === 'number' ? v : 1;
   const s = sort as Prefs['sort'] | null | undefined;
   return seen >= SORT_DEFAULT_V && s && typeof s.key === 'string' && (s.dir === 1 || s.dir === -1) ? { key: s.key, dir: s.dir } : DEFAULT_PREFS.sort;
@@ -260,7 +260,7 @@ export function withReplacedColumns(view: View, v: unknown, savedHidden = true):
   }, all), view);
 }
 /** a hidden list saved before a version: the columns added since then (NEW_COLUMNS_BY_V) and the ones hidden since then (HIDDEN_COLUMNS_BY_V) hidden once */
-export function withNewColumns(hidden: string[], v: unknown): string[] {
+function withNewColumns(hidden: string[], v: unknown): string[] {
   const seen = typeof v === 'number' ? v : 1;
   const since = (by: Record<number, string[]>): string[] => Object.keys(by).map(Number).filter((n) => n > seen).sort((a, b) => a - b).reduce<string[]>((all, n) => all.concat(by[n]!), []);
   const added = since(NEW_COLUMNS_BY_V).concat(since(HIDDEN_COLUMNS_BY_V));

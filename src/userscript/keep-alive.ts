@@ -13,7 +13,7 @@ export const KEEP_ALIVE_MIN_MS = 5 * 60_000;
 /** never less often, whatever was measured (a sleep of the computer makes a lifetime look long) */
 export const KEEP_ALIVE_MAX_MS = 30 * 60_000;
 /** taken off the shortest lifetime: a background tab's timers run late (Chrome lines them up to a minute) */
-export const KEEP_ALIVE_MARGIN_MS = 5 * 60_000;
+const KEEP_ALIVE_MARGIN_MS = 5 * 60_000;
 /** how often an open page looks whether the reload is due */
 export const KEEP_ALIVE_TICK_MS = 30_000;
 /** the owner typed or clicked on the page this recently: no reload (a form being filled stays as it is) */

@@ -8,8 +8,8 @@ import { Check } from './Check';
 // 2026-12-03). The chip that is the scope has its own line in the brand colour, one pixel thicker (no grey line inside a
 // ring). Kept here, not in a chip.ts beside this file: on a Mac's disk './chip' and './Chip' are one name
 const CHIP_LINE = { all: 'border-2 font-normal', source: 'border-2 border-dashed font-normal', group: 'border-[1.5px] border-dashed font-normal', account: 'border font-semibold', part: 'border font-normal' };
-export type ChipKind = keyof typeof CHIP_LINE;
-export const chipClass = (kind: ChipKind, active: boolean): string =>
+type ChipKind = keyof typeof CHIP_LINE;
+const chipClass = (kind: ChipKind, active: boolean): string =>
   `flex h-8 flex-none cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-2.5 text-sm transition-colors border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 ${CHIP_LINE[kind]} ${active ? '!border-solid !border-[var(--brand)] ring-1 ring-[var(--brand)]' : ''}`;
 
 // One chip of the navbar strip (the scope tree, the money sources of the 401k), one way for all (rules/reusable-components):
@@ -19,7 +19,7 @@ export const chipClass = (kind: ChipKind, active: boolean): string =>
 // even at the end of its row, so it is not also the browser's Alt+Left (back)
 const MOVE_KEYS = 'Alt+ArrowLeft Alt+ArrowRight';
 
-export interface ChipCheck { checked: boolean; mixed?: boolean; label: string; onChange: () => void }
+interface ChipCheck { checked: boolean; mixed?: boolean; label: string; onChange: () => void }
 
 type DivProps = Omit<React.HTMLAttributes<HTMLDivElement>, 'onClick' | 'onKeyDown' | 'children' | 'className'>;
 

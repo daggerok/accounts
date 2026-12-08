@@ -12,7 +12,7 @@ import { noteOwn } from './notice-logs';
 import type { SweepLine } from './sweeps-view';
 
 /** the chips the notice tells: the confirmed sells of a week, a month and the all-time high */
-export const NOTICE_CHIPS: readonly SweepChip[] = ['PWH', 'PMH', 'ATH'];
+const NOTICE_CHIPS: readonly SweepChip[] = ['PWH', 'PMH', 'ATH'];
 export const SWEEP_SEEN_KEY = 'accounts.sweep-notices-seen';
 const KEEP_DAYS = 400;
 

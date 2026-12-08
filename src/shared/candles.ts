@@ -24,7 +24,7 @@ export interface Candle {
 
 /** a source's own points; the id names it in a disabled hint */
 export interface CandleSource { id: string; points: readonly Point[] }
-export type SupportReason = 'day' | 'sparse' | 'short';
+type SupportReason = 'day' | 'sparse' | 'short';
 export interface Support { ok: boolean; reason: SupportReason | null; source?: string }
 
 const monday = (iso: string): string => addDays(iso, -((new Date(`${iso}T00:00:00Z`).getUTCDay() + 6) % 7));

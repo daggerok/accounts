@@ -34,7 +34,7 @@ export function historyRange(points: Point[] | undefined, today: string): '3Y' |
 }
 
 /** stored points + new ones; a date seen again takes the new value */
-export function mergePoints(prev: Point[], next: Point[]): Point[] {
+function mergePoints(prev: Point[], next: Point[]): Point[] {
   const m = new Map(prev.map((p) => [p.date, p.value]));
   next.forEach((p) => m.set(p.date, p.value));
   return Array.from(m.entries()).map(([date, value]) => ({ date, value })).sort((a, b) => (a.date < b.date ? -1 : 1));

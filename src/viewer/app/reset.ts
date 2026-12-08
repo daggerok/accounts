@@ -7,7 +7,7 @@ import { disconnectGoogle } from './google';
 
 export const PREFIX = 'accounts';
 
-export function appKeys(storage: Pick<Storage, 'length' | 'key'>): string[] {
+function appKeys(storage: Pick<Storage, 'length' | 'key'>): string[] {
   const out: string[] = [];
   for (let i = 0; i < storage.length; i++) {
     const k = storage.key(i);

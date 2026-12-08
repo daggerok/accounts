@@ -6,7 +6,7 @@ import { FundamentalsLink, hasFundamentals } from './Fundamentals';
 // Fundamentals window (owner 2026-12-02), an ETF's stays plain text. `tone`: near a high green, near a low red (owner
 // 2026-11-24); `plain` the text colour (the Sweeps lists are signals, not a profit or a loss). One ticker once; `after`
 // what follows a ticker (the Sweeps chips)
-export type TickerTone = 'gain' | 'loss' | 'plain';
+type TickerTone = 'gain' | 'loss' | 'plain';
 export function Tickers({ ps, tone, title, after }: { ps: Position[]; tone: TickerTone; title: string; after?: (p: Position) => React.ReactNode }) {
   const one = Array.from(new Map(ps.map((p) => [p.symbol, p] as [string, Position])).values());
   const cls = tone === 'plain' ? '' : tone;

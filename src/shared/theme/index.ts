@@ -57,7 +57,7 @@ export type Palette = (typeof PALETTES)[number];
 export const PALETTE_KEY = 'accounts-palette';
 export const DEFAULT_PALETTE: Palette = 'green';
 
-export const isPalette = (v: unknown): v is Palette => typeof v === 'string' && (PALETTES as readonly string[]).indexOf(v) >= 0;
+const isPalette = (v: unknown): v is Palette => typeof v === 'string' && (PALETTES as readonly string[]).indexOf(v) >= 0;
 
 export function readPalette(storage: KeyValue | undefined): Palette {
   try {

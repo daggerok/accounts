@@ -8,7 +8,7 @@ import { scopeIdOf } from './route';
 import { ADP, FIDELITY, leafNodes, nodeOf, shownLeaves, tickedOf, type ScopeNode, type ScopeWord } from './scope-tree';
 
 /** a page of the tree and the scope words it has data under (All first, then each source read) */
-export interface MapPage { page: Page; scopes: ScopeWord[] }
+interface MapPage { page: Page; scopes: ScopeWord[] }
 
 /** the pages of the tree with their scopes; a page with no data under any scope is left out */
 export function mapPages(root: ScopeNode, have: { taxYears: boolean }): MapPage[] {
@@ -18,7 +18,7 @@ export function mapPages(root: ScopeNode, have: { taxYears: boolean }): MapPage[
 }
 
 /** a reference copy: its tab, whether it has data here, and the page of the tree with the scope to compare it with */
-export interface MapReference { tab: RefTab; has: boolean; page: Page; scope: ScopeWord }
+interface MapReference { tab: RefTab; has: boolean; page: Page; scope: ScopeWord }
 
 /** every reference copy in today's order, each with data or not (a page with none is listed, greyed) */
 export function mapReferences(have: { fidelity: boolean; adp: boolean; taxYears: boolean }): MapReference[] {

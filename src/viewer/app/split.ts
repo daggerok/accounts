@@ -3,7 +3,7 @@
 // to change chart middle size to make one wider and another thinner"): each pane's share of the room, summing to 1
 
 /** the least share of a pane: a chart narrower than this shows nothing useful */
-export const LEAST_SHARE = 0.15;
+const LEAST_SHARE = 0.15;
 
 /** n equal shares */
 export const evenSplit = (n: number): number[] => Array.from({ length: n }, () => 1 / n);
@@ -40,9 +40,9 @@ export function asSplits(x: unknown): Record<string, number[]> {
 
 /** the least width of a TradingView chart: about 240 px and less, the widget cuts its price scale off (owner screenshots
  * 2026-12-03: 248 px charts were whole, 240 px ones cut) */
-export const LEAST_CHART_WIDTH = 245;
+const LEAST_CHART_WIDTH = 245;
 /** the border between two panes (ui/SplitPanes.tsx, w-2) */
-export const SPLIT_HANDLE = 8;
+const SPLIT_HANDLE = 8;
 
 /** side by side while each of `n` panes gets at least `least` px of the box's width (less the borders), else one under another */
 export const paneDir = (width: number, n: number, least = LEAST_CHART_WIDTH): 'across' | 'down' =>

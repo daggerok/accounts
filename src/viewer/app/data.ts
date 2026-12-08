@@ -21,11 +21,11 @@ import { AWAIT_MS, awaitingNow } from './awaiting';
 import { noteOwn, scriptNoticeLog } from './notice-logs';
 
 export type Source = 'sheets' | 'cache';
-export interface DataState { ds: Dataset | null; source: Source | null; error: string | null }
+interface DataState { ds: Dataset | null; source: Source | null; error: string | null }
 export const dataset = createStore<DataState>({ ds: null, source: null, error: null });
 
 // the last read in the Fidelity tab: { status, at, accounts, positions, message }
-export interface RunState { status: string; at: number; accounts?: number; positions?: number; message?: string | null }
+interface RunState { status: string; at: number; accounts?: number; positions?: number; message?: string | null }
 export const runState = createStore<RunState | null>(null);
 // true while the viewer waits for the fresh read its reload asked the script for (app/awaiting.ts): the 👀 blinks
 export const awaiting = createStore<boolean>(false);
@@ -49,8 +49,8 @@ export const notifyOn = createStore<boolean>(false);
 export const panelOpen = createStore<boolean>(false);
 // the script's switches mirrored here, so a settings export carries them and an import hands them back to the script
 // (owner 2026-11-30: "its safe to export such stuff into files"): 🔔 and the panel; 👀 has its mirror since 2026-11-24
-export const NOTIFY_MIRROR = 'accounts.notify';
-export const PANEL_MIRROR = 'accounts.panel-open';
+const NOTIFY_MIRROR = 'accounts.notify';
+const PANEL_MIRROR = 'accounts.panel-open';
 const mirrorSet = (key: string, on: boolean) => { try { localStorage.setItem(key, on ? 'on' : 'off'); } catch { /* private window */ } };
 export function setPanelOpen(on: boolean): void {
   window.postMessage({ type: 'accounts:panel-set', on }, location.origin);
@@ -69,7 +69,7 @@ export function pushScriptSwitches(storage: Pick<Storage, 'getItem'> = localStor
 }
 // the spreadsheet this page hands over is not the one the script may write to (userscript/pin.ts): it waits for Allow
 // on the Fidelity panel, or was declined there; only the tail of its id crosses the bridge
-export interface SheetPin { waiting: 'ask' | 'declined'; tail: string }
+interface SheetPin { waiting: 'ask' | 'declined'; tail: string }
 export const sheetPin = createStore<SheetPin | null>(null);
 export const notices = createStore<Notice[]>([]);
 export function setNotify(on: boolean): void {
@@ -145,7 +145,7 @@ export const requestSync = (): void => { window.postMessage({ type: 'accounts:co
 // settles once the cached copies are restored, read or not (cacheGet answers null on any failure): app/google.ts waits
 // for it before choosing between the changed sets and a full read, else a reload with a saved Google sign-in saw no data
 // yet and read every set, the whole transactions tab included. Resolved at once where startData never runs (tests)
-export const RESTORE_WAIT_MS = 3000;
+const RESTORE_WAIT_MS = 3000;
 let restored: Promise<void> = Promise.resolve();
 export const cacheRestored = (): Promise<void> => restored;
 

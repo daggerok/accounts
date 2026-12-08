@@ -146,7 +146,7 @@ export function hasViewColumns(ps: readonly Position[]): boolean {
 // the values only such columns give: kept from the previous read of the same position while a view without them is copied
 const VIEW_KEYS = ['sector', 'industry', 'marketCap', 'marketCapText', 'distRate', 'secYield', 'estAnnualIncome', 'dividendAmount', 'paymentFrequency', 'exDate', 'payDate'] as const;
 /** the new positions with the view's values of their previous copy where the new view does not have them */
-export function keepViewValues(prev: readonly Position[], next: Position[]): Position[] {
+function keepViewValues(prev: readonly Position[], next: Position[]): Position[] {
   if (hasViewColumns(next)) return next;
   const old = new Map(prev.map((p) => [`${p.account}|${p.kind}|${p.symbol}`, p] as [string, Position]));
   return next.map((p) => {

@@ -10,10 +10,10 @@ import { kindOf } from '../../shared/security-kind';
 import { TICKER_ALIASES } from '../../shared/ticker-forms';
 
 /** never in a watchlist: the money market core (SPAXX, SPAXX**) and SGOV, as in fidelity-reports; a rule with * is a prefix */
-export const WATCHLIST_SKIP = ['SPAXX*', 'SGOV'];
+const WATCHLIST_SKIP = ['SPAXX*', 'SGOV'];
 export const skipped = (symbol: string): boolean => WATCHLIST_SKIP.some((r) => (r.endsWith('*') ? symbol.startsWith(r.slice(0, -1)) : symbol === r));
 
-export interface WatchRow { symbol: string; name: string; kind: 'etf' | 'stock' | 'other'; marketCap?: number; marketCapText?: string; accounts: string[] }
+interface WatchRow { symbol: string; name: string; kind: 'etf' | 'stock' | 'other'; marketCap?: number; marketCapText?: string; accounts: string[] }
 
 /** the watchlist of the shown accounts: a row per ticker with the accounts holding it, the largest market cap first */
 export function watchlist(ps: readonly Position[], accounts: readonly Account[], kind: Kind): WatchRow[] {

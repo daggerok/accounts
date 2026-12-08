@@ -7,7 +7,7 @@
 /** the lifetimes kept, newest first */
 export const SESSION_LIVES_MAX = 10;
 /** `alive`: the last activity on the site, null once a timeout counted it; `lives`: minutes, newest first */
-export interface SessionLives { alive: number | null; lives: number[] }
+interface SessionLives { alive: number | null; lives: number[] }
 
 export function parseSessionLives(raw: unknown): SessionLives {
   let v: unknown = raw;

@@ -4,8 +4,8 @@
 /** the index the dragged row lands at: after every middle of the other rows above the pointer (both in list coordinates) */
 export const dropIndex = (mids: number[], y: number): number => mids.filter((m) => m < y).length;
 
-export const EDGE_ZONE_PX = 32;
-export const EDGE_MAX_PX = 12;
+const EDGE_ZONE_PX = 32;
+const EDGE_MAX_PX = 12;
 
 /**
  * how far a scroll box scrolls in one frame while a row is dragged near its edge: up (negative) in the band of `zone` px

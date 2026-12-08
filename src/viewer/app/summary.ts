@@ -13,7 +13,7 @@ import { allocation, incomeFacts, near52, ofKind, periodBounds, positionsIn, tot
 export const MOVERS_MAX = 20;
 
 /** what depends on the dataset and the accounts shown only */
-export interface SummaryBase { tot: Totals; ps: Position[]; n52: { highs: Position[]; lows: Position[] }; sectors: Slice[]; types: Slice[]; balance: Point[] }
+interface SummaryBase { tot: Totals; ps: Position[]; n52: { highs: Position[]; lows: Position[] }; sectors: Slice[]; types: Slice[]; balance: Point[] }
 /** the security type as the allocation cards name it (owner 2026-12-02: "Exchange Traded -> ETF") */
 export const typeName = (type: string | undefined): string | undefined => (type === 'Exchange Traded' ? 'ETF' : type);
 
@@ -46,7 +46,7 @@ export function summaryBase(ds: Dataset, accounts: Account[]): SummaryBase {
 }
 
 /** the Upcoming dividends card: the positions of the chosen kind, the last day of the window and the payouts in it */
-export interface DividendsView { ps: Position[]; until: string; divs: Upcoming[] }
+interface DividendsView { ps: Position[]; until: string; divs: Upcoming[] }
 export function dividendsView(ps: Position[], kind: Kind, window: DivWindow, today: string): DividendsView {
   const kept = ofKind(ps, kind);
   const until = windowEnd(today, window);
@@ -54,7 +54,7 @@ export function dividendsView(ps: Position[], kind: Kind, window: DivWindow, tod
 }
 
 /** the Income card: the year, the quarter and the month, and the median of each from the history */
-export interface IncomeView { Y: IncomeFacts; Q: IncomeFacts; M: IncomeFacts; medians: Record<MedianSpan, PeriodMedian | null> }
+interface IncomeView { Y: IncomeFacts; Q: IncomeFacts; M: IncomeFacts; medians: Record<MedianSpan, PeriodMedian | null> }
 export function incomeView(txns: TxnStore | null, accounts: Account[], ps: Position[], kind: Kind, today: string): IncomeView {
   const bounds = periodBounds(today);
   const facts = (b: [string, string]) => incomeFacts(txns, accounts, ps, kind, b[0], b[1], today);

@@ -11,7 +11,7 @@ import { isPaidIn } from './transactions';
 export const TAX_DETAIL_URL = '/ftgw/digital/api-ytd-tax-info/api/tax-info-detail/v1';
 export type Qualified = 'yes' | 'no';
 /** `account|day|cusip` -> the mark of the payments of that security in that account that day */
-export type TaxMarks = Record<string, Qualified>;
+type TaxMarks = Record<string, Qualified>;
 /** `years`: per account, the years whose tax info was read (a past year is read once, then kept) */
 export interface TaxStore { version: 2; at: string; years: Record<string, number[]>; marks: TaxMarks }
 
@@ -131,7 +131,7 @@ export function parseTaxStore(json: unknown): TaxStore | null {
 }
 
 /** how a symbol's dividends were taxed, from the marked payments: all qualified, none, or some of each */
-export type QualifiedKind = 'yes' | 'no' | 'mixed';
+type QualifiedKind = 'yes' | 'no' | 'mixed';
 /** `held`: the non-qualified payments made after the shares sat in the account HELD_DAYS or more, so the holding period
  * could not be the reason: the security pays ordinary dividends for sure */
 export interface QualifiedOf { kind: QualifiedKind; yes: number; no: number; held: number }
@@ -141,7 +141,7 @@ export interface QualifiedOf { kind: QualifiedKind; yes: number; no: number; hel
  * bought back (owner 2026-12-01: "likely only for the stuff we recently bought ... or qualification holding period is
  * not yet reached")
  */
-export const HELD_DAYS = 121;
+const HELD_DAYS = 121;
 const DAY_MS = 86_400_000;
 /** per ticker, over the marked payments of these rows (every account: the kind belongs to the security) */
 export function qualifiedBySymbol(rows: readonly Txn[]): Map<string, QualifiedOf> {

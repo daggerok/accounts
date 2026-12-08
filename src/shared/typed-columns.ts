@@ -140,7 +140,7 @@ export const TYPE_HELP: Record<ColumnType, readonly string[]> = {
     '? - empty',
   ],
 };
-export const asType = (v: unknown): ColumnType | undefined => (ALL_TYPES.indexOf(v as ColumnType) >= 0 ? (v as ColumnType) : undefined);
+const asType = (v: unknown): ColumnType | undefined => (ALL_TYPES.indexOf(v as ColumnType) >= 0 ? (v as ColumnType) : undefined);
 
 /**
  * One column of a table: `text` is the cell as the table shows it (the sample of the type detection and what a text
@@ -203,7 +203,7 @@ export function detectType(samples: string[]): ColumnType {
   return detectColType(filled.map(isoDates));
 }
 
-export interface ColumnTypes { types: Record<string, ColumnType>; detected: Record<string, ColumnType> }
+interface ColumnTypes { types: Record<string, ColumnType>; detected: Record<string, ColumnType> }
 
 /**
  * The types of the columns of a table. Detected from `sample`, the rows before any filter, so a filter never changes
@@ -228,7 +228,7 @@ export function columnTypes<T>(cols: TypedColumn<T>[], sample: T[], overrides: R
 const isNumeric = (type: ColumnType): boolean => type === 'number' || type === 'percent' || type === 'currency';
 
 /** the number a cell is compared by for its column type; NaN when it has none (text columns always) */
-export function cellNumber<T>(col: TypedColumn<T>, row: T, type: ColumnType): number {
+function cellNumber<T>(col: TypedColumn<T>, row: T, type: ColumnType): number {
   if (type === 'string') return NaN;
   if (type === 'frequency') return perYear(col.text(row));
   if (isNumeric(type) && col.value) {

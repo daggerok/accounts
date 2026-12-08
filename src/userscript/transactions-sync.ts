@@ -88,7 +88,7 @@ async function readWindow(account: Account, w: [string, string], post: Post, dep
 }
 
 /** the pause before an account that failed is read once more: Fidelity's answers fail now and then and work a moment later */
-export const RETRY_PAUSE_MS = 3000;
+const RETRY_PAUSE_MS = 3000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**

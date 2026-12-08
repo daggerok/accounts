@@ -39,7 +39,7 @@ const TYPE_CLASSES: Record<ColumnType, string> = { ...COL_TYPE_CLASSES, frequenc
 // text and typed-head.test.ts checks that none is missing
 const word = (text: string): string => t(text);
 
-export function TypeBadge({ type, detected, onClick, className = 'flex-none' }: { type: ColumnType; detected: ColumnType; onClick: (reset: boolean) => void; className?: string }) {
+function TypeBadge({ type, detected, onClick, className = 'flex-none' }: { type: ColumnType; detected: ColumnType; onClick: (reset: boolean) => void; className?: string }) {
   const set = type !== detected;
   const how = set ? t('set by you, detected: {type}', { type: word(TYPE_NAMES[detected]) }) : t('auto-detected');
   return (
@@ -60,7 +60,7 @@ const INVALID = 'border-rose-400 bg-rose-50 text-rose-800 dark:border-rose-500 d
  * One filter input: typing applies after a short pause, Enter at once, ✕ or Esc clears at once; a filter that cannot be
  * read turns red and says why in its tooltip. `note` is a small grey text inside on the right (the number of rows)
  */
-export function FilterInput({ name, label, value, type, onChange, placeholder, note, noteTitle, badge }: { name: string; label: string; value: string; type: ColumnType; onChange: (value: string) => void; placeholder?: string; note?: string; noteTitle?: string; badge?: React.ReactNode }) {
+function FilterInput({ name, label, value, type, onChange, placeholder, note, noteTitle, badge }: { name: string; label: string; value: string; type: ColumnType; onChange: (value: string) => void; placeholder?: string; note?: string; noteTitle?: string; badge?: React.ReactNode }) {
   const [text, setText] = useState(value);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = useRef<string | null>(null);

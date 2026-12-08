@@ -9,8 +9,8 @@ import { createStore } from '../../shared/store';
  */
 export type GutterSide = 'right' | 'bottom' | 'left' | 'top';
 export const GUTTER_SIDES: readonly GutterSide[] = ['right', 'bottom', 'left', 'top'];
-export const DEFAULT_SIDES: readonly GutterSide[] = ['right', 'bottom'];
-export const SIDES_KEY = 'accounts.scrollbars';
+const DEFAULT_SIDES: readonly GutterSide[] = ['right', 'bottom'];
+const SIDES_KEY = 'accounts.scrollbars';
 
 /** the stored text back to sides: nothing stored = the default, "" = none, unknown words dropped, the order fixed */
 export function parseSides(raw: string | null | undefined): GutterSide[] {

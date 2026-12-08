@@ -15,14 +15,14 @@ export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
 // force = true: the last token got a 401, renew it even when it looks fresh
 export type TokenGetter = (force: boolean) => Promise<string>;
 
-export interface SheetsClientOptions {
+interface SheetsClientOptions {
   fetch: FetchLike;
   getToken: TokenGetter;
   spreadsheetId: string;
 }
 
 /** the pauses before the 2nd, 3rd and 4th try of a call that Google or the network failed */
-export const RETRY_PAUSES_MS = [1000, 4000, 10000];
+const RETRY_PAUSES_MS = [1000, 4000, 10000];
 const RETRY_STATUSES = [429, 500, 502, 503, 504];
 const MAX_RETRY_AFTER_MS = 30000;
 /** reads, writes of values and clears do the same thing twice; adding a tab or rows would be done twice, so those never repeat */
@@ -31,7 +31,7 @@ let pause = (ms: number): Promise<void> => new Promise<void>((r) => setTimeout(r
 export const setRetrySleep = (fn?: (ms: number) => Promise<void>): void => { pause = fn ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms))); };
 const repeatable = (method: string, path: string): boolean => method === 'GET' || method === 'PUT' || path.includes('/values:batchUpdate') || path.endsWith(':clear');
 
-export interface TabInfo {
+interface TabInfo {
   title: string;
   sheetId: number;
   rows: number;
@@ -51,7 +51,7 @@ export const statusOf = (e: unknown): number =>
   typeof e === 'object' && e !== null && typeof (e as { status?: unknown }).status === 'number' ? (e as { status: number }).status : 0;
 
 /** Tab names here are fidelity_*, but any name is quoted the way A1 notation wants it. */
-export const quoteTab = (name: string): string => (/^[A-Za-z0-9_]+$/.test(name) ? name : "'" + name.replace(/'/g, "''") + "'");
+const quoteTab = (name: string): string => (/^[A-Za-z0-9_]+$/.test(name) ? name : "'" + name.replace(/'/g, "''") + "'");
 /** characters of row JSON per PUT (the Sheets API wants requests well under 2 MB) */
 export const CHUNK_CHARS = 900_000;
 
@@ -98,7 +98,7 @@ function printOf(json: string, count: number): string {
   return `${count}:${json.length}:${h1.toString(36)}:${h2.toString(36)}`;
 }
 
-export interface UpsertOptions<T> {
+interface UpsertOptions<T> {
   // how a stored record and an incoming one with the same id combine (default: the incoming one wins)
   merge?: (stored: T, incoming: T) => T;
   // order of the written rows (default: stored order, new ids appended in their incoming order)

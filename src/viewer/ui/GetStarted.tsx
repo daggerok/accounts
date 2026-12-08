@@ -12,7 +12,7 @@ import { useStore } from './useStore';
 
 // Get started, the first section of ⚙️ Settings (owner 2026-11-23: no modal windows; settings slide down by themselves
 // while something needs setup and show only those steps; once set up the section is squashed and lists every step)
-export interface SetupState { clientId: boolean; connected: boolean; spreadsheet: boolean; script: boolean; login: boolean; data: boolean }
+interface SetupState { clientId: boolean; connected: boolean; spreadsheet: boolean; script: boolean; login: boolean; data: boolean }
 
 export function setupState(userscript: string | null): SetupState {
   const cfg = loadConfig();

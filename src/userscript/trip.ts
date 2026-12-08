@@ -10,7 +10,7 @@ export const TRIP_KEY = 'accounts.trip'; // { from, at } in Tampermonkey storage
 export const TRIP_MAX_MS = 3 * 60_000; // back after this even without a read (the grid never came, a long first read)
 export const TRIP_STALE_MS = 10 * 60_000; // an older trip is forgotten: Positions opened later stays open
 
-export type Trip = { from: string; at: number };
+type Trip = { from: string; at: number };
 
 // the script's own way to Positions (owner 2026-12-06: after a read the tab goes back to the Summary "unless you opened
 // Positions by hand in the last 10 minutes"): marked right before it leaves, so the next Positions page knows it was not

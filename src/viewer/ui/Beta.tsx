@@ -29,7 +29,7 @@ export function sourceText(b: Beta): string {
 // a fund against its category index), so wherever it is named it says so
 export const etf3yHint = (): string => t('Morningstar\'s 3-year beta from Fidelity\'s ETF screener, used only when the price history is too short for our own: it may be measured against another index than the S&P 500');
 
-export function betaHint(mix: BetaMix): string {
+function betaHint(mix: BetaMix): string {
   const lines = [t('Beta: how the value moves with the S&P 500 (1 = like it, 0 = cash), the average of the positions\' betas weighted by their value. Stocks: Fidelity\'s 5Y beta (else 3Y, 1Y); ETFs, funds and the rest: computed by us from Fidelity\'s prices against SPY over up to 36 months (daily when the history is shorter); only when the history is too short for both, Morningstar\'s 3Y ETF beta, which may be measured against another index; cash 0')];
   if (mix.sources.length) lines.push(t('Here: {sources}', { sources: mix.sources.map(sourceName).join(', ') }));
   if (partial(mix)) lines.push(t('Covers {pct} of the value, the rest has no beta yet', { pct: pct(mix.coverage * 100) }));

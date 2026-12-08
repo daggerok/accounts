@@ -14,7 +14,7 @@ export const DECK_MS = 320;
 /** what moved the deck: the pill, the rail under the charts, or the Stocks page (its Chart pill, its top, its end) */
 export type DeckWhy = 'pill' | 'rail' | EmbedGoFrom;
 /** down to the page, up to the chart, or around: from the end of the page to the chart coming in from below */
-export type DeckMove = 'down' | 'up' | 'wrap';
+type DeckMove = 'down' | 'up' | 'wrap';
 
 /** the move from one view to another, or null when the view stays */
 export function deckMove(from: FundView, to: FundView, why: DeckWhy): DeckMove | null {

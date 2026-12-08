@@ -39,9 +39,9 @@ const isPay = (t: Txn): boolean => (t.cat === 'DV' || payKind(t.desc) !== 'divid
 export const lineKind = (t: Txn): PayKind => { const k = payKind(t.desc); return k !== 'dividend' ? k : isInterest(t) ? 'interest' : 'dividend'; };
 const isReinvest = (t: Txn): boolean => t.mnemonic === 'RIN' || t.sub === 'RN' || (t.cat === 'DV' && t.dir === 'W');
 /** "FOREIGN TAX PAID ...": what the source country kept of a foreign dividend, Fidelity's own row (FRN, sub TX) */
-export const isForeignTax = (t: Txn): boolean => (t.mnemonic === 'FRN' && t.sub === 'TX') || /^\s*FOREIGN TAX PAID\b/i.test(t.desc);
+const isForeignTax = (t: Txn): boolean => (t.mnemonic === 'FRN' && t.sub === 'TX') || /^\s*FOREIGN TAX PAID\b/i.test(t.desc);
 /** "FEE CHARGED ...": the depositary (ADR) fee of a ticker, taken from its dividend (FEE with the ticker) */
-export const isAdrFee = (t: Txn): boolean => t.mnemonic === 'FEE' && !!t.symbol && /^\s*FEE CHARGED\b/i.test(t.desc);
+const isAdrFee = (t: Txn): boolean => t.mnemonic === 'FEE' && !!t.symbol && /^\s*FEE CHARGED\b/i.test(t.desc);
 /**
  * How many days before its payment Fidelity posts the foreign tax or the ADR fee (seen live 2026-12-07: the foreign tax
  * of 82 payments the same day or 1 to 5 days before, the fee of 3 payments 2 to 4 days before)
@@ -69,7 +69,7 @@ const cents = (x: number): number => Math.round(x * 100) / 100;
  * WITHHELD_DAYS before it. First the rows whose dollars are exactly what the reinvestment did not spend (less what an
  * earlier kind took), then the nearest day; each row once
  */
-export function withheldOf(lines: PayLine[], rows: Txn[], field: 'foreignTax' | 'fee'): void {
+function withheldOf(lines: PayLine[], rows: Txn[], field: 'foreignTax' | 'fee'): void {
   const left = rows.slice();
   const near = (l: PayLine, t: Txn) => t.account === l.account && t.symbol === l.symbol && t.date <= l.date && t.date >= addDays(l.date, -WITHHELD_DAYS);
   const paid = lines.filter((l) => l.amount !== undefined && !l.pending && l.kind === 'dividend');
@@ -93,7 +93,7 @@ export function withheldOf(lines: PayLine[], rows: Txn[], field: 'foreignTax' | 
  * 0.001, so for a tiny buy the division says $50.00 where the price was $92.34 (seen live 2026-11-28). No price is
  * better than a wrong one
  */
-export const WORKED_PRICE_FROM = 0.05;
+const WORKED_PRICE_FROM = 0.05;
 function dripPrice(buy: Txn, shares: number, usd: number): number | undefined {
   if (buy.price && buy.price > 0) return cents(buy.price);
   return shares >= WORKED_PRICE_FROM ? cents(usd / shares) : undefined;
@@ -171,10 +171,10 @@ export function payLines(rows: Txn[], accounts: Set<string>): PayLine[] {
  * How far back the page looks; everything by default (owner 2026-11-28: "default selector should be All"). The short
  * ones always, the longer years once the history read covers them (activityPeriods)
  */
-export const ACTIVITY_PERIODS = ['1M', '3M', 'YTD', '1Y', '2Y', '3Y', '5Y', '10Y', 'All'] as const;
+const ACTIVITY_PERIODS = ['1M', '3M', 'YTD', '1Y', '2Y', '3Y', '5Y', '10Y', 'All'] as const;
 export type ActivityPeriod = typeof ACTIVITY_PERIODS[number];
 const ALWAYS: readonly ActivityPeriod[] = ['1M', '3M', 'YTD', '1Y', 'All'];
-export const DEFAULT_ACTIVITY_PERIOD: ActivityPeriod = 'All';
+const DEFAULT_ACTIVITY_PERIOD: ActivityPeriod = 'All';
 export const asActivityPeriod = (v: unknown): ActivityPeriod => ((ACTIVITY_PERIODS as readonly unknown[]).indexOf(v) >= 0 ? (v as ActivityPeriod) : DEFAULT_ACTIVITY_PERIOD);
 /**
  * The period pills of an Activity page (owner 2026-12-03: "this is also should growth with time, I mean when we will have

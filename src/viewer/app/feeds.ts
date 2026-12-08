@@ -12,7 +12,7 @@ import { cacheGet, cacheSet } from './cache';
 import { ETFS_URL, STOCKS_URL } from './fundamentals';
 
 /** a brand of the ETFs hub: its repo (the Pages folder) and its feed (api/<slug>) */
-export interface Brand { repo: string; slug: string }
+interface Brand { repo: string; slug: string }
 /** what a load gave: the entries of the held symbols by source, and what the next load goes by */
 export interface FeedState<E> {
   bySource: { stocks: Record<string, E>; etfs: Record<string, E> };

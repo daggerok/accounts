@@ -25,13 +25,13 @@ export const OLD_HASH: Readonly<Record<RefTab, string>> = {
   adpActivity: 'adp-activity',
 };
 /** the address of each reference copy: its old address under reference/ */
-export const REFERENCE_PREFIX = 'reference/';
+const REFERENCE_PREFIX = 'reference/';
 export const REFERENCE_HASH: Readonly<Record<RefTab, string>> = Object.fromEntries(Object.entries(OLD_HASH).map(([tab, h]) => [tab, `${REFERENCE_PREFIX}${h}`])) as Record<RefTab, string>;
-export const SITEMAP_HASH = 'sitemap';
+const SITEMAP_HASH = 'sitemap';
 // the notifications map (owner 2026-12-05, ui/NoticesMap.tsx): drawn in place of the page, which stays the saved one
-export const NOTICES_HASH = 'notices';
+const NOTICES_HASH = 'notices';
 export const ROUTE_SCOPES = ['all', 'fidelity', 'adp'] as const;
-export type RouteScope = ScopeWord;
+type RouteScope = ScopeWord;
 
 export type Route =
   | { kind: 'reference'; tab: RefTab }

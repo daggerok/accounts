@@ -8,7 +8,7 @@ import type { Account } from './model';
 
 export const PERF_FLOW_URL = '/ftgw/digital/performance-api/account/v1/flow';
 /** Fidelity's standard periods, as its page asks for them */
-export const PERF_PERIODS = ['1M', '3M', 'YTD', '1Y', '3Y', '5Y', '10Y', 'LIFE'] as const;
+const PERF_PERIODS = ['1M', '3M', 'YTD', '1Y', '3Y', '5Y', '10Y', 'LIFE'] as const;
 export type PerfPeriod = (typeof PERF_PERIODS)[number];
 
 /** one account's money over one period */

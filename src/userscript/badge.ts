@@ -12,10 +12,10 @@ export const MIN_KEY = 'accounts-badge-minimized';
 export const maskUser = (u: string): string => `${u.slice(0, Math.min(3, Math.max(1, u.length - 2)))}****`;
 
 // no read-now button (owner 2026-11-30: "its better to just have eyes"): new data comes with 👀 or a reload of the viewer
-export type Action = 'json' | 'watch' | 'notify' | 'sheet-allow' | 'sheet-keep';
+type Action = 'json' | 'watch' | 'notify' | 'sheet-allow' | 'sheet-keep';
 
 // a spreadsheet the viewer handed over that is not the pinned one (pin.ts): only tails of ids, never a whole id
-export interface SheetAsk { tail: string; current: string; declined: boolean }
+interface SheetAsk { tail: string; current: string; declined: boolean }
 
 export interface Badge {
   status(line: string): void;
@@ -29,7 +29,7 @@ export interface Badge {
 }
 
 // what the panel shows of a saved login: the user name (masked here) and whether it logs in by itself
-export interface LoginHooks {
+interface LoginHooks {
   saved: () => string | null;
   auto: () => boolean;
 }

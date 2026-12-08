@@ -9,7 +9,7 @@
 import { LOGOFF_GAP_MS, mayLeaveLogoff } from './adp-sync';
 
 /** the site a maintenance page is about, by its Refresh link; 'both' when it names neither (or both) */
-export type DownSite = 'mykplan' | 'workforce' | 'both';
+type DownSite = 'mykplan' | 'workforce' | 'both';
 /** after the time on the page this much more before the tab goes back: the site may come up a little late */
 export const DOWN_SETTLE_MS = 2 * 60 * 1000;
 /**
@@ -63,7 +63,7 @@ export function downSite(hrefs: readonly string[]): DownSite {
 
 /** one site's maintenance as kept: until when, whether the page named that time, and whether the page named no site */
 export interface Down { until: number; known: boolean; both?: boolean }
-export type DownMark = Partial<Record<'mykplan' | 'workforce', Down>>;
+type DownMark = Partial<Record<'mykplan' | 'workforce', Down>>;
 
 const downOf = (raw: unknown): Down | undefined => {
   const d = raw as Partial<Down> | null;
@@ -103,7 +103,7 @@ export function downFor(mark: DownMark, site: 'mykplan' | 'workforce', now: numb
  * told when it is about another site or names another time. The window ends when the site works again (main.ts clears
  * the noticed mark then)
  */
-export interface Noticed { site: DownSite; until: number | null }
+interface Noticed { site: DownSite; until: number | null }
 export function downNoticeDue(noticed: unknown, site: DownSite, until: number | null): boolean {
   const n = noticed as Partial<Noticed> | null;
   if (!n || typeof n !== 'object' || (n.site !== 'mykplan' && n.site !== 'workforce' && n.site !== 'both')) return true;
@@ -117,7 +117,7 @@ export function downNoticeDue(noticed: unknown, site: DownSite, until: number | 
  * rest of the gap. With no time on the page it tries every DOWN_RETRY_MS, counted from the page load or the last try.
  * `at`: when to look again
  */
-export type SorryNext = { next: 'go' } | { next: 'wait'; at: number };
+type SorryNext = { next: 'go' } | { next: 'wait'; at: number };
 export function sorryNext(s: { down: Down; loadedAt: number; leftAt: unknown; now: number }): SorryNext {
   const left = typeof s.leftAt === 'number' && s.leftAt <= s.now ? s.leftAt : 0;
   if (s.down.known && s.now < s.down.until + DOWN_SETTLE_MS) return { next: 'wait', at: s.down.until + DOWN_SETTLE_MS };
@@ -133,7 +133,7 @@ export function sorryNext(s: { down: Down; loadedAt: number; leftAt: unknown; no
  * this page's own rules forbid the request: the tab then goes anyway, so a rule of the page never keeps it here forever
  */
 export type Probe = 'answer' | 'timeout' | 'error';
-export const PROBE_TIMEOUT_MS = 20_000;
+const PROBE_TIMEOUT_MS = 20_000;
 export async function probe(url: string, fetcher: (input: string, init?: RequestInit) => Promise<Response> = fetch, timeoutMs = PROBE_TIMEOUT_MS): Promise<Probe> {
   const stop = new AbortController();
   let late = false;

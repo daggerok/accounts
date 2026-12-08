@@ -3,7 +3,7 @@
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
 import type { Position } from './model';
-import { accountBreakdown, askable, betaBreakdown, cleanBetas, computedBeta, mixBeta, parseScreenerRows, periodReturns, regressBeta, scopeBeta, screenerBetas, screenerBody, slashVariant } from './beta';
+import { accountBreakdown, askable, betaBreakdown, cleanBetas, computedBeta, mixBeta, parseScreenerRows, periodReturns, regressBeta, screenerBetas, screenerBody, slashVariant } from './beta';
 import { parseChart, type Series } from './chart';
 
 // made-up rows shaped like the screener's answer: a header row, result rows with data-symbol and the field cells
@@ -109,7 +109,7 @@ test('account beta: value-weighted, cash counts as 0, unknown left out and lower
   expect(a.coverage).toBeCloseTo(0.5, 9);
   expect(a.sources).toEqual(['stock5y', 'etf3y', 'cash']);
   expect(mixBeta(ps.filter((p) => p.account === 'X2'), BETAS)).toEqual({ beta: 0.6, coverage: 1, sources: ['etf3y'] });
-  const both = scopeBeta(ps, ['X1', 'X2'], BETAS);
+  const both = mixBeta(ps.filter((p) => ['X1', 'X2'].includes(p.account)), BETAS);
   expect(both.beta).toBeCloseTo((720 + 120 + 60) / 1100, 9);
   // only cash is a real 0; before any betas are read, or with nothing known, no beta
   expect(mixBeta([pos('X3', 'core', 'MMM', 50)], BETAS)).toEqual({ beta: 0, coverage: 1, sources: ['cash'] });

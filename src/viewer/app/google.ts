@@ -50,7 +50,7 @@ export function forgetSharedToken(storage: TokenStorage | undefined = globalThis
   } catch { return false; }
 }
 
-export interface SheetsState { connected: boolean; busy: boolean; log: string[]; lastWritten: string | null; error: string | null }
+interface SheetsState { connected: boolean; busy: boolean; log: string[]; lastWritten: string | null; error: string | null }
 export const sheets = createStore<SheetsState>({ connected: false, busy: false, log: [], lastWritten: null, error: null });
 
 const add = (line: string) => sheets.set((s) => ({ ...s, log: [...s.log.slice(-50), `${new Date().toLocaleTimeString()} ${line}`] }));
@@ -224,7 +224,7 @@ export function autoConnectGoogle(doc: Document = document): void {
 
 // the time of each set in fidelity_updates when it was last read here, kept with the cached data so a reload reads
 // only what changed meanwhile; `again`: a check came while a read ran
-export const SEEN_KEY = 'accounts-sheet-seen';
+const SEEN_KEY = 'accounts-sheet-seen';
 const loadSeen = (): Partial<Record<DataSet, string>> => { try { return JSON.parse(localStorage.getItem(SEEN_KEY) ?? '{}') as Partial<Record<DataSet, string>>; } catch { return {}; } };
 const saveSeen = (): void => { try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch { /* private window */ } };
 let seen: Partial<Record<DataSet, string>> = typeof localStorage === 'undefined' ? {} : loadSeen();
@@ -261,7 +261,7 @@ export async function loadFromSheets(sets: readonly DataSet[] = DATA_SETS): Prom
 }
 
 /** read fidelity_updates and load the sets newer than the ones shown */
-export async function checkSheet(): Promise<void> {
+async function checkSheet(): Promise<void> {
   if (!loadConfig().spreadsheetId || !sheets.get().connected) return;
   if (sheets.get().busy) { again = true; return; }
   let marks: Partial<Record<DataSet, string>>;
@@ -274,12 +274,12 @@ export async function checkSheet(): Promise<void> {
 }
 
 /** the Stocks sector P/E history into its tab: on connect, on every tick and on a return to the tab (throttled inside) */
-export function mirrorSectorPe(): void {
+function mirrorSectorPe(): void {
   if (!loadConfig().spreadsheetId || !sheets.get().connected) return;
   void autoSectorPe(client, announceSectorPe);
 }
 
-export const CHECK_EVERY_MS = 10 * 60_000; // rare (owner 2026-11-24: "very not often" polling when no signal comes)
+const CHECK_EVERY_MS = 10 * 60_000; // rare (owner 2026-11-24: "very not often" polling when no signal comes)
 let watchTimer: ReturnType<typeof setInterval> | null = null;
 function watchSheet(): void {
   if (watchTimer || typeof window === 'undefined') return;

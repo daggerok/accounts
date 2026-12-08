@@ -4,7 +4,7 @@
 // app. Every text is a literal in t(), so i18n.test.ts checks each has a Russian line. Describe only what the app does
 import { t } from '../app/i18n';
 
-export type GuideTopic = { id: string; title: string; body: string[] };
+type GuideTopic = { id: string; title: string; body: string[] };
 
 export function guideTopics(): GuideTopic[] {
   return [

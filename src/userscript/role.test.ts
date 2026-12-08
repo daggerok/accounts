@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { roleOf, tabSiteOf } from './role';
+import { roleOf } from './role';
 import { ADP_OPEN_GAP_MS, shouldOpenTab } from './adp-sync';
 
 const FRESH = 150_000;
@@ -11,10 +11,10 @@ const FRESH = 150_000;
 // signed-in mykplan page that loads 5 minutes later opens one more
 test('the ADP sign-in of Workforce counts as the Workforce tab, so no second Workforce tab opens', () => {
   const role = roleOf('online.adp.com', '/signin/v1/', '?APPID=WFNPortal&productId=x&returnURL=https://workforcenow.adp.com/');
-  expect(tabSiteOf(role)).toBe('workforce');
+  expect(role).toBe('workforceSignin');
   // the tab was opened at t0 and sits on the sign-in, beating every minute; mykplan loads at +6 and +12 minutes
   const t0 = 1_000_000_000;
-  const beatAt = (now: number) => (tabSiteOf(role) === 'workforce' ? now - 30_000 : 0);
+  const beatAt = (now: number) => now - 30_000; // the tab beats every 30 seconds
   [6, 12, 18].forEach((min) => {
     const now = t0 + min * 60_000;
     expect(now - t0).toBeGreaterThan(ADP_OPEN_GAP_MS);
@@ -31,17 +31,16 @@ test('the viewer role runs only on the viewer, never on a page of ADP or Fidelit
   expect(roleOf('mykplan.origin.adp.com', '/', '')).toBe('none'); // the maintenance page's wrong Refresh address
   expect(roleOf('www.fidelity.com', '/', '')).toBe('none');
   expect(roleOf('sorry.adp.com', '/', '')).toBe('sorry'); // ADP's maintenance page has its own role (main.ts onSorry)
-  expect(tabSiteOf('sorry')).toBeNull(); // it beats the site its page names, decided there
 });
 
-test('each page of a site the script opens beats that site', () => {
-  expect(tabSiteOf(roleOf('online.adp.com', '/signin/v1/', '?APPID=401K_E1&productId=x'))).toBe('adp');
-  expect(tabSiteOf(roleOf('mykplan.adp.com', '/', ''))).toBe('adp');
-  expect(tabSiteOf(roleOf('mykplan.adp.com', '/ParticipantSecure_Net/participant/Home', ''))).toBe('adp');
-  expect(tabSiteOf(roleOf('mykplan.adp.com', '/ParticipantNonSecure_Net/ISITimeout.html', ''))).toBe('adp');
-  expect(tabSiteOf(roleOf('workforcenow.adp.com', '/theme/index.html', ''))).toBe('workforce');
-  expect(tabSiteOf(roleOf('workforcenow.adp.com', '/public/logout_en.htm', ''))).toBe('workforce');
-  expect(tabSiteOf(roleOf('digital.fidelity.com', '/prgw/digital/signin/retail', ''))).toBe('fidelity');
-  expect(tabSiteOf(roleOf('digital.fidelity.com', '/ftgw/digital/portfolio/positions', ''))).toBe('fidelity');
-  expect(tabSiteOf(roleOf('daggerok.github.io', '/accounts/', ''))).toBeNull();
+test('each page of a site the script opens has its role', () => {
+  expect(roleOf('online.adp.com', '/signin/v1/', '?APPID=401K_E1&productId=x')).toBe('adpSignin');
+  expect(roleOf('mykplan.adp.com', '/', '')).toBe('mykplanRoot');
+  expect(roleOf('mykplan.adp.com', '/ParticipantSecure_Net/participant/Home', '')).toBe('mykplan');
+  expect(roleOf('mykplan.adp.com', '/ParticipantNonSecure_Net/ISITimeout.html', '')).toBe('adpTimeout');
+  expect(roleOf('workforcenow.adp.com', '/theme/index.html', '')).toBe('workforce');
+  expect(roleOf('workforcenow.adp.com', '/public/logout_en.htm', '')).toBe('workforceLogout');
+  expect(roleOf('digital.fidelity.com', '/prgw/digital/signin/retail', '')).toBe('fidelityLogin');
+  expect(roleOf('digital.fidelity.com', '/ftgw/digital/portfolio/positions', '')).toBe('portfolio');
+  expect(roleOf('daggerok.github.io', '/accounts/', '')).toBe('viewer');
 });

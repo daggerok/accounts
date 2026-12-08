@@ -13,7 +13,7 @@ import type { TaxSide } from './pair';
  */
 // the paid side adds Interest and Undefined (app/paid-dividends.ts), in this order
 export type UpcomingPart = 'free' | 'deferred' | 'qualified' | 'ordinary' | 'interest' | 'unmarked' | 'unknown';
-export const UPCOMING_PARTS: readonly UpcomingPart[] = ['free', 'deferred', 'qualified', 'ordinary', 'unknown'];
+const UPCOMING_PARTS: readonly UpcomingPart[] = ['free', 'deferred', 'qualified', 'ordinary', 'unknown'];
 export function upcomingTax(divs: readonly Upcoming[], ps: Position[] | Map<string, Position[]>, accounts: Account[], sideOf: (u: Upcoming) => TaxSide | null): Array<{ part: UpcomingPart; usd: number }> {
   const sum: Record<UpcomingPart, number> = { free: 0, deferred: 0, qualified: 0, ordinary: 0, interest: 0, unmarked: 0, unknown: 0 };
   divs.forEach((u) => {

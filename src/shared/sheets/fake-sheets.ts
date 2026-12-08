@@ -4,7 +4,7 @@
 // the size of its body, so a test can count the requests and the bytes a write sends
 import type { FetchLike } from './client';
 
-export type FakeTab = { sheetId: number; rows: number; frozen: number; values: unknown[][] };
+type FakeTab = { sheetId: number; rows: number; frozen: number; values: unknown[][] };
 export type FakeCall = { method: string; url: string; body: unknown; auth: string; bytes: number };
 
 export function fakeSheets(opts: { expiredTokens?: string[]; gridRows?: number } = {}) {

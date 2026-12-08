@@ -10,7 +10,7 @@
  *   minute the right eye opens for a moment to check and shuts again ("in full eye will be opened only when its time
  *   for update", index.css eye-peek)
  */
-export type EyesMode = 'open' | 'moving' | 'sleeping';
+type EyesMode = 'open' | 'moving' | 'sleeping';
 export function Eyes({ mode }: { mode: EyesMode }) {
   return (
     <svg viewBox="0 0 24 18" width="1.35em" height="1em" aria-hidden className={mode === 'moving' ? 'eyes-wait' : undefined} data-eyes={mode}>

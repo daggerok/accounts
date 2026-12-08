@@ -18,7 +18,7 @@ import type { UpcomingPart } from './upcoming-tax';
  * passed is matched to the account's first payment of the ticker on or after that ex date: then it is paid, with the
  * real money and day; else it is earned and still to come, at the estimate
  */
-export interface PastBy { ex: boolean; pay: boolean }
+interface PastBy { ex: boolean; pay: boolean }
 export const pastBy = (sorts: readonly DivSort[]): PastBy => {
   const ex = sorts.indexOf('exDate') >= 0;
   const pay = sorts.indexOf('payDate') >= 0;

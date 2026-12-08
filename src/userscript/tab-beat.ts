@@ -3,7 +3,7 @@
 // its last beat }. A tab that goes removes only its own entry. Until 0.1.100 the mark was one number for all tabs of the
 // site, and a tab that navigated or closed deleted it, so for up to a minute a live tab of the same site looked closed
 // and a viewer reload could open another one
-export type Beats = Record<string, number>;
+type Beats = Record<string, number>;
 
 /** entries older than this are dropped when a tab beats (a tab beats every minute) */
 export const BEAT_KEEP_MS = 10 * 60 * 1000;

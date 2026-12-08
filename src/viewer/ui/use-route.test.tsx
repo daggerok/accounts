@@ -21,7 +21,8 @@ test('a reference copy is drawn from the address and never saved; pages push, a 
   const { prefs, setPrefs } = await import('../app/prefs');
   const { buildTree, scopeWord } = await import('../app/scope-tree');
   const { useStore } = await import('./useStore');
-  const { goPage, goReference, goSitemap, useRoute } = await import('./useRoute');
+  const { goPage, goReference, useRoute } = await import('./useRoute');
+  const { routeView } = await import('../app/route');
   // made-up accounts and the 401k
   const tree = buildTree({ fidelity: [{ number: 'X0001111', name: 'Alpha', group: 'Investment' }, { number: 'X0002222', name: 'Beta', group: 'Investment' }], k401: true });
   setPrefs({ tab: 'positions', scope: ['all'] });
@@ -59,7 +60,7 @@ test('a reference copy is drawn from the address and never saved; pages push, a 
   expect(location.hash).toBe('#reports');
   expect(history.length).toBe(steps + 2);
   // the site map: one step more; Back: the page before, its saved page drawn
-  await act(async () => goSitemap());
+  await act(async () => routeView.set({ kind: 'sitemap' }));
   expect(location.hash).toBe('#sitemap');
   expect(history.length).toBe(steps + 3);
   await act(async () => { history.back(); await wait(); });

@@ -75,8 +75,8 @@ export const scaleUsd = (ytd: number, done: number, left: number): number => (do
  * full year is the YTD), `unknown` (the pay frequency does not show yet) or `stale` (the amounts are of an earlier
  * statement than the newest pay date); the last two have no full year
  */
-export type ProjectionKind = 'projected' | 'complete' | 'unknown' | 'stale';
-export interface Projection { kind: ProjectionKind; frequency: PayFrequency | null; done: number; left: number; pay: PayYear | null }
+type ProjectionKind = 'projected' | 'complete' | 'unknown' | 'stale';
+interface Projection { kind: ProjectionKind; frequency: PayFrequency | null; done: number; left: number; pay: PayYear | null }
 
 const SCALED = ['wages', 'pretax401k', 'roth401k', 'otherPretax', 'federalTax', 'socialSecurityTax', 'medicareTax', 'stateTax', 'stateDisabilityTax', 'familyLeaveTax', 'stateUnemploymentTax', 'otherTaxes'] as const;
 
@@ -109,15 +109,13 @@ export function projectPay(pay: PayYear, previous: PayYear | null, today: string
 }
 
 /** what is already paid toward the year's income tax: the ADP withholding and Fidelity's federal withholding, from cents */
-export interface Withholding { federalAdp: number; federalFidelity: number; federal: number; nj: number }
+interface Withholding { federalAdp: number; federalFidelity: number; federal: number; nj: number }
 export function withholding(pay: Pick<PayYear, 'federalTax' | 'stateTax'> | null, fidelityWithheld: number): Withholding {
   const adp = cents(pay?.federalTax ?? 0);
   const fid = cents(fidelityWithheld);
   return { federalAdp: usd(adp), federalFidelity: usd(fid), federal: usd(adp + fid), nj: usd(cents(pay?.stateTax ?? 0)) };
 }
 
-/** tax minus what is paid: above zero is owed at filing, below zero a refund */
-export const balanceOf = (tax: number, paid: number): number => usd(cents(tax) - cents(paid));
 
 /**
  * The federal child tax credit: children x the amount a child, lowered by the step over the phase-out start; the part
@@ -201,7 +199,7 @@ export function totalAddsUp(v: TotalView): boolean {
 }
 
 /** what the card shows for a tax year: the pay of the year, its full year, the two views (none without the year's pay) */
-export interface TotalCard { pay: PayYear | null; projection: Projection | null; ytd: TotalView | null; full: TotalView | null }
+interface TotalCard { pay: PayYear | null; projection: Projection | null; ytd: TotalView | null; full: TotalView | null }
 export function totalCard(rules: TaxRules, settings: HouseholdSettings, store: WorkforceStore | null, year: string, income: InvestmentIncome, today: string): TotalCard {
   const pay = payOfYear(store, year);
   if (!pay) return { pay: null, projection: null, ytd: null, full: null };

@@ -11,7 +11,7 @@
 export const shieldUp = (on: boolean, armed: boolean): boolean => on && armed;
 
 /** what a wheel over a chart does: down to the page, nothing (the shield eats it), or on to TradingView (shield down) */
-export type ShieldWheel = 'page' | 'stop' | 'pass';
+type ShieldWheel = 'page' | 'stop' | 'pass';
 
 export function shieldWheel(armed: boolean, deltaY: number): ShieldWheel {
   if (!armed) return 'pass';

@@ -46,8 +46,6 @@ export interface TabSpec<T> {
   earlier?: string[][];
 }
 
-// the tabs carry the app name (pattern google-sheets-in-browser): fidelity_ for this app
-export const TAB_PREFIX = 'fidelity_';
 const CELL_LIMIT = 50000; // Google Sheets: characters per cell
 
 /** 1 -> A, 26 -> Z, 27 -> AA */
@@ -275,7 +273,7 @@ export const BETAS = defineTab<BetaRow>('fidelity_betas', [
 // userscript/ranges-sync.ts), one row per symbol: the day and price of the last close, the day of the first one, then
 // the lowest and highest daily close of each window (empty where the history is shorter than the window); public
 // prices of symbols only, rewritten after the daily run
-export type RangeColumn = `${'low' | 'high'}_${Lowercase<RangeWindow>}`;
+type RangeColumn = `${'low' | 'high'}_${Lowercase<RangeWindow>}`;
 export type PriceRangeRow = { symbol: string; asOf: string; close: number; since: string } & Partial<Record<RangeColumn, number>>;
 /** low_1w, high_1w, low_1m, ... high_10y: the columns of the windows, in the order of RANGE_WINDOWS */
 export const RANGE_COLUMNS: Array<{ window: RangeWindow; low: RangeColumn; high: RangeColumn }> = RANGE_WINDOWS.map((w) => ({ window: w, low: `low_${w.toLowerCase()}` as RangeColumn, high: `high_${w.toLowerCase()}` as RangeColumn }));

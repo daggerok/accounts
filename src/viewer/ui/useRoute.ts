@@ -30,8 +30,6 @@ export function goPage(page: Page, scope?: string[]): void {
 }
 /** a reference copy of a page of before the tree (the site map, the tabs of a reference copy) */
 export const goReference = (tab: RefTab): void => routeView.set({ kind: 'reference', tab });
-/** the site map (its link next to the copyright in the footer) */
-export const goSitemap = (): void => routeView.set({ kind: 'sitemap' });
 
 /**
  * Keeps the address and what is drawn in step (app/route.ts): on load an address wins over the saved page and is put

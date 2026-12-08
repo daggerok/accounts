@@ -5,7 +5,7 @@ const toneOf = (v: unknown): TaxTone => (v === 'free' || v === 'qualified' || v 
 import { SlidersIcon } from './icons';
 import type { Account, Dataset, Position } from '../../shared/model';
 import { dripMin, dripMinAdj, dripMinAdjUsd, weightedRate, positionsIn, rowDrip, rowDripAdj, rowDripAdjUsd, securities, totalsOf } from '../app/derive';
-import { ATH_COL, FIELD_COLUMNS, LEVEL_COLUMNS, RANGE_KEYS, SWEEP_COL, fieldText, fieldValue, isCandleKey, isRangeKey, positionColumn, type FieldGroup } from '../app/position-columns';
+import { ATH_COL, FIELD_COLUMNS, LEVEL_COLUMNS, RANGE_KEYS, SWEEP_COL, fieldText, fieldValue, isCandleKey, isRangeKey, positionColumn, sortPositions, type FieldGroup } from '../app/position-columns';
 import { RANGE_WINDOWS } from '../../shared/price-ranges';
 import { RANGES, withRanges } from '../app/price-ranges';
 import { heldSymbols } from '../app/feeds';
@@ -20,7 +20,7 @@ import { RANGE_HINT, RANGE_LABEL } from './RangeHints';
 import { RangePctCell } from './RangePct';
 import { mergeOn, mergePositions, totalPosition, type MergeKind } from '../app/merge';
 import { enumColumns, type ChoiceMatch } from '../../shared/choice-filter';
-import { activeFilters, columnTypes, nextSort, rowTest, sortRows, withFilter, withType } from '../../shared/typed-columns';
+import { activeFilters, columnTypes, nextSort, rowTest, withFilter, withType } from '../../shared/typed-columns';
 import { NoMatch, TypedHead, type HeadColumn, type TableControl } from './TypedHead';
 import { lang, t } from '../app/i18n';
 import { DEFAULT_PREFS, prefs, setPrefs } from '../app/prefs';
@@ -343,7 +343,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   const shown = useMemo(() => {
     const test = rowTest(typed, types, filters);
     const kept = test ? securities(rows).filter(test) : securities(rows);
-    return sortRows(kept, positionColumn(pr.sort.key), types[pr.sort.key] ?? columnTypes([positionColumn(pr.sort.key)], kept).types[pr.sort.key]!, pr.sort.dir);
+    return sortPositions(kept, pr.sort.key, pr.sort.dir, types[pr.sort.key]);
   }, [rows, typed, types, filters, pr.sort.key, pr.sort.dir]);
   // the quick lists of the enum-like columns (Freq, Qualified, Sector, ...), from every security shown, before the filters;
   // Symbol is the search by symbol or name, never a list
