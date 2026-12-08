@@ -9,7 +9,7 @@ import { capOf } from './dividends-report';
 
 const FREQUENCY: Record<string, [string, number]> = {
   Annually: ['Annually', 1], Annual: ['Annually', 1], 'Semi-annually': ['Semi-annually', 2], 'Semi-Annual': ['Semi-annually', 2],
-  Semiannually: ['Semi-annually', 2], 'Semi Annually': ['Semi-annually', 2], Quarterly: ['Quarterly', 4], Monthly: ['Monthly', 12],
+  Semiannually: ['Semi-annually', 2], 'Semi Annually': ['Semi-annually', 2], Quarterly: ['Quarterly', 4], Monthly: ['Monthly', 12], Weekly: ['Weekly', 52],
 };
 
 export interface DripLine {

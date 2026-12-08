@@ -161,6 +161,15 @@ test('incomeIn steps the pay date by the frequency; no frequency counts the pay 
   expect(incomeIn([pos({})], '2026-01-01', '2026-12-31', '2026-11-24')).toEqual({ paid: 2, coming: 0, total: 2 });
 });
 
+test('a weekly payer counts every week: 4 pay dates in December, the quarter 13 payments', () => {
+  const weekly = { days: 7 };
+  expect(payDatesIn('2026-12-12', weekly, '2026-12-01', '2026-12-31')).toEqual(['2026-12-05', '2026-12-12', '2026-12-19', '2026-12-26']);
+  const pos: Position = { account: 'A', kind: 'position', symbol: 'X', description: '', dividendAmount: 0.1, quantity: 100, payDate: '2026-12-12', paymentFrequency: 'Weekly', fields: {} };
+  expect(incomeIn([pos], '2026-12-01', '2026-12-31', '2026-12-08')).toEqual({ paid: 10, coming: 30, total: 40 });
+  expect(incomeIn([pos], '2026-10-02', '2026-12-31', '2026-12-08').total).toBe(130);
+  expect(perPayment({ ...pos, dividendAmount: undefined, estAnnualIncome: 520 })).toBe(0.1);
+});
+
 test('upcomingDividends: one row per symbol across accounts, shares summed, earlier ex-date kept', () => {
   const pos = (account: string, exDate: string, quantity: number): Position => ({ account, kind: 'position', symbol: 'X', description: '', dividendAmount: 1, quantity, exDate, fields: {} });
   const rows = upcomingDividends([pos('A', '2026-11-28', 3), pos('B', '2026-11-26', 2)], '2026-11-24');

@@ -9,7 +9,7 @@
 import type { Account, Position } from '../../shared/model';
 
 export const DIVIDEND_MULTIPLIERS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 30, 50, 100, 200, 300, 500, 1000, 2000, 3000, 5000, 10000, 20000, 30000, 50000, 100000];
-const FREQUENCY: Record<string, number> = { Annually: 1, Annual: 1, 'Semi-annually': 2, 'Semi-Annual': 2, Semiannually: 2, 'Semi Annually': 2, Quarterly: 4, Monthly: 12 };
+const FREQUENCY: Record<string, number> = { Annually: 1, Annual: 1, 'Semi-annually': 2, 'Semi-Annual': 2, Semiannually: 2, 'Semi Annually': 2, Quarterly: 4, Monthly: 12, Weekly: 52 };
 
 export interface DividendLine {
   symbol: string;
