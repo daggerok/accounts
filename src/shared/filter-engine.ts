@@ -17,13 +17,14 @@
  *     ? = the value is empty or unavailable, !? = it has a value
  *   - text: word (contains), "two words", =exact, ^starts, ends$, /regex/
  *   - number, percentage, money: ranges 10..50 / ..50 / 10.. (both ends included; the short form of
- *     >=10 <=50), >10 >=10 <50 <=50 =22 !=22,
+ *     >=10 <=50), an end left out with > before the start or < before the end: >10..50, 10..<50,
+ *     >10..<50 (= >10 <50), ..<50 (owner 2026-12-08); >10 >=10 <50 <=50 =22 !=22,
  *     K M B T suffixes (>10B), an optional $ or %
  *   - date, date and time: the same operators and ranges over dates written as 2024,
  *     2024-06, 2024-06-15 or 2024-06-15T14:30; a partial date is the whole period
  *     (=2024 is the whole year), keywords today, yesterday, tomorrow, now and relative
  *     offsets -7d, +2w, -3m, -1y
- *   - time: >09:30, 09:30..16:00, =12:00
+ *   - time: >09:30, 09:30..16:00, =12:00 (ranges of dates and times take > and < the same way)
  *   Values that are unavailable match only ? and negated conditions.
  */
 type ColType = 'string' | 'number' | 'percent' | 'currency' | 'date' | 'datetime' | 'time';
@@ -72,6 +73,9 @@ const COL_TYPE_HELP: Record<ColType, string> = {
     '10..50 - from 10 to 50 (10 and 50 included)',
     '..50 - up to 50 (50 included)',
     '10.. - from 10 (10 included)',
+    '>10..50 - above 10 up to 50 (10 left out)',
+    '10..<50 - from 10 below 50 (50 left out)',
+    '..<50 - below 50',
     '>10 - above 10 (also >= < <= =22 !=22)',
     '>1.5K - suffixes K M B T',
     '>10 <50 - a space = AND: above 10 and below 50 (10 and 50 excluded)',
@@ -83,6 +87,8 @@ const COL_TYPE_HELP: Record<ColType, string> = {
   percent: [
     'Percentage filter, one example a line:',
     '10..15 - from 10% to 15% (10% and 15% included)',
+    '>10..15 - above 10% up to 15% (10% left out)',
+    '..<0 - below 0%',
     '>5 - above 5%',
     '=12.5 - rounds like the shown value',
     '>5 <20 - a space = AND: above 5% and below 20% (5% and 20% excluded)',
@@ -94,6 +100,7 @@ const COL_TYPE_HELP: Record<ColType, string> = {
   currency: [
     'Money filter, one example a line:',
     '10..20 - from $10 to $20 ($10 and $20 included)',
+    '>10..<20 - above $10 and below $20 (both left out)',
     '..500M - up to 500 million (500 million included)',
     '>1B - above 1 billion (suffixes K M B T)',
     '>$1B - the same: the $ is optional',
@@ -109,6 +116,7 @@ const COL_TYPE_HELP: Record<ColType, string> = {
     '2024 - the whole year',
     '2024-06 - the whole month',
     '2024-01..2024-06 - from January to June 2024',
+    '2024-01..<2024-06 - from January until June 2024 (June left out)',
     'today - also yesterday',
     '-7d.. - the last 7 days (d w m y = days weeks months years; + ahead)',
     '>2024-01 <2024-07 - a space = AND: both hold',
@@ -131,6 +139,7 @@ const COL_TYPE_HELP: Record<ColType, string> = {
   time: [
     'Time filter, one example a line:',
     '09:30..16:00 - from 09:30 to 16:00 (both minutes included)',
+    '09:30..<16:00 - from 09:30 until 16:00 (16:00 left out)',
     '>09:30 - after 09:30',
     '=12:00 - the whole minute',
     '>09:30 <16:00 - a space = AND: both hold',
@@ -330,7 +339,7 @@ type Interval = { lo: number; hi: number };
 type Condition =
   | { kind: 'empty'; neg: boolean }
   | { kind: 'text'; mode: 'contains' | 'exact' | 'starts' | 'ends' | 'regex'; value: string; re: RegExp | null; neg: boolean }
-  | { kind: 'cmp'; op: '=' | '>' | '>=' | '<' | '<=' | 'range'; a: Interval | null; b: Interval | null; temporal: boolean; neg: boolean };
+  | { kind: 'cmp'; op: '=' | '>' | '>=' | '<' | '<=' | 'range'; a: Interval | null; b: Interval | null; aOpen: boolean; bOpen: boolean; temporal: boolean; neg: boolean };
 
 type CompiledFilter = { ok: true; test: (num: number, text: string) => boolean } | { ok: false; error: string };
 
@@ -406,18 +415,24 @@ function compileCondition(token: FilterToken, type: ColType, now: number): Condi
   }
   const temporal = type === 'date' || type === 'datetime' || type === 'time';
   const literal = (value: string): Interval | null => (temporal ? temporalInterval(value, type, now) : numericInterval(value));
-  const range = token.op === '' ? /^(.*?)\.\.(.*)$/.exec(text) : null;
+  // a range: both ends included, > before the start or < before the end leaves that end out (owner 2026-12-08:
+  // ">5..9 ... more than 5 to 9 including or ..<6 ... until 6"); >= and <= are the included ends written out
+  const range = token.op === '' || token.op === '>' || token.op === '>=' ? /^(.*?)\.\.(.*)$/.exec(text) : null;
   if (range && (range[1] !== '' || range[2] !== '')) {
+    if (token.op !== '' && range[1] === '') return `"${token.op}" needs a start before ..`;
+    const endOp = /^(<=|<)/.exec(range[2]);
+    const end = endOp ? range[2].slice(endOp[1].length) : range[2];
+    if (endOp && end === '') return `"${endOp[1]}" needs an end after ..`;
     const a = range[1] === '' ? null : literal(range[1]);
-    const b = range[2] === '' ? null : literal(range[2]);
+    const b = end === '' ? null : literal(end);
     if (range[1] !== '' && !a) return `cannot read "${range[1]}" as ${COL_TYPE_NAMES[type]}`;
-    if (range[2] !== '' && !b) return `cannot read "${range[2]}" as ${COL_TYPE_NAMES[type]}`;
-    return { kind: 'cmp', op: 'range', a, b, temporal, neg: token.neg };
+    if (end !== '' && !b) return `cannot read "${end}" as ${COL_TYPE_NAMES[type]}`;
+    return { kind: 'cmp', op: 'range', a, b, aOpen: token.op === '>', bOpen: endOp !== null && endOp[1] === '<', temporal, neg: token.neg };
   }
   const interval = literal(text);
   if (!interval) return `cannot read "${text}" as ${COL_TYPE_NAMES[type]}`;
   const op = token.op === '' || token.op === '==' ? '=' : token.op;
-  if (op === '=' || op === '>' || op === '>=' || op === '<' || op === '<=') return { kind: 'cmp', op, a: interval, b: null, temporal, neg: token.neg };
+  if (op === '=' || op === '>' || op === '>=' || op === '<' || op === '<=') return { kind: 'cmp', op, a: interval, b: null, aOpen: false, bOpen: false, temporal, neg: token.neg };
   return `unknown operator "${token.op}"`;
 }
 
@@ -440,7 +455,10 @@ function evalCondition(condition: Condition, type: ColType, num: number, text: s
   const b = condition.b;
   let hit = false;
   if (condition.op === 'range') {
-    hit = (a === null || num >= (condition.temporal ? a.lo : pointOf(a))) && (b === null || (condition.temporal ? num < b.hi : num <= pointOf(b)));
+    // a date or time end is a whole period: an included start counts from its first moment, a left out one after its last
+    const afterStart = a === null || (condition.temporal ? num >= (condition.aOpen ? a.hi : a.lo) : condition.aOpen ? num > pointOf(a) : num >= pointOf(a));
+    const beforeEnd = b === null || (condition.temporal ? num < (condition.bOpen ? b.lo : b.hi) : condition.bOpen ? num < pointOf(b) : num <= pointOf(b));
+    hit = afterStart && beforeEnd;
   } else if (a) {
     if (condition.op === '=') hit = num >= a.lo && num < a.hi;
     else if (condition.temporal) hit = condition.op === '>' ? num >= a.hi : condition.op === '>=' ? num >= a.lo : condition.op === '<' ? num < a.lo : num < a.hi;

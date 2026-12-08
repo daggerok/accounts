@@ -173,6 +173,11 @@ test('the examples of the help do what their line says: a space is AND, a comma 
   expect(kept('>10 <50', 'number', ['10', '30', '50'])).toEqual(['30']);
   expect(kept('10..15', 'percent', ['9.9%', '10%', '15%', '15.1%'])).toEqual(['10%', '15%']);
   expect(kept('09:30..16:00', 'time', ['09:29', '09:30', '16:00', '16:01'])).toEqual(['09:30', '16:00']);
+  // > before the start or < before the end leaves that end out (owner 2026-12-08: ">5..9 ... more than 5 to 9 including or ..<6 ... until 6")
+  expect(kept('>5..9', 'number', ['4', '5', '5.5', '9', '9.5'])).toEqual(['5.5', '9']);
+  expect(kept('..<6', 'number', ['5', '5.99', '6'])).toEqual(['5', '5.99']);
+  expect(kept('>5..<9', 'number', ['5', '6', '9'])).toEqual(['6']);
+  expect(kept('>2..12', 'frequency', ['Semi-annually', 'Quarterly', 'Monthly'])).toEqual(['Quarterly', 'Monthly']);
   expect(kept('<10,>50', 'number', ['5', '30', '60'])).toEqual(['5', '60']);
   expect(kept('!10..50', 'number', ['30', '60'])).toEqual(['60']);
   expect(kept('<10,>50', 'currency', ['$5.00', '$30.00', '$60.00'])).toEqual(['$5.00', '$60.00']);
