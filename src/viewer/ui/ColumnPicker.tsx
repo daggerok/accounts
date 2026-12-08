@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { filterColumns, orderAfterDrag, shownKeys, toggleKeys, turnOnFirst } from '../app/columns';
 import { t } from '../app/i18n';
+import { Check } from './Check';
 import { LIST_ROW, SortableList } from './SortableList';
 
 // The positions columns, chosen in the ⤢ window (owner 2026-11-24, like Fidelity's "Create My View"): all columns by
@@ -20,8 +21,7 @@ const BOX = 'flex h-[min(60vh,32rem)] flex-col gap-1 overflow-auto rounded-xl bo
 function GroupCheck({ keys, hidden, onHidden, label }: { keys: string[]; hidden: string[]; onHidden: (h: string[]) => void; label: string }) {
   const on = keys.filter((k) => hidden.indexOf(k) < 0).length;
   return (
-    <input type="checkbox" aria-label={label} title={label} checked={on === keys.length} ref={(el) => { if (el) el.indeterminate = on > 0 && on < keys.length; }}
-      onChange={(e) => onHidden(toggleKeys(hidden, keys, e.target.checked))} />
+    <Check bare label={label} checked={on === keys.length} mixed={on > 0 && on < keys.length} onChange={() => onHidden(toggleKeys(hidden, keys, on !== keys.length))} />
   );
 }
 
@@ -67,7 +67,7 @@ export function ColumnPicker({ cols, order, hidden, defaultHidden, onChange, fir
                 </label>
                 {g.cols.map((c) => (
                   <label key={c.key} className={LIST_ROW} title={c.hint}>
-                    <input type="checkbox" checked={hidden.indexOf(c.key) < 0} onChange={(e) => setHidden(toggleKeys(hidden, [c.key], e.target.checked))} />
+                    <Check bare label={c.full ?? c.label} checked={hidden.indexOf(c.key) < 0} onChange={() => setHidden(toggleKeys(hidden, [c.key], hidden.indexOf(c.key) >= 0))} />
                     <span className="truncate">{c.full ?? c.label}</span>
                   </label>
                 ))}
@@ -84,12 +84,12 @@ export function ColumnPicker({ cols, order, hidden, defaultHidden, onChange, fir
         </div>
         <div className={BOX}>
           {/* Symbol always comes first, as on Fidelity */}
-          <div className={`${LIST_ROW} text-slate-500 dark:text-slate-400`}><input type="checkbox" checked disabled aria-label={t('Symbol')} /><span className="flex-1">{t('Symbol')}</span></div>
+          <div className={`${LIST_ROW} text-slate-500 dark:text-slate-400`}><Check bare checked disabled label={t('Symbol')} onChange={() => undefined} /><span className="flex-1">{t('Symbol')}</span></div>
           <SortableList keys={shown} label={(k) => byKey.get(k)?.full ?? byKey.get(k)?.label ?? k}
             onMove={(keys) => onChange({ columns: orderAfterDrag(all, order, hidden, keys) })}
             row={(k) => (
               <label className="flex min-w-0 items-center gap-2" title={byKey.get(k)?.hint}>
-                <input type="checkbox" checked onChange={() => setHidden(toggleKeys(hidden, [k], false))} />
+                <Check bare checked label={byKey.get(k)?.full ?? byKey.get(k)?.label ?? k} onChange={() => setHidden(toggleKeys(hidden, [k], false))} />
                 <span className="truncate">{byKey.get(k)?.full ?? byKey.get(k)?.label ?? k}</span>
               </label>
             )} />

@@ -12,7 +12,10 @@
 
 
 html, body { margin: 0; }
-:root { --gain: #15803d; --loss: #dc2626; --strong: #0f172a; --warn: #d97706; --brand: #368727; --card-bg: #ffffff;
+/* native boxes, scroll corners and form controls follow the app's theme, not the system's (index.html asks for both) */
+:root { color-scheme: light; }
+:root.dark { color-scheme: dark; }
+:root { --gain: #15803d; --loss: #dc2626; --strong: #0f172a; --warn: #b45309; --brand: #368727; --card-bg: #ffffff;
   /* categorical slots, fixed order (dataviz skill reference palette, validated on #ffffff and #0f172a) */
   --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --s6: #008300; --s7: #6250d6; --s8: #e34948; --s-other: #94a3b8; }
 :root.dark { --gain: #4ade80; --loss: #f87171; --strong: #f1f5f9; --warn: #fbbf24; --brand: #6abf4b; --card-bg: #0f172a;
@@ -143,10 +146,10 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text}
 .dark .panel-head{border-color:rgba(71,85,105,.5);background:linear-gradient(to right,rgba(15,23,42,.3),rgba(15,23,42,.1))}
 
 /* settings controls copied from twitter src/index.css (owner 2026-11-22: "why styles is not same as in twitter"; pattern masked-settings) */
-.inp{display:block;width:100%;min-height:2.375rem;padding:.5rem .75rem;border-radius:.5rem;border:1px solid #cbd5e1;background:#f8fafc;color:#047857;font-size:.875rem;line-height:1.25rem;transition:border-color .15s}
+.inp{display:block;width:100%;min-height:2.375rem;padding:.5rem .75rem;border-radius:.5rem;border:1px solid #cbd5e1;background:#f8fafc;color:var(--brand-strong);font-size:.875rem;line-height:1.25rem;transition:border-color .15s}
 .inp:focus{outline:none;border-color:var(--brand-strong)}
 .inp::placeholder{color:#94a3b8}
-.dark .inp{background:#1e293b;border-color:#334155;color:#34d399}
+.dark .inp{background:#1e293b;border-color:#334155}
 .btn{display:inline-flex;align-items:center;gap:.4rem;min-height:2.375rem;padding:.5rem .875rem;border-radius:.5rem;border:1px solid #e2e8f0;background:#fff;color:#334155;font-size:.875rem;line-height:1.25rem;font-weight:500;white-space:nowrap;transition:background-color .15s,border-color .15s,color .15s}
 .btn:hover{background:#f8fafc;border-color:#cbd5e1}
 .btn:disabled{opacity:.5;cursor:not-allowed}
@@ -161,15 +164,14 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text}
 .dark .btn.primary:hover{background:var(--brand-btn-hover)}
 .dark .btn.danger{color:#fda4af;border-color:rgba(244,63,94,.5)}
 .dark .btn.danger:hover{background:rgba(190,18,60,.18)}
-.btn.active{background:#ecfdf5;border-color:#a7f3d0;color:#047857}
-.dark .btn.active{background:rgba(16,185,129,.15);border-color:rgba(16,185,129,.35);color:#6ee7b7}
+.btn.active{background:var(--brand-soft);border-color:var(--brand-line);color:var(--brand-strong)}
 .ib{width:2.25rem;height:2.25rem;border-radius:.375rem;border:1px solid #cbd5e1;background:transparent;display:inline-flex;align-items:center;justify-content:center;font-size:1rem;color:#64748b;flex:none}
 .ib:hover{background:#f1f5f9}
 .dark .ib{border-color:#334155;color:#94a3b8}
 .dark .ib:hover{background:#334155}
 .inp.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:500}
 .masked{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.05em;color:var(--brand-btn)}
-.dark .masked{color:#34d399}
+.dark .masked{color:var(--brand-strong)}
 details.setup > summary{list-style:none;cursor:pointer}
 details.setup > summary::-webkit-details-marker{display:none}
 details.setup > summary .chev{display:inline-block;transition:transform .18s ease}
