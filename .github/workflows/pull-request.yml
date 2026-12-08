@@ -26,6 +26,8 @@ jobs:
       # exactly what bun.lock says: a changed lockfile fails the build
       - run: bun install --frozen-lockfile
       - run: bun test
+      # no tsconfig: src/build/typecheck.ts checks every file of src with inline options (review OPS6)
+      - run: bun run typecheck
       - run: bun run build-github-pages
       # a changed userscript must carry a newer version than the live one (a fetch failure is only a warning)
       - run: bun src/build/version-guard.ts

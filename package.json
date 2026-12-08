@@ -18,7 +18,8 @@
     "ps": "pm2 ps",
     "logs": "pm2 logs",
     "stop": "pm2 kill",
-    "test": "bun test"
+    "test": "bun test",
+    "typecheck": "bun src/build/typecheck.ts"
   },
   "keywords": [
     "tailwind",
@@ -52,7 +53,8 @@
     "pm2": "7.1.2",
     "process": "0.11.10",
     "rimraf": "6.1.4",
-    "tailwindcss": "4.3.5"
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2"
   },
   "postcss": {
     "plugins": {
