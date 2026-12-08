@@ -11,7 +11,7 @@ export const ALL_TYPES: ColumnType[] = (ALL_COL_TYPES as ColumnType[]).concat('f
 export const TYPE_LABELS: Record<ColumnType, string> = { ...COL_TYPE_LABELS, frequency: 'FRQ' };
 export const TYPE_NAMES: Record<ColumnType, string> = { ...COL_TYPE_NAMES, frequency: 'payment frequency' };
 // one example of a filter, no comma (owner 2026-12-07: a comma in a sample read as two examples, while it means OR)
-export const TYPE_PLACEHOLDERS: Record<ColumnType, string> = { string: 'apple !pie', number: '>10 <50', percent: '>5 <20', currency: '>1B', date: '>2026-12', datetime: '>2026-12-01T09:30', time: '>09:30 <16:00', frequency: 'monthly' };
+export const TYPE_PLACEHOLDERS: Record<ColumnType, string> = { string: 'apple !pie', number: '10..50', percent: '5..20', currency: '>1B', date: '>2026-12', datetime: '>2026-12-01T09:30', time: '09:30..16:00', frequency: 'monthly' };
 /**
  * The help of a filter (the title of its input), one example a line with what it does (owner 2026-12-07: "each example
  * we can put as a separate line in tooltip, so it will be clean that comma is not a divider for filter examples"):
@@ -33,12 +33,15 @@ export const TYPE_HELP: Record<ColumnType, readonly string[]> = {
   ],
   number: [
     'Number filter, one example a line:',
+    '10..50 - from 10 to 50 (10 and 50 included)',
+    '..50 - up to 50 (50 included)',
+    '10.. - from 10 (10 included)',
+    '>10..50 - above 10 up to 50 (10 left out)',
+    '10..<50 - from 10 below 50 (50 left out)',
+    '..<50 - below 50',
     '>10 - above 10 (also >= < <= =22 !=22)',
-    '10..50 - from 10 to 50',
-    '..50 - up to 50',
-    '10.. - from 10',
     '>1.5K - suffixes K M B T',
-    '>10 <50 - a space = AND: above 10 and below 50',
+    '>10 <50 - a space = AND: above 10 and below 50 (10 and 50 excluded)',
     '<10,>50 - a comma = OR: below 10 or above 50',
     '!10..50 - NOT: outside 10 to 50',
     '? - unavailable',
@@ -46,10 +49,12 @@ export const TYPE_HELP: Record<ColumnType, readonly string[]> = {
   ],
   percent: [
     'Percentage filter, one example a line:',
+    '10..15 - from 10% to 15% (10% and 15% included)',
+    '>10..15 - above 10% up to 15% (10% left out)',
+    '..<0 - below 0%',
     '>5 - above 5%',
-    '10..15 - from 10% to 15%',
     '=12.5 - rounds like the shown value',
-    '>5 <20 - a space = AND: above 5% and below 20%',
+    '>5 <20 - a space = AND: above 5% and below 20% (5% and 20% excluded)',
     '<0,>10 - a comma = OR: below 0% or above 10%',
     '!10..15 - NOT: outside 10% to 15%',
     '? - unavailable',
@@ -57,11 +62,12 @@ export const TYPE_HELP: Record<ColumnType, readonly string[]> = {
   ],
   currency: [
     'Money filter, one example a line:',
+    '10..20 - from $10 to $20 ($10 and $20 included)',
+    '>10..<20 - above $10 and below $20 (both left out)',
+    '..500M - up to 500 million (500 million included)',
     '>1B - above 1 billion (suffixes K M B T)',
     '>$1B - the same: the $ is optional',
-    '..500M - up to 500 million',
-    '10..20 - from $10 to $20',
-    '>10 <50 - a space = AND: above $10 and below $50',
+    '>10 <50 - a space = AND: above $10 and below $50 ($10 and $50 excluded)',
     '<10,>50 - a comma = OR: below $10 or above $50',
     '!10..20 - NOT: outside $10 to $20',
     '? - unavailable',
@@ -73,6 +79,7 @@ export const TYPE_HELP: Record<ColumnType, readonly string[]> = {
     '2024 - the whole year',
     '2024-06 - the whole month',
     '2024-01..2024-06 - from January to June 2024',
+    '2024-01..<2024-06 - from January until June 2024 (June left out)',
     'today - also yesterday',
     '-7d.. - the last 7 days (d w m y = days weeks months years; + ahead)',
     '>2024-01 <2024-07 - a space = AND: both hold',
@@ -94,8 +101,9 @@ export const TYPE_HELP: Record<ColumnType, readonly string[]> = {
   ],
   time: [
     'Time filter, one example a line:',
+    '09:30..16:00 - from 09:30 to 16:00 (both minutes included)',
+    '09:30..<16:00 - from 09:30 until 16:00 (16:00 left out)',
     '>09:30 - after 09:30',
-    '09:30..16:00 - from 09:30 to 16:00',
     '=12:00 - the whole minute',
     '>09:30 <16:00 - a space = AND: both hold',
     '<09:30,>16:00 - a comma = OR: before 09:30 or after 16:00',
@@ -106,7 +114,8 @@ export const TYPE_HELP: Record<ColumnType, readonly string[]> = {
     'Frequency filter, one example a line:',
     'monthly - by name (or quarterly or semi-annually or annually)',
     '>=4 - payments a year: 4 or more',
-    '2..12 - from 2 to 12 payments a year',
+    '2..12 - from 2 to 12 payments a year (2 and 12 included)',
+    '>2..12 - above 2 up to 12 payments a year (2 left out)',
     '>=2 <=4 - a space = AND: both hold',
     'monthly,quarterly - a comma = OR: either one',
     '!monthly - NOT: any but monthly',

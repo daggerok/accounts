@@ -74,7 +74,7 @@ export function guideTopics(): GuideTopic[] {
       title: t('Sort and filter any table'),
       body: [
         t('A click on a column name sorts by it, a second click the other way; empty cells stay last. The small badge of a column tells its type (text, number, %, $, date, frequency): a click sets the next type, Shift+click brings back the detected one'),
-        t('The filter under each name: a space is AND, a comma is OR, ! is NOT, ? is empty. Text: energy, !tech. Numbers: >10 <50, 10..50, >1B. Dates: >2026-12-01, 2026-12, today.., -30d.. ✕ or Esc clears one filter, Clear next to Symbol clears them all'),
+        t('The filter under each name: a space is AND, a comma is OR, ! is NOT, ? is empty. Text: energy, !tech. Numbers: 10..50 (10 and 50 included), >10..50 or 10..<50 (that end left out), ..<0, >1B. Dates: >2026-12-01, 2026-12, today.., -30d.. ✕ or Esc clears one filter, Clear next to Symbol clears them all'),
       ],
     },
     {
