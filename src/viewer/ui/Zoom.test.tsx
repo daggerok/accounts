@@ -61,8 +61,14 @@ test('the wide window is the full screen view, a window of controls or text keep
   expect(panel().className.split(' ')).toContain('h-full');
   expect(panel().className).toContain('w-full');
   expect(panel().className).not.toContain('max-w-');
+  // it never scrolls as a whole: its body under the head takes the rest and scrolls itself
+  expect(panel().className.split(' ')).toContain('overflow-hidden');
+  const body = document.querySelector<HTMLElement>('[data-zoom-body]')!;
+  expect(body.className.split(' ')).toEqual(expect.arrayContaining(['min-h-0', 'flex-1', 'overflow-auto']));
+  expect(body.textContent).toBe('chart');
   await act(async () => root.render(<Zoom open title="Columns" size="narrow" onClose={() => undefined}><p>list</p></Zoom>));
   expect(panel().className).toContain('max-w-4xl');
   expect(panel().className.split(' ')).not.toContain('h-full');
+  expect(document.querySelector('[data-zoom-body]')).toBeNull();
   await act(async () => root.unmount());
 });

@@ -5,6 +5,8 @@ import { useTypedTable } from './useTypedTable';
 
 // The head of the ⤢ tables: the names in the small grey of the cards, the filter inputs under them (TypedHead)
 export const ZOOM_HEAD = 'bg-[var(--card-bg)] text-xs text-slate-500 dark:text-slate-400';
+// in the full screen window the table box scrolls itself under the window's head, its head row stays on top
+const ZOOM_STICKY = `sticky top-0 z-10 ${ZOOM_HEAD}`;
 const ZOOM_TH = 'px-2 pt-2 pb-1 align-bottom font-medium';
 const ZOOM_FILTER_TH = 'min-w-[6.5rem] px-2 pb-2 font-normal';
 
@@ -16,7 +18,7 @@ const ZOOM_FILTER_TH = 'min-w-[6.5rem] px-2 pb-2 font-normal';
  * belongs. `sort` the sort it opens with. `name` is the table's data attribute (data-movers, data-range-table, ...); `head`, `th` and `filterTh` the
  * head's classes when its cells are padded unlike the others (the dividends table)
  */
-export function ZoomTable<T>({ cols, rows, name, sort = null, className = 'w-full text-sm', head = ZOOM_HEAD, th = ZOOM_TH, filterTh = ZOOM_FILTER_TH, ...draw }: {
+export function ZoomTable<T>({ cols, rows, name, sort = null, className = 'w-full text-sm', head = ZOOM_STICKY, th = ZOOM_TH, filterTh = ZOOM_FILTER_TH, ...draw }: {
   cols: (TypedColumn<T> & HeadColumn)[];
   rows: T[];
   name: string;
@@ -30,7 +32,9 @@ export function ZoomTable<T>({ cols, rows, name, sort = null, className = 'w-ful
   const table = useTypedTable(cols, rows, sort);
   const noMatch = table.rows.length ? null : <tr><NoMatch span={cols.length} /></tr>;
   return (
-    <div className="overflow-x-auto">
+    // the box takes the room the window leaves (Zoom's body is a flex column) and scrolls both ways; in a box of its own
+    // height (two lists side by side) it is as tall as the table and the window's body scrolls instead
+    <div className="min-h-0 flex-1 overflow-auto" data-zoom-table>
       <table className={className} {...{ [`data-${name}`]: true }}>
         <TypedHead cols={cols} control={table.control} className={head} th={th} filterTh={filterTh} />
         {'row' in draw ? <tbody>{table.rows.map(draw.row)}{noMatch}</tbody> : draw.body(table.rows, noMatch)}
