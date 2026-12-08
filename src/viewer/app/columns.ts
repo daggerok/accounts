@@ -53,10 +53,11 @@ export function turnOnFirst(all: string[], order: string[], hidden: string[], ke
 }
 
 /**
- * The thin dividers of the table: the indexes of the shown columns (Symbol not counted) whose section of the columns
- * window differs from the shown column before it, a line on their left (owner 2026-12-07: "can u see clear sections like
- * Gain/losse? this is needsto be our separators"). `groups`: the section of each shown column in the table's order, the
- * same names the window heads its lists with; a hidden column is not in the list, so it never makes a line
+ * The thin dividers of the table: the indexes of the shown columns (Symbol not counted) that stand on the other side of
+ * the border "Our columns" / "Fidelity columns" than the shown column before them, a line on their left (owner
+ * 2026-12-07: "no columns at all on table!", "do separate our columns and fidelity coulms"). `ours`: for each shown
+ * column in the table's order, whether it is one of ours (any of the topic sections "Our columns: ..." of the columns
+ * window); every other column is Fidelity's, so no line between two Fidelity sections or inside our columns. A hidden column is not in the list
  */
-export const groupStarts = (groups: readonly string[]): number[] =>
-  groups.reduce<number[]>((at, g, i) => (i > 0 && g !== groups[i - 1] ? at.concat(i) : at), []);
+export const ourBorders = (ours: readonly boolean[]): number[] =>
+  ours.reduce<number[]>((at, o, i) => (i > 0 && o !== ours[i - 1] ? at.concat(i) : at), []);

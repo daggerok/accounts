@@ -35,7 +35,7 @@ import { usePulse } from './usePulse';
 import { pulseKey } from '../app/pulse';
 import { DRIP_ADJ_HINT, DRIP_ADJ_USD_HINT, DRIP_HINT, DRIP_MIN_ADJ_HINT, DRIP_MIN_ADJ_USD_HINT, DRIP_MIN_HINT, DRIP_MIN_USD_HINT, DRIP_USD_HINT, DripValue } from './Drip';
 import { ColumnPicker } from './ColumnPicker';
-import { groupStarts, shownKeys } from '../app/columns';
+import { ourBorders, shownKeys } from '../app/columns';
 import { transactions } from '../app/data';
 import { QUALIFIED_TONE_FIELD, withQualified, type TaxTone } from '../app/qualified';
 import { qualifiedBySymbol, shelterOf } from '../../shared/tax';
@@ -49,7 +49,7 @@ import { DASH, bigUsd, maskAccount, pct, qty, signedPct, signedUsd, signedUsdPct
 // Fidelity's. Columns are chosen in a window like the ⤢ of the cards and remembered. Every column has a detected type,
 // sorts by it and has a filter under its name (owner 2026-11-24; TypedHead, what a column reads: app/position-columns.ts)
 // `merge`: how the column joins a ticker's rows of several accounts when merge is on (app/merge.ts), chosen with the column
-interface Col { key: string; label: string; group: string; merge: MergeKind; hint?: string; noFilter?: boolean; center?: boolean; full?: string; choices?: readonly string[]; match?: ChoiceMatch; cell: (p: Position) => React.ReactNode; total?: (ps: Position[], a: Account[]) => React.ReactNode; weighed?: boolean }
+interface Col { key: string; label: string; group: string; ours?: true; merge: MergeKind; hint?: string; noFilter?: boolean; center?: boolean; full?: string; choices?: readonly string[]; match?: ChoiceMatch; cell: (p: Position) => React.ReactNode; total?: (ps: Position[], a: Account[]) => React.ReactNode; weighed?: boolean }
 
 const sum = (ps: Position[], f: (p: Position) => number | undefined) => ps.reduce((s, p) => s + (f(p) ?? 0), 0);
 // a total with nothing to weigh stays empty, not "--": the row is a total, not a position
@@ -61,7 +61,14 @@ const dripOf = (p: Position, f: (d: { shares: number; usd: number }) => React.Re
 // the groups of the columns window, in Fidelity's words where it has them; the column names are short (owner 2026-11-25:
 // Today's gain/loss -> Today's, Total gain/loss -> Total, Est. annual income -> Est. income, Payment frequency -> Frequency;
 // then "in both i18n", the same way: words the column does not need go, Fidelity's full name stays as the hint)
-const OURS = () => t('Our columns');
+// Our columns are several topic sections of the columns window (owner 2026-12-07: "our columns setup we also must separate
+// by topic"); `own` marks a column as ours, which is what the table's one divider looks at, never the group name
+const FLAGS = () => t('Our columns: Flags');
+const DRIPS = () => t('Our columns: DRIP');
+const RANGES_GROUP = () => t('Our columns: Ranges');
+const LEVELS = () => t('Our columns: Candle levels');
+const SIGNALS = () => t('Our columns: Signals');
+const own = (group: () => string) => ({ group: group(), ours: true as const });
 const GL = () => t('Gain/loss');
 const ACCT = () => t('Account specifics');
 const QUOTE = () => t('Quote data');
@@ -108,7 +115,7 @@ const fieldCols = (): Col[] => {
 // the 52-week range; 52W range % shown by default, the others hidden (app/position-columns.ts DEFAULT_HIDDEN)
 const rangeCols = (): Col[] => {
   const label = RANGE_LABEL();
-  return RANGE_WINDOWS.map((w) => ({ key: RANGE_KEYS[w], merge: 'static' as MergeKind, group: OURS(), label: label[w], hint: RANGE_HINT(w), cell: (p: Position) => <RangePctCell p={p} w={w} /> }));
+  return RANGE_WINDOWS.map((w) => ({ key: RANGE_KEYS[w], merge: 'static' as MergeKind, ...own(RANGES_GROUP), label: label[w], hint: RANGE_HINT(w), cell: (p: Position) => <RangePctCell p={p} w={w} /> }));
 };
 // The candle levels (owner 2026-12-07, plan swing-low-screener section 0: "PDL % PDH % PWL % PWH % PML % PMH % PQL % PQH %
 // PYL % PYH % ATH % and Sweep"): the last price against the previous candle's lowest and highest daily close, ATH %, and
@@ -116,9 +123,9 @@ const rangeCols = (): Col[] => {
 // hidden by default (app/position-columns.ts NEW_COLUMNS_BY_V 15). Sweep offers its nine chips in a list; a pick finds
 // a cell holding the chip among others (contains)
 const levelCols = (): Col[] => [
-  ...LEVEL_COLUMNS.map((c) => ({ key: c.key, merge: 'static' as MergeKind, group: OURS(), label: levelLabel(c.tf, c.side), hint: LEVEL_HINT(c.tf, c.side), cell: (p: Position) => <LevelCell p={p} tf={c.tf} side={c.side} /> })),
-  { key: ATH_COL, merge: 'static', group: OURS(), label: ATH_LABEL, hint: ATH_HINT(), cell: (p: Position) => <AthCell p={p} /> },
-  { key: SWEEP_COL, merge: 'static', group: OURS(), label: SWEEP_LABEL, hint: SWEEP_HINT(), choices: SWEEP_CHIPS, match: 'contains', cell: (p: Position) => <SweepChips p={p} list={sweeps(p.candles, candleToday())} /> },
+  ...LEVEL_COLUMNS.map((c) => ({ key: c.key, merge: 'static' as MergeKind, ...own(LEVELS), label: levelLabel(c.tf, c.side), hint: LEVEL_HINT(c.tf, c.side), cell: (p: Position) => <LevelCell p={p} tf={c.tf} side={c.side} /> })),
+  { key: ATH_COL, merge: 'static', ...own(LEVELS), label: ATH_LABEL, hint: ATH_HINT(), cell: (p: Position) => <AthCell p={p} /> },
+  { key: SWEEP_COL, merge: 'static', ...own(SIGNALS), label: SWEEP_LABEL, hint: SWEEP_HINT(), choices: SWEEP_CHIPS, match: 'contains', cell: (p: Position) => <SweepChips p={p} list={sweeps(p.candles, candleToday())} /> },
 ];
 const lowHigh = (p: Position): string => { const lo = p.fields.day_range_low; const hi = p.fields.day_range_high; return typeof lo === 'number' && typeof hi === 'number' ? `${usd(lo)} - ${usd(hi)}` : DASH; };
 
@@ -138,15 +145,15 @@ export const COLUMNS = (): Col[] => [
   // a stock's ticker page of the Stocks app, in a window over Positions; an ETF's arrow dimmed (owner 2026-12-01; ui/Fundamentals.tsx)
   // first and short (owner 2026-12-02: "fundamentals as a first column and name it Fund. to save some space while tooltip should be clear")
   // one letter, as narrow as it gets (owner 2026-12-02: "instead of Fund. -> F ... arrows should stay below F"); the full name in the columns list
-  { key: 'fundamentals', merge: 'static', noFilter: true, center: true, label: 'F', full: t('F (Fundamentals)'), group: OURS(), hint: t('F = Fundamentals: the ↗ of a stock opens its ticker page of the Stocks app (fundamentals, statements, peers, DCF) in a window over Positions, with a link to the same page in a new tab; the ↗ of an ETF or a fund is dimmed until the ETFs hub has a ticker page'), cell: (p) => <FundamentalsCell p={p} empty={DASH} /> },
-  { key: 'dripMinUsd', merge: 'static', label: t('Non-adj. min. DRIP $'), group: OURS(), hint: DRIP_MIN_USD_HINT(), cell: (p) => dripOf(p, (d) => <DripValue value={d.usd} as="usd" min />, dripMin) },
-  { key: 'dripMinAdjUsd', merge: 'static', label: t('Min. DRIP $'), group: OURS(), hint: DRIP_MIN_ADJ_USD_HINT(), cell: (p) => { const v = dripMinAdjUsd(p); return v === null ? DASH : <DripValue value={v} as="usd" min />; } },
-  { key: 'dripMin', merge: 'static', label: t('Non-adj. min. DRIP'), group: OURS(), hint: DRIP_MIN_HINT(), cell: (p) => dripOf(p, (d) => <DripValue value={d.shares} as="shares" min />, dripMin) },
-  { key: 'dripMinAdj', merge: 'static', label: t('Min. DRIP'), group: OURS(), hint: DRIP_MIN_ADJ_HINT(), cell: (p) => dripOf(p, (d) => <DripValue value={d.shares} as="shares" min />, dripMinAdj) },
-  { key: 'dripUsd', merge: 'sum', label: t('Non-adj. DRIP $'), group: OURS(), hint: DRIP_USD_HINT(), cell: (p) => dripOf(p, (d) => <DripValue value={d.usd} as="usd" />) },
-  { key: 'dripAdjUsd', merge: 'sum', label: 'DRIP $', group: OURS(), hint: DRIP_ADJ_USD_HINT(), cell: (p) => { const v = rowDripAdjUsd(p); return v === null ? DASH : <DripValue value={v} as="usd" />; } },
-  { key: 'drip', merge: 'sum', label: t('Non-adj. DRIP'), group: OURS(), hint: DRIP_HINT(), cell: (p) => dripOf(p, (d) => <DripValue value={d.shares} as="shares" />) },
-  { key: 'dripAdj', merge: 'sum', label: 'DRIP', group: OURS(), hint: DRIP_ADJ_HINT(), cell: (p) => { const d = rowDripAdj(p); return d === null ? DASH : <DripValue value={d.shares} as="shares" />; } },
+  { key: 'fundamentals', merge: 'static', noFilter: true, center: true, label: 'F', full: t('F (Fundamentals)'), ...own(FLAGS), hint: t('F = Fundamentals: the ↗ of a stock opens its ticker page of the Stocks app (fundamentals, statements, peers, DCF) in a window over Positions, with a link to the same page in a new tab; the ↗ of an ETF or a fund is dimmed until the ETFs hub has a ticker page'), cell: (p) => <FundamentalsCell p={p} empty={DASH} /> },
+  { key: 'dripMinUsd', merge: 'static', label: t('Non-adj. min. DRIP $'), ...own(DRIPS), hint: DRIP_MIN_USD_HINT(), cell: (p) => dripOf(p, (d) => <DripValue value={d.usd} as="usd" min />, dripMin) },
+  { key: 'dripMinAdjUsd', merge: 'static', label: t('Min. DRIP $'), ...own(DRIPS), hint: DRIP_MIN_ADJ_USD_HINT(), cell: (p) => { const v = dripMinAdjUsd(p); return v === null ? DASH : <DripValue value={v} as="usd" min />; } },
+  { key: 'dripMin', merge: 'static', label: t('Non-adj. min. DRIP'), ...own(DRIPS), hint: DRIP_MIN_HINT(), cell: (p) => dripOf(p, (d) => <DripValue value={d.shares} as="shares" min />, dripMin) },
+  { key: 'dripMinAdj', merge: 'static', label: t('Min. DRIP'), ...own(DRIPS), hint: DRIP_MIN_ADJ_HINT(), cell: (p) => dripOf(p, (d) => <DripValue value={d.shares} as="shares" min />, dripMinAdj) },
+  { key: 'dripUsd', merge: 'sum', label: t('Non-adj. DRIP $'), ...own(DRIPS), hint: DRIP_USD_HINT(), cell: (p) => dripOf(p, (d) => <DripValue value={d.usd} as="usd" />) },
+  { key: 'dripAdjUsd', merge: 'sum', label: 'DRIP $', ...own(DRIPS), hint: DRIP_ADJ_USD_HINT(), cell: (p) => { const v = rowDripAdjUsd(p); return v === null ? DASH : <DripValue value={v} as="usd" />; } },
+  { key: 'drip', merge: 'sum', label: t('Non-adj. DRIP'), ...own(DRIPS), hint: DRIP_HINT(), cell: (p) => dripOf(p, (d) => <DripValue value={d.shares} as="shares" />) },
+  { key: 'dripAdj', merge: 'sum', label: 'DRIP', ...own(DRIPS), hint: DRIP_ADJ_HINT(), cell: (p) => { const d = rowDripAdj(p); return d === null ? DASH : <DripValue value={d.shares} as="shares" />; } },
   ...rangeCols(),
   ...levelCols(),
   { key: 'todayGlPct', merge: 'recomputed', group: GL(), label: t("Today's %"), hint: t("Today's gain/loss %"), cell: (p) => glCell(p.todayGlPct, signedPct(p.todayGlPct)), total: (_ps, a) => { const x = totalsOf(a); return glCell(x.todayGlPct ?? undefined, signedPct(x.todayGlPct)); } },
@@ -247,7 +254,7 @@ const NO_NEEDS: Needs = { widest: {}, sorted: '' };
 const TOTAL_ROOM = 22; // two more digits and a comma at 14 px
 const colWidth = (cols: { key: string; label: string; noFilter?: boolean }[], i: number, phone = 0, needs: Needs = NO_NEEDS): number =>
   width(cols[i]!, phone, needs.widest[cols[i]!.key], needs.sorted === cols[i]!.key) + (i === cols.length - 1 ? (phone ? PHONE_EDGE : EDGE) : 0);
-/** the line on the left of each section's first shown column, in the head and the rows; +2: Symbol is the first cell, nth-child counts from 1 */
+/** the line on the left of each shown column that starts the other side (ours / Fidelity), in the head and the rows; +2: Symbol is the first cell, nth-child counts from 1 */
 const dividerCss = (starts: number[]): string =>
   (starts.length ? `${starts.map((i) => `[data-positions-box] .pos-table tr>:nth-child(${i + 2})`).join(',')}{box-shadow:inset 1px 0 0 var(--pos-divide)}` : '');
 const symbolWidth = (phone: number): number => (phone ? PHONE_SYMBOL_W + PHONE_EDGE : SYMBOL_W + EDGE);
@@ -297,7 +304,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   const colsButton = useRef<HTMLButtonElement>(null);
   const every = useMemo(() => COLUMNS(), [language]);
   // the app's own columns: switched on, they go to the front of the table (ui/ColumnPicker.tsx)
-  const ownKeys = useMemo(() => every.filter((c) => c.group === OURS()).map((c) => c.key), [every]);
+  const ownKeys = useMemo(() => every.filter((c) => c.ours).map((c) => c.key), [every]);
   const cols = useMemo(() => {
     const byKey = new Map(every.map((c) => [c.key, c]));
     return shownKeys(every.map((c) => c.key), pr.columns, pr.hidden).map((k) => byKey.get(k)!);
@@ -502,8 +509,8 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
       {/* one rounded box: the header table on top, the rows below it in their own scroll box; both tables share the column
           widths and neither has a scrollbar of its own (they line up), the rows' bars lie in the gutters (GutterScrollbars) */}
       <div ref={wrap} data-pulse={pulseOn ? 'on' : undefined} className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700" style={{ height: fill ?? '70vh' }} data-positions-box>
-        {/* the thin dividers where two shown neighbours stand in different sections of the columns window, in both tables (app/columns.ts groupStarts) */}
-        <style data-dividers>{dividerCss(groupStarts(cols.map((c) => c.group)))}</style>
+        {/* the one divider where our columns meet the Fidelity ones, in both tables (app/columns.ts ourBorders) */}
+        <style data-dividers>{dividerCss(ourBorders(cols.map((c) => !!c.ours)))}</style>
         {/* head-scroll: clipped with a mouse, a sideways swipe scrolls it on a touch screen (index.css) */}
         <div ref={headBox} className="head-scroll flex-none bg-white dark:bg-[#0f172a]" data-positions-head>
           <PositionsHead cols={cols} control={control} tableWidth={tableWidth} phone={phone} needs={needs} shown={shown.length} total={total} on={on} showCols={showCols} colsButton={colsButton} onCols={setShowCols} />
