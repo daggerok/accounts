@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 // Money and percents the way the Fidelity pages show them: $1,234.56, +$12.30, -4.06%; "--" when unknown
-import type { Lang } from '../app/i18n';
+import type { Lang } from './i18n';
 
 const usdFmt = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 

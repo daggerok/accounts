@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 import { PART_WORDS, type UpcomingPart } from '../app/upcoming-tax';
 import { t } from '../app/i18n';
-import { usd } from './format';
+import { usd } from '../app/format';
 import { TONE_CLASS, partTone } from './taxTone';
 
 type Parts = ReadonlyArray<{ part: UpcomingPart; usd: number }>;

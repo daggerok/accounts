@@ -3,7 +3,7 @@ import type { TypedColumn } from '../../shared/typed-columns';
 import type { Holding } from '../app/derive';
 import { t } from '../app/i18n';
 import type { HeadColumn } from './TypedHead';
-import { qty, signedPct, signedUsd, tone, usd } from './format';
+import { qty, signedPct, signedUsd, tone, usd } from '../app/format';
 
 // The cells every ⤢ table of a Summary card has for a symbol held over the shown accounts (app/derive.ts Holding): the
 // symbol with its sector and name, the last price with today's move, and the shares, value and total gain at the end.

@@ -13,7 +13,7 @@ import {
   transactionsFailed, transactionsRead, workforceRead, workforceSigninFailed, workforceTrouble, type Word,
 } from '../../shared/notice-words';
 import { BLOCKED_WINDOW } from './data';
-import { attemptGap } from '../../userscript/signin';
+import { attemptGap } from '../../shared/sites';
 import type { NoticeFilter } from './notice-filter';
 import { updateWords } from './pulse-notice';
 import { sectorPeFailed, sectorPeSame, sectorPeUnreadable, sectorPeUpdated } from './sector-pe-notice';

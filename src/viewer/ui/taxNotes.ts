@@ -2,7 +2,7 @@
 import { rulesFor } from '../../shared/tax-rules-2026';
 import { t } from '../app/i18n';
 import type { TaxNote } from '../app/taxes';
-import { rate, usd0 } from './format';
+import { rate, usd0 } from '../app/format';
 
 // The reasons a tax estimate may be off, in words: one text for the Fidelity Taxes card and the Total Tax Summary
 export const noteText = (note: TaxNote, year: string): string => {

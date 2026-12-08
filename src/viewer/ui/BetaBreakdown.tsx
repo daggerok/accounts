@@ -7,7 +7,7 @@ import { BetaCoverage, BetaValue, betaNumber, etf3yHint, sourceText } from './Be
 import type { HeadColumn } from './TypedHead';
 import { Zoom } from './Zoom';
 import { ZoomTable } from './ZoomTable';
-import { DASH, pct, siteDate, usd } from './format';
+import { DASH, pct, siteDate, usd } from '../app/format';
 
 // Where an account's beta comes from (owner 2026-11-26: "check if we did good because I have a feeling that my beta
 // numbers are not so low", then "yes, do all three"): every position of the account with its value, its share, its beta

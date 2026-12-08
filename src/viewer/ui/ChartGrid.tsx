@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 import type { ChartFrame } from '../app/chart-frame';
-import { siteDate } from './format';
+import { siteDate } from '../app/format';
 
 // The grid of a chart in the Fidelity look (app/chart-frame.ts gives its geometry): the value lines with their labels at
 // the right edge of the box, the inner date lines each with its date centred under it, the plot (`children`) over them,

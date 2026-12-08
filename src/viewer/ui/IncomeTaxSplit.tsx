@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 import { t } from '../app/i18n';
 import { shareOf, taxRow, TAX_SUB, type IncomeTax, type TaxLine } from '../app/income-tax';
-import { DASH, pct, usd } from './format';
+import { DASH, pct, usd } from '../app/format';
 import { TONE_CLASS, TONE_COLOR } from './taxTone';
 
 /**

@@ -3,7 +3,7 @@ import type { Position } from '../../shared/model';
 import { isSellChip, type Sweep } from '../../shared/price-candles';
 import { CellScroll } from './CellScroll';
 import { sweepTitle } from './LevelHints';
-import { DASH } from './format';
+import { DASH } from '../app/format';
 
 // The Sweep chips of a symbol (owner 2026-12-07, plan swing-low-screener: "Sweep" with short codes, the words in the
 // tooltip), one component for the Positions cell and the Summary card: a swept low (PWL ... PYL) in slate, a swept high

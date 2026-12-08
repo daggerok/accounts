@@ -9,7 +9,7 @@ import { DEFAULT_HOUSEHOLD } from '../app/taxes';
 import { shownYear, taxYears } from '../app/taxes-page';
 import { AdpAmountRow } from './AdpAmountRow';
 import { AmountField } from './AmountField';
-import { usd0 } from './format';
+import { usd0 } from '../app/format';
 import { Pills } from './Pills';
 import { SettingRow } from './SettingRow';
 import { useStore } from './useStore';

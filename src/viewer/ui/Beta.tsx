@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 import type { Beta, BetaMix, BetaSource } from '../../shared/beta';
 import { t } from '../app/i18n';
-import { DASH, pct } from './format';
+import { DASH, pct } from '../app/format';
 
 // The beta of some positions (shared/beta.ts mixBeta): two decimals with the Greek letter right after them (owner
 // 2026-11-26: "i want to see 1.17(Beta symbol) like 1.17b but beta, not b"), "--" when none is known; the hint says what

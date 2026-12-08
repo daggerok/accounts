@@ -6,14 +6,8 @@
 // раза в 30 минут -> не чаще раза в 10 минут" for ADP), so no lockout; a refused password stops it until a new 🔑 Save, and it
 // stops at any one-time code (2FA): the owner types that. Fields are found by their meaning (autocomplete, type, id,
 // label: Fidelity's #dom-username-input, #dom-pswd-input, button "Log In"), also inside open shadow roots
+import { ATTEMPT_GAP_MS } from '../shared/sites';
 export interface Login { user: string; pass: string }
-
-/** Fidelity: one new sign-in flow per 30 minutes */
-export const ATTEMPT_GAP_MS = 30 * 60 * 1000;
-/** the ADP 401k sign-in (APPID=401K): one per 10 minutes (owner 2026-12-05) */
-export const ADP_ATTEMPT_GAP_MS = 10 * 60 * 1000;
-/** the gap between two automatic sign-ins of a site */
-export const attemptGap = (site: 'fidelity' | 'adp'): number => (site === 'adp' ? ADP_ATTEMPT_GAP_MS : ATTEMPT_GAP_MS);
 
 export type SigninStep = 'mfa' | 'filled-user' | 'filled-pass' | 'nothing' | 'too-soon' | 'not-login';
 

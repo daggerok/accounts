@@ -9,7 +9,7 @@ import { CANDLE_MIN, candleWindow, fitByTime, spanOf } from '../app/chart-window
 import { t } from '../app/i18n';
 import { ChartGrid } from './ChartGrid';
 import { ChartTip } from './ChartTip';
-import { signedPct, siteDate, usd } from './format';
+import { signedPct, siteDate, usd } from '../app/format';
 import { useBoxWidth } from './useBoxWidth';
 import { useChartWindow, useSpan } from './useChartWindow';
 

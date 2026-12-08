@@ -5,7 +5,7 @@ import type { PaidRow } from '../app/paid-dividends';
 import type { UpcomingPart } from '../app/upcoming-tax';
 import { t } from '../app/i18n';
 import { TaxSplit } from './TaxSplit';
-import { siteDate, usd } from './format';
+import { siteDate, usd } from '../app/format';
 
 /**
  * The Past side of the dividends card (owner 2026-12-02), on the card (`n` rows that fit, `box` measures them) and in

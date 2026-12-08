@@ -3,7 +3,8 @@
 // done"; 👀: "each 10 minutes switch, do and go back"): before the script leaves a portfolio page for Positions it keeps
 // that page here; on Positions it reads the grid, waits for the sheet write and the daily reads, then goes back. So the
 // next sync opens Positions again (a fresh page) instead of finding it already open
-import { PORTFOLIO_URL, SUMMARY_URL } from './header';
+import { SUMMARY_URL } from '../shared/sites';
+import { PORTFOLIO_URL } from './header';
 
 export const TRIP_KEY = 'accounts.trip'; // { from, at } in Tampermonkey storage
 export const TRIP_MAX_MS = 3 * 60_000; // back after this even without a read (the grid never came, a long first read)

@@ -21,7 +21,7 @@ export const CLAUSES: Clause[] = [
   { id: 'grid.rowTypes', what: 'row kinds ACCOUNT, POSITION, POSITION_CORE, PENDING, ACCOUNT_TOTAL, SPACER, GRAND_TOTAL', source: 'positions grid rows', usedIn: ['src/shared/parse.ts'] },
   { id: 'grid.fields', what: 'the fields we read on each row kind exist, cells as { val, disp }, names as text', source: 'positions grid rows', usedIn: ['src/shared/parse.ts', 'src/shared/sheets/tabs.ts'] },
   { id: 'grid.dates', what: 'dates shown as Mon-DD-YYYY (Dec-12-2026) or --', source: 'exDvDte, pyDte of positions', usedIn: ['src/shared/parse.ts'] },
-  { id: 'grid.percents', what: 'percents in percent units: val 4.06 is shown as 4.06%', source: 'todGLPct, totGLPct, actPer', usedIn: ['src/shared/parse.ts', 'src/viewer/ui/format.ts'] },
+  { id: 'grid.percents', what: 'percents in percent units: val 4.06 is shown as 4.06%', source: 'todGLPct, totGLPct, actPer', usedIn: ['src/shared/parse.ts', 'src/viewer/app/format.ts'] },
   // owner 2026-12-04 ("what is wrong with dividends?"): the script copies the columns the Positions view shows
   { id: 'grid.view', what: 'the Positions view shows the Sector, Ex-date and Dist. yield columns (Sector allocation, Dividends, rates)', source: 'the view chosen on /ftgw/digital/portfolio/positions', usedIn: ['src/shared/parse.ts', 'src/shared/model.ts'] },
   { id: 'sidebar', what: 'the account list: .acct-selector__group (-name), __acct-wrapper, __acct-name, __acct-num, __balance-wrapper', source: 'left column of the portfolio pages', usedIn: ['src/userscript/read.ts'] },

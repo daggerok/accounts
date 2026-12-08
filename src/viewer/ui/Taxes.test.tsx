@@ -147,7 +147,7 @@ test('the Total Tax Summary under Work: first card, YTD and Full year, owed or r
   const { totalCard } = await import('../app/total-tax');
   const { taxPage } = await import('../app/taxes-page');
   const { RULES_2026 } = await import('../../shared/tax-rules-2026');
-  const { usd } = await import('./format');
+  const { usd } = await import('../app/format');
   const settings = { ...DEFAULT_SETTINGS, children: 2 };
   saveHousehold(settings, undefined);
   setPrefs({ taxYear: '' });

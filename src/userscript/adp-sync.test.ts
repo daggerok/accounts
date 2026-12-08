@@ -4,7 +4,8 @@ import { expect, test } from 'bun:test';
 import { ADP_GAP_MS, ADP_LEAD_FRESH_MS, REENTER_GAP_MS, mayReenter, ADP_OPEN_GAP_MS, RESUME_TRIES, adpAsk, mayLead, adpDue, authPage, mykplanAllowed, mykplanPost, nextResume, resumeTries, shouldOpenTab, isAdpTimeout, timeoutNext, LOGOFF_GAP_MS, mayLeaveLogoff, LOGOFF_TRIPS, LOGOFF_TRIPS_MS, logoffTrips, logoffNext, logoffResume } from './adp-sync';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ADP_ATTEMPT_GAP_MS, planSignin, retryAt } from './signin';
+import { ADP_ATTEMPT_GAP_MS } from '../shared/sites';
+import { planSignin, retryAt } from './signin';
 
 test('only the history form is posted, with the page view state and the window', async () => {
   expect(mykplanAllowed('/ParticipantSecure_Net/TransactionHistory.aspx')).toBe(true);

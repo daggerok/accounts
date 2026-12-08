@@ -6,7 +6,7 @@ import { prefs, setPrefs } from '../app/prefs';
 import { animate } from './animate';
 import { Donut } from './Donut';
 import { FillBar } from './FillBar';
-import { pct, usd } from './format';
+import { pct, usd } from '../app/format';
 import { BarsIcon, PieIcon } from './icons';
 import { Toggle } from './Toggle';
 import type { HeadColumn } from './TypedHead';

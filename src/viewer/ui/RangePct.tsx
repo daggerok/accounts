@@ -4,7 +4,7 @@ import type { RangeWindow } from '../../shared/price-ranges';
 import { windowPct } from '../app/derive';
 import { RangeBar } from './RangeBar';
 import { rangeTitle } from './RangeHints';
-import { DASH, pct } from './format';
+import { DASH, pct } from '../app/format';
 
 /**
  * A range column of Positions (1W range % to 10Y range %, 52W range % the 1Y one; owner 2026-12-07: "all our ranges also

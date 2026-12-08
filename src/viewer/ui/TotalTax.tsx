@@ -13,7 +13,7 @@ import { totalAddsUp, totalCard, type FederalTotal, type NjTotal, type PayFreque
 import { BalanceHead, FactRow } from './BalanceHead';
 import { Card } from './Card';
 import { Empty } from './Empty';
-import { DASH, siteDate, usd, usd0 } from './format';
+import { DASH, siteDate, usd, usd0 } from '../app/format';
 import { CheckLine, How } from './HowCheck';
 import { noteText } from './taxNotes';
 import { useStore } from './useStore';

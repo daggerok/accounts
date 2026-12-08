@@ -11,7 +11,7 @@ import { Card } from './Card';
 import { Empty } from './Empty';
 import { CheckLine, How } from './HowCheck';
 import { sameUsd } from '../app/combined';
-import { siteDate, usd } from './format';
+import { siteDate, usd } from '../app/format';
 import { Pills } from './Pills';
 import { TotalTaxCard } from './TotalTax';
 import { useStore } from './useStore';

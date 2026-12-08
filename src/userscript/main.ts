@@ -16,11 +16,12 @@ import { ACTION_LOG_KEY, ADP_KEY, DATASET_KEY, RUN_KEY, SHEETS_KEY, VIEW_NOTICE_
 import { EARLIER_NAME, migrateStorage } from '../shared/rename';
 import { ADP_FILL_GAP_MS, DAY_TRIES, NoPriceDay, SessionEnded, SiteTrouble, missingDays, parseAdpStore, readAdpDays, readAdpHistory, seedDays, type AdpStore } from '../shared/adp/mykplan';
 import { LOGOFF_TRIPS, adpAsk, adpDue, authPage, logoffNext, logoffResume, mayLead, mayLeaveLogoff, mayReenter, shouldOpenTab, timeoutNext, type Lead, mykplanPost, nextResume, resumeTries } from './adp-sync';
-import { MYKPLAN_HOME, MYKPLAN_ROOT, POSITIONS_URL, SUMMARY_URL, WORKFORCE_URL } from './header';
+import { MYKPLAN_HOME, POSITIONS_URL, WORKFORCE_URL } from './header';
+import { MYKPLAN_ROOT, OPENED_MESSAGE, SUMMARY_URL, attemptGap } from '../shared/sites';
 import { roleOf } from './role';
 import { DOWN_RETRY_MS, clearDown, downFor, downNoticeDue, downSite, downUntil, parseDown, probe, sorryNext, withDown, type Down } from './adp-down';
 import { lastBeat, withBeat, withoutBeat } from './tab-beat';
-import { MYKPLAN_ROOT_SETTLE_MS, OPENED_MESSAGE, REACHED_POSITIONS, isMykplanRoot, toPositions } from './entry';
+import { MYKPLAN_ROOT_SETTLE_MS, REACHED_POSITIONS, isMykplanRoot, toPositions } from './entry';
 import { WorkforceSignedOut, parseWorkforceStore, readWorkforce, sameWorkforce, workforceNews } from '../shared/adp/workforce';
 import { SSO_GAP_MS, nextRound, ownerNoticeDue, ssoRoundOf, workforceSigninNext, type SsoStep } from './workforce-signin';
 import { OPENED_FRESH_MS, SIGNIN_FAILED_WATCH_MS, blankNext, payPageDrawn, redrawNext, WORKFORCE_PAY_HASH, WORKFORCE_READY_MS, adpTrouble, failedNext, goToPayPage, isPayPage, openWorkforceNow, pageFetch, pageWindow, payPageReady, signinFailed, transient, waitFor, workerIdOf, workforceDue, workforceGet } from './workforce-sync';
@@ -52,7 +53,7 @@ import { PIN_KEY, allowPin, declinePin, idTail, pinStep, readPin, type PinStep }
 import { DATA_SETS, type DataSet, type SetData } from '../shared/sheets/sync';
 import { memoByRaw } from './memo';
 import { createSheetsQueue } from './sheets-queue';
-import { attemptGap, fieldsShown, focusBackDue, holdsClaim, inFlow, mayType, refusalShown, passwordRefused, planSignin, pressTyped, retryAt, signinStep, surfaceNow, type Login } from './signin';
+import { fieldsShown, focusBackDue, holdsClaim, inFlow, mayType, refusalShown, passwordRefused, planSignin, pressTyped, retryAt, signinStep, surfaceNow, type Login } from './signin';
 
 declare const GM_xmlhttpRequest: Parameters<typeof gmFetch>[0] | undefined;
 declare const __VERSION__: string;

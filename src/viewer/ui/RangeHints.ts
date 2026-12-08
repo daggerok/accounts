@@ -5,7 +5,7 @@ import type { Position } from '../../shared/model';
 import { rangeStart, type RangeSource, type RangeWindow } from '../../shared/price-ranges';
 import { windowOf } from '../app/derive';
 import { t } from '../app/i18n';
-import { siteDate, usd } from './format';
+import { siteDate, usd } from '../app/format';
 
 /** the column names: percents (owner 2026-12-07: "all our ranges also should be % based"), the 1Y window is 52W range % */
 export const RANGE_LABEL = (): Record<RangeWindow, string> => ({

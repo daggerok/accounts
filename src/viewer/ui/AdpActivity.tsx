@@ -9,7 +9,7 @@ import { t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
 import { ActivityPeriods } from './ActivityPeriods';
 import { AdpHistoryTable } from './AdpHistoryTable';
-import { siteDate, usd } from './format';
+import { siteDate, usd } from '../app/format';
 import { useFill } from './useFill';
 import { PHONE_QUERY, useMedia } from './useMedia';
 import { useStore } from './useStore';

@@ -92,7 +92,8 @@ test('fields inside an open shadow root (web components)', async () => {
 });
 
 test('the ADP 401k sign-in may try again after 10 minutes, Fidelity after 30 (owner 2026-12-05)', async () => {
-  const { planSignin, attemptGap, ATTEMPT_GAP_MS, ADP_ATTEMPT_GAP_MS } = await import('./signin');
+  const { planSignin } = await import('./signin');
+  const { attemptGap, ATTEMPT_GAP_MS, ADP_ATTEMPT_GAP_MS } = await import('../shared/sites');
   expect(attemptGap('fidelity')).toBe(30 * 60_000);
   expect(attemptGap('adp')).toBe(10 * 60_000);
   expect(ATTEMPT_GAP_MS).toBe(30 * 60_000);
@@ -112,7 +113,8 @@ test('the ADP 401k sign-in may try again after 10 minutes, Fidelity after 30 (ow
 });
 
 test('a sign-in shown too soon signs in by itself when the gap ends, at most two unconfirmed passwords (owner 2026-12-07)', async () => {
-  const { planSignin, retryAt, attemptGap, MAX_UNCONFIRMED } = await import('./signin');
+  const { planSignin, retryAt, MAX_UNCONFIRMED } = await import('./signin');
+  const { attemptGap } = await import('../shared/sites');
   const gap = attemptGap('adp');
   const T = 1_000_000_000;
   const sent = { flowAt: T, passAt: T };
@@ -134,7 +136,8 @@ test('a sign-in shown too soon signs in by itself when the gap ends, at most two
 });
 
 test('planSignin: one user step per 30 min, one password per flow', async () => {
-  const { planSignin, inFlow, ATTEMPT_GAP_MS } = await import('./signin');
+  const { planSignin, inFlow } = await import('./signin');
+  const { ATTEMPT_GAP_MS } = await import('../shared/sites');
   const T = 10 * ATTEMPT_GAP_MS;
   // nothing yet: a flow may start, a one-page form may send its password
   expect(planSignin({ flowAt: 0, passAt: 0 }, T)).toEqual({ user: true, pass: true });

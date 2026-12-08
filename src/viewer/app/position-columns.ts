@@ -6,7 +6,7 @@ import { fundamentalsUrl } from './fundamentals';
 import type { Position } from '../../shared/model';
 import { parseCellValue } from '../../shared/filter-engine';
 import { columnTypes, sortRows, type ColumnType, type TypedColumn } from '../../shared/typed-columns';
-import { DASH, bigNum, bigUsd, pct, qty, signedPct, signedQty, signedUsd, signedUsdPct, siteDate, usd } from '../ui/format';
+import { DASH, bigNum, bigUsd, pct, qty, signedPct, signedQty, signedUsd, signedUsdPct, siteDate, usd } from './format';
 import { dripMin, dripMinAdj, dripMinAdjUsd, rangePos, rowDrip, rowDripAdj, rowDripAdjUsd, windowPct } from './derive';
 import { RANGE_WINDOWS, type RangeWindow } from '../../shared/price-ranges';
 import { athPct, levelPct, sweepRank, sweeps, sweepText, type Timeframe } from '../../shared/price-candles';

@@ -7,7 +7,7 @@ import type { Position } from '../../shared/model';
 import { periodEnd, type Level, type Sweep, type Timeframe } from '../../shared/price-candles';
 import { t } from '../app/i18n';
 import { RANGE_SOURCE } from './RangeHints';
-import { siteDate, usd } from './format';
+import { siteDate, usd } from '../app/format';
 
 /** the column name of a level: `PWL %` = the previous week's low */
 export const levelLabel = (tf: Timeframe, side: 'L' | 'H'): string => `P${tf}${side} %`;

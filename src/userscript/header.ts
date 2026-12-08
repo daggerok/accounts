@@ -1,9 +1,9 @@
 /// <reference lib="esnext" />
 // Tampermonkey header of dist/accounts-sync.user.js (scripts/build-userscript.ts puts it in front of the bundle)
+import { MYKPLAN_ROOT } from '../shared/sites';
 export const PAGES_URL = 'https://daggerok.github.io/accounts/';
 export const PORTFOLIO_URL = 'https://digital.fidelity.com/ftgw/digital/portfolio/';
 export const POSITIONS_URL = 'https://digital.fidelity.com/ftgw/digital/portfolio/positions';
-export const SUMMARY_URL = 'https://digital.fidelity.com/ftgw/digital/portfolio/summary';
 export const LOGIN_URL = 'https://digital.fidelity.com/prgw/digital/login/';
 // Fidelity's newer sign-in address, the same form (seen 2026-11-30: /prgw/digital/signin/retail?AuthRedUrl=...): the
 // script did not run there at all, so the saved login was never typed
@@ -17,10 +17,6 @@ export const MYKPLAN_TIMEOUT = 'https://mykplan.adp.com/ParticipantNonSecure_Net
 // mykplan's other Log Off page (owner 2026-12-05: a reload of the viewer, the expired 401k tab signed in again and
 // landed on "You have successfully logged off"): the same handling as the timed-out page
 export const MYKPLAN_LOGOFF = 'https://mykplan.adp.com/ParticipantNonSecure_Net/ISIlogout.html';
-// the site's start page, where every mykplan tab opens (entry.ts; owner 2026-12-05: "if I would use just
-// https://mykplan.adp.com/ url and then after login problem should disappear"): it sends to the sign-in when the
-// session is missing or expired; matched by itself, so a start page that stays signed in moves on to the 401k home
-export const MYKPLAN_ROOT = 'https://mykplan.adp.com/';
 // the ADP sign-in the 401k sends to when its session ended: the saved 🔑 login of the 401k (signin.ts isAdpSignin)
 export const ADP_SIGNIN_URL = 'https://online.adp.com/signin/';
 // ADP Workforce Now (owner 2026-12-05): the pay statements and the W-2 list, read only (shared/adp/workforce.ts); it

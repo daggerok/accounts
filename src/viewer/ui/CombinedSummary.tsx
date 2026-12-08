@@ -24,7 +24,7 @@ import { Empty } from './Empty';
 import { GainLoss } from './GainLoss';
 import { EdgeScrollRow } from './EdgeScrollRow';
 import { CheckLine, How } from './HowCheck';
-import { maskAccount, pct, signedPct, signedUsd, usd } from './format';
+import { maskAccount, pct, signedPct, signedUsd, usd } from '../app/format';
 import { useStore } from './useStore';
 
 // The Combined Summary of Fidelity and the 401k (the scope tree plan, owner 2026-12-03: "where data can be combined" one

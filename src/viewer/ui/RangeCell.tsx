@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 import { posIn } from '../app/derive';
 import { RangeBar } from './RangeBar';
-import { DASH, usd } from './format';
+import { DASH, usd } from '../app/format';
 
 /**
  * A price range in a table cell: the bar with the diamond at the last price, the low and the high under it (Fidelity's

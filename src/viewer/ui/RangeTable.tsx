@@ -7,7 +7,7 @@ import { HOLDING_ROW, HoldingCells, LastPriceCell, SymbolCell, holdingCols, last
 import { RangeBar } from './RangeBar';
 import type { HeadColumn } from './TypedHead';
 import { ZoomTable } from './ZoomTable';
-import { pct, signedPct, usd } from './format';
+import { pct, signedPct, usd } from '../app/format';
 
 // the big 52-week table (owner 2026-11-24: "more info here"): highs and lows apart, where the price sits in its range,
 // how far from the high and the low, today's move and what is held in the shown accounts. One head for both parts: a

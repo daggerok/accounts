@@ -16,7 +16,7 @@ import { returnFacts } from '../app/pnl';
 import { Allocation, AllocationBig, ViewSwitch } from './Allocation';
 import { Card } from './Card';
 import { pulseKey, type PulseMark } from '../app/pulse';
-import { qty, usd } from './format';
+import { qty, usd } from '../app/format';
 import { SpanPills, spanName } from './SpanPills';
 import { animate } from './animate';
 import { useStore } from './useStore';
