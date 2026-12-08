@@ -178,6 +178,23 @@ test('the examples of the help do what their line says: a space is AND, a comma 
   expect(kept('..<6', 'number', ['5', '5.99', '6'])).toEqual(['5', '5.99']);
   expect(kept('>5..<9', 'number', ['5', '6', '9'])).toEqual(['6']);
   expect(kept('>2..12', 'frequency', ['Semi-annually', 'Quarterly', 'Monthly'])).toEqual(['Quarterly', 'Monthly']);
+  // a trailing + or - is an open range with its end included (owner 2026-12-08: 10+ = 10.., 10- = ..10)
+  const nums = ['9', '10', '10.5', '11', '12'];
+  expect(kept('10+', 'number', nums)).toEqual(['10', '10.5', '11', '12']);
+  expect(kept('10-', 'number', nums)).toEqual(['9', '10']);
+  expect(kept('10+ 11-', 'number', nums)).toEqual(['10', '10.5', '11']);
+  expect(kept('10+, 11-', 'number', nums)).toEqual(nums);
+  expect(kept('10-, 11+', 'number', nums)).toEqual(['9', '10', '11', '12']);
+  expect(kept('<10,>11', 'number', nums)).toEqual(['9', '12']);
+  // and, && = a space (AND), or, || = a comma (OR) between conditions (owner 2026-12-08)
+  expect(kept('10+ and 11-', 'number', nums)).toEqual(['10', '10.5', '11']);
+  expect(kept('10- or 11+', 'number', nums)).toEqual(['9', '10', '11', '12']);
+  expect(kept('<10 || >11', 'number', nums)).toEqual(['9', '12']);
+  expect(kept('apple && pie', 'string', ['apple pie', 'apple tart'])).toEqual(['apple pie']);
+  expect(kept('monthly OR quarterly', 'frequency', ['Monthly', 'Quarterly', 'Annually'])).toEqual(['Monthly', 'Quarterly']);
+  expect(kept('1B+', 'currency', ['$900M', '$1B', '$2B'])).toEqual(['$1B', '$2B']);
+  expect(kept('2024-06+', 'date', ['2024-05-31', '2024-06-01'])).toEqual(['2024-06-01']);
+  expect(kept('4+', 'frequency', ['Semi-annually', 'Quarterly', 'Monthly'])).toEqual(['Quarterly', 'Monthly']);
   expect(kept('<10,>50', 'number', ['5', '30', '60'])).toEqual(['5', '60']);
   expect(kept('!10..50', 'number', ['30', '60'])).toEqual(['60']);
   expect(kept('<10,>50', 'currency', ['$5.00', '$30.00', '$60.00'])).toEqual(['$5.00', '$60.00']);
