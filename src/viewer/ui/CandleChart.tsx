@@ -18,7 +18,8 @@ import { useChartWindow, useSpan } from './useChartWindow';
 // (app/chart-frame.ts timeSlots), a bucket with no closes an empty slot. The body from the open to the close, the wick
 // from the body up to the high and down to the low, never through the body; green when it closes at or over its open, red
 // under it (owner 2026-12-07: "we want to see green and red candles"; the --gain and --loss of the page). A bucket that
-// is not over yet is drawn lighter with a dashed outline. The crosshair's tooltip: the bucket's first and last close, open, high, low and close, the change, how
+// is not over yet is drawn like every other one (owner 2026-12-07: "why body colors are different?"), only its tooltip
+// says "not finished". The crosshair's tooltip: the bucket's first and last close, open, high, low and close, the change, how
 // many closes the high and low are of, and in Return mode the balance at the close
 // `format`: a value in the tooltip (dollars or a unit price), `label`: a value line; `balanceAt`: the balance on a day
 // `interval`: the candles' bucket, it sets the width of a slot
@@ -81,14 +82,13 @@ export function CandleChart({ candles, interval, height = 220, format, label, ba
             const tall = Math.max(1, bottom - top);
             return (
               <g key={c.key} data-candle={up ? 'up' : 'down'} data-live={c.live ? '' : undefined}>
-                {/* the wick above and below the body only: a lighter body never shows a line through its middle */}
+                {/* the wick above and below the body only, never through it */}
                 {y(c.high) < top && <line x1={x(i)} x2={x(i)} y1={y(c.high)} y2={top} stroke={color} strokeWidth="1" data-wick="high" />}
                 {y(c.low) > top + tall && <line x1={x(i)} x2={x(i)} y1={top + tall} y2={y(c.low)} stroke={color} strokeWidth="1" data-wick="low" />}
                 {/* the 1 px outline is drawn half outside the rect: inset by it, the body is `body` px wide on screen, so
                     at the floor 3 px with a 1 px gap */}
                 <rect x={x(i) - body / 2 + 0.5} y={top} width={Math.max(0.5, body - 1)} height={tall}
-                  fill={color} fillOpacity={c.live ? 0.45 : 1}
-                  stroke={color} strokeWidth="1" strokeDasharray={c.live ? '2 2' : undefined} />
+                  fill={color} stroke={color} strokeWidth="1" />
               </g>
             );
           })}
