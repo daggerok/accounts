@@ -53,6 +53,7 @@ import { PIN_KEY, allowPin, declinePin, idTail, pinStep, readPin, type PinStep }
 import { DATA_SETS, type DataSet, type SetData } from '../shared/sheets/sync';
 import { memoByRaw } from './memo';
 import { createSheetsQueue } from './sheets-queue';
+import { addAsk, askOf, tabLead } from './fidelity-lead';
 import { fieldsShown, focusBackDue, holdsClaim, inFlow, mayType, refusalShown, passwordRefused, planSignin, pressTyped, retryAt, signinStep, surfaceNow, type Login } from './signin';
 
 declare const GM_xmlhttpRequest: Parameters<typeof gmFetch>[0] | undefined;
@@ -99,6 +100,8 @@ const SURFACED_KEY = 'accounts.surfaced';
 const VIEWER_SEEN_KEY = 'accounts.viewerSeen';
 const FOCUS_BACK_KEY = 'accounts.focusBack';
 const ADP_LEAD_KEY = 'accounts.adpLead'; // { id, at }: the one ADP tab that works (adp-sync.ts mayLead)
+const FIDELITY_LEAD_KEY = 'accounts.fidelityLead'; // { id, at }: the one Fidelity tab that runs the due reads, the sheet queue and 👀 (fidelity-lead.ts)
+const FIDELITY_ASK_KEY = 'accounts.fidelityAsk'; // { at, sets, due, asked }: what another Fidelity tab asks the lead to do (fidelity-lead.ts LeadAsk)
 // ADP Workforce Now (owner 2026-12-05): the pay statements and W-2 list read there (shared/adp/workforce.ts WorkforceStore),
 // the tab's beat, when a tab was opened for it, the viewer's read for an open tab, a reload after the session ended
 const WORKFORCE_KEY = 'accounts.workforce';
@@ -287,6 +290,12 @@ function onPortfolio(): void {
     location.href = POSITIONS_URL;
     return;
   }
+  // one Fidelity tab leads (review FT8, fidelity-lead.ts): only it runs the due reads, the sheet queue and 👀; another tab
+  // reads the grid it shows, keeps the copy and asks the lead for the rest
+  const lead = tabLead({ get: (k) => gmGet<unknown>(k, null), set: (k, v) => { gmSet(k, v); }, del: gmDelete }, FIDELITY_LEAD_KEY, PAGE_ID, Date.now);
+  lead.claim();
+  window.addEventListener('pagehide', lead.release);
+  const askLead = (more: { sets?: DataSet[]; due?: boolean; asked?: boolean }) => gmSet(FIDELITY_ASK_KEY, addAsk(gmGet<unknown>(FIDELITY_ASK_KEY, null), more, Date.now()));
   let lastRead = 0;
   let lastWrite = 0;
   let asked = false; // the next copy of the grid was asked for (a command of the viewer): taken at once, the sheet written at once
@@ -352,7 +361,7 @@ function onPortfolio(): void {
         sheetsNote = `sheets: spreadsheet ${idTail(askedId)} allowed`;
         badge.sheets(sheetsNote);
         checkPin();
-        void sheetsQueue.add(DATA_SETS);
+        void saveSets(DATA_SETS.slice());
       } else checkPin();
     }
     if (a === 'sheet-keep' && askedId) { gmSet(PIN_KEY, declinePin(readPin(gmGet<unknown>(PIN_KEY, null)), askedId)); checkPin(); }
@@ -433,7 +442,13 @@ function onPortfolio(): void {
     },
   });
   // queue these sets and tell whether this run saved something new to the sheet (a notice is then titled "Google Sheets updated")
-  const saveSets = async (sets: DataSet[]): Promise<boolean> => { sheetsSaved = false; await sheetsQueue.add(sets); return sheetsSaved; };
+  // a tab that does not lead hands the sets to the lead and reports nothing saved (the lead's own notice says it)
+  const saveSets = async (sets: DataSet[]): Promise<boolean> => {
+    if (!lead.leads()) { askLead({ sets }); badge.sheets(`sheets: ${sets.join(', ')} handed to the Fidelity tab that leads ${time()}`); return false; }
+    sheetsSaved = false;
+    await sheetsQueue.add(sets);
+    return sheetsSaved;
+  };
   checkPin();
   gmWatch(GOOGLE_KEY, () => { checkPin(); void sheetsQueue.retry(); });
   // Allow or decline in another Fidelity tab
@@ -698,7 +713,7 @@ function onPortfolio(): void {
   // a few seconds after it opens, after each read of the grid and every 5 minutes while the page stays open
   let dueBusy = false;
   const runDue = async (asked = false) => {
-    if (dueBusy) return;
+    if (dueBusy || !lead.leads()) return;
     // nothing to ask while the page shows no account of the stored copy (another login before its first Positions read)
     if (!here().length) return;
     dueBusy = true;
@@ -720,6 +735,20 @@ function onPortfolio(): void {
   };
   setTimeout(() => void runDue(), 3000);
   setInterval(() => void runDue(), DUE_TICK_MS);
+  // the lead takes what another tab asked: at once when asked, when it becomes the lead, and at its 30 s beat
+  const takeAsk = () => {
+    if (!lead.leads()) return;
+    const raw = gmGet<unknown>(FIDELITY_ASK_KEY, null);
+    if (raw === null) return;
+    gmDelete(FIDELITY_ASK_KEY);
+    const ask = askOf(raw, Date.now());
+    if (!ask) return;
+    if (ask.sets.length) void saveSets(ask.sets);
+    if (ask.due) void runDue(ask.asked);
+  };
+  gmWatch(FIDELITY_ASK_KEY, takeAsk);
+  setTimeout(takeAsk, 500);
+  setInterval(() => { lead.claim(); takeAsk(); }, 30_000);
 
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || e.data.source !== PAGE_TAG) return;
@@ -775,7 +804,7 @@ function onPortfolio(): void {
         else if (told) announce('ok', positionsRead(ds.accounts.length, ds.positions.length, saved));
         readDone = true;
       })();
-      void runDue(told);
+      if (lead.leads()) void runDue(told); else askLead({ due: true, asked: told });
     } catch (err) {
       const line = `read failed: ${err instanceof Error ? err.message : String(err)}`;
       badge.status(`!${line}`);
@@ -814,7 +843,7 @@ function onPortfolio(): void {
     badge.watching(on);
     // no jump to Positions and no refresh when a page opens or reloads (owner 2026-11-24); the first sync comes 10
     // minutes after the page opened, then every 10 minutes at any hour (owner 2026-12-02: no market hours in the logic)
-    if (on && !refreshTimer) refreshTimer = setInterval(syncNow, WATCH_REFRESH_MS);
+    if (on && !refreshTimer) refreshTimer = setInterval(() => { if (lead.leads()) syncNow(); }, WATCH_REFRESH_MS);
     if (!on && refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
   };
   applyWatch();
@@ -1099,7 +1128,7 @@ function onViewer(): void {
 // page code reads it (shared/rename.ts). A new key goes into this list (main-keys.test.ts checks it). The saved login
 // is the one key that is NOT moved: the password is never read outside the login form (login-guard.test.ts), so its
 // earlier copy is only dropped, unread, and the owner saves the login once more under 🔑
-export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, VIEW_NOTICE_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, READS_KEY, TRIP_KEY, SENT_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY, ADP_LEAD_KEY, ADP_REENTER_KEY, ADP_LOGOFF_KEY, SURFACED_KEY, VIEWER_SEEN_KEY, FOCUS_BACK_KEY, FIDELITY_TAB_KEY, FIDELITY_OPENED_KEY, NEWEST_KEY, WORKFORCE_KEY, WORKFORCE_TAB_KEY, WORKFORCE_OPENED_KEY, WORKFORCE_COMMAND_KEY, WORKFORCE_RELOAD_KEY, WORKFORCE_LOGOFF_KEY, WORKFORCE_TROUBLE_KEY, LOGIN_CLAIM_KEY, ADP_LOGIN_CLAIM_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, ADP_SORRY_LEFT_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY, MISSES_KEY, ADP_MISSES_KEY, ACTION_LOG_KEY, WORKFORCE_BLANK_KEY, ADP_LIFE_KEY, WORKFORCE_LIFE_KEY];
+export const STORED_KEYS: readonly string[] = [ADP_KEY, DATASET_KEY, VIEW_NOTICE_KEY, RUN_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, GOOGLE_KEY, PIN_KEY, PRINTS_KEY, ASKED_KEY, COMMAND_KEY, SYNC_AT_KEY, RESUME_KEY, WATCH_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, READS_KEY, TRIP_KEY, SENT_KEY, CONTRACT_KEY, AUTO_KEY, FLOW_KEY, PASS_KEY, REFUSED_KEY, ADP_AUTO_KEY, ADP_RESUME_KEY, ADP_FLOW_KEY, ADP_PASS_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, PANEL_KEY, ADP_TAB_KEY, ADP_RELOAD_KEY, ADP_OPENED_KEY, ADP_LEAD_KEY, FIDELITY_LEAD_KEY, FIDELITY_ASK_KEY, ADP_REENTER_KEY, ADP_LOGOFF_KEY, SURFACED_KEY, VIEWER_SEEN_KEY, FOCUS_BACK_KEY, FIDELITY_TAB_KEY, FIDELITY_OPENED_KEY, NEWEST_KEY, WORKFORCE_KEY, WORKFORCE_TAB_KEY, WORKFORCE_OPENED_KEY, WORKFORCE_COMMAND_KEY, WORKFORCE_RELOAD_KEY, WORKFORCE_LOGOFF_KEY, WORKFORCE_TROUBLE_KEY, LOGIN_CLAIM_KEY, ADP_LOGIN_CLAIM_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, ADP_SORRY_LEFT_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY, MISSES_KEY, ADP_MISSES_KEY, ACTION_LOG_KEY, WORKFORCE_BLANK_KEY, ADP_LIFE_KEY, WORKFORCE_LIFE_KEY];
 gmMigrate(STORED_KEYS);
 gmDelete(`${EARLIER_NAME}.login`);
 // the panel's own "minimized" mark in the Fidelity page's localStorage

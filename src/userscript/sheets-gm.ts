@@ -130,23 +130,45 @@ export const setsAfterRead = (job: boolean): DataSet[] => (job ? ['summary', 'po
 export interface KeptPrints { id?: string; prints?: Prints; chunks?: TabChunks; laidOut?: boolean }
 
 /**
+ * What storage keeps after a run that wrote `done` to spreadsheet `id`: the record as storage holds it NOW (another tab,
+ * mykplan or Workforce, may have stored its own sets meanwhile) with only these sets' prints, and the parts of
+ * fidelity_transactions when that set was written, put in. Another spreadsheet in storage is replaced by this one, with
+ * only what this run wrote. `laidOut` stays once either side knows it (review FT8: the whole object read at the start
+ * and written at the end dropped the print another tab had stored in between, so that set was written again)
+ */
+export function mergeKept(now: KeptPrints | null, id: string, done: readonly DataSet[], own: { prints: Prints; chunks: TabChunks; laidOut: boolean }): KeptPrints {
+  const base: KeptPrints = now && now.id === id ? now : { id };
+  const prints: Prints = { ...(base.prints ?? {}) };
+  const chunks: TabChunks = { ...(base.chunks ?? {}) };
+  done.forEach((set) => { if (own.prints[set] !== undefined) prints[set] = own.prints[set]; });
+  if (done.includes('transactions')) {
+    const parts = own.chunks[TRANSACTIONS.name];
+    if (parts) chunks[TRANSACTIONS.name] = parts; else delete chunks[TRANSACTIONS.name];
+  }
+  return { id, prints, chunks, laidOut: !!base.laidOut || own.laidOut };
+}
+
+/**
  * writeSets with the prints kept in storage. They belong to one spreadsheet: a new one gets every set. Right before the
  * transactions go out, their print and parts are dropped from storage, so a write cut short (an error, the page left
  * on the way back) writes that tab whole next time and never trusts parts it may have changed. The new prints are
- * stored only after the whole run succeeded, as the set prints always were. Returns the sets written
+ * stored only after the whole run succeeded, as the set prints always were. Each store reads storage again and changes
+ * only this run's sets (mergeKept). Returns the sets written
  */
 export async function writeKept(sets: readonly DataSet[], data: SetData, g: GoogleHandoff, fetcher: FetchLike, storage: { get: () => KeptPrints | null; set: (k: KeptPrints) => void }): Promise<DataSet[]> {
   const kept = storage.get() ?? {};
   const same = kept.id === g.spreadsheetId;
   const starting = (set: DataSet) => {
-    if (!same || set !== 'transactions') return;
-    const prints: Prints = { ...(kept.prints ?? {}) };
+    if (set !== 'transactions') return;
+    const now = storage.get();
+    if (!now || now.id !== g.spreadsheetId) return;
+    const prints: Prints = { ...(now.prints ?? {}) };
     delete prints.transactions;
-    const chunks: TabChunks = { ...(kept.chunks ?? {}) };
+    const chunks: TabChunks = { ...(now.chunks ?? {}) };
     delete chunks[TRANSACTIONS.name];
-    storage.set({ id: g.spreadsheetId, prints, chunks, laidOut: !!kept.laidOut });
+    storage.set({ ...now, prints, chunks });
   };
   const { done, prints, chunks, laidOut } = await writeSets(sets, data, same ? kept.prints ?? {} : {}, g, fetcher, () => {}, { chunks: same ? kept.chunks ?? {} : {}, starting, laidOut: same && !!kept.laidOut });
-  storage.set({ id: g.spreadsheetId, prints, chunks, laidOut });
+  storage.set(mergeKept(storage.get(), g.spreadsheetId, done, { prints, chunks, laidOut }));
   return done;
 }
