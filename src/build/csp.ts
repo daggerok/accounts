@@ -2,7 +2,8 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 // Content-Security-Policy of the built viewer: the page talks only to Google (sign-in and Sheets); the TradingView chart
-// of the Fundamentals window loads its widget script and its frame (app/tv-chart.ts).
+// of the Fundamentals window is only a frame (app/tv-chart.ts tvFrameUrl): no TradingView script runs in the page
+// (architect review SEC1, 2026-12-08).
 // Added at build time, not in src/index.html: the dev server injects its own hot-reload scripts.
 // The inline theme script is allowed by its sha256, nothing else inline runs
 import { createHash } from 'node:crypto';
@@ -14,8 +15,7 @@ export const CONNECT = [
   'https://www.googleapis.com',
 ];
 
-// the chart's script (TV_SCRIPT, tv.js) and its frame
-const TV_SCRIPT_HOST = 'https://s3.tradingview.com';
+// the chart's frame (app/tv-chart.ts TV_FRAME)
 const TV_FRAMES = ['https://s.tradingview.com'];
 
 export function inlineScriptHashes(html: string): string[] {
@@ -37,7 +37,7 @@ function ownScriptSrc(html: string): string {
 export function cspFor(html: string): string {
   return [
     "default-src 'self'",
-    `script-src ${ownScriptSrc(html)} ${inlineScriptHashes(html).join(' ')} https://accounts.google.com/gsi/client ${TV_SCRIPT_HOST}`,
+    `script-src ${ownScriptSrc(html)} ${inlineScriptHashes(html).join(' ')} https://accounts.google.com/gsi/client`,
     "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: https://*.googleusercontent.com",

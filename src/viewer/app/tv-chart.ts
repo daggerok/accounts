@@ -14,9 +14,12 @@ export type FundView = 'page' | 'chart';
 export const FUND_VIEWS: readonly FundView[] = ['chart', 'page'];
 export type TvInterval = 'D' | 'W' | 'M';
 export const TV_INTERVALS: readonly TvInterval[] = ['M', 'W', 'D'];
-// TradingView's tv.js widget (`new TradingView.widget`), not the newer embed script: only tv.js takes the candle colours
-// (`overrides`), the embed ignores them (tried 2026-12-03, its docs list no candle colours). Its frame is s.tradingview.com
-export const TV_SCRIPT = 'https://s3.tradingview.com/tv.js';
+// TradingView's advanced chart widget, the frame tv.js (`new TradingView.widget`) would make, not the newer embed script:
+// only this widget takes the candle colours (`overrides`), the embed ignores them (tried 2026-12-03, its docs list no
+// candle colours). Since 2026-12-08 (architect review SEC1, owner answer a) the page builds the frame's address itself
+// (`tvFrameUrl`) and tv.js no longer runs here: a third-party script in the viewer could read the Google token and the
+// logins typed into ⚙️ Settings. The frame is another site's, it reads nothing of this page
+const TV_FRAME = 'https://s.tradingview.com/widgetembed/';
 
 export const asFundView = (v: unknown): FundView => (v === 'chart' ? 'chart' : 'page');
 /** the saved intervals in the order picked; a single interval saved before (fundamentalsInterval) becomes a list of one, nothing saved is Daily */
@@ -126,7 +129,7 @@ export const tvCard = (dark: boolean): string => (dark ? '#0f172a' : '#ffffff');
 /**
  * TradingView's frame is white until its page paints (owner 2026-12-04 on a slow connection: "I want if we have dark theme
  * see dark colors initially even if data is loading... so we will always have no white color making our eyes cry, same on
- * light theme"): every frame tv.js puts into `box` stays invisible over the box's card colour until it has loaded, then
+ * light theme"): every frame put into `box` stays invisible over the box's card colour until it has loaded, then
  * fades in. `onShown`: called when a frame shows, so the box can drop its loading overlay (ui/FrameLoading.tsx, owner
  * 2026-12-08: "it would be nice to show a spinner"). Returns the stop of the watch
  */
@@ -157,22 +160,35 @@ export function hideUntilLoaded(box: HTMLElement, latestMs = TV_SHOW_LATEST_MS, 
 /** the longest a chart's frame stays hidden while it loads */
 const TV_SHOW_LATEST_MS = 8000;
 
-/** tv.js once per page: the same promise for every chart, a failed load is tried again by the next chart */
-interface TvWindow { TradingView?: { widget: new (config: Record<string, unknown>) => unknown } }
-let loading: Promise<NonNullable<TvWindow['TradingView']>> | null = null;
-export function loadTv(doc: Document = document): Promise<NonNullable<TvWindow['TradingView']>> {
-  const have = (doc.defaultView as unknown as TvWindow | null)?.TradingView;
-  if (have) return Promise.resolve(have);
-  if (!loading) {
-    loading = new Promise((resolve, reject) => {
-      const script = doc.createElement('script');
-      script.src = TV_SCRIPT;
-      script.async = true;
-      script.onload = () => { const tv = (doc.defaultView as unknown as TvWindow | null)?.TradingView; if (tv) resolve(tv); else reject(new Error('tv.js loaded without TradingView')); };
-      script.onerror = () => reject(new Error('tv.js did not load'));
-      doc.head.appendChild(script);
-    });
-    loading.catch(() => { loading = null; });
-  }
-  return loading;
+/**
+ * The address of the chart frame for a `tvConfig`, exactly as tv.js's `generateUrl` (s3.tradingview.com/tv.js, read
+ * 2026-12-08) builds it for these settings: the query carries the overrides, the features and the language, the hash the
+ * rest as strings. Left out on purpose (SEC7): the page address (`page-uri`) and the `utm_*` marks tv.js adds from
+ * `location`. `id`: the frame's element id (`frameElementId`)
+ */
+export function tvFrameUrl(config: Record<string, unknown>, id: string): string {
+  const url = new URL(TV_FRAME);
+  url.searchParams.append('hideideas', '1');
+  url.searchParams.append('overrides', JSON.stringify(config.overrides ?? {}));
+  url.searchParams.append('enabled_features', JSON.stringify(config.enabled_features ?? []));
+  url.searchParams.append('disabled_features', JSON.stringify(config.disabled_features ?? []));
+  if (config.locale) url.searchParams.append('locale', String(config.locale));
+  // tv.js's flags: true is '1', false is the default given ('0') or left out when there is none
+  const flag = (v: unknown, off?: string): string | undefined => (v === undefined ? undefined : v ? '1' : off);
+  const hash: Record<string, string> = { symbol: String(config.symbol), frameElementId: id, interval: String(config.interval) };
+  const put = (k: string, v: unknown): void => {
+    const s = typeof v === 'object' && v !== null ? JSON.stringify(v) : v;
+    if (s !== undefined && s !== '') hash[k] = String(s);
+  };
+  put('hide_top_toolbar', flag(config.hide_top_toolbar));
+  put('hide_side_toolbar', flag(config.hide_side_toolbar, '0'));
+  put('allow_symbol_change', flag(config.allow_symbol_change, '0'));
+  put('save_image', flag(config.save_image ?? true, '0'));
+  put('studies', []);
+  put('theme', config.theme);
+  put('style', config.style);
+  put('timezone', config.timezone);
+  put('hide_volume', flag(config.hide_volume));
+  put('studies_overrides', {});
+  return `${url.href}#${encodeURIComponent(JSON.stringify(hash))}`;
 }

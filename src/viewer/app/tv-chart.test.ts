@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { asFundView, asTvIntervals, brandColor, focusChart, unfocusChart, candleColors, candleOverrides, tvChartUrl, tvConfig, tvSymbol } from './tv-chart';
+import { asFundView, asTvIntervals, brandColor, focusChart, unfocusChart, candleColors, candleOverrides, tvChartUrl, tvConfig, tvFrameUrl, tvSymbol } from './tv-chart';
 
 test('a class share is written with a dot for TradingView', () => {
   expect(tvSymbol('BRK-B')).toBe('NYSE:BRK.B');
@@ -80,4 +80,27 @@ test('⤢ shows one chart and remembers the others, ⤡ brings them back while i
   // the pills changed meanwhile: two shown now, or another single one that was not among them
   expect(unfocusChart(['D', 'M'], ['M', 'W', 'D'])).toBeNull();
   expect(unfocusChart(['W'], ['M', 'D'])).toBeNull();
+});
+
+// captured 2026-12-08 from TradingView's own tv.js (`new TradingView.widget(tvConfig(...)).generateUrl()`, page
+// https://daggerok.github.io/accounts/, frame id tv-r1): tvFrameUrl must build the same frame without running tv.js
+const TVJS_DARK_EN = 'https://s.tradingview.com/widgetembed/?hideideas=1&overrides=%7B%22mainSeriesProperties.candleStyle.upColor%22%3A%22%236abf4b%22%2C%22mainSeriesProperties.candleStyle.downColor%22%3A%22%23ffffff%22%2C%22mainSeriesProperties.candleStyle.drawBorder%22%3Atrue%2C%22mainSeriesProperties.candleStyle.borderUpColor%22%3A%22%236abf4b%22%2C%22mainSeriesProperties.candleStyle.borderDownColor%22%3A%22%23ffffff%22%2C%22mainSeriesProperties.candleStyle.drawWick%22%3Atrue%2C%22mainSeriesProperties.candleStyle.wickUpColor%22%3A%22%236abf4b%22%2C%22mainSeriesProperties.candleStyle.wickDownColor%22%3A%22%23ffffff%22%2C%22paneProperties.backgroundType%22%3A%22solid%22%2C%22paneProperties.background%22%3A%22%230f172a%22%2C%22paneProperties.vertGridProperties.color%22%3A%22rgba%28148%2C+163%2C+184%2C+0.12%29%22%2C%22paneProperties.horzGridProperties.color%22%3A%22rgba%28148%2C+163%2C+184%2C+0.12%29%22%7D&enabled_features=%5B%5D&disabled_features=%5B%22use_localstorage_for_settings%22%5D&locale=en#%7B%22symbol%22%3A%22AAPL%22%2C%22frameElementId%22%3A%22tv-r1%22%2C%22interval%22%3A%22D%22%2C%22hide_top_toolbar%22%3A%221%22%2C%22hide_side_toolbar%22%3A%221%22%2C%22allow_symbol_change%22%3A%220%22%2C%22save_image%22%3A%220%22%2C%22studies%22%3A%22%5B%5D%22%2C%22theme%22%3A%22dark%22%2C%22style%22%3A%221%22%2C%22timezone%22%3A%22America%2FNew_York%22%2C%22hide_volume%22%3A%221%22%2C%22studies_overrides%22%3A%22%7B%7D%22%2C%22utm_source%22%3A%22daggerok.github.io%22%2C%22utm_medium%22%3A%22widget%22%2C%22utm_campaign%22%3A%22chart%22%2C%22utm_term%22%3A%22AAPL%22%2C%22page-uri%22%3A%22daggerok.github.io%2Faccounts%2F%22%7D';
+const TVJS_LIGHT_RU = 'https://s.tradingview.com/widgetembed/?hideideas=1&overrides=%7B%22mainSeriesProperties.candleStyle.upColor%22%3A%22%23368727%22%2C%22mainSeriesProperties.candleStyle.downColor%22%3A%22%234a4a4a%22%2C%22mainSeriesProperties.candleStyle.drawBorder%22%3Atrue%2C%22mainSeriesProperties.candleStyle.borderUpColor%22%3A%22%23368727%22%2C%22mainSeriesProperties.candleStyle.borderDownColor%22%3A%22%23000000%22%2C%22mainSeriesProperties.candleStyle.drawWick%22%3Atrue%2C%22mainSeriesProperties.candleStyle.wickUpColor%22%3A%22%23368727%22%2C%22mainSeriesProperties.candleStyle.wickDownColor%22%3A%22%23000000%22%2C%22paneProperties.backgroundType%22%3A%22solid%22%2C%22paneProperties.background%22%3A%22%23ffffff%22%2C%22paneProperties.vertGridProperties.color%22%3A%22rgba%28100%2C+116%2C+139%2C+0.12%29%22%2C%22paneProperties.horzGridProperties.color%22%3A%22rgba%28100%2C+116%2C+139%2C+0.12%29%22%7D&enabled_features=%5B%5D&disabled_features=%5B%22use_localstorage_for_settings%22%5D&locale=ru#%7B%22symbol%22%3A%22NYSE%3ABRK.B%22%2C%22frameElementId%22%3A%22tv-r1%22%2C%22interval%22%3A%22W%22%2C%22hide_top_toolbar%22%3A%221%22%2C%22hide_side_toolbar%22%3A%221%22%2C%22allow_symbol_change%22%3A%220%22%2C%22save_image%22%3A%220%22%2C%22studies%22%3A%22%5B%5D%22%2C%22theme%22%3A%22light%22%2C%22style%22%3A%221%22%2C%22timezone%22%3A%22America%2FNew_York%22%2C%22hide_volume%22%3A%221%22%2C%22studies_overrides%22%3A%22%7B%7D%22%2C%22utm_source%22%3A%22daggerok.github.io%22%2C%22utm_medium%22%3A%22widget%22%2C%22utm_campaign%22%3A%22chart%22%2C%22utm_term%22%3A%22NYSE%3ABRK.B%22%2C%22page-uri%22%3A%22daggerok.github.io%2Faccounts%2F%22%7D';
+// what tvFrameUrl leaves out on purpose (SEC7): the page address and the utm marks tv.js takes from location
+const UNTRACKED = (url: string): string => {
+  const [base, hash] = url.split('#');
+  const h = JSON.parse(decodeURIComponent(hash!)) as Record<string, string>;
+  ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'page-uri'].forEach((k) => delete h[k]);
+  return `${base}#${encodeURIComponent(JSON.stringify(h))}`;
+};
+
+test('the chart frame address is the one tv.js builds for the same settings, without the page address', () => {
+  expect(tvFrameUrl(tvConfig('AAPL', 'D', true, 'en', 'tv-r1', '#6abf4b'), 'tv-r1')).toBe(UNTRACKED(TVJS_DARK_EN));
+  expect(tvFrameUrl(tvConfig('BRK-B', 'W', false, 'ru', 'tv-r1', '#368727'), 'tv-r1')).toBe(UNTRACKED(TVJS_LIGHT_RU));
+  const url = tvFrameUrl(tvConfig('AAPL', 'M', true, 'en', 'x', '#818cf8'), 'x');
+  expect(url.startsWith('https://s.tradingview.com/widgetembed/?')).toBe(true);
+  expect(url).not.toContain('daggerok');
+  expect(url).not.toContain('utm_');
+  expect(JSON.parse(decodeURIComponent(url.split('#')[1]!))).toMatchObject({ symbol: 'AAPL', frameElementId: 'x', interval: 'M', theme: 'dark', hide_volume: '1', allow_symbol_change: '0' });
+  expect(JSON.parse(new URL(url).searchParams.get('overrides')!)['mainSeriesProperties.candleStyle.upColor']).toBe('#818cf8');
 });
