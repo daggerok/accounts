@@ -11,7 +11,7 @@ import { prefs, setPrefs } from '../app/prefs';
 import { REFERENCE_PAGES, oldestRead, openPage, pageFacts, pageName, referenceName, referenceSource, referenceTabs, shownPages, type Page, type Read, type RefTab } from '../app/pages';
 import { userscriptVersion } from '../app/status';
 import { rovingIndex } from '../app/focus';
-import { squashed } from '../app/squash';
+import { pageFlows, squashed } from '../app/squash';
 import { taxYears } from '../app/taxes-page';
 import { hasPay } from '../app/pay-taxes';
 import { APP_VERSION } from '../app/version';
@@ -177,8 +177,9 @@ export function App() {
   // happen smoothly and ... next panel below must be absolutely visible in full"): the whole page scrolls there, so the
   // navbar and the tabs panel go up with the cards, pushed by them, and nothing slides under anything. The line of the
   // pages lies over the top of the page once the tabs panel has gone under it: at that moment the first card stands one
-  // gutter below the line, whole
-  const flow = phone && open !== 'positions' && have;
+  // gutter below the line, whole. Positions and the Activity tables scroll in their own box instead, so their head stays
+  // on top (app/squash.ts pageFlows)
+  const flow = pageFlows(phone, open, have);
   const pageBox = useRef<HTMLDivElement>(null);
   const scrollBox = useRef<HTMLDivElement>(null);
   const tabsBox = useRef<HTMLDivElement>(null);

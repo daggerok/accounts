@@ -16,7 +16,6 @@ import { NoMatch, TypedHead, type HeadColumn } from './TypedHead';
 import { ZOOM_HEAD } from './ZoomTable';
 import { DASH, maskAccount, pct, qty, siteDate, usd } from '../app/format';
 import { useFill } from './useFill';
-import { PHONE_QUERY, useMedia } from './useMedia';
 import { useStore } from './useStore';
 import { useTypedTable } from './useTypedTable';
 import { usePulse } from './usePulse';
@@ -66,7 +65,6 @@ const CARD_PAD = 22; // the card's bottom padding and its borders: the rows end 
 
 export const Activity = memo(function Activity({ ds, accounts, store, today }: { ds: Dataset; accounts: Account[]; store: TxnStore | null; today: string }) {
   const pr = useStore(prefs);
-  const phone = useMedia(PHONE_QUERY);
   const box = useRef<HTMLDivElement>(null);
   const { fill } = useFill(box, undefined, 240, !!store);
   const names = useMemo(() => new Map(ds.accounts.map((a) => [a.number, a.name] as [string, string])), [ds.accounts]);
@@ -132,9 +130,9 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
             ))}
             <span className="text-slate-500 dark:text-slate-400">{t('{n} payments', { n: table.rows.length })}</span>
           </div>
-          {/* the rows scroll in their own box that reaches the footer; on a phone the whole page scrolls instead */}
+          {/* the rows scroll in their own box that reaches the footer, on a phone too: its head stays on top (review UX3) */}
           <GutterScrollbars box={box} />
-          <div ref={box} className="scrollbar-hidden -mx-2 min-h-0 overflow-auto" style={{ maxHeight: phone || fill === null ? undefined : fill - CARD_PAD }}>
+          <div ref={box} className="scrollbar-hidden -mx-2 min-h-0 overflow-auto" style={{ maxHeight: fill === null ? undefined : fill - CARD_PAD }}>
             <table className="w-full text-sm" data-activity-table>
               <TypedHead cols={cols} control={table.control} className={`${ZOOM_HEAD} sticky top-0 z-[1]`} th="px-2 pt-2 pb-1 align-bottom font-medium" filterTh="min-w-[6.5rem] px-2 pb-2 font-normal" />
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
