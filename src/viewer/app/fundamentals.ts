@@ -7,6 +7,7 @@
 // itself in a frame, `#ticker=<T>`; the same origin as this viewer, GitHub Pages sends no frame refusal
 import type { Position } from '../../shared/model';
 import { kindOf } from '../../shared/security-kind';
+import { stocksTicker } from '../../shared/ticker-forms';
 
 export const INVESTMENTS_URL = 'https://daggerok.github.io/investments/';
 export const STOCKS_URL = 'https://daggerok.github.io/Stocks/';
@@ -38,9 +39,10 @@ export function fundamentalsTicker(p: Pick<Position, 'symbol' | 'securityType' |
   const t = tickerOf(p);
   return t && kindOf(p as Position) === 'stock' ? decodeURIComponent(t) : null;
 }
+// the Stocks app's spelling (shared/ticker-forms.ts: BRKB, BRK.B, BRK/B -> BRK-B; owner 2026-12-08: BRKB opened nothing)
 function tickerOf(p: Pick<Position, 'symbol'>): string {
-  const symbol = (p.symbol ?? '').trim().replace(/\*+$/, '');
-  return symbol ? encodeURIComponent(symbol.replace(/[/.]/g, '-')) : '';
+  const t = stocksTicker(p.symbol ?? '');
+  return t ? encodeURIComponent(t) : '';
 }
 
 /**

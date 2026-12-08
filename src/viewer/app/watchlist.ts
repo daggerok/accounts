@@ -7,6 +7,7 @@
 import type { Account, Position } from '../../shared/model';
 import { securityKind, type Kind } from './derive';
 import { kindOf } from '../../shared/security-kind';
+import { TICKER_ALIASES } from '../../shared/ticker-forms';
 
 /** never in a watchlist: the money market core (SPAXX, SPAXX**) and SGOV, as in fidelity-reports; a rule with * is a prefix */
 export const WATCHLIST_SKIP = ['SPAXX*', 'SGOV'];
@@ -31,21 +32,6 @@ export function watchlist(ps: readonly Position[], accounts: readonly Account[],
   return Array.from(by.values()).sort((a, b) => (b.marketCap ?? -1) - (a.marketCap ?? -1) || (a.symbol < b.symbol ? -1 : 1));
 }
 
-/**
- * The tickers that need a second spelling in a watchlist (scio-examples' BuildFidelityAccountsWatchlistScioApp and
- * fidelity-reports `TICKER_ALIASES`; owner 2026-12-01: "watch list is not producing anymore BRK.B from NYSE, instead we
- * see BRKB which is from BYMA"): Fidelity writes BRKB, TradingView finds that on BYMA and the NYSE share as BRK.B; a few
- * foreign names need their US exchange. Both spellings go out, as in the earlier apps
- */
-export const TICKER_ALIASES: Record<string, readonly string[]> = {
-  BRKB: ['BRKB', 'BRK.B'], 'BRK.B': ['BRKB', 'BRK.B'], 'BRK/B': ['BRKB', 'BRK.B'],
-  TTE: ['TTE', 'NYSE:TTE'], 'NYSE:TTE': ['TTE', 'NYSE:TTE'],
-  BNS: ['BNS', 'NYSE:BNS'], 'NYSE:BNS': ['BNS', 'NYSE:BNS'],
-  PTC: ['PTC', 'NASDAQ:PTC'], 'NASDAQ:PTC': ['PTC', 'NASDAQ:PTC'],
-  OR: ['OR', 'NYSE:OR'], 'NYSE:OR': ['OR', 'NYSE:OR'],
-  MC: ['MC', 'NYSE:MC'], 'NYSE:MC': ['MC', 'NYSE:MC'],
-  AMP: ['AMP', 'NYSE:AMP'], 'NYSE:AMP': ['AMP', 'NYSE:AMP'],
-};
 /** the tickers of an export in the list's order, each with its aliases, every spelling once; a Fidelity class share with
  * a slash is a dot (BRK/B -> BRK.B) */
 export function exportTickers(rows: readonly WatchRow[]): string[] {
