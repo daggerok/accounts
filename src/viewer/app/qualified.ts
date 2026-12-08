@@ -5,24 +5,26 @@
 import type { TaxSide } from './pair';
 import type { Position } from '../../shared/model';
 import type { Qualified, QualifiedOf, Shelter } from '../../shared/tax';
+import type { PayKind } from './activity';
 import { yieldRate } from './derive';
 
 type Say = (key: string, params?: Record<string, string | number>) => string;
 /**
  * What one payment is for the taxes: in a tax-free or tax-deferred account that, whatever the payment (owner: "even if
  * its roth ... not empty value"); else pending, interest, qualified or non-qualified by Fidelity's mark, and `none` when
- * Fidelity lists no such payment (its tax info of that year was not read yet, or it is not a dividend of form 1099-DIV)
+ * Fidelity lists no such payment (its tax info of that year was not read yet, or it is not a dividend of form 1099-DIV);
+ * a capital gain distribution and a return of capital Fidelity has not marked say what they are (FIN6)
  */
-export type TaxKind = 'yes' | 'no' | 'free' | 'deferred' | 'pending' | 'interest' | 'none';
-export function paymentTax(line: { qualified?: Qualified; pending: boolean; kind: 'dividend' | 'interest' }, shelter: Shelter | null): TaxKind {
+export type TaxKind = 'yes' | 'no' | 'free' | 'deferred' | 'pending' | 'interest' | 'capgain' | 'roc' | 'none';
+export function paymentTax(line: { qualified?: Qualified; pending: boolean; kind: PayKind }, shelter: Shelter | null): TaxKind {
   if (shelter) return shelter;
   if (line.pending) return 'pending';
   if (line.qualified) return line.qualified;
-  return line.kind === 'interest' ? 'interest' : 'none';
+  return line.kind === 'dividend' ? 'none' : line.kind;
 }
 // a non-qualified dividend is named Ordinary, what it is taxed as (owner 2026-12-01: "instead of using Likely
 // non-qualified or Non-qualified, use Ordinary"), the estimate Likely ordinary (owner: "Likely ordinary is fine")
-const WORDS: Record<TaxKind, string> = { yes: 'Qualified', no: 'Ordinary', free: 'Tax-free', deferred: 'Tax-deferred', pending: 'Pending', interest: 'Interest', none: 'No data' };
+const WORDS: Record<TaxKind, string> = { yes: 'Qualified', no: 'Ordinary', free: 'Tax-free', deferred: 'Tax-deferred', pending: 'Pending', interest: 'Interest', capgain: 'Capital gain', roc: 'Return of capital', none: 'No data' };
 export const taxKindText = (kind: TaxKind, say: Say): string => say(WORDS[kind]);
 
 /**
@@ -65,10 +67,11 @@ export const symbolTaxText = (q: QualifiedOf | undefined, holders: ReadonlyArray
  * exact account) instead of no data and when data will appeared, we must be updating this"): per payment id, the mark of
  * the last marked payment of the same ticker in the same account dated before it, and that payment's day. A mark of
  * another account does not count, nor one of the same day or later. Worked out on every draw and never stored, so a
- * real mark read later simply takes over (paymentTaxOf). Interest and pending lines are left out: they say what they are
+ * real mark read later simply takes over (paymentTaxOf). Interest, capital gain, return of capital and pending lines are
+ * left out: they say what they are, and they neither take nor give a mark (FIN6)
  */
 export interface LikelyMark { tax: 'likelyYes' | 'likelyNo'; from: string }
-export function likelyMarks(lines: ReadonlyArray<{ id: string; account: string; symbol: string; date: string; kind: 'dividend' | 'interest'; pending: boolean; qualified?: Qualified }>): Map<string, LikelyMark> {
+export function likelyMarks(lines: ReadonlyArray<{ id: string; account: string; symbol: string; date: string; kind: PayKind; pending: boolean; qualified?: Qualified }>): Map<string, LikelyMark> {
   const out = new Map<string, LikelyMark>();
   const groups = new Map<string, typeof lines[number][]>();
   lines.forEach((l) => {
@@ -189,7 +192,7 @@ export function holdersOf(ps: readonly Position[], shelters: Map<string, Shelter
  * (ie its zero 0) then we should not add this")
  */
 // the likely ones split what was Undefined (owner 2026-12-03, F21), so they stand where it stood, before what is left of it
-export const TAX_ORDER: readonly SymbolTax[] = ['free', 'deferred', 'yes', 'no', 'interest', 'pending', 'likelyYes', 'likelyNo', 'none'];
+export const TAX_ORDER: readonly SymbolTax[] = ['free', 'deferred', 'yes', 'no', 'interest', 'capgain', 'roc', 'pending', 'likelyYes', 'likelyNo', 'none'];
 export function taxTotals(lines: ReadonlyArray<{ tax: SymbolTax; amount?: number }>): Array<{ kind: SymbolTax; usd: number }> {
   const sum = new Map<SymbolTax, number>();
   lines.forEach((l) => sum.set(l.tax, (sum.get(l.tax) ?? 0) + (l.amount ?? 0)));

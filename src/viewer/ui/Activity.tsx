@@ -42,7 +42,7 @@ const likelyHint = (r: Row): string | undefined => {
 const partText = (p: PayPart): string => (p === 'paid' ? t('Paid') : p === 'reinvested' ? t('Reinvested') : p === 'foreignTax' ? t('Foreign tax') : p === 'fee' ? t('ADR fee') : t('Left as cash'));
 // Stock or Fund by ticker from Positions (app/activity.ts securityKinds), "--" for a ticker no account holds
 const securityText = (r: Row): string => (r.security === 'stock' ? t('Stock') : r.security === 'fund' ? t('Fund') : DASH);
-const kindText = (r: Row): string => (r.pending ? t('Pending dividend') : r.kind === 'interest' ? t('Interest') : t('Dividend'));
+const kindText = (r: Row): string => (r.pending ? t('Pending dividend') : r.kind === 'interest' ? t('Interest') : r.kind === 'capgain' ? t('Capital gain distribution') : r.kind === 'roc' ? t('Return of capital') : t('Dividend'));
 // Symbol first (owner 2026-11-28: "symbol I want to see first"; the default order is still by date, the newest first).
 // Account and Type can be picked from a list by their names: the values are the ones the lines hold
 export const COLS = (rows: Row[]): (TypedColumn<Row> & HeadColumn)[] => [

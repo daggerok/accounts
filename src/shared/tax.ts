@@ -6,7 +6,7 @@
 // account, day and CUSIP (all 2,147 matched). The numbers are preliminary until the 1099 comes: the whole year is read
 // again every day and the marks are put anew. Framework-free: the userscript reads and marks, the viewer shows
 import type { Txn } from './transactions';
-import { isIncome } from './transactions';
+import { isPaidIn } from './transactions';
 
 export const TAX_DETAIL_URL = '/ftgw/digital/api-ytd-tax-info/api/tax-info-detail/v1';
 export type Qualified = 'yes' | 'no';
@@ -93,7 +93,7 @@ export function markQualified(rows: Txn[], marks: TaxMarks, years: Record<string
     // the tax info names a payment by its "as of" day (Txn.traded) when it has one, else by the day it posted
     const day = r.traded ?? r.date;
     if ((years[r.account] ?? []).indexOf(Number(day.slice(0, 4))) < 0 && (years[r.account] ?? []).indexOf(Number(r.date.slice(0, 4))) < 0) return r;
-    const mark = isIncome(r) && r.cusip ? (marks[taxKey(r.account, day, r.cusip)] ?? marks[taxKey(r.account, r.date, r.cusip)]) : undefined;
+    const mark = isPaidIn(r) && r.cusip ? (marks[taxKey(r.account, day, r.cusip)] ?? marks[taxKey(r.account, r.date, r.cusip)]) : undefined;
     if (r.qualified === mark) return r;
     changed = true;
     const { qualified: _old, ...rest } = r;

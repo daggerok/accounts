@@ -1460,5 +1460,8 @@ export const RU: Record<string, string> = {
   'and {n} more': 'и ещё {n}',
   'Fidelity\'s own P&L; % simple: the gain over the start plus the money put in': 'Собственный P&L Fidelity; % простой: доход к началу плюс вложенные деньги',
   '% Modified Dietz: the gain over the start plus each deposit or withdrawal weighed by the days it was in': '% по Modified Dietz: доход к началу плюс каждое пополнение или снятие с весом по дням, что оно было на счёте',
+  'Capital gain': 'Прирост капитала',
+  'Capital gain distribution': 'Распределение прироста капитала',
+  'Return of capital': 'Возврат капитала',
 
 };

@@ -5,11 +5,12 @@
 // was too small to buy 0.001 share. More kinds of activity (trades, transfers, contributions) come later
 import { addDays, addMonths } from '../../shared/dates';
 import { coversPeriod, shortestFirst } from '../../shared/history';
-import { isInterest, type Txn } from '../../shared/transactions';
+import { isInterest, payKind, type Txn } from '../../shared/transactions';
 import type { Position } from '../../shared/model';
 import { securityKind, type SecurityKind } from './derive';
 
-export type PayKind = 'dividend' | 'interest';
+// a capital gain distribution and a return of capital are lines of their own kind (FIN6), never a dividend
+export type PayKind = 'dividend' | 'interest' | 'capgain' | 'roc';
 /** one payment and what it bought. `amount`: the money paid; `drip`: the reinvestment of that day, or null */
 export interface PayLine {
   id: string;
@@ -31,8 +32,11 @@ export interface PayLine {
   fee?: number;
 }
 
-// DV = dividend or interest (Fidelity's category), paid in (D) or spent on the reinvestment buy (W, RIN or sub RN)
-const isPay = (t: Txn): boolean => t.cat === 'DV' && t.dir === 'D';
+// DV = dividend or interest (Fidelity's category), paid in (D) or spent on the reinvestment buy (W, RIN or sub RN); a
+// capital gain or a return of capital is a payment too, whatever category Fidelity gives it
+const isPay = (t: Txn): boolean => (t.cat === 'DV' || payKind(t.desc) !== 'dividend') && t.dir === 'D';
+/** the kind of a payment line: a capital gain, a return of capital, interest or a dividend */
+export const lineKind = (t: Txn): PayKind => { const k = payKind(t.desc); return k !== 'dividend' ? k : isInterest(t) ? 'interest' : 'dividend'; };
 const isReinvest = (t: Txn): boolean => t.mnemonic === 'RIN' || t.sub === 'RN' || (t.cat === 'DV' && t.dir === 'W');
 /** "FOREIGN TAX PAID ...": what the source country kept of a foreign dividend, Fidelity's own row (FRN, sub TX) */
 export const isForeignTax = (t: Txn): boolean => (t.mnemonic === 'FRN' && t.sub === 'TX') || /^\s*FOREIGN TAX PAID\b/i.test(t.desc);
@@ -49,7 +53,7 @@ const pendingAmount = (t: Txn): number | undefined => { const m = PENDING.exec(t
 
 /** "DIVIDEND RECEIVED WISDOMTREE TR US QUALITY DIVID GROWTH FD (DGRW) (Cash)" -> "WISDOMTREE TR US QUALITY DIVID GROWTH FD" */
 export function securityName(desc: string, symbol: string): string {
-  let s = desc.replace(/^\s*(DIV OF \$[\d,.]+ PENDING REINVESTMENT|DIVIDEND RECEIVED|REINVESTMENT|INTEREST EARNED|INTEREST)\s+/i, '').replace(/^as of \d{4}-\d\d-\d\d\s+/i, '');
+  let s = desc.replace(/^\s*((?:LONG|SHORT)[- ]?TERM CAP(?:ITAL)?\.? GAINS?|CAP(?:ITAL)?\.? GAINS?|RETURN OF CAPITAL|DIV OF \$[\d,.]+ PENDING REINVESTMENT|DIVIDEND RECEIVED|REINVESTMENT|INTEREST EARNED|INTEREST)\s+/i, '').replace(/^as of \d{4}-\d\d-\d\d\s+/i, '');
   // the tail in brackets: the account type, then the ticker
   s = s.replace(/\s*\((Cash|Margin|Short)\)\s*$/i, '');
   if (symbol) s = s.replace(new RegExp(`\\s*\\(${symbol.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)\\s*$`, 'i'), '');
@@ -148,7 +152,7 @@ export function payLines(rows: Txn[], accounts: Set<string>): PayLine[] {
         date: of.date,
         symbol: of.symbol,
         name: securityName(of.desc, of.symbol),
-        kind: isInterest(of) ? 'interest' : 'dividend',
+        kind: lineKind(of),
         amount: pay ? cents(pendingAmount(pay) ?? pay.net) : undefined,
         drip: buy ? { shares, usd, price: dripPrice(buy, shares, usd) } : null,
         pending: !!pay && pendingAmount(pay) !== undefined,
