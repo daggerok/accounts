@@ -49,6 +49,11 @@ html.dark[data-palette='blue'] { --brand: #60a5fa; --brand-soft: #172554; --bran
 [data-over-bars] { z-index: 16; }
 .gutter-bar[data-shown], .gutter-bar:hover { opacity: 1; }
 .gutter-thumb { position: absolute; border-radius: 9999px; background: var(--scroll-thumb); }
+/* the spinner of a frame or chart while it loads (ui/FrameLoading.tsx): a ring in the palette's accent, slower when the
+   system asks for reduced motion */
+.frame-spinner { width: 2rem; height: 2rem; border-radius: 9999px; border: 3px solid color-mix(in srgb, var(--brand) 25%, transparent); border-top-color: var(--brand); animation: frame-spin .8s linear infinite; }
+@keyframes frame-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .frame-spinner { animation-duration: 2.4s; } }
 .gutter-bar[data-dir='v'] .gutter-thumb { left: 3px; width: 6px; }
 .gutter-bar[data-dir='h'] .gutter-thumb { top: 3px; height: 6px; }
 .loss { color: var(--loss); }

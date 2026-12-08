@@ -662,6 +662,12 @@ export const RU: Record<string, string> = {
   'No ticker page for ETFs and funds yet': 'Для ETF и фондов страницы тикера пока нет',
   'Open in a new tab': 'Открыть в новой вкладке',
   'Fundamentals of {symbol}': 'Фундаментальные данные {symbol}',
+  // the overlay of the Fundamentals window while it loads (ui/FrameLoading.tsx)
+  'Loading {symbol}…': 'Загрузка {symbol}…',
+  'No data for {symbol}': 'Нет данных по {symbol}',
+  'Could not load {symbol}: open it in a new tab with ↗ above': 'Не удалось загрузить {symbol}: открой в новой вкладке через ↗ выше',
+  'Loading {symbol} chart…': 'Загрузка графика {symbol}…',
+  'Could not load the {symbol} chart': 'Не удалось загрузить график {symbol}',
   'F': 'Ф',
   'C': 'Г',
   'Only this chart': 'Только этот график',

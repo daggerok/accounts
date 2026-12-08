@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 import { useEffect, useId, useRef, useState } from 'react';
 import type { Position } from '../../shared/model';
-import { fundamentalsFrame, fundamentalsLater, fundamentalsTicker, fundamentalsUrl, reopens } from '../app/fundamentals';
+import { fundamentalsFrame, fundamentalsLater, fundamentalsTicker, fundamentalsUrl, reopens, STOCKS_ORIGIN } from '../app/fundamentals';
 import { lang, t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
 import { createStore } from '../../shared/store';
@@ -15,8 +15,10 @@ import { useWidth } from './useWidth';
 import { useWidths } from './useWidths';
 import { Pills } from './Pills';
 import { CORNER_BUTTON, ExpandIcon, ResetIcon, ShrinkIcon } from './icons';
+import { FrameLoading } from './FrameLoading';
 import { SplitPanes } from './SplitPanes';
 import { TvChart } from './TvChart';
+import { useEmbedLoading } from './useEmbedLoading';
 import { useStore } from './useStore';
 import { Zoom } from './Zoom';
 
@@ -80,11 +82,15 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
   const frame = fundamentalsFrame(p, dark, language);
   const page = fundamentalsUrl(p);
   const ticker = fundamentalsTicker(p);
-  if (!frame || !page || !ticker) return <>{children}</>;
-  const title = t('Fundamentals of {symbol}', { symbol: p.symbol });
   // the ticker page or the price chart (owner 2026-12-03 chose TradingView, app/tv-chart.ts): one choice for every
   // window, kept; the chart and its interval load only while the chart is shown
   const chart = pr.fundamentalsView === 'chart';
+  // a spinner over the ticker page until Stocks says it has drawn its data, a note when it has none or failed (owner
+  // 2026-12-08: "we dont know if it was loading or there are no data", app/frame-loading.ts)
+  const stocksFrame = useRef<HTMLIFrameElement>(null);
+  const pageLoad = useEmbedLoading(stocksFrame, frame ?? '', ticker ?? '', STOCKS_ORIGIN, !!frame && !!ticker && !chart);
+  if (!frame || !page || !ticker) return <>{children}</>;
+  const title = t('Fundamentals of {symbol}', { symbol: p.symbol });
   // several intervals at once (owner 2026-12-03), the charts in the order the chips were clicked, none chosen shows all
   // three M W D; the letters when the words do not fit ("on mobile use D W and M instead of full words")
   const shown = shownPicked(pr.fundamentalsIntervals, TV_INTERVALS);
@@ -139,13 +145,15 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
       <Zoom open={open} keep={kept} title={title} heading={heading} oneLine origin={from} onClose={() => setOpen(false)} tools={tools}>
         {chart
           // one chart per interval: side by side, or one under another when the window is too narrow for that
-          ? <div ref={charts} className="h-[78vh] w-full" data-tv-charts={shown.join(' ')}>
+          // the window is the whole screen but the gutter (Zoom wide): the charts or the page take all the room under the
+          // head, no share of the viewport (owner 2026-12-08: "i still see quite a lot of non used space in bottom")
+          ? <div ref={charts} className="min-h-0 w-full flex-1" data-tv-charts={shown.join(' ')}>
               <SplitPanes dir={paneDir(chartsWidth || 9999, shown.length)} sizes={sizes} onChange={saveSizes} label={t('Chart sizes')}>
                 {shown.map((iv) => (
                   // ⤢ in each chart's top right corner, over its price scale: only this chart (focusChart); on a single
                   // chart that came from several, ⤡ brings them back. The chart keeps its key, so its zoom stays
                   <div key={`${iv}-${drawn}`} className="relative h-full w-full" data-tv-pane={iv}>
-                    <TvChart ticker={ticker} interval={iv} dark={dark} language={language} className="h-full w-full overflow-hidden rounded-lg" />
+                    <TvChart ticker={ticker} interval={iv} dark={dark} language={language} className="h-full w-full overflow-hidden rounded-lg" loading={t('Loading {symbol} chart…', { symbol: p.symbol })} failed={t('Could not load the {symbol} chart', { symbol: p.symbol })} />
                     {shown.length > 1
                       ? <button type="button" className={PANE_BUTTON} title={t('Only this chart')} aria-label={t('Only this chart')} onClick={() => focus(iv)} data-tv-focus={iv}><ExpandIcon /></button>
                       : back && <button type="button" className={PANE_BUTTON} title={t('Back to the charts before')} aria-label={t('Back to the charts before')} onClick={() => setPrefs({ fundamentalsIntervals: back, fundamentalsBefore: [] })} data-tv-unfocus><ShrinkIcon /></button>}
@@ -153,7 +161,10 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
                 ))}
               </SplitPanes>
             </div>
-          : <iframe ref={charts} src={frame} title={title} className="h-[78vh] w-full rounded-lg border-0 bg-slate-50 dark:bg-slate-950" style={{ colorScheme: dark ? 'dark' : 'light' }} data-fundamentals-frame />}
+          : <div ref={charts} className="relative min-h-0 w-full flex-1" data-fundamentals-room>
+              <iframe ref={stocksFrame} src={frame} title={title} onLoad={pageLoad.onLoad} className="absolute inset-0 h-full w-full rounded-lg border-0 bg-slate-50 dark:bg-slate-950" style={{ colorScheme: dark ? 'dark' : 'light' }} data-fundamentals-frame />
+              <FrameLoading state={pageLoad.state} text={pageLoad.state === 'empty' ? t('No data for {symbol}', { symbol: p.symbol }) : pageLoad.state === 'error' ? t('Could not load {symbol}: open it in a new tab with ↗ above', { symbol: p.symbol }) : t('Loading {symbol}…', { symbol: p.symbol })} />
+            </div>}
       </Zoom>
     </>
   );

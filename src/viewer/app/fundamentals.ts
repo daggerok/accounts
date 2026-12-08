@@ -10,6 +10,8 @@ import { kindOf } from '../../shared/security-kind';
 
 export const INVESTMENTS_URL = 'https://daggerok.github.io/investments/';
 export const STOCKS_URL = 'https://daggerok.github.io/Stocks/';
+/** the only origin whose messages the Fundamentals window takes (the Stocks embed says how its loading goes) */
+export const STOCKS_ORIGIN = new URL(STOCKS_URL).origin;
 // the ETFs hub: its brands.json lists the brand repos whose feeds the price range columns read (app/price-ranges.ts)
 export const ETFS_URL = 'https://daggerok.github.io/ETFs/';
 

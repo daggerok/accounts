@@ -126,16 +126,22 @@ export const tvCard = (dark: boolean): string => (dark ? '#0f172a' : '#ffffff');
  * TradingView's frame is white until its page paints (owner 2026-12-04 on a slow connection: "I want if we have dark theme
  * see dark colors initially even if data is loading... so we will always have no white color making our eyes cry, same on
  * light theme"): every frame tv.js puts into `box` stays invisible over the box's card colour until it has loaded, then
- * fades in. Returns the stop of the watch
+ * fades in. `onShown`: called when a frame shows, so the box can drop its loading overlay (ui/FrameLoading.tsx, owner
+ * 2026-12-08: "it would be nice to show a spinner"). Returns the stop of the watch
  */
-export function hideUntilLoaded(box: HTMLElement, latestMs = TV_SHOW_LATEST_MS): () => void {
+export function hideUntilLoaded(box: HTMLElement, latestMs = TV_SHOW_LATEST_MS, onShown?: () => void): () => void {
   const timers: ReturnType<typeof setTimeout>[] = [];
   const hide = (f: HTMLIFrameElement): void => {
     if (f.dataset.tvShown !== undefined) return;
     f.dataset.tvShown = 'no';
     f.style.opacity = '0';
     f.style.transition = 'opacity 150ms ease-in';
-    const show = (): void => { f.dataset.tvShown = 'yes'; f.style.opacity = '1'; };
+    const show = (): void => {
+      if (f.dataset.tvShown === 'yes') return;
+      f.dataset.tvShown = 'yes';
+      f.style.opacity = '1';
+      onShown?.();
+    };
     f.addEventListener('load', show, { once: true });
     // a load that never reaches us (seen once in Chrome on the first chart of a page) must not hide the chart for good
     timers.push(setTimeout(show, latestMs));
