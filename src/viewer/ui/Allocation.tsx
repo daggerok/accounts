@@ -71,7 +71,7 @@ export function AllocationBig({ id, slices }: { id: string; slices: Slice[] }) {
   if (viewOf(pr.views, id) !== 'pie') return <Bars slices={named(slices)} all />;
   return (
     <div className="grid items-start gap-6 md:grid-cols-2">
-      <Donut slices={named(slices)} otherName={t('Other')} />
+      <Donut slices={named(slices)} otherName={t('Other')} big />
       <AllocationTable slices={named(slices)} />
     </div>
   );

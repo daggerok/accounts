@@ -18,9 +18,14 @@ export function foldSlices(slices: DonutSlice[], otherName: string): DonutSlice[
   return head.concat({ name: otherName, value: rest.reduce((s, x) => s + x.value, 0), pct: rest.reduce((s, x) => s + x.pct, 0) });
 }
 
+// in the ⤢ window the donut grows with it (owner 2026-12-08, answer a): as wide as its column and as tall as the screen
+// leaves under the window's head (10rem with the gutters) and its legend (a row and its gap 1.5rem), never smaller than
+// the card's 140 px
+export const bigDonutWidth = (rows: number): string => `max(140px, min(100%, calc(100dvh - ${10 + rows * 1.5}rem)))`;
+
 const color = (i: number, n: number, other: boolean) => (other && i === n - 1 ? 'var(--s-other)' : `var(--s${i + 1})`);
 
-export function Donut({ slices, otherName }: { slices: DonutSlice[]; otherName: string }) {
+export function Donut({ slices, otherName, big }: { slices: DonutSlice[]; otherName: string; big?: boolean }) {
   const [hover, setHover] = useState<number | null>(null);
   const list = foldSlices(slices.filter((s) => s.value > 0), otherName);
   const folded = list.length < slices.filter((s) => s.value > 0).length;
@@ -44,8 +49,9 @@ export function Donut({ slices, otherName }: { slices: DonutSlice[]; otherName: 
   const h = hover === null ? null : list[hover]!;
   const noted = list.some((s) => !!s.note);
   return (
-    <div className="flex flex-wrap items-center gap-4" data-donut>
-      <svg viewBox="0 0 140 140" width="140" height="140" className="flex-none" onPointerLeave={() => setHover(null)}>
+    <div className={big ? 'flex flex-col items-center gap-4' : 'flex flex-wrap items-center gap-4'} data-donut>
+      <svg viewBox="0 0 140 140" width={big ? undefined : 140} height={big ? undefined : 140} className={big ? 'aspect-square h-auto flex-none' : 'flex-none'}
+        style={big ? { width: bigDonutWidth(list.length) } : undefined} onPointerLeave={() => setHover(null)}>
         {shapes.map(({ d, i }) => (
           <path key={i} d={d} fill={color(i, list.length, folded)} stroke="var(--card-bg)" strokeWidth="2"
             opacity={hover === null || hover === i ? 1 : 0.45} onPointerEnter={() => setHover(i)} style={{ transition: 'opacity .12s' }} />
@@ -55,7 +61,7 @@ export function Donut({ slices, otherName }: { slices: DonutSlice[]; otherName: 
         )}
       </svg>
       {/* slices with a note: the legend is a table, name, note and share each in a column of its own (subgrid rows) */}
-      <ul className={`min-w-0 flex-1 gap-y-1 text-sm ${noted ? 'grid grid-cols-[auto_auto_minmax(0,1fr)_auto] gap-x-2' : 'flex flex-col'}`}>
+      <ul className={`min-w-0 ${big ? 'max-w-full' : 'flex-1'} gap-y-1 text-sm ${noted ? 'grid grid-cols-[auto_auto_minmax(0,1fr)_auto] gap-x-2' : 'flex flex-col'}`}>
         {list.map((s, i) => (
           <li key={s.name} className={`${noted ? 'col-span-full grid grid-cols-subgrid' : 'flex gap-2'} items-center rounded px-1 ${hover === i ? 'bg-slate-100 dark:bg-slate-800' : ''}`}
             onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)} title={`${s.name}: ${usd(s.value)} · ${pct(s.pct)}`}>
