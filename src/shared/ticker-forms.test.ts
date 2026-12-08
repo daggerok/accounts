@@ -3,10 +3,11 @@ import { expect, test } from 'bun:test';
 import { stocksTicker, tvSymbol } from './ticker-forms';
 
 test('tvSymbol: the US listing of the watchlist table, else a class share with a dot', () => {
-  expect(tvSymbol('BRKB')).toBe('BRK.B');
-  expect(tvSymbol('BRK/B')).toBe('BRK.B');
-  expect(tvSymbol('BRK-B')).toBe('BRK.B');
-  expect(tvSymbol('brk.b')).toBe('BRK.B');
+  expect(tvSymbol('BRKB')).toBe('NYSE:BRK.B');
+  expect(tvSymbol('BRK/B')).toBe('NYSE:BRK.B');
+  expect(tvSymbol('BRK-B')).toBe('NYSE:BRK.B');
+  expect(tvSymbol('brk.b')).toBe('NYSE:BRK.B');
+  expect(tvSymbol('BF-B')).toBe('BF.B');
   expect(tvSymbol('TTE')).toBe('NYSE:TTE');
   expect(tvSymbol('PTC')).toBe('NASDAQ:PTC');
   expect(tvSymbol(' AAPL ')).toBe('AAPL');

@@ -4,10 +4,10 @@ import { expect, test } from 'bun:test';
 import { asFundView, asTvIntervals, brandColor, focusChart, unfocusChart, candleColors, candleOverrides, tvChartUrl, tvConfig, tvSymbol } from './tv-chart';
 
 test('a class share is written with a dot for TradingView', () => {
-  expect(tvSymbol('BRK-B')).toBe('BRK.B');
-  expect(tvSymbol('brk/b')).toBe('BRK.B');
+  expect(tvSymbol('BRK-B')).toBe('NYSE:BRK.B');
+  expect(tvSymbol('brk/b')).toBe('NYSE:BRK.B');
   expect(tvSymbol(' AAPL ')).toBe('AAPL');
-  expect(tvChartUrl('BRK-B')).toBe('https://www.tradingview.com/chart/?symbol=BRK.B');
+  expect(tvChartUrl('BRK-B')).toBe('https://www.tradingview.com/chart/?symbol=NYSE%3ABRK.B');
 });
 
 test('a saved view and interval are read back, anything else gives the ticker page and Daily', () => {
@@ -26,7 +26,7 @@ test('a saved view and interval are read back, anything else gives the ticker pa
 
 test('the widget follows the interval, theme and language, and never lets the symbol change', () => {
   const c = tvConfig('BRK-B', 'W', true, 'ru', 'tv-1', '#6abf4b');
-  expect(c.symbol).toBe('BRK.B');
+  expect(c.symbol).toBe('NYSE:BRK.B');
   expect(c.interval).toBe('W');
   expect(c.theme).toBe('dark');
   expect(c.locale).toBe('ru');
