@@ -182,3 +182,20 @@ test('a Paid amount takes the tone of its tax mark: tax-free green, qualified wh
   expect(taxTone('likelyNo')).toBe('ordinary');
   expect(taxTone('none')).toBe('plain');
 });
+
+test('a capital gain or a return of capital takes no likely mark and gives none, and says what it is (FIN6)', () => {
+  const line = (id: string, date: string, kind: Pay['kind'], qualified?: 'yes' | 'no'): Pay => ({ id, account: 'T1', symbol: 'AAA', date, kind, pending: false, ...(qualified ? { qualified } : {}) });
+  // made-up: a qualified dividend, a capital gain and a return of capital after it, then a dividend not marked yet
+  const lines = [line('d1', '2026-12-01', 'dividend', 'yes'), line('cg', '2026-12-18', 'capgain'), line('rc', '2026-12-29', 'roc'), line('d2', '2027-01-02', 'dividend')];
+  const m = likelyMarks(lines);
+  expect(Array.from(m.keys())).toEqual(['d2']);
+  expect(m.get('d2')).toEqual({ tax: 'likelyYes', from: '2026-12-01' });
+  expect(paymentTax(lines[1]!, null)).toBe('capgain');
+  expect(paymentTax(lines[2]!, null)).toBe('roc');
+  // a sheltered account and Fidelity's own mark still come first
+  expect(paymentTax(lines[1]!, 'free')).toBe('free');
+  expect(paymentTax({ ...lines[1]!, qualified: 'no' }, null)).toBe('no');
+  expect(taxKindText('capgain', (k) => k)).toBe('Capital gain');
+  expect(taxKindText('roc', (k) => k)).toBe('Return of capital');
+  expect(taxTotals([{ tax: 'roc', amount: 50 }, { tax: 'yes', amount: 40 }, { tax: 'capgain', amount: 120 }])).toEqual([{ kind: 'yes', usd: 40 }, { kind: 'capgain', usd: 120 }, { kind: 'roc', usd: 50 }]);
+});

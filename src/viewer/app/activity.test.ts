@@ -239,3 +239,20 @@ test('copies of one withheld row do not add up: a payment takes one row of each 
   const cash = payLines([frn('FFF', 0.6)].concat(copies(5)), ALL)[0]!;
   expect([cash.foreignTax, cashLeft(cash)]).toEqual([0.1, 0.5]);
 });
+
+test('a capital gain distribution and a return of capital are lines of their own, not dividends (FIN6)', () => {
+  // three made-up rows of one fund in December: a qualified dividend, then a long-term capital gain, a return of capital
+  const rows = [
+    paid('AAA', 40, { date: '2026-12-01', qualified: 'yes' }),
+    paid('AAA', 120, { date: '2026-12-18', desc: 'LONG-TERM CAP GAIN AAA DEMO FUND (AAA) (Cash)' }),
+    paid('AAA', 50, { date: '2026-12-29', desc: 'RETURN OF CAPITAL AAA DEMO FUND (AAA) (Cash)' }),
+  ];
+  const lines = payLines(rows, ALL);
+  expect(lines.map((l) => `${l.date} ${l.kind} ${l.name} ${l.amount}`)).toEqual([
+    '2026-12-29 roc AAA DEMO FUND 50',
+    '2026-12-18 capgain AAA DEMO FUND 120',
+    '2026-12-01 dividend AAA DEMO FUND 40',
+  ]);
+  // whatever category Fidelity files them under, they are still payments of their kind
+  expect(payLines([paid('AAA', 7, { cat: 'XX', desc: 'SHORT-TERM CAP GAIN AAA DEMO FUND (AAA) (Cash)' })], ALL)[0]!.kind).toBe('capgain');
+});

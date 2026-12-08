@@ -153,8 +153,20 @@ export function replaceWindow(rows: Txn[], account: string, from: string, to: st
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.account < b.account ? -1 : a.account > b.account ? 1 : 0));
 }
 
-/** dividends and interest paid into the accounts in [from, to]: cash in (D) of the DV category, not cancelled */
-export const isIncome = (t: Txn): boolean => t.cat === 'DV' && t.dir === 'D' && !t.cancelled;
+/**
+ * What a payment into an account is (architect review 2026-12-08, FIN6), by Fidelity's words, whatever its category:
+ * a capital gain distribution of a fund ("LONG-TERM CAP GAIN ...", "SHORT-TERM CAP GAIN ..."), a return of capital
+ * ("RETURN OF CAPITAL ...": the holder's own money back, it lowers the cost basis and is not income), else a dividend
+ * (interest included: isInterest tells it apart)
+ */
+export type PayKind = 'dividend' | 'capgain' | 'roc';
+const CAP_GAIN = /^\s*(?:(?:LONG|SHORT)[- ]?TERM\s+)?CAP(?:ITAL)?\.?\s+GAINS?\b/i;
+const RETURN_OF_CAPITAL = /^\s*RETURN OF CAP(?:ITAL)?\b/i;
+export const payKind = (desc: string): PayKind => (CAP_GAIN.test(desc) ? 'capgain' : RETURN_OF_CAPITAL.test(desc) ? 'roc' : 'dividend');
+/** a payment into an account: cash in (D) of the DV category, not cancelled; a capital gain or a return of capital too */
+export const isPaidIn = (t: Txn): boolean => t.cat === 'DV' && t.dir === 'D' && !t.cancelled;
+/** dividends and interest paid into the accounts in [from, to]: a payment in (isPaidIn) that is not a capital gain or a return of capital */
+export const isIncome = (t: Txn): boolean => isPaidIn(t) && payKind(t.desc) === 'dividend';
 /** interest, not a dividend: Fidelity's INT, or a description that starts with INTEREST */
 export const isInterest = (t: Txn): boolean => t.mnemonic === 'INT' || /^\s*INTEREST\b/i.test(t.desc);
 export function incomeReceived(rows: Txn[], accounts: Set<string>, from: string, to: string, keep: (t: Txn) => boolean = () => true): number {

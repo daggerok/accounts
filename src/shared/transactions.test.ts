@@ -2,7 +2,7 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { incomeReceived, monthWindows, nyDate, nyEpoch, parseTransactions, parseTxnStore, replaceWindow, splitWindow, txnRequest, type Txn } from './transactions';
+import { incomeReceived, isIncome, isPaidIn, monthWindows, payKind, nyDate, nyEpoch, parseTransactions, parseTxnStore, replaceWindow, splitWindow, txnRequest, type Txn } from './transactions';
 
 // made-up rows in the shape of the answer seen on 2026-11-24
 const row = (o: { day: number; mnemonic: string; cat?: string; dir?: string; symbol?: string; qty?: string; net: number; cancelled?: boolean }) => ({
@@ -131,4 +131,20 @@ test('a same-day copy of a posted row is dropped, as on Fidelity\'s page (owner 
   expect(parseTransactions({ data: { transactions: [copy(paid), paid] } }, 'X1').length).toBe(1);
   // a same-day row with no posted twin (not closed yet) stays, each of them
   expect(parseTransactions({ data: { transactions: [copy(bought), copy(bought)] } }, 'X1').length).toBe(2);
+});
+
+test('a capital gain distribution and a return of capital are paid in, but not dividends (FIN6)', () => {
+  expect(payKind('DIVIDEND RECEIVED AAA DEMO FUND (AAA) (Cash)')).toBe('dividend');
+  expect(payKind('LONG-TERM CAP GAIN AAA DEMO FUND (AAA) (Cash)')).toBe('capgain');
+  expect(payKind('SHORT-TERM CAP GAIN AAA DEMO FUND (AAA) (Cash)')).toBe('capgain');
+  expect(payKind('RETURN OF CAPITAL AAA DEMO FUND (AAA) (Cash)')).toBe('roc');
+  expect(payKind('INTEREST EARNED DEMO MONEY MARKET (Cash)')).toBe('dividend');
+  // a name that only holds the words further on is still a dividend
+  expect(payKind('DIVIDEND RECEIVED DEMO CAPITAL GAINS FUND (CGF) (Cash)')).toBe('dividend');
+  // made-up: 40 of dividend, 120 of a capital gain, 50 returned of capital
+  const base: Txn = { account: 'T1', date: '2026-12-01', mnemonic: 'DIV', cat: 'DV', sub: 'VP', dir: 'D', symbol: 'AAA', qty: 0, net: 40, desc: 'DIVIDEND RECEIVED AAA DEMO FUND (AAA) (Cash)', cancelled: false };
+  const rows: Txn[] = [base, { ...base, date: '2026-12-18', net: 120, desc: 'LONG-TERM CAP GAIN AAA DEMO FUND (AAA) (Cash)' }, { ...base, date: '2026-12-29', net: 50, desc: 'RETURN OF CAPITAL AAA DEMO FUND (AAA) (Cash)' }];
+  expect(rows.map(isPaidIn)).toEqual([true, true, true]);
+  expect(rows.map(isIncome)).toEqual([true, false, false]);
+  expect(incomeReceived(rows, new Set(['T1']), '2026-12-01', '2026-12-31')).toBe(40);
 });
