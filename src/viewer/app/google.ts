@@ -17,22 +17,38 @@ import { announceSectorPe } from './sector-pe-notice';
 
 export const auth = new GoogleAuth({ config: loadConfig });
 
-// The Google sign-in is kept until the token expires (owner 2026-11-23: "google sso should be kept until its expired
-// then we will have to reconnect"): the access token (about 1 hour, scope spreadsheets) and its expiry live in
-// localStorage, so a reload reconnects with no Google window. Disconnect and Full reset remove it. A deviation from the
+// The Google sign-in is kept per tab until the token expires (owner 2026-11-23: "google sso should be kept until its
+// expired then we will have to reconnect"): the access token (about 1 hour, scope spreadsheets) and its expiry live in
+// sessionStorage of this tab, so a reload reconnects with no Google window. Since 2026-12-08 (architect review SEC3
+// option a, owner: "do the best of the best"; an own origin comes later) never in localStorage: every app on
+// daggerok.github.io shares that one, so a sibling app in another tab could read the token. A new tab asks Google again
+// (silently when Google allows it, else at the first click). Disconnect and Full reset remove it. A deviation from the
 // google-sheets-in-browser pattern (token in memory only), on the owner's request
 export const TOKEN_KEY = 'accounts-google-token';
+type TokenStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+const tabStorage = (): TokenStorage | null => { try { return globalThis.sessionStorage ?? null; } catch { return null; } };
 function saveToken(): void {
   const tok = auth.peek();
-  try { if (tok) localStorage.setItem(TOKEN_KEY, JSON.stringify(tok)); } catch { /* private window: memory only */ }
+  try { if (tok) tabStorage()?.setItem(TOKEN_KEY, JSON.stringify(tok)); } catch { /* private window: memory only */ }
 }
 function savedToken(): { value: string; expiresAt: number } | null {
   try {
-    const t = JSON.parse(localStorage.getItem(TOKEN_KEY) ?? 'null') as { value?: string; expiresAt?: number } | null;
+    const t = JSON.parse(tabStorage()?.getItem(TOKEN_KEY) ?? 'null') as { value?: string; expiresAt?: number } | null;
     return t && typeof t.value === 'string' && typeof t.expiresAt === 'number' ? { value: t.value, expiresAt: t.expiresAt } : null;
   } catch { return null; }
 }
-const dropToken = (): void => { try { localStorage.removeItem(TOKEN_KEY); } catch { /* blocked storage */ } };
+const dropToken = (): void => { try { tabStorage()?.removeItem(TOKEN_KEY); } catch { /* blocked storage */ } };
+/**
+ * The token an earlier version kept in the shared localStorage: removed on load, only this one key (never a clear() of
+ * the origin every app shares). True when there was one to remove
+ */
+export function forgetSharedToken(storage: TokenStorage | undefined = globalThis.localStorage): boolean {
+  try {
+    if (!storage || storage.getItem(TOKEN_KEY) === null) return false;
+    storage.removeItem(TOKEN_KEY);
+    return true;
+  } catch { return false; }
+}
 
 export interface SheetsState { connected: boolean; busy: boolean; log: string[]; lastWritten: string | null; error: string | null }
 export const sheets = createStore<SheetsState>({ connected: false, busy: false, log: [], lastWritten: null, error: null });
@@ -183,6 +199,7 @@ const declined = (): boolean => { try { return sessionStorage.getItem(DECLINED_K
 const markDeclined = (): void => { try { sessionStorage.setItem(DECLINED_KEY, '1'); } catch { /* blocked storage */ } };
 
 export function autoConnectGoogle(doc: Document = document): void {
+  forgetSharedToken();
   const cfg = loadConfig();
   if (!cfg.clientId || !cfg.spreadsheetId || sheets.get().connected) return;
   // a saved token that has not expired: connected at once, no Google window
