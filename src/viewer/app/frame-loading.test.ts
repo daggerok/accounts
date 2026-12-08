@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { FRAME_START, frameLoadingLook, nextFrameLoad, readEmbedState } from './frame-loading';
+import { FRAME_START, frameLoadingLook, nextFrameLoad, readEmbedGo, readEmbedState } from './frame-loading';
 
 const SITE = 'https://example.github.io';
 
@@ -36,4 +36,20 @@ test('the overlay: a spinner while loading, a plain note for no data or a failur
   expect(frameLoadingLook('empty')).toEqual({ shown: true, spinner: false });
   expect(frameLoadingLook('error')).toEqual({ shown: true, spinner: false });
   expect(frameLoadingLook('ready')).toEqual({ shown: false, spinner: false });
+});
+
+test('a Stocks embed asks for the chart only from the Stocks site, for the ticker asked, with a known way back', () => {
+  const PAGES = 'https://daggerok.github.io';
+  const go = (over: Record<string, unknown>) => ({ source: 'stocks-embed', ticker: 'zzzq', go: 'chart', from: 'bottom', ...over });
+  expect(readEmbedGo(go({}), PAGES, 'ZZZQ', PAGES)).toBe('bottom');
+  expect(readEmbedGo(go({ from: 'top' }), PAGES, 'ZZZQ', PAGES)).toBe('top');
+  expect(readEmbedGo(go({ from: 'tab' }), PAGES, 'ZZZQ', PAGES)).toBe('tab');
+  expect(readEmbedGo(go({}), 'https://evil.example', 'ZZZQ', PAGES)).toBeNull();
+  expect(readEmbedGo(go({ ticker: 'QQQZ' }), PAGES, 'ZZZQ', PAGES)).toBeNull();
+  expect(readEmbedGo(go({ from: 'side' }), PAGES, 'ZZZQ', PAGES)).toBeNull();
+  expect(readEmbedGo(go({ go: 'page' }), PAGES, 'ZZZQ', PAGES)).toBeNull();
+  expect(readEmbedGo(null, PAGES, 'ZZZQ', PAGES)).toBeNull();
+  // a state message is no way back, and a way back is no state
+  expect(readEmbedGo({ source: 'stocks-embed', ticker: 'ZZZQ', state: 'ready' }, PAGES, 'ZZZQ', PAGES)).toBeNull();
+  expect(readEmbedState(go({}), PAGES, 'ZZZQ', PAGES)).toBeNull();
 });

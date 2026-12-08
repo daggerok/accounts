@@ -8,16 +8,20 @@ import { createStore } from '../../shared/store';
 import { shownPicked } from '../app/multi';
 import { asSplit, paneDir } from '../app/split';
 import { CHART_HEAD_STEPS, chartHeadLook, fitStep } from '../app/head-fit';
-import { FUND_VIEWS, TV_INTERVALS, focusChart, tvChartUrl, unfocusChart, type TvInterval } from '../app/tv-chart';
+import { FUND_VIEWS, TV_INTERVALS, focusChart, tvChartUrl, unfocusChart, type FundView, type TvInterval } from '../app/tv-chart';
+import type { DeckWhy } from '../app/fund-deck';
 import { MultiPills } from './MultiPills';
 import { TipLink } from './TipLink';
 import { useWidth } from './useWidth';
 import { useWidths } from './useWidths';
 import { Pills } from './Pills';
+import { Switch } from './Switch';
 import { CORNER_BUTTON, ExpandIcon, ResetIcon, ShrinkIcon } from './icons';
 import { FrameLoading } from './FrameLoading';
+import { FundDeck } from './FundDeck';
 import { SplitPanes } from './SplitPanes';
 import { TvChart } from './TvChart';
+import { TvShield } from './TvShield';
 import { useEmbedLoading } from './useEmbedLoading';
 import { useStore } from './useStore';
 import { Zoom } from './Zoom';
@@ -60,7 +64,13 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
   // the open window is kept in the prefs, so a reload opens it again (owner 2026-12-03)
   const me = useId();
   const kept = useStore(keptWindow) === me;
-  const setOpen = (on: boolean): void => { setOpenState(on); if (on) keptWindow.set(me); setPrefs({ fundamentalsOpen: on ? p.symbol : '' }); };
+  // a window opened by a click starts at the chart (owner 2026-12-08: "first what I want to see is our Chart tab"); a
+  // reload opens it again on the view it had (the effect below)
+  const setOpen = (on: boolean): void => {
+    setOpenState(on);
+    if (on) { keptWindow.set(me); setWhy('pill'); }
+    setPrefs(on ? { fundamentalsOpen: p.symbol, fundamentalsView: 'chart' } : { fundamentalsOpen: '' });
+  };
   useEffect(() => {
     if (!reopens(prefs.get().fundamentalsOpen, p.symbol, reopened)) return;
     reopened = true;
@@ -68,6 +78,12 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
     setOpenState(true);
   }, [p.symbol]);
   const [drawn, setDrawn] = useState(0);
+  // the charts and the ticker page are two views of one deck (ui/FundDeck.tsx, app/fund-deck.ts): what moved it last says
+  // how the next view comes in; each view is drawn from its first visit on (the page also from a hover of the rail) and
+  // stays drawn, so the charts keep their zoom and the page its scroll
+  const [why, setWhy] = useState<DeckWhy>('pill');
+  const go = (to: FundView, w: DeckWhy): void => { setWhy(w); setPrefs({ fundamentalsView: to }); };
+  const [seen, setSeen] = useState({ chart: false, page: false });
   const from = useRef<HTMLButtonElement>(null);
   const language = useStore(lang);
   const pr = useStore(prefs);
@@ -84,11 +100,14 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
   const ticker = fundamentalsTicker(p);
   // the ticker page or the price chart (owner 2026-12-03 chose TradingView, app/tv-chart.ts): one choice for every
   // window, kept; the chart and its interval load only while the chart is shown
-  const chart = pr.fundamentalsView === 'chart';
+  const view = pr.fundamentalsView;
+  const chart = view === 'chart';
+  useEffect(() => { if (open) setSeen((s) => (s[view] ? s : { ...s, [view]: true })); }, [open, view]);
   // a spinner over the ticker page until Stocks says it has drawn its data, a note when it has none or failed (owner
-  // 2026-12-08: "we dont know if it was loading or there are no data", app/frame-loading.ts)
+  // 2026-12-08: "we dont know if it was loading or there are no data", app/frame-loading.ts); the page asks for the chart
+  // with its Chart pill, a pull past its top or past its end (app/frame-loading.ts readEmbedGo)
   const stocksFrame = useRef<HTMLIFrameElement>(null);
-  const pageLoad = useEmbedLoading(stocksFrame, frame ?? '', ticker ?? '', STOCKS_ORIGIN, !!frame && !!ticker && !chart);
+  const pageLoad = useEmbedLoading(stocksFrame, frame ?? '', ticker ?? '', STOCKS_ORIGIN, !!frame && !!ticker && seen.page, (from) => go('chart', from));
   if (!frame || !page || !ticker) return <>{children}</>;
   const title = t('Fundamentals of {symbol}', { symbol: p.symbol });
   // several intervals at once (owner 2026-12-03), the charts in the order the chips were clicked, none chosen shows all
@@ -121,8 +140,15 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
     return (
       <>
         {chart && <button type="button" className={CORNER_BUTTON} title={t('Back to the standard view')} aria-label={t('Back to the standard view')} onClick={live ? reset : off} {...(live ? { 'data-tv-reset': true } : {})}><ResetIcon /></button>}
+        {/* the shield over the charts on or off (owner 2026-12-08: "its good to have a toggle on/off for that cklick scroll in
+            tradingview functionality", ui/TvShield.tsx), only for a mouse or a trackpad like the shield itself */}
+        {chart && (
+          <span className="hidden [@media(pointer:fine)]:inline-flex" title={t('On: the wheel over a chart goes down to the page until you click the chart. Off: the wheel always zooms the chart')}>
+            <Switch checked={pr.tvShield} onChange={live ? (on) => setPrefs({ tvShield: on }) : off} className="whitespace-nowrap text-xs font-medium text-slate-600 dark:text-slate-300" trackClassName={pr.tvShield ? 'text-[var(--brand)]' : ''}>{t('Click to zoom')}</Switch>
+          </span>
+        )}
         {chart && <MultiPills items={TV_INTERVALS} value={pr.fundamentalsIntervals} label={live ? t('Chart intervals') : ''} title={t('Several at once, the charts in the order clicked; none on: all three')} labelOf={(v) => (look.letters ? v : WORDS[v]())} onChange={live ? (v) => setPrefs({ fundamentalsIntervals: v }) : off} name={live ? 'intervals' : undefined} picked track />}
-        <Pills items={FUND_VIEWS} value={pr.fundamentalsView} label={live ? t('Ticker page or price chart') : ''} labelOf={(v) => (v === 'chart' ? (look.shortChart ? t('C') : t('Chart')) : look.shortFundamentals ? t('F') : t('Fundamentals'))} onChange={live ? (v) => setPrefs({ fundamentalsView: v }) : off} />
+        <Pills items={FUND_VIEWS} value={pr.fundamentalsView} label={live ? t('Ticker page or price chart') : ''} labelOf={(v) => (v === 'chart' ? (look.shortChart ? t('C') : t('Chart')) : look.shortFundamentals ? t('F') : t('Fundamentals'))} onChange={live ? (v) => go(v, 'pill') : off} />
       </>
     );
   };
@@ -139,32 +165,39 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
       </span>
     </>
   );
+  // one chart per interval: side by side, or one under another when the window is too narrow for that
+  // the window is the whole screen but the gutter (Zoom wide): the charts or the page take all the room under the
+  // head, no share of the viewport (owner 2026-12-08: "i still see quite a lot of non used space in bottom")
+  const chartView = (
+    <div className="h-full w-full" data-tv-charts={shown.join(' ')}>
+      <SplitPanes dir={paneDir(chartsWidth || 9999, shown.length)} sizes={sizes} onChange={saveSizes} label={t('Chart sizes')}>
+        {shown.map((iv) => (
+          // ⤢ in each chart's top right corner, over its price scale: only this chart (focusChart); on a single
+          // chart that came from several, ⤡ brings them back. The chart keeps its key, so its zoom stays. Over the
+          // chart a shield takes the wheel down to the page until the chart is clicked (ui/TvShield.tsx)
+          <div key={`${iv}-${drawn}`} className="relative h-full w-full" data-tv-pane={iv}>
+            <TvChart ticker={ticker} interval={iv} dark={dark} language={language} className="h-full w-full overflow-hidden rounded-lg" loading={t('Loading {symbol} chart…', { symbol: p.symbol })} failed={t('Could not load the {symbol} chart', { symbol: p.symbol })} />
+            <TvShield on={pr.tvShield} onPage={() => go('page', 'rail')} hint={t('Click the chart to zoom with the wheel')} resetOn={view} />
+            {shown.length > 1
+              ? <button type="button" className={PANE_BUTTON} title={t('Only this chart')} aria-label={t('Only this chart')} onClick={() => focus(iv)} data-tv-focus={iv}><ExpandIcon /></button>
+              : back && <button type="button" className={PANE_BUTTON} title={t('Back to the charts before')} aria-label={t('Back to the charts before')} onClick={() => setPrefs({ fundamentalsIntervals: back, fundamentalsBefore: [] })} data-tv-unfocus><ShrinkIcon /></button>}
+          </div>
+        ))}
+      </SplitPanes>
+    </div>
+  );
+  const pageView = (
+    <div className="absolute inset-0" data-fundamentals-room>
+      <iframe ref={stocksFrame} src={frame} title={title} onLoad={pageLoad.onLoad} className="absolute inset-0 h-full w-full rounded-lg border-0 bg-slate-50 dark:bg-slate-950" style={{ colorScheme: dark ? 'dark' : 'light' }} data-fundamentals-frame />
+      <FrameLoading state={pageLoad.state} text={pageLoad.state === 'empty' ? t('No data for {symbol}', { symbol: p.symbol }) : pageLoad.state === 'error' ? t('Could not load {symbol}: open it in a new tab with ↗ above', { symbol: p.symbol }) : t('Loading {symbol}…', { symbol: p.symbol })} />
+    </div>
+  );
   return (
     <>
       <button ref={from} type="button" className={className} title={title} aria-label={title} onClick={() => setOpen(true)} data-fundamentals>{children}</button>
       <Zoom open={open} keep={kept} title={title} heading={heading} oneLine origin={from} onClose={() => setOpen(false)} tools={tools}>
-        {chart
-          // one chart per interval: side by side, or one under another when the window is too narrow for that
-          // the window is the whole screen but the gutter (Zoom wide): the charts or the page take all the room under the
-          // head, no share of the viewport (owner 2026-12-08: "i still see quite a lot of non used space in bottom")
-          ? <div ref={charts} className="min-h-0 w-full flex-1" data-tv-charts={shown.join(' ')}>
-              <SplitPanes dir={paneDir(chartsWidth || 9999, shown.length)} sizes={sizes} onChange={saveSizes} label={t('Chart sizes')}>
-                {shown.map((iv) => (
-                  // ⤢ in each chart's top right corner, over its price scale: only this chart (focusChart); on a single
-                  // chart that came from several, ⤡ brings them back. The chart keeps its key, so its zoom stays
-                  <div key={`${iv}-${drawn}`} className="relative h-full w-full" data-tv-pane={iv}>
-                    <TvChart ticker={ticker} interval={iv} dark={dark} language={language} className="h-full w-full overflow-hidden rounded-lg" loading={t('Loading {symbol} chart…', { symbol: p.symbol })} failed={t('Could not load the {symbol} chart', { symbol: p.symbol })} />
-                    {shown.length > 1
-                      ? <button type="button" className={PANE_BUTTON} title={t('Only this chart')} aria-label={t('Only this chart')} onClick={() => focus(iv)} data-tv-focus={iv}><ExpandIcon /></button>
-                      : back && <button type="button" className={PANE_BUTTON} title={t('Back to the charts before')} aria-label={t('Back to the charts before')} onClick={() => setPrefs({ fundamentalsIntervals: back, fundamentalsBefore: [] })} data-tv-unfocus><ShrinkIcon /></button>}
-                  </div>
-                ))}
-              </SplitPanes>
-            </div>
-          : <div ref={charts} className="relative min-h-0 w-full flex-1" data-fundamentals-room>
-              <iframe ref={stocksFrame} src={frame} title={title} onLoad={pageLoad.onLoad} className="absolute inset-0 h-full w-full rounded-lg border-0 bg-slate-50 dark:bg-slate-950" style={{ colorScheme: dark ? 'dark' : 'light' }} data-fundamentals-frame />
-              <FrameLoading state={pageLoad.state} text={pageLoad.state === 'empty' ? t('No data for {symbol}', { symbol: p.symbol }) : pageLoad.state === 'error' ? t('Could not load {symbol}: open it in a new tab with ↗ above', { symbol: p.symbol }) : t('Loading {symbol}…', { symbol: p.symbol })} />
-            </div>}
+        <FundDeck view={view} why={why} boxRef={charts} chart={seen.chart && chartView} page={seen.page && pageView} onRail={() => go('page', 'rail')}
+          onWarm={() => setSeen((s) => (s.page ? s : { ...s, page: true }))} railLabel={t('Fundamentals')} railTitle={t('Down to the fundamentals page')} />
       </Zoom>
     </>
   );

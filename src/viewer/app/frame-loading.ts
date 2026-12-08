@@ -26,6 +26,23 @@ export function readEmbedState(data: unknown, origin: string, ticker: string, al
   return STATES.find((s) => s === m.state) ?? null;
 }
 
+/** why the Stocks ticker page sends the window back to the chart: its Chart pill, a pull past its top, or past its end */
+export type EmbedGoFrom = 'tab' | 'top' | 'bottom';
+const GO_FROM: readonly EmbedGoFrom[] = ['tab', 'top', 'bottom'];
+
+/**
+ * The way back to the chart a Stocks embed message asks for `ticker` (`{ source: 'stocks-embed', ticker, go: 'chart',
+ * from }`, owner 2026-12-08: "when fully down i want you to switch and start over to our Chart tab"), or null: another
+ * origin than `allowed`, another kind of message, another ticker, or an unknown `from`. A state message is never a go,
+ * and an old Stocks build never sends one. The caller also checks that it came from its own frame (event.source)
+ */
+export function readEmbedGo(data: unknown, origin: string, ticker: string, allowed: string): EmbedGoFrom | null {
+  if (origin !== allowed || !data || typeof data !== 'object') return null;
+  const m = data as { source?: unknown; ticker?: unknown; go?: unknown; from?: unknown };
+  if (m.source !== EMBED_SOURCE || m.go !== 'chart' || typeof m.ticker !== 'string' || m.ticker.toUpperCase() !== ticker.toUpperCase()) return null;
+  return GO_FROM.find((f) => f === m.from) ?? null;
+}
+
 /** where a frame is: its state and whether it has said anything yet (a frame that has spoken is never given up on) */
 export interface FrameLoad { state: FrameState; heard: boolean }
 export type FrameEvent = { kind: 'message'; state: FrameState } | { kind: 'fallback' } | { kind: 'reset' };

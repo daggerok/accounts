@@ -29,7 +29,7 @@ export function fundamentalsUrl(p: Pick<Position, 'symbol' | 'securityType' | 's
  */
 export function fundamentalsFrame(p: Pick<Position, 'symbol' | 'securityType' | 'securitySubType'>, dark = false, language: 'en' | 'ru' = 'en'): string | null {
   const t = tickerOf(p);
-  return t && kindOf(p as Position) === 'stock' ? `${STOCKS_URL}?embed=1&theme=${dark ? 'dark' : 'light'}&lang=${language}#ticker=${t}` : null;
+  return t && kindOf(p as Position) === 'stock' ? `${STOCKS_URL}?embed=1&chart=1&theme=${dark ? 'dark' : 'light'}&lang=${language}#ticker=${t}` : null;
 }
 /** a security with a ticker but no page yet (an ETF, a fund): the column shows a dimmed arrow */
 export const fundamentalsLater = (p: Pick<Position, 'symbol' | 'securityType' | 'securitySubType' | 'kind'>): boolean =>
