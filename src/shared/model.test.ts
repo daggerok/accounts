@@ -3,7 +3,7 @@
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
 import { ROWS, SIDEBAR } from './fixtures/grid';
-import { mergeDatasets, parseDataset } from './model';
+import { cleanAccount, cleanPosition, mergeDatasets, parseDataset } from './model';
 import { buildDataset } from './parse';
 
 const full = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: '2026-11-20T10:00:00.000Z' });
@@ -12,6 +12,18 @@ test('parseDataset refuses junk and other versions', () => {
   expect(parseDataset(JSON.stringify(full))?.positions.length).toBe(4);
   expect(parseDataset('{bad')).toBeNull();
   expect(parseDataset(JSON.stringify({ ...full, version: 99 }))).toBeNull();
+});
+
+test('parseDataset keeps only the valid accounts and positions of a damaged cache (TS3)', () => {
+  const good = full.positions[0]!;
+  const bad = { ...full, accounts: [null, 7, { name: 'no number' }, ...full.accounts], positions: [null, 'x', { ...good, symbol: 42 }, { ...good, kind: 'weird' }, { ...good, fields: undefined, symbol: 'NOFIELDS' }, ...full.positions] };
+  const d = parseDataset(JSON.stringify(bad))!;
+  expect(d.accounts).toHaveLength(full.accounts.length);
+  expect(d.positions).toHaveLength(full.positions.length + 1);
+  const nof = d.positions.find((p) => p.symbol === 'NOFIELDS')!;
+  expect(nof.fields).toEqual({});
+  expect(cleanAccount({ number: 5 })).toBeNull();
+  expect(cleanPosition({ account: 'X', symbol: 'A', kind: 'core' })).toMatchObject({ fields: {}, description: '' });
 });
 
 test('a read of one account replaces only that account', () => {

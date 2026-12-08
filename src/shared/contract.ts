@@ -132,6 +132,12 @@ export function checkTransactions(json: unknown): Finding[] {
   return bad.length ? [{ id: 'transactions.posted', level: 'error', problem: `${bad.length} of ${pays.length} payments have no dateDetail.postedDate: they are dated by their "as of" day, not the day Fidelity lists them on` }] : [];
 }
 
+/** the checks whose error means the rows cannot be trusted: nothing of such a read is stored or written */
+export const FATAL_CHECKS = ['grid.api', 'grid.rowTypes', 'grid.fields', 'grid.percents'];
+
+/** false when a read has an error of a check in FATAL_CHECKS (a renamed field would blank the stored copy); warnings and the other checks never stop a store */
+export const shouldStore = (findings: readonly Finding[]): boolean => !findings.some((f) => f.level === 'error' && FATAL_CHECKS.indexOf(f.id) >= 0);
+
 /** a stored report for the viewer and the panel */
 export interface Report { at: string; checked: string[]; findings: Finding[] }
 

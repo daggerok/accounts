@@ -105,6 +105,11 @@ export async function readTransactions(accounts: Account[], store: TxnStore, his
     try {
       const fresh: Txn[] = [];
       for (const w of monthWindows(from, today)) fresh.push(...(await readWindow(a, w, post)));
+      // an empty answer where rows were stored, or rows whose amounts are all gone, is a broken answer, not a quiet account:
+      // the stored rows and the synced day stay (the catch below)
+      const had = store.rows.filter((r) => r.account === a.number && r.date >= from && r.date < today && !/PENDING/i.test(r.desc)).length;
+      if (had > 0 && fresh.length === 0) throw new Error(`transactions: empty answer where ${had} rows were stored`);
+      if (fresh.length >= 5 && fresh.every((r) => r.net === 0 && r.qty === 0)) throw new Error('transactions: amounts are gone');
       // everything from `from` on is replaced, the rows dated ahead of today too: a pending payment carries the day it
       // will post, and kept beside each fresh read it would be listed once more every time
       rows = replaceWindow(rows, a.number, from, OPEN_END, fresh);
