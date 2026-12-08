@@ -322,7 +322,9 @@ export function App() {
       <Guide open={guideOpen} onClose={closeGuide} />
       <SlidePanel id="settings-wrap" open={showSettings} title={`⚙️ ${t('Settings')}`} onClose={closeSettings} tools={<SettingsTools />}>
         <div onKeyDown={onSettingsKey}>
-          <SettingsPanel userscript={userscript} done={done} fresh={!setupStarted(setupState(userscript))} expand={expandSetup} theme={theme} scope={auditScope} />
+          <ErrorBoundary resetKey="settings">
+            <SettingsPanel userscript={userscript} done={done} fresh={!setupStarted(setupState(userscript))} expand={expandSetup} theme={theme} scope={auditScope} />
+          </ErrorBoundary>
         </div>
       </SlidePanel>
       {/* the page scrolls in this box; its own scrollbar is hidden and ours runs in the middle of the gutter right of the

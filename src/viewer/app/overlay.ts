@@ -15,3 +15,6 @@ export function panelRoom(top: number, view: number, foot: number, gutter = 16, 
  * a window above
  */
 export const pressCloses = (at: { panel: boolean; page: boolean }): boolean => !at.panel && at.page;
+
+/** a real ⤢ window is open: a kept ticker window parked out of sight (data-parked) is not one */
+export const zoomOpen = (doc: Pick<Document, 'querySelector'>): boolean => !!doc.querySelector('[data-chart-zoom]:not([data-parked])');

@@ -2,7 +2,7 @@
 import { Component } from 'react';
 import { t } from '../app/i18n';
 import { Banner } from './Banner';
-import { SettingsResets } from './SettingsPanel';
+import { SettingsResets } from './SettingsResets';
 
 // A screen that throws while it draws (Summary, Positions) shows this instead of a blank page. The dataset comes back
 // from IndexedDB before the network on every reload, so a copy that crashes the screen would crash it again each time,

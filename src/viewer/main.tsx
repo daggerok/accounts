@@ -7,10 +7,11 @@ import './app/logins';
 import { trackKeys } from './app/focus';
 import { autoConnectGoogle } from './app/google';
 import { App } from './ui/App';
+import { ErrorBoundary } from './ui/ErrorBoundary';
 import { revealScrollbars } from './ui/scrollbars';
 
 startData();
 revealScrollbars(document);
 trackKeys(document);
 autoConnectGoogle();
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(<ErrorBoundary resetKey="root"><App /></ErrorBoundary>);

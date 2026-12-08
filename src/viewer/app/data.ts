@@ -89,36 +89,36 @@ const WORKFORCE_CACHE_KEY = 'workforce';
 // the ADP Workforce pay statements and W-2 list (shared/adp/workforce.ts), from the sheet's adp_workforce_* tabs, kept
 // in IndexedDB too: Settings -> Taxes and the Taxes page take the wages and the pre-tax money of the year from it
 export const workforce = createStore<WorkforceStore | null>(null);
-export function acceptWorkforce(input: string | WorkforceStore): void {
+export function acceptWorkforce(input: string | WorkforceStore, fromCache = false): void {
   const store = parseWorkforceStore(input);
   if (!store) return;
   const cur = workforce.get();
   if (cur && cur.at > store.at) return;
   workforce.set(store);
-  void cacheSet(WORKFORCE_CACHE_KEY, typeof input === 'string' ? input : JSON.stringify(store));
+  if (!fromCache) void cacheSet(WORKFORCE_CACHE_KEY, typeof input === 'string' ? input : JSON.stringify(store));
 }
 
 // the ADP 401k history (shared/adp/mykplan.ts), from the sheet's adp_mykplan_transactions, kept in IndexedDB too
 export const adpHistory = createStore<AdpStore | null>(null);
-export function acceptAdp(input: string | AdpStore): void {
+export function acceptAdp(input: string | AdpStore, fromCache = false): void {
   const store = parseAdpStore(input);
   if (!store) return;
   const cur = adpHistory.get();
   if (cur && cur.at > store.at) return;
   adpHistory.set(store);
-  void cacheSet(ADP_CACHE_KEY, typeof input === 'string' ? input : JSON.stringify(store));
+  if (!fromCache) void cacheSet(ADP_CACHE_KEY, typeof input === 'string' ? input : JSON.stringify(store));
 }
 
 // the transactions history the script reads once a day (shared/transactions), from the sheet, kept in IndexedDB too
 export const transactions = createStore<TxnStore | null>(null);
 // `input`: the cached JSON, or the store just built from the sheet (not turned into JSON and read back first)
-export function acceptTxns(input: string | TxnStore): void {
+export function acceptTxns(input: string | TxnStore, fromCache = false): void {
   const store = parseTxnStore(input);
   if (!store) return;
   const cur = transactions.get();
   if (cur && cur.at > store.at) return;
   transactions.set(store);
-  void cacheSet(TXNS_CACHE_KEY, typeof input === 'string' ? input : JSON.stringify(store));
+  if (!fromCache) void cacheSet(TXNS_CACHE_KEY, typeof input === 'string' ? input : JSON.stringify(store));
 }
 
 /**
@@ -135,7 +135,8 @@ export function accept(input: string | Dataset, source: Source): boolean {
   // (owner 2026-11-24: the balance chart vanished when the sheet copy of the same time replaced the script's)
   const next = cur.ds?.history ? { ...ds, history: mergeHistory(cur.ds.history, ds.history), historyAt: [cur.ds.historyAt, ds.historyAt].filter(Boolean).sort().pop() } : ds;
   dataset.set({ ds: next, source, error: null });
-  void cacheSet(CACHE_KEY, next === ds && typeof input === 'string' ? input : JSON.stringify(next));
+  // a copy restored from the cache is already there: no write back, unless the history merge changed it
+  if (source !== 'cache' || next !== ds) void cacheSet(CACHE_KEY, next === ds && typeof input === 'string' ? input : JSON.stringify(next));
   return true;
 }
 
@@ -205,9 +206,9 @@ export function startData(): void {
   });
   const restore = Promise.all([
     cacheGet(CACHE_KEY).then((json) => { if (json && !dataset.get().ds) accept(json, 'cache'); }),
-    cacheGet(TXNS_CACHE_KEY).then((json) => { if (json && !transactions.get()) acceptTxns(json); }),
-    cacheGet(ADP_CACHE_KEY).then((json) => { if (json && !adpHistory.get()) acceptAdp(json); }),
-    cacheGet(WORKFORCE_CACHE_KEY).then((json) => { if (json && !workforce.get()) acceptWorkforce(json); }),
+    cacheGet(TXNS_CACHE_KEY).then((json) => { if (json && !transactions.get()) acceptTxns(json, true); }),
+    cacheGet(ADP_CACHE_KEY).then((json) => { if (json && !adpHistory.get()) acceptAdp(json, true); }),
+    cacheGet(WORKFORCE_CACHE_KEY).then((json) => { if (json && !workforce.get()) acceptWorkforce(json, true); }),
   ]).then(() => undefined, () => undefined);
   // an IndexedDB that never answers must not hold the Google connection: after RESTORE_WAIT_MS it goes on without the cache
   restored = Promise.race([restore, new Promise<void>((resolve) => { setTimeout(resolve, RESTORE_WAIT_MS); })]);

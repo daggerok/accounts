@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../app/i18n';
-import { panelRoom, pressCloses } from '../app/overlay';
+import { panelRoom, pressCloses, zoomOpen } from '../app/overlay';
 import { GutterScrollbars } from './GutterScrollbars';
 
 // A panel that slides down under the toolbar and back up (pattern slide-down-panels, its overlay form): it lies OVER the
@@ -45,7 +45,7 @@ export function SlidePanel({ open, title, onClose, id, children, tools }: { open
       if (pressCloses({ panel: !!at && !!box.current?.contains(at), page: !!at?.closest('[data-scroll], footer') })) close.current();
     };
     const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[role="dialog"]')) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || zoomOpen(document)) return;
       done();
     };
     document.addEventListener('pointerdown', press, true);
