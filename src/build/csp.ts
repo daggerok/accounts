@@ -26,10 +26,18 @@ export function inlineScriptHashes(html: string): string[] {
   return out;
 }
 
+// Own scripts: on Pages only this app's folder (the origin is shared with the owner's other apps, a script of a sibling
+// repo must not load); a local build (`bun run build` without --public-url, scripts at /) keeps 'self'
+export const PAGES_SCRIPTS = 'https://daggerok.github.io/accounts/';
+
+export function ownScriptSrc(html: string): string {
+  return /\bsrc=["']?\/accounts\//.test(html) ? PAGES_SCRIPTS : "'self'";
+}
+
 export function cspFor(html: string): string {
   return [
     "default-src 'self'",
-    `script-src 'self' ${inlineScriptHashes(html).join(' ')} https://accounts.google.com/gsi/client ${TV_SCRIPT_HOST}`,
+    `script-src ${ownScriptSrc(html)} ${inlineScriptHashes(html).join(' ')} https://accounts.google.com/gsi/client ${TV_SCRIPT_HOST}`,
     "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: https://*.googleusercontent.com",

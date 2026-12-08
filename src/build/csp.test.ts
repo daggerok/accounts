@@ -5,7 +5,7 @@ import { expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CONNECT, cspFor, inlineScriptHashes, withCsp } from './csp';
+import { CONNECT, PAGES_SCRIPTS, cspFor, inlineScriptHashes, withCsp } from './csp';
 
 const html = readFileSync(join(__dirname, '..', 'viewer', 'index.html'), 'utf8');
 
@@ -40,4 +40,13 @@ test('a page without the charset meta fails the build instead of shipping withou
 test("the price range feeds of the Stocks app and the ETF brands come from this origin: connect-src keeps 'self'", () => {
   // app/price-ranges.ts reads https://daggerok.github.io/<repo>/api/<feed>/ranges.json, the origin of the Pages site
   expect(CONNECT).toContain("'self'");
+});
+
+test('the Pages build allows scripts only from this app folder, a local build keeps self', () => {
+  const pages = html.replace(/<\/head>/, '<script type="module" src="/accounts/index.abc.js"></script></head>');
+  const part = (csp: string) => csp.split('; ').find((d) => d.startsWith('script-src '))!;
+  expect(part(cspFor(pages))).toStartWith(`script-src ${PAGES_SCRIPTS} `);
+  expect(part(cspFor(pages))).not.toContain("'self'");
+  expect(part(cspFor(pages))).not.toContain('https://daggerok.github.io/Stocks');
+  expect(part(cspFor(html))).toStartWith("script-src 'self' ");
 });
