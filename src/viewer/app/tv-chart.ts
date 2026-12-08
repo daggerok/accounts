@@ -1,4 +1,5 @@
 /// <reference lib="esnext" />
+import { tvSymbol } from '../../shared/ticker-forms';
 import { asPicked } from './multi';
 /**
  * The price chart of the Fundamentals window (owner 2026-12-02: "is it possible for our fundamental window add Monthly,
@@ -35,8 +36,8 @@ export function unfocusChart(shown: readonly TvInterval[], before: readonly TvIn
   return shown.length === 1 && before.length > 1 && before.indexOf(shown[0]!) >= 0 ? before.slice() : null;
 }
 
-/** TradingView writes a class share with a dot (BRK.B); Fidelity has a slash, Stocks a dash */
-export const tvSymbol = (ticker: string): string => ticker.trim().toUpperCase().replace(/[/-]/g, '.');
+// TradingView's spelling of a ticker: one table with the watchlist (shared/ticker-forms.ts: BRK.B, NYSE:TTE)
+export { tvSymbol };
 
 /** the same chart on TradingView itself, for "Open in a new tab" while the chart is shown */
 export const tvChartUrl = (ticker: string): string => `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(tvSymbol(ticker))}`;
