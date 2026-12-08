@@ -3,7 +3,7 @@
 import { expect, test } from 'bun:test';
 import type { Position } from '../../shared/model';
 import { columnTypes, filterRows } from '../../shared/typed-columns';
-import { FIELD_COLUMNS, LEVEL_COLUMNS, NEW_COLUMN_KEYS, NEW_COLUMNS_BY_V, RANGE52_PCT, RANGE_KEYS, bandStarts, columnBand, fieldText, fieldValue, isCandleKey, isRangeKey, positionColumn, sortPositions } from './position-columns';
+import { FIELD_COLUMNS, LEVEL_COLUMNS, NEW_COLUMN_KEYS, NEW_COLUMNS_BY_V, RANGE52_PCT, RANGE_KEYS, fieldText, fieldValue, isCandleKey, isRangeKey, positionColumn, sortPositions } from './position-columns';
 import { RANGE_WINDOWS, type SymbolRanges } from '../../shared/price-ranges';
 import type { Candle, SymbolCandles } from '../../shared/price-candles';
 import { setCandleClock } from './price-candles';
@@ -97,26 +97,12 @@ test('the rest of the Fidelity columns: one field each, shown in its format, sor
   expect(NEW_COLUMN_KEYS).toContain('cusip');
 });
 
-test('thin dividers: a line where F, the DRIPs and the Fidelity columns meet, in the shown order', () => {
-  expect(bandStarts(['fundamentals', 'dripMinAdjUsd', 'dripAdj', 'todayGlPct', 'lastPrice', 'marketCap', 'high52'])).toEqual([1, 3]);
-  // a column moved in between makes its own band; a hidden band leaves no double line
-  expect(bandStarts(['dripAdj', 'lastPrice', 'drip', 'high52'])).toEqual([1, 2, 3]);
-  expect(bandStarts(['fundamentals', 'high52', 'sector'])).toEqual([1]);
-  expect(bandStarts(['sector'])).toEqual([]);
-  expect(bandStarts([])).toEqual([]);
-});
-
-test('the price ranges 1W to 10Y are a band of their own between the DRIPs and the Fidelity columns, 52W range % the 1Y one', () => {
+test('the price ranges 1W to 10Y, 52W range % the 1Y one', () => {
   const nine = RANGE_WINDOWS.map((w) => RANGE_KEYS[w]);
   expect(nine).toEqual(['range1w', 'range1m', 'range1q', 'range6m', RANGE52_PCT, 'range2y', 'range3y', 'range5y', 'range10y']);
   expect(isRangeKey('range1y')).toBe(false); // gone since columns version 14
-  nine.forEach((k) => { expect(columnBand(k)).toBe('range'); expect(isRangeKey(k)).toBe(true); });
-  expect(columnBand('high52')).toBe('fidelity'); // Fidelity's own 52-week range stays among its columns
-  expect(isRangeKey('high52')).toBe(false);
-  // a line before 1W range and one after 10Y range
-  expect(bandStarts(['fundamentals', 'dripAdjUsd', 'dripAdj', ...nine, 'todayGlPct', 'marketCap', 'high52'])).toEqual([1, 3, 12]);
-  // some of them hidden: still one band
-  expect(bandStarts(['dripAdj', 'range1m', 'range10y', 'sector'])).toEqual([1, 3]);
+  nine.forEach((k) => expect(isRangeKey(k)).toBe(true));
+  expect(isRangeKey('high52')).toBe(false); // Fidelity's own 52-week range is not one of ours
 });
 
 test('a range column sorts and filters by where the last price sits, 0..100%, the ranges widened by it; empty cells last', () => {
@@ -158,24 +144,20 @@ test('52W range %: where the last price sits in our own 1Y range, sorted and fil
   expect(syms(filterRows(ps, [col], { range52Pct: 'percent' }, { range52Pct: '>=50' }))).toBe('MID TOP');
   // the discount filter: in the lower half of the year
   expect(syms(filterRows(ps, [col], { range52Pct: 'percent' }, { range52Pct: '<=50' }))).toBe('MID LOW');
-  // one of our range columns: it reads the price ranges data and stands in their band
+  // one of our range columns: it reads the price ranges data
   expect(isRangeKey(RANGE52_PCT)).toBe(true);
   expect(isRangeKey('high52')).toBe(false);
-  expect(columnBand(RANGE52_PCT)).toBe('range');
-  expect(bandStarts(['dripAdj', RANGE52_PCT, 'marketCap', 'high52'])).toEqual([1, 2]);
 });
 
 // made-up candles, the feed's last day Friday 2026-12-04 (the reader's today is set below): B = the week before, P = the last closed week
 const candles = (P: Candle, more: Partial<SymbolCandles> = {}): SymbolCandles => ({ asOf: '2026-12-04', close: 50, since: '2012-05-18', D: [null, ['2026-12-03', 49, 49, 49], ['2026-12-04', 50, 50, 50]], W: [['2026-11-16', 40, 50, 45], P, ['2026-11-30', 48, 50, 50]], M: [null, null, ['2026-12-01', 48, 50, 50]], Q: [null, null, null], Y: [null, null, null], ath: [null, [60, '2026-01-05']], source: 'stocks', ...more });
 
-test('the candle columns: a band of their own after our ranges, hidden once by columns version 15', () => {
+test('the candle columns after our ranges, hidden once by columns version 15', () => {
   const keys = LEVEL_COLUMNS.map((c) => c.key).concat('athPct', 'sweep');
   expect(keys).toEqual(['pdlPct', 'pdhPct', 'pwlPct', 'pwhPct', 'pmlPct', 'pmhPct', 'pqlPct', 'pqhPct', 'pylPct', 'pyhPct', 'athPct', 'sweep']);
   expect(NEW_COLUMNS_BY_V[15]).toEqual(keys);
-  keys.forEach((k) => { expect(isCandleKey(k)).toBe(true); expect(isRangeKey(k)).toBe(false); expect(columnBand(k)).toBe('level'); });
+  keys.forEach((k) => { expect(isCandleKey(k)).toBe(true); expect(isRangeKey(k)).toBe(false); });
   expect(isCandleKey('range1w')).toBe(false);
-  // a line before PDL %, one after Sweep
-  expect(bandStarts(['dripAdj', 'range52Pct', 'pwlPct', 'sweep', 'todayGlPct'])).toEqual([1, 2, 4]);
 });
 
 test('a level column sorts and filters by the last price against the previous candle; ATH % never above 0; empty cells last', () => {

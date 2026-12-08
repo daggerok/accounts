@@ -87,9 +87,12 @@ test('Positions: our range % columns right after the DRIPs in ascending order, 5
   expect(titles).toContain('$23.30 - $24.80, closes Nov-04-2026 to Dec-04-2026, Stocks app');
   expect(titles).toContain('prices since Mar-05-2025: under 2 years');
   expect(titles).toContain('no price history for this symbol yet');
-  // the dividers: one before 1W range, one after 10Y range
-  expect(document.querySelector('style[data-dividers]')!.textContent).toContain(`nth-child(${at('range1w') + 1})`);
-  expect(document.querySelector('style[data-dividers]')!.textContent).toContain(`nth-child(${at('range10y') + 2})`);
+  // the dividers follow the sections of the columns window: none between the DRIPs and the ranges (both Our columns),
+  // one where Gain/loss starts after 10Y range
+  const dividers = document.querySelector('style[data-dividers]')!.textContent!;
+  expect(dividers).not.toContain(`nth-child(${at('range1w') + 1})`);
+  expect(dividers).not.toContain(`nth-child(${at('range10y') + 1})`);
+  expect(dividers).toContain(`nth-child(${at('range10y') + 2})`);
   await act(async () => { lang.set('ru'); });
   expect(document.querySelector('[data-positions-head] th[data-col="range1m"]')!.textContent).toStartWith('Диапазон 1М %');
   expect(document.querySelector('[data-positions-head] th[data-col="range52Pct"]')!.textContent).toStartWith('Диапазон 52 нед. %');

@@ -5,7 +5,7 @@ const toneOf = (v: unknown): TaxTone => (v === 'free' || v === 'qualified' || v 
 import { SlidersIcon } from './icons';
 import type { Account, Dataset, Position } from '../../shared/model';
 import { dripMin, dripMinAdj, dripMinAdjUsd, weightedRate, positionsIn, rowDrip, rowDripAdj, rowDripAdjUsd, securities, totalsOf } from '../app/derive';
-import { ATH_COL, FIELD_COLUMNS, LEVEL_COLUMNS, RANGE_KEYS, SWEEP_COL, bandStarts, fieldText, fieldValue, isCandleKey, isRangeKey, positionColumn, type FieldGroup } from '../app/position-columns';
+import { ATH_COL, FIELD_COLUMNS, LEVEL_COLUMNS, RANGE_KEYS, SWEEP_COL, fieldText, fieldValue, isCandleKey, isRangeKey, positionColumn, type FieldGroup } from '../app/position-columns';
 import { RANGE_WINDOWS } from '../../shared/price-ranges';
 import { RANGES, withRanges } from '../app/price-ranges';
 import { heldSymbols } from '../app/feeds';
@@ -35,7 +35,7 @@ import { usePulse } from './usePulse';
 import { pulseKey } from '../app/pulse';
 import { DRIP_ADJ_HINT, DRIP_ADJ_USD_HINT, DRIP_HINT, DRIP_MIN_ADJ_HINT, DRIP_MIN_ADJ_USD_HINT, DRIP_MIN_HINT, DRIP_MIN_USD_HINT, DRIP_USD_HINT, DripValue } from './Drip';
 import { ColumnPicker } from './ColumnPicker';
-import { shownKeys } from '../app/columns';
+import { groupStarts, shownKeys } from '../app/columns';
 import { transactions } from '../app/data';
 import { QUALIFIED_TONE_FIELD, withQualified, type TaxTone } from '../app/qualified';
 import { qualifiedBySymbol, shelterOf } from '../../shared/tax';
@@ -247,7 +247,7 @@ const NO_NEEDS: Needs = { widest: {}, sorted: '' };
 const TOTAL_ROOM = 22; // two more digits and a comma at 14 px
 const colWidth = (cols: { key: string; label: string; noFilter?: boolean }[], i: number, phone = 0, needs: Needs = NO_NEEDS): number =>
   width(cols[i]!, phone, needs.widest[cols[i]!.key], needs.sorted === cols[i]!.key) + (i === cols.length - 1 ? (phone ? PHONE_EDGE : EDGE) : 0);
-/** the line on the left of each band's first column, in the head and the rows; +2: Symbol is the first cell, nth-child counts from 1 */
+/** the line on the left of each section's first shown column, in the head and the rows; +2: Symbol is the first cell, nth-child counts from 1 */
 const dividerCss = (starts: number[]): string =>
   (starts.length ? `${starts.map((i) => `[data-positions-box] .pos-table tr>:nth-child(${i + 2})`).join(',')}{box-shadow:inset 1px 0 0 var(--pos-divide)}` : '');
 const symbolWidth = (phone: number): number => (phone ? PHONE_SYMBOL_W + PHONE_EDGE : SYMBOL_W + EDGE);
@@ -502,8 +502,8 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
       {/* one rounded box: the header table on top, the rows below it in their own scroll box; both tables share the column
           widths and neither has a scrollbar of its own (they line up), the rows' bars lie in the gutters (GutterScrollbars) */}
       <div ref={wrap} data-pulse={pulseOn ? 'on' : undefined} className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700" style={{ height: fill ?? '70vh' }} data-positions-box>
-        {/* the thin dividers between F, the DRIPs, the price ranges, the candle levels and the Fidelity columns, in both tables (app/position-columns.ts bandStarts) */}
-        <style data-dividers>{dividerCss(bandStarts(cols.map((c) => c.key)))}</style>
+        {/* the thin dividers where two shown neighbours stand in different sections of the columns window, in both tables (app/columns.ts groupStarts) */}
+        <style data-dividers>{dividerCss(groupStarts(cols.map((c) => c.group)))}</style>
         {/* head-scroll: clipped with a mouse, a sideways swipe scrolls it on a touch screen (index.css) */}
         <div ref={headBox} className="head-scroll flex-none bg-white dark:bg-[#0f172a]" data-positions-head>
           <PositionsHead cols={cols} control={control} tableWidth={tableWidth} phone={phone} needs={needs} shown={shown.length} total={total} on={on} showCols={showCols} colsButton={colsButton} onCols={setShowCols} />
