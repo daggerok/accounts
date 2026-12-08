@@ -16,7 +16,8 @@
  *   - the same grammar in every mode: space = AND, comma = OR, a leading ! = NOT,
  *     ? = the value is empty or unavailable, !? = it has a value
  *   - text: word (contains), "two words", =exact, ^starts, ends$, /regex/
- *   - number, percentage, money: >10 >=10 <50 <=50 =22 !=22, ranges 10..50 / ..50 / 10..,
+ *   - number, percentage, money: ranges 10..50 / ..50 / 10.. (both ends included; the short form of
+ *     >=10 <=50), >10 >=10 <50 <=50 =22 !=22,
  *     K M B T suffixes (>10B), an optional $ or %
  *   - date, date and time: the same operators and ranges over dates written as 2024,
  *     2024-06, 2024-06-15 or 2024-06-15T14:30; a partial date is the whole period
@@ -44,7 +45,7 @@ const COL_TYPE_CLASSES: Record<ColType, string> = {
 };
 
 const COL_TYPE_PLACEHOLDERS: Record<ColType, string> = {
-  string: 'apple !pie', number: '>10 <50', percent: '>5 <20', currency: '>1B', date: '>2024-06', datetime: '>2024-06-01T09:30', time: '>09:30 <16:00',
+  string: 'apple !pie', number: '10..50', percent: '5..20', currency: '>1B', date: '>2024-06', datetime: '>2024-06-01T09:30', time: '09:30..16:00',
 };
 
 /**
@@ -68,12 +69,12 @@ const COL_TYPE_HELP: Record<ColType, string> = {
   ].join('\n'),
   number: [
     'Number filter, one example a line:',
+    '10..50 - from 10 to 50 (10 and 50 included)',
+    '..50 - up to 50 (50 included)',
+    '10.. - from 10 (10 included)',
     '>10 - above 10 (also >= < <= =22 !=22)',
-    '10..50 - from 10 to 50',
-    '..50 - up to 50',
-    '10.. - from 10',
     '>1.5K - suffixes K M B T',
-    '>10 <50 - a space = AND: above 10 and below 50',
+    '>10 <50 - a space = AND: above 10 and below 50 (10 and 50 excluded)',
     '<10,>50 - a comma = OR: below 10 or above 50',
     '!10..50 - NOT: outside 10 to 50',
     '? - unavailable',
@@ -81,10 +82,10 @@ const COL_TYPE_HELP: Record<ColType, string> = {
   ].join('\n'),
   percent: [
     'Percentage filter, one example a line:',
+    '10..15 - from 10% to 15% (10% and 15% included)',
     '>5 - above 5%',
-    '10..15 - from 10% to 15%',
     '=12.5 - rounds like the shown value',
-    '>5 <20 - a space = AND: above 5% and below 20%',
+    '>5 <20 - a space = AND: above 5% and below 20% (5% and 20% excluded)',
     '<0,>10 - a comma = OR: below 0% or above 10%',
     '!10..15 - NOT: outside 10% to 15%',
     '? - unavailable',
@@ -92,11 +93,11 @@ const COL_TYPE_HELP: Record<ColType, string> = {
   ].join('\n'),
   currency: [
     'Money filter, one example a line:',
+    '10..20 - from $10 to $20 ($10 and $20 included)',
+    '..500M - up to 500 million (500 million included)',
     '>1B - above 1 billion (suffixes K M B T)',
     '>$1B - the same: the $ is optional',
-    '..500M - up to 500 million',
-    '10..20 - from $10 to $20',
-    '>10 <50 - a space = AND: above $10 and below $50',
+    '>10 <50 - a space = AND: above $10 and below $50 ($10 and $50 excluded)',
     '<10,>50 - a comma = OR: below $10 or above $50',
     '!10..20 - NOT: outside $10 to $20',
     '? - unavailable',
@@ -129,8 +130,8 @@ const COL_TYPE_HELP: Record<ColType, string> = {
   ].join('\n'),
   time: [
     'Time filter, one example a line:',
+    '09:30..16:00 - from 09:30 to 16:00 (both minutes included)',
     '>09:30 - after 09:30',
-    '09:30..16:00 - from 09:30 to 16:00',
     '=12:00 - the whole minute',
     '>09:30 <16:00 - a space = AND: both hold',
     '<09:30,>16:00 - a comma = OR: before 09:30 or after 16:00',

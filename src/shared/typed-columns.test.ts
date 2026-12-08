@@ -168,6 +168,11 @@ test('every example of the filter help and every placeholder is a filter its typ
 test('the examples of the help do what their line says: a space is AND, a comma is OR, ! is NOT', () => {
   const kept = (f: string, type: ColumnType, values: string[]) => filterRows(values, [{ key: 'v', text: (r: string) => r }], { v: type }, { v: f });
   expect(kept('>10 <50', 'number', ['5', '30', '60'])).toEqual(['30']);
+  // a range includes both ends, the AND of two strict comparisons excludes them (owner 2026-12-08: 10..50 is the short form)
+  expect(kept('10..50', 'number', ['5', '10', '30', '50', '60'])).toEqual(['10', '30', '50']);
+  expect(kept('>10 <50', 'number', ['10', '30', '50'])).toEqual(['30']);
+  expect(kept('10..15', 'percent', ['9.9%', '10%', '15%', '15.1%'])).toEqual(['10%', '15%']);
+  expect(kept('09:30..16:00', 'time', ['09:29', '09:30', '16:00', '16:01'])).toEqual(['09:30', '16:00']);
   expect(kept('<10,>50', 'number', ['5', '30', '60'])).toEqual(['5', '60']);
   expect(kept('!10..50', 'number', ['30', '60'])).toEqual(['60']);
   expect(kept('<10,>50', 'currency', ['$5.00', '$30.00', '$60.00'])).toEqual(['$5.00', '$60.00']);
