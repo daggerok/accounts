@@ -1,6 +1,7 @@
 /// <reference lib="esnext" />
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Check } from './Check';
 import { clearChoices, listButtons, pickAll, pickedChoices, toggleChoice, type ChoiceMatch } from '../../shared/choice-filter';
 import { t } from '../app/i18n';
 import { SlidersIcon } from './icons';
@@ -56,7 +57,7 @@ export function ChoiceFilter({ label, choices, value, onChange, match = 'exact' 
             const on = picked.indexOf(c) >= 0;
             return (
               <label key={c} role="option" aria-selected={on} className="flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-md px-2 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-700" data-choice={c}>
-                <input type="checkbox" checked={on} onChange={() => onChange(toggleChoice(value, c, match))} />{c}
+                <Check bare checked={on} label={c} onChange={() => onChange(toggleChoice(value, c, match))} />{c}
               </label>
             );
           })}
