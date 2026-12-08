@@ -22,6 +22,9 @@ export const TYPE_HELP: Record<ColumnType, readonly string[]> = {
     'Text filter, one example a line:',
     'apple pie - a space = AND: both words',
     'apple,pear - a comma = OR: either word',
+    'apple and pie - and or && = a space (AND)',
+    'apple or pear - or or || = a comma (OR)',
+    '"or" - the word or itself (quoted)',
     '!apple - without the word (NOT)',
     '"apple pie" - the exact phrase',
     '=apple - exactly this text',
@@ -36,6 +39,9 @@ export const TYPE_HELP: Record<ColumnType, readonly string[]> = {
     '10..50 - from 10 to 50 (10 and 50 included)',
     '..50 - up to 50 (50 included)',
     '10.. - from 10 (10 included)',
+    '10+ - 10 and above (same as 10..)',
+    '50- - 50 and below (same as ..50)',
+    '10+ 50- - a space = AND: same as 10..50',
     '>10..50 - above 10 up to 50 (10 left out)',
     '10..<50 - from 10 below 50 (50 left out)',
     '..<50 - below 50',
@@ -43,6 +49,8 @@ export const TYPE_HELP: Record<ColumnType, readonly string[]> = {
     '>1.5K - suffixes K M B T',
     '>10 <50 - a space = AND: above 10 and below 50 (10 and 50 excluded)',
     '<10,>50 - a comma = OR: below 10 or above 50',
+    '>10 and <50 - and or && = a space (AND)',
+    '<10 or >50 - or or || = a comma (OR)',
     '!10..50 - NOT: outside 10 to 50',
     '? - unavailable',
     '!? - available',
@@ -51,6 +59,8 @@ export const TYPE_HELP: Record<ColumnType, readonly string[]> = {
     'Percentage filter, one example a line:',
     '10..15 - from 10% to 15% (10% and 15% included)',
     '>10..15 - above 10% up to 15% (10% left out)',
+    '5+ - 5% and above (5% included)',
+    '0- - 0% and below (0% included)',
     '..<0 - below 0%',
     '>5 - above 5%',
     '=12.5 - rounds like the shown value',
@@ -65,6 +75,8 @@ export const TYPE_HELP: Record<ColumnType, readonly string[]> = {
     '10..20 - from $10 to $20 ($10 and $20 included)',
     '>10..<20 - above $10 and below $20 (both left out)',
     '..500M - up to 500 million (500 million included)',
+    '1B+ - 1 billion and above (1 billion included)',
+    '500M- - 500 million and below (same as ..500M)',
     '>1B - above 1 billion (suffixes K M B T)',
     '>$1B - the same: the $ is optional',
     '>10 <50 - a space = AND: above $10 and below $50 ($10 and $50 excluded)',
@@ -80,6 +92,8 @@ export const TYPE_HELP: Record<ColumnType, readonly string[]> = {
     '2024-06 - the whole month',
     '2024-01..2024-06 - from January to June 2024',
     '2024-01..<2024-06 - from January until June 2024 (June left out)',
+    '2024-06+ - from June 2024 on (June included)',
+    '2024- - up to the end of 2024',
     'today - also yesterday',
     '-7d.. - the last 7 days (d w m y = days weeks months years; + ahead)',
     '>2024-01 <2024-07 - a space = AND: both hold',
@@ -92,6 +106,7 @@ export const TYPE_HELP: Record<ColumnType, readonly string[]> = {
     '>2024-06-01T09:30 - after that minute',
     '2024-06-01 - the whole day',
     '2024-01..2024-06 - from January to June 2024',
+    '2024-06-01+ - from that day on (the day included)',
     'today - the whole day of today',
     '-7d.. - the last 7 days',
     '>2024-06-01T09:30 <2024-06-01T16:00 - a space = AND: both hold',
@@ -103,6 +118,8 @@ export const TYPE_HELP: Record<ColumnType, readonly string[]> = {
     'Time filter, one example a line:',
     '09:30..16:00 - from 09:30 to 16:00 (both minutes included)',
     '09:30..<16:00 - from 09:30 until 16:00 (16:00 left out)',
+    '16:00+ - from 16:00 on (16:00 included)',
+    '09:30- - up to 09:30 (09:30 included)',
     '>09:30 - after 09:30',
     '=12:00 - the whole minute',
     '>09:30 <16:00 - a space = AND: both hold',
@@ -116,6 +133,7 @@ export const TYPE_HELP: Record<ColumnType, readonly string[]> = {
     '>=4 - payments a year: 4 or more',
     '2..12 - from 2 to 12 payments a year (2 and 12 included)',
     '>2..12 - above 2 up to 12 payments a year (2 left out)',
+    '4+ - 4 or more payments a year (same as >=4)',
     '>=2 <=4 - a space = AND: both hold',
     'monthly,quarterly - a comma = OR: either one',
     '!monthly - NOT: any but monthly',
@@ -244,9 +262,11 @@ export function sortRows<T>(rows: T[], col: TypedColumn<T>, type: ColumnType, di
 /** a filter expression for a column type, in the engine's grammar; null when empty, `ok: false` with the reason when it cannot be read */
 export function compile(input: string, type: ColumnType, now: number = Date.now()): CompiledFilter | null {
   if (type === 'frequency') {
-    // words become payments a year, then it is a number filter: monthly = 12, >=quarterly = >=4, !annually = !1
+    // words become payments a year, then it is a number filter: monthly = 12, >=quarterly = >=4, !annually = !1;
+    // and, or stay for the engine (AND, OR)
     let bad = '';
     const numbers = input.replace(/[A-Za-z][A-Za-z-]*/g, (word: string) => {
+      if (/^(and|or)$/i.test(word)) return word;
       const n = wordPerYear(word);
       if (Number.isNaN(n)) { bad = bad || word; return word; }
       return String(n);
