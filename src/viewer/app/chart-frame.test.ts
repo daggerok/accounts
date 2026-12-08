@@ -35,13 +35,13 @@ test('a flat series still has a span: one level, in the middle of the plot', () 
   expect(f.y(50)).toBeCloseTo(f.pad.t + f.h / 2, 10);
 });
 
-test('bodyOf: 70% of the slot within 1 and 32 px; a 4 px slot (the floor) draws a 3 px body and a 1 px gap', () => {
-  expect(bodyOf(25)).toBe(17);
+test('bodyOf: 80% of the slot, no upper limit, at least 1 px; a 4 px slot (the floor) draws a 3 px body and a 1 px gap', () => {
+  expect(bodyOf(25)).toBe(20);
   expect(bodyOf(0.2)).toBe(1);
-  expect(bodyOf(500)).toBe(32);
+  expect(bodyOf(500)).toBe(400);
   expect(bodyOf(4)).toBe(3);
-  expect(bodyOf(5)).toBe(3);
-  expect(bodyOf(10)).toBe(7);
+  expect(bodyOf(5)).toBe(4);
+  expect(bodyOf(10)).toBe(8);
   expect(candlesThatFit(288)).toBe(72);
   expect(candlesThatFit(290)).toBe(72);
   expect(candlesThatFit(2)).toBe(1);
@@ -73,7 +73,7 @@ test('timeSlots: each candle in the middle of its bucket, an empty bucket an emp
   const ends = [7, 21, 28];
   const s = timeSlots(starts, ends, { from: 0, to: 2 }, frame, 7);
   expect(s.slot).toBe(70);
-  expect(s.body).toBe(32);
+  expect(s.body).toBe(56);
   expect([0, 1, 2].map(s.x)).toEqual([39, 179, 249]);
   expect(s.days).toEqual([3.5, 17.5, 24.5]);
   // 100 px = day 9.6: the empty week, nearer the first candle; 150 px = day 14.6, over the second

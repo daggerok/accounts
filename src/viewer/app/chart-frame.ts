@@ -42,8 +42,12 @@ export function chartFrame({ values, at, width, height, label, lastDate }: { val
   return { min, max, levels, pad, w, h, y, columns: columnsAt(at.map((f) => f * w), w, rowGap, dateWidth) };
 }
 
-/** the widest a candle body gets, so three yearly candles on a wide chart do not turn into blocks */
-export const MAX_CANDLE_BODY = 32;
+/**
+ * A candle body takes this share of its slot, whatever the interval (owner 2026-12-07: "why not to use wider candles so
+ * spaces in between candles will be smaller ... candle near to other candle ... not matter timeframe"): no upper limit,
+ * three yearly candles on a wide chart are wide too
+ */
+export const CANDLE_BODY_SHARE = 0.8;
 /**
  * The narrowest a candle gets (owner 2026-12-07: "at some point if candle bodies are too thin we simply should stop
  * making them thinner"): a 3 px body and a 1 px gap. Zooming out stops there; the rest of the series is reached by panning
@@ -68,14 +72,14 @@ export interface Placing {
 export interface Slots extends Placing {
   /** the width of one bucket's slot */
   slot: number;
-  /** the body width of a candle: 70% of the slot within 1 and MAX_CANDLE_BODY px; at the floor (a 4 px slot) 3 px */
+  /** the body width of a candle: CANDLE_BODY_SHARE of the slot, at least 1 px; at the floor (a 4 px slot) 3 px */
   body: number;
 }
 
-/** the body of a candle in a slot `slot` px wide: 70% of it within 1 and MAX_CANDLE_BODY px, 3 px at the 4 px floor */
+/** the body of a candle in a slot `slot` px wide: CANDLE_BODY_SHARE of it, at least 1 px, 3 px at the 4 px floor */
 export function bodyOf(slot: number): number {
-  const seventy = Math.floor(slot * 0.7);
-  return Math.min(MAX_CANDLE_BODY, slot >= MIN_CANDLE_PX ? Math.max(MIN_CANDLE_PX - 1, seventy) : Math.max(1, seventy));
+  const share = Math.floor(slot * CANDLE_BODY_SHARE);
+  return slot >= MIN_CANDLE_PX ? Math.max(MIN_CANDLE_PX - 1, share) : Math.max(1, share);
 }
 
 /** the item of a window whose day is nearest to `day` */
