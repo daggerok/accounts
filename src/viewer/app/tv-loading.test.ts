@@ -46,3 +46,21 @@ test('a frame put into the chart box stays invisible until it has loaded, then s
   // the box under the frame has the chart's own card colour in each theme
   expect([tvCard(true), tvCard(false)]).toEqual(['#0f172a', '#ffffff']);
 });
+
+test('the box hears when its chart shows, once, so its loading overlay can go', async () => {
+  const { hideUntilLoaded } = await import('./tv-chart');
+  const box = document.createElement('div');
+  document.body.appendChild(box);
+  let shown = 0;
+  const stop = hideUntilLoaded(box, 5, () => { shown += 1; });
+  const frame = document.createElement('iframe');
+  box.appendChild(frame);
+  await new Promise((r) => setTimeout(r, 0));
+  expect(shown).toBe(0);
+  frame.dispatchEvent(new Event('load'));
+  expect(shown).toBe(1);
+  // the longest wait after the load changes nothing
+  await new Promise((r) => setTimeout(r, 20));
+  expect(shown).toBe(1);
+  stop();
+});
