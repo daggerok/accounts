@@ -25,6 +25,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       script-sha: ${{ steps.sha.outputs.sha }}
+      version: ${{ steps.sha.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       # a third-party action: pinned to the commit of its tag, dependabot moves the pin
@@ -37,7 +38,9 @@ jobs:
       # postbuild also bundles the userscript here: its sha is what the assemble job compares the clean copy with
       - run: bun run build-github-pages
       - id: sha
-        run: echo "sha=$(sha256sum dist/accounts-sync.user.js | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "sha=$(sha256sum dist/accounts-sync.user.js | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "version=$(jq -r .version dist/version.json)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: viewer
@@ -97,7 +100,7 @@ jobs:
         with:
           path: './dist'
   deploy:
-    needs: assemble
+    needs: [viewer, assemble]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -110,3 +113,22 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+      # what is live: version.json carries this commit's sha and the script carries this build's version (review OPS4);
+      # Pages can take a moment to serve the new files, so 6 tries 10 s apart; a red run mails the owner
+      - name: Confirm what is live
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          VERSION: ${{ needs.viewer.outputs.version }}
+        run: |
+          for i in 1 2 3 4 5 6; do
+            live=$(curl -fsS "${PAGE_URL}version.json?t=${GITHUB_SHA}" | jq -r .sha) || live=""
+            script=$(curl -fsS "${PAGE_URL}accounts-sync.user.js?t=${GITHUB_SHA}" | sed -n 's|^// @version  *||p' | head -n 1) || script=""
+            echo "try $i: live sha ${live:-none}, live script version ${script:-none}"
+            if [ "$live" = "$GITHUB_SHA" ] && [ "$script" = "$VERSION" ]; then
+              echo "live: $GITHUB_SHA, script $VERSION"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::the live site does not serve this build (expected sha $GITHUB_SHA, script $VERSION)"
+          exit 1
