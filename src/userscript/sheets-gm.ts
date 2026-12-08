@@ -78,9 +78,11 @@ export type TabChunks = Partial<Record<string, ChunkPrint[]>>;
  * or with the same content as its last write (`prints`), then mark the written ones in fidelity_updates. Returns the
  * sets written and the prints to keep. `chunks`: the parts of fidelity_transactions as last written to this spreadsheet
  * (sync.ts pushTransactions); `starting` is called right before a set is written, so the caller can drop what it keeps
- * about that set first: a write cut short (an error, the page left) must not leave prints that claim the new content
+ * about that set first: a write cut short (an error, the page left) must not leave prints that claim the new content.
+ * `laidOut`: fidelity_updates of this spreadsheet is in DATA_SETS order already (sync.ts markUpdated); `laidOut` comes back
+ * true once a mark went in, so the caller keeps it for the next run
  */
-export async function writeSets(sets: readonly DataSet[], data: SetData, prints: Prints, g: GoogleHandoff, fetcher: FetchLike, log: (line: string) => void, more: { chunks?: TabChunks; starting?: (set: DataSet) => void } = {}): Promise<{ done: DataSet[]; prints: Prints; chunks: TabChunks }> {
+export async function writeSets(sets: readonly DataSet[], data: SetData, prints: Prints, g: GoogleHandoff, fetcher: FetchLike, log: (line: string) => void, more: { chunks?: TabChunks; starting?: (set: DataSet) => void; laidOut?: boolean } = {}): Promise<{ done: DataSet[]; prints: Prints; chunks: TabChunks; laidOut: boolean }> {
   const client = clientOf(g, fetcher);
   const done: DataSet[] = [];
   const next: Prints = { ...prints };
@@ -111,8 +113,8 @@ export async function writeSets(sets: readonly DataSet[], data: SetData, prints:
     done.push(set);
     tabs = null; // the write may have added tabs
   }
-  if (done.length) await markUpdated(client, done, new Date().toISOString());
-  return { done, prints: next, chunks };
+  if (done.length) await markUpdated(client, done, new Date().toISOString(), !!more.laidOut);
+  return { done, prints: next, chunks, laidOut: !!more.laidOut || done.length > 0 };
 }
 
 /**
@@ -124,8 +126,8 @@ export async function writeSets(sets: readonly DataSet[], data: SetData, prints:
  */
 export const setsAfterRead = (job: boolean): DataSet[] => (job ? ['summary', 'positions', 'transactions', 'betas', 'ranges', 'performance', 'taxes'] : ['summary', 'positions']);
 
-/** what the script keeps in Tampermonkey storage about its writes (main.ts PRINTS_KEY), for one spreadsheet */
-export interface KeptPrints { id?: string; prints?: Prints; chunks?: TabChunks }
+/** what the script keeps in Tampermonkey storage about its writes (main.ts PRINTS_KEY), for one spreadsheet; `laidOut`: its fidelity_updates is in DATA_SETS order */
+export interface KeptPrints { id?: string; prints?: Prints; chunks?: TabChunks; laidOut?: boolean }
 
 /**
  * writeSets with the prints kept in storage. They belong to one spreadsheet: a new one gets every set. Right before the
@@ -142,9 +144,9 @@ export async function writeKept(sets: readonly DataSet[], data: SetData, g: Goog
     delete prints.transactions;
     const chunks: TabChunks = { ...(kept.chunks ?? {}) };
     delete chunks[TRANSACTIONS.name];
-    storage.set({ id: g.spreadsheetId, prints, chunks });
+    storage.set({ id: g.spreadsheetId, prints, chunks, laidOut: !!kept.laidOut });
   };
-  const { done, prints, chunks } = await writeSets(sets, data, same ? kept.prints ?? {} : {}, g, fetcher, () => {}, { chunks: same ? kept.chunks ?? {} : {}, starting });
-  storage.set({ id: g.spreadsheetId, prints, chunks });
+  const { done, prints, chunks, laidOut } = await writeSets(sets, data, same ? kept.prints ?? {} : {}, g, fetcher, () => {}, { chunks: same ? kept.chunks ?? {} : {}, starting, laidOut: same && !!kept.laidOut });
+  storage.set({ id: g.spreadsheetId, prints, chunks, laidOut });
   return done;
 }

@@ -317,7 +317,28 @@ export class SheetsClient {
    */
   async writeRowEdits<T>(spec: TabSpec<T>, tab: TabInfo, edits: { updates: { row: number; cells: Cell[] }[]; clears: number[]; appendAt: number; appends: Cell[][] }): Promise<void> {
     const blank: Cell[] = spec.columns.map(() => '');
-    const changed = edits.updates.concat(edits.clears.map((row) => ({ row, cells: blank }))).sort((a, b) => a.row - b.row);
+    await this.writeRowsAt(spec, edits.updates.concat(edits.clears.map((row) => ({ row, cells: blank }))));
+    const need = edits.appendAt - 1 + edits.appends.length;
+    if (edits.appends.length && need > tab.rows && tab.sheetId >= 0) {
+      await this.call('POST', this.base + ':batchUpdate', { requests: [{ appendDimension: { sheetId: tab.sheetId, dimension: 'ROWS', length: need - tab.rows } }] }, 'add rows to ' + spec.name);
+      this.remember({ title: tab.title, sheetId: tab.sheetId, rows: need, frozenRows: tab.frozenRows });
+    }
+    for (let start = 0; start < edits.appends.length;) {
+      let size = 0;
+      let end = start;
+      while (end < edits.appends.length && (end === start || size < CHUNK_CHARS)) { size += JSON.stringify(edits.appends[end]).length; end += 1; }
+      const cells = 'A' + (edits.appendAt + start) + ':' + spec.lastCol + (edits.appendAt + end - 1);
+      await this.call('PUT', this.base + '/values/' + enc(spec.name, cells) + '?valueInputOption=RAW', { range: a1(spec.name, cells), majorDimension: 'ROWS', values: edits.appends.slice(start, end) }, 'add rows to ' + spec.name);
+      start = end;
+    }
+  }
+
+  /**
+   * These rows (by sheet row number, inside the grid) in ONE values:batchUpdate per part under CHUNK_CHARS, rows next to each other in
+   * one range, with no read first and nothing else in the tab touched. A range past the grid or a missing tab is a 400
+   */
+  async writeRowsAt<T>(spec: TabSpec<T>, rows: { row: number; cells: Cell[] }[]): Promise<void> {
+    const changed = rows.slice().sort((a, b) => a.row - b.row);
     const data: { range: string; majorDimension: string; values: Cell[][] }[] = [];
     changed.forEach((e) => {
       const last = data[data.length - 1];
@@ -334,19 +355,6 @@ export class SheetsClient {
       let end = start;
       while (end < data.length && (end === start || size < CHUNK_CHARS)) { size += JSON.stringify(data[end]!.values).length; end += 1; }
       await this.call('POST', this.base + '/values:batchUpdate', { valueInputOption: 'RAW', data: data.slice(start, end) }, 'update rows of ' + spec.name);
-      start = end;
-    }
-    const need = edits.appendAt - 1 + edits.appends.length;
-    if (edits.appends.length && need > tab.rows && tab.sheetId >= 0) {
-      await this.call('POST', this.base + ':batchUpdate', { requests: [{ appendDimension: { sheetId: tab.sheetId, dimension: 'ROWS', length: need - tab.rows } }] }, 'add rows to ' + spec.name);
-      this.remember({ title: tab.title, sheetId: tab.sheetId, rows: need, frozenRows: tab.frozenRows });
-    }
-    for (let start = 0; start < edits.appends.length;) {
-      let size = 0;
-      let end = start;
-      while (end < edits.appends.length && (end === start || size < CHUNK_CHARS)) { size += JSON.stringify(edits.appends[end]).length; end += 1; }
-      const cells = 'A' + (edits.appendAt + start) + ':' + spec.lastCol + (edits.appendAt + end - 1);
-      await this.call('PUT', this.base + '/values/' + enc(spec.name, cells) + '?valueInputOption=RAW', { range: a1(spec.name, cells), majorDimension: 'ROWS', values: edits.appends.slice(start, end) }, 'add rows to ' + spec.name);
       start = end;
     }
   }
