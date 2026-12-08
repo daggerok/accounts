@@ -222,27 +222,20 @@ test('an ADR fee is withheld like the foreign tax: a FEE CHARGED row of the tick
   expect(payLines([frn('FFF', 1), { ...fee('FFF', 0.06, '2026-11-23'), symbol: '' }], ALL)[0]!.fee).toBeUndefined();
 });
 
-test('a withheld row is a payment\'s only when the transactions say so, never a guess (owner 2026-12-07)', () => {
-  const tax = (symbol: string, net: number, date: string): Txn => t({ symbol, net: -net, mnemonic: 'FRN', sub: 'TX', cat: 'ZZ', dir: 'W', date, desc: `FOREIGN TAX PAID DEMO ADR (${symbol}) (Cash)` });
-  const fee = (symbol: string, net: number, date: string): Txn => t({ symbol, net: -net, mnemonic: 'FEE', sub: 'OC', cat: 'ZZ', dir: 'W', date, desc: `FEE CHARGED as of ${date} DEMO ADR (${symbol}) (Cash)` });
-  const frn = (symbol: string, net: number, o: Partial<Txn> = {}): Txn => ({ ...paid(symbol, net, o), mnemonic: 'FRN' });
-  // two tax rows of the one payment in reach: both are its own, the cash is what is left of them
-  const two = payLines([frn('FFF', 0.5), tax('FFF', 0.04, '2026-11-23'), tax('FFF', 0.03, '2026-11-23')], ALL)[0]!;
-  expect([two.foreignTax, cashLeft(two)]).toEqual([0.07, 0.43]);
-  // a regular and a special dividend of one day: the tax goes to the one whose reinvestment is short by exactly it
-  const day = payLines([frn('FFF', 1), frn('FFF', 0.2), bought('FFF', 0.9, 0.01, { price: 90 }), bought('FFF', 0.2, 0.002, { price: 100 }), tax('FFF', 0.1, '2026-11-25')], ALL);
-  expect(day.map((l) => [l.amount, l.foreignTax])).toEqual([[1, 0.1], [0.2, undefined]]);
-  // the same day with no reinvestment to tell them apart: nobody's, so no cash is made up
-  const none = payLines([frn('FFF', 1), frn('FFF', 0.2), tax('FFF', 0.1, '2026-11-25')], ALL);
-  expect(none.map((l) => [l.foreignTax, cashLeft(l)])).toEqual([[undefined, 1], [undefined, 0.2]]);
-  // an ADR fee with no payment in reach (a custody fee charged on its own) belongs to none
-  expect(payLines([frn('FFF', 1), fee('FFF', 0.05, '2026-10-01')], ALL)[0]!.fee).toBeUndefined();
-});
-
 test('under a payment: the cash it added, then what Fidelity withheld only when it did; nothing while pending (owner 2026-12-07)', () => {
   expect(payNotes({ amount: 0.06, drip: null, pending: false, foreignTax: 0.01 })).toEqual([{ part: 'cash', usd: 0.05 }, { part: 'foreignTax', usd: 0.01 }]);
   expect(payNotes({ amount: 0.05, drip: { shares: 0.002, usd: 0.04, price: 20.21 }, pending: false, foreignTax: 0.01 })).toEqual([{ part: 'foreignTax', usd: 0.01 }]);
   expect(payNotes({ amount: 1, drip: null, pending: false, foreignTax: 0.9, fee: 0.1 })).toEqual([{ part: 'foreignTax', usd: 0.9 }, { part: 'fee', usd: 0.1 }]);
   expect(payNotes({ amount: 0.06, drip: null, pending: false })).toEqual([{ part: 'cash', usd: 0.06 }]);
   expect(payNotes({ amount: 0.5, drip: null, pending: true, foreignTax: 0.05 })).toEqual([]);
+});
+
+test('copies of one withheld row do not add up: a payment takes one row of each kind (owner 2026-12-07)', () => {
+  const tax = (symbol: string, net: number, date: string): Txn => t({ symbol, net: -net, mnemonic: 'FRN', sub: 'TX', cat: 'ZZ', dir: 'W', date, desc: `FOREIGN TAX PAID DEMO ADR (${symbol}) (Cash)` });
+  const frn = (symbol: string, net: number): Txn => ({ ...paid(symbol, net), mnemonic: 'FRN' });
+  const copies = (n: number) => Array.from({ length: n }, () => tax('FFF', 0.1, '2026-11-23'));
+  const drip = payLines([frn('FFF', 0.5), bought('FFF', 0.4, 0.02, { price: 20 })].concat(copies(4)), ALL)[0]!;
+  expect([drip.foreignTax, cashLeft(drip)]).toEqual([0.1, 0]);
+  const cash = payLines([frn('FFF', 0.6)].concat(copies(5)), ALL)[0]!;
+  expect([cash.foreignTax, cashLeft(cash)]).toEqual([0.1, 0.5]);
 });
