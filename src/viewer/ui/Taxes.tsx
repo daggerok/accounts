@@ -15,7 +15,7 @@ import { BalanceHead, FactRow } from './BalanceHead';
 import { Card } from './Card';
 import { Empty } from './Empty';
 import { FillBar } from './FillBar';
-import { DASH, maskAccount, pct, rate, siteDate, usd, usd0 } from './format';
+import { DASH, maskAccount, pct, rate, siteDate, usd, usd0 } from '../app/format';
 import { PayCard } from './PayTaxes';
 import { noteText } from './taxNotes';
 import { TotalTaxCard } from './TotalTax';

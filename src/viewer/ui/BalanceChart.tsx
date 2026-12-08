@@ -11,7 +11,7 @@ import { t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
 import { CandleChart } from './CandleChart';
 import { ChartControls } from './ChartControls';
-import { shortUsd, usd } from './format';
+import { shortUsd, usd } from '../app/format';
 import { LineChart } from './LineChart';
 import { Pills } from './Pills';
 import { ChangeRow } from './BalanceHead';

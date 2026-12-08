@@ -12,7 +12,7 @@ import { upcomingTax } from '../app/upcoming-tax';
 import { TaxSplitRow } from './TaxSplit';
 import type { HeadColumn } from './TypedHead';
 import { ZOOM_HEAD, ZoomTable } from './ZoomTable';
-import { maskAccount, qty, signedQty, signedUsd, siteDate, usd } from './format';
+import { maskAccount, qty, signedQty, signedUsd, siteDate, usd } from '../app/format';
 
 // the big ex-dividend table (owner 2026-11-24: every value on one line, wide, easy to read): the total on top, one row
 // per symbol, and when it sits in several accounts one line per account under it, named, in the Accounts card order;

@@ -6,7 +6,7 @@ import { sourceTone, type AdpSourceChip } from '../app/adp-sources';
 import { workforce } from '../app/data';
 import { t } from '../app/i18n';
 import { TONE_CLASS } from './taxTone';
-import { pct, siteDate, usd } from './format';
+import { pct, siteDate, usd } from '../app/format';
 import { useStore } from './useStore';
 
 // The 401k contribution rates under the Contributions card's sums (owner 2026-12-05, option b): Roth, Pre-tax, Employer

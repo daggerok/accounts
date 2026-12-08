@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 import { t } from '../app/i18n';
 import { CopyValue } from './CopyValue';
-import { clipNumber, qty, signedQty, signedUsd, usd } from './format';
+import { clipNumber, qty, signedQty, signedUsd, usd } from '../app/format';
 
 // A DRIP number the same way everywhere (Positions columns, Upcoming dividends): plus = still to buy, plain; minus = the
 // next payout already buys 0.001 share, green; the Min. DRIP columns plain. A click copies the number (CopyValue)

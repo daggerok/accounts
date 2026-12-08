@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { pct, usd } from './format';
+import { pct, usd } from '../app/format';
 import { TONE_CLASS } from './taxTone';
 import type { TaxTone } from '../app/qualified';
 

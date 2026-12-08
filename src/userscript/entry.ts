@@ -6,12 +6,8 @@
 // tab to the page it reads. A deep address on an expired session had ended on mykplan's "You have successfully logged off"
 /** a tab the script or the viewer opened this long ago still counts as just opened (time for a sign-in on the way) */
 export const ENTRY_FRESH_MS = 10 * 60 * 1000;
-/** the name of the Fidelity tab the viewer opens and reuses (data.ts openFidelity) */
-export const FIDELITY_TAB_NAME = 'accounts-sync';
 /** when the tab was last on Positions (its sessionStorage): Summary after that is the owner's own visit and stays */
 export const REACHED_POSITIONS = 'accounts.reachedPositionsAt';
-/** the viewer's message before it opens a site tab: the script notes the time (the same mark as its own openings) */
-export const OPENED_MESSAGE = 'accounts:opened';
 
 /**
  * Fidelity: a tab opened at Summary (the start page) by the script or the viewer a moment ago goes on to Positions once

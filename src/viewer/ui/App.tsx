@@ -40,7 +40,7 @@ import { TabLine } from './TabLine';
 import { Summary } from './Summary';
 import { Taxes } from './Taxes';
 import { animate } from './animate';
-import { readTime } from './format';
+import { readTime } from '../app/format';
 import { GutterScrollbars } from './GutterScrollbars';
 import { ScopeSummary } from './ScopeSummary';
 import { SummaryViewSwitch } from './SummaryViewSwitch';

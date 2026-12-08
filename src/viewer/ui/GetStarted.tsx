@@ -6,7 +6,7 @@ import { APP_VERSION, isOlder } from '../app/version';
 import { connectGoogle, createSpreadsheet, disconnectGoogle, loadFromSheets, sheets, switchSpreadsheet } from '../app/google';
 import { TAB_NAMES } from '../../shared/sheets/tabs';
 import { lang, t } from '../app/i18n';
-import { readTime } from './format';
+import { readTime } from '../app/format';
 import { MaskedField, RevealCopy } from './MaskedField';
 import { useStore } from './useStore';
 

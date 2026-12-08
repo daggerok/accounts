@@ -39,7 +39,7 @@ import { Empty } from './Empty';
 import { FillBar } from './FillBar';
 import { HeadGroup } from './HeadGroup';
 import { lang, t } from '../app/i18n';
-import { maskAccount, pct, qty, signedUsd, siteDate, usd, usd0 } from './format';
+import { maskAccount, pct, qty, signedUsd, siteDate, usd, usd0 } from '../app/format';
 
 // the Income tiles' and chips' words: received this month / the month's total
 const INCOME_NAME = (): Partial<Record<Span, string>> => ({ MTD: t('MTD / M'), QTD: t('QTD / Q'), YTD: t('YTD / Y') });

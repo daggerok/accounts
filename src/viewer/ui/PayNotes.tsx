@@ -3,7 +3,7 @@ import { payNotes, type PayLine, type PayNote } from '../app/activity';
 import { t } from '../app/i18n';
 import type { TaxTone } from '../app/qualified';
 import { TONE_CLASS } from './taxTone';
-import { usd } from './format';
+import { usd } from '../app/format';
 
 const TEXT: Record<PayNote['part'], string> = { cash: 'Cash: {usd}', foreignTax: '-{usd} foreign taxes', fee: '-{usd} ADR fee' };
 const DATA: Record<PayNote['part'], string> = { cash: 'cash-left', foreignTax: 'foreign-tax', fee: 'adr-fee' };

@@ -8,7 +8,7 @@ import { clearNoticeLogs, ownNoticeLog, scriptNoticeLog } from '../app/notice-lo
 import { closeNotices } from '../app/notices-page';
 import { prefs, setPrefs } from '../app/prefs';
 import { Card } from './Card';
-import { readTime } from './format';
+import { readTime } from '../app/format';
 import { CORNER_BUTTON, CloseIcon } from './icons';
 import { NoticeDot, NoticeSiteLabel, useNoticeLines } from './NoticeParts';
 import { Pills } from './Pills';

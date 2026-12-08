@@ -7,7 +7,7 @@ import { ACTIVITY_PAGE, nextPage } from '../app/activity';
 import { t } from '../app/i18n';
 import { NoMatch, TypedHead, type HeadColumn } from './TypedHead';
 import { ZOOM_HEAD } from './ZoomTable';
-import { qty, siteDate, usd } from './format';
+import { qty, siteDate, usd } from '../app/format';
 import { useTypedTable } from './useTypedTable';
 import { GutterScrollbars } from './GutterScrollbars';
 

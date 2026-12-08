@@ -3,7 +3,7 @@ import type { Position } from '../../shared/model';
 import { athPct, levelPct, type Timeframe } from '../../shared/price-candles';
 import { candleToday } from '../app/price-candles';
 import { athTitle, levelTitle } from './LevelHints';
-import { DASH, signedPct } from './format';
+import { DASH, signedPct } from '../app/format';
 
 /**
  * A candle level cell of Positions (`PWL %` ... `PYH %`, owner 2026-12-07): the last price against the previous candle's

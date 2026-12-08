@@ -5,7 +5,7 @@ import { t } from '../app/i18n';
 import { GainLoss } from './GainLoss';
 import type { HeadColumn } from './TypedHead';
 import { ZoomTable } from './ZoomTable';
-import { signedPct, signedUsd } from './format';
+import { signedPct, signedUsd } from '../app/format';
 
 // The top and bottom movers of the Summary: the card's lists and the lists of its ⤢ window
 // each row has its own transition name, so on % and $ the rows glide to their new places; `at` keeps the card's and

@@ -14,7 +14,7 @@ import { prefs, setPrefs } from '../app/prefs';
 import { ActivityPeriods } from './ActivityPeriods';
 import { NoMatch, TypedHead, type HeadColumn } from './TypedHead';
 import { ZOOM_HEAD } from './ZoomTable';
-import { DASH, maskAccount, pct, qty, siteDate, usd } from './format';
+import { DASH, maskAccount, pct, qty, siteDate, usd } from '../app/format';
 import { useFill } from './useFill';
 import { PHONE_QUERY, useMedia } from './useMedia';
 import { useStore } from './useStore';

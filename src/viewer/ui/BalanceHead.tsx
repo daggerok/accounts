@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { t } from '../app/i18n';
 import type { returnFacts } from '../app/pnl';
 import { GainLoss } from './GainLoss';
-import { signedUsd, usd } from './format';
+import { signedUsd, usd } from '../app/format';
 
 // The head of a balance card, one look for Fidelity Summary and ADP Summary (owner 2026-11-30: "why we have so different
 // balance headers? fix it"): the balance big on the left with its change lines under it as a table with no borders

@@ -2,7 +2,7 @@
 import { t } from '../app/i18n';
 import type { AmountSource } from '../app/tax-household';
 import { AmountField } from './AmountField';
-import { siteDate, usd0 } from './format';
+import { siteDate, usd0 } from '../app/format';
 import { SettingRow } from './SettingRow';
 
 // One amount of ⚙️ Settings -> Taxes that the ADP pay statements fill (rules/reusable-components.md: the gross wages,

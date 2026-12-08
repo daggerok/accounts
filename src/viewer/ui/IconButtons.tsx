@@ -5,7 +5,7 @@ import { awaiting, notifyOn, panelOpen, runState, setNotify, setPanelOpen, setWa
 import { LANG_FLAGS, lang, setLang, t } from '../app/i18n';
 import { mergeOn, toggleMerge } from '../app/merge';
 import { prefs, setPrefs } from '../app/prefs';
-import { clockTime } from './format';
+import { clockTime } from '../app/format';
 import { MergeIcon } from './icons';
 import { useStore } from './useStore';
 

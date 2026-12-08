@@ -7,7 +7,7 @@ import { chartFrame, timePlaces, timeShares } from '../app/chart-frame';
 import { lineWindow, spanOf, LINE_MIN } from '../app/chart-window';
 import { ChartGrid } from './ChartGrid';
 import { ChartTip } from './ChartTip';
-import { shortUsd, signedPct, siteDate, usd } from './format';
+import { shortUsd, signedPct, siteDate, usd } from '../app/format';
 import { useBoxWidth } from './useBoxWidth';
 import { useChartWindow, useSpan } from './useChartWindow';
 
