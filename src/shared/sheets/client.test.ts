@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { CHUNK_CHARS, SheetsClient, chunkPrintsOf, setRetrySleep, type ChunkPrint, type FetchLike } from './client';
 import { fakeSheets, type FakeCall } from './fake-sheets';
-import { TRANSACTIONS as FIDELITY_TRANSACTIONS, columnLetter, defineTab, growHeader, wideSpec } from './tabs';
+import { TRANSACTIONS as FIDELITY_TRANSACTIONS, columnLetter, defineTab } from './tabs';
 import type { Txn } from '../transactions';
 
 // a record shape of 11 columns (A..K) for the generic client tests (the client knows nothing about fidelity data)
@@ -228,23 +228,6 @@ test('fidelity_transactions keeps transactions that are the same in every column
   const r = await c.writeAll(FIDELITY_TRANSACTIONS, [buy, { ...buy }, { ...buy, symbol: 'ETFB' }]);
   expect(r.written).toBe(3);
   expect((await c.readRows(FIDELITY_TRANSACTIONS)).map((t) => t.symbol)).toEqual(['ETFA', 'ETFA', 'ETFB']);
-});
-
-describe('growing header (fidelity_positions_all)', () => {
-  test('a new tab gets the first columns then the sorted keys; a later read appends new keys, never reorders', async () => {
-    const fake = fakeSheets();
-    const c = new SheetsClient({ fetch: fake.fetch, getToken: async () => 'tok', spreadsheetId: 'sheet' });
-    const h1 = await c.growTabHeader('fidelity_positions_all', ['as_of', 'quantity', 'account_number', 'last_price'], growHeader);
-    expect(h1).toEqual(['as_of', 'account_number', 'account_name', 'row_type', 'symbol_name', 'symbol_description', 'last_price', 'quantity']);
-    await c.writeAll(wideSpec(h1), [{ as_of: 't', account_number: 'X1', row_type: 'POSITION', symbol_name: 'AAA', quantity: 2, last_price: 10 }]);
-    expect(fake.tabs.fidelity_positions_all.values[1]).toEqual(['t', 'X1', '', 'POSITION', 'AAA', '', 10, 2]);
-    const h2 = await c.growTabHeader('fidelity_positions_all', ['quantity', 'beta', 'alpha'], growHeader);
-    expect(h2).toEqual(h1.concat(['alpha', 'beta']));
-    expect(fake.tabs.fidelity_positions_all.values[0]).toEqual(h2);
-    await c.writeAll(wideSpec(h2), [{ account_number: 'X1', symbol_name: 'AAA', alpha: 'a' }]);
-    expect(fake.tabs.fidelity_positions_all.values[1]![8]).toBe('a');
-    expect(columnLetter(h2.length)).toBe('J');
-  });
 });
 
 test('a big tab goes in parts under the size limit, rows in order', async () => {

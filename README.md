@@ -98,7 +98,7 @@ Sheet tabs:
 | `fidelity_accounts` | one row per account: group, type, balance, gains, cost basis, income, cash | rewritten when changed |
 | `fidelity_positions` | positions now, the main columns plus every field as JSON | rewritten |
 | `fidelity_balances_daily` | balance history, one row per day and account, since each account opened | added and updated |
-| `fidelity_positions_all` | every field of every position as its own column; new fields add columns | rewritten |
+| `fidelity_positions_all` | every field of every position as its own column; nothing read it, so since 2026-12-08 it is no longer written (an existing tab stays as it was) | not written |
 | `fidelity_transactions` | the transactions history of every account | rewritten after its daily read |
 | `adp_mykplan_transactions` | the ADP 401k history: date, pay date, fund, type, category, source (roth, pretax, match, nec), quantity, price, net amount | rewritten after each read on mykplan |
 | `adp_mykplan_balances_monthly` | the 401k balance of each fund at the end of every month read and on the last price day: date, fund, quantity, price, balance | rewritten after each read on mykplan |
@@ -111,7 +111,7 @@ Sheet tabs:
 | `fidelity_tax_summary` | Fidelity's Tax Info YTD summary: account, tax year, form, box, amount, as of; the gains as form `gain-loss`, box `short-term` or `long-term` | rewritten after each read |
 | `fidelity_updates` | when each data set (summary, positions, transactions, betas, ranges, performance, taxes, adp, workforce) was last written | updated after every write |
 
-One thing has one name in every tab, the names of `fidelity_positions_all`: `account_number`, `account_name`, `symbol_name`, `symbol_description`, `quantity`, `week_52_low` and so on, all in snake_case. A tab written under earlier names gets its header renamed in place on the next write, the rows stay
+One thing has one name in every tab, Fidelity's own field names made readable: `account_number`, `account_name`, `symbol_name`, `symbol_description`, `quantity`, `week_52_low` and so on, all in snake_case. A tab written under earlier names gets its header renamed in place on the next write, the rows stay
 
 ## When Fidelity changes something
 

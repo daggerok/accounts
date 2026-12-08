@@ -4,8 +4,9 @@
 import { expect, test } from 'bun:test';
 import { ROWS, SIDEBAR } from '../fixtures/grid';
 import { buildDataset } from '../parse';
-import { SheetsError } from './client';
-import { DATA_SETS, SET_TABS, balanceRows, betaRows, betasFromRows, rangeRows, rangesFromRows, changedSets, readSets, datasetFromTabs, dayOf, fingerprint, parseSignal, positionRows, syncedRows, txnStoreFromTabs, wideRows } from './sync';
+import { SheetsClient, SheetsError } from './client';
+import { fakeSheets } from './fake-sheets';
+import { DATA_SETS, SET_TABS, balanceRows, betaRows, betasFromRows, rangeRows, rangesFromRows, changedSets, readSets, datasetFromTabs, dayOf, fingerprint, parseSignal, positionRows, pushPositions, syncedRows, txnStoreFromTabs } from './sync';
 import { ACCOUNTS, ADP_BALANCES, ADP_DAILY, ADP_TRANSACTIONS, BALANCES, BETAS, POSITIONS, PRICE_RANGES, TAB_NAMES, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED } from './tabs';
 import { taxSummaryRows, type TaxSummary } from '../tax-summary';
 import type { TxnStore } from '../transactions';
@@ -17,6 +18,19 @@ test('the day of the numbers comes from the page, else from the read', () => {
   // no label: the New York day of the read (02:00Z is still the evening before there)
   expect(dayOf({ ...ds, asOf: null })).toBe('2026-11-20');
   expect(dayOf({ ...ds, asOf: null, builtAt: '2026-12-09T01:30:00.000Z' })).toBe('2026-12-08');
+});
+
+test('positions go to fidelity_positions only: the unused wide fidelity_positions_all is no longer written', async () => {
+  // owner 2026-12-08: "if we are no using it why we writing it?"; the tab stays in the spreadsheet, nothing touches it
+  const fake = fakeSheets();
+  const c = new SheetsClient({ fetch: fake.fetch, getToken: async () => 'tok', spreadsheetId: 'sheet' });
+  const lines: string[] = [];
+  await pushPositions(c, ds, (l) => lines.push(l));
+  expect(Object.keys(fake.tabs)).toEqual([POSITIONS.name]);
+  expect(fake.calls.some((x) => decodeURIComponent(x.url).includes('fidelity_positions_all'))).toBe(false);
+  expect(lines).toEqual([`${POSITIONS.name}: ${ds.positions.length} rows`]);
+  expect(SET_TABS.positions).toEqual([POSITIONS.name]);
+  expect(TAB_NAMES).not.toContain('fidelity_positions_all');
 });
 
 test('rows of the fidelity_* tabs round-trip and keep account numbers as text', () => {
@@ -39,7 +53,6 @@ test('rows of the fidelity_* tabs round-trip and keep account numbers as text', 
   expect(POSITIONS.columns).toContain('cost_basis_total');
   const b = balanceRows(ds);
   expect(b.map((r) => BALANCES.idOf(r))).toEqual(['2026-11-20|X10000001', '2026-11-20|200000002']);
-  expect(wideRows(ds)[1]).toMatchObject({ as_of: '2026-11-21T02:00:00.000Z', account_number: 'X10000001', symbol_name: 'AAAA', quantity: 2.5 });
 });
 
 const store: TxnStore = { version: 1, at: '2026-11-24T17:00:00.000Z', synced: { X10000001: '2026-11-24', '200000002': '2026-11-23' }, rows: [
@@ -122,13 +135,12 @@ test('a beta tab not created yet reads as empty', async () => {
   expect(await readSets(fake, ['betas'])).toEqual({ betas: [] });
 });
 
-test('one thing has one name in every tab, the names of fidelity_positions_all', () => {
-  const { ACCOUNTS: A, POSITIONS: P, BALANCES: B, TRANSACTIONS: T, TXN_SYNCED: S, BETAS: BT, UPDATES: U, WIDE_FIRST: W } = require('./tabs') as typeof import('./tabs');
+test('one thing has one name in every tab', () => {
+  const { ACCOUNTS: A, POSITIONS: P, BALANCES: B, TRANSACTIONS: T, TXN_SYNCED: S, BETAS: BT, UPDATES: U } = require('./tabs') as typeof import('./tabs');
   // the account and the symbol are named alike wherever they stand
   [A, P, B, T, S].forEach((tab) => expect(tab.columns).toContain('account_number'));
   [A, B].forEach((tab) => expect(tab.columns).toContain('account_name'));
   [P, T, BT].forEach((tab) => expect(tab.columns).toContain('symbol_name'));
-  ['account_number', 'account_name', 'symbol_name', 'symbol_description'].forEach((n) => expect(W).toContain(n));
   // no short or second name is left
   const all = [A, P, B, T, S, BT, U].reduce<string[]>((x, tab) => x.concat(tab.columns), []);
   ['account', 'number', 'name', 'symbol', 'desc', 'qty', 'cat', 'sub', 'dir', 'net', 'low52', 'high52', 'dist_rate', 'payment_frequency', 'at', 'set', 'kind'].forEach((n) => expect(all).not.toContain(n));

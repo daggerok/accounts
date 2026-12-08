@@ -4,7 +4,6 @@ import { expect, test } from 'bun:test';
 import { DATASET_VERSION, parseDataset } from './model';
 import { flatten, positionOf } from './parse';
 import { ROWS } from './fixtures/grid';
-import { growHeader, WIDE_FIRST } from './sheets/tabs';
 import { fieldName, fieldNames, snakeCase } from './snake';
 
 // every field of the positions grid as seen live on 2026-11-26 (names only): Fidelity's own keys, nested ones by path
@@ -47,8 +46,3 @@ test('a copy stored before this naming reads with the new names; a new one is le
   expect(fieldNames(kept)).toBe(kept);
 });
 
-test('the wide tab: a header with the old names starts again, one with the new names only grows', () => {
-  expect(growHeader(['as_of', 'actNum', 'lstPrc'], ['as_of', 'account_number', 'last_price'])).toEqual(WIDE_FIRST.concat(['last_price']));
-  expect(growHeader(['as_of', 'act_num', 'lst_prc'], ['as_of', 'account_number', 'last_price'])).toEqual(WIDE_FIRST.concat(['last_price']));
-  expect(growHeader(WIDE_FIRST.concat(['quantity']), ['quantity', 'last_price'])).toEqual(WIDE_FIRST.concat(['quantity', 'last_price']));
-});

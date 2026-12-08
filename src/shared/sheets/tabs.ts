@@ -5,7 +5,7 @@
 // break a read)
 import type { PerfRow } from '../performance';
 import type { TaxSummaryRow } from '../tax-summary';
-import { oldFieldNames, snakeCase } from '../snake';
+import { snakeCase } from '../snake';
 import { BETA_SOURCES, type BetaSource } from '../beta';
 import { RANGE_WINDOWS, type RangeWindow } from '../price-ranges';
 import type { Account, Position } from '../model';
@@ -20,8 +20,8 @@ export type Kind = 'text' | 'cents' | 'num' | 'bool' | 'json';
 export interface Col<T> {
   key: Extract<keyof T, string>;
   // the column's name in the sheet when it is not the key in snake_case: one thing has one name in every tab (owner
-  // 2026-11-27: "be consistent with columns names ... so we won't need to fix it later again"), and the names are those
-  // of fidelity_positions_all, Fidelity's own fields made readable: account_number, symbol_name, week_52_low, ...
+  // 2026-11-27: "be consistent with columns names ... so we won't need to fix it later again"), and the names are
+  // Fidelity's own fields made readable (shared/snake.ts fieldName): account_number, symbol_name, week_52_low, ...
   as?: string;
   kind: Kind;
   optional?: boolean;
@@ -227,39 +227,6 @@ export const BALANCES = defineTab<BalanceRow>('fidelity_balances_daily', [
   { key: 'cash', kind: 'num', optional: true },
 ], (r) => key(r.date, r.account));
 
-// every field of every position as its own column (fidelity_positions_all): the header grows when the site adds a
-// field and is never reordered; the tab is rewritten as a whole on every read
-export const WIDE_TAB = 'fidelity_positions_all';
-export const WIDE_FIRST = ['as_of', 'account_number', 'account_name', 'row_type', 'symbol_name', 'symbol_description'];
-
-export function wideSpec(header: string[]): TabSpec<Record<string, unknown>> {
-  return {
-    name: WIDE_TAB,
-    columns: header.slice(),
-    lastCol: columnLetter(Math.max(1, header.length)),
-    idOf: (r) => key(String(r.account_number ?? ''), String(r.row_type ?? ''), String(r.symbol_name ?? '')),
-    toRow: (r) => header.map((h) => {
-      const v = r[h];
-      if (v === undefined || v === null) return '';
-      return typeof v === 'number' || typeof v === 'boolean' ? v : String(v).slice(0, CELL_LIMIT);
-    }),
-    fromRow: () => null,
-  };
-}
-
-/** stored header + the keys it lacks (sorted), WIDE_FIRST in front of a new header; trailing blanks dropped */
-export function growHeader(stored: string[], keys: string[]): string[] {
-  const head = stored.map((s) => s.trim());
-  while (head.length && !head[head.length - 1]) head.pop();
-  // a header from before the readable naming (actNum, act_num): the tab is rewritten whole on every write, so it
-  // simply starts again with the new names
-  const old = oldFieldNames(head);
-  const base = head.length && !old ? head : WIDE_FIRST.slice();
-  const have = new Set(base);
-  const extra = keys.filter((k) => !have.has(k)).sort();
-  return base.concat(extra);
-}
-
 // the transactions history (shared/transactions), rewritten as a whole after each daily read of it
 export const TRANSACTIONS = defineTab<Txn>('fidelity_transactions', [
   { key: 'account', as: 'account_number', kind: 'text' },
@@ -418,4 +385,4 @@ export const UPDATES = defineTab<UpdateRow>('fidelity_updates', [
   { key: 'at', as: 'updated_at', kind: 'text' },
 ], (r) => r.set);
 
-export const TAB_NAMES = [ACCOUNTS.name, POSITIONS.name, BALANCES.name, WIDE_TAB, TRANSACTIONS.name, TXN_SYNCED.name, BETAS.name, PRICE_RANGES.name, PERFORMANCE.name, TAX_SUMMARY.name, UPDATES.name, ADP_TRANSACTIONS.name, ADP_BALANCES.name, ADP_DAILY.name, WORKFORCE_PAY.name, WORKFORCE_W2.name];
+export const TAB_NAMES = [ACCOUNTS.name, POSITIONS.name, BALANCES.name, TRANSACTIONS.name, TXN_SYNCED.name, BETAS.name, PRICE_RANGES.name, PERFORMANCE.name, TAX_SUMMARY.name, UPDATES.name, ADP_TRANSACTIONS.name, ADP_BALANCES.name, ADP_DAILY.name, WORKFORCE_PAY.name, WORKFORCE_W2.name];
