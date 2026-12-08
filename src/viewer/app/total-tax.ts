@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 import { payOfYear, type PayYear, type WorkforceStore } from '../../shared/adp/workforce';
-import type { TaxRules } from '../../shared/tax-rules-2026';
+import { RULES_2026, type TaxRules } from '../../shared/tax-rules-2026';
 import { householdFor, type HouseholdSettings } from './tax-household';
 import { taxReturns, type InvestmentIncome, type TaxNote } from './taxes';
 
@@ -80,7 +80,20 @@ export interface Projection { kind: ProjectionKind; frequency: PayFrequency | nu
 
 const SCALED = ['wages', 'pretax401k', 'roth401k', 'otherPretax', 'federalTax', 'socialSecurityTax', 'medicareTax', 'stateTax', 'stateDisabilityTax', 'familyLeaveTax', 'stateUnemploymentTax', 'otherTaxes'] as const;
 
-export function projectPay(pay: PayYear, previous: PayYear | null, today: string): Projection {
+/**
+ * The 401(k) deferrals carried on stay inside the 402(g) limit: the part of the year still to come is cut so that
+ * pre-tax + Roth do not pass the limit (or the YTD, when it is already over), both kept in their YTD proportions
+ */
+function capDeferrals(pay: PayYear, out: PayYear, limit: number): void {
+  const ytd = pay.pretax401k + pay.roth401k;
+  const scaled = out.pretax401k + out.roth401k;
+  const allow = Math.max(limit, ytd);
+  if (scaled <= allow) return;
+  const k = (allow - ytd) / (scaled - ytd);
+  (['pretax401k', 'roth401k'] as const).forEach((f) => { out[f] = Math.round((pay[f] + (out[f] - pay[f]) * k) * 100) / 100; });
+}
+
+export function projectPay(pay: PayYear, previous: PayYear | null, today: string, rules: TaxRules = RULES_2026): Projection {
   const done = pay.payDates;
   if (today.slice(0, 4) > pay.year) return { kind: 'complete', frequency: null, done, left: 0, pay };
   if (pay.readPayDate !== pay.lastPayDate) return { kind: 'stale', frequency: null, done, left: 0, pay: null };
@@ -90,6 +103,7 @@ export function projectPay(pay: PayYear, previous: PayYear | null, today: string
   if (left === 0) return { kind: 'complete', frequency, done, left, pay };
   const out: PayYear = { ...pay, payDates: done + left, taxes: {} };
   SCALED.forEach((k) => { out[k] = scaleUsd(pay[k], done, left); });
+  capDeferrals(pay, out, rules.federal.electiveDeferralLimit);
   Object.keys(pay.taxes).forEach((name) => { out.taxes[name] = scaleUsd(pay.taxes[name]!, done, left); });
   return { kind: 'projected', frequency, done, left, pay: out };
 }
@@ -191,6 +205,6 @@ export interface TotalCard { pay: PayYear | null; projection: Projection | null;
 export function totalCard(rules: TaxRules, settings: HouseholdSettings, store: WorkforceStore | null, year: string, income: InvestmentIncome, today: string): TotalCard {
   const pay = payOfYear(store, year);
   if (!pay) return { pay: null, projection: null, ytd: null, full: null };
-  const projection = projectPay(pay, payOfYear(store, String(Number(year) - 1)), today);
+  const projection = projectPay(pay, payOfYear(store, String(Number(year) - 1)), today, rules);
   return { pay, projection, ytd: totalTax(rules, settings, pay, income), full: projection.pay ? totalTax(rules, settings, projection.pay, income) : null };
 }
