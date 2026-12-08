@@ -4,10 +4,19 @@ updates:
     directory: "/"
     schedule:
       interval: "monthly"
+    # a fresh release waits 7 days before it is proposed (review GH3, 2026-12-08: a compromised release is usually pulled within days)
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 10
+    groups:
+      # one PR for all dev dependency updates of the month; runtime dependencies (react) stay separate PRs
+      dev-dependencies:
+        dependency-type: "development"
 
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "monthly"
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 10
