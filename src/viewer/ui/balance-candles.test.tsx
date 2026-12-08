@@ -2,8 +2,8 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 // Line | Candles on a balance chart (plan accounts-candles-plan, 2026-12-07): the controls row always shown, Line by
-// default, Candles in the chosen interval, every control clickable (in the Line view an interval or % | $ switches to the
-// candles), only what cannot give two candles dimmed with the reason, each page its own pick. Made-up values only
+// default, Candles in the chosen interval, every control clickable (in the Line view an interval switches to the candles,
+// % | $ changes the line), only what cannot give two candles dimmed with the reason, each page its own pick. Made-up values only
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { addDays } from '../../shared/dates';
@@ -89,12 +89,20 @@ test('Fidelity: Line first, a W click shows W candles, M, % | $; no D; the 401k 
   await act(async () => mode(fid).click());
   expect(prefs.get().balanceChart.period!.mode).toBe('balance');
   expect(Array.from(fid.querySelectorAll('[data-level]')).every((l) => l.textContent!.startsWith('$'))).toBe(true);
-  // back to the line, then a click on % (not a flip of the switch): the candles in %
+  // back to the line: % | $ changes the line itself and the view stays Line (owner 2026-12-08, answer 1a)
   await act(async () => view(fid).click());
   expect(fid.querySelector('[data-candle-chart]')).toBeNull();
-  await act(async () => mode(fid).querySelector<HTMLElement>('[data-half=a]')!.click());
-  expect(prefs.get().balanceChart.period).toEqual({ view: 'candles', interval: 'M', mode: 'return' });
-  expect(fid.querySelector('[data-candle-chart]')).not.toBeNull();
+  const levels = () => Array.from(fid.querySelectorAll('[data-line-chart] [data-level]')).map((l) => l.textContent!);
+  expect(levels().length).toBeGreaterThan(0);
+  expect(levels().every((l) => l.startsWith('$'))).toBe(true);
+  await act(async () => mode(fid).click());
+  expect(prefs.get().balanceChart.period).toEqual({ view: 'line', interval: 'M', mode: 'return' });
+  expect(fid.querySelector('[data-candle-chart]')).toBeNull();
+  expect(levels().length).toBeGreaterThan(0);
+  expect(levels().every((l) => l.endsWith('%'))).toBe(true);
+  await act(async () => mode(fid).click());
+  expect(prefs.get().balanceChart.period).toEqual({ view: 'line', interval: 'M', mode: 'balance' });
+  expect(levels().every((l) => l.startsWith('$'))).toBe(true);
   // the 401k page: its own pick untouched; two month ends give two M candles of one close each, drawn with the hint
   expect(prefs.get().balanceChart.adpPeriod).toBeUndefined();
   expect(view(adp).getAttribute('aria-disabled')).toBeNull();

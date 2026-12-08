@@ -2,11 +2,12 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { dayNumber } from '../../shared/dates';
 import { resample, resampleAt, valueRange, type Point } from '../../shared/history';
 import type { Span } from '../../shared/viewport';
+import { changePct } from '../app/candle-view';
 import { chartFrame, timePlaces, timeShares } from '../app/chart-frame';
 import { lineWindow, spanOf, LINE_MIN } from '../app/chart-window';
 import { ChartGrid } from './ChartGrid';
 import { ChartTip } from './ChartTip';
-import { shortUsd, siteDate, usd } from './format';
+import { shortUsd, signedPct, siteDate, usd } from './format';
 import { useBoxWidth } from './useBoxWidth';
 import { useChartWindow, useSpan } from './useChartWindow';
 
@@ -20,9 +21,12 @@ import { useChartWindow, useSpan } from './useChartWindow';
 // period (its base close); the chart shows the period until a gesture (ui/useChartWindow.ts) zooms or pans it, then the
 // span of dates in `span` (the caller's with `onSpan`, else its own). No floor: a zoom out stops at the whole series.
 // The y scale fits the points shown. `plainWheel`: the ⤢ window, where a plain wheel zooms
-export function LineChart({ points, height = 220, up, from = 0, span, onSpan, plainWheel = false }: {
+// `percent`: the % line of a balance chart (owner 2026-12-08, answer 1a): the levels and the crosshair say each value
+// against the first point shown, `balanceAt` adds the dollars of that day to the crosshair
+export function LineChart({ points, height = 220, up, from = 0, span, onSpan, plainWheel = false, percent = false, balanceAt }: {
   points: Point[]; height?: number; up: boolean; from?: number;
   span?: Span | null; onSpan?: (span: Span | null) => void; plainWheel?: boolean;
+  percent?: boolean; balanceAt?: (date: string) => number | null;
 }) {
   const { box, width } = useBoxWidth();
   const [spanNow, setSpan] = useSpan(span, onSpan);
@@ -70,7 +74,9 @@ export function LineChart({ points, height = 220, up, from = 0, span, onSpan, pl
   useEffect(() => { shown.current = norm; }, [norm]);
   if (shownPoints.length < 2) return <div ref={box} style={{ height }} />;
   const dates = shownPoints.map((p) => p.date);
-  const frame = chartFrame({ values: shownPoints.map((p) => p.value), at, width, height, label: shortUsd, lastDate: siteDate(dates[dates.length - 1]) });
+  const base = shownPoints[0]!.value;
+  const label = percent ? (v: number) => signedPct(changePct(v, base)) : shortUsd;
+  const frame = chartFrame({ values: shownPoints.map((p) => p.value), at, width, height, label, lastDate: siteDate(dates[dates.length - 1]) });
   const { pad, w, h, y } = frame;
   const place = timePlaces(days, win, frame);
   placing.current = place;
@@ -83,6 +89,7 @@ export function LineChart({ points, height = 220, up, from = 0, span, onSpan, pl
   const color = up ? 'var(--gain)' : 'var(--loss)';
   const hp = hover !== null && hover >= win.from && hover <= win.to ? points[hover]! : null;
   const hx = hp ? place.x(hover!) : 0;
+  const hBalance = hp && percent ? balanceAt?.(hp.date) ?? null : null;
   return (
     // a vertical swipe over the chart scrolls the page on a phone (touch-pan-y; touch-none held the page still); a
     // sideways finger pans, two pinch (useChartWindow); when the browser takes the swipe for the page it cancels the
@@ -95,7 +102,7 @@ export function LineChart({ points, height = 220, up, from = 0, span, onSpan, pl
             <stop offset="1" stopColor={color} stopOpacity="0" />
           </linearGradient>
         </defs>
-        <ChartGrid frame={frame} width={width} height={height} x={x} dates={dates} label={shortUsd}>
+        <ChartGrid frame={frame} width={width} height={height} x={x} dates={dates} label={label}>
           <path d={area} fill={`url(#${fillId})`} data-fill={fillId} />
           <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" />
         </ChartGrid>
@@ -108,7 +115,7 @@ export function LineChart({ points, height = 220, up, from = 0, span, onSpan, pl
       </svg>
       {hp && (
         <ChartTip at={hx} width={width}>
-          <span className="num font-semibold">{usd(hp.value)}</span> <span className="text-slate-500 dark:text-slate-400">{siteDate(hp.date)}</span>
+          <span className="num font-semibold">{percent ? signedPct(changePct(hp.value, base)) : usd(hp.value)}</span>{hBalance !== null && <span className="num"> {usd(hBalance)}</span>} <span className="text-slate-500 dark:text-slate-400">{siteDate(hp.date)}</span>
         </ChartTip>
       )}
     </div>
