@@ -143,3 +143,51 @@ test('a text column whose words repeat gets the quick list before its name; name
   expect(Array.from(document.querySelectorAll('[data-row]')).map((el) => el.getAttribute('data-row'))).toEqual(['BBB']);
   await act(async () => root.unmount());
 });
+
+test('a red filter says why in a tip while it has the focus; a touch screen also gets the column help (UX4)', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { TypedHead } = await import('./TypedHead');
+  const realMatch = window.matchMedia;
+  let touch = false;
+  (window as { matchMedia: unknown }).matchMedia = (q: string) => ({ matches: q === '(hover: none)' ? touch : false, media: q, addEventListener() {}, removeEventListener() {} });
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  try {
+    let value = 'abc';
+    // the filter of one money column, drawn through the table head (FilterInput is its own part)
+    const cols = [{ key: 'value', label: 'Value', hint: 'The value of the row in dollars' }];
+    const control = () => ({ sort: null, filters: { value }, types: { value: 'currency' as const }, detected: { value: 'currency' as const }, onSort: () => undefined, onFilter: (_k: string, v: string) => { value = v; }, onType: () => undefined });
+    const draw = () => root.render(<table><TypedHead cols={cols} control={control()} /></table>);
+    await act(async () => draw());
+    const input = document.querySelector<HTMLInputElement>('[data-filter="value"]')!;
+    const tip = () => document.querySelector<HTMLElement>('[data-filter-tip]');
+    expect(tip()).toBeNull(); // no focus: only the title
+    await act(async () => { input.focus(); });
+    expect(tip()).not.toBeNull();
+    expect(tip()!.parentElement).toBe(document.body); // over the page, a clipped head never cuts it
+    expect(tip()!.getAttribute('role')).toBe('tooltip');
+    expect(input.getAttribute('aria-describedby')).toBe(tip()!.id);
+    expect(tip()!.querySelector('[data-filter-error]')!.textContent).toContain('cannot read "abc" as money');
+    expect(tip()!.querySelector('[data-filter-hint]')).toBeNull(); // a mouse has the title for the help
+    await act(async () => { input.blur(); });
+    expect(tip()).toBeNull();
+    expect(input.getAttribute('aria-describedby')).toBeNull();
+    // a valid filter on a desktop: no tip on focus
+    value = '>10';
+    await act(async () => draw());
+    await act(async () => { input.focus(); });
+    expect(tip()).toBeNull();
+    await act(async () => { input.blur(); });
+    // a touch screen: the column help and the filter examples on focus, with no error too
+    touch = true;
+    await act(async () => { input.focus(); });
+    expect(tip()!.querySelector('[data-filter-hint]')!.textContent).toBe('The value of the row in dollars');
+    expect(tip()!.querySelector('[data-filter-error]')).toBeNull();
+    expect(tip()!.textContent).toContain('one example a line');
+    await act(async () => { input.blur(); });
+  } finally {
+    (window as { matchMedia: unknown }).matchMedia = realMatch;
+    await act(async () => { root.unmount(); });
+  }
+});

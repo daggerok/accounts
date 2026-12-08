@@ -1,9 +1,10 @@
 /// <reference lib="esnext" />
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { COL_TYPE_CLASSES } from '../../shared/filter-engine';
 import { TYPE_HELP, TYPE_LABELS, TYPE_NAMES, TYPE_PLACEHOLDERS, compile, type ColumnType, type Sort } from '../../shared/typed-columns';
 import { t } from '../app/i18n';
 import { ChoiceFilter } from './ChoiceFilter';
+import { Tip } from './Tip';
 import type { ChoiceMatch } from '../../shared/choice-filter';
 
 // The head of every table (owner 2026-11-24: type autodetection, sort and a filter for every column, in Positions and in
@@ -58,9 +59,12 @@ const INVALID = 'border-rose-400 bg-rose-50 text-rose-800 dark:border-rose-500 d
 
 /**
  * One filter input: typing applies after a short pause, Enter at once, ✕ or Esc clears at once; a filter that cannot be
- * read turns red and says why in its tooltip. `note` is a small grey text inside on the right (the number of rows)
+ * read turns red and says why in its tooltip. `note` is a small grey text inside on the right (the number of rows).
+ * A `title` never shows on a touch screen, and a red filter said nothing there (review UX4, 2026-12-08): while the input
+ * has the focus a tip under or over it (ui/Tip.tsx) says why a red filter cannot apply, anywhere, and on a touch screen
+ * it also gives the column's `hint` and the filter examples; the input points at it with aria-describedby
  */
-function FilterInput({ name, label, value, type, onChange, placeholder, note, noteTitle, badge }: { name: string; label: string; value: string; type: ColumnType; onChange: (value: string) => void; placeholder?: string; note?: string; noteTitle?: string; badge?: React.ReactNode }) {
+function FilterInput({ name, label, value, type, onChange, placeholder, note, noteTitle, badge, hint }: { name: string; label: string; value: string; type: ColumnType; onChange: (value: string) => void; placeholder?: string; note?: string; noteTitle?: string; badge?: React.ReactNode; hint?: string }) {
   const [text, setText] = useState(value);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = useRef<string | null>(null);
@@ -86,7 +90,14 @@ function FilterInput({ name, label, value, type, onChange, placeholder, note, no
   const compiled = active ? compile(text, type) : null;
   const error = compiled && !compiled.ok ? compiled.error : '';
   // one example a line (shared/typed-columns.ts TYPE_HELP), a filter that cannot apply says why on the first line
-  const help = (error ? [`${t('Cannot apply this filter: {error}', { error })}.`] : []).concat(TYPE_HELP[type].map(word)).join('\n');
+  const why = error ? `${t('Cannot apply this filter: {error}', { error })}.` : '';
+  const examples = TYPE_HELP[type].map(word);
+  const help = (why ? [why] : []).concat(examples).join('\n');
+  const [focused, setFocused] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const tipId = useId();
+  const touch = focused && typeof window !== 'undefined' && !!window.matchMedia?.('(hover: none)').matches;
+  const tip = focused && (!!why || touch);
   return (
     <div className="relative flex items-center">
       {/* the column's type badge sits inside the input, at its left (owner 2026-11-28: the head holds the name alone, so a
@@ -94,6 +105,7 @@ function FilterInput({ name, label, value, type, onChange, placeholder, note, no
       {badge && <span className="absolute inset-y-0 left-1 z-[1] flex items-center">{badge}</span>}
       <input type="text" className={`${INPUT} ${error ? INVALID : active ? ACTIVE : IDLE}`} style={{ paddingRight: `${(note ? note.length * 0.45 + 0.4 : 0) + (active ? 1.4 : 0.4)}rem`, paddingLeft: badge ? `${TYPE_LABELS[type].length * 0.42 + 1}rem` : undefined }}
         value={text} placeholder={placeholder ?? TYPE_PLACEHOLDERS[type]} spellCheck={false} autoComplete="off" aria-label={t('Filter {name}', { name: label })} aria-invalid={error ? true : undefined} title={help}
+        ref={input} aria-describedby={tip ? tipId : undefined} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
         onChange={(e) => type_(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter') { e.preventDefault(); flush(text); }
@@ -103,6 +115,13 @@ function FilterInput({ name, label, value, type, onChange, placeholder, note, no
         {note && <span className="pointer-events-none text-[0.7rem] font-normal text-slate-500 dark:text-slate-400" title={noteTitle} data-filter-note>{note}</span>}
         {active && <button type="button" className="hit grid size-4 place-items-center rounded-full text-[0.65rem] leading-none text-slate-500 dark:text-slate-400 hover:bg-slate-200 hover:text-slate-900 dark:hover:bg-slate-700 dark:hover:text-white" title={t('Clear this filter')} aria-label={t('Clear the {name} filter', { name: label })} onClick={clear} data-filter-clear={name}>✕</button>}
       </span>
+      {tip && (
+        <Tip id={tipId} anchor={input.current} width={288} data-filter-tip={name}>
+          {why && <span className="font-semibold text-rose-700 dark:text-rose-300" data-filter-error>{why}</span>}
+          {touch && hint && <span data-filter-hint>{hint}</span>}
+          {touch && examples.map((line, i) => <span key={i}>{line}</span>)}
+        </Tip>
+      )}
     </div>
   );
 }
@@ -154,7 +173,7 @@ export function TypedHead({ cols, control, className, th = '', filterTh = '', ex
       <tr data-filter-row>
         {cols.map((c) => (
           <th key={c.key} className={filterTh} data-col={c.key}>
-            {!c.noFilter && <FilterInput name={c.key} label={c.label} value={control.filters[c.key] ?? ''} type={control.types[c.key] ?? 'string'} onChange={(v) => control.onFilter(c.key, v)} {...inputs[c.key]}
+            {!c.noFilter && <FilterInput name={c.key} label={c.label} hint={c.hint} value={control.filters[c.key] ?? ''} type={control.types[c.key] ?? 'string'} onChange={(v) => control.onFilter(c.key, v)} {...inputs[c.key]}
               badge={<TypeBadge type={control.types[c.key] ?? 'string'} detected={control.detected[c.key] ?? 'string'} onClick={(reset) => control.onType(c.key, reset)} />} />}
           </th>
         ))}
