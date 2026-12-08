@@ -195,3 +195,47 @@ test('the stylesheet animates the way in and the way out, and not at all with re
   expect(css).toMatch(/\.notice\.out\s*\{[^}]*opacity:\s*0/);
   expect(css).toMatch(/prefers-reduced-motion: reduce\)\s*\{\s*\.notice\s*\{\s*animation: none; transition: none;/);
 });
+
+test('the popups are drawn into the body as a fixed box over the ⤢ windows, placed from the navbar box (UX1)', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { Notices } = await import('./Notices');
+  const { notices } = await import('../app/data');
+  const { setPrefs } = await import('../app/prefs');
+  document.body.innerHTML = '<div id="nav" style="position:relative"><div id="root"></div></div>';
+  const nav = document.getElementById('root')!;
+  // the navbar box 24 px from the top and the sides of a 1280 px window, the script update message under it takes 90 px
+  (nav as unknown as { getBoundingClientRect: () => object }).getBoundingClientRect = () => ({ top: 24, left: 24, right: 1256, width: 1232, bottom: 80, height: 56, x: 24, y: 24 });
+  nav.style.setProperty('--notices-top', '90px');
+  const realWidth = window.innerWidth;
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
+  const root = createRoot(nav);
+  try {
+    await act(async () => { root.render(<Notices />); });
+    await act(async () => { notices.set([{ at: 7, level: 'error', text: 'one' }]); });
+    const stack = document.querySelector<HTMLElement>('[data-notices]')!;
+    expect(stack.parentElement).toBe(document.body);
+    expect(stack.className).toContain('fixed');
+    expect(stack.className).toContain('z-[60]'); // above the ⤢ windows (z-50) and the Settings panel
+    expect(stack.style.top).toBe('114px');
+    expect(stack.style.right).toBe('24px');
+    expect(stack.style.width).toBe('416px');
+    // the anchor stays in the navbar's box
+    expect(nav.querySelector('[data-notices-anchor]')).not.toBeNull();
+    // a left corner hugs the left end of the navbar
+    await act(async () => { setPrefs({ noticesAt: 'top-left' }); });
+    const leftStack = document.querySelector<HTMLElement>('[data-notices]')!;
+    expect(leftStack.style.left).toBe('24px');
+    expect(leftStack.style.right).toBe('');
+    // a bottom corner: the window's corner, in the body too
+    await act(async () => { setPrefs({ noticesAt: 'bottom-right' }); });
+    const low = document.querySelector<HTMLElement>('[data-notices]')!;
+    expect(low.parentElement).toBe(document.body);
+    expect(low.className).toContain('bottom-4');
+    expect(low.className).toContain('z-[60]');
+  } finally {
+    await act(async () => { setPrefs({ noticesAt: 'top-right' }); notices.set([]); });
+    await act(async () => { root.unmount(); });
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: realWidth });
+  }
+});

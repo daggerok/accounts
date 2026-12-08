@@ -16,7 +16,8 @@ test('an older installed script gets a message that stays until the new one is o
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { ScriptUpdateBubble } = await import('./ScriptUpdateBubble');
-  document.body.innerHTML = '<div id="box" style="position:relative"><button data-watch="off">eyes</button><div id="root"></div></div>';
+  // as in App: the bubble and the popups share the navbar's box
+  document.body.innerHTML = '<button data-watch="off">eyes</button><div id="root" style="position:relative"></div>';
   const root = createRoot(document.getElementById('root')!);
   await act(async () => { root.render(<ScriptUpdateBubble installed="0.1.101" served="0.1.102" />); });
   const bubble = document.querySelector('[data-script-update]')!;
@@ -35,6 +36,10 @@ test('an older installed script gets a message that stays until the new one is o
   await act(async () => { root.render(<><ScriptUpdateBubble installed="0.1.101" served="0.1.102" /><Notices /></>); });
   await act(async () => { notices.set([{ at: 1, level: 'ok', text: 'x', words: [{ key: 'Positions' }] }]); });
   const stack = document.querySelector<HTMLElement>('[data-notices]');
-  if (stack && stack.getAttribute('data-notices-at')?.startsWith('top')) expect(stack.style.top).toBe('var(--notices-top, 0px)');
+  // the stack lives in the body (over every ⤢ window), placed from the navbar box: the gutter plus the bubble's room
+  expect(stack!.parentElement).toBe(document.body);
+  const offset = parseFloat(document.getElementById('root')!.style.getPropertyValue('--notices-top')) || 0;
+  const gutter = window.matchMedia('(min-width: 1024px)').matches ? 24 : 16;
+  expect(parseFloat(stack!.style.top)).toBe(Math.max(offset, gutter));
   await act(async () => { notices.set([]); root.unmount(); }); // the store is shared with the other tests
 });
