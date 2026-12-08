@@ -3,8 +3,9 @@
 // come into google sheets db, when we have new data in google sheets db, my app should be updated"): only the Fidelity
 // tab writes the fidelity_* tabs (with its GM_xmlhttpRequest fetch), then it signals which data sets changed and the
 // viewer reads only those back. Three sets, as Fidelity changes them apart (owner: "and summary, and positions, and
-// even transactions"): summary = fidelity_accounts + fidelity_balances_daily, positions = fidelity_positions (+ the
-// wide fidelity_positions_all, written only), transactions = fidelity_transactions + fidelity_transactions_synced.
+// even transactions"): summary = fidelity_accounts + fidelity_balances_daily, positions = fidelity_positions (the wide
+// fidelity_positions_all is no longer written, owner 2026-12-08: "if we are no using it why we writing it?"),
+// transactions = fidelity_transactions + fidelity_transactions_synced.
 // betas = fidelity_betas (shared/beta.ts, a daily run of their own), ranges = fidelity_price_ranges (shared/price-ranges.ts,
 // a daily run of their own), performance = fidelity_performance, taxes = fidelity_tax_summary (shared/tax-summary.ts).
 // Accounts, positions, transactions, betas and ranges are the state now (rewritten), balances_daily is history (upsert by date|account)
@@ -19,7 +20,7 @@ import type { AdpBalance, AdpStore, AdpTxn } from '../adp/mykplan';
 import type { PayYear, W2, WorkforceStore } from '../adp/workforce';
 import { statusOf, type ChunkPrint, type SheetsClient } from './client';
 import type { Cell, TabSpec } from './tabs';
-import { ACCOUNTS, ADP_BALANCES, ADP_DAILY, ADP_TRANSACTIONS, BALANCES, BETAS, PERFORMANCE, POSITIONS, PRICE_RANGES, RANGE_COLUMNS, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED, UPDATES, WIDE_FIRST, WIDE_TAB, WORKFORCE_PAY, WORKFORCE_W2, growHeader, wideSpec, type BalanceRow, type BetaRow, type PositionRow, type PriceRangeRow, type TxnSyncedRow, type UpdateRow } from './tabs';
+import { ACCOUNTS, ADP_BALANCES, ADP_DAILY, ADP_TRANSACTIONS, BALANCES, BETAS, PERFORMANCE, POSITIONS, PRICE_RANGES, RANGE_COLUMNS, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED, UPDATES, WORKFORCE_PAY, WORKFORCE_W2, type BalanceRow, type BetaRow, type PositionRow, type PriceRangeRow, type TxnSyncedRow, type UpdateRow } from './tabs';
 
 // adp: the ADP 401k history, written from a mykplan tab (owner 2026-11-30); taxes: Fidelity's Tax Info YTD summary
 // (owner 2026-12-03; `tax` is the name of the qualified marks' read time, here.ts); workforce: the ADP pay statements
@@ -32,7 +33,7 @@ export interface SetData { ds: Dataset | null; store: TxnStore | null; adp?: Adp
 /** the tabs each set writes: a set whose tab is gone from the spreadsheet is written again whatever its print says */
 export const SET_TABS: Record<DataSet, string[]> = {
   summary: [ACCOUNTS.name, BALANCES.name],
-  positions: [POSITIONS.name, WIDE_TAB],
+  positions: [POSITIONS.name],
   transactions: [TRANSACTIONS.name, TXN_SYNCED.name],
   betas: [BETAS.name],
   ranges: [PRICE_RANGES.name],
@@ -84,8 +85,6 @@ export const keepFilled = (stored: BalanceRow, incoming: BalanceRow): BalanceRow
   return out;
 };
 
-export const wideRows = (ds: Dataset): Record<string, unknown>[] => ds.positions.map((p) => ({ as_of: ds.builtAt, ...p.fields }));
-
 type Log = (line: string) => void;
 const byDate = (x: BalanceRow, y: BalanceRow): number => (x.date === y.date ? (x.account < y.account ? -1 : 1) : x.date < y.date ? -1 : 1);
 
@@ -98,16 +97,11 @@ export async function pushSummary(client: SheetsClient, ds: Dataset, log: Log): 
   log(`${BALANCES.name}: ${b.inserted} new, ${b.updated} updated, ${b.total} rows`);
 }
 
-/** positions: the common columns with every field in JSON, and every field as its own column in the wide tab */
+/** positions: the common columns with every field in JSON */
 export async function pushPositions(client: SheetsClient, ds: Dataset, log: Log): Promise<void> {
   if (!ds.positions.length) return;
   const p = await client.writeAll(POSITIONS, positionRows(ds));
   log(`${POSITIONS.name}: ${p.written} rows`);
-  const rows = wideRows(ds);
-  const keys = Array.from(new Set(rows.reduce<string[]>((all, r) => all.concat(Object.keys(r)), WIDE_FIRST.slice())));
-  const header = await client.growTabHeader(WIDE_TAB, keys, growHeader);
-  const w = await client.writeAll(wideSpec(header), rows);
-  log(`${WIDE_TAB}: ${w.written} rows, ${header.length} columns`);
 }
 
 export const syncedRows = (store: TxnStore): TxnSyncedRow[] => Object.keys(store.synced).sort().map((account) => ({ account, synced: store.synced[account]!, at: store.at }));

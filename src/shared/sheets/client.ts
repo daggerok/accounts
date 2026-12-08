@@ -268,25 +268,6 @@ export class SheetsClient {
     return { tab, fresh: fresh || empty };
   }
 
-  /**
-   * A tab whose header may grow (fidelity_positions_all): reads row 1, lets `grow` add the missing columns (appended,
-   * never reordered) and writes it back when it changed. A missing tab is created later by writeAll with this header
-   */
-  async growTabHeader(name: string, keys: string[], grow: (stored: string[], keys: string[]) => string[]): Promise<string[]> {
-    const tabs = await this.knownTabs();
-    let stored: string[] = [];
-    if (tabs.some((t) => t.title === name)) {
-      const head = await this.call<{ values?: unknown[][] }>('GET', this.base + '/values/' + enc(name, '1:1') + '?valueRenderOption=UNFORMATTED_VALUE', undefined, 'read header of ' + name);
-      stored = (head && head.values && head.values[0] ? head.values[0] : []).map((v) => String(v));
-    }
-    const header = grow(stored, keys);
-    if (stored.length && header.join('\u0001') !== stored.join('\u0001')) {
-      const cells = 'A1:' + columnLetter(header.length) + '1';
-      await this.call('PUT', this.base + '/values/' + enc(name, cells) + '?valueInputOption=RAW', { range: a1(name, cells), majorDimension: 'ROWS', values: [header] }, 'grow header of ' + name);
-    }
-    return header;
-  }
-
   /** Every record of a tab (rows 2..), rows without an id skipped. */
   async readRows<T>(spec: TabSpec<T>): Promise<T[]> {
     const r = await this.call<{ values?: unknown[][] }>('GET', this.base + '/values/' + enc(spec.name, 'A2:' + spec.lastCol) + '?valueRenderOption=UNFORMATTED_VALUE&majorDimension=ROWS', undefined, 'read ' + spec.name);
