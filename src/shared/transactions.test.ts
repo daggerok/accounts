@@ -38,6 +38,18 @@ test('a fresh read replaces only that account and window', () => {
   expect(next.map((r) => `${r.account}:${r.date}:${r.net}`)).toEqual(['X1:2026-11-01:1', 'X2:2026-11-20:3', 'X1:2026-11-21:5']);
 });
 
+test('a row dated before the window that the read brings again is kept once, not once more each read (owner 2026-12-07)', () => {
+  const t = (account: string, date: string, net: number): Txn => ({ account, date, mnemonic: 'FRN', cat: 'ZZ', sub: 'TX', dir: 'W', symbol: 'A', qty: 0, net, desc: 'FOREIGN TAX PAID', cancelled: false });
+  const tax = t('X1', '2026-11-12', -0.1);
+  // four stored copies of a tax dated before the window, another account's same row, an older row of the account
+  let rows = [t('X1', '2026-11-01', -0.2), tax, tax, tax, tax, t('X2', '2026-11-12', -0.1)];
+  rows = replaceWindow(rows, 'X1', '2026-11-15', '2026-11-24', [tax, t('X1', '2026-11-16', -0.3)]);
+  rows = replaceWindow(rows, 'X1', '2026-11-15', '2026-11-24', [tax, t('X1', '2026-11-16', -0.3)]);
+  expect(rows.map((r) => `${r.account}:${r.date}:${r.net}`)).toEqual(['X1:2026-11-01:-0.2', 'X1:2026-11-12:-0.1', 'X2:2026-11-12:-0.1', 'X1:2026-11-16:-0.3']);
+  // two rows alike in one answer are both Fidelity's: both stay
+  expect(replaceWindow([tax], 'X1', '2026-11-15', '2026-11-24', [tax, tax]).length).toBe(2);
+});
+
 test('income received: dividends and interest paid in, in the accounts and days asked', () => {
   const rows = parseTransactions({ data: { transactions: [
     row({ day: NOV24, mnemonic: 'DIV', cat: 'DV', dir: 'D', net: 1.5 }),
