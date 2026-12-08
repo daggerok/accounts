@@ -8,6 +8,8 @@ import { dripGap, dripMin } from './derive';
 import { FIELD_COLUMNS, positionColumn } from './position-columns';
 import { FIELD_MERGE, MERGE_KINDS, PROPERTY_MERGE, RAW_OF, fieldMerge, mergeOn, mergePositions, toggleMerge, totalPosition, type MergedPosition } from './merge';
 import { DEFAULT_PREFS, loadPrefs } from './prefs';
+import { setCandleClock } from './price-candles';
+import type { Candle, SymbolCandles } from '../../shared/price-candles';
 
 const acct = (number: string, balance: number): Account => ({ number, name: number, group: 'G', balance, asOf: '' });
 // three accounts worth 40,000 together: the base of % of account
@@ -161,7 +163,7 @@ test('shares on loan: yes when on loan in any account (owner: "loaned should sho
 });
 
 test('every model field and every Fidelity column has a merge kind, and the raw fields agree with their properties', () => {
-  const sample: Required<Omit<Position, 'fields'>> = { account: '', kind: 'position', symbol: '', description: '', cusip: '', securityType: '', securitySubType: '', quantity: 0, lastPrice: 0, lastPriceChange: 0, lastPriceChangePct: 0, currentValue: 0, todayGl: 0, todayGlPct: 0, totalGl: 0, totalGlPct: 0, costBasisTotal: 0, costBasisPerShare: 0, percentOfAccount: 0, distRate: 0, secYield: 0, estAnnualIncome: 0, dividendAmount: 0, paymentFrequency: '', exDate: '', payDate: '', marketCap: 0, marketCapText: '', sector: '', industry: '', low52: 0, high52: 0, ranges: { asOf: '', close: 0, since: '', low: [], high: [], source: 'stocks' } };
+  const sample: Required<Omit<Position, 'fields'>> = { account: '', kind: 'position', symbol: '', description: '', cusip: '', securityType: '', securitySubType: '', quantity: 0, lastPrice: 0, lastPriceChange: 0, lastPriceChangePct: 0, currentValue: 0, todayGl: 0, todayGlPct: 0, totalGl: 0, totalGlPct: 0, costBasisTotal: 0, costBasisPerShare: 0, percentOfAccount: 0, distRate: 0, secYield: 0, estAnnualIncome: 0, dividendAmount: 0, paymentFrequency: '', exDate: '', payDate: '', marketCap: 0, marketCapText: '', sector: '', industry: '', low52: 0, high52: 0, ranges: { asOf: '', close: 0, since: '', low: [], high: [], source: 'stocks' }, candles: { asOf: '', close: 0, since: '', D: [null, null, null], W: [null, null, null], M: [null, null, null], Q: [null, null, null], Y: [null, null, null], ath: [null, null], source: 'stocks' } };
   expect(Object.keys(PROPERTY_MERGE).sort()).toEqual(Object.keys(sample).sort());
   Object.values(PROPERTY_MERGE).forEach((k) => expect(MERGE_KINDS).toContain(k));
   FIELD_COLUMNS.forEach((c) => {
@@ -228,4 +230,17 @@ test('a merged line keeps the price ranges of its ticker, the same in every acco
   expect(positionColumn('range1m').value!(merged[0]!)).toBeCloseTo(((100 - 95) / (104 - 95)) * 100);
   // one account: its own row, its ranges as they are
   expect(mergePositions([{ ...ONE, ranges }], ACCOUNTS)[0]!.ranges).toBe(ranges);
+});
+
+test('a merged line keeps the candles of its ticker, the same in every account: the same levels and chips as one row (plan swing-low-screener)', () => {
+  const W: [Candle, Candle, Candle] = [['2026-11-16', 90, 100, 95], ['2026-11-23', 88, 99, 92], ['2026-11-30', 93, 97, 96]];
+  const candles: SymbolCandles = { asOf: '2026-12-04', close: 96, since: '2012-05-18', D: [null, null, ['2026-12-04', 96, 96, 96]], W, M: [null, null, null], Q: [null, null, null], Y: [null, null, null], ath: [null, null], source: 'stocks' };
+  setCandleClock(() => Date.UTC(2026, 11, 4, 18));
+  const rows = XYZ.map((p) => ({ ...p, lastPrice: 96, candles }));
+  const merged = mergePositions(rows, ACCOUNTS);
+  expect(merged[0]!.candles).toBe(candles);
+  expect(positionColumn('pwlPct').value!(merged[0]!)).toBeCloseTo((96 / 88 - 1) * 100);
+  expect(positionColumn('pwlPct').value!(merged[0]!)).toBe(positionColumn('pwlPct').value!(rows[0]!));
+  expect(positionColumn('sweep').text(merged[0]!)).toBe('PWL');
+  setCandleClock(null);
 });

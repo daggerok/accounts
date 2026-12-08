@@ -4,8 +4,13 @@
 // ="value" is an exact match and a comma is OR, so `="Stocks ···7325", ="ETFs ···7706"` shows those two accounts.
 // Whatever else was typed stays where it is, and the text can be edited by hand afterwards
 
-/** the part of a filter text that picks exactly this value */
-export const choicePart = (value: string): string => `="${value.replace(/"/g, '')}"`;
+/**
+ * How a pick matches a cell: `exact` (="value", the whole cell) or `contains` (the bare value, a cell holding it among
+ * others: the Sweep chips "PWH PWL", owner 2026-12-07; no chip is a piece of another, so a bare chip finds only itself)
+ */
+export type ChoiceMatch = 'exact' | 'contains';
+/** the part of a filter text that picks this value */
+export const choicePart = (value: string, match: ChoiceMatch = 'exact'): string => (match === 'contains' ? value.replace(/[",]/g, '') : `="${value.replace(/"/g, '')}"`);
 
 /** a filter text cut at its commas (those outside quotes), trimmed, empty parts dropped */
 export function filterParts(text: string): string[] {
@@ -24,31 +29,31 @@ export function filterParts(text: string): string[] {
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
 /** the values of `choices` the filter text picks */
-export function pickedChoices(text: string, choices: readonly string[]): string[] {
+export function pickedChoices(text: string, choices: readonly string[], match: ChoiceMatch = 'exact'): string[] {
   const parts = filterParts(text);
-  return choices.filter((c) => parts.some((p) => same(p, choicePart(c))));
+  return choices.filter((c) => parts.some((p) => same(p, choicePart(c, match))));
 }
 
 /** the filter text with this value picked or, when it was, not picked any more; other parts keep their place */
-export function toggleChoice(text: string, value: string): string {
+export function toggleChoice(text: string, value: string, match: ChoiceMatch = 'exact'): string {
   const parts = filterParts(text);
-  const part = choicePart(value);
+  const part = choicePart(value, match);
   return (parts.some((p) => same(p, part)) ? parts.filter((p) => !same(p, part)) : parts.concat(part)).join(', ');
 }
 
 /** the filter text with every value picked (the list's All, owner 2026-12-06: "either all to select all or none to
  * unselect all"): what was typed by hand stays */
-export function pickAll(text: string, choices: readonly string[]): string {
-  return clearChoices(text, choices).split(', ').filter(Boolean).concat(choices.map(choicePart)).join(', ');
+export function pickAll(text: string, choices: readonly string[], match: ChoiceMatch = 'exact'): string {
+  return clearChoices(text, choices, match).split(', ').filter(Boolean).concat(choices.map((c) => choicePart(c, match))).join(', ');
 }
 /** what the two buttons under a list can do: All while a value is not picked yet, None while one is picked */
-export function listButtons(text: string, choices: readonly string[]): { all: boolean; none: boolean } {
-  const n = pickedChoices(text, choices).length;
+export function listButtons(text: string, choices: readonly string[], match: ChoiceMatch = 'exact'): { all: boolean; none: boolean } {
+  const n = pickedChoices(text, choices, match).length;
   return { all: n < choices.length, none: n > 0 };
 }
 /** the filter text with no pick left (the list's None): what was typed by hand stays */
-export function clearChoices(text: string, choices: readonly string[]): string {
-  const picks = choices.map(choicePart);
+export function clearChoices(text: string, choices: readonly string[], match: ChoiceMatch = 'exact'): string {
+  const picks = choices.map((c) => choicePart(c, match));
   return filterParts(text).filter((p) => !picks.some((c) => same(c, p))).join(', ');
 }
 

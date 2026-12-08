@@ -112,11 +112,12 @@ export function rangeTickers(symbol: string): string[] {
 }
 
 /**
- * The ranges of one symbol from the first source that has one of its spellings: own feeds first (Stocks, then a brand),
+ * The entry of one symbol from the first source that has one of its spellings: own feeds first (Stocks, then a brand),
  * Fidelity's history last. An entry whose close is more than 50% away from the last price is skipped (a wrong ticker
- * match, or a split the feed does not have yet); no last price, no guard
+ * match, or a split the feed does not have yet); no last price, no guard. The ranges and the candles (shared/price-candles.ts)
+ * pick the same way (pattern price-ranges-feed D6, candles-feed reader rule 6)
  */
-export function pickRanges(symbol: string, lastPrice: number | undefined, sources: ReadonlyArray<Record<string, SymbolRanges> | undefined>): SymbolRanges | null {
+export function pickEntry<E extends { close: number }>(symbol: string, lastPrice: number | undefined, sources: ReadonlyArray<Record<string, E> | undefined>): E | null {
   const names = rangeTickers(symbol);
   for (const src of sources) {
     if (!src) continue;
@@ -127,6 +128,8 @@ export function pickRanges(symbol: string, lastPrice: number | undefined, source
   }
   return null;
 }
+/** the ranges of one symbol (pickEntry) */
+export const pickRanges = (symbol: string, lastPrice: number | undefined, sources: ReadonlyArray<Record<string, SymbolRanges> | undefined>): SymbolRanges | null => pickEntry(symbol, lastPrice, sources);
 
 /**
  * The low and high of one window, widened by the last price (the files hold closes up to their last update, the diamond

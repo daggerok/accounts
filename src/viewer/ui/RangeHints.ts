@@ -24,7 +24,8 @@ const UNDER = (): Record<RangeWindow, string> => ({
   '1W': t('under a week'), '1M': t('under a month'), '1Q': t('under a quarter'), '6M': t('under 6 months'), '1Y': t('under a year'),
   '2Y': t('under 2 years'), '3Y': t('under 3 years'), '5Y': t('under 5 years'), '10Y': t('under 10 years'),
 });
-const SOURCE = (): Record<RangeSource, string> => ({ stocks: t('Stocks app'), etfs: t('ETFs app'), fidelity: t("Fidelity's price history") });
+/** the words of a feed's source, in the cell tooltips of the ranges and the candles (ui/LevelHints.ts) */
+export const RANGE_SOURCE = (): Record<RangeSource, string> => ({ stocks: t('Stocks app'), etfs: t('ETFs app'), fidelity: t("Fidelity's price history") });
 
 /**
  * The header hint of a window's column, one thought a line, with filter examples (owner 2026-12-07: "having such example
@@ -36,6 +37,7 @@ export const RANGE_HINT = (w: RangeWindow): string => [
   t('{name}: where the last price sits between the lowest and highest daily close of {span}: 0% = at the lowest close, 100% = at the highest; -- with less than {length} of prices. The dollar low and high are in the cell tooltip', { name: RANGE_LABEL()[w], span: SPAN()[w], length: LENGTH()[w] }),
   ...(w === '1Y' ? [t("Fidelity's own 52W range, with the highs and lows inside a day, is in the columns list")] : []),
   t("From the price history of the Stocks and ETFs apps; funds they do not list come from Fidelity's price history"),
+  ...(w === '1W' ? [t("The previous week's low and high, by daily closes, are the columns PWL % and PWH %")] : []),
   t('Filter examples:'),
   t('>50 - in the upper half of the range'),
   t('<=50 - at a discount: in the lower half of the range'),
@@ -48,5 +50,5 @@ export function rangeTitle(p: Position, w: RangeWindow): string {
   if (!r) return t('no price history for this symbol yet');
   const shown = windowOf(p, w);
   if (!shown) return `${t('prices since {date}', { date: siteDate(r.since) })}: ${UNDER()[w]}`;
-  return t('{low} - {high}, closes {from} to {to}, {source}', { low: usd(shown.low), high: usd(shown.high), from: siteDate(rangeStart(r.asOf, w)), to: siteDate(r.asOf), source: SOURCE()[r.source] });
+  return t('{low} - {high}, closes {from} to {to}, {source}', { low: usd(shown.low), high: usd(shown.high), from: siteDate(rangeStart(r.asOf, w)), to: siteDate(r.asOf), source: RANGE_SOURCE()[r.source] });
 }

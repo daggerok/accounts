@@ -178,3 +178,12 @@ test('the examples of the help do what their line says: a space is AND, a comma 
   expect(kept('apple,pear', 'string', ['pear tart', 'plum', 'apple'])).toEqual(['pear tart', 'apple']);
   expect(kept('apple pie', 'string', ['apple pie', 'apple tart'])).toEqual(['apple pie']);
 });
+
+test('a text column with its own rank sorts by it, smaller first in A to Z; empty cells stay last', () => {
+  const rows = [{ t: 'PWL', r: -6 }, { t: '', r: 0 }, { t: 'ATH PWL', r: -7782 }, { t: 'PMH', r: -36 }];
+  const col: TypedColumn<{ t: string; r: number }> = { key: 'x', text: (row) => row.t, rank: (row) => row.r };
+  expect(sortRows(rows, col, 'string', 1).map((row) => row.t)).toEqual(['ATH PWL', 'PMH', 'PWL', '']);
+  expect(sortRows(rows, col, 'string', -1).map((row) => row.t)).toEqual(['PWL', 'PMH', 'ATH PWL', '']);
+  // without a rank: the letters
+  expect(sortRows(rows, { key: 'x', text: (row) => row.t }, 'string', 1).map((row) => row.t)).toEqual(['ATH PWL', 'PMH', 'PWL', '']);
+});

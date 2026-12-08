@@ -243,6 +243,7 @@ details.setup[open] > summary .chev{transform:rotate(90deg)}
 .pos-table.compact tr>th:first-child,.pos-table.compact tr>td:first-child{padding-left:.75rem}
 .pos-table.compact tr>th:last-child,.pos-table.compact tr>td:last-child{padding-right:.4375rem}
 .pos-table.compact [data-type-badge]{display:none}
+.pos-table.compact [data-sweep]{font-size:.625rem;padding:0 .1875rem}
 .pos-table.compact td:first-child .font-semibold{font-size:.75rem}
 .pos-table.compact td:first-child .text-xs{font-size:.625rem}
 .pos-table.compact .acct-name{left:.75rem}

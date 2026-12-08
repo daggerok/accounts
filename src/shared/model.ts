@@ -9,6 +9,7 @@ import { cleanPerf, type Performance } from './performance';
 import { cleanTaxSummary, type TaxSummary } from './tax-summary';
 import { mergeHistory, type History } from './history';
 import { cleanRanges, type SymbolRanges } from './price-ranges';
+import type { SymbolCandles } from './price-candles';
 
 export const DATASET_VERSION = 1;
 
@@ -68,6 +69,9 @@ export interface Position {
   // the price ranges 1W to 10Y of the symbol (shared/price-ranges.ts): put on by the viewer from the published feeds
   // (app/price-ranges.ts withRanges), never stored or written to the sheet
   ranges?: SymbolRanges;
+  // the candles D W M Q Y and the old ATH of the symbol by daily closes (shared/price-candles.ts): put on by the viewer
+  // from the published feeds (app/price-candles.ts withCandles), never stored or written to the sheet
+  candles?: SymbolCandles;
   // every field of the grid row, flattened (key -> value as shown, or the raw value): the "all columns" part
   fields: Record<string, string | number | boolean>;
 }

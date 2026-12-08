@@ -40,6 +40,7 @@ export const PROPERTY_MERGE: { [K in Prop]-?: MergeKind } = {
   dividendAmount: 'static', paymentFrequency: 'static', exDate: 'static', payDate: 'static', marketCap: 'static',
   marketCapText: 'static', sector: 'static', industry: 'static', low52: 'static', high52: 'static',
   ranges: 'static', // the price ranges of the ticker, the same in every account (app/price-ranges.ts)
+  candles: 'static', // the candles of the ticker, the same in every account (app/price-candles.ts)
 };
 
 /** the raw grid fields behind the summed and recomputed properties (shared/parse.ts) */

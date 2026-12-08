@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { clearChoices, listButtons, pickAll, pickedChoices, toggleChoice } from '../../shared/choice-filter';
+import { clearChoices, listButtons, pickAll, pickedChoices, toggleChoice, type ChoiceMatch } from '../../shared/choice-filter';
 import { t } from '../app/i18n';
 import { SlidersIcon } from './icons';
 import { listSpot } from '../app/list-spot';
@@ -15,7 +15,8 @@ import { listSpot } from '../app/list-spot';
 
 const LIST_BUTTON = 'block w-full rounded-md border border-slate-200 px-2 py-1 text-center text-slate-600 hover:bg-slate-100 disabled:pointer-events-none disabled:opacity-40 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700';
 
-export function ChoiceFilter({ label, choices, value, onChange }: { label: string; choices: readonly string[]; value: string; onChange: (value: string) => void }) {
+// `match`: a pick is the whole cell (exact, the default) or one of the words a cell holds (contains: the Sweep chips)
+export function ChoiceFilter({ label, choices, value, onChange, match = 'exact' }: { label: string; choices: readonly string[]; value: string; onChange: (value: string) => void; match?: ChoiceMatch }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -40,8 +41,8 @@ export function ChoiceFilter({ label, choices, value, onChange }: { label: strin
     setSpot(listSpot({ anchor: { left: b.left, bottom: b.bottom }, width: list.current?.offsetWidth ?? 192, view: { width: window.innerWidth, height: window.innerHeight } }));
   }, [open, choices.length]);
   const host = open && typeof document !== 'undefined' ? box.current?.closest<HTMLElement>('[role="dialog"]') ?? document.body : null;
-  const picked = pickedChoices(value, choices);
-  const can = listButtons(value, choices);
+  const picked = pickedChoices(value, choices, match);
+  const can = listButtons(value, choices, match);
   const text = picked.length ? t('{name}: {n} chosen. Click to choose', { name: label, n: picked.length }) : t('{name}: choose from a list', { name: label });
   return (
     <span ref={box} className="relative flex-none" onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false); } }} data-choice-filter>
@@ -55,13 +56,13 @@ export function ChoiceFilter({ label, choices, value, onChange }: { label: strin
             const on = picked.indexOf(c) >= 0;
             return (
               <label key={c} role="option" aria-selected={on} className="flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-md px-2 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-700" data-choice={c}>
-                <input type="checkbox" checked={on} onChange={() => onChange(toggleChoice(value, c))} />{c}
+                <input type="checkbox" checked={on} onChange={() => onChange(toggleChoice(value, c, match))} />{c}
               </label>
             );
           })}
           <div className="mt-1 grid grid-cols-2 gap-1">
-            <button type="button" className={LIST_BUTTON} disabled={!can.all} onClick={() => onChange(pickAll(value, choices))} data-choice-all>{t('All')}</button>
-            <button type="button" className={LIST_BUTTON} disabled={!can.none} onClick={() => onChange(clearChoices(value, choices))} data-choice-none>{t('None')}</button>
+            <button type="button" className={LIST_BUTTON} disabled={!can.all} onClick={() => onChange(pickAll(value, choices, match))} data-choice-all>{t('All')}</button>
+            <button type="button" className={LIST_BUTTON} disabled={!can.none} onClick={() => onChange(clearChoices(value, choices, match))} data-choice-none>{t('None')}</button>
           </div>
         </div>
       ), host)}

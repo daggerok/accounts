@@ -9,6 +9,8 @@ import { columnTypes, sortRows, type ColumnType, type TypedColumn } from '../../
 import { DASH, bigNum, bigUsd, pct, qty, signedPct, signedQty, signedUsd, signedUsdPct, siteDate, usd } from '../ui/format';
 import { dripMin, dripMinAdj, dripMinAdjUsd, rangePos, rowDrip, rowDripAdj, rowDripAdjUsd, windowPct } from './derive';
 import { RANGE_WINDOWS, type RangeWindow } from '../../shared/price-ranges';
+import { athPct, levelPct, sweepRank, sweeps, sweepText, type Timeframe } from '../../shared/price-candles';
+import { candleToday } from './price-candles';
 import type { MergeKind } from './merge';
 
 type Cell = Omit<TypedColumn<Position>, 'key'>;
@@ -102,6 +104,8 @@ export const NEW_COLUMNS_BY_V: Record<number, string[]> = {
   6: ['dripAdj'],
   // owner 2026-11-27: the shares of the adjusted threshold
   7: ['dripMinAdj'],
+  // owner 2026-12-07 (plan swing-low-screener): the candle levels PDL % ... PYH %, ATH % and Sweep, hidden until turned on
+  15: ['pdlPct', 'pdhPct', 'pwlPct', 'pwhPct', 'pmlPct', 'pmhPct', 'pqlPct', 'pqhPct', 'pylPct', 'pyhPct', 'athPct', 'sweep'],
 };
 /**
  * The columns that move to the front, shown, for a view saved before that version (owner 2026-12-02: "by default I want
@@ -118,8 +122,20 @@ export const RANGE52_PCT = 'range52Pct';
  */
 export const RANGE_KEYS: Record<RangeWindow, string> = { '1W': 'range1w', '1M': 'range1m', '1Q': 'range1q', '6M': 'range6m', '1Y': RANGE52_PCT, '2Y': 'range2y', '3Y': 'range3y', '5Y': 'range5y', '10Y': 'range10y' };
 const RANGE_KEY_LIST: string[] = RANGE_WINDOWS.map((w) => RANGE_KEYS[w]);
-/** a price range column (52W range % among them): its data is read only while one is shown, sorted by or filtered (ui/useRanges.ts) */
+/** a price range column (52W range % among them): its data is read only while one is shown, sorted by or filtered (ui/useFeed.ts) */
 export const isRangeKey = (key: string): boolean => RANGE_KEY_LIST.indexOf(key) >= 0;
+/**
+ * The candle level columns (owner 2026-12-07, plan swing-low-screener section 0): `P<tf>L %` and `P<tf>H %`, the last price
+ * against the previous day's, week's, month's, quarter's and year's lowest and highest daily close, in that order
+ */
+export type LevelTf = Timeframe;
+export const LEVEL_COLUMNS: ReadonlyArray<{ key: string; tf: LevelTf; side: 'L' | 'H' }> = (['D', 'W', 'M', 'Q', 'Y'] as LevelTf[]).reduce<Array<{ key: string; tf: LevelTf; side: 'L' | 'H' }>>(
+  (all, tf) => all.concat([{ key: `p${tf.toLowerCase()}lPct`, tf, side: 'L' }, { key: `p${tf.toLowerCase()}hPct`, tf, side: 'H' }]), []);
+export const ATH_COL = 'athPct';
+export const SWEEP_COL = 'sweep';
+const CANDLE_KEY_LIST: string[] = LEVEL_COLUMNS.map((c) => c.key).concat(ATH_COL, SWEEP_COL);
+/** a candle column (the levels, ATH %, Sweep): its data is read only while one is shown, sorted by or filtered (ui/useFeed.ts) */
+export const isCandleKey = (key: string): boolean => CANDLE_KEY_LIST.indexOf(key) >= 0;
 // the nine range columns as columns version 12 added them, 1Y as `range1y` (the lists below are history: never rebuilt
 // from RANGE_KEYS, which has 52W range % in that place now)
 const RANGES_V12 = ['range1w', 'range1m', 'range1q', 'range6m', 'range1y', 'range2y', 'range3y', 'range5y', 'range10y'];
@@ -238,6 +254,12 @@ const CELLS: Record<string, Cell> = {
 };
 // the price ranges (52W range % the 1Y one): where the last price sits in each window, 0..100%, "--" and empty cells last
 RANGE_WINDOWS.forEach((w) => { CELLS[RANGE_KEYS[w]] = num(inWindow(w), pct); });
+// the candle levels: the last price against the previous candle's lowest or highest close, minus = under it now; ATH %
+// never above 0; "--" and empty cells last (shared/price-candles.ts)
+LEVEL_COLUMNS.forEach((c) => { CELLS[c.key] = num((p) => levelPct(p.candles, c.tf, c.side, p.lastPrice, candleToday()).value ?? undefined, signedPct); });
+CELLS[ATH_COL] = num((p) => athPct(p.candles, p.lastPrice, candleToday()).value ?? undefined, signedPct);
+// the Sweep chips, the text exactly as the cell shows them (the widths are measured from it); A to Z = the strongest first
+CELLS[SWEEP_COL] = { text: (p) => sweepText(sweeps(p.candles, candleToday())), rank: (p) => -sweepRank(sweeps(p.candles, candleToday())), type: 'string' };
 FIELD_COLUMNS.forEach((c) => { CELLS[c.key] = { text: (p) => fieldText(p, c), value: (p) => fieldValue(p, c) }; });
 
 const fieldOf = (p: Position, key: string): string | number | boolean | undefined => (p as unknown as Record<string, string | number | undefined>)[key] ?? p.fields[key];
@@ -258,9 +280,9 @@ export function sortPositions(ps: Position[], key: string, dir: 1 | -1, type?: C
 /**
  * The band of a Positions column for the thin dividers (owner 2026-12-06: "add some thin dividers, for example to separate
  * our columns, F, DRIPs, 52w ranges, and then Fidelity columns"): F, the DRIPs, the price ranges 1W to 10Y (52W range %
- * among them), then every Fidelity column (its 52W range too)
+ * among them), the candle levels with ATH % and Sweep, then every Fidelity column (its 52W range too)
  */
-export const columnBand = (key: string): 'f' | 'drip' | 'range' | 'fidelity' => (key === 'fundamentals' ? 'f' : key.startsWith('drip') ? 'drip' : isRangeKey(key) ? 'range' : 'fidelity');
+export const columnBand = (key: string): 'f' | 'drip' | 'range' | 'level' | 'fidelity' => (key === 'fundamentals' ? 'f' : key.startsWith('drip') ? 'drip' : isRangeKey(key) ? 'range' : isCandleKey(key) ? 'level' : 'fidelity');
 /** the indexes of the shown columns (Symbol not counted) that start a new band, in the owner's order: a thin line on their left */
 export const bandStarts = (keys: readonly string[]): number[] =>
   keys.reduce<number[]>((at, k, i) => (i > 0 && columnBand(k) !== columnBand(keys[i - 1]!) ? at.concat(i) : at), []);
