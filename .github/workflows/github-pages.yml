@@ -33,6 +33,8 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun test
       - run: bun run build-github-pages
+      # a changed userscript must carry a newer version than the live one (a fetch failure is only a warning)
+      - run: bun src/build/version-guard.ts
       - name: Setup Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
       - name: Upload artifact
