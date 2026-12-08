@@ -115,6 +115,19 @@ test('a Log Off page held by the guard (and Workforce\'s) moves only when a read
   expect(timeoutNext({ asked: false, watching: false, due: true })).toBe('wait');
 });
 
+// owner 2026-12-07: "you must always do refreshes and keep it open active"
+test('days still missing in the daily table count as due: the timed-out tab enters at once while 👀 is on', () => {
+  expect(timeoutNext({ asked: false, watching: true, due: false, filling: true })).toBe('enter');
+  expect(timeoutNext({ asked: false, watching: true, due: false, filling: false })).toBe('wait');
+  // 👀 off: nothing changes, only an ask of the viewer enters
+  expect(timeoutNext({ asked: false, watching: false, due: false, filling: true })).toBe('wait');
+  expect(timeoutNext({ asked: true, watching: false, due: false, filling: true })).toBe('enter');
+  // the backfill alone carries no read mark: the signed-in page runs its next part on load without reading the history again
+  expect(logoffResume({ kept: false, asked: false, watching: true, due: false, filling: true })).toBe('none');
+  expect(logoffResume({ kept: false, asked: false, watching: true, due: true, filling: true })).toBe('mark');
+  expect(logoffResume({ kept: true, asked: false, watching: true, due: false, filling: true })).toBe('keep');
+});
+
 // tracker F29, owner 2026-12-07: "after login we saw that page on a screen and nothing else has happened"
 const T0 = Date.parse('2026-12-07T15:00:00Z');
 const MIN = 60_000;
@@ -203,7 +216,20 @@ test('the Log Off page only navigates: no request to ADP, no login read, the sta
   expect(body).toContain('logoffNext({');
   expect(body).toContain('location.href = MYKPLAN_ROOT;');
   // a read wanted is asked only while the guard holds the page
-  expect(body).toContain("if (held && timeoutNext({ asked, watching, due }) !== 'enter') return;");
+  expect(body).toContain("if (held && timeoutNext({ asked, watching, due, filling }) !== 'enter') return;");
   // read only: no fetch, no post, no new tab, and the saved login is never touched here
   expect(body).not.toMatch(/\bfetch\b|mykplanPost|GM_xmlhttpRequest|gmOpenTab|window\.open|LOGIN_KEY|k\.login|\.pass\b/);
+});
+
+test('👀 keeps the ADP tabs alive: a GET of the same mykplan page, a reload of Workforce, a closed mykplan tab opened by one viewer', () => {
+  const main = readFileSync(join(__dirname, 'main.ts'), 'utf8');
+  const mykplan = /\nfunction onMykplan\(\): void \{[\s\S]*?\n\}\n/.exec(main)![0];
+  expect(mykplan).toContain('keepAliveDue({ watching: watching(), lead: adpLeads(), busy,');
+  expect(mykplan).toContain('location.replace(keepAliveUrl(location.href));');
+  expect(mykplan).toContain("act('mykplan', SCOPE_401K, 'keep-alive reload'");
+  const workforce = /\nfunction onWorkforce\(\): void \{[\s\S]*?\n\}\n/.exec(main)![0];
+  expect(workforce).toContain('keepAliveDue({ watching: watching(), lead: true, busy,');
+  const viewer = /\nfunction onViewer\(\): void \{[\s\S]*?\n\}\n/.exec(main)![0];
+  expect(viewer).toContain('viewerOpens(gmGet<unknown>(VIEWER_SEEN_KEY, null), me)');
+  expect(viewer).toContain('if (!openAdpTab()) return;'); // shouldOpenTab and ADP_OPEN_GAP_MS hold, never asked=true
 });

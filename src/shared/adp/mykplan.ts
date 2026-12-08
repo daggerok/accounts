@@ -321,8 +321,12 @@ export function adpStoreFromRows(read: Array<Partial<AdpTxn>>, at: string, balan
 export const DAYS_PART = 30;
 /** between two days of a part; each day is a GET of the form and its POST a second apart (userscript/adp-sync.ts mykplanPost) */
 export const DAY_PAUSE_MS = 3000;
-/** at most one part this often, whatever asks for reads (a reload of the viewer, 👀) */
-export const ADP_FILL_GAP_MS = 30 * 60 * 1000;
+/**
+ * at most one part this often (from the start of one part to the next), whatever asks for reads (a reload of the viewer,
+ * 👀, a keep-alive reload of the tab): about 60 requests in 10 minutes while days are missing, so a few years of days
+ * take hours (owner 2026-12-07: "you must always do refreshes and keep it open active"; 30 minutes up to 0.1.116)
+ */
+export const ADP_FILL_GAP_MS = 10 * 60 * 1000;
 /** the store is saved after this many days of a part: a closed tab or a sign-out loses at most 4 days */
 export const DAYS_SAVE_EVERY = 5;
 /** runs a day may answer with no usable page; the last one leaves it out (closed), so the read never loops */

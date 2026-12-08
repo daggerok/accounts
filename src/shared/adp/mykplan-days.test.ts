@@ -107,7 +107,8 @@ test('the neighbours of a day skip weekends and closed days; only a fund whose p
   expect(movingFunds([bal('2026-11-20', 1, 'STABLE DEMO FUND'), bal('2026-11-23', 1, 'STABLE DEMO FUND')]).size).toBe(0);
 });
 
-test('the past is read in parts of 30 days, 3 s apart, newest first, at most one part per 30 minutes, until every day is answered', async () => {
+test('the past is read in parts of 30 days, 3 s apart, newest first, at most one part per 10 minutes, until every day is answered', async () => {
+  expect(ADP_FILL_GAP_MS).toBe(10 * 60 * 1000);
   const s = site();
   const c = clock();
   const first = await readAdpDays(base, s.post, c.opts);
@@ -129,7 +130,7 @@ test('the past is read in parts of 30 days, 3 s apart, newest first, at most one
   const again = await readAdpDays(first.store, s.post, c.opts);
   expect(again).toMatchObject({ waited: true, asked: 0, done: 31 });
   expect(s.asked.length).toBe(DAYS_PART);
-  // 30 minutes later: the last 9 days, the day with no price closed, the read is complete
+  // 10 minutes later: the last 9 days, the day with no price closed, the read is complete
   c.later();
   const last = await readAdpDays(again.store, s.post, c.opts);
   expect(s.asked.length).toBe(39);
