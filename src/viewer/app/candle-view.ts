@@ -59,6 +59,19 @@ export function candleLine(line: readonly Point[], sources: readonly FlowSource[
 }
 
 /**
+ * A value against a base in percent: the % line of a balance chart reads each point against the first point it shows
+ * (owner 2026-12-08, answer 1a: "% | $" changes the line itself); null without a positive base
+ */
+export const changePct = (v: number, base: number): number | null => (base > 0 && Number.isFinite(v) ? (v / base - 1) * 100 : null);
+
+/** the index of the first point on or after a date (the chosen period's first point on a line); 0 when none is */
+export function firstOnOrAfter(points: readonly Point[], date: string | null | undefined): number {
+  if (!date) return 0;
+  const i = points.findIndex((p) => p.date >= date);
+  return i < 0 ? 0 : i;
+}
+
+/**
  * Candles of a line over several sources: `n` of a candle is the smallest count of own points among the sources in its
  * bucket (a carried 401k value adds no close of its own); one source keeps the count of the line. Points before the
  * first candle (the merged line starts when every source has a value) are not counted

@@ -5,7 +5,7 @@
 import { expect, test } from 'bun:test';
 import { addDays } from '../../shared/dates';
 import type { Point } from '../../shared/history';
-import { buildCandles, candleChange, candleLine, candleState, drawable, periodStart, supportHint, withOwnCounts, type FlowSource } from './candle-view';
+import { buildCandles, candleChange, candleLine, candleState, changePct, drawable, firstOnOrAfter, periodStart, supportHint, withOwnCounts, type FlowSource } from './candle-view';
 import { PICK_DEFAULTS, type ChartPick } from './chart-pick';
 import { lang } from './i18n';
 import { mergeSeries } from './series';
@@ -144,4 +144,20 @@ test('W or M kept off by the 401k while its daily table is read says how far the
   lang.set('ru');
   expect(supportHint(sparse, 'W', progress)).toBe('Дневные балансы 401k: прочитано 120 из 900 дней');
   lang.set('en');
+});
+
+test('changePct: a value against the first point shown, in percent; no base, no number', () => {
+  expect(changePct(110, 100)).toBeCloseTo(10, 10);
+  expect(changePct(95, 100)).toBeCloseTo(-5, 10);
+  expect(changePct(100, 100)).toBe(0);
+  expect(changePct(5, 0)).toBeNull();
+  expect(changePct(Number.NaN, 100)).toBeNull();
+});
+
+test('firstOnOrAfter: the chosen period starts at its first point, also on a line that starts later (a unit line drops the zero start)', () => {
+  const pts: Point[] = [{ date: '2026-01-05', value: 100 }, { date: '2026-01-07', value: 101 }, { date: '2026-01-09', value: 99 }];
+  expect(firstOnOrAfter(pts, '2026-01-06')).toBe(1);
+  expect(firstOnOrAfter(pts, '2026-01-01')).toBe(0);
+  expect(firstOnOrAfter(pts, '2026-02-01')).toBe(0);
+  expect(firstOnOrAfter(pts, null)).toBe(0);
 });

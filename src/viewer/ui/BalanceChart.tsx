@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { CANDLE_INTERVALS } from '../../shared/candles';
 import { periodGain, periodsFor, shownPeriod, periodLabel, periodSlice, type Period, type Point } from '../../shared/history';
 import type { Span } from '../../shared/viewport';
-import { buildCandles, candleState, drawable, periodStart, supportHint, type DaysProgress, type FlowSource } from '../app/candle-view';
+import { buildCandles, candleLine, candleState, drawable, firstOnOrAfter, periodStart, supportHint, type DaysProgress, type FlowSource } from '../app/candle-view';
 import { pickOf, withPick, type ChartPick, type PeriodPref } from '../app/chart-pick';
 import { localToday } from '../app/derive';
 import { headPeriods, type Flow } from '../app/pnl';
@@ -99,6 +99,10 @@ export function BalanceChart({ series, big, empty, of = 'period', flows, exact, 
   const fitHint = !state.interval ? undefined : longer
     ? t('{interval} does not fit: pan or pick {longer}', { interval: state.interval, longer })
     : t('{interval} does not fit: pan', { interval: state.interval });
+  // the line: the balance, or in % the return line (the unit price the Return candles are made of) against its first point
+  // shown (owner 2026-12-08, answer 1a)
+  const line = useMemo(() => (pick.mode === 'return' ? candleLine(series, srcs, 'return') : series), [series, srcs, pick.mode]);
+  const lineFrom = period === 'All' ? 0 : firstOnOrAfter(line, slice[0]?.date);
   const balances = useMemo(() => new Map(series.map((p) => [p.date, p.value] as [string, number])), [series]);
   const onPick = (change: Partial<ChartPick>) => setPrefs({ balanceChart: withPick(prefs.get().balanceChart, of, change) });
   // every period on the card and in the zoom, in an EdgeScrollRow: what does not fit scrolls sideways, the fading side
@@ -119,7 +123,8 @@ export function BalanceChart({ series, big, empty, of = 'period', flows, exact, 
     : state.view === 'candles' && state.interval && candles.length
       ? <CandleChart candles={candles} interval={state.interval} note={note} from={candleFrom} span={span} onSpan={setSpan} plainWheel={!!big} fitHint={fitHint} height={height}
         format={balanceMode ? usd : unit} label={balanceMode ? shortUsd : unit} balanceAt={balanceMode ? undefined : (d) => balances.get(d) ?? null} />
-      : <LineChart points={series} from={series.length - slice.length} span={span} onSpan={setSpan} plainWheel={!!big} up={up} height={height} />;
+      : <LineChart points={line} from={lineFrom} span={span} onSpan={setSpan} plainWheel={!!big} up={up} height={height}
+        percent={!balanceMode} balanceAt={balanceMode ? undefined : (d) => balances.get(d) ?? null} />;
   return (
     <div className={`flex flex-col gap-2 ${big ? 'min-h-0 flex-1' : ''}`} data-balance-chart={big ? 'big' : 'card'}>
       {big && head}
