@@ -11,7 +11,6 @@ import { ActivityPeriods } from './ActivityPeriods';
 import { AdpHistoryTable } from './AdpHistoryTable';
 import { siteDate, usd } from '../app/format';
 import { useFill } from './useFill';
-import { PHONE_QUERY, useMedia } from './useMedia';
 import { useStore } from './useStore';
 
 // The ADP 401k history (owner 2026-11-30: "ADP Activity", every transaction since the beginning), from the sheet's
@@ -21,7 +20,6 @@ const CARD_PAD = 22;
 
 export const AdpActivity = memo(function AdpActivity({ store, hidden, today }: { store: AdpStore; hidden: readonly AdpSourceChip[]; today: string }) {
   const pr = useStore(prefs);
-  const phone = useMedia(PHONE_QUERY);
   const box = useRef<HTMLDivElement>(null);
   const { fill } = useFill(box, undefined, 240, true);
   // the rows of the money sources chosen in the navbar (app/adp-sources.ts), the newest first as on Fidelity Activity
@@ -34,7 +32,7 @@ export const AdpActivity = memo(function AdpActivity({ store, hidden, today }: {
   const glowing = usePulse({ key: pulseKey(store.rows.length, store.through), version: store.at, site: 'adp' }, t('Activity'));
   return (
     <section className="card flex min-h-0 flex-col gap-3" data-adp-activity data-pulse={glowing ? 'on' : undefined}>
-      <AdpHistoryTable rows={rows} resetKey={`${hidden.join()}|${period}`} box={box} maxHeight={phone || fill === null ? undefined : fill - CARD_PAD}
+      <AdpHistoryTable rows={rows} resetKey={`${hidden.join()}|${period}`} box={box} maxHeight={fill === null ? undefined : fill - CARD_PAD}
         head={(shown) => {
           const totals = adpTotals(shown);
           return (

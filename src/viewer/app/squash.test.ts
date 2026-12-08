@@ -19,3 +19,17 @@ test('only a phone with the settings shut is squashed, and a tap on the lit piec
   expect(squashed({ ...on, asked: false })).toBe(false);
   expect(squashed({ ...on, held: true })).toBe(false);
 });
+
+test('a phone scrolls the whole page, except the pages whose table scrolls in its own box (UX3)', async () => {
+  const { pageFlows } = await import('./squash');
+  expect(pageFlows(true, 'summary', true)).toBe(true);
+  expect(pageFlows(true, 'reports', true)).toBe(true);
+  expect(pageFlows(true, null, true)).toBe(true);
+  // the tables keep their head on top
+  expect(pageFlows(true, 'positions', true)).toBe(false);
+  expect(pageFlows(true, 'activity', true)).toBe(false);
+  expect(pageFlows(true, 'adpActivity', true)).toBe(false);
+  // a desktop, or no data yet: never
+  expect(pageFlows(false, 'summary', true)).toBe(false);
+  expect(pageFlows(true, 'summary', false)).toBe(false);
+});

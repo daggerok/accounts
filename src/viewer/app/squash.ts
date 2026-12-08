@@ -16,3 +16,14 @@ export function squashAsk(top: number, before: number): 'squash' | 'open' | null
  * opens everything until the rows move down again. Only a phone with the settings shut is ever squashed
  */
 export const squashed = (s: { phone: boolean; settings: boolean; asked: boolean; held: boolean }): boolean => s.phone && !s.settings && s.asked && !s.held;
+
+/**
+ * The pages of a phone whose table scrolls in its own box under the navbar and the tabs, as on a desktop, so its head
+ * stays on top (review UX3, 2026-12-08): Positions, and the Activity tables of Fidelity and the ADP 401k. On the other
+ * pages of a phone the whole page scrolls (`flow`, ui/App.tsx); there the Activity head stuck to a box that never
+ * scrolled and went away with the first screen
+ */
+export const OWN_SCROLL_PAGES: readonly string[] = ['positions', 'activity', 'adpActivity'];
+
+/** the whole page scrolls: a phone with data on a page that has no table scrolling by itself */
+export const pageFlows = (phone: boolean, open: string | null, have: boolean): boolean => phone && have && OWN_SCROLL_PAGES.indexOf(open ?? '') < 0;
