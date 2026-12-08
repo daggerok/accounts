@@ -18,7 +18,7 @@ import type { Txn, TxnStore } from '../transactions';
 import type { AdpBalance, AdpStore, AdpTxn } from '../adp/mykplan';
 import type { PayYear, W2, WorkforceStore } from '../adp/workforce';
 import { statusOf, type ChunkPrint, type SheetsClient } from './client';
-import type { TabSpec } from './tabs';
+import type { Cell, TabSpec } from './tabs';
 import { ACCOUNTS, ADP_BALANCES, ADP_DAILY, ADP_TRANSACTIONS, BALANCES, BETAS, PERFORMANCE, POSITIONS, PRICE_RANGES, RANGE_COLUMNS, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED, UPDATES, WIDE_FIRST, WIDE_TAB, WORKFORCE_PAY, WORKFORCE_W2, growHeader, wideSpec, type BalanceRow, type BetaRow, type PositionRow, type PriceRangeRow, type TxnSyncedRow, type UpdateRow } from './tabs';
 
 // adp: the ADP 401k history, written from a mykplan tab (owner 2026-11-30); taxes: Fidelity's Tax Info YTD summary
@@ -253,9 +253,41 @@ export function fingerprint(set: DataSet, data: SetData): string | null {
 }
 const NAMES = 'n2';
 
-/** after the sets are written: their time in fidelity_updates (the viewer watches it) */
-export async function markUpdated(client: SheetsClient, sets: readonly DataSet[], at: string): Promise<void> {
-  await client.upsertById(UPDATES, sets.map((set) => ({ set, at })));
+/**
+ * The sheet row of a set in fidelity_updates: DATA_SETS order from row 2, so a mark is one write with no read. A new set is
+ * only ever added at the END of DATA_SETS, so the rows of the sets before it never move
+ */
+export const updateRow = (set: DataSet): number => DATA_SETS.indexOf(set) + 2;
+
+/**
+ * After the sets are written: their time in fidelity_updates (the viewer watches it). `laidOut`: this spreadsheet's tab is
+ * already in DATA_SETS order (the script keeps that per spreadsheet), so each mark goes to its own row in one
+ * values:batchUpdate with no read: two tabs marking at once (Fidelity and mykplan) never put back each other's old time
+ * (review FT7: a read-modify-write of every row did). Otherwise, and when that write gets a 400 (the tab was deleted, or
+ * the grid is shorter than a set's row), the tab is laid out once: the stored marks are read, every set goes to its own
+ * row (a set never marked leaves its row blank), rows of sets this version does not know follow them, then these marks
+ */
+export async function markUpdated(client: SheetsClient, sets: readonly DataSet[], at: string, laidOut = false): Promise<void> {
+  if (!sets.length) return;
+  if (laidOut) {
+    try {
+      await client.writeRowsAt(UPDATES, sets.map((set) => ({ row: updateRow(set), cells: UPDATES.toRow({ set, at }) })));
+      return;
+    } catch (err) {
+      if (statusOf(err) !== 400) throw err;
+    }
+  }
+  const tab = await client.ensureTab(UPDATES);
+  const { rows, last } = await client.readRowsAt(UPDATES);
+  const byId = new Map<string, string>();
+  rows.forEach(({ rec }) => byId.set(rec.set, rec.at));
+  sets.forEach((set) => byId.set(set, at));
+  const blank = UPDATES.columns.map(() => '');
+  const laid: Cell[][] = DATA_SETS.map((set) => (byId.has(set) ? UPDATES.toRow({ set, at: byId.get(set)! }) : blank));
+  byId.forEach((t, set) => { if (!(DATA_SETS as readonly string[]).includes(set)) laid.push(UPDATES.toRow({ set, at: t })); });
+  const clears: number[] = [];
+  for (let row = laid.length + 2; row <= last; row++) clears.push(row);
+  await client.writeRowEdits(UPDATES, tab, { updates: [], clears, appendAt: 2, appends: laid });
 }
 
 /** the time of each set in fidelity_updates */
