@@ -75,6 +75,16 @@ describe('syncSectorPe', () => {
     expect(await syncSectorPe(client, answer({ sectors: {} }), store)).toEqual({ kind: 'unreadable', problem: 'shape' });
     expect(fake.calls.length).toBe(0);
   });
+  test('a feed the Stocks app stopped updating is still mirrored and says so (FUND2)', async () => {
+    const { client, store } = setup();
+    // made-up: the document is as of Fri 2026-11-27, today is Tue 2026-12-08
+    const old = feed({}, '2026-11-27');
+    const r = await syncSectorPe(client, answer(old), store, '2026-12-08');
+    expect(r).toEqual({ kind: 'done', added: 4, updated: 0, unchanged: 0, total: 4, stale: '2026-11-27' });
+    expect(await syncSectorPe(client, answer(old), store, '2026-12-08')).toEqual({ kind: 'skipped', stale: '2026-11-27' });
+    // the same document on the Monday after it is fresh
+    expect(await syncSectorPe(client, answer(old), store, '2026-11-30')).toEqual({ kind: 'skipped' });
+  });
   test('a failed write reports it, keeps no print, and the next run tries again', async () => {
     const { fake, client, store } = setup();
     fake.failures.push({ when: (c) => c.method === 'PUT' && c.url.includes('/values/') && c.url.includes('A2'), status: 403 }); // not a retried status
@@ -117,5 +127,13 @@ describe('autoSectorPe and the notices', () => {
     expect(lines).toContainEqual(['Sector P/E history updated:', '{n} new rows', '{n} updated rows']);
     expect(lines).toContainEqual(['Sector P/E history checked:', 'nothing new in {n} rows']);
     expect(lines).toContainEqual(['Sector P/E history update failed', '{error}']);
+  });
+  test('a stopped feed is one warning per its last day, before the usual notice', () => {
+    announceSectorPe({ kind: 'done', added: 1, updated: 0, unchanged: 3, total: 4, stale: '2026-11-27' });
+    announceSectorPe({ kind: 'skipped', stale: '2026-11-27' });
+    announceSectorPe({ kind: 'skipped', stale: '2026-11-27' });
+    const list = notices.get();
+    expect(list.filter((n) => n.level === 'warning').map((n) => (n.words ?? []).map((w) => w.key))).toEqual([['Sector P/E: the Stocks feed stopped', 'its last day is {date}, more than 3 workdays ago']]);
+    expect(list.length).toBe(2);
   });
 });

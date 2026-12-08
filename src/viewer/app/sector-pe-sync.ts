@@ -9,7 +9,8 @@
 // `accounts-sector-pe-seen`, so a reload or a 10 minute tick of an unchanged feed makes one GET and no Sheets call
 import type { SheetsClient } from '../../shared/sheets/client';
 import { authFailed } from '../../shared/sheets/gis';
-import { SECTOR_PE_TAB, cellsOf, diffRows, docStamp, rowsOfDoc } from '../../shared/sector-pe';
+import { nyDay } from '../../shared/dates';
+import { SECTOR_PE_TAB, cellsOf, diffRows, docAsOf, docStamp, isStaleFeed, rowsOfDoc } from '../../shared/sector-pe';
 import { STOCKS_URL } from './fundamentals';
 
 export const SECTORS_URL = `${STOCKS_URL}api/stocks/sectors.json`;
@@ -18,11 +19,13 @@ export const FEED_GAP_MS = 5 * 60_000;
 const TIMEOUT_MS = 15000;
 
 export type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
+// `stale`: the feed's date when the Stocks app stopped updating it (shared/sector-pe.ts isStaleFeed, FUND2); the rows are
+// still mirrored, the notice says the feed stopped
 export type SectorPeResult =
   | { kind: 'unavailable' }
-  | { kind: 'skipped' }
+  | { kind: 'skipped'; stale?: string }
   | { kind: 'unreadable'; problem: 'json' | 'shape' }
-  | { kind: 'done'; added: number; updated: number; unchanged: number; total: number }
+  | { kind: 'done'; added: number; updated: number; unchanged: number; total: number; stale?: string }
   | { kind: 'failed'; error: string; signIn: boolean };
 
 type Seen = { sheet: string; stamp: string };
@@ -33,8 +36,8 @@ const readSeen = (storage: Pick<Storage, 'getItem'>): Seen | null => {
   } catch { return null; }
 };
 
-/** one run: the feed, then (when its document is new to this sheet) one values read and batched writes */
-export async function syncSectorPe(client: SheetsClient, fetcher: Fetcher, storage: Pick<Storage, 'getItem' | 'setItem'>): Promise<SectorPeResult> {
+/** one run: the feed, then (when its document is new to this sheet) one values read and batched writes; `today`: New York */
+export async function syncSectorPe(client: SheetsClient, fetcher: Fetcher, storage: Pick<Storage, 'getItem' | 'setItem'>, today: string = nyDay(new Date())): Promise<SectorPeResult> {
   // a feed that is not there yet (404), unreachable or slow reads as nothing, quietly
   let json: unknown;
   try {
@@ -46,8 +49,10 @@ export async function syncSectorPe(client: SheetsClient, fetcher: Fetcher, stora
   const rows = rowsOfDoc(json);
   if (!rows || !rows.length) return { kind: 'unreadable', problem: 'shape' };
   const stamp = docStamp(json, rows);
+  const asOf = docAsOf(json, rows);
+  const stale = isStaleFeed(asOf, today) ? { stale: asOf } : {};
   const seen = readSeen(storage);
-  if (seen && seen.sheet === client.spreadsheetId && seen.stamp === stamp) return { kind: 'skipped' };
+  if (seen && seen.sheet === client.spreadsheetId && seen.stamp === stamp) return { kind: 'skipped', ...stale };
   try {
     const tab = await client.ensureTab(SECTOR_PE_TAB);
     const { rows: stored, last } = await client.readRowsAt(SECTOR_PE_TAB);
@@ -61,7 +66,7 @@ export async function syncSectorPe(client: SheetsClient, fetcher: Fetcher, stora
       });
     }
     try { storage.setItem(SECTOR_PE_SEEN_KEY, JSON.stringify({ sheet: client.spreadsheetId, stamp })); } catch { /* private window: asked again next time */ }
-    return { kind: 'done', added: diff.added, updated: diff.updated, unchanged: diff.unchanged, total: stored.length + diff.appends.length };
+    return { kind: 'done', added: diff.added, updated: diff.updated, unchanged: diff.unchanged, total: stored.length + diff.appends.length, ...stale };
   } catch (err) {
     return { kind: 'failed', error: err instanceof Error ? err.message : String(err), signIn: authFailed(err) };
   }

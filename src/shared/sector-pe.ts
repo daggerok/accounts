@@ -12,7 +12,10 @@ export type Granularity = (typeof GRANULARITIES)[number];
 /**
  * One row. Names follow the sheet naming rule (one thing, one name in every tab, spelled out): `group` is a sector or an
  * index of the Stocks config (`GroupDoc.id`), `ttm_net_income` = the trailing twelve months' net income of the counted
- * companies (`SectorPoint.netIncome`), `earnings_yield` = `earningsYield`, `forward_pe` = `forwardPe`
+ * companies (`SectorPoint.netIncome`; with `basis` annual it is the last fiscal year's), `earnings_yield` = `earningsYield`,
+ * `forward_pe` = `forwardPe`; appended later (architect review 2026-12-08, FUND1), so older tabs only grow: `counted` = the
+ * companies whose earnings are counted (`SectorPoint.n`, out of `members`), `forward_coverage` = the share of the group's
+ * market cap with a forward estimate (only `now` carries it), which tells how far `forward_pe` can be trusted
  */
 export interface SectorPeRow {
   id: string;
@@ -29,6 +32,8 @@ export interface SectorPeRow {
   cap?: number;
   ttmNetIncome?: number;
   method?: number;
+  counted?: number;
+  forwardCoverage?: number;
 }
 
 export const SECTOR_PE_TAB = defineTab<SectorPeRow>('stocks_sector_pe', [
@@ -45,6 +50,8 @@ export const SECTOR_PE_TAB = defineTab<SectorPeRow>('stocks_sector_pe', [
   { key: 'cap', kind: 'num', optional: true },
   { key: 'ttmNetIncome', kind: 'num', optional: true },
   { key: 'method', kind: 'num', optional: true },
+  { key: 'counted', kind: 'num', optional: true },
+  { key: 'forwardCoverage', kind: 'num', optional: true },
 ], (r) => r.id, 'id');
 
 export const rowId = (date: string, group: string, granularity: string): string => `${date}|${group}|${granularity}`;
@@ -71,6 +78,8 @@ function rowOf(group: string, granularity: Granularity, point: unknown): SectorP
   set('cap', num(point.cap));
   set('ttmNetIncome', num(point.netIncome));
   set('method', num(point.method));
+  set('counted', num(point.n));
+  set('forwardCoverage', num(point.forwardCoverage));
   return row;
 }
 
@@ -115,6 +124,27 @@ export const sameRow = (a: SectorPeRow, b: SectorPeRow): boolean => {
   const y = cellsOf(b);
   return x.length === y.length && x.every((c, i) => sameCell(c, y[i]));
 };
+
+/** the date a document is as of: its `asOf`, else the latest `now` row; '' when neither */
+export function docAsOf(doc: unknown, rows: readonly SectorPeRow[]): string {
+  const given = isObject(doc) ? text(doc.asOf) : undefined;
+  return given ?? rows.reduce((m, r) => (r.granularity === 'now' && r.date > m ? r.date : m), '');
+}
+/** how many Monday to Friday dates come after `from` up to and including `to` (0 when `to` is not after it) */
+export function workdaysAfter(from: string, to: string): number {
+  let n = 0;
+  for (let ms = Date.parse(`${from}T00:00:00Z`) + 86_400_000, end = Date.parse(`${to}T00:00:00Z`); ms <= end; ms += 86_400_000) {
+    const d = new Date(ms).getUTCDay();
+    if (d !== 0 && d !== 6) n += 1;
+  }
+  return n;
+}
+/**
+ * A feed the Stocks app stopped updating (architect review 2026-12-08, FUND2): its document is as of more than this many
+ * workdays before today (New York). The Stocks data runs every workday, so a holiday or a missed round stays under it
+ */
+export const STALE_WORKDAYS = 3;
+export const isStaleFeed = (asOf: string, today: string): boolean => !!asOf && workdaysAfter(asOf, today) > STALE_WORKDAYS;
 
 export interface StoredRow { row: number; rec: SectorPeRow }
 export interface SectorPeDiff {

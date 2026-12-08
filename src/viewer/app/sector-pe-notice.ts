@@ -16,12 +16,21 @@ export const sectorPeUpdated = (added: number, updated: number): Word[] => {
 export const sectorPeSame = (total: number): Word[] => [{ key: 'Sector P/E history checked:' }, { key: 'nothing new in {n} rows', params: { n: total } }];
 export const sectorPeFailed = (error: string): Word[] => [{ key: 'Sector P/E history update failed' }, { key: '{error}', params: { error: error.slice(0, 200) } }];
 
+export const sectorPeStale = (asOf: string): Word[] => [{ key: 'Sector P/E: the Stocks feed stopped' }, { key: 'its last day is {date}, more than 3 workdays ago', params: { date: asOf } }];
 export const sectorPeUnreadable = (problem: 'json' | 'shape'): Word[] => [{ key: problem === 'json' ? 'Sector P/E: sectors.json is not valid JSON, the sheet is not updated' : 'Sector P/E: sectors.json has an unknown shape, the sheet is not updated' }];
 
 let lastFailure = '';
 let lastProblem = '';
-/** the notice of a result, or none (skipped, no feed yet, the same unreadable feed again, a lost sign-in that the cloud button already shows, the same failure again) */
+let lastStale = '';
+/**
+ * the notice of a result, or none (skipped, no feed yet, the same unreadable feed again, a lost sign-in that the cloud
+ * button already shows, the same failure again); a stopped feed gets one warning per its last day, before the result's own
+ */
 export function announceSectorPe(r: SectorPeResult): void {
+  if ((r.kind === 'done' || r.kind === 'skipped') && r.stale && r.stale !== lastStale) {
+    lastStale = r.stale;
+    show(noticeOf('warning', sectorPeStale(r.stale), Date.now()));
+  }
   let n;
   if (r.kind === 'done') {
     lastFailure = '';
@@ -34,6 +43,9 @@ export function announceSectorPe(r: SectorPeResult): void {
     lastFailure = r.error;
     n = noticeOf('error', sectorPeFailed(r.error), Date.now());
   } else return;
+  show(n);
+}
+function show(n: ReturnType<typeof noticeOf>): void {
   noteOwn(n);
   if (notifyOn.get()) notices.set(pushNotice(notices.get(), n));
 }
