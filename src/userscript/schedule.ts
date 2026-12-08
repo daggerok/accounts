@@ -10,14 +10,6 @@ export const READ_GAP_MS = 6 * 60 * 60_000; // the daily values, the tax info an
 export const TXNS_GAP_MS = 10 * 60_000; // 👀: the last days of the transactions at most every 10 minutes
 export const DUE_TICK_MS = 5 * 60_000; // how often an open Fidelity page checks if a read is due
 
-const NY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
-/** the New York calendar day (YYYY-MM-DD): the last day a read asks for */
-export function nyDay(now: Date): string {
-  const parts = NY.formatToParts(now);
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
-  return `${get('year')}-${get('month')}-${get('day')}`;
-}
-
 /** never run, or run at least `gap` ago (a broken time counts as never) */
 export const olderThan = (at: string | undefined, now: Date, gap: number): boolean =>
   !at || Number.isNaN(Date.parse(at)) || now.getTime() - Date.parse(at) >= gap;

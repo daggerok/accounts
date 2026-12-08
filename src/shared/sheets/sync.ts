@@ -13,6 +13,7 @@ import { taxSummaryFromRows, taxSummaryRows, type TaxSummaryRow } from '../tax-s
 import type { Betas } from '../beta';
 import { cleanRanges, type SymbolRanges } from '../price-ranges';
 import { DATASET_VERSION, parseDataset, type Account, type Dataset } from '../model';
+import { nyDay } from '../dates';
 import type { Txn, TxnStore } from '../transactions';
 import type { AdpBalance, AdpStore, AdpTxn } from '../adp/mykplan';
 import type { PayYear, W2, WorkforceStore } from '../adp/workforce';
@@ -54,12 +55,12 @@ export function parseSignal(raw: unknown): SheetsSignal | null {
   }
 }
 
-/** the day the numbers belong to: the page's "As of Nov-23-2026 ..." when there, else the read's own day */
+/** the day the numbers belong to: the page's "As of Nov-23-2026 ..." when there, else the New York day of the read */
 export function dayOf(ds: Dataset): string {
   const m = /([A-Z][a-z]{2})-(\d{2})-(\d{4})/.exec(ds.asOf ?? '');
   const months = 'JanFebMarAprMayJunJulAugSepOctNovDec';
   if (m && months.indexOf(m[1]!) >= 0) return `${m[3]}-${String(months.indexOf(m[1]!) / 3 + 1).padStart(2, '0')}-${m[2]}`;
-  return ds.builtAt.slice(0, 10);
+  return nyDay(new Date(ds.builtAt));
 }
 
 export const positionRows = (ds: Dataset): PositionRow[] => ds.positions.map((p) => ({ ...p, asOf: ds.builtAt }));
@@ -69,7 +70,10 @@ export const balanceRows = (ds: Dataset): BalanceRow[] => {
   const names = new Map(ds.accounts.map((a) => [a.number, a.name]));
   const rows: BalanceRow[] = [];
   Object.keys(ds.history ?? {}).forEach((acct) => (ds.history![acct] ?? []).forEach((p) => rows.push({ date: p.date, account: acct, name: names.get(acct) ?? acct, balance: p.value })));
-  ds.accounts.forEach((a) => rows.push({ date: dayOf(ds), account: a.number, name: a.name, balance: a.balance, todayGl: a.todayGl, totalGl: a.totalGl, costBasis: a.costBasis, cash: a.cash }));
+  // no row for a Saturday or a Sunday: the markets were shut, the numbers are Friday's
+  const day = dayOf(ds);
+  const dow = new Date(`${day}T00:00:00Z`).getUTCDay();
+  if (dow !== 0 && dow !== 6) ds.accounts.forEach((a) => rows.push({ date: day, account: a.number, name: a.name, balance: a.balance, todayGl: a.todayGl, totalGl: a.totalGl, costBasis: a.costBasis, cash: a.cash }));
   return rows;
 };
 
@@ -242,7 +246,7 @@ export function fingerprint(set: DataSet, data: SetData): string | null {
     json = JSON.stringify(['repeats', data.store.synced, data.store.rows]);
   }
   let h = 5381;
-  for (let i = 0; i < json.length; i++) h = ((h * 33) ^ json.charCodeAt(i)) >>> 0;
+  for (let i = 0; i < json.length; i++) h = (Math.imul(h, 33) ^ json.charCodeAt(i)) >>> 0;
   // NAMES: the version of the column names in the sheet. A new one makes every print differ from the stored one, so each
   // set is written once more and its tabs get their new header (0.1.38: one name for one thing in every tab)
   return `${NAMES}:${json.length}:${h.toString(36)}`;

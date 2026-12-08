@@ -16,6 +16,11 @@ test('New York days and epochs', () => {
   expect(nyDate(NOV24)).toBe('2026-11-24');
   expect(nyEpoch('2026-11-24')).toBe(NOV24);
   expect(nyDate(nyEpoch('2026-07-04'))).toBe('2026-07-04'); // summer time
+  // exact midnight, never 01:00 in summer: 04:00Z in EDT, 05:00Z in EST, across both clock changes
+  expect(nyEpoch('2026-07-01')).toBe(Date.parse('2026-07-01T04:00:00Z') / 1000);
+  expect(nyEpoch('2026-12-01')).toBe(Date.parse('2026-12-01T05:00:00Z') / 1000);
+  expect(nyEpoch('2026-03-08')).toBe(Date.parse('2026-03-08T05:00:00Z') / 1000); // the day summer time starts: midnight is still EST
+  expect(nyEpoch('2026-11-01')).toBe(Date.parse('2026-11-01T04:00:00Z') / 1000); // the day it ends: midnight is still EDT
 });
 
 test('parse keeps the fields the app uses and refuses a changed answer', () => {
