@@ -22,6 +22,12 @@ export const NOTICE_OK_MS = 10_000;
 export const NOTICE_CLICK_AWAY_MS = 2_000;
 /** a click on the page closes the popup: not a click inside it, and not in its first NOTICE_CLICK_AWAY_MS */
 export const clickCloses = (inside: boolean, shownForMs: number): boolean => !inside && shownForMs >= NOTICE_CLICK_AWAY_MS;
+/**
+ * The lines of a popup under its title are items with a dot each only when there are two or more of them (owner
+ * 2026-12-08: "dot only make sense to add if we have few items ... for each item we can see such dot"); a notice of one
+ * line, or of a title and one detail, has no dot at all
+ */
+export const itemDots = (lines: number): boolean => lines - 1 >= 2;
 export const NOTICE_MAX_AGE_MS = 60_000; // an older notice is not shown when a viewer opens later
 
 // owner 2026-12-04: "if its not our app, then we must show not red error but orange warning": red only when something of

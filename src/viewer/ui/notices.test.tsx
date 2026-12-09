@@ -239,3 +239,27 @@ test('the popups are drawn into the body as a fixed box over the ⤢ windows, pl
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: realWidth });
   }
 });
+
+test('no dot before a title; a dot per item only for two or more items; a popup as wide as its lines (owner 2026-12-08)', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { Notices } = await import('./Notices');
+  const { notices } = await import('../app/data');
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  await act(async () => { root.render(<Notices />); });
+  const err = (...details: string[]) => ({ at: 1, level: 'error' as const, text: 'x', site: 'fidelity' as const, words: [{ key: 'Positions update failed' }, ...details.map((error) => ({ key: '{error}', params: { error } }))] });
+  const draw = (n: ReturnType<typeof err>) => act(async () => { notices.set([n]); });
+  await draw(err());
+  expect(document.querySelectorAll('[data-notice-dot]').length).toBe(0);
+  await draw({ ...err('one detail'), at: 2 });
+  expect(document.querySelectorAll('[data-notice-dot]').length).toBe(0);
+  await draw({ ...err('first item', 'second item'), at: 3 });
+  const items = Array.from(document.querySelectorAll('[data-notice-item]'));
+  expect(items.map((i) => i.textContent)).toEqual(['first item', 'second item']);
+  expect(items.every((i) => i.querySelector('[data-notice-dot="error"]'))).toBe(true);
+  // the popup takes the width of its lines, the stack's width is only its limit, on the corner's side
+  expect(document.querySelector('[data-notice]')!.className).toContain('w-fit');
+  expect(document.querySelector('[data-notices]')!.className).toContain('items-end');
+  await act(async () => { notices.set([]); root.unmount(); });
+});
