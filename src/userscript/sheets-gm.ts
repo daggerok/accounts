@@ -2,7 +2,7 @@
 // Writing the fidelity_* tabs from the Fidelity tab, the only writer of the sheet (one way data flow, shared/sheets/
 // sync.ts): the viewer hands over its Google token and the spreadsheet id through Tampermonkey storage after ☁️ and on
 // every silent renew; requests to sheets.googleapis.com go through GM_xmlhttpRequest (page CSP and CORS do not apply)
-import { SheetsClient, chunkPrintsOf, type ChunkPrint, type FetchLike } from '../shared/sheets/client';
+import { SheetsClient, chunkPrintsOf, type ChunkPrint, type FetchLike, type TrimResult } from '../shared/sheets/client';
 import { SET_TABS, fingerprint, markUpdated, setRows, readTab, pushAdp, pushBetas, pushPerformance, pushRanges, pushPositions, pushSummary, pushTaxSummary, pushTransactions, pushWorkforce, type DataSet, type SetData } from '../shared/sheets/sync';
 import { ADP_DAILY, TRANSACTIONS } from '../shared/sheets/tabs';
 import type { AdpBalance } from '../shared/adp/mykplan';
@@ -56,10 +56,36 @@ export function handoffSheet(raw: unknown): string {
   }
 }
 
+// what became of the empty columns of each tab in this script session, per spreadsheet (client.ts trimColumns): each tab is
+// looked at once a page load, so a tab the owner keeps notes in is read once, never on every write
+const trims = new Map<string, Map<string, TrimResult>>();
+const trimsOf = (id: string): Map<string, TrimResult> => {
+  let m = trims.get(id);
+  if (!m) { m = new Map(); trims.set(id, m); }
+  return m;
+};
+/** tests start each case with no memory of earlier trims */
+export const forgetTrims = (): void => { trims.clear(); };
+
+/**
+ * The panel's words about the columns right of the headers in this spreadsheet: the tabs where a cell there holds something
+ * (kept, the owner's notes are never deleted) and the ones whose trim failed; '' when there is nothing to say
+ */
+export function trimNote(spreadsheetId: string): string {
+  const m = trims.get(spreadsheetId);
+  if (!m) return '';
+  const of = (r: TrimResult) => Array.from(m.entries()).filter(([, v]) => v === r).map(([k]) => k);
+  const notes = of('notes');
+  const failed = of('failed');
+  return (notes.length ? `; empty columns not trimmed in ${notes.join(', ')}: a cell right of the header holds something` : '')
+    + (failed.length ? `; trimming the empty columns failed in ${failed.join(', ')}` : '');
+}
+
 /** a client of the handed-over spreadsheet; no renew here: an expired token fails clearly and the data waits for the viewer */
 const clientOf = (g: GoogleHandoff, fetcher: FetchLike): SheetsClient => new SheetsClient({
   fetch: fetcher,
   spreadsheetId: g.spreadsheetId,
+  trim: trimsOf(g.spreadsheetId),
   getToken: async (force) => { if (force) throw new Error('the Google token expired: open the viewer, it renews it'); return g.token; },
 });
 

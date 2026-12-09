@@ -32,7 +32,7 @@ import { SENT_KEY, TRIP_KEY, backNow, backToSummary, handAtLoad, pageName, tripF
 import { NOTIFY_KEY, type NoticeLevel } from '../shared/notice';
 import { outageText, sourceSide } from '../shared/site-trouble';
 import { readAsOf, readSidebar } from './read';
-import { GOOGLE_KEY, gmFetch, handoffSheet, usableHandoff, setsAfterRead, writeKept, type KeptPrints } from './sheets-gm';
+import { GOOGLE_KEY, gmFetch, handoffSheet, usableHandoff, setsAfterRead, trimNote, writeKept, type KeptPrints } from './sheets-gm';
 import { NO_POSITIONS, NO_READER, OUTAGE_NOTICE_GAP_MS, VIEW_MISSING, VIEW_NOTICE_GAP_MS, siteOutage, SHEETS_WAITING, balancesRead, betasFailed, betasRead, rangesFailed, rangesRead, fidelityChanged, perfRead, taxSummaryRead, jobFailed, positionsRead, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
 import { PIN_KEY, allowPin, declinePin, idTail, readPin, type PinStep } from './pin';
 import { DATA_SETS, type DataSet } from '../shared/sheets/sync';
@@ -204,7 +204,7 @@ export function onPortfolio(): void {
       // the viewer is told only when something new is in the sheet
       if (done.length) gmSet(SHEETS_KEY, JSON.stringify({ at: Date.now(), sets: done }));
       sheetsSaved = done.length > 0;
-      sheetsNote = done.length ? `sheets: ${done.join(', ')} written` : 'sheets: nothing new';
+      sheetsNote = (done.length ? `sheets: ${done.join(', ')} written` : 'sheets: nothing new') + trimNote(g.spreadsheetId);
       badge.sheets(`${sheetsNote} ${time()}`);
     },
   });

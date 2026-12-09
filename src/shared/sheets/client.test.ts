@@ -2,7 +2,7 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { CHUNK_CHARS, SheetsClient, chunkPrintsOf, setChunkChars, setRetrySleep, type ChunkPrint, type FetchLike } from './client';
+import { CHUNK_CHARS, SheetsClient, chunkPrintsOf, setChunkChars, setRetrySleep, type ChunkPrint, type FetchLike, type TrimResult } from './client';
 import { fakeSheets, type FakeCall } from './fake-sheets';
 import { BALANCES, POSITIONS, TRANSACTIONS as FIDELITY_TRANSACTIONS, columnLetter, defineTab } from './tabs';
 import type { Txn } from '../transactions';
@@ -581,5 +581,92 @@ describe('readRows checks the header', () => {
     expect(await clientOf(fake).readRows(spec)).toEqual([{ a: 'z', b: 1 }]);
     fake.tabs.demo_tab = { sheetId: 1, rows: 10, frozen: 1, values: [] };
     expect(await clientOf(fake).readRows(spec)).toEqual([]);
+  });
+});
+
+// audit question 5 b (owner 2026-12-09): the empty columns right of the header of our tabs are deleted once a script session
+describe('trimColumns: our tabs lose their empty columns', () => {
+  const BALANCE_HEAD = BALANCES.columns.slice();
+  const clientOf = (fake: ReturnType<typeof fakeSheets>, trim: Map<string, TrimResult> | undefined) => new SheetsClient({ fetch: fake.fetch, getToken: async () => 't', spreadsheetId: 'book', ...(trim ? { trim } : {}) });
+  const cuts = (fake: ReturnType<typeof fakeSheets>) => fake.calls.filter((c) => JSON.stringify(c.body ?? '').includes('deleteDimension'));
+  const row = { date: '2026-01-02', account: 'X10000001', name: 'Demo', balance: 100 };
+
+  test('a 26 columns wide fidelity_balances_daily is trimmed to its 8 columns with one deleteDimension, the rows stay', async () => {
+    const fake = fakeSheets();
+    fake.tabs[BALANCES.name] = { sheetId: 7, rows: 1000, frozen: 1, cols: 26, values: [BALANCE_HEAD, ['2026-01-01', 'X10000001', 'Demo', 90]] };
+    const trim = new Map<string, TrimResult>();
+    await clientOf(fake, trim).upsertById(BALANCES, [row]);
+    expect(cuts(fake).map((c) => c.body)).toEqual([{ requests: [{ deleteDimension: { range: { sheetId: 7, dimension: 'COLUMNS', startIndex: 8, endIndex: 26 } } }] }]);
+    expect(fake.tabs[BALANCES.name]!.cols).toBe(8);
+    expect(trim.get(BALANCES.name)).toBe('trimmed');
+    expect(await clientOf(fake, trim).readRows(BALANCES)).toEqual([{ date: '2026-01-01', account: 'X10000001', name: 'Demo', balance: 90 }, { date: '2026-01-02', account: 'X10000001', name: 'Demo', balance: 100 }]);
+  });
+
+  test('once a script session: a second write, also by a new client with the same memory, reads and deletes nothing more', async () => {
+    const fake = fakeSheets();
+    fake.tabs[BALANCES.name] = { sheetId: 7, rows: 1000, frozen: 1, cols: 26, values: [BALANCE_HEAD] };
+    const trim = new Map<string, TrimResult>();
+    await clientOf(fake, trim).ensureTab(BALANCES);
+    fake.tabs[BALANCES.name]!.cols = 26; // as if the grid grew again by hand
+    fake.calls.length = 0;
+    await clientOf(fake, trim).ensureTab(BALANCES);
+    expect(cuts(fake)).toEqual([]);
+    expect(fake.calls.some((c) => decodeURIComponent(c.url).includes('!I1:Z'))).toBe(false);
+  });
+
+  test('a note in Z1 keeps every column, the tab is remembered as notes and the write goes on', async () => {
+    const fake = fakeSheets();
+    const head = BALANCE_HEAD.concat(Array.from({ length: 17 }, () => ''), ['my note']);
+    fake.tabs[BALANCES.name] = { sheetId: 7, rows: 1000, frozen: 1, cols: 26, values: [head] };
+    const trim = new Map<string, TrimResult>();
+    await clientOf(fake, trim).upsertById(BALANCES, [row]);
+    expect(cuts(fake)).toEqual([]);
+    expect(fake.tabs[BALANCES.name]!.cols).toBe(26);
+    expect(fake.tabs[BALANCES.name]!.values[0]![25]).toBe('my note');
+    expect(trim.get(BALANCES.name)).toBe('notes');
+    expect(await clientOf(fake, trim).readRows(BALANCES)).toEqual([row]);
+  });
+
+  test('a formula or a value further down past the header also keeps the columns', async () => {
+    const fake = fakeSheets();
+    fake.tabs[BALANCES.name] = { sheetId: 7, rows: 1000, frozen: 1, cols: 26, values: [BALANCE_HEAD, ['2026-01-01', 'X10000001', 'Demo', 90, '', '', '', '', '', '=D2*2']] };
+    const trim = new Map<string, TrimResult>();
+    await clientOf(fake, trim).ensureTab(BALANCES);
+    expect(cuts(fake)).toEqual([]);
+    expect(trim.get(BALANCES.name)).toBe('notes');
+  });
+
+  test('a tab that is not ours is never read past its header or trimmed', async () => {
+    const fake = fakeSheets();
+    const other = defineTab<{ a: string }>('someone_else', [{ key: 'a', kind: 'text' }], (r) => r.a);
+    fake.tabs.someone_else = { sheetId: 3, rows: 1000, frozen: 1, cols: 26, values: [['a']] };
+    const trim = new Map<string, TrimResult>();
+    await clientOf(fake, trim).writeAll(other, [{ a: 'x' }]);
+    expect(cuts(fake)).toEqual([]);
+    expect(fake.calls.some((c) => decodeURIComponent(c.url).includes('!B1:Z'))).toBe(false);
+    expect(fake.tabs.someone_else!.cols).toBe(26);
+    expect(trim.size).toBe(0);
+  });
+
+  test('without the memory (the viewer) nothing is trimmed; a tab exactly as wide as its header is left alone', async () => {
+    const fake = fakeSheets();
+    fake.tabs[BALANCES.name] = { sheetId: 7, rows: 1000, frozen: 1, cols: 26, values: [BALANCE_HEAD] };
+    await clientOf(fake, undefined).ensureTab(BALANCES);
+    expect(cuts(fake)).toEqual([]);
+    fake.tabs[BALANCES.name]!.cols = 8;
+    const trim = new Map<string, TrimResult>();
+    await clientOf(fake, trim).ensureTab(BALANCES);
+    expect(cuts(fake)).toEqual([]);
+    expect(trim.size).toBe(0);
+  });
+
+  test('a failed delete is remembered and never fails the write', async () => {
+    const fake = fakeSheets();
+    fake.tabs[BALANCES.name] = { sheetId: 7, rows: 1000, frozen: 1, cols: 26, values: [BALANCE_HEAD] };
+    fake.failures.push({ when: (c) => JSON.stringify(c.body ?? '').includes('deleteDimension'), status: 400 });
+    const trim = new Map<string, TrimResult>();
+    await clientOf(fake, trim).upsertById(BALANCES, [row]);
+    expect(trim.get(BALANCES.name)).toBe('failed');
+    expect(await clientOf(fake, trim).readRows(BALANCES)).toEqual([row]);
   });
 });
