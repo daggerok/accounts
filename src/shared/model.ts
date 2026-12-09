@@ -165,14 +165,23 @@ function keepViewValues(prev: readonly Position[], next: Position[]): Position[]
   });
 }
 
+/** below this a stored account counts as empty (shared/model.ts mergeDatasets) */
+export const EMPTY_ACCOUNT_USD = 1;
+
 // A read of one page may hold only some accounts (one account selected on the site): the accounts it holds replace
-// theirs, the others are kept from the previous copy
+// theirs, the others are kept from the previous copy (the accounts of another login read in this browser among them).
+// One exception: an account the read's list no longer shows and that was last seen with less than $1 is gone, with its
+// positions. Fidelity stops listing an account once it is emptied (owner 2026-12-08: "Cash acc has no money at all, why
+// we have 0.01$?": its last copy, $0.01 in the money market, stayed on for days after the site dropped it); an account
+// with money is never dropped this way, and an empty one of another login comes back with that login's next read
 export function mergeDatasets(prev: Dataset | null, next: Dataset): Dataset {
   if (!prev) return next;
+  const listed = new Set(next.accounts.map((a) => a.number));
+  const gone = new Set(listed.size ? prev.accounts.filter((a) => !listed.has(a.number) && Math.abs(a.balance ?? 0) < EMPTY_ACCOUNT_USD).map((a) => a.number) : []);
   const fresh = new Set(next.positions.map((p) => p.account).concat(next.accounts.filter((a) => next.positions.some((p) => p.account === a.number)).map((a) => a.number)));
-  const accounts = new Map(prev.accounts.map((a) => [a.number, a]));
+  const accounts = new Map(prev.accounts.filter((a) => !gone.has(a.number)).map((a) => [a.number, a]));
   next.accounts.forEach((a) => accounts.set(a.number, { ...accounts.get(a.number), ...a }));
-  const positions = prev.positions.filter((p) => !fresh.has(p.account)).concat(keepViewValues(prev.positions, next.positions));
+  const positions = prev.positions.filter((p) => !fresh.has(p.account) && !gone.has(p.account)).concat(keepViewValues(prev.positions, next.positions));
   const history = prev.history || next.history ? mergeHistory(prev.history, next.history) : undefined;
   const historyAt = [prev.historyAt, next.historyAt].filter(Boolean).sort().pop();
   // the betas and the price ranges come from their own daily runs, a read of the grid has none: the stored ones stay

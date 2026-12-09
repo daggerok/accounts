@@ -38,6 +38,20 @@ test('a read of one account replaces only that account', () => {
 });
 
 
+test('an account the list no longer shows goes when it was empty (under $1), with its positions; one with money stays', () => {
+  const empty = { number: 'Z00000009', name: 'Emptied', group: 'Other', balance: 0.01, asOf: '2026-12-02T20:00:00.000Z' };
+  const other = { number: 'Y00000008', name: 'Other login', group: 'Investment', balance: 500, asOf: '2026-12-01T10:00:00.000Z' };
+  const money = (account: string, v: number) => ({ account, kind: 'core' as const, symbol: 'SPAXX', description: '', currentValue: v, fields: {}, asOf: 'x' });
+  const prev = { ...full, accounts: full.accounts.concat(empty, other), positions: full.positions.concat(money(empty.number, 0.01), money(other.number, 500)) };
+  const m = mergeDatasets(prev, buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: '2026-12-08T10:00:00.000Z' }));
+  expect(m.accounts.map((a) => a.number)).toEqual(['X10000001', '200000002', 'Y00000008']);
+  expect(m.positions.some((p) => p.account === empty.number)).toBe(false);
+  expect(m.positions.filter((p) => p.account === other.number)).toHaveLength(1);
+  // the read listed nothing (no account list on the page): nothing is dropped
+  const none = { ...buildDataset({ rows: [], sidebar: [], asOf: null, builtAt: '2026-12-08T11:00:00.000Z' }) };
+  expect(mergeDatasets(prev, none).accounts.map((a) => a.number)).toContain(empty.number);
+});
+
 test('the betas survive a stored copy and a later read of the grid; broken entries are dropped', () => {
   const withBetas = { ...full, betas: { AAAA: { beta: 1.2, source: 'stock5y' as const, asOf: 'x' } }, betasAt: '2026-11-20T11:00:00.000Z' };
   const back = parseDataset(JSON.stringify({ ...withBetas, betas: { ...withBetas.betas, BAD: { beta: 'x', source: 'stock5y' }, ODD: { beta: 1, source: 'guess' } } }))!;
