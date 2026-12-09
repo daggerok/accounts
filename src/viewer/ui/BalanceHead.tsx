@@ -52,10 +52,13 @@ export function ChangeRow({ usd, pct, text, period, hint }: { usd: number | unde
  * The first facts of both balance cards, in the same rows (owner 2026-11-30): Total return (the all-time P&L: growth,
  * dividends and losses, the money put in set aside), then its two parts, Growth and Dividends; `--` until known
  */
-export function ReturnFacts({ facts }: { facts: ReturnType<typeof returnFacts> }) {
+// `afterTotal`: a row of the card's own right under Total return (Fidelity's Total G/L, owner 2026-12-08: "Below Total
+// return")
+export function ReturnFacts({ facts, afterTotal }: { facts: ReturnType<typeof returnFacts>; afterTotal?: ReactNode }) {
   return (
     <>
       <FactRow name={t('Total return')} hint={t('Everything earned or lost: the balance minus the money put in')}>{facts.total === null ? '--' : <GainLoss usd={facts.total} pct={facts.pct} />}</FactRow>
+      {afterTotal}
       <FactRow name={t('Growth')} hint={t('Total return without the dividends: what the prices added')}>{facts.growth === null ? '--' : signedUsd(facts.growth)}</FactRow>
       <FactRow name={t('Dividends')} hint={t('Dividends and interest paid in')}>{facts.dividends === null ? '--' : usd(facts.dividends)}</FactRow>
     </>

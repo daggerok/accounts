@@ -18,8 +18,9 @@ import { KindFilter } from './KindFilter';
 import { OrderPills, Pills } from './Pills';
 import { useFitRows } from './useFitRows';
 import { AccountBeta, AccountsBetaCell } from './BetaBreakdown';
+import { GainLoss } from './GainLoss';
 import { accountsBeta } from '../../shared/beta';
-import { AccountRow, AccountsHead, AccountsTable } from './AccountRow';
+import { AccountName, AccountRow, AccountsHead, AccountsTable } from './AccountRow';
 import { Card } from './Card';
 import { Movers, MoversBig } from './Movers';
 import { Allocation, AllocationBig, ViewSwitch } from './Allocation';
@@ -149,12 +150,12 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
         series={balance} flows={flows} exact={exact} today={today} value={usd(tot.balance)}
         lines={<>
           <ChangeRow usd={tot.todayGl} pct={tot.todayGlPct} text={t('Today')} />
-          {/* Fidelity's Total gain/loss of the shown accounts: their positions' value over the cost basis (owner 2026-12-08) */}
-          <ChangeRow usd={tot.totalGl} pct={tot.totalGlPct} text={t('Total G/L')} hint={t('Total gain/loss')} />
           <PnlRows series={balance} flows={flows} exact={exact} />
         </>}
         facts={<>
-          <ReturnFacts facts={facts} />
+          {/* Fidelity's Total gain/loss of the shown accounts: their value over the cost basis, right under Total return
+              (owner 2026-12-08: "Total G/L must be moved to the right side", "Below Total return") */}
+          <ReturnFacts facts={facts} afterTotal={<FactRow name={t('Total G/L')} hint={t('Total gain/loss')}><GainLoss usd={tot.totalGl} pct={tot.totalGlPct} /></FactRow>} />
           <FactRow name={t('Cost basis')}>{usd(tot.costBasis)}</FactRow>
           <FactRow name={t('Cash (core)')}>{usd(tot.cash)}</FactRow>
           {tot.pending !== 0 && <FactRow name={t('Pending activity')} hint={t('Not settled yet: buys, sells and transfers in progress')}>{signedUsd(tot.pending)}</FactRow>}
@@ -182,14 +183,14 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
           {/* the account's beta from its positions' sizes, the right-most column (owner 2026-11-25); 1.17β with the covered
               share under it instead of the word Beta (owner 2026-11-26), a click opens where it comes from */}
           {shownAccounts.map((a) => (
-            <AccountRow key={a.number} name={<>{a.name} <span className="text-muted" title={[a.number, a.group, a.type].filter(Boolean).join(' · ')}>({maskAccount(a.number)})</span></>}
+            <AccountRow key={a.number} name={<AccountName name={a.name} mask={maskAccount(a.number)} hint={[a.number, a.group, a.type].filter(Boolean).join(' · ')} />}
               balance={a.balance} todayGl={a.todayGl} todayGlPct={a.todayGlPct} totalGl={a.totalGl} totalGlPct={a.totalGlPct}
               side={<AccountBeta name={a.name} breakdown={betas.get(a.number)!} />} />
           ))}
           {/* the shown accounts together at the bottom, whatever the order (owner 2026-12-08: "lets use Grand Total on bottom") */}
-          {allAccounts && <AccountRow total name={<>{t('Grand total')} <span className="font-normal text-muted">{t('({n} accounts)', { n: accounts.length })}</span></>} balance={allAccounts.balance}
+          {allAccounts && <AccountRow total name={<>{t('Total')} <span className="font-normal text-muted">{t('{n} accounts', { n: accounts.length })}</span></>} balance={allAccounts.balance}
             todayGl={allAccounts.todayGl} todayGlPct={allAccounts.todayGlPct} totalGl={allAccounts.totalGl} totalGlPct={allAccounts.totalGlPct}
-            side={allBeta && <AccountsBetaCell name={t('Grand total')} mix={allBeta} />} />}
+            side={allBeta && <AccountsBetaCell name={t('Total')} mix={allBeta} />} />}
         </AccountsTable>
       </Card>}
 

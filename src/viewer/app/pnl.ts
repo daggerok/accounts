@@ -10,19 +10,13 @@ import { perfChange, perfOf, type Performance, type PerfPeriod } from '../../sha
 
 export type Flow = { date: string; net: number };
 
-// the pair always shown with the chosen period
-const PAIR: Period[] = ['YTD', '1Y'];
-
 /**
- * The period lines under the balance (owner 2026-11-30): the chosen one first, then YTD and 1Y; when the chosen one is
- * YTD or 1Y, it and the other of the two, the shorter first. `available`: the periods the series has, shortest first
- * (periodsFor); a year it does not cover is left out
+ * The period lines under the balance: the chosen one, then YTD (owner 2026-12-08: "here we no needed 1Y, only Today,
+ * selected and YTD"; 1Y was there since 2026-11-30); YTD chosen: that line alone. `available`: the periods the series
+ * has (periodsFor); YTD is left out when it does not cover it
  */
 export function headPeriods(chosen: Period, available: readonly Period[]): Period[] {
-  const has = (p: Period) => available.indexOf(p) >= 0;
-  const pair = PAIR.filter(has).sort((a, b) => available.indexOf(a) - available.indexOf(b));
-  if (PAIR.indexOf(chosen) >= 0) return pair.indexOf(chosen) >= 0 ? pair : [chosen].concat(pair);
-  return [chosen].concat(pair);
+  return chosen === 'YTD' || available.indexOf('YTD') < 0 ? [chosen] : [chosen, 'YTD'];
 }
 
 /**

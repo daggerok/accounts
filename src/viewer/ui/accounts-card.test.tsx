@@ -15,7 +15,7 @@ beforeAll(() => {
 });
 afterAll(() => GlobalRegistrator.unregister());
 
-test('the Accounts table: two accounts, then their Grand total; Daily and Total on every line; Total G/L on the Balance card', async () => {
+test('the Accounts table: two accounts, then their Total; Daily and Total on every line; Total G/L on the Balance card', async () => {
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { Summary } = await import('./Summary');
@@ -33,19 +33,22 @@ test('the Accounts table: two accounts, then their Grand total; Daily and Total 
   expect(rows().map((r) => r.getAttribute('data-account-row'))).toEqual(['account', 'account', 'total']);
   const total = rows()[2]!;
   const sums = totalsOf(ds.accounts);
-  expect(total.querySelector('[data-account-name]')!.textContent).toBe('Grand total (2 accounts)');
+  expect(total.querySelector('[data-account-name]')!.textContent).toBe('Total 2 accounts');
   expect(total.textContent).toContain(usd(sums.balance));
-  // an account: its name and the masked number in brackets
-  expect(rows()[0]!.querySelector('[data-account-name]')!.textContent).toBe(`${ds.accounts[0]!.name} (${maskAccount(ds.accounts[0]!.number)})`);
+  // an account: its name and the masked number after it (owner 2026-12-08: "Elena ROTH IRA ***0730")
+  expect(Array.from(rows()[0]!.querySelectorAll('[data-account-name] > span > span')).map((x) => x.textContent)).toEqual([ds.accounts[0]!.name, maskAccount(ds.accounts[0]!.number)]);
+  // a long name ends in … and the number stays whole
+  expect(rows()[0]!.querySelector('[data-account-name] .truncate')!.textContent).toBe(ds.accounts[0]!.name);
   rows().forEach((r) => {
     expect(r.querySelector('[data-gl="day"]')!.textContent).toContain('Daily');
     expect(r.querySelector('[data-gl="total"]')!.textContent).toContain('Total');
   });
-  // the Balance card: Total G/L right under Today, with the sums' dollars
+  // the Balance card: Total G/L in the facts on the right, right under Total return, with the sums' dollars
   const lines = Array.from(document.querySelectorAll('[data-card="balance"] tr')).map((tr) => tr.textContent ?? '');
-  const today = lines.findIndex((l) => l.endsWith('Today'));
-  expect(lines[today + 1]).toContain('Total G/L');
-  expect(lines[today + 1]).toContain(usd(Math.abs(sums.totalGl)));
+  const ret = lines.findIndex((l) => l.startsWith('Total return'));
+  expect(lines[ret + 1]).toContain('Total G/L');
+  expect(lines[ret + 1]).toContain(usd(Math.abs(sums.totalGl)));
+  expect(lines.some((l) => l.endsWith('Total G/L'))).toBe(false);
   // every line has its beta, the grand total too: over all the shown positions, a button to the breakdown like an account's
   expect(rows().map((r) => !!r.querySelector('[data-beta-cell] [data-beta-button]'))).toEqual([true, true, true]);
   // made-up: one account holds cash 25.50 at 0 and AAAA 1000 at 1.5 (its beta 1500 / 1025.50 = 1.46), the other BBBB 800

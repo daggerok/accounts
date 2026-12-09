@@ -191,7 +191,6 @@ export const RU: Record<string, string> = {
   'Total gain/loss': 'Прибыль/убыток',
   // the Summary Accounts table (ui/AccountRow.tsx) and the Balance card's Total line
   'Total G/L': 'Прибыль/убыток всего',
-  '({n} accounts)': '({n} счёт)|({n} счёта)|({n} счетов)',
   'Cost basis': 'Себестоимость',
   'Cash (core)': 'Кэш (core)',
   'Pending activity': 'Операции в обработке',

@@ -48,16 +48,18 @@ export function BetaValue({ mix, more }: { mix: BetaMix; more?: string }) {
 }
 
 /**
- * The line under the number: the share of the value the beta covers, small and grey, when it is not all; an empty line
- * of the same height otherwise, so the rows keep one height from account to account
+ * The line under the number: the share of the value the beta covers, small and grey, when it is not all; nothing
+ * otherwise, so the number stands in the middle of its table row (the Accounts table, owner 2026-12-08; the empty line
+ * kept the rows of the earlier list one height and lifted the number above the row's other cells)
  */
 export function BetaCoverage({ mix }: { mix: BetaMix }) {
   const shown = partial(mix);
+  if (!shown) return null;
   // rounded down, so a share short of all never reads 100%
   const share = `${Math.floor(mix.coverage * 100)}%`;
   return (
-    <div className="num whitespace-nowrap text-xs text-muted" title={shown ? t('The beta covers {pct} of the account\'s value, the rest has no beta', { pct: share }) : undefined} data-beta-coverage={shown ? 'partial' : 'full'}>
-      {shown ? share : ' '}
+    <div className="num whitespace-nowrap text-xs text-muted" title={t('The beta covers {pct} of the account\'s value, the rest has no beta', { pct: share })} data-beta-coverage="partial">
+      {share}
     </div>
   );
 }
