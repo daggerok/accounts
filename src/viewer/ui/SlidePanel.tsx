@@ -59,8 +59,8 @@ export function SlidePanel({ open, title, onClose, id, children, tools }: { open
       {/* the gap above is padding inside the sliding part, so it opens and closes with the panel in one motion (owner
           2026-11-23: the gap vanished first and the panel slid up after it, a visible jump); closed it is inert, like the
           folded accounts strip: its fields leave the Tab order and the screen reader */}
-      <div id={id} className={`slide-wrap absolute inset-x-0 top-0 ${open ? 'open' : ''}`} inert={!open}>
-        <div className="slide-inner">
+      <div id={id} className={`panel-wrap absolute inset-x-0 top-0 ${open ? 'open' : ''}`} inert={!open}>
+        <div>
           {/* the gutters are inside the sliding part, so its halo has room on every side; they let a press through to the
               page under them */}
           <div className="pointer-events-none p-4 lg:p-6">
