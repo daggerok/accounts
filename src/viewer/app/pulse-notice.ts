@@ -8,8 +8,22 @@ import { noticeOf, pushNotice, type NoticeSite } from '../../shared/notice';
 import { notices, notifyOn } from './data';
 import { noteOwn } from './notice-logs';
 
-/** one line: what happened and the cards that glowed (owner 2026-12-07: "more consise and concrete notifications") */
-export const updateWords = (names: readonly string[]): Word[] => [{ key: '{cards} updated on this page', params: { cards: names.join(', ') } }];
+/** the most cards a notice lists; the rest is one "and N more" line (a toast never grows past the screen) */
+export const MAX_CARDS = 8;
+
+/**
+ * a heading, then one line a card (owner 2026-12-09, about one comma line "Fidelity, Your top and bottom movers, ...
+ * updated on this page": "where is our list items?"; one item a line, owner 2026-11-25). The site's own name is not a
+ * card (the notice's top line already says it), unless it is all that glowed. Past MAX_CARDS: "and N more"
+ */
+export const updateWords = (names: readonly string[], site?: NoticeSite): Word[] => {
+  const own = site === 'adp' ? 'ADP 401k' : 'Fidelity';
+  const cards = names.filter((n) => n.toLowerCase() !== own.toLowerCase());
+  const shown = cards.length ? cards : names;
+  const list: Word[] = shown.slice(0, MAX_CARDS).map((name) => ({ key: '{card}', params: { card: name } }));
+  if (shown.length > MAX_CARDS) list.push({ key: 'and {n} more', params: { n: shown.length - MAX_CARDS } });
+  return [{ key: 'Updated on this page:' }, ...list];
+};
 
 /** how long the glows of one data arrival are gathered before the notice */
 const GATHER_MS = 900;
@@ -21,7 +35,7 @@ function flush(): void {
   const now = Date.now();
   pending.forEach((names, site) => {
     if (!names.length) return;
-    const n = noticeOf('ok', updateWords(names), now, site);
+    const n = noticeOf('ok', updateWords(names, site), now, site);
     noteOwn(n);
     if (notifyOn.get()) notices.set(pushNotice(notices.get(), n));
   });

@@ -204,10 +204,10 @@ export const workforceRead = (news: WorkforceNews, years: number, w2: number): W
 };
 /** the betas of the held symbols */
 export const betasRead = (found: number, held: number, saved: boolean): Word[] => (saved ? sheet(line(K.betasOf, { found, held })) : [line(K.betas), line(K.found, { found, held })]);
-export const betasFailed = (found: number, held: number, parts: string[]): Word[] => [line(K.betasFailed), line(K.found, { found, held }), line(K.failedParts, { parts: parts.join(', ') })];
+export const betasFailed = (found: number, held: number, parts: string[]): Word[] => [line(K.betasFailed), line(K.found, { found, held }), ...parts.map((part) => line(K.failedParts, { parts: part }))];
 /** the price ranges 1W to 10Y of held funds from Fidelity's price history (userscript/ranges-sync.ts) */
 export const rangesRead = (found: number, held: number, saved: boolean): Word[] => (saved ? sheet(line(K.rangesOf, { found, held })) : [line(K.ranges), line(K.found, { found, held })]);
-export const rangesFailed = (found: number, held: number, parts: string[]): Word[] => [line(K.rangesFailed), line(K.found, { found, held }), line(K.failedParts, { parts: parts.join(', ') })];
+export const rangesFailed = (found: number, held: number, parts: string[]): Word[] => [line(K.rangesFailed), line(K.found, { found, held }), ...parts.map((part) => line(K.failedParts, { parts: part }))];
 
 /** Fidelity's investment results were read (shared/performance.ts) */
 export const perfRead = (n: number, day: string, saved: boolean): Word[] => (saved ? sheet(line(K.perf), line(K.perfAccounts, { n, day })) : [line(K.perf), line(K.perfAccounts, { n, day })]);
