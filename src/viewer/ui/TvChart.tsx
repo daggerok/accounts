@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FrameState } from '../app/frame-loading';
 import { brandColor, hideUntilLoaded, tvCard, tvConfig, tvFrameUrl, type TvInterval } from '../app/tv-chart';
 import { FrameLoading } from './FrameLoading';
@@ -9,15 +9,21 @@ import { FrameLoading } from './FrameLoading';
 // scratch. Loaded only while it is on screen. `loading` and `failed`: the words of the overlay over the box until the
 // chart's candles are drawn (ui/FrameLoading.tsx, owner 2026-12-08: "it would be nice to show a spinner", then "as data was
 // loaded spinners can be replaced with charts (if its 3 charts then 3 spinners)", app/tv-chart.ts hideUntilLoaded); without
-// them nothing is drawn over the box. `failed` stays for a frame that could not be made. `onShown` follows the same moment
-export function TvChart({ ticker, interval, dark, language, className, loading, failed, onShown }: { ticker: string; interval: TvInterval; dark: boolean; language: 'en' | 'ru'; className: string; loading?: string; failed?: string; onShown?: () => void }) {
+// them nothing is drawn over the box. `failed` stays for a frame that could not be made. `onShown` follows the same moment,
+// `onLoading` the start of every draw (the first, ↺, a new theme), so the box can hide what waits for the chart
+export function TvChart({ ticker, interval, dark, language, className, loading, failed, onShown, onLoading }: { ticker: string; interval: TvInterval; dark: boolean; language: 'en' | 'ru'; className: string; loading?: string; failed?: string; onShown?: () => void; onLoading?: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<FrameState>('loading');
-  // told once per draw when the chart leaves loading (ready or error); in a ref so a new function never draws it again
+  // told once per draw when the chart leaves loading (ready or error), and when a draw starts; in refs so a new function
+  // never draws it again. Before the paint, so what waits for the chart is never seen for a frame over an empty box
   const shownRef = useRef(onShown);
   shownRef.current = onShown;
+  const loadingRef = useRef(onLoading);
+  loadingRef.current = onLoading;
   const told = useRef(false);
-  useEffect(() => { if (state === 'loading') told.current = false; else if (!told.current) { told.current = true; shownRef.current?.(); } }, [state]);
+  useLayoutEffect(() => {
+    if (state === 'loading') { told.current = false; loadingRef.current?.(); } else if (!told.current) { told.current = true; shownRef.current?.(); }
+  }, [state]);
   // the palette accent paints the rising candles; read on every draw, a new palette or theme draws the chart again
   const brand = brandColor(undefined, dark);
   useEffect(() => {

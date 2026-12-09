@@ -6,10 +6,12 @@ import { dragSplit, evenSplit } from '../app/split';
 // the arrow keys move (owner 2026-12-03: "I should be able to change chart middle size to make one wider and another
 // thinner"); a double click on a border makes the panes equal again. The rules are app/split.ts; the shares come in and
 // go out only when a drag ends, so a drag does not save on every move. While dragging, the panes ignore the pointer: a
-// chart is another site's frame and would swallow the moves
+// chart is another site's frame and would swallow the moves. Until `ready` (every chart has shown) the borders keep their
+// room but are not seen, not reached by Tab nor the mouse, then fade in (owner 2026-12-09: "leave only spinners and then
+// everything is ready - fade in each part", index.css .until-ready): no empty boxes are dragged
 const STEP = 0.02;
 
-export function SplitPanes({ dir, sizes, onChange, label, children }: { dir: 'across' | 'down'; sizes: readonly number[]; onChange: (sizes: number[]) => void; label: string; children: React.ReactNode }) {
+export function SplitPanes({ dir, sizes, onChange, label, ready = true, children }: { dir: 'across' | 'down'; sizes: readonly number[]; onChange: (sizes: number[]) => void; label: string; ready?: boolean; children: React.ReactNode }) {
   const panes = Children.toArray(children);
   const box = useRef<HTMLDivElement>(null);
   const [live, setLive] = useState<number[] | null>(null);
@@ -53,7 +55,7 @@ export function SplitPanes({ dir, sizes, onChange, label, children }: { dir: 'ac
           {i > 0 && (
             <div role="separator" aria-orientation={across ? 'vertical' : 'horizontal'} aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(shares[i - 1] * 100)} tabIndex={0}
               onPointerDown={down(i - 1)} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key(i - 1)} onDoubleClick={() => onChange(evenSplit(panes.length))}
-              className={`group flex flex-none touch-none items-center justify-center outline-none ${across ? 'w-2 cursor-col-resize' : 'h-2 cursor-row-resize'}`} data-split-handle={i - 1}>
+              className={`until-ready group flex flex-none touch-none items-center justify-center outline-none ${across ? 'w-2 cursor-col-resize' : 'h-2 cursor-row-resize'}`} data-split-handle={i - 1} data-waiting={ready ? undefined : ''}>
               <span className={`rounded-full bg-slate-300 transition-colors group-hover:bg-brand group-keys-focus:bg-brand dark:bg-slate-600 ${across ? 'h-8 w-0.5' : 'h-0.5 w-8'} ${live && drag.current?.i === i - 1 ? '!bg-brand' : ''}`} />
             </div>
           )}

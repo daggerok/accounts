@@ -206,7 +206,8 @@ export function hideUntilLoaded(box: HTMLElement, waits: TvWaits = TV_WAITS, onS
     if (f.dataset.tvShown !== undefined) return;
     f.dataset.tvShown = 'no';
     f.style.opacity = '0';
-    f.style.transition = 'opacity 150ms ease-in';
+    // the fade of everything that waits for a chart (index.css --load-fade: 150 ms, none with reduced motion)
+    f.style.transition = 'opacity var(--load-fade, 150ms) ease-in';
     const show = (): void => {
       if (f.dataset.tvShown === 'yes') return;
       f.dataset.tvShown = 'yes';
