@@ -18,10 +18,10 @@ test('the inline theme script is allowed by its hash, module scripts by self', (
   expect(cspFor(html)).not.toContain("'unsafe-eval'");
 });
 
-test('the TradingView chart of the Fundamentals window may load its script and its frame', () => {
+test('the TradingView chart of the Fundamentals window is only a frame: no tradingview host may run a script', () => {
   const csp = cspFor(html);
   const part = (name: string) => csp.split('; ').find((d) => d.startsWith(name + ' '))!;
-  expect(part('script-src')).toContain('https://s3.tradingview.com');
+  expect(part('script-src')).not.toContain('tradingview');
   expect(part('frame-src')).toContain('https://s.tradingview.com');
   expect(part('frame-src')).toContain('https://daggerok.github.io/Stocks/');
 });
