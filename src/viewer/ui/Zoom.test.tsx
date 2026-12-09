@@ -5,18 +5,22 @@
 // plain one goes away; neither is drawn before its first open
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import { quietFrameRefusals } from '../app/quiet-frames';
 
 // no animations here: the window opens and closes at once (Zoom's path for a browser without Element.animate); put back
 // afterwards, the other test files share the same classes
 let animate: unknown;
+let loud: () => void = () => {};
 beforeAll(() => {
   GlobalRegistrator.register({ url: 'http://localhost:1237/' });
+  loud = quietFrameRefusals();
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const proto = Element.prototype as unknown as { animate?: unknown };
   animate = proto.animate;
   proto.animate = undefined;
 });
 afterAll(() => {
+  loud();
   (Element.prototype as unknown as { animate?: unknown }).animate = animate;
   GlobalRegistrator.unregister();
 });

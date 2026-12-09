@@ -71,7 +71,6 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      pages: read
     steps:
       # no checkout: this job runs no code of ours, it only moves files and compares hashes
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -95,8 +94,8 @@ jobs:
             echo "::error::the userscript of the viewer job differs from the clean build (sha256), nothing is deployed"
             exit 1
           fi
-      - name: Setup Pages
-        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
+      # no configure-pages step (review GH5): Pages builds from this workflow, the page URL is fixed in package.json and
+      # the deploy job reads it from deploy-pages
       - name: Upload artifact
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:
