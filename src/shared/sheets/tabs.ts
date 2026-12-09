@@ -44,6 +44,10 @@ export interface TabSpec<T> {
   // headers this tab had before, the same columns in the same places under other names: a tab found with one of them
   // is ours and only its header row is rewritten (rows are read by place, so an old header reads the same)
   earlier?: string[][];
+  // whole headers this tab had with more columns, removed since because nothing read them (owner 2026-12-09, Sheet audit
+  // questions 6 b and 7 b): a tab found with one is ours, its rows are read by column name, and the next write lays the
+  // tab out again in this version's columns, rows kept (client.ts relayout). Any other layout is still a 409
+  previous?: string[][];
 }
 
 const CELL_LIMIT = 50000; // Google Sheets: characters per cell
@@ -167,11 +171,12 @@ export const ACCOUNTS = defineTab<Account>('fidelity_accounts', [
   { key: 'totalGl', kind: 'num', optional: true },
   { key: 'totalGlPct', kind: 'num', optional: true },
   { key: 'costBasis', kind: 'num', optional: true },
-  { key: 'estAnnualIncome', kind: 'num', optional: true },
   { key: 'cash', kind: 'num', optional: true },
   { key: 'pending', kind: 'num', optional: true },
   { key: 'asOf', kind: 'text' },
 ], (r) => r.number);
+// est_annual_income was read by nothing (2026-12-09)
+ACCOUNTS.previous = [['account_number', 'account_name', 'account_group', 'account_type', 'balance', 'today_gl', 'today_gl_pct', 'total_gl', 'total_gl_pct', 'cost_basis', 'est_annual_income', 'cash', 'pending', 'as_of']];
 
 // the positions now (a sold position leaves the tab): the common columns plus every field of the site in "fields"
 export type PositionRow = Position & { asOf: string };
@@ -305,23 +310,20 @@ export const PRICE_CANDLES = defineTab<PriceCandleRow>('fidelity_price_candles',
   { key: 'ath', kind: 'json' },
 ], (r) => r.symbol);
 
-// Fidelity's own investment results per account and standard period (shared/performance.ts), rewritten after each read
+// Fidelity's own investment results per account and standard period (shared/performance.ts), rewritten after each read:
+// only the numbers the viewer reads (its P&L lines, Total return, dividends and interest)
 export const PERFORMANCE = defineTab<PerfRow>('fidelity_performance', [
   { key: 'account', as: 'account_number', kind: 'text' },
   { key: 'period', kind: 'text' },
-  { key: 'start', as: 'start_date', kind: 'text' },
-  { key: 'end', as: 'end_date', kind: 'text' },
   { key: 'begin', as: 'begin_balance', kind: 'num' },
-  { key: 'endBalance', as: 'end_balance', kind: 'num' },
   { key: 'deposits', kind: 'num' },
   { key: 'withdrawals', kind: 'num' },
   { key: 'dividends', kind: 'num' },
   { key: 'interest', kind: 'num' },
-  { key: 'fees', kind: 'num' },
-  { key: 'market', as: 'market_change', kind: 'num' },
   { key: 'gain', as: 'gain_loss', kind: 'num' },
-  { key: 'asOf', as: 'as_of', kind: 'text' },
 ], (r) => key(r.account, r.period));
+// start_date, end_date, end_balance, fees, market_change and as_of were read by nothing (2026-12-09)
+PERFORMANCE.previous = [['account_number', 'period', 'start_date', 'end_date', 'begin_balance', 'end_balance', 'deposits', 'withdrawals', 'dividends', 'interest', 'fees', 'market_change', 'gain_loss', 'as_of']];
 
 // Fidelity's Tax Info YTD summary (shared/tax-summary.ts): one row per account, tax year and 1099 box, the realized
 // gains as form gain-loss, box short-term or long-term; rewritten after each read
@@ -384,29 +386,30 @@ export const WORKFORCE_PAY = defineTab<PayYear>('adp_workforce_pay', [
   { key: 'roth401k', as: 'roth_401k_ytd', kind: 'num' },
   { key: 'otherPretax', as: 'other_pretax_ytd', kind: 'num' },
   { key: 'taxes', as: 'taxes_ytd', kind: 'json', empty: '{}' },
-  { key: 'asOf', as: 'as_of', kind: 'text' },
 ], (r) => r.year);
+// as_of of both workforce tabs was read by nothing (2026-12-09)
+WORKFORCE_PAY.previous = [WORKFORCE_PAY.columns.concat(['as_of'])];
 export const WORKFORCE_W2 = defineTab<W2>('adp_workforce_w2', [
   { key: 'year', as: 'tax_year', kind: 'text' },
   { key: 'form', as: 'form_type', kind: 'text' },
   { key: 'jurisdiction', kind: 'text' },
   { key: 'amount', kind: 'num' },
   { key: 'label', as: 'amount_label', kind: 'text' },
-  { key: 'asOf', as: 'as_of', kind: 'text' },
 ], (r) => key(r.year, r.form, r.jurisdiction, r.label));
 WORKFORCE_W2.repeats = true;
+WORKFORCE_W2.previous = [WORKFORCE_W2.columns.concat(['as_of'])];
 
 // when each data set was last written (one row per set: summary, positions, transactions, betas, ranges, performance, taxes, adp): the viewer watches this
-// small tab and reads back only the sets that changed. checked_at, rows and script_version (review FT3, 2026-12-08) were
-// added at the end: when the script last found the set's content unchanged (a heartbeat at most once an hour per set, so
-// "nothing new" and "script not running" read apart), how many rows the set holds and which script wrote it
-export interface UpdateRow { set: string; at: string; checkedAt?: string; rows?: number; script?: string }
+// small tab and reads back only the sets that changed. checked_at (review FT3, 2026-12-08) was added at the end: when the
+// script last found the set's content unchanged (a heartbeat at most once an hour per set, so "nothing new" and "script
+// not running" read apart)
+export interface UpdateRow { set: string; at: string; checkedAt?: string }
 export const UPDATES = defineTab<UpdateRow>('fidelity_updates', [
   { key: 'set', as: 'data_set', kind: 'text' },
   { key: 'at', as: 'updated_at', kind: 'text' },
   { key: 'checkedAt', as: 'checked_at', kind: 'text', optional: true },
-  { key: 'rows', kind: 'num', optional: true },
-  { key: 'script', as: 'script_version', kind: 'text', optional: true },
 ], (r) => r.set);
+// rows and script_version (review FT3) were read by no code (2026-12-09)
+UPDATES.previous = [UPDATES.columns.concat(['rows', 'script_version'])];
 
 export const TAB_NAMES = [ACCOUNTS.name, POSITIONS.name, BALANCES.name, TRANSACTIONS.name, TXN_SYNCED.name, BETAS.name, PRICE_RANGES.name, PRICE_CANDLES.name, PERFORMANCE.name, TAX_SUMMARY.name, UPDATES.name, ADP_TRANSACTIONS.name, ADP_BALANCES.name, ADP_DAILY.name, WORKFORCE_PAY.name, WORKFORCE_W2.name];

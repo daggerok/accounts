@@ -131,7 +131,16 @@ export function fakeSheets(opts: { expiredTokens?: string[]; gridRows?: number }
       if (method === 'POST' && url.indexOf(':clear') !== -1) {
         if (r.r2 === -1) { tab.values = []; return json(200, {}); }
         if (r.r2 > tab.rows) return json(400, { error: { message: 'Range exceeds grid limits' } });
-        for (let i = r.r1 - 1; i < Math.min(r.r2, tab.values.length); i++) tab.values[i] = [];
+        // like the real API: only the cells of the range go, the ones right of it (the owner's notes) stay
+        const a1 = decodeURIComponent((/\/values\/([^?]+):clear/.exec(url) || ['', ''])[1]!);
+        const c1 = colOf(a1);
+        const c2 = endColOf(a1);
+        for (let i = r.r1 - 1; i < Math.min(r.r2, tab.values.length); i++) {
+          const row = (tab.values[i] || []).slice();
+          if (c2 < 0 || c2 + 1 >= row.length) row.length = Math.min(row.length, c1);
+          else for (let k = c1; k <= c2; k++) row[k] = '';
+          tab.values[i] = row;
+        }
         return json(200, {});
       }
       if (method === 'GET') {

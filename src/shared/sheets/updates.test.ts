@@ -78,17 +78,17 @@ test('other errors of the fixed write surface and lay nothing out', async () => 
 });
 
 // review FT3: a heartbeat tells "checked, nothing new" from "script not running"
-test('a set found unchanged gets only checked_at, rows and the script version: its updated_at stays, the viewer reads nothing new', async () => {
+test('a set found unchanged gets only checked_at: its updated_at stays, the viewer reads nothing new', async () => {
   const fake = fakeSheets();
-  await markUpdated(clientOf(fake), ['summary', 'positions'], 'T0', false, { rows: { summary: 3, positions: 40 }, script: '0.1.1' });
+  await markUpdated(clientOf(fake), ['summary', 'positions'], 'T0', false);
   const before = fake.calls.length;
-  await markUpdated(clientOf(fake), [], 'T9', true, { checked: ['positions'], rows: { positions: 41 }, script: '0.1.2' });
+  await markUpdated(clientOf(fake), [], 'T9', true, { checked: ['positions'] });
   // one request, nothing read first
   expect(fake.calls.slice(before).map((c) => c.method + ' ' + c.url.split('/').pop())).toEqual(['POST values:batchUpdate']);
   const rows = sheetState(fake.tabs).fidelity_updates!;
-  expect(rows[0]).toEqual(['data_set', 'updated_at', 'checked_at', 'rows', 'script_version']);
-  expect(rows[updateRow('summary') - 1]).toEqual(['summary', 'T0', 'T0', 3, '0.1.1']);
-  expect(rows[updateRow('positions') - 1]).toEqual(['positions', 'T0', 'T9', 41, '0.1.2']);
+  expect(rows[0]).toEqual(['data_set', 'updated_at', 'checked_at']);
+  expect(rows[updateRow('summary') - 1]).toEqual(['summary', 'T0', 'T0']);
+  expect(rows[updateRow('positions') - 1]).toEqual(['positions', 'T0', 'T9']);
   expect(await readMarks(clientOf(fake))).toEqual({ at: { summary: 'T0', positions: 'T0' }, checked: { summary: 'T0', positions: 'T9' } });
 });
 
@@ -109,4 +109,19 @@ test('nothing written and nothing checked: no request', async () => {
   const fake = fakeSheets();
   await markUpdated(clientOf(fake), [], 'T1', true, { checked: [] });
   expect(fake.calls).toHaveLength(0);
+});
+
+// owner 2026-12-09 (Sheet audit 7 b): rows and script_version are no longer written; a tab with them is laid out again
+test('a tab with the old rows and script_version columns reads fine; the next slow mark lays it out in three columns, marks kept', async () => {
+  const fake = fakeSheets();
+  const old = ['data_set', 'updated_at', 'checked_at', 'rows', 'script_version'];
+  fake.tabs.fidelity_updates = { sheetId: 4, rows: 1000, frozen: 1, values: [old.concat(['', 'my note']), ['summary', 'T0', 'T1', 3, '0.1.1'], ['positions', 'T2', 'T2', 40, '0.1.1']] };
+  expect(await readMarks(clientOf(fake))).toEqual({ at: { summary: 'T0', positions: 'T2' }, checked: { summary: 'T1', positions: 'T2' } });
+  await markUpdated(clientOf(fake), ['betas'], 'T5', false);
+  const rows = sheetState(fake.tabs).fidelity_updates!;
+  expect(rows[0]).toEqual(['data_set', 'updated_at', 'checked_at', '', '', '', 'my note']);
+  expect(rows[updateRow('summary') - 1]).toEqual(['summary', 'T0', 'T1']);
+  expect(rows[updateRow('positions') - 1]).toEqual(['positions', 'T2', 'T2']);
+  expect(rows[updateRow('betas') - 1]).toEqual(['betas', 'T5', 'T5']);
+  expect(await readMarks(clientOf(fake))).toEqual({ at: { summary: 'T0', positions: 'T2', betas: 'T5' }, checked: { summary: 'T1', positions: 'T2', betas: 'T5' } });
 });

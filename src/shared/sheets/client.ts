@@ -261,10 +261,12 @@ export class SheetsClient {
     // the installed script would wipe the tab): writing stops with a clear error instead
     const head = await this.call<{ values?: unknown[][] }>('GET', this.base + '/values/' + enc(spec.name, '1:1') + '?valueRenderOption=UNFORMATTED_VALUE', undefined, 'read header of ' + spec.name);
     const stored = (head && head.values && head.values[0] ? head.values[0] : []).map((v) => String(v));
-    const empty = checkHeader(spec, stored);
+    const old = previousOf(spec, stored);
+    if (old) await this.relayout(spec, tab, old);
+    const empty = old ? false : checkHeader(spec, stored);
     // the PUT would write exactly what is there: skipped only when the stored cells equal this version's columns
     // character for character (a cell with spaces around a name still gets rewritten, as before)
-    const same = spec.columns.length > 0 && spec.columns.every((c, i) => stored[i] === c);
+    const same = !!old || (spec.columns.length > 0 && spec.columns.every((c, i) => stored[i] === c));
     if (!same) {
       const cells = 'A1:' + spec.lastCol + '1';
       await this.call('PUT', this.base + '/values/' + enc(spec.name, cells) + '?valueInputOption=RAW', {
@@ -275,6 +277,26 @@ export class SheetsClient {
     }
     tab = await this.trimColumns(spec, tab);
     return { tab, fresh: fresh || empty };
+  }
+
+  /**
+   * A tab found in a `previous` layout (columns removed since) is laid out again in this version's columns: its rows are
+   * read by column name, the old layout's columns are cleared (the cells right of it, the owner's notes, stay) and the
+   * header and the rows go back in one PUT, so nothing is lost before the write that follows. These tabs are small (the
+   * accounts, the performance periods, the workforce years, the 9 marks)
+   */
+  private async relayout<T>(spec: TabSpec<T>, tab: TabInfo, old: string[]): Promise<void> {
+    const last = columnLetter(old.length);
+    const r = await this.call<{ values?: unknown[][] }>('GET', this.base + '/values/' + enc(spec.name, 'A2:' + last) + '?valueRenderOption=UNFORMATTED_VALUE&majorDimension=ROWS', undefined, 'read the old layout of ' + spec.name);
+    const rows = (r && r.values ? r.values : []).map((row) => relaid(spec, old, row) as Cell[]);
+    const clear = 'A1:' + last + (tab.rows > 0 ? String(tab.rows) : '');
+    await this.call('POST', this.base + '/values/' + enc(spec.name, clear) + ':clear', {}, 'clear the old layout of ' + spec.name);
+    const cells = 'A1:' + spec.lastCol + (rows.length + 1);
+    await this.call('PUT', this.base + '/values/' + enc(spec.name, cells) + '?valueInputOption=RAW', {
+      range: a1(spec.name, cells),
+      majorDimension: 'ROWS',
+      values: [spec.columns.slice() as Cell[]].concat(rows),
+    }, 'lay out ' + spec.name + ' again');
   }
 
   /**
@@ -312,7 +334,7 @@ export class SheetsClient {
    * instead (review FT12, 2026-12-08); an empty header reads the rows as they are
    */
   async readRows<T>(spec: TabSpec<T>): Promise<T[]> {
-    const r = await this.call<{ values?: unknown[][] }>('GET', this.base + '/values/' + enc(spec.name, 'A1:' + spec.lastCol) + '?valueRenderOption=UNFORMATTED_VALUE&majorDimension=ROWS', undefined, 'read ' + spec.name);
+    const r = await this.call<{ values?: unknown[][] }>('GET', this.base + '/values/' + enc(spec.name, 'A1:' + readEnd(spec)) + '?valueRenderOption=UNFORMATTED_VALUE&majorDimension=ROWS', undefined, 'read ' + spec.name);
     return recordsOf(spec, r && r.values ? r.values : []);
   }
 
@@ -325,7 +347,7 @@ export class SheetsClient {
     if (specs.length === 0) return [];
     const alone = async (): Promise<unknown[][]> => Promise.all(specs.map((spec) => this.readRows(spec).catch((e: unknown): unknown[] => { if (statusOf(e) === 400) return []; throw e; })));
     if (specs.length === 1) return alone();
-    const ranges = specs.map((spec) => 'ranges=' + enc(spec.name, 'A1:' + spec.lastCol)).join('&');
+    const ranges = specs.map((spec) => 'ranges=' + enc(spec.name, 'A1:' + readEnd(spec))).join('&');
     let r: { valueRanges?: { values?: unknown[][] }[] };
     try {
       r = await this.call('GET', this.base + '/values:batchGet?' + ranges + '&valueRenderOption=UNFORMATTED_VALUE&majorDimension=ROWS', undefined, 'read ' + specs.map((spec) => spec.name).join(', '));
@@ -523,12 +545,36 @@ function checkHeader<T>(spec: Pick<TabSpec<T>, 'name' | 'columns' | 'earlier'>, 
   return empty;
 }
 
-/** the records of a tab read from A1: row 1 must pass the header rule (checkHeader), the rows without an id are skipped */
+/**
+ * The previous layout (TabSpec.previous) the stored row 1 starts with, or null. Looked at before the header rule: a layout
+ * that only lost columns at its end starts with this version's columns too, and its old cells must not stay as notes
+ */
+function previousOf<T>(spec: Pick<TabSpec<T>, 'previous'>, stored: string[]): string[] | null {
+  const head = stored.map((v) => v.trim());
+  return (spec.previous ?? []).find((h) => h.length > 0 && h.every((c, i) => head[i] === c)) ?? null;
+}
+
+/** the last column a read asks for: this version's, or the widest previous layout's, so an old tab reads in full */
+function readEnd<T>(spec: Pick<TabSpec<T>, 'columns' | 'previous'>): string {
+  return columnLetter(Math.max(spec.columns.length, ...(spec.previous ?? []).map((h) => h.length)));
+}
+
+/** a row of an old layout in this version's columns, by name (a column the old layout lacks is empty) */
+function relaid<T>(spec: Pick<TabSpec<T>, 'columns'>, old: string[], row: unknown[]): unknown[] {
+  return spec.columns.map((c) => { const i = old.indexOf(c); const v = i < 0 ? undefined : row[i]; return v === undefined || v === null ? '' : v; });
+}
+
+/**
+ * the records of a tab read from A1: row 1 must pass the header rule (checkHeader) or be a previous layout, whose rows are
+ * read by column name; the rows without an id are skipped
+ */
 function recordsOf<T>(spec: TabSpec<T>, values: unknown[][]): T[] {
-  checkHeader(spec, (values[0] ?? []).map((v) => String(v)));
+  const head = (values[0] ?? []).map((v) => String(v));
+  const old = previousOf(spec, head);
+  if (!old) checkHeader(spec, head);
   const out: T[] = [];
   values.slice(1).forEach((row) => {
-    const rec = spec.fromRow(row);
+    const rec = spec.fromRow(old ? relaid(spec, old, row) : row);
     if (rec) out.push(rec);
   });
   return out;
