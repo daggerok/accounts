@@ -82,3 +82,18 @@ test('one Tab stop on the chosen pill; arrows move the focus and choose, over a 
   expect(document.activeElement).toBe(pill('Q'));
   await unmount();
 });
+
+test('a dense edge-scrolled row keeps the tight padding, `wide` gives it the padding of a normal track', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { Pills } = await import('./Pills');
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  const classes = () => Array.from(document.querySelectorAll<HTMLElement>('[role=radio]')).map((b) => b.className.split(' '));
+  await act(async () => root.render(<Pills items={ITEMS} value="Q" label="Interval" labelOf={(v) => v} onChange={() => undefined} dense edges wide />));
+  expect(classes().length).toBe(ITEMS.length);
+  for (const c of classes()) { expect(c).toContain('px-2.5'); expect(c).not.toContain('px-1.5'); }
+  await act(async () => root.render(<Pills items={ITEMS} value="Q" label="Interval" labelOf={(v) => v} onChange={() => undefined} dense edges />));
+  for (const c of classes()) { expect(c).toContain('px-1.5'); expect(c).not.toContain('px-2.5'); }
+  await act(async () => root.unmount());
+});

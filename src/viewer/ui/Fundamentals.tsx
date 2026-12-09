@@ -7,9 +7,9 @@ import { prefs, setPrefs } from '../app/prefs';
 import { createStore } from '../../shared/store';
 import { shownPicked } from '../app/multi';
 import { asSplit, paneDir } from '../app/split';
-import { CHART_HEAD_STEPS, chartHeadLook, fitStep, headTitle } from '../app/head-fit';
+import { centredFit, CHART_HEAD_STEPS, chartHeadLook, STRIP_LEAST, TOOLS_GAP } from '../app/head-fit';
 import { pickCompanyName } from '../app/company-name';
-import { headTabs } from '../app/embed-tabs';
+import { activeTab, headTabs } from '../app/embed-tabs';
 import { preloadPage } from '../app/page-preload';
 import { FUND_VIEWS, TV_INTERVALS, focusChart, tvChartUrl, unfocusChart, type FundView, type TvInterval } from '../app/tv-chart';
 import type { ScrollMove, ScrollWhy } from '../app/fund-scroll';
@@ -17,7 +17,7 @@ import { MultiPills } from './MultiPills';
 import { TipLink } from './TipLink';
 import { useWidth } from './useWidth';
 import { useWidths } from './useWidths';
-import { Pills } from './Pills';
+import { Pills, PLATE } from './Pills';
 import { Switch } from './Switch';
 import { CORNER_BUTTON, ExpandIcon, ResetIcon, ShrinkIcon } from './icons';
 import { FrameLoading } from './FrameLoading';
@@ -28,6 +28,7 @@ import { TvShield } from './TvShield';
 import { useCompanyName } from './useCompanyName';
 import { useEmbedLoading } from './useEmbedLoading';
 import { useEmbedTabs } from './useEmbedTabs';
+import { useHeadSlide } from './useHeadSlide';
 import { usePrefs, useStore } from './useStore';
 import { Zoom, ZOOM_SUB } from './Zoom';
 
@@ -51,10 +52,6 @@ const PANE_BUTTON = 'absolute right-1 top-1 z-10 grid h-7 w-7 place-items-center
 
 // the words of the intervals, said in the app's language when drawn
 const WORDS: Record<TvInterval, () => string> = { D: () => t('Daily'), W: () => t('Weekly'), M: () => t('Monthly') };
-
-// where the chart's controls (↺, the switch, M W D) stand on the head line (owner 2026-12-08, open question 1 of plan
-// ticker-window-one-line-head): '' right after Chart | Fundamentals; 'sm:ml-auto' pushed to the right next to ✕
-const CHART_CONTROLS_AT = '';
 
 // the one window kept drawn while closed (ui/Zoom.tsx keep), the last one opened: its charts keep their zoom and position
 // for the next open until ↻; opening another symbol's window lets the old one go, so only one set of frames stays alive
@@ -162,6 +159,9 @@ function FundamentalsWindow({ p, open, kept, title, from, onClose }: { p: Positi
   // read when the window first opens, else Fidelity's description; nothing while the file loads
   const feedName = useCompanyName(ticker, seen.chart || seen.page);
   const name = pickCompanyName({ frame: sections.tabs?.name ?? '', feed: feedName, description: p.description ?? '' });
+  const trackBox = useRef<HTMLSpanElement>(null);
+  const restBox = useRef<HTMLSpanElement>(null);
+  useHeadSlide(view, open, trackBox, restBox);
   if (!frame || !page || !ticker) return null;
   // several intervals at once (owner 2026-12-03), the charts in the order the chips were clicked, none chosen shows all
   // three M W D; the letters when the words do not fit ("on mobile use D W and M instead of full words")
@@ -183,48 +183,59 @@ function FundamentalsWindow({ p, open, kept, title, from, onClose }: { p: Positi
   // is only the ticker, never "Fundamentals of" ("is wrong text, lets use simply ticker")
   const link = <TipLink href={chart ? tvChartUrl(ticker) : page} tip={t('Open in a new tab')} className="whitespace-nowrap underline-offset-4 hover:underline">{p.symbol} ↗</TipLink>;
   const heading = <span ref={headingBox} className="inline-block">{link}</span>;
-  // Chart | Fundamentals first, so it keeps its place when the charts and the ticker page take turns (owner 2026-12-08: "then
-  // in a middle "Chart | Fundamentals" options"), then on the charts ↻, the switch and the intervals in the same track
-  // look (owner 2026-12-03: "use our option style ... add our ranges M W D", "refresh button must be added before M W D")
-  const controls = (step: number, live: boolean) => {
-    const look = chartHeadLook(step, chart);
-    const off = () => undefined;
-    return (
-      <>
-        <Pills items={FUND_VIEWS} value={pr.fundamentalsView} label={live ? t('Ticker page or price chart') : ''} labelOf={(v) => (v === 'chart' ? (look.shortChart ? t('C') : t('Chart')) : look.shortFundamentals ? t('F') : t('Fundamentals'))} onChange={live ? (v) => go(v, 'pill') : off} className="flex-none" />
-        {chart && <button type="button" className={`${CORNER_BUTTON} ${CHART_CONTROLS_AT}`} title={t('Back to the standard view')} aria-label={t('Back to the standard view')} onClick={live ? reset : off} {...(live ? { 'data-tv-reset': true } : {})}><ResetIcon /></button>}
-        {/* the shield over the charts on or off (owner 2026-12-08: "its good to have a toggle on/off for that cklick scroll in
-            tradingview functionality", ui/TvShield.tsx), only for a mouse or a trackpad like the shield itself */}
-        {chart && (
-          <span className="hidden [@media(pointer:fine)]:inline-flex" title={t('On: the wheel over a chart scrolls the window until you click the chart. Off: the wheel always zooms the chart')}>
-            <Switch checked={pr.tvShield} onChange={live ? (on) => setPrefs({ tvShield: on }) : off} className="whitespace-nowrap text-xs font-medium text-slate-600 dark:text-slate-300" trackClassName={pr.tvShield ? 'text-brand' : ''}>{t('Click for TradingView')}</Switch>
-          </span>
-        )}
-        {chart && <MultiPills items={TV_INTERVALS} value={pr.fundamentalsIntervals} label={live ? t('Chart intervals') : ''} title={t('Several at once, the charts in the order clicked; none on: all three')} labelOf={(v) => (look.letters ? v : WORDS[v]())} onChange={live ? (v) => setPrefs({ fundamentalsIntervals: v }) : off} name={live ? 'intervals' : undefined} picked track />}
-      </>
-    );
-  };
-  // the name keeps at least 96 px before the controls get shorter (app/head-fit.ts headTitle), measured as drawn
-  const nameWidth = looks[CHART_HEAD_STEPS] ?? 0;
-  const step = fitStep(chartsWidth, headTitle(chartsWidth, headingWidth, nameWidth), looks.slice(0, CHART_HEAD_STEPS));
   // the charts ⤡ brings back on a single chart, if it came from several (app/tv-chart.ts unfocusChart)
   const back = unfocusChart(shown, pr.fundamentalsBefore);
   const focus = (iv: TvInterval): void => { const f = focusChart(shown, iv); setPrefs({ fundamentalsIntervals: f.intervals, fundamentalsBefore: f.before }); };
+  // Chart | Fundamentals first, so it keeps its place when the charts and the ticker page take turns (owner 2026-12-08: "then
+  // in a middle "Chart | Fundamentals" options"), then on the charts ↻, the switch and the intervals in the same track
+  // look (owner 2026-12-03: "use our option style ... add our ranges M W D", "refresh button must be added before M W D")
+  // 2026-12-09: one centred group, the view's controls swap, plan ticker-window-head-pills-9fe29c0d
+  type Look = ReturnType<typeof chartHeadLook>;
+  const off = () => undefined;
+  // Chart | Fundamentals, the first of the centred group on both views
+  const viewTrack = (look: Look, live: boolean) => (
+    <Pills items={FUND_VIEWS} value={pr.fundamentalsView} label={live ? t('Ticker page or price chart') : ''}
+      labelOf={(v) => (v === 'chart' ? (look.shortChart ? t('C') : t('Chart')) : look.shortFundamentals ? t('F') : t('Fundamentals'))}
+      onChange={live ? (v) => go(v, 'pill') : off} className="flex-none" />
+  );
+  // only on the Chart view (owner 2026-12-09: "when Chart selected ... see from chart side all this controls"): ↺, the
+  // switch on a plate of the tracks' height, the intervals on one track
+  const chartControls = (look: Look, live: boolean) => (
+    <>
+      <button type="button" className={CORNER_BUTTON} title={t('Back to the standard view')} aria-label={t('Back to the standard view')} onClick={live ? reset : off} {...(live ? { 'data-tv-reset': true } : {})}><ResetIcon /></button>
+      <span className={`hidden items-center px-2.5 py-1 sm:[@media(pointer:fine)]:inline-flex ${PLATE}`} title={t('On: the wheel over a chart scrolls the window until you click the chart. Off: the wheel always zooms the chart')}>
+        <Switch checked={pr.tvShield} onChange={live ? (on) => setPrefs({ tvShield: on }) : off} className="whitespace-nowrap text-xs font-medium text-slate-600 dark:text-slate-300" trackClassName={pr.tvShield ? 'text-brand' : ''}>{t('Click for TradingView')}</Switch>
+      </span>
+      <MultiPills items={TV_INTERVALS} value={pr.fundamentalsIntervals} label={live ? t('Chart intervals') : ''} title={t('Several at once, the charts in the order clicked; none on: all three')} labelOf={(v) => (look.letters ? v : WORDS[v]())} onChange={live ? (v) => setPrefs({ fundamentalsIntervals: v }) : off} name={live ? 'intervals' : undefined} picked track />
+    </>
+  );
+  // every look of both views is measured in an invisible copy, so a switch knows its look in the same draw
+  const copies = (forChart: boolean) => Array.from({ length: CHART_HEAD_STEPS }, (_, i) => {
+    const look = chartHeadLook(i, forChart);
+    return <span key={`${forChart ? 'c' : 'p'}${i}`} className="flex w-max items-center gap-2 whitespace-nowrap">{viewTrack(look, false)}{forChart && chartControls(look, false)}</span>;
+  });
+  const nameWidth = looks[2 * CHART_HEAD_STEPS] ?? 0;
+  const mine = chart ? looks.slice(0, CHART_HEAD_STEPS) : looks.slice(CHART_HEAD_STEPS, 2 * CHART_HEAD_STEPS);
+  const fit = centredFit(chartsWidth, headingWidth, nameWidth, mine, !chart && strip.length > 0 ? TOOLS_GAP + STRIP_LEAST : 0);
+  const look = chartHeadLook(fit.step, chart);
   const tools = (
     <>
-      {controls(step, true)}
-      {/* the ticker page's sections, one chosen (the accounts track look, a choice of one): the rest of the line from sm up,
-          scrolling inside its own area; on a phone its own full line under the controls. Not measured in the looks, and
-          [contain:inline-size] keeps its pills out of the tools' content width (Zoom FLOW_TOOLS sm:min-w-max), else the
-          strip never scrolls and pushes ✕ out of the window */}
-      {!chart && strip.length > 0 && (
-        <Pills items={strip.map((s) => s.id)} value={sections.tabs?.active ?? ''} label={t('Sections of the ticker page')}
-          labelOf={(id) => strip.find((s) => s.id === id)?.label ?? id} onChange={sections.jump} dense edges
-          prevLabel={t('Previous sections')} nextLabel={t('Next sections')} className="order-last w-full min-w-0 [contain:inline-size] sm:order-none sm:w-auto sm:flex-1" />
+      <span ref={trackBox} className="flex-none" data-head-view>{viewTrack(look, true)}</span>
+      {/* the controls of the view shown, never both (owner 2026-12-09): the chart's, or the sections of the ticker page on
+          one track of their own width that scrolls inside when the sides are at their least */}
+      {(chart || strip.length > 0) && (
+        <span ref={restBox} className="flex min-w-0 items-center gap-2" data-head-rest={view}>
+          {chart ? chartControls(look, true) : (
+            <Pills items={strip.map((s) => s.id)} value={activeTab(sections.tabs)} label={t('Sections of the ticker page')}
+              labelOf={(id) => strip.find((s) => s.id === id)?.label ?? id} onChange={sections.jump} dense edges wide
+              prevLabel={t('Previous sections')} nextLabel={t('Next sections')} className="min-w-0 flex-initial" />
+          )}
+        </span>
       )}
-      {/* every look, from all words to all letters, in an invisible copy that takes no room (never seen, never reached by Tab) */}
+      {/* every look of both views and the name, in an invisible copy that takes no room (never seen, never reached by Tab) */}
       <span ref={looksBox} inert aria-hidden className="pointer-events-none invisible absolute left-0 top-0 w-0 overflow-hidden" data-head-looks>
-        {Array.from({ length: CHART_HEAD_STEPS }, (_, i) => <span key={i} className="flex w-max items-center gap-2 whitespace-nowrap">{controls(i, false)}</span>)}
+        {copies(true)}
+        {copies(false)}
         <span className={`block w-max whitespace-nowrap ${ZOOM_SUB}`}>{name}</span>
       </span>
     </>
@@ -257,7 +268,7 @@ function FundamentalsWindow({ p, open, kept, title, from, onClose }: { p: Positi
     </div>
   );
   return (
-    <Zoom open={open} keep={kept} title={title} heading={heading} flow sub={name} origin={from} onClose={onClose} tools={tools}>
+    <Zoom open={open} keep={kept} title={title} heading={heading} flow sub={name} side={fit.side} origin={from} onClose={onClose} tools={tools}>
       <FundScroll view={view} move={move} open={open} boxRef={charts} chart={seen.chart && chartView} page={seen.page && pageView}
         onView={(v) => setPrefs({ fundamentalsView: v })} onNear={near} onRail={() => go('page', 'rail')} railLabel={t('Fundamentals')} railTitle={t('Down to the fundamentals page')} />
     </Zoom>

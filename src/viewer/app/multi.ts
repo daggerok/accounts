@@ -24,3 +24,8 @@ export const togglePicked = <T>(on: readonly T[], x: T): T[] => (on.indexOf(x) >
 
 /** the items drawn: the picked ones in the order picked, or every item in the set's order when none is picked */
 export const shownPicked = <T>(on: readonly T[], of: readonly T[]): T[] => (on.length ? on.slice() : of.slice());
+
+/** how a chip on a track joins its neighbours that are on too: one raised thumb over the whole run of them */
+export type Joint = 'off' | 'one' | 'start' | 'mid' | 'end';
+export const jointOf = (on: readonly boolean[], i: number): Joint =>
+  (!on[i] ? 'off' : on[i - 1] ? (on[i + 1] ? 'mid' : 'end') : on[i + 1] ? 'start' : 'one');

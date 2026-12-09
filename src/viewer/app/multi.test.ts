@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { asPicked, asSome, shownIn, shownPicked, togglePicked, toggleIn } from './multi';
+import { asPicked, asSome, shownIn, shownPicked, togglePicked, toggleIn, jointOf } from './multi';
 
 const SET = ['M', 'W', 'D'] as const;
 
@@ -34,4 +34,14 @@ test('the picked order: chips switch on at the end, the charts follow the clicks
   // a saved list keeps its order, drops strangers and repeats
   expect(asPicked(['D', 'x', 'M', 'D'], SET)).toEqual(['D', 'M']);
   expect(asPicked(undefined, SET)).toEqual(['M', 'W', 'D']);
+});
+
+test('chips that are on next to each other join into one thumb', () => {
+  const all = [true, true, true];
+  expect(all.map((_, i) => jointOf(all, i))).toEqual(['start', 'mid', 'end']);
+  const gap = [true, false, true];
+  expect(gap.map((_, i) => jointOf(gap, i))).toEqual(['one', 'off', 'one']);
+  const tail = [false, true, true];
+  expect(tail.map((_, i) => jointOf(tail, i))).toEqual(['off', 'start', 'end']);
+  expect([true].map((_, i) => jointOf([true], i))).toEqual(['one']);
 });

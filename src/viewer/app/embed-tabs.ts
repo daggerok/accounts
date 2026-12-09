@@ -52,3 +52,8 @@ export const hostTab = (ticker: string, tab: string): { source: 'stocks-host'; t
 export const headTabs = (t: EmbedTabs | null): EmbedTab[] => (t && t.hosted ? t.tabs : []);
 /** the same tabs, so a repeated message draws nothing new */
 export const sameTabs = (a: EmbedTabs | null, b: EmbedTabs | null): boolean => JSON.stringify(a) === JSON.stringify(b);
+/** the section shown as chosen in the head: the one the page says, else the first, so one is always chosen */
+export const activeTab = (t: EmbedTabs | null): string => {
+  const tabs = headTabs(t);
+  return tabs.some((x) => x.id === t?.active) ? t!.active : tabs[0]?.id ?? '';
+};

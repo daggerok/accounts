@@ -1,24 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { chartHeadLook, fitStep, headTitle } from './head-fit';
-
-test('the head takes the first look that fits next to the title', () => {
-  // the owner's 1020 px window: a 960 px head, a 70 px ticker, all words 400 px: the words
-  expect(fitStep(960, 70, [400, 300, 270, 240])).toBe(0);
-  // narrower: the letters of the intervals, then the switch's other half, then both
-  expect(fitStep(440, 70, [400, 300, 270, 240])).toBe(1);
-  expect(fitStep(390, 70, [400, 300, 270, 240])).toBe(2);
-  expect(fitStep(360, 70, [400, 300, 270, 240])).toBe(3);
-  // exactly full still fits
-  expect(fitStep(518, 70, [400, 300], 48)).toBe(0);
-  // nothing fits: the shortest look
-  expect(fitStep(200, 70, [400, 300, 270, 240])).toBe(3);
-  // not measured yet: the words
-  expect(fitStep(0, 70, [400, 300])).toBe(0);
-  expect(fitStep(960, 70, [])).toBe(0);
-  expect(fitStep(960, 70, [400, 0])).toBe(0);
-});
+import { centredFit, chartHeadLook, slideDx } from './head-fit';
 
 test('the chart window shortens the intervals first, then the switch half that is not chosen, then both', () => {
   expect(chartHeadLook(0, true)).toEqual({ letters: false, shortChart: false, shortFundamentals: false });
@@ -29,14 +12,35 @@ test('the chart window shortens the intervals first, then the switch half that i
   expect(chartHeadLook(3, false)).toEqual({ letters: true, shortChart: true, shortFundamentals: true });
 });
 
-test('the title before the controls: the ticker and at most 96 px of the name; nothing on a phone, where they wrap', () => {
-  expect(headTitle(960, 70, 180)).toBe(178);
-  expect(headTitle(960, 70, 60)).toBe(142);
-  expect(headTitle(960, 70, 0)).toBe(70);
-  expect(headTitle(400, 70, 180)).toBe(0);
-  expect(headTitle(560, 70, 180)).toBe(178);
-  expect(headTitle(0, 70, 180)).toBe(178);
-  expect(fitStep(960, 178, [400, 300, 270, 240])).toBe(0);
-  expect(fitStep(600, 178, [400, 300, 270, 240])).toBe(1);
-  expect(fitStep(400, 0, [400, 300, 270, 240])).toBe(1);
+test('centredFit: equal sides, the name keeps 96 px, then the looks get shorter, at last the name gives way', () => {
+  const chart = [560, 470, 400, 375];
+  expect(centredFit(1182, 65, 180, chart)).toEqual({ step: 0, side: 173 }); // 346 + 24 + 560 = 930
+  expect(centredFit(918, 65, 180, chart)).toEqual({ step: 1, side: 173 });  // 930 > 918, 840 fits
+  expect(centredFit(718, 65, 180, chart)).toEqual({ step: 3, side: 65 });   // 745 > 718: last look, ticker only
+  expect(centredFit(718, 65, 0, chart)).toEqual({ step: 0, side: 65 });     // 130 + 24 + 560 = 714
+  expect(centredFit(918, 65, 60, chart)).toEqual({ step: 0, side: 137 });   // a short name keeps its own width
+  expect(centredFit(960, 10, 0, [400])).toEqual({ step: 0, side: 28 });     // never narrower than ✕
+});
+test('centredFit on a phone: own line, no sides', () => {
+  expect(centredFit(293, 65, 180, [378, 288, 218, 190])).toEqual({ step: 1, side: 0 });
+  expect(centredFit(280, 65, 180, [378, 288, 218, 190])).toEqual({ step: 2, side: 0 });
+  expect(centredFit(150, 65, 180, [378, 288, 218, 190])).toEqual({ step: 3, side: 0 });
+});
+test('centredFit with the sections strip: 208 px kept for it', () => {
+  const page = [156, 156, 132, 60];
+  expect(centredFit(1182, 65, 180, page, 208)).toEqual({ step: 0, side: 173 });
+  expect(centredFit(718, 65, 180, page, 208)).toEqual({ step: 2, side: 173 }); // 734 > 718, 710 fits
+  expect(centredFit(348, 65, 180, page, 208)).toEqual({ step: 2, side: 0 });   // 340 fits
+  expect(centredFit(293, 65, 180, page, 208)).toEqual({ step: 3, side: 0 });   // 268 fits
+});
+test('centredFit before anything is measured: look 0', () => {
+  expect(centredFit(0, 65, 180, [400, 300])).toEqual({ step: 0, side: 65 });
+  expect(centredFit(960, 65, 180, [])).toEqual({ step: 0, side: 65 });
+  expect(centredFit(960, 65, 180, [400, 0])).toEqual({ step: 0, side: 65 });
+});
+test('slideDx: from the old place to the new one, a running slide goes on from where it is', () => {
+  expect(slideDx(300, 0, 180)).toBe(120);
+  expect(slideDx(180, 0, 300)).toBe(-120);
+  expect(slideDx(300, -50, 180)).toBe(70);
+  expect(slideDx(200, 0, 200.4)).toBe(0);
 });
