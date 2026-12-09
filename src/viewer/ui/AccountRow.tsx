@@ -38,8 +38,8 @@ export function AccountsHead() {
 }
 
 /**
- * An account's name and its masked number on one line (owner 2026-12-08: "Elena ROTH IRA ***0730", then "can be changed
- * to something like this: Elena ROT.. ***0730"): when the column is too narrow the name ends in … and the number stays
+ * An account's name and its masked number on one line (owner 2026-12-08: "Demo ROTH IRA ***2222", then "can be changed
+ * to something like this: Demo ROT.. ***2222"): when the column is too narrow the name ends in … and the number stays
  * whole; the full name and number in the tooltip
  */
 export function AccountName({ name, mask, hint }: { name: string; mask: string; hint: string }) {

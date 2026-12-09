@@ -4,29 +4,29 @@ import { expect, test } from 'bun:test';
 import { ENUM_MAX, choicePart, choicesOf, clearChoices, enumChoices, enumColumns, filterParts, listButtons, pickAll, pickedChoices, toggleChoice } from './choice-filter';
 import { filterRows } from './typed-columns';
 
-const ROWS = ['Demo …0043', 'Demo ROTH …0730', 'Other ROTH …5975', 'Stocks …1234'].map((account) => ({ account }));
+const ROWS = ['Demo …1111', 'Demo ROTH …2222', 'Other ROTH …3333', 'Stocks …1234'].map((account) => ({ account }));
 const COLS = [{ key: 'account', text: (r: { account: string }) => r.account }];
 const shown = (filter: string) => filterRows(ROWS, COLS, { account: 'string' }, { account: filter }).map((r) => r.account);
 
 test('a pick is an exact match the filter engine understands; several picks are OR', () => {
-  expect(choicePart('Demo …0043')).toBe('="Demo …0043"');
+  expect(choicePart('Demo …1111')).toBe('="Demo …1111"');
   // exact: "Demo" alone would also show "Demo ROTH"
-  expect(shown(toggleChoice('', 'Demo …0043'))).toEqual(['Demo …0043']);
-  const two = toggleChoice(toggleChoice('', 'Demo …0043'), 'Stocks …1234');
-  expect(two).toBe('="Demo …0043", ="Stocks …1234"');
-  expect(shown(two)).toEqual(['Demo …0043', 'Stocks …1234']);
+  expect(shown(toggleChoice('', 'Demo …1111'))).toEqual(['Demo …1111']);
+  const two = toggleChoice(toggleChoice('', 'Demo …1111'), 'Stocks …1234');
+  expect(two).toBe('="Demo …1111", ="Stocks …1234"');
+  expect(shown(two)).toEqual(['Demo …1111', 'Stocks …1234']);
 });
 
 test('picking again takes the value out; what was typed by hand stays', () => {
   const all = ROWS.map((r) => r.account);
   let text = toggleChoice('roth', 'Stocks …1234');
   expect(text).toBe('roth, ="Stocks …1234"');
-  expect(shown(text)).toEqual(['Demo ROTH …0730', 'Other ROTH …5975', 'Stocks …1234']);
+  expect(shown(text)).toEqual(['Demo ROTH …2222', 'Other ROTH …3333', 'Stocks …1234']);
   expect(pickedChoices(text, all)).toEqual(['Stocks …1234']);
   text = toggleChoice(text, 'Stocks …1234');
   expect(text).toBe('roth');
   expect(pickedChoices(text, all)).toEqual([]);
-  expect(clearChoices('roth, ="Stocks …1234", ="Demo …0043"', all)).toBe('roth');
+  expect(clearChoices('roth, ="Stocks …1234", ="Demo …1111"', all)).toBe('roth');
   expect(clearChoices('="Stocks …1234"', all)).toBe('');
 });
 

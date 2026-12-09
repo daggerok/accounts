@@ -109,7 +109,7 @@ export function toggleNode(root: ScopeNode, shown: ReadonlySet<string>, id: stri
   return new Set(now.concat(mine.filter((x) => !isShown(x))));
 }
 
-/** the checkbox of an account (owner 2026-11-23: "only Elena and Elena ROTH IRA"): adds or removes that one */
+/** the checkbox of an account (owner 2026-11-23: "only Demo and Demo ROTH IRA"): adds or removes that one */
 export function toggleLeaf(root: ScopeNode, shown: ReadonlySet<string>, id: string): Set<string> {
   const now = scopeOf(root, shown);
   if (now.indexOf(id) >= 0) return new Set(now.filter((x) => x !== id));

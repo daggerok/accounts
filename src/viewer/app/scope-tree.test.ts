@@ -8,7 +8,7 @@ import { ADP, FIDELITY, LEAF_401K, LEAF_PAY, ROOT, buildTree, checkState, chipKi
 
 const acct = (number: string, name: string, group: string, type?: string) => ({ number, name, group, type });
 // Fidelity = Investment {A1, A2}, Retirement {R1}; ADP = {K} (the plan's traces)
-const FID = [acct('A1', 'Joint', 'Investment', 'Brokerage'), acct('A2', 'Kids', 'Investment', 'Brokerage'), acct('R1', 'Max ROTH IRA', 'Retirement', 'ROTH IRA')];
+const FID = [acct('A1', 'Joint', 'Investment', 'Brokerage'), acct('A2', 'Kids', 'Investment', 'Brokerage'), acct('R1', 'Own ROTH IRA', 'Retirement', 'ROTH IRA')];
 const tree = buildTree({ fidelity: FID, k401: true });
 const [A1, A2, R1] = ['A1', 'A2', 'R1'].map(fidelityLeaf) as [string, string, string];
 const K = LEAF_401K;
@@ -99,10 +99,10 @@ test('the title: All, one account, a whole source or group, up to three names, e
   const count = (n: number) => `${n} accounts`;
   expect(scopeTitle(tree, set(), count)).toBe('All accounts');
   expect(scopeTitle(tree, set(...ALL), count)).toBe('All accounts');
-  expect(scopeTitle(tree, set(R1), count)).toBe('Max ROTH IRA');
+  expect(scopeTitle(tree, set(R1), count)).toBe('Own ROTH IRA');
   expect(scopeTitle(tree, set(A1, A2), count)).toBe('Investment');
   expect(scopeTitle(tree, set(A1, A2, R1), count)).toBe('Fidelity');
-  expect(scopeTitle(tree, set(A1, R1), count)).toBe('Joint + Max ROTH IRA');
+  expect(scopeTitle(tree, set(A1, R1), count)).toBe('Joint + Own ROTH IRA');
   expect(scopeTitle(tree, set(A1, A2, K), count)).toBe('Joint + Kids + ADP 401k');
   const five = buildTree({ fidelity: FID.concat(acct('A3', 'Three', 'Investment'), acct('A4', 'Four', 'Investment')), k401: true });
   expect(scopeTitle(five, set(fidelityLeaf('A3'), fidelityLeaf('A4'), A1, R1), count)).toBe('4 accounts');
