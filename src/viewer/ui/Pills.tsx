@@ -1,4 +1,5 @@
 import { t } from '../app/i18n';
+import { rovingEnabled } from '../app/focus';
 import { EdgeScrollRow } from './EdgeScrollRow';
 
 /** the pill look, shared by every pill row (single choice here, on and off pills in KindFilter) */
@@ -34,10 +35,21 @@ export const segmentClass = (on: boolean, dense = false): string => `hit whitesp
 // `disabledOf`: the hint why a pill is off, null when it is on; an off pill is dimmed, a click on it changes nothing and
 // the hint is its tooltip (aria-disabled, so the hint still shows on hover and the keys still reach it)
 export function Pills<T extends string>({ items, value, label, labelOf, onChange, className = '', dense = false, edges = false, storeKey, disabledOf, prevLabel, nextLabel }: { items: readonly T[]; value: T; label: string; labelOf: (v: T) => string; onChange: (v: T) => void; className?: string; dense?: boolean; edges?: boolean; storeKey?: string; disabledOf?: (v: T) => string | null; prevLabel?: string; nextLabel?: string }) {
-  const pills = items.map((v) => {
+  const enabled = items.map((v) => (disabledOf?.(v) ?? null) === null);
+  // one Tab stop for the row (the chosen pill, else the first one that is on); the arrows move and choose (WAI-ARIA radio group)
+  const stop = items.includes(value) ? items.indexOf(value) : Math.max(0, enabled.indexOf(true));
+  const onKeyDown = (e: React.KeyboardEvent<HTMLElement>): void => {
+    if (!(e.target as HTMLElement).closest('[role=radio]')) return;
+    const to = rovingEnabled(enabled, Math.max(0, items.indexOf(value)), e.key);
+    if (to === null) return;
+    e.preventDefault();
+    e.currentTarget.querySelectorAll<HTMLElement>('[role=radio]')[to]?.focus();
+    if (items[to] !== value) onChange(items[to]!);
+  };
+  const pills = items.map((v, i) => {
     const hint = disabledOf?.(v) ?? null;
     return (
-      <button key={v} type="button" role="radio" aria-checked={v === value} aria-disabled={hint === null ? undefined : true} title={hint ?? undefined}
+      <button key={v} type="button" role="radio" aria-checked={v === value} tabIndex={i === stop ? 0 : -1} aria-disabled={hint === null ? undefined : true} title={hint ?? undefined}
         onClick={() => { if (hint === null) onChange(v); }}
         className={`${dense ? 'flex-none ' : ''}${segmentClass(v === value, dense)}${hint === null ? '' : ' cursor-not-allowed opacity-50'}`}>{labelOf(v)}</button>
     );
@@ -47,12 +59,12 @@ export function Pills<T extends string>({ items, value, label, labelOf, onChange
       <EdgeScrollRow label={label} items="[role=radio]" storeKey={storeKey} prevLabel={prevLabel ?? t('Previous periods')} nextLabel={nextLabel ?? t('Next periods')} reveal="[aria-checked=true]" revealKey={value} className={className}>
         {/* as wide as the row at least, the pills spread over it when they fit (owner 2026-12-01: "if we have such a wide
             view please spread all the values for the 100% plate width"); a row too narrow for them scrolls as before */}
-        <div className={`flex min-w-full flex-none justify-between ${TRACK}`} role="radiogroup" aria-label={label} data-pills>{pills}</div>
+        <div className={`flex min-w-full flex-none justify-between ${TRACK}`} role="radiogroup" aria-label={label} data-pills onKeyDown={onKeyDown}>{pills}</div>
       </EdgeScrollRow>
     );
   }
   return (
-    <div className={`flex w-fit max-w-full ${TRACK} ${dense ? 'hit-room scrollbar-hidden flex-nowrap overflow-x-auto' : 'flex-wrap'} ${className}`} role="radiogroup" aria-label={label} data-pills>
+    <div className={`flex w-fit max-w-full ${TRACK} ${dense ? 'hit-room scrollbar-hidden flex-nowrap overflow-x-auto' : 'flex-wrap'} ${className}`} role="radiogroup" aria-label={label} data-pills onKeyDown={onKeyDown}>
       {pills}
     </div>
   );

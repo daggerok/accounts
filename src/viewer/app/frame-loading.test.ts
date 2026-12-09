@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { FRAME_START, frameLoadingLook, nextFrameLoad, readEmbedGo, readEmbedState } from './frame-loading';
+import { FRAME_START, firstReadWaits, frameLoadingLook, nextFrameLoad, readEmbedGo, readEmbedState } from './frame-loading';
 
 const SITE = 'https://example.github.io';
 
@@ -59,4 +59,11 @@ test('a tabs message of the Stocks embed is neither a state nor a way back to th
   const tabs = { source: 'stocks-embed', ticker: 'ZZZQ', name: 'Made Up Markets, Inc.', tabs: [{ id: 'income', label: 'Income Statement' }, { id: 'dcf', label: 'DCF' }], active: 'dcf', hosted: false };
   expect(readEmbedState(tabs, PAGES, 'ZZZQ', PAGES)).toBeNull();
   expect(readEmbedGo(tabs, PAGES, 'ZZZQ', PAGES)).toBeNull();
+});
+
+test('firstReadWaits: only while the read runs with nothing to draw, never on the notifications map', () => {
+  expect(firstReadWaits(true, false, 'tab')).toBe(true);
+  expect(firstReadWaits(false, false, 'tab')).toBe(false);
+  expect(firstReadWaits(true, true, 'tab')).toBe(false);
+  expect(firstReadWaits(true, false, 'notices')).toBe(false);
 });

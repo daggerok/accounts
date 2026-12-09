@@ -3,7 +3,7 @@
 /// <reference lib="esnext" />
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
-import { KEYS_ATTR, chipActivates, chipStep, keysAfter, rovingIndex, trackKeys, trapIndex } from './focus';
+import { KEYS_ATTR, chipActivates, chipStep, keysAfter, rovingEnabled, rovingIndex, trackKeys, trapIndex } from './focus';
 
 beforeAll(() => GlobalRegistrator.register());
 afterAll(() => GlobalRegistrator.unregister());
@@ -77,4 +77,17 @@ test('trackKeys marks <html> while the keys walk the page and stops when asked',
   button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
   expect(root.hasAttribute(KEYS_ATTR)).toBe(false);
   button.remove();
+});
+
+test('rovingEnabled steps over pills that are off, wraps, Home and End land on one that is on', () => {
+  const on = [true, false, true, true, false];
+  expect(rovingEnabled(on, 0, 'ArrowRight')).toBe(2);
+  expect(rovingEnabled(on, 3, 'ArrowRight')).toBe(0);
+  expect(rovingEnabled(on, 0, 'ArrowLeft')).toBe(3);
+  expect(rovingEnabled(on, 2, 'ArrowLeft')).toBe(0);
+  expect(rovingEnabled([false, true, true, false], 1, 'Home')).toBe(1);
+  expect(rovingEnabled([false, true, true, false], 1, 'End')).toBe(2);
+  expect(rovingEnabled([false, false], 0, 'ArrowRight')).toBeNull();
+  expect(rovingEnabled(on, 0, 'a')).toBeNull();
+  expect(rovingEnabled([], 0, 'ArrowRight')).toBeNull();
 });

@@ -26,6 +26,22 @@ export function rovingIndex(count: number, current: number, key: string): number
 }
 
 /**
+ * The arrow keys of a row of radio pills (WAI-ARIA radio group): like `rovingIndex`, but pills that are off (`enabled[i]`
+ * false) are stepped over, Home and End land on the first and the last one that is on; null = not ours, or none is on
+ */
+export function rovingEnabled(enabled: readonly boolean[], current: number, key: string): number | null {
+  const to = rovingIndex(enabled.length, current, key);
+  if (to === null) return null;
+  const n = enabled.length;
+  const step = key === 'ArrowLeft' || key === 'End' ? -1 : 1;
+  for (let k = 0; k < n; k++) {
+    const i = (((to + step * k) % n) + n) % n;
+    if (enabled[i]) return i;
+  }
+  return null;
+}
+
+/**
  * A chip drawn as role="button" (the accounts strip) is pressed by Enter or Space like a real button, but only when the
  * key comes to the chip itself (`self`): Enter or Space on the checkbox inside it bubbles up and must not fold the strip
  */

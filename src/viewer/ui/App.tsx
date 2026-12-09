@@ -46,6 +46,8 @@ import { useTheme } from './useTheme';
 import { PHONE_QUERY, useMedia } from './useMedia';
 import { useSweepNotice } from './useSweepNotice';
 import { Z } from './layers';
+import { FrameLoading } from './FrameLoading';
+import { firstReadWaits } from '../app/frame-loading';
 import { Activity, AdpActivity, Guide, NoticesMap, PayTaxes, Reports, SettingsPanel, SettingsTools, Taxes } from './lazyPages';
 
 const TAB_PANEL = 'main-tabpanel';
@@ -351,6 +353,9 @@ export function App() {
               </ErrorBoundary>
             </main>
           </div>
+        ) : firstReadWaits(g.busy, have, view.kind) ? (
+          // the first read of the sheet runs and nothing is stored yet: the approved loading look, not a blank page
+          <div className="relative mt-4 min-h-48 flex-1 lg:mt-6" data-first-read><FrameLoading state="loading" text={t('Reading your spreadsheet…')} /></div>
         ) : null}
       </div>
       {/* always in sight (owner 2026-11-23), also where the whole page scrolls: there it sticks to the bottom */}
