@@ -82,6 +82,31 @@ export function candleOverrides(c: CandleColors): Record<string, string | boolea
   };
 }
 
+/**
+ * The price scale's Labels menu as the owner set it (2026-12-09, a screenshot of the menu: "make these lables config by
+ * default for tradingview charts"): on are the symbol's last price, the high and low price labels and the indicator and
+ * financials values; off are the symbol name, the pre, post and night market price (the purple "Overnight" label) and the
+ * indicator and financials names. Each key checked in Chrome 2026-12-09 on the frame of `tvFrameUrl`: the menu's tick
+ * follows the value both ways. A menu line that reads two keys (the indicators and the financials) gets both.
+ * Not here, because the widget takes no override for them and already shows them as the owner wants: "Countdown to bar
+ * close" (the widget sets `mainSeriesProperties.showCountdown` false itself after our overrides, true stays off) and "No
+ * overlapping labels" (`alignLabels` belongs to each price scale, on by default, `scalesProperties.alignLabels` is
+ * ignored). "Symbol previous day close price label" stays off (TradingView's default), the menu greys it out on these
+ * intervals. A change made in a chart's own menu lasts until it is drawn again (no `use_localstorage_for_settings`)
+ */
+export function labelOverrides(): Record<string, boolean> {
+  return {
+    'scalesProperties.showSymbolLabels': false,
+    'scalesProperties.showSeriesLastValue': true,
+    'scalesProperties.showPrePostMarketPriceLabel': false,
+    'mainSeriesProperties.highLowAvgPrice.highLowPriceLabelsVisible': true,
+    'scalesProperties.showStudyPlotLabels': false,
+    'scalesProperties.showFundamentalNameLabel': false,
+    'scalesProperties.showStudyLastValue': true,
+    'scalesProperties.showFundamentalLastValue': true,
+  };
+}
+
 // No `range` and no memory: each chart opens, and ↻ draws it again, on TradingView's own standard view of its interval,
 // the last candle 2 or 3 candles from the price scale (owner 2026-12-03: "we must checge this ... when click here [↻] to
 // this"). A `range` (2m, 8m, 33m from the owner's "press + 3 times") fit its span but left about 10 empty candles at the
@@ -92,7 +117,8 @@ export function candleOverrides(c: CandleColors): Record<string, string | boolea
 
 /**
  * the widget's settings: our interval, theme, language and card colour; no symbol change, no toolbar (our pills pick the
- * interval), no volume bars (owner 2026-12-03: "I dont want to see volume by default enabled"), the owner's candles.
+ * interval), no volume bars (owner 2026-12-03: "I dont want to see volume by default enabled"), the owner's candles and
+ * price scale labels.
  * `container`: the id of the box it draws into; `brand`: the palette accent for the rising candles
  */
 export function tvConfig(ticker: string, interval: TvInterval, dark: boolean, language: 'en' | 'ru', container: string, brand: string): Record<string, unknown> {
@@ -120,6 +146,7 @@ export function tvConfig(ticker: string, interval: TvInterval, dark: boolean, la
       'paneProperties.background': card,
       'paneProperties.vertGridProperties.color': grid,
       'paneProperties.horzGridProperties.color': grid,
+      ...labelOverrides(),
     },
   };
 }
