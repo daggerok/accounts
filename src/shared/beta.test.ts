@@ -3,7 +3,7 @@
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
 import type { Position } from './model';
-import { accountBreakdown, askable, betaBreakdown, cleanBetas, computedBeta, mixBeta, parseScreenerRows, periodReturns, regressBeta, screenerBetas, screenerBody, slashVariant } from './beta';
+import { accountBreakdown, accountsBeta, askable, betaBreakdown, cleanBetas, computedBeta, mixBeta, parseScreenerRows, periodReturns, regressBeta, screenerBetas, screenerBody, slashVariant } from './beta';
 import { parseChart, type Series } from './chart';
 
 // made-up rows shaped like the screener's answer: a header row, result rows with data-symbol and the field cells
@@ -173,4 +173,23 @@ test('breakdown and the card agree: the contributions sum to mixBeta, the covera
     expect(b.coverage).toBe(mix.coverage);
     expect(b.sources).toEqual(mix.sources);
   });
+});
+
+test('accounts beta: the beta of each account weighted by its value, an account without one left out, contributions sum to it', () => {
+  const mix = (beta: number | null, coverage: number) => ({ beta, coverage, sources: beta === null ? [] : ['stock5y' as const] });
+  const of: Record<string, ReturnType<typeof mix>> = { A: mix(1.2, 1), B: mix(0.8, 0.5), C: mix(null, 0) };
+  const r = accountsBeta([{ number: 'A', name: 'a', balance: 3000 }, { number: 'B', name: 'b', balance: 1000 }, { number: 'C', name: 'c', balance: 1000 }], (n) => of[n]);
+  // (3000 x 1.2 + 1000 x 0.8) / 4000 = 1.1; covered (3000 + 500) / 5000 = 0.7
+  expect(r.beta).toBeCloseTo(1.1);
+  expect(r.coverage).toBeCloseTo(0.7);
+  expect(r.missing).toBe(1);
+  expect(r.sources).toEqual(['stock5y']);
+  expect(r.rows.map((x) => x.account)).toEqual(['A', 'B', 'C']);
+  expect(r.rows.map((x) => x.weight)).toEqual([0.6, 0.2, 0.2]);
+  expect(r.rows.reduce((t, x) => t + (x.contribution ?? 0), 0)).toBeCloseTo(1.1);
+  expect(r.rows[2]!.contribution).toBeNull();
+  // a cash-only account is a real 0 and pulls the beta down by its size
+  expect(accountsBeta([{ number: 'A', name: 'a', balance: 1000 }, { number: 'K', name: 'k', balance: 1000 }], (n) => (n === 'A' ? mix(1.2, 1) : mix(0, 1))).beta).toBeCloseTo(0.6);
+  // no beta anywhere: none
+  expect(accountsBeta([{ number: 'C', name: 'c', balance: 10 }], () => undefined)).toMatchObject({ beta: null, coverage: 0, missing: 1 });
 });

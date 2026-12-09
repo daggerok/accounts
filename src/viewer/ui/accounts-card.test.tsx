@@ -1,8 +1,9 @@
 /// <reference types="bun" />
 /// <reference types="node" />
 /// <reference lib="esnext" />
-// The Summary Accounts card like Fidelity desktop's My Trading (owner 2026-12-08): the shown accounts together on top,
-// every line with its value, Day G/L and Total G/L; one account alone: no total line. Made-up data only
+// The Summary Accounts card as a table (owner 2026-12-08): Account Value Daily Total β, every account with both gains,
+// the Grand total of the shown accounts at the bottom; one account alone: no total line. The Balance card carries Total
+// G/L under Today. Made-up data only
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { ROWS, SIDEBAR } from '../../shared/fixtures/grid';
@@ -14,30 +15,43 @@ beforeAll(() => {
 });
 afterAll(() => GlobalRegistrator.unregister());
 
-test('the Accounts card: a total line over two accounts, Day G/L and Total G/L on every line', async () => {
+test('the Accounts table: two accounts, then their Grand total; Daily and Total on every line; Total G/L on the Balance card', async () => {
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { Summary } = await import('./Summary');
   const { totalsOf } = await import('../app/derive');
-  const { usd } = await import('../app/format');
+  const { maskAccount, usd } = await import('../app/format');
   const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: '2026-12-02T21:00:00.000Z' });
   expect(ds.accounts.length).toBe(2);
+  ds.betas = { AAAA: { beta: 1.5, source: 'stock5y', asOf: 't' }, BBBB: { beta: 1, source: 'etf3y', asOf: 't' } };
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
   const draw = (accounts: typeof ds.accounts) => act(async () => root.render(<Summary ds={ds} accounts={accounts} title="All" today="2026-12-02" />));
   const rows = () => Array.from(document.querySelectorAll('[data-card="accounts"] [data-account-row]'));
   await draw(ds.accounts);
-  expect(rows().map((r) => r.getAttribute('data-account-row'))).toEqual(['total', 'account', 'account']);
-  const total = rows()[0]!;
-  expect(total.textContent).toContain('All');
-  expect(total.textContent).toContain(usd(totalsOf(ds.accounts).balance));
+  expect(Array.from(document.querySelectorAll('[data-accounts-head] > div')).map((d) => d.textContent)).toEqual(['Account', 'Value', 'Daily', 'Total', 'β']);
+  expect(rows().map((r) => r.getAttribute('data-account-row'))).toEqual(['account', 'account', 'total']);
+  const total = rows()[2]!;
+  const sums = totalsOf(ds.accounts);
+  expect(total.querySelector('[data-account-name]')!.textContent).toBe('Grand total (2 accounts)');
+  expect(total.textContent).toContain(usd(sums.balance));
+  // an account: its name and the masked number in brackets
+  expect(rows()[0]!.querySelector('[data-account-name]')!.textContent).toBe(`${ds.accounts[0]!.name} (${maskAccount(ds.accounts[0]!.number)})`);
   rows().forEach((r) => {
-    expect(r.querySelector('[data-gl="day"]')!.textContent).toContain('Day G/L');
-    expect(r.querySelector('[data-gl="total"]')!.textContent).toContain('Total G/L');
+    expect(r.querySelector('[data-gl="day"]')!.textContent).toContain('Daily');
+    expect(r.querySelector('[data-gl="total"]')!.textContent).toContain('Total');
   });
-  // the amounts stay in one column: every line keeps the beta cell, the total an empty one
-  expect(rows().map((r) => !!r.querySelector('[data-beta-cell]'))).toEqual([true, true, true]);
-  expect(total.querySelector('[data-beta-cell]')!.textContent).toBe('');
+  // the Balance card: Total G/L right under Today, with the sums' dollars
+  const lines = Array.from(document.querySelectorAll('[data-card="balance"] tr')).map((tr) => tr.textContent ?? '');
+  const today = lines.findIndex((l) => l.endsWith('Today'));
+  expect(lines[today + 1]).toContain('Total G/L');
+  expect(lines[today + 1]).toContain(usd(Math.abs(sums.totalGl)));
+  // every line has its beta, the grand total too: over all the shown positions, a button to the breakdown like an account's
+  expect(rows().map((r) => !!r.querySelector('[data-beta-cell] [data-beta-button]'))).toEqual([true, true, true]);
+  // made-up: one account holds cash 25.50 at 0 and AAAA 1000 at 1.5 (its beta 1500 / 1025.50 = 1.46), the other BBBB 800
+  // at 1; the grand total weighs each account's beta by its value: (1525.50 x 1.46 + 800 x 1) / 2325.50 = 1.30
+  expect(total.querySelector('[data-beta-cell]')!.textContent).toContain('1.30');
+  expect(rows()[0]!.querySelector('[data-beta-cell]')!.textContent).toContain('1.46');
   await draw(ds.accounts.slice(0, 1));
   expect(rows().map((r) => r.getAttribute('data-account-row'))).toEqual(['account']);
   await act(async () => root.unmount());

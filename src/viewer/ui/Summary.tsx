@@ -17,8 +17,9 @@ import { Toggle } from './Toggle';
 import { KindFilter } from './KindFilter';
 import { OrderPills, Pills } from './Pills';
 import { useFitRows } from './useFitRows';
-import { AccountBeta } from './BetaBreakdown';
-import { AccountRow } from './AccountRow';
+import { AccountBeta, AccountsBetaCell } from './BetaBreakdown';
+import { accountsBeta } from '../../shared/beta';
+import { AccountRow, AccountsHead, AccountsTable } from './AccountRow';
 import { Card } from './Card';
 import { Movers, MoversBig } from './Movers';
 import { Allocation, AllocationBig, ViewSwitch } from './Allocation';
@@ -85,9 +86,13 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
   const sortName: Record<AccountSort, string> = { mine: t('My order'), value: t('Value'), todayUsd: t("Today's $"), todayPct: t("Today's %"), totalUsd: t('Total $'), totalPct: t('Total %'), beta: 'β' };
   const betas = useMemo(() => accountBetas(ps, accounts, ds.betas), [ps, accounts, ds.betas]);
   const shownAccounts = useMemo(() => sortAccounts(accounts, pr.accountSort, (n) => betas.get(n)?.beta ?? undefined), [accounts, pr.accountSort, betas]);
-  // every account shows Day G/L and Total G/L at once, under the total of them all (owner 2026-12-08; until then the
+  // every account shows Daily and Total at once, the grand total under them all (owner 2026-12-08; until then the
   // Total sorts swapped Today's for the total, owner 2026-11-25)
   const allAccounts = useMemo(() => accountsTotal(accounts), [accounts]);
+  // the grand total's beta: each account's own beta weighted by the account's value (owner 2026-12-08: "why betta hasn't
+  // been calculated for all of my accounts?", "betta should be really according to each acc values sizing"), a click
+  // opens the accounts behind it (shared/beta.ts accountsBeta)
+  const allBeta = useMemo(() => (allAccounts ? accountsBeta(accounts, (n) => betas.get(n)) : null), [allAccounts, accounts, betas]);
   const { ps: divPs, until: divsUntil, divs: divsFound } = useMemo(() => dividendsView(ps, pr.dividendsOf, pr.dividendsWindow, today), [ps, pr.dividendsOf, pr.dividendsWindow, today]);
   // in the chosen order: one or several of dollars, yield, frequency, ex date, pay date (app/derive.ts sortDividends)
   const divs = useMemo(() => sortDividends(divsFound, pr.dividendsSort, today), [divsFound, pr.dividendsSort, today]);
@@ -144,6 +149,8 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
         series={balance} flows={flows} exact={exact} today={today} value={usd(tot.balance)}
         lines={<>
           <ChangeRow usd={tot.todayGl} pct={tot.todayGlPct} text={t('Today')} />
+          {/* Fidelity's Total gain/loss of the shown accounts: their positions' value over the cost basis (owner 2026-12-08) */}
+          <ChangeRow usd={tot.totalGl} pct={tot.totalGlPct} text={t('Total G/L')} hint={t('Total gain/loss')} />
           <PnlRows series={balance} flows={flows} exact={exact} />
         </>}
         facts={<>
@@ -170,18 +177,20 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
         <Pills items={ACCOUNT_SORTS} value={pr.accountSort} label={t('Sort accounts by')} labelOf={(k) => sortName[k]} className="justify-end"
           onChange={(k) => animate(() => setPrefs({ accountSort: k }))} />
       )}>
-        <div className="@container flex flex-col divide-y divide-slate-100 dark:divide-slate-800">
-          {/* the shown accounts together on top, like All Accounts of Fidelity desktop's My Trading (owner 2026-12-08) */}
-          {allAccounts && <AccountRow total name={title} sub={t('{n} accounts', { n: accounts.length })} balance={allAccounts.balance}
-            todayGl={allAccounts.todayGl} todayGlPct={allAccounts.todayGlPct} totalGl={allAccounts.totalGl} totalGlPct={allAccounts.totalGlPct} />}
+        <AccountsTable>
+          <AccountsHead />
           {/* the account's beta from its positions' sizes, the right-most column (owner 2026-11-25); 1.17β with the covered
               share under it instead of the word Beta (owner 2026-11-26), a click opens where it comes from */}
           {shownAccounts.map((a) => (
-            <AccountRow key={a.number} name={a.name} sub={<><span title={a.number}>{maskAccount(a.number)}</span> · {a.group}{a.type ? ` · ${a.type}` : ''}</>}
+            <AccountRow key={a.number} name={<>{a.name} <span className="text-muted" title={[a.number, a.group, a.type].filter(Boolean).join(' · ')}>({maskAccount(a.number)})</span></>}
               balance={a.balance} todayGl={a.todayGl} todayGlPct={a.todayGlPct} totalGl={a.totalGl} totalGlPct={a.totalGlPct}
               side={<AccountBeta name={a.name} breakdown={betas.get(a.number)!} />} />
           ))}
-        </div>
+          {/* the shown accounts together at the bottom, whatever the order (owner 2026-12-08: "lets use Grand Total on bottom") */}
+          {allAccounts && <AccountRow total name={<>{t('Grand total')} <span className="font-normal text-muted">{t('({n} accounts)', { n: accounts.length })}</span></>} balance={allAccounts.balance}
+            todayGl={allAccounts.todayGl} todayGlPct={allAccounts.todayGlPct} totalGl={allAccounts.totalGl} totalGlPct={allAccounts.totalGlPct}
+            side={allBeta && <AccountsBetaCell name={t('Grand total')} mix={allBeta} />} />}
+        </AccountsTable>
       </Card>}
 
       {/* like Movers (owner 2026-12-01: "this is inconsistent"): Funds Stocks in the middle, the % $ switch of the Dividends

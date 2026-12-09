@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
-import { useRef, useState } from 'react';
-import type { BetaBreakdown, BetaRow } from '../../shared/beta';
+import { useRef, useState, type ReactNode } from 'react';
+import type { AccountBetaRow, AccountsBeta, BetaBreakdown, BetaMix, BetaRow } from '../../shared/beta';
 import type { TypedColumn } from '../../shared/typed-columns';
 import { t } from '../app/i18n';
 import { BetaCoverage, BetaValue, betaNumber, etf3yHint, sourceText } from './Beta';
@@ -54,24 +54,65 @@ function BetaBreakdownTable({ breakdown }: { breakdown: BetaBreakdown }) {
   );
 }
 
+// What each account adds to the beta of several (the Grand total line of the Accounts card, owner 2026-12-08): the account,
+// its value and share, its own beta and covered share, its contribution; the rules are shared/beta.ts accountsBeta
+const ACCOUNT_COLS = (): (TypedColumn<AccountBetaRow> & HeadColumn)[] => [
+  { key: 'name', label: t('Account'), text: (r) => r.name },
+  { key: 'value', label: t('Value'), text: (r) => usd(r.value), value: (r) => r.value },
+  { key: 'weight', label: t('Weight'), hint: t('Its share of the value of the shown accounts'), text: (r) => (r.weight === null ? DASH : pct(r.weight * 100)), value: (r) => (r.weight === null ? null : r.weight * 100) },
+  { key: 'beta', label: t('Beta'), text: (r) => fixed(r.beta, 2), value: (r) => r.beta },
+  { key: 'coverage', label: t('Covered'), hint: t('The share of the account\'s value that has a beta'), text: (r) => pct(r.coverage * 100), value: (r) => r.coverage * 100 },
+  { key: 'contribution', label: t('Contribution'), hint: t('What the account adds to the beta: its value × its beta ÷ the value of the accounts with a beta; the column sums to the beta'), text: (r) => fixed(r.contribution, 3), value: (r) => r.contribution },
+];
+
+function AccountsBetaTable({ mix }: { mix: AccountsBeta }) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      <p className="text-sm text-muted" data-beta-totals>
+        {t('Beta {beta}, covers {pct} of the value; accounts without a beta: {n}', { beta: betaNumber(mix.beta), pct: pct(mix.coverage * 100), n: mix.missing })}
+      </p>
+      <ZoomTable cols={ACCOUNT_COLS()} rows={mix.rows} name="accounts-beta" className="w-full whitespace-nowrap text-sm" row={(r) => (
+        <tr key={r.account} className="border-t border-slate-100 dark:border-slate-800 [&>td]:px-2 [&>td]:py-1.5" data-beta-row={r.beta === null ? 'none' : 'account'}>
+          <td className="font-semibold" title={r.account}>{r.name}</td>
+          <td className="num text-right">{usd(r.value)}</td>
+          <td className="num text-right">{r.weight === null ? DASH : pct(r.weight * 100)}</td>
+          <td className="num text-right">{fixed(r.beta, 2)}</td>
+          <td className="num text-right">{pct(r.coverage * 100)}</td>
+          <td className="num text-right">{fixed(r.contribution, 3)}</td>
+        </tr>
+      )} />
+    </div>
+  );
+}
+
 /**
- * An account's beta on the Accounts card: the number is a button that opens the breakdown in a ⤢ window grown out of
- * it (the focus comes back to it on close, Zoom), the covered share on the line under it
+ * A beta on the Accounts card: the number is a button that opens where it comes from in a ⤢ window grown out of it (the
+ * focus comes back to it on close, Zoom), the covered share on the line under it
  */
-export function AccountBeta({ name, breakdown }: { name: string; breakdown: BetaBreakdown }) {
+function BetaButton({ name, mix, more, children }: { name: string; mix: BetaMix; more: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   return (
     <>
       <div>
         <button ref={button} type="button" aria-haspopup="dialog" className="hit rounded transition-colors hover:text-brand" onClick={() => setOpen(true)} data-beta-button>
-          <BetaValue mix={breakdown} more={t('Click for the positions behind it')} />
+          <BetaValue mix={mix} more={more} />
         </button>
       </div>
-      <BetaCoverage mix={breakdown} />
-      <Zoom open={open} title={t('{account}, beta {beta}', { account: name, beta: betaNumber(breakdown.beta) })} origin={button} onClose={() => setOpen(false)}>
-        <BetaBreakdownTable breakdown={breakdown} />
+      <BetaCoverage mix={mix} />
+      <Zoom open={open} title={t('{account}, beta {beta}', { account: name, beta: betaNumber(mix.beta) })} origin={button} onClose={() => setOpen(false)}>
+        {children}
       </Zoom>
     </>
   );
+}
+
+/** an account's beta, the positions behind it in the window */
+export function AccountBeta({ name, breakdown }: { name: string; breakdown: BetaBreakdown }) {
+  return <BetaButton name={name} mix={breakdown} more={t('Click for the positions behind it')}><BetaBreakdownTable breakdown={breakdown} /></BetaButton>;
+}
+
+/** the beta of several accounts, the accounts behind it in the window */
+export function AccountsBetaCell({ name, mix }: { name: string; mix: AccountsBeta }) {
+  return <BetaButton name={name} mix={mix} more={t('Click for the accounts behind it')}><AccountsBetaTable mix={mix} /></BetaButton>;
 }
