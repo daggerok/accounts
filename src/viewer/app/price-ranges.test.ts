@@ -5,7 +5,7 @@
 import { expect, test } from 'bun:test';
 import type { Position } from '../../shared/model';
 import { RANGE_WINDOWS, type SymbolRanges } from '../../shared/price-ranges';
-import { BRANDS_URL, FEED_GAP_MS, FEED_RETRY_MS, feedDue, feedFromJson, feedToJson, feedUrls, loadFeed, parseBrands, type Fetcher } from './feeds';
+import { BRANDS_URL, INDEX_URL, FEED_GAP_MS, FEED_RETRY_MS, feedDue, feedFromJson, feedToJson, feedUrls, loadFeed, parseBrands, type Fetcher } from './feeds';
 import { RANGES_FILE, RANGES_KIND, STOCKS_RANGES_URL, feedEnd, withRanges, type RangesState } from './price-ranges';
 import { rangeTitle } from '../ui/RangeHints';
 import { lang } from './i18n';
@@ -52,7 +52,7 @@ test('only the held symbols are kept, under any spelling; a 404 of a brand is qu
   expect(s.failed).toEqual([TWO_URL]);
   expect(s.loadedAt).toBe(NOW);
   expect(s.brands).toEqual([{ repo: 'Fake-One', slug: 'fake-one' }, { repo: 'FakeTwo', slug: 'fake-two' }]);
-  expect(seen.sort()).toEqual([BRANDS_URL, ONE_URL, STOCKS_RANGES_URL, TWO_URL].sort());
+  expect(seen.sort()).toEqual([INDEX_URL, BRANDS_URL, ONE_URL, STOCKS_RANGES_URL, TWO_URL].sort()); // no hub index: every brand
 });
 
 test('a broken file keeps the others', async () => {

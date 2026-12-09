@@ -5,7 +5,7 @@
 import { expect, test } from 'bun:test';
 import type { Position } from '../../shared/model';
 import type { SymbolCandles } from '../../shared/price-candles';
-import { BRANDS_URL, feedFromJson, feedToJson, loadFeed, type Fetcher } from './feeds';
+import { BRANDS_URL, INDEX_URL, feedFromJson, feedToJson, loadFeed, type Fetcher } from './feeds';
 import { CANDLES_KIND, STOCKS_CANDLES_URL, withCandles, type CandlesState } from './price-candles';
 import { RANGES_KIND } from './price-ranges';
 
@@ -30,7 +30,7 @@ test('candles.json of Stocks and every brand; only held symbols kept; a brand st
   expect(Object.keys(s.bySource.etfs)).toEqual(['EEEE']);
   expect(s.bySource.etfs.EEEE!.source).toBe('etfs');
   expect(s.failed).toEqual([TWO_URL]);
-  expect(seen.sort()).toEqual([BRANDS_URL, ONE_URL, STOCKS_CANDLES_URL, TWO_URL].sort());
+  expect(seen.sort()).toEqual([INDEX_URL, BRANDS_URL, ONE_URL, STOCKS_CANDLES_URL, TWO_URL].sort()); // no hub index: every brand
   // a ranges file where candles are asked is no candles file
   const wrong = await loadFeed(CANDLES_KIND, ['AAAA'], fake({ [STOCKS_CANDLES_URL]: { ranges: {} }, [BRANDS_URL]: [] }), NOW);
   expect(wrong.failed).toContain(STOCKS_CANDLES_URL);
