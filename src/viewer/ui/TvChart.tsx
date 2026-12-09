@@ -7,8 +7,9 @@ import { FrameLoading } from './FrameLoading';
 // TradingView's chart widget (app/tv-chart.ts): a frame of s.tradingview.com whose address we build (`tvFrameUrl`, no
 // tv.js on the page since 2026-12-08, architect review SEC1); a new interval, theme or language draws it again from
 // scratch. Loaded only while it is on screen. `loading` and `failed`: the words of the overlay over the box until the
-// chart's frame shows (ui/FrameLoading.tsx, owner 2026-12-08: "it would be nice to show a spinner"); without them nothing
-// is drawn over the box. `failed` stays for a frame that could not be made
+// chart's candles are drawn (ui/FrameLoading.tsx, owner 2026-12-08: "it would be nice to show a spinner", then "as data was
+// loaded spinners can be replaced with charts (if its 3 charts then 3 spinners)", app/tv-chart.ts hideUntilLoaded); without
+// them nothing is drawn over the box. `failed` stays for a frame that could not be made. `onShown` follows the same moment
 export function TvChart({ ticker, interval, dark, language, className, loading, failed, onShown }: { ticker: string; interval: TvInterval; dark: boolean; language: 'en' | 'ru'; className: string; loading?: string; failed?: string; onShown?: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<FrameState>('loading');

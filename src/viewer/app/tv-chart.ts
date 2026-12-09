@@ -128,14 +128,53 @@ export function tvConfig(ticker: string, interval: TvInterval, dark: boolean, la
 export const tvCard = (dark: boolean): string => (dark ? '#0f172a' : '#ffffff');
 
 /**
+ * When a chart has really drawn (owner 2026-12-08: "trading view charts we want to have already some preloaded view with
+ * spinners, and as data was loaded spinners can be replaced with charts (if its 3 charts then 3 spinners)"). The frame's
+ * `load` comes when TradingView's page has loaded, its candles come later: measured 2026-12-08 in Chromium, the frame
+ * answers tv.js's `widgetReady` question 0.1 to 1 s after its load on a normal line (4.6 s on a slow one), within 30 ms
+ * of its first candle on the canvas. So the page asks the question tv.js asks on the load (s3.tradingview.com/tv.js
+ * `postMessageWrapper`, a JSON string; `client_id` is the frame's element id, echoed back) and waits for that answer. For a
+ * symbol TradingView does not know there is no answer, the frame posts `{ name: 'tv-widget-no-data', frameElementId }`
+ * instead and draws its own note, which is then shown
+ */
+export const TV_ORIGIN = new URL(TV_FRAME).origin;
+const TV_PROVIDER = 'TradingView';
+
+/** the question tv.js puts to its frame on the frame's load, for the frame with element id `clientId` */
+export function tvReadyRequest(clientId: string): string {
+  return JSON.stringify({ id: 0, type: 'get', name: 'widgetReady', client_id: clientId, data: {}, provider: TV_PROVIDER });
+}
+
+/**
+ * What a message from a chart frame says about the frame with element id `clientId`: 'drawn' (its answer to the ready
+ * question), 'no-data' (an unknown symbol), or null for anything else: another origin than TradingView's, not JSON,
+ * another provider, another frame, another name. The caller also checks that it came from its own frame (event.source)
+ */
+export function tvFrameSignal(data: unknown, origin: string, clientId: string): 'drawn' | 'no-data' | null {
+  if (origin !== TV_ORIGIN) return null;
+  let m: unknown = data;
+  if (typeof data === 'string') {
+    try { m = JSON.parse(data); } catch { return null; }
+  }
+  if (!m || typeof m !== 'object') return null;
+  const o = m as { type?: unknown; name?: unknown; client_id?: unknown; provider?: unknown; frameElementId?: unknown };
+  if (o.provider === TV_PROVIDER && o.type === 'on' && o.name === 'widgetReady' && o.client_id === clientId) return 'drawn';
+  if (o.name === 'tv-widget-no-data' && o.frameElementId === clientId) return 'no-data';
+  return null;
+}
+
+/**
  * TradingView's frame is white until its page paints (owner 2026-12-04 on a slow connection: "I want if we have dark theme
  * see dark colors initially even if data is loading... so we will always have no white color making our eyes cry, same on
- * light theme"): every frame put into `box` stays invisible over the box's card colour until it has loaded, then
- * fades in. `onShown`: called when a frame shows, so the box can drop its loading overlay (ui/FrameLoading.tsx, owner
- * 2026-12-08: "it would be nice to show a spinner"). Returns the stop of the watch
+ * light theme"): every frame put into `box` stays invisible over the box's card colour until its chart has drawn (the
+ * ready answer above, or the no-data note), then fades in. `onShown`: called when a frame shows, so the box can drop its
+ * loading overlay (ui/FrameLoading.tsx, owner 2026-12-08: "it would be nice to show a spinner"). A frame that never says
+ * so still shows: `waits.ready` after its load, or `waits.load` after it was put in when no load reaches us (seen once in
+ * Chrome on the first chart of a page). Returns the stop of the watch
  */
-export function hideUntilLoaded(box: HTMLElement, latestMs = TV_SHOW_LATEST_MS, onShown?: () => void): () => void {
+export function hideUntilLoaded(box: HTMLElement, waits: TvWaits = TV_WAITS, onShown?: () => void): () => void {
   const timers: ReturnType<typeof setTimeout>[] = [];
+  const hears: ((e: MessageEvent) => void)[] = [];
   const hide = (f: HTMLIFrameElement): void => {
     if (f.dataset.tvShown !== undefined) return;
     f.dataset.tvShown = 'no';
@@ -145,21 +184,35 @@ export function hideUntilLoaded(box: HTMLElement, latestMs = TV_SHOW_LATEST_MS, 
       if (f.dataset.tvShown === 'yes') return;
       f.dataset.tvShown = 'yes';
       f.style.opacity = '1';
+      window.removeEventListener('message', hear);
       onShown?.();
     };
-    f.addEventListener('load', show, { once: true });
-    // a load that never reaches us (seen once in Chrome on the first chart of a page) must not hide the chart for good
-    timers.push(setTimeout(show, latestMs));
+    // only this frame's own messages count, and only from TradingView's site (tvFrameSignal)
+    const hear = (e: MessageEvent): void => {
+      if (e.source && e.source === f.contentWindow && tvFrameSignal(e.data, e.origin, f.id)) show();
+    };
+    hears.push(hear);
+    window.addEventListener('message', hear);
+    f.addEventListener('load', () => {
+      try { f.contentWindow?.postMessage(tvReadyRequest(f.id), TV_ORIGIN); } catch { /* the wait below shows it */ }
+      timers.push(setTimeout(show, waits.ready));
+    }, { once: true });
+    timers.push(setTimeout(show, waits.load));
   };
   const scan = (): void => box.querySelectorAll('iframe').forEach(hide);
   scan();
   const watch = new MutationObserver(scan);
   watch.observe(box, { childList: true, subtree: true });
-  return () => { watch.disconnect(); timers.forEach(clearTimeout); };
+  return () => { watch.disconnect(); timers.forEach(clearTimeout); hears.forEach((h) => window.removeEventListener('message', h)); };
 }
 
-/** the longest a chart's frame stays hidden while it loads */
-const TV_SHOW_LATEST_MS = 8000;
+/**
+ * the longest a chart's frame stays hidden: `ready` after its load without the ready answer, `load` after it was put in
+ * when no load comes. Measured 2026-12-08 in Chromium with a slow line (300 ms latency, 200 KB/s): the load 9.8 s after
+ * the frame was put in, the answer 4.6 s after the load; the 8 s from the start used before showed that chart empty
+ */
+interface TvWaits { load: number; ready: number }
+const TV_WAITS: TvWaits = { load: 20000, ready: 8000 };
 
 /**
  * The address of the chart frame for a `tvConfig`, exactly as tv.js's `generateUrl` (s3.tradingview.com/tv.js, read

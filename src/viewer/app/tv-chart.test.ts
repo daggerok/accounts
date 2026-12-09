@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { asFundView, asTvIntervals, brandColor, focusChart, unfocusChart, candleColors, candleOverrides, tvChartUrl, tvConfig, tvFrameUrl, tvSymbol } from './tv-chart';
+import { asFundView, asTvIntervals, brandColor, focusChart, unfocusChart, candleColors, candleOverrides, tvChartUrl, tvConfig, tvFrameSignal, tvFrameUrl, tvReadyRequest, tvSymbol, TV_ORIGIN } from './tv-chart';
 
 test('a class share is written with a dot for TradingView', () => {
   expect(tvSymbol('BRK-B')).toBe('NYSE:BRK.B');
@@ -103,4 +103,33 @@ test('the chart frame address is the one tv.js builds for the same settings, wit
   expect(url).not.toContain('utm_');
   expect(JSON.parse(decodeURIComponent(url.split('#')[1]!))).toMatchObject({ symbol: 'AAPL', frameElementId: 'x', interval: 'M', theme: 'dark', hide_volume: '1', allow_symbol_change: '0' });
   expect(JSON.parse(new URL(url).searchParams.get('overrides')!)['mainSeriesProperties.candleStyle.upColor']).toBe('#818cf8');
+});
+
+test('a message from a chart frame counts only as its own answer to the ready question or its no-data note', () => {
+  const TV = 'https://s.tradingview.com';
+  const id = 'tv-r1-frame';
+  const answer = { id: 0, type: 'on', name: 'widgetReady', client_id: id, provider: 'TradingView' };
+  // the answer as the frame sends it (a JSON string; measured 2026-12-08) and as an object
+  expect(tvFrameSignal(JSON.stringify(answer), TV, id)).toBe('drawn');
+  expect(tvFrameSignal(answer, TV, id)).toBe('drawn');
+  // another frame, another site, not JSON, another provider, another name, our own question
+  expect(tvFrameSignal(JSON.stringify({ ...answer, client_id: 'tv-r2-frame' }), TV, id)).toBeNull();
+  expect(tvFrameSignal(JSON.stringify(answer), 'https://www.tradingview.com', id)).toBeNull();
+  expect(tvFrameSignal('{"id":0,"type":"on"', TV, id)).toBeNull();
+  expect(tvFrameSignal('widgetReady', TV, id)).toBeNull();
+  expect(tvFrameSignal(JSON.stringify({ ...answer, provider: 'Other' }), TV, id)).toBeNull();
+  expect(tvFrameSignal(JSON.stringify({ ...answer, name: 'quoteUpdate' }), TV, id)).toBeNull();
+  expect(tvFrameSignal(tvReadyRequest(id), TV, id)).toBeNull();
+  expect(tvFrameSignal(null, TV, id)).toBeNull();
+  expect(tvFrameSignal(42, TV, id)).toBeNull();
+  // the frame loaded its page (not the candles yet): not a signal
+  expect(tvFrameSignal({ name: 'tv-widget-load', frameElementId: id }, TV, id)).toBeNull();
+  // an unknown symbol: the frame's own note, posted as an object
+  expect(tvFrameSignal({ name: 'tv-widget-no-data', frameElementId: id }, TV, id)).toBe('no-data');
+  expect(tvFrameSignal({ name: 'tv-widget-no-data', frameElementId: 'tv-r2-frame' }, TV, id)).toBeNull();
+  expect(TV_ORIGIN).toBe(TV);
+});
+
+test('the ready question is the one tv.js asks, in the frame element id', () => {
+  expect(JSON.parse(tvReadyRequest('tv-r1-frame'))).toEqual({ id: 0, type: 'get', name: 'widgetReady', client_id: 'tv-r1-frame', data: {}, provider: 'TradingView' });
 });
