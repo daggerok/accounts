@@ -3,11 +3,16 @@
 /// <reference lib="esnext" />
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import { quietFrameRefusals } from './quiet-frames';
+
+let loud: () => void = () => {};
 
 beforeAll(() => {
   GlobalRegistrator.register({ url: 'http://localhost:1237/', settings: { disableIframePageLoading: true } });
+  loud = quietFrameRefusals();
 });
 afterAll(async () => {
+  loud();
   await GlobalRegistrator.unregister();
 });
 

@@ -5,13 +5,20 @@
 // description when there is none), Chart | Fundamentals first among the tools, the switch "Click for TradingView"
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import { quietFrameRefusals } from '../app/quiet-frames';
+
+let loud: () => void = () => {};
 
 beforeAll(() => {
   GlobalRegistrator.register({ url: 'http://localhost/', settings: { handleDisabledFileLoadingAsSuccess: true } });
+  loud = quietFrameRefusals();
   (Element.prototype as { animate?: unknown }).animate = undefined;
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
-afterAll(() => GlobalRegistrator.unregister());
+afterAll(() => {
+  loud();
+  return GlobalRegistrator.unregister();
+});
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const pos = (symbol: string) => ({ account: 'X00000001', kind: 'position' as const, symbol, description: 'MADE UP INC', securityType: 'Equity', fields: {} });

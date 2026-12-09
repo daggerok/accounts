@@ -174,7 +174,7 @@ test('the Total Tax Summary under Work: first card, YTD and Full year, owed or r
   expect(document.querySelector('[data-card="tax-total"] [data-check]')!.getAttribute('data-check')).toBe('ok');
   expect(document.querySelector('[data-total-left-out]')!.textContent).toContain('2 children under 17');
   // no pay of the chosen year: the card keeps its head and says why
-  workforce.set({ ...store, years: [{ ...store.years[0]!, year: '2025' }] });
+  await act(async () => workforce.set({ ...store, years: [{ ...store.years[0]!, year: '2025' }] }));
   await act(async () => root.render(<Taxes ds={data} accounts={[A, B]} pay />));
   expect(document.querySelector('[data-empty="tax-total"]')!.textContent).toBe('No ADP pay statement of 2026 yet: the total needs its withholding');
   await act(async () => root.unmount());

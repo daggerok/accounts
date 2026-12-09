@@ -140,3 +140,11 @@ bun run build        # dist/: the viewer and the userscript
 ```
 
 Pull requests run the tests and the build; main deploys GitHub Pages. Bump `version` in `package.json` on every script change, Tampermonkey updates by it
+
+### Rollback
+
+A bad change goes back the same way it came in, through a pull request: there are no release tags, and the Pages environment deploys only from `main`, so starting the workflow by hand on an older commit does not deploy it
+
+1. Open a revert pull request of the bad one: `gh pr revert <number>` (or `git revert <sha>` of its squash commit on a new branch)
+2. If the reverted change touched the userscript, bump `version` in `package.json` to the next number above the live one: the build refuses a changed script whose version is not newer than the live one, and Tampermonkey only updates to a higher version
+3. Merge it once its checks pass; about two minutes later the deploy job confirms that the live `version.json` carries the new commit and the live script its version
