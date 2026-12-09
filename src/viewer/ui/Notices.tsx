@@ -27,6 +27,12 @@ export const NOTICE_FADE_MS = 300;
 
 // `leaving`: the popup fades out first, then leaves the list; the list (Notices) keeps that, so one Esc can send every
 // popup away and knows whether any is still there to take the key
+// One padding on every side of a popup, and its ✕ as far from the top border as from the right one (owner 2026-12-08:
+// "make sure that spacings from X to top and from x to right borders are the same", "text ... top / bottom is small"):
+// the corner button of the ⤢ windows with its hit area pulled out evenly, so the icon's box sits on the padding's
+// corner (16 px from the top and from the right; the cross is drawn in the middle of the box)
+const NOTICE_CLOSE = CORNER_BUTTON.replace('-mr-[5px]', '-mr-1');
+
 function Popup({ n, leaving, onLeave }: { n: Notice; leaving: boolean; onLeave: () => void }) {
   // The pointer over a popup, or the keyboard focus on its ✕, holds it (owner 2026-11-25: "pause on hover too"): a
   // success does not close by itself meanwhile, and gets its whole time again when the pointer leaves
@@ -62,7 +68,7 @@ function Popup({ n, leaving, onLeave }: { n: Notice; leaving: boolean; onLeave: 
     // blured"; 2026-12-07: "still not really transparent and blured"): the shared .glass surface of every popup
     <div ref={box} role={error ? 'alert' : 'status'} data-notice={n.level} data-leaving={leaving || undefined} data-held={held || undefined}
       onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}
-      className={`notice pointer-events-auto flex min-h-[3.375rem] w-fit max-w-full items-start gap-3 glass rounded-2xl border px-6 py-2 text-sm text-slate-800 shadow-lg dark:text-slate-100 ${leaving ? 'out' : ''}`}
+      className={`notice pointer-events-auto flex w-fit max-w-full items-start gap-3 glass rounded-2xl border p-4 text-sm text-slate-800 shadow-lg dark:text-slate-100 ${leaving ? 'out' : ''}`}
       style={{ borderColor: accent }}>
       <span className="flex min-w-0 flex-1 flex-col break-words" data-notice-lines>
         {/* only the title is bright, the data under it a step quieter (owner 2026-11-26: "bright color only for title, for
@@ -80,7 +86,7 @@ function Popup({ n, leaving, onLeave }: { n: Notice; leaving: boolean; onLeave: 
             : <span key={i} className="text-slate-600 dark:text-slate-300">{row}</span>))}
       </span>
       {/* the same ✕ as the ⤢ windows: the line icon and the corner button of ui/icons.tsx (owner 2026-11-25) */}
-      <button type="button" className={CORNER_BUTTON} title={t('Close')} aria-label={t('Close')} onClick={onLeave}><CloseIcon /></button>
+      <button type="button" className={NOTICE_CLOSE} title={t('Close')} aria-label={t('Close')} onClick={onLeave}><CloseIcon /></button>
     </div>
   );
 }
