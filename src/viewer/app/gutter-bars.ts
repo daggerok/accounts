@@ -63,3 +63,20 @@ export function scrollFor(b: Bar, at: number, content: number, client: number): 
 export function movedAxes(before: { top: number; left: number }, now: { top: number; left: number }): { down: boolean; across: boolean } {
   return { down: now.top !== before.top, across: now.left !== before.left };
 }
+
+type Bars = { v: Bar | null; l: Bar | null; h: Bar | null; t: Bar | null };
+const sameBar = (a: Bar | null, b: Bar | null): boolean =>
+  a === b || (!!a && !!b && a.cross === b.cross && a.start === b.start && a.len === b.len && a.thumb === b.thumb && a.at === b.at);
+/** true when a measure found the same four bars again, so the state keeps its object and nothing draws */
+export const sameBars = (a: Bars, b: Bars): boolean => sameBar(a.v, b.v) && sameBar(a.l, b.l) && sameBar(a.h, b.h) && sameBar(a.t, b.t);
+
+/**
+ * Whether a scroll somewhere in the document moves `box` (capture phase hears every scroller): the page itself (the
+ * document) and a scroller that holds the box do; a table of another card, a panel body or a list inside the box do not
+ */
+export function scrollMoves(target: unknown, box: { contains(n: unknown): boolean }): boolean {
+  const t = target as { nodeType?: number; contains?: (n: unknown) => boolean } | null;
+  if (!t || typeof t !== 'object') return false;
+  if (t.nodeType === 9) return true; // the document: the page scrolls
+  return (t as unknown) !== box && typeof t.contains === 'function' && t.contains(box);
+}

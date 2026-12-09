@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { gutterBars, movedAxes, scrollFor, type Bar } from '../app/gutter-bars';
+import { gutterBars, movedAxes, sameBars, scrollFor, scrollMoves, type Bar } from '../app/gutter-bars';
 import { gutterSides, type GutterSide } from '../app/gutter-sides';
 import { shownMs } from '../app/scroll-shown';
 import { useStore } from './useStore';
@@ -39,8 +39,10 @@ export function GutterScrollbars({ box, frame }: { box: React.RefObject<HTMLElem
       frameId = 0;
       const card = frame?.current ?? el.closest<HTMLElement>('.card') ?? el;
       const view = { width: document.documentElement.clientWidth, height: window.innerHeight };
-      setBars(gutterBars(el.getBoundingClientRect(), card.getBoundingClientRect(), view,
-        { top: el.scrollTop, left: el.scrollLeft, height: el.scrollHeight, width: el.scrollWidth, clientHeight: el.clientHeight, clientWidth: el.clientWidth }));
+      const next = gutterBars(el.getBoundingClientRect(), card.getBoundingClientRect(), view,
+        { top: el.scrollTop, left: el.scrollLeft, height: el.scrollHeight, width: el.scrollWidth, clientHeight: el.clientHeight, clientWidth: el.clientWidth });
+      // the same bars again (a scroll that moved nothing of ours): the same state object, no draw
+      setBars((prev) => (sameBars(prev, next) ? prev : next));
     };
     const soon = (): void => { if (!frameId) frameId = requestAnimationFrame(measure); };
     const hide: { down?: ReturnType<typeof setTimeout>; across?: ReturnType<typeof setTimeout> } = {};
@@ -60,7 +62,9 @@ export function GutterScrollbars({ box, frame }: { box: React.RefObject<HTMLElem
     };
     el.addEventListener('scroll', onScroll, { passive: true });
     // the box moves with the page and with panels that slide in above it
-    document.addEventListener('scroll', soon, { capture: true, passive: true });
+    // only the page and the scrollers around the box move it; every other scroller of the document is ignored
+    const onOther = (e: Event): void => { if (scrollMoves(e.target, el)) soon(); };
+    document.addEventListener('scroll', onOther, { capture: true, passive: true });
     document.addEventListener('transitionend', soon, true);
     document.addEventListener('animationend', soon, true);
     window.addEventListener('resize', soon);
@@ -74,7 +78,7 @@ export function GutterScrollbars({ box, frame }: { box: React.RefObject<HTMLElem
       clearTimeout(hide.down);
       clearTimeout(hide.across);
       el.removeEventListener('scroll', onScroll);
-      document.removeEventListener('scroll', soon, { capture: true });
+      document.removeEventListener('scroll', onOther, { capture: true });
       document.removeEventListener('transitionend', soon, true);
       document.removeEventListener('animationend', soon, true);
       window.removeEventListener('resize', soon);

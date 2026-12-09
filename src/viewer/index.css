@@ -106,6 +106,13 @@ html[data-keys] .tb:focus-visible,html[data-keys].dark .tb:focus-visible{color:v
 .slide-wrap{display:grid;grid-template-rows:0fr;transition:grid-template-rows .35s cubic-bezier(.4,0,.2,1),opacity .25s ease-out;opacity:0;overflow:hidden}
 .slide-wrap.open{grid-template-rows:1fr;opacity:1}
 .slide-inner{overflow:hidden;min-height:0}
+/* the Settings panel (ui/SlidePanel.tsx) opens by a clip and a fade, not by animating its height: nothing under it is laid out
+   again while it moves. Closed it is clipped away, see-through and 0 high (after the motion, so the page gets no room from
+   it); its content stays laid out, so a scroll position and the fields keep their state. The clip is also what cuts the shadow
+   at the gutter's end, as the old hidden overflow did */
+.panel-wrap{clip-path:inset(0 0 0 0);opacity:1;max-height:200vh;transition:clip-path .35s cubic-bezier(.4,0,.2,1),opacity .25s ease-out,max-height 0s}
+.panel-wrap:not(.open){clip-path:inset(0 0 100% 0);opacity:0;max-height:0;overflow:hidden;transition:clip-path .35s cubic-bezier(.4,0,.2,1),opacity .25s ease-out,max-height 0s .35s}
+@media (prefers-reduced-motion:reduce){.panel-wrap,.panel-wrap:not(.open){transition:none}}
 /* the halo of a panel over the page (ui/SlidePanel.tsx): one gutter wide on every side, the page under it blurred and
    dimmed in the page colour next to the panel's border and clear at the gutter's end (two fades crossed by the mask) */
 .panel-halo{--halo:1rem;position:absolute;inset:calc(-1 * var(--halo));pointer-events:none;border-radius:calc(1rem + var(--halo));-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);background:color-mix(in srgb,#f1f5f9 70%,transparent);-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--halo),#000 calc(100% - var(--halo)),transparent),linear-gradient(to bottom,transparent,#000 var(--halo),#000 calc(100% - var(--halo)),transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent,#000 var(--halo),#000 calc(100% - var(--halo)),transparent),linear-gradient(to bottom,transparent,#000 var(--halo),#000 calc(100% - var(--halo)),transparent);mask-composite:intersect}

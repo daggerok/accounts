@@ -4,7 +4,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { MIN_THUMB, gutterBars, movedAxes, scrollFor } from './gutter-bars';
+import { MIN_THUMB, gutterBars, movedAxes, sameBars, scrollFor, scrollMoves } from './gutter-bars';
 import { Z } from '../ui/layers';
 
 // a wide window with the 24 px gutter: the card fills the page down to the footer strip, the table box sits inside it
@@ -87,4 +87,25 @@ test('a control in a gutter (Clear Filters) is drawn over the bars, the bars und
   const button = positions.slice(positions.lastIndexOf('<button', at), positions.indexOf('\n', at));
   expect(button).toContain('data-over-bars');
   expect(button).not.toMatch(/\bz-\d/);
+});
+
+test('sameBars: equal measures keep the state, a moved thumb does not', () => {
+  const a = gutterBars(box, frame, view, tall);
+  expect(sameBars(a, gutterBars(box, frame, view, tall))).toBe(true);
+  expect(sameBars(a, gutterBars(box, frame, view, { ...tall, top: 100 }))).toBe(false);
+  expect(sameBars(a, gutterBars(box, frame, view, { ...tall, height: 500, clientHeight: 590 }))).toBe(false);
+});
+
+test('scrollMoves: the page and a scroller around the box, not another table or the box itself', () => {
+  // a made-up tree: page > around > el, and page > other
+  const el = { contains: (n: unknown) => n === el };
+  const around = { contains: (n: unknown) => n === el || n === around };
+  const other = { contains: (n: unknown) => n === other };
+  const page = { contains: () => true };
+  expect(scrollMoves({ nodeType: 9 }, el)).toBe(true);
+  expect(scrollMoves(around, el)).toBe(true);
+  expect(scrollMoves(page, el)).toBe(true);
+  expect(scrollMoves(other, el)).toBe(false);
+  expect(scrollMoves(el, el)).toBe(false);
+  expect(scrollMoves(null, el)).toBe(false);
 });
