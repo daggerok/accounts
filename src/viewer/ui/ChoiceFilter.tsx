@@ -7,6 +7,7 @@ import { t } from '../app/i18n';
 import { SlidersIcon } from './icons';
 import { listSpot } from '../app/list-spot';
 import { Z } from './layers';
+import { useOutsidePress } from './useOutsidePress';
 
 // The quick list before a column's name (owner 2026-11-28, like the Type and Media lists of the twitter app; the sliders
 // icon before the name since 2026-12-06, it was a funnel after it): a list of the values the column holds, each with a
@@ -23,16 +24,16 @@ export function ChoiceFilter({ label, choices, value, onChange, match = 'exact' 
   const box = useRef<HTMLSpanElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const [spot, setSpot] = useState<{ left: number; top: number; maxHeight: number } | null>(null);
+  // a press outside the button and its list closes it
+  useOutsidePress([box, list], () => setOpen(false), open, 'mouse');
   useEffect(() => {
     if (!open) return undefined;
-    const away = (e: MouseEvent) => { const at = e.target as Node; if (!box.current?.contains(at) && !list.current?.contains(at)) setOpen(false); };
     // drawn over the page, the list would stay behind when the table scrolls: a scroll anywhere but in the list closes it
     const scrolled = (e: Event) => { if (!list.current?.contains(e.target as Node)) setOpen(false); };
     const resized = () => setOpen(false);
-    document.addEventListener('mousedown', away);
     document.addEventListener('scroll', scrolled, true);
     window.addEventListener('resize', resized);
-    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('scroll', scrolled, true); window.removeEventListener('resize', resized); };
+    return () => { document.removeEventListener('scroll', scrolled, true); window.removeEventListener('resize', resized); };
   }, [open]);
   // the list is drawn into the window it belongs to (a ⤢ window, else <body>), over the page at the button: a table's
   // head box cuts what leaves it (Positions' head showed one line of four), app/list-spot.ts places it

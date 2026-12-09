@@ -1,7 +1,8 @@
 /// <reference lib="esnext" />
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { ICON_BUTTON } from './icons';
 import { Z } from './layers';
+import { useOutsidePress } from './useOutsidePress';
 
 // A button that opens a short list of actions under itself (Export and Import in ⚙️ Settings, owner 2026-11-27).
 // A click on an item, a click elsewhere or Esc closes it; ArrowDown and ArrowUp walk the items. With `icon` it is an icon
@@ -21,12 +22,7 @@ export function MenuButton({ label, icon, title, items, active, onPick, name }: 
     const r = menu.current?.getBoundingClientRect();
     if (r && r.right > (window.innerWidth || document.documentElement.clientWidth) - 8) setRight(true);
   }, [open]);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener('mousedown', away);
-    return () => document.removeEventListener('mousedown', away);
-  }, [open]);
+  useOutsidePress([box], () => setOpen(false), open, 'mouse');
   const onKey = (e: React.KeyboardEvent) => {
     if (!open) return;
     if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); box.current?.querySelector<HTMLButtonElement>('[aria-haspopup]')?.focus(); return; }

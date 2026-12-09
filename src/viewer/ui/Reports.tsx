@@ -1,5 +1,6 @@
 /// <reference lib="esnext" />
-import { memo, useMemo, useState } from 'react';
+import { memo, useMemo } from 'react';
+import { useCopied } from './useCopied';
 import type { Account, Dataset, Position } from '../../shared/model';
 import { ofKind } from '../app/derive';
 import { dividendTable, dividendsCsv } from '../app/dividends-report';
@@ -69,12 +70,12 @@ type Props = { ps: Position[]; accounts: Account[]; name: string; today: string;
 function WatchlistReport({ ps, accounts, name, today, version, tools }: Props) {
   const rows = useMemo(() => watchlist(ps, accounts, 'all'), [ps, accounts]);
   const taxOf = useSymbolTax(accounts, ps);
-  const [copied, setCopied] = useState(false);
+  const [copied, copy] = useCopied(1500);
   const exportAs = (k: string) => {
     if (k === 'txt') saveFile(watchlistFile(name, today, 'txt'), watchlistTxt(rows), 'text/plain');
     if (k === 'tradingview') saveFile(watchlistFile(name, today, 'txt', true), tradingViewTxt(name, rows), 'text/plain');
     if (k === 'csv') saveFile(watchlistFile(name, today, 'csv'), watchlistCsv(rows), 'text/csv');
-    if (k === 'copy') void navigator.clipboard?.writeText(watchlistTxt(rows)).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); });
+    if (k === 'copy') void copy(watchlistTxt(rows));
   };
   const type = { etf: t('ETF'), stock: t('Stock'), other: t('Other') } as const;
   const bySymbol = useMemo(() => new Map(ps.map((p) => [p.symbol, p] as [string, Position])), [ps]);
