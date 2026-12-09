@@ -13,8 +13,10 @@ import type { PulseMark } from '../app/pulse';
 // makes sense, more rows and details there)
 // `lead` sits right after the title, `tools` at the top right corner; `bigTools` only in the full view, before the
 // tools: what the card itself shows in its body and the full view has no room for there (the Upcoming dividends order)
+// `ownHead`: the children draw the title (with CardTitle) in a head of their own: the Accounts card, whose head row is
+// the column head of its table (owner 2026-12-09: "lets implement our options as table headers")
 // `pulse`: what the card shows and the data version it came from: the border glows when new data changed it (app/pulse.ts)
-export function Card({ id, title, titleHint, children, tools, lead, expand, bigTools, pulse }: { id: string; title: string; titleHint?: string; children: React.ReactNode; tools?: React.ReactNode; lead?: React.ReactNode; expand?: React.ReactNode; bigTools?: React.ReactNode; pulse?: PulseMark }) {
+export function Card({ id, title, titleHint, children, tools, lead, expand, bigTools, pulse, ownHead = false }: { id: string; title: string; titleHint?: string; children: React.ReactNode; tools?: React.ReactNode; lead?: React.ReactNode; expand?: React.ReactNode; bigTools?: React.ReactNode; pulse?: PulseMark; ownHead?: boolean }) {
   const [open, setOpen] = useState(false);
   const glowing = usePulse(pulse, title);
   const box = useRef<HTMLElement>(null);
@@ -27,7 +29,7 @@ export function Card({ id, title, titleHint, children, tools, lead, expand, bigT
       {/* on a phone the chips start on the title's line, right after it, and run on to the next lines (owner 2026-11-27:
           "start chips on the same line after Accounts with our spacing"); index.css .card-head */}
       {/* the expand icon sits as far from the top right corner as the title from the top left (owner 2026-11-24) */}
-      <CardHead title={title} hint={titleHint} lead={lead} tools={<>{tools}{expand && <button type="button" className={CORNER_BUTTON} title={t('Open big')} onClick={() => setOpen(true)} data-expand><ExpandIcon /></button>}</>} />
+      {!ownHead && <CardHead title={title} hint={titleHint} lead={lead} tools={<>{tools}{expand && <button type="button" className={CORNER_BUTTON} title={t('Open big')} onClick={() => setOpen(true)} data-expand><ExpandIcon /></button>}</>} />}
       {children}
       {/* always mounted: a list that empties under an open window (a pill switched) must not drop the window; it shows the card's own view then */}
       <Zoom open={open} title={title} tools={lead || tools || bigTools ? <>{lead}{bigTools}{tools}</> : undefined} origin={box} onClose={() => setOpen(false)}>{expand ?? children}</Zoom>

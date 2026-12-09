@@ -20,7 +20,7 @@ import { useFitRows } from './useFitRows';
 import { AccountBeta, AccountsBetaCell } from './BetaBreakdown';
 import { GainLoss } from './GainLoss';
 import { accountsBeta } from '../../shared/beta';
-import { AccountName, AccountRow, AccountsTable } from './AccountRow';
+import { AccountName, AccountRow, AccountsHead, AccountsTable } from './AccountRow';
 import { Card } from './Card';
 import { Movers, MoversBig } from './Movers';
 import { Allocation, AllocationBig, ViewSwitch } from './Allocation';
@@ -173,13 +173,12 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
         <div ref={moversBox}>{m.top.length || m.bottom.length ? <Movers lists={[m.top, m.bottom]} at="card" /> : <Empty text={t('No price changes yet today')} />}</div>
       </Card>
 
-      {/* the order as pills in one row on the right of the title row (owner 2026-11-24: buttons in line, like Fidelity's
-          1M YTD 1Y 3Y; then "move to the right" for some air after the title); on a narrow card they wrap under it */}
-      {!rest && <Card id="accounts" pulse={mark(allAccounts && [allAccounts.balance, allAccounts.todayGl, allAccounts.totalGl], shownAccounts.map((a) => [a.number, a.balance, a.todayGl, a.totalGl]))} title={t('Accounts')} tools={(
-        <Pills items={ACCOUNT_SORTS} value={pr.accountSort} label={t('Sort accounts by')} labelOf={(k) => sortName[k]} className="justify-end"
-          onChange={(k) => animate(() => setPrefs({ accountSort: k }))} />
-      )}>
+      {/* the order options are the table's column heads, each over the column it sorts, the title at the left (owner
+          2026-12-09: "lets implement our options as table headers"; until then one row of pills right of the title) */}
+      {!rest && <Card id="accounts" ownHead pulse={mark(allAccounts && [allAccounts.balance, allAccounts.todayGl, allAccounts.totalGl], shownAccounts.map((a) => [a.number, a.balance, a.todayGl, a.totalGl]))} title={t('Accounts')}>
         <AccountsTable>
+          <AccountsHead title={t('Accounts')} items={ACCOUNT_SORTS} value={pr.accountSort} label={t('Sort accounts by')} labelOf={(k) => sortName[k]}
+            onChange={(k) => animate(() => setPrefs({ accountSort: k }))} />
           {/* the account's beta from its positions' sizes, the right-most column (owner 2026-11-25); 1.17β with the covered
               share under it instead of the word Beta (owner 2026-11-26), a click opens where it comes from */}
           {shownAccounts.map((a) => (

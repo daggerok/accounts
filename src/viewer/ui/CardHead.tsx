@@ -7,9 +7,14 @@ import type { ReactNode } from 'react';
 export function CardHead({ title, hint, lead, tools }: { title: string; hint?: string; lead?: ReactNode; tools?: ReactNode }) {
   return (
     <div className="card-head flex flex-wrap items-center gap-x-3 gap-y-2">
-      <h2 className="text-lg font-semibold" style={{ color: 'var(--brand)' }} title={hint}>{title}</h2>
+      <CardTitle title={title} hint={hint} />
       {lead}
       <span className="card-tools -my-1 ml-auto flex items-center gap-2">{tools}</span>
     </div>
   );
+}
+
+/** a card's title, also drawn by a card whose head row is its table's column head (the Accounts card, ui/AccountRow.tsx) */
+export function CardTitle({ title, hint, className = '' }: { title: string; hint?: string; className?: string }) {
+  return <h2 className={`text-lg font-semibold ${className}`} style={{ color: 'var(--brand)' }} title={hint}>{title}</h2>;
 }
