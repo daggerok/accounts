@@ -24,7 +24,7 @@ test('the Summary parts give what the cards worked out inline before', () => {
       balance: combine(ds.history, accounts.map((a) => a.number)),
     });
     (['all', 'fund', 'stock', 'none'] as const).forEach((kind) => {
-      (['DTM', '1M', 'DTQ', '1Q'] as const).forEach((w) => {
+      (['MTD', '1M', 'QTD', '1Q'] as const).forEach((w) => {
         const until = windowEnd(today, w);
         expect(dividendsView(ps, kind, w, today)).toEqual({ ps: ofKind(ps, kind), until, divs: upcomingDividends(ofKind(ps, kind), today, until) });
       });
@@ -42,7 +42,7 @@ test('the Summary parts give what the cards worked out inline before', () => {
 
 test('the dividends window: the payouts until the end of the month by default, the quarter ahead on 1Q', () => {
   const ps = positionsIn(ds, ds.accounts);
-  expect(dividendsView(ps, 'all', 'DTM', today).until).toBe('2026-11-30');
+  expect(dividendsView(ps, 'all', 'MTD', today).until).toBe('2026-11-30');
   expect(dividendsView(ps, 'all', '1Q', today).until).toBe('2027-02-20');
 });
 
