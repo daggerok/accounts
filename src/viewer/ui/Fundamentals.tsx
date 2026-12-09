@@ -192,7 +192,7 @@ function FundamentalsWindow({ p, open, kept, title, from, onClose }: { p: Positi
   // 2026-12-09: one centred group, the view's controls swap, plan ticker-window-head-pills-9fe29c0d
   type Look = ReturnType<typeof chartHeadLook>;
   const off = () => undefined;
-  // Chart | Fundamentals, the first of the centred group on both views
+  // Chart | Fundamentals: on the Chart view after the chart's controls, on the page view before the sections
   const viewTrack = (look: Look, live: boolean) => (
     <Pills items={FUND_VIEWS} value={pr.fundamentalsView} label={live ? t('Ticker page or price chart') : ''}
       labelOf={(v) => (v === 'chart' ? (look.shortChart ? t('C') : t('Chart')) : look.shortFundamentals ? t('F') : t('Fundamentals'))}
@@ -218,20 +218,24 @@ function FundamentalsWindow({ p, open, kept, title, from, onClose }: { p: Positi
   const mine = chart ? looks.slice(0, CHART_HEAD_STEPS) : looks.slice(CHART_HEAD_STEPS, 2 * CHART_HEAD_STEPS);
   const fit = centredFit(chartsWidth, headingWidth, nameWidth, mine, !chart && strip.length > 0 ? TOOLS_GAP + STRIP_LEAST : 0);
   const look = chartHeadLook(fit.step, chart);
+  // the controls of the view shown, never both (owner 2026-12-09): the chart's, or the sections of the ticker page on one
+  // track of their own width that scrolls inside when the sides are at their least. Each stands on its own pill's side of
+  // Chart | Fundamentals (owner 2026-12-09: "in between [the name] and [Chart | Fundamentals] when chart is selected we
+  // should see [↺, the switch, the intervals]"): the chart's on the left, the sections on the right; keyed, so a switch
+  // moves the two boxes and keeps them (the slide reads the track's place, useHeadSlide)
+  const trackNode = <span key="view" ref={trackBox} className="flex-none" data-head-view>{viewTrack(look, true)}</span>;
+  const restNode = (chart || strip.length > 0) ? (
+    <span key="rest" ref={restBox} className="flex min-w-0 items-center gap-2" data-head-rest={view}>
+      {chart ? chartControls(look, true) : (
+        <Pills items={strip.map((s) => s.id)} value={activeTab(sections.tabs)} label={t('Sections of the ticker page')}
+          labelOf={(id) => strip.find((s) => s.id === id)?.label ?? id} onChange={sections.jump} dense edges wide
+          prevLabel={t('Previous sections')} nextLabel={t('Next sections')} className="min-w-0 flex-initial" />
+      )}
+    </span>
+  ) : null;
   const tools = (
     <>
-      <span ref={trackBox} className="flex-none" data-head-view>{viewTrack(look, true)}</span>
-      {/* the controls of the view shown, never both (owner 2026-12-09): the chart's, or the sections of the ticker page on
-          one track of their own width that scrolls inside when the sides are at their least */}
-      {(chart || strip.length > 0) && (
-        <span ref={restBox} className="flex min-w-0 items-center gap-2" data-head-rest={view}>
-          {chart ? chartControls(look, true) : (
-            <Pills items={strip.map((s) => s.id)} value={activeTab(sections.tabs)} label={t('Sections of the ticker page')}
-              labelOf={(id) => strip.find((s) => s.id === id)?.label ?? id} onChange={sections.jump} dense edges wide
-              prevLabel={t('Previous sections')} nextLabel={t('Next sections')} className="min-w-0 flex-initial" />
-          )}
-        </span>
-      )}
+      {chart ? [restNode, trackNode] : [trackNode, restNode]}
       {/* every look of both views and the name, in an invisible copy that takes no room (never seen, never reached by Tab) */}
       <span ref={looksBox} inert aria-hidden className="pointer-events-none invisible absolute left-0 top-0 w-0 overflow-hidden" data-head-looks>
         {copies(true)}
