@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 // A column's filter picked from a list (owner 2026-11-28: a filter icon by the Account and Type headers, "we can still
 // do complex filters by typing"). The picks live IN the filter text, as parts the filter engine already understands:
-// ="value" is an exact match and a comma is OR, so `="Stocks ···7325", ="ETFs ···7706"` shows those two accounts.
+// ="value" is an exact match and a comma is OR, so `="Stocks …1234", ="ETFs …5678"` shows those two accounts.
 // Whatever else was typed stays where it is, and the text can be edited by hand afterwards
 
 /**

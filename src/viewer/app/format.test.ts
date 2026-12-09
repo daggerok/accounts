@@ -22,8 +22,8 @@ test('shortUsd prints thousands as K and a million and more as M', () => {
 });
 
 test('maskAccount keeps the last four of a made-up number', () => {
-  expect(maskAccount('X12345678')).toBe('···5678');
-  expect(maskAccount('123')).toBe('···123');
+  expect(maskAccount('X12345678')).toBe('…5678');
+  expect(maskAccount('123')).toBe('…123');
   expect(maskAccount('')).toBe('');
 });
 
