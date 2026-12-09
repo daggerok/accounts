@@ -16,7 +16,7 @@ import { mergeReport, type Finding, type Report } from '../shared/contract';
 import { NOTICE_KEY, NOTICE_LOG_KEY, NOTIFY_KEY, noticeOf, type NoticeLevel, type NoticeSite } from '../shared/notice';
 import { parseNoticeLog, recordNotice } from '../shared/notice-log';
 import { sourceSide } from '../shared/site-trouble';
-import { GOOGLE_KEY, gmFetch, usableHandoff, writeKept, type GoogleHandoff, type KeptPrints } from './sheets-gm';
+import { GOOGLE_KEY, gmFetch, trimNote, usableHandoff, writeKept, type GoogleHandoff, type KeptPrints } from './sheets-gm';
 import { jobTrouble, jobFailed, type Word } from '../shared/notice-words';
 import { PIN_KEY, allowPin, idTail, pinStep, readPin, type PinStep } from './pin';
 import { type DataSet, type SetData } from '../shared/sheets/sync';
@@ -266,7 +266,7 @@ export async function writeAdpSet(set: DataSet, data: SetData, badge: Badge, tab
   if (!sheet) return false;
   const done = await writeKept([set], data, sheet.g, sheet.fetcher, { get: () => gmGet<KeptPrints | null>(PRINTS_KEY, null), set: (k) => { gmSet(PRINTS_KEY, k); } }, VERSION);
   if (done.length) gmSet(SHEETS_KEY, JSON.stringify({ at: Date.now(), sets: done }));
-  badge.sheets(`sheets: ${done.length ? `${tabs} written` : 'nothing new'} ${time()}`);
+  badge.sheets(`sheets: ${done.length ? `${tabs} written` : 'nothing new'}${trimNote(sheet.g.spreadsheetId)} ${time()}`);
   return done.length > 0;
 }
 

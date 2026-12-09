@@ -4,7 +4,8 @@
 // the size of its body, so a test can count the requests and the bytes a write sends
 import type { FetchLike } from './client';
 
-type FakeTab = { sheetId: number; rows: number; frozen: number; values: unknown[][] };
+// cols: the grid's column count, said in the tab list only when a test sets it (a tab added here gets the asked width)
+type FakeTab = { sheetId: number; rows: number; frozen: number; values: unknown[][]; cols?: number };
 export type FakeCall = { method: string; url: string; body: unknown; auth: string; bytes: number };
 
 export function fakeSheets(opts: { expiredTokens?: string[]; gridRows?: number } = {}) {
@@ -32,6 +33,11 @@ export function fakeSheets(opts: { expiredTokens?: string[]; gridRows?: number }
     const m = /!([A-Z]+)\d/.exec(a1);
     return m ? m[1]!.split('').reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1 : 0;
   };
+  // the 0-based last column of a range ("'tab'!C2:E" -> 4), -1 when it names none
+  const endColOf = (a1: string): number => {
+    const m = /:([A-Z]+)\d*$/.exec(a1);
+    return m ? m[1]!.split('').reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1 : -1;
+  };
   const fetch: FetchLike = async (url, init) => {
     const method = (init && init.method) || 'GET';
     const headers = (init && init.headers) as Record<string, string>;
@@ -49,7 +55,7 @@ export function fakeSheets(opts: { expiredTokens?: string[]; gridRows?: number }
     if (method === 'GET' && /\/spreadsheets\/[^/]+\?fields=/.test(url)) {
       return json(200, {
         properties: { title: 'Book' },
-        sheets: Object.keys(tabs).map((t) => ({ properties: { title: t, sheetId: tabs[t]!.sheetId, gridProperties: { rowCount: tabs[t]!.rows, frozenRowCount: tabs[t]!.frozen || undefined } } })),
+        sheets: Object.keys(tabs).map((t) => ({ properties: { title: t, sheetId: tabs[t]!.sheetId, gridProperties: { rowCount: tabs[t]!.rows, frozenRowCount: tabs[t]!.frozen || undefined, columnCount: tabs[t]!.cols } } })),
       });
     }
     // values:batchUpdate: each data range is written like a PUT (a range that starts inside the grid grows it)
@@ -68,7 +74,18 @@ export function fakeSheets(opts: { expiredTokens?: string[]; gridRows?: number }
       return json(200, { totalUpdatedRows: data.reduce((n, d) => n + d.values.length, 0) });
     }
     if (method === 'POST' && url.endsWith(':batchUpdate')) {
-      const req = (body as { requests: Record<string, { properties: { title?: string; sheetId?: number; gridProperties?: { frozenRowCount?: number } } }>[] }).requests[0]!;
+      const req = (body as { requests: Record<string, { properties: { title?: string; sheetId?: number; gridProperties?: { frozenRowCount?: number; columnCount?: number } } }>[] }).requests[0]!;
+      // deleteDimension of columns: the grid gets narrower and the cells of those columns go, the ones right of them move left
+      const cut = (req as unknown as { deleteDimension?: { range: { sheetId: number; dimension: string; startIndex: number; endIndex: number } } }).deleteDimension;
+      if (cut && cut.range.dimension === 'COLUMNS') {
+        const t = Object.keys(tabs).find((k) => tabs[k]!.sheetId === cut.range.sheetId);
+        if (!t) return json(400, { error: { message: 'No grid with id: ' + cut.range.sheetId } });
+        const tab = tabs[t]!;
+        if (tab.cols !== undefined && cut.range.endIndex > tab.cols) return json(400, { error: { message: 'Invalid requests[0].deleteDimension: range exceeds grid limits' } });
+        tab.values = tab.values.map((row) => { const next = (row || []).slice(); next.splice(cut.range.startIndex, cut.range.endIndex - cut.range.startIndex); return next; });
+        if (tab.cols !== undefined) tab.cols -= cut.range.endIndex - cut.range.startIndex;
+        return json(200, { replies: [{}] });
+      }
       const grow = (req as unknown as { appendDimension?: { sheetId: number; dimension: string; length: number } }).appendDimension;
       if (grow) {
         Object.keys(tabs).forEach((t) => { if (tabs[t]!.sheetId === grow.sheetId) tabs[t]!.rows += grow.length; });
@@ -77,8 +94,9 @@ export function fakeSheets(opts: { expiredTokens?: string[]; gridRows?: number }
       if (req.addSheet) {
         const title = req.addSheet.properties.title || '';
         if (tabs[title]) return json(400, { error: { message: 'A sheet with the name "' + title + '" already exists.' } });
-        tabs[title] = { sheetId: nextId++, rows: opts.gridRows || 1000, frozen: (req.addSheet.properties.gridProperties || {}).frozenRowCount || 0, values: [] };
-        return json(200, { replies: [{ addSheet: { properties: { title, sheetId: tabs[title]!.sheetId, gridProperties: { rowCount: tabs[title]!.rows, frozenRowCount: tabs[title]!.frozen } } } }] });
+        const grid = req.addSheet.properties.gridProperties || {};
+        tabs[title] = { sheetId: nextId++, rows: opts.gridRows || 1000, frozen: grid.frozenRowCount || 0, values: [], cols: grid.columnCount || 26 };
+        return json(200, { replies: [{ addSheet: { properties: { title, sheetId: tabs[title]!.sheetId, gridProperties: { rowCount: tabs[title]!.rows, frozenRowCount: tabs[title]!.frozen, columnCount: tabs[title]!.cols } } } }] });
       }
       if (req.updateSheetProperties) {
         const id = req.updateSheetProperties.properties.sheetId;
@@ -117,7 +135,12 @@ export function fakeSheets(opts: { expiredTokens?: string[]; gridRows?: number }
         return json(200, {});
       }
       if (method === 'GET') {
-        const rows = tab.values.slice(r.r1 - 1);
+        // a range that starts right of column A (N1:Z) gets only its own columns, with the empty rows at its end dropped
+        const a1 = decodeURIComponent((/\/values\/([^?:]+(?::[A-Z]+\d*)?)/.exec(url) || ['', ''])[1]!);
+        const c1 = colOf(a1);
+        const c2 = endColOf(a1);
+        const rows = tab.values.slice(r.r1 - 1).map((x) => (c1 > 0 ? (x || []).slice(c1, c2 < 0 ? undefined : c2 + 1) : x));
+        if (c1 > 0) rows.forEach((x) => { while (x.length && (x[x.length - 1] === '' || x[x.length - 1] === undefined)) x.pop(); });
         while (rows.length && !(rows[rows.length - 1] || []).length) rows.pop();
         return json(200, rows.length ? { values: rows.map((x) => x || []) } : {});
       }

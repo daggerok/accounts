@@ -115,6 +115,8 @@ Sheet tabs:
 
 One thing has one name in every tab, Fidelity's own field names made readable: `account_number`, `account_name`, `symbol_name`, `symbol_description`, `quantity`, `week_52_low` and so on, all in snake_case. A tab written under earlier names gets its header renamed in place on the next write, the rows stay
 
+Each tab is as wide as its header: a new tab is created that way, and once a page load the script deletes the empty columns right of the header of its own tabs (a tab made 26 columns wide by Google, A to Z). It reads them first: when any cell there holds something (a note, a formula), it deletes nothing in that tab and its panel names the tab. Tabs of other apps are never touched
+
 ## When Fidelity changes something
 
 Everything this app relies on at Fidelity is listed in `src/shared/contract.ts`: each entry says what we expect (a page address, a selector, the fields of a row, the shape of an answer) and which of our files use it. The script checks the real data against it on every read; a broken entry shows on the corner panel and under ⚙️ in the viewer as `✗ grid.fields: POSITION.curVal is gone (fix in src/shared/parse.ts)`. The tests run the same checks on recorded shapes and on broken copies

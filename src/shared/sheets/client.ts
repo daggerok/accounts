@@ -7,7 +7,7 @@
 // One client is one run of writes (the userscript makes a new one per writeSets): the tab list is read once and kept,
 // updated after a tab is added, frozen or grown by a write, so a run of 6 tabs no longer lists them 6 times (review
 // 2026-11-25: 14 of 29 calls of a summary plus positions write were this overhead)
-import { columnLetter, type Cell, type TabSpec } from './tabs';
+import { TAB_NAMES, columnLetter, type Cell, type TabSpec } from './tabs';
 
 const API = 'https://sheets.googleapis.com/v4';
 
@@ -19,7 +19,16 @@ interface SheetsClientOptions {
   fetch: FetchLike;
   getToken: TokenGetter;
   spreadsheetId: string;
+  // the empty columns right of the header of our tabs are deleted, once per tab: this map is the memory of one script
+  // session for this spreadsheet (trimColumns). Without it nothing is trimmed
+  trim?: Map<string, TrimResult>;
 }
+
+/**
+ * What became of the columns right of a tab's header in this script session: deleted, kept because a cell there holds
+ * something (the owner's notes are never deleted), or the delete failed
+ */
+export type TrimResult = 'trimmed' | 'notes' | 'failed';
 
 /** the pauses before the 2nd, 3rd and 4th try of a call that Google or the network failed */
 const RETRY_PAUSES_MS = [1000, 4000, 10000];
@@ -36,6 +45,8 @@ interface TabInfo {
   sheetId: number;
   rows: number;
   frozenRows: number;
+  // the grid's column count (0 when Google did not say)
+  cols: number;
 }
 
 export class SheetsError extends Error {
@@ -69,13 +80,14 @@ type Meta = {
   properties?: { title?: string };
   sheets?: { properties?: SheetProps }[];
 };
-type SheetProps = { title?: string; sheetId?: number; gridProperties?: { rowCount?: number; frozenRowCount?: number } };
+type SheetProps = { title?: string; sheetId?: number; gridProperties?: { rowCount?: number; frozenRowCount?: number; columnCount?: number } };
 
 const toInfo = (p: SheetProps | undefined): TabInfo => ({
   title: (p && p.title) || '',
   sheetId: p && typeof p.sheetId === 'number' ? p.sheetId : -1,
   rows: (p && p.gridProperties && p.gridProperties.rowCount) || 0,
   frozenRows: (p && p.gridProperties && p.gridProperties.frozenRowCount) || 0,
+  cols: (p && p.gridProperties && p.gridProperties.columnCount) || 0,
 });
 
 /**
@@ -186,7 +198,7 @@ export class SheetsClient {
 
   /** The spreadsheet title and its tabs (Attach checks access with it). */
   async listTabs(): Promise<{ title: string; tabs: TabInfo[] }> {
-    const m = await this.call<Meta>('GET', this.base + '?fields=properties.title,sheets.properties(title,sheetId,gridProperties(rowCount,frozenRowCount))', undefined, 'list tabs');
+    const m = await this.call<Meta>('GET', this.base + '?fields=properties.title,sheets.properties(title,sheetId,gridProperties(rowCount,frozenRowCount,columnCount))', undefined, 'list tabs');
     const tabs = (m && m.sheets ? m.sheets : []).map((s) => toInfo(s.properties)).filter((t) => !!t.title);
     this.tabsCache = tabs.slice();
     return { title: (m && m.properties && m.properties.title) || '', tabs };
@@ -241,7 +253,7 @@ export class SheetsClient {
       await this.call('POST', this.base + ':batchUpdate', {
         requests: [{ updateSheetProperties: { properties: { sheetId: tab.sheetId, gridProperties: { frozenRowCount: 1 } }, fields: 'gridProperties.frozenRowCount' } }],
       }, 'freeze header of ' + spec.name);
-      tab = { title: tab.title, sheetId: tab.sheetId, rows: tab.rows, frozenRows: 1 };
+      tab = { ...tab, frozenRows: 1 };
       this.remember(tab);
     }
     // The header must start with this version's columns; extra columns on the right (the owner's notes, formulas)
@@ -261,7 +273,37 @@ export class SheetsClient {
         values: [spec.columns.slice()],
       }, 'write header of ' + spec.name);
     }
+    tab = await this.trimColumns(spec, tab);
     return { tab, fresh: fresh || empty };
+  }
+
+  /**
+   * The columns right of the header of one of our tabs (TAB_NAMES only, never a tab of another app or the owner's) are
+   * deleted with one deleteDimension, at most once per tab per script session (the `trim` memory): every read and write
+   * ends at the header's last column, so they only add empty cells to the spreadsheet's 10 million (audit question 5 b,
+   * owner 2026-12-09). They are read first, formulas as written: when any cell there holds something, nothing is
+   * deleted and the tab is remembered as 'notes'. A failed trim never fails the write it rides on
+   */
+  private async trimColumns<T>(spec: TabSpec<T>, tab: TabInfo): Promise<TabInfo> {
+    const memo = this.opts.trim;
+    const width = spec.columns.length;
+    if (!memo || memo.has(spec.name) || TAB_NAMES.indexOf(spec.name) < 0 || tab.sheetId < 0 || width < 1 || tab.cols <= width) return tab;
+    try {
+      const past = columnLetter(width + 1) + '1:' + columnLetter(tab.cols);
+      const r = await this.call<{ values?: unknown[][] }>('GET', this.base + '/values/' + enc(spec.name, past) + '?valueRenderOption=FORMULA&majorDimension=ROWS', undefined, 'read the columns right of the header of ' + spec.name);
+      const filled = (r && r.values ? r.values : []).some((row) => (row || []).some((v) => v !== null && v !== undefined && String(v).trim() !== ''));
+      if (filled) { memo.set(spec.name, 'notes'); return tab; }
+      await this.call('POST', this.base + ':batchUpdate', {
+        requests: [{ deleteDimension: { range: { sheetId: tab.sheetId, dimension: 'COLUMNS', startIndex: width, endIndex: tab.cols } } }],
+      }, 'delete the empty columns of ' + spec.name);
+      memo.set(spec.name, 'trimmed');
+      const next = { ...tab, cols: width };
+      this.remember(next);
+      return next;
+    } catch {
+      memo.set(spec.name, 'failed');
+      return tab;
+    }
   }
 
   /**
@@ -319,7 +361,7 @@ export class SheetsClient {
     const need = edits.appendAt - 1 + edits.appends.length;
     if (edits.appends.length && need > tab.rows && tab.sheetId >= 0) {
       await this.call('POST', this.base + ':batchUpdate', { requests: [{ appendDimension: { sheetId: tab.sheetId, dimension: 'ROWS', length: need - tab.rows } }] }, 'add rows to ' + spec.name);
-      this.remember({ title: tab.title, sheetId: tab.sheetId, rows: need, frozenRows: tab.frozenRows });
+      this.remember({ ...tab, rows: need });
     }
     for (let start = 0; start < edits.appends.length;) {
       let size = 0;
@@ -424,7 +466,7 @@ export class SheetsClient {
       await this.call('POST', this.base + '/values/' + enc(spec.name, tail) + ':clear', {}, 'clear the tail of ' + spec.name);
     }
     // a write past the grid grew it: a later write of this tab in the same run clears its tail up to the new size
-    if (rows.length + 1 > tab.rows) this.remember({ title: tab.title, sheetId: tab.sheetId, rows: rows.length + 1, frozenRows: tab.frozenRows });
+    if (rows.length + 1 > tab.rows) this.remember({ ...tab, rows: rows.length + 1 });
     return chunks ? { written: rows.length, chunks } : { written: rows.length };
   }
 
