@@ -3,13 +3,14 @@
 // system follows matchMedia('(prefers-color-scheme: dark)'). Pattern of theme-utils in daggerok/youtube,
 // with its clock-based "auto" replaced by the OS setting. The inline script in src/index.html
 // repeats isDarkTheme(readThemeMode(...)) in a few lines; tests/theme-inline.test.ts keeps both in step.
+import { isOneOf } from '../one-of';
 export const THEME_MODES = ['light', 'dark', 'system'] as const;
 export type ThemeMode = (typeof THEME_MODES)[number];
 export const THEME_KEY = 'accounts-theme';
 export const DEFAULT_THEME_MODE: ThemeMode = 'system';
 export const DARK_QUERY = '(prefers-color-scheme: dark)';
 
-export const isThemeMode = (v: unknown): v is ThemeMode => typeof v === 'string' && (THEME_MODES as readonly string[]).indexOf(v) >= 0;
+export const isThemeMode = (v: unknown): v is ThemeMode => isOneOf(THEME_MODES, v);
 
 export const nextThemeMode = (m: ThemeMode): ThemeMode => (m === 'light' ? 'dark' : m === 'dark' ? 'system' : 'light');
 
@@ -57,7 +58,7 @@ export type Palette = (typeof PALETTES)[number];
 export const PALETTE_KEY = 'accounts-palette';
 export const DEFAULT_PALETTE: Palette = 'green';
 
-const isPalette = (v: unknown): v is Palette => typeof v === 'string' && (PALETTES as readonly string[]).indexOf(v) >= 0;
+const isPalette = (v: unknown): v is Palette => isOneOf(PALETTES, v);
 
 export function readPalette(storage: KeyValue | undefined): Palette {
   try {

@@ -3,6 +3,7 @@
 // interval and Return or Balance. Kept inside `accounts.prefs` under `balanceChart`, keyed by the page's period pref, so
 // Fidelity Summary, ADP Summary and the Combined Summary each keep their own (owner 2026-11-30: "do not store same values
 // for completly different pages"). The chart window of a zoom is not saved
+import { oneOf } from '../../shared/one-of';
 
 /** the pref that holds a page's period, and so names the page: Fidelity Summary, ADP Summary, Combined */
 export type PeriodPref = 'period' | 'adpPeriod' | 'mixPeriod';
@@ -36,7 +37,7 @@ export function asChartPick(v: unknown, of: PeriodPref): ChartPick {
   const o = v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
   return {
     view: o.view === 'candles' || o.view === 'line' ? o.view : d.view,
-    interval: (PICK_INTERVALS as readonly unknown[]).indexOf(o.interval) >= 0 ? (o.interval as CandleInterval) : d.interval,
+    interval: oneOf(PICK_INTERVALS, o.interval, d.interval),
     mode: o.mode === 'balance' || o.mode === 'return' ? o.mode : d.mode,
   };
 }

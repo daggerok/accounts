@@ -4,6 +4,7 @@
 // Range 3Y = since the account opened (seen live 2026-11-23), 1M for the daily top-up. One series per account; a scope
 // of several accounts is their sum by date. Periods (owner 2026-11-23): 1D..3Y, cut from the daily series
 import { addDays, addMonths } from './dates';
+import { oneOf } from './one-of';
 export interface Point { date: string; value: number } // ISO date, dollars
 export type History = Record<string, Point[]>; // account number -> points, oldest first
 
@@ -122,7 +123,7 @@ export function periodsFor(series: Point[]): Period[] {
   return shortestFirst(ALL_PERIODS.filter((p) => coversPeriod(first, last, p)), (p) => (p === 'All' ? '' : periodSlice(series, p)[0]!.date));
 }
 /** the period drawn: the chosen one when the series has it, else All (the choice stays saved for a longer series) */
-export const shownPeriod = (series: Point[], chosen: Period): Period => (periodsFor(series).indexOf(chosen) >= 0 ? chosen : 'All');
+export const shownPeriod = (series: Point[], chosen: Period): Period => oneOf(periodsFor(series), chosen, 'All');
 
 const utc = (s: string) => new Date(`${s}T00:00:00Z`);
 /**

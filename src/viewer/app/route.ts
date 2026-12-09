@@ -13,6 +13,7 @@
 import { createStore } from '../../shared/store';
 import { PAGES, REFERENCE_PAGES, type Page, type RefTab } from './pages';
 import { ADP, FIDELITY, ROOT, type ScopeWord } from './scope-tree';
+import { isOneOf } from '../../shared/one-of';
 
 /** the address of each page of before the tree, an alias of its page of the tree now */
 export const OLD_HASH: Readonly<Record<RefTab, string>> = {
@@ -52,9 +53,9 @@ export function parseHash(hash: string): Route | null {
   const old = REFERENCE_PAGES.find((r) => OLD_HASH[r.tab] === h);
   if (old) return { kind: 'page', page: old.page, scope: old.source === 'adp' ? 'adp' : null };
   const [page, scope, ...rest] = h.split('/');
-  if (rest.length || (PAGES as readonly string[]).indexOf(page!) < 0) return null;
+  if (rest.length || !isOneOf(PAGES, page)) return null;
   if (scope === undefined) return { kind: 'page', page: page as Page, scope: null };
-  return (ROUTE_SCOPES as readonly string[]).indexOf(scope) >= 0 ? { kind: 'page', page: page as Page, scope: scope as RouteScope } : null;
+  return isOneOf(ROUTE_SCOPES, scope) ? { kind: 'page', page: page as Page, scope } : null;
 }
 
 /** a page -> its address, '#' first */

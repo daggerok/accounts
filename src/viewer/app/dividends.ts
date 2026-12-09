@@ -4,6 +4,7 @@ import type { Position } from '../../shared/model';
 import { addDays, addMonths } from '../../shared/dates';
 import { perYear } from '../../shared/typed-columns';
 import { bySymbol, securities, sum, up } from './derive';
+import { isOneOf, oneOf } from '../../shared/one-of';
 
 /**
  * Ex-dividend dates from today on, soonest first; one line per symbol with `payout` = dividend per share times the
@@ -41,7 +42,7 @@ export type DivWindow = (typeof DIV_WINDOWS)[number];
 
 const OLD_WINDOWS: Record<string, DivWindow> = { MTD: 'DTM', QTD: 'DTQ', '3M': '1Q' };
 
-export const asDivWindow = (v: unknown): DivWindow => OLD_WINDOWS[String(v)] ?? ((DIV_WINDOWS as readonly unknown[]).indexOf(v) >= 0 ? (v as DivWindow) : 'DTM');
+export const asDivWindow = (v: unknown): DivWindow => OLD_WINDOWS[String(v)] ?? oneOf(DIV_WINDOWS, v, 'DTM');
 
 export function windowEnd(today: string, w: DivWindow): string {
   if (w === '1M') return addMonths(today, 1);
@@ -59,7 +60,7 @@ export const PAST_WINDOWS = ['MTD', '1M', 'QTD', '1Q'] as const;
 
 export type PastWindow = (typeof PAST_WINDOWS)[number];
 
-export const asPastWindow = (v: unknown): PastWindow => ((PAST_WINDOWS as readonly unknown[]).indexOf(v) >= 0 ? (v as PastWindow) : 'MTD');
+export const asPastWindow = (v: unknown): PastWindow => oneOf(PAST_WINDOWS, v, 'MTD');
 
 export function windowStart(today: string, w: PastWindow): string {
   if (w === '1M') return addDays(addMonths(today, -1), 1);
@@ -120,7 +121,7 @@ const isSize = (k: DivSort): boolean => SIZE_SORTS.indexOf(k) >= 0;
 export function asDivSorts(v: unknown): DivSort[] {
   const out: DivSort[] = [];
   if (Array.isArray(v)) v.forEach((k) => {
-    const known = (DIV_SORTS as readonly unknown[]).indexOf(k) >= 0 && out.indexOf(k as DivSort) < 0;
+    const known = isOneOf(DIV_SORTS, k) && out.indexOf(k) < 0;
     // a saved list with both sizes (made before they excluded each other) keeps the first of them
     if (known && !(SIZE_SORTS.indexOf(k as DivSort) >= 0 && out.some((o) => SIZE_SORTS.indexOf(o) >= 0))) out.push(k as DivSort);
   });
