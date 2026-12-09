@@ -1,0 +1,28 @@
+/// <reference lib="esnext" />
+import { lazyPage } from './lazyPage';
+
+// Summary and Positions come with the app; the other pages, the Guide and ⚙️ Settings are chunks of their own, loaded the
+// first time they are shown (review PERF1, 2026-12-08: one 975 KB file was parsed before the first paint)
+const load = {
+  activity: () => import('./Activity'),
+  adpActivity: () => import('./AdpActivity'),
+  reports: () => import('./Reports'),
+  taxes: () => import('./Taxes'),
+  payTaxes: () => import('./PayTaxes'),
+  noticesMap: () => import('./NoticesMap'),
+  guide: () => import('./Guide'),
+  settings: () => import('./SettingsPanel'),
+};
+
+export const Activity = lazyPage(() => load.activity().then((m) => m.Activity));
+export const AdpActivity = lazyPage(() => load.adpActivity().then((m) => m.AdpActivity));
+export const Reports = lazyPage(() => load.reports().then((m) => m.Reports));
+export const Taxes = lazyPage(() => load.taxes().then((m) => m.Taxes));
+export const PayTaxes = lazyPage(() => load.payTaxes().then((m) => m.PayTaxes));
+export const NoticesMap = lazyPage(() => load.noticesMap().then((m) => m.NoticesMap));
+export const Guide = lazyPage(() => load.guide().then((m) => m.Guide));
+export const SettingsPanel = lazyPage(() => load.settings().then((m) => m.SettingsPanel));
+export const SettingsTools = lazyPage(() => load.settings().then((m) => m.SettingsTools));
+
+/** every chunk above, loaded: a test of the whole App awaits it first, so a page draws inside the act() that shows it */
+export const loadPages = (): Promise<unknown> => Promise.all(Object.values(load).map((l) => l()));

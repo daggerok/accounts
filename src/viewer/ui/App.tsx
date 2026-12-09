@@ -45,19 +45,7 @@ import { useTheme } from './useTheme';
 import { PHONE_QUERY, useMedia } from './useMedia';
 import { useSweepNotice } from './useSweepNotice';
 import { Z } from './layers';
-import { lazyPage } from './lazyPage';
-
-// Summary and Positions come with the app; the other pages, the Guide and ⚙️ Settings are chunks of their own, loaded the
-// first time they are shown (review PERF1, 2026-12-08: one 975 KB file was parsed before the first paint)
-const Activity = lazyPage(() => import('./Activity').then((m) => m.Activity));
-const AdpActivity = lazyPage(() => import('./AdpActivity').then((m) => m.AdpActivity));
-const Reports = lazyPage(() => import('./Reports').then((m) => m.Reports));
-const Taxes = lazyPage(() => import('./Taxes').then((m) => m.Taxes));
-const PayTaxes = lazyPage(() => import('./PayTaxes').then((m) => m.PayTaxes));
-const NoticesMap = lazyPage(() => import('./NoticesMap').then((m) => m.NoticesMap));
-const Guide = lazyPage(() => import('./Guide').then((m) => m.Guide));
-const SettingsPanel = lazyPage(() => import('./SettingsPanel').then((m) => m.SettingsPanel));
-const SettingsTools = lazyPage(() => import('./SettingsPanel').then((m) => m.SettingsTools));
+import { Activity, AdpActivity, Guide, NoticesMap, PayTaxes, Reports, SettingsPanel, SettingsTools, Taxes } from './lazyPages';
 
 const TAB_PANEL = 'main-tabpanel';
 

@@ -37,15 +37,15 @@ const open = async () => {
   const { App } = await import('./App');
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
+  await (await import('./lazyPages')).loadPages(); // the pages are chunks of their own (review PERF1)
   await act(async () => root.render(<App />));
   unmount = () => act(async () => root.unmount());
 };
-// the Guide and the Russian lines are chunks of their own (review PERF1): a press waits until they came and drew
+// the Russian lines are a chunk of their own (review PERF1): a press waits until they came and drew
 const press = async (el: Element | null | undefined) => {
   const { act } = await import('react');
   await act(async () => (el as HTMLElement).click());
   await act(async () => {
-    await import('./Guide');
     await (await import('../app/i18n')).loadRu();
     await new Promise((resolve) => { setTimeout(resolve, 0); });
   });

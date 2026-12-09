@@ -109,6 +109,7 @@ test('the app: Work in the tree once Workforce is read; Work alone shows only Ta
   workforce.set({ version: 1, at: '2026-11-28T00:00:00.000Z', years: [PAY_YEAR], w2: [] });
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
+  await (await import('./lazyPages')).loadPages(); // the pages are chunks of their own (review PERF1)
   await act(async () => root.render(<App />));
   const chips = () => Array.from(document.querySelectorAll('[data-scope]')).map((el) => el.getAttribute('data-scope'));
   const tabs = () => Array.from(document.querySelectorAll('[data-main-tab]')).map((el) => el.getAttribute('data-main-tab'));
@@ -173,6 +174,7 @@ test('the app with nothing read: #notices still shows the map (a first setup has
   routeView.set({ kind: 'notices' });
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
+  await (await import('./lazyPages')).loadPages(); // the pages are chunks of their own (review PERF1)
   await act(async () => root.render(<App />));
   expect(document.querySelector('[data-notices-map]')).not.toBeNull();
   expect(document.querySelector('[data-tabs-panel]')).toBeNull();
