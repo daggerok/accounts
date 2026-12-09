@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { chartTicker, fundamentalsFrame, fundamentalsUrl, STOCKS_ORIGIN } from '../app/fundamentals';
 import { lang, t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
-import { closeFundamentals, fundWindow, type Charted } from '../app/fund-window';
+import { closeFundamentals, followFundamentals, fundWindow, type Charted } from '../app/fund-window';
+import { readStocksMessage } from '../app/stocks-ticker';
 import { shownPicked } from '../app/multi';
 import { asSplit, paneDir } from '../app/split';
 import { centredFit, CHART_HEAD_STEPS, chartHeadLook, STRIP_LEAST, TOOLS_GAP } from '../app/head-fit';
@@ -44,15 +45,16 @@ const WORDS: Record<TvInterval, () => string> = { D: () => t('Daily'), W: () => 
  * a reload, app/fund-window.ts reopenFundamentals). The frames load only when the window is first opened
  */
 export function FundamentalsHost() {
-  const { p, open, origin } = useStore(fundWindow);
+  const { p, open, origin, key, name } = useStore(fundWindow);
   // the button the window grows out of; one that left the page meanwhile (another page was shown) is no origin
   const from = useMemo(() => ({ get current() { return origin?.isConnected ? origin : null; } }), [origin]);
   if (!p) return null;
-  return <FundamentalsWindow key={p.symbol} p={p} open={open} title={t('Charts of {symbol}', { symbol: p.symbol })} from={from} onClose={closeFundamentals} />;
+  // keyed by the window, not by the symbol: a ticker clicked inside the Stocks page changes `p` and keeps the frame (app/fund-window.ts followFundamentals)
+  return <FundamentalsWindow key={key ?? p.symbol} p={p} open={open} said={name ?? ''} title={t('Charts of {symbol}', { symbol: p.symbol })} from={from} onClose={closeFundamentals} />;
 }
 
 /** the window of one symbol: the charts, and for a stock the ticker page under them, in a Zoom grown out of the ticker `from` */
-function FundamentalsWindow({ p, open, title, from, onClose }: { p: Charted; open: boolean; title: string; from: React.RefObject<HTMLElement | null>; onClose: () => void }) {
+function FundamentalsWindow({ p, open, said, title, from, onClose }: { p: Charted; open: boolean; said: string; title: string; from: React.RefObject<HTMLElement | null>; onClose: () => void }) {
   const [drawn, setDrawn] = useState(0);
   // the charts and the ticker page are two views of one scroll (ui/FundScroll.tsx, app/fund-scroll.ts): each view is drawn
   // from its first visit on (the page also from a hover of the rail or the first pixel scrolled toward it) and stays drawn,
@@ -73,7 +75,11 @@ function FundamentalsWindow({ p, open, title, from, onClose }: { p: Charted; ope
   const [headingBox, headingWidth] = useWidth<HTMLSpanElement>();
   // the theme of the page, read on every draw also while closed: a kept window must not redraw its charts on close
   const dark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
-  const frame = fundamentalsFrame(p, dark, language);
+  // the frame's own ticker: the one it was loaded with. A company opened inside it changes the ticker shown (p) but never the
+  // frame's src, so it is not reloaded; a new theme or language loads it again, then at the ticker shown
+  const loaded = useRef({ symbol: p.symbol, dark, language });
+  if (loaded.current.dark !== dark || loaded.current.language !== language) loaded.current = { symbol: p.symbol, dark, language };
+  const frame = fundamentalsFrame({ ...p, symbol: loaded.current.symbol }, dark, language);
   const page = fundamentalsUrl(p);
   const ticker = chartTicker(p);
   // the ticker page or the price chart (owner 2026-12-03 chose TradingView, app/tv-chart.ts): one choice for every
@@ -111,7 +117,19 @@ function FundamentalsWindow({ p, open, title, from, onClose }: { p: Charted; ope
   // the company name after the ticker (app/company-name.ts): the name the page in the frame says, else the Stocks file
   // read when the window first opens, else Fidelity's description; nothing while the file loads
   const feedName = useCompanyName(ticker, seen.chart || seen.page);
-  const name = pickCompanyName({ frame: sections.tabs?.name ?? '', feed: feedName, description: p.description ?? '' });
+  // a company opened inside the page: the window follows it (the page says its ticker, `followFundamentals`); only this window's own frame counts
+  useEffect(() => {
+    if (!open) return undefined;
+    const hear = (e: MessageEvent): void => {
+      const own = stocksFrame.current?.contentWindow;
+      if (!own || e.source !== own || e.origin !== STOCKS_ORIGIN) return;
+      const m = readStocksMessage(e.data);
+      if (m) followFundamentals(m.ticker, m.name);
+    };
+    window.addEventListener('message', hear);
+    return () => window.removeEventListener('message', hear);
+  }, [open]);
+  const name = pickCompanyName({ frame: sections.tabs?.name || said, feed: feedName, description: p.description ?? '' });
   const trackBox = useRef<HTMLSpanElement>(null);
   const restBox = useRef<HTMLSpanElement>(null);
   useHeadSlide(view, open, trackBox, restBox);

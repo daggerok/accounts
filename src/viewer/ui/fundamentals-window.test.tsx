@@ -114,3 +114,78 @@ test('a window saved open before a reload opens again once the held securities a
   held.set(new Map());
   setPrefs({ fundamentalsOpen: '' });
 });
+
+const PAGES = 'https://daggerok.github.io';
+
+test('a ticker clicked inside the Stocks page: the same window follows it, only from its own frame and the Stocks site', async () => {
+  const { TickerButton } = await import('./TickerButton');
+  const { held, heldBySymbol, fundWindow } = await import('../app/fund-window');
+  held.set(heldBySymbol([pos('ARCZ')]));
+  const { act, root } = await mount(<TickerButton symbol="ARCZ" p={pos('ARCZ')} />);
+  await act(async () => buttons()[0]!.click());
+  // the charts have drawn (their frames loaded), so the ticker page is mounted under them
+  const { TV_ORIGIN } = await import("../app/tv-chart");
+  await act(async () => { await wait(100); });
+  for (const f of Array.from(document.querySelectorAll<HTMLIFrameElement>("[data-tv-chart] iframe"))) {
+    const fake = { postMessage: () => undefined }; // happy-dom has no window for a frame that loads nothing
+    Object.defineProperty(f, "contentWindow", { value: fake });
+    await act(async () => { window.dispatchEvent(Object.assign(new Event("message"), { data: { provider: "TradingView", type: "on", name: "widgetReady", client_id: f.id }, origin: TV_ORIGIN, source: fake }));  });
+  }
+  await act(async () => { await wait(300); });
+  const frame = () => document.querySelector<HTMLIFrameElement>('[data-fundamentals-frame]');
+  expect(frame()).not.toBeNull();
+  const stocksWin = { postMessage: () => undefined };
+  Object.defineProperty(frame()!, "contentWindow", { value: stocksWin });
+  const src = frame()!.getAttribute('src');
+  expect(src).toContain('#ticker=ARCZ');
+  const head = () => document.querySelector('[data-chart-zoom]')!.getAttribute('aria-label') ?? '';
+  expect(head()).toContain('ARCZ');
+  const send = (data: unknown, origin: string, source: unknown) => act(async () => { window.dispatchEvent(Object.assign(new Event('message'), { data, origin, source })); });
+  const msg = { type: 'stocks:ticker', ticker: 'bxzz', name: 'Made Up Blackstone Inc.' };
+  // another window, another origin, another shape: ignored
+  await send(msg, PAGES, window);
+  await send(msg, 'https://example.invalid', stocksWin);
+  await send({ type: 'stocks:ticker', ticker: '<b>' }, PAGES, stocksWin);
+  expect(head()).toContain('ARCZ');
+  // the frame's own message: the head follows, the frame keeps its src (no reload), the Chart view charts the new ticker
+  await send(msg, PAGES, stocksWin);
+  expect(head()).toContain('BXZZ');
+  expect(head()).not.toContain('ARCZ');
+  expect(document.body.textContent).toContain('BXZZ ↗');
+  expect(document.body.textContent).toContain('Made Up Blackstone Inc.');
+  expect(frame()!.getAttribute('src')).toBe(src);
+  expect(fundWindow.get().p?.symbol).toBe('BXZZ');
+  expect(document.querySelector('[data-tv-charts]')).not.toBeNull();
+  await act(async () => root.unmount());
+  held.set(new Map());
+  const { setPrefs } = await import('../app/prefs');
+  setPrefs({ fundamentalsOpen: '', fundamentalsStock: false });
+});
+
+test('a followed ticker that is not held comes back after a reload with its page; a window opened again starts a new frame', async () => {
+  const { held, savedWindow, fundWindow, openFundamentals, followFundamentals } = await import('../app/fund-window');
+  const { prefs, setPrefs } = await import('../app/prefs');
+  held.set(new Map());
+  fundWindow.set({ p: null, open: false, origin: null });
+  openFundamentals({ symbol: 'AAAZ', securityType: 'Equity' }, null);
+  const first = fundWindow.get().key;
+  followFundamentals('BBBZ', 'B Inc.');
+  expect(fundWindow.get().key).toBe(first);
+  expect(fundWindow.get().p).toMatchObject({ symbol: 'BBBZ', securityType: 'Equity' });
+  expect(fundWindow.get().name).toBe('B Inc.');
+  expect(prefs.get()).toMatchObject({ fundamentalsOpen: 'BBBZ', fundamentalsStock: true });
+  followFundamentals('bbbz'.toUpperCase(), 'B Inc. renamed'); // the same ticker: only the name
+  expect(fundWindow.get().name).toBe('B Inc. renamed');
+  expect(fundWindow.get().key).toBe(first);
+  // a reload: the saved ticker is no held one, still a stock; a saved one of the old kind stays charts only
+  expect(savedWindow(new Map(), 'BBBZ', true)).toMatchObject({ symbol: 'BBBZ', securityType: 'Equity' });
+  expect(savedWindow(new Map(), 'BBBZ', false)).toEqual({ symbol: 'BBBZ' });
+  expect(savedWindow(new Map([['BBBZ', { symbol: 'BBBZ', securityType: 'Exchange Traded' }]]), 'BBBZ', true)).toMatchObject({ securityType: 'Exchange Traded' });
+  // opening a symbol from outside starts a new window (another frame), also the same symbol after another
+  const now = fundWindow.get().key;
+  openFundamentals({ symbol: 'CCCZ', securityType: 'Equity' }, null);
+  expect(fundWindow.get().key).not.toBe(now);
+  expect(prefs.get().fundamentalsStock).toBe(false);
+  fundWindow.set({ p: null, open: false, origin: null });
+  setPrefs({ fundamentalsOpen: '', fundamentalsStock: false });
+});
