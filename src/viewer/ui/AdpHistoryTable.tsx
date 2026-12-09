@@ -1,9 +1,9 @@
 /// <reference lib="esnext" />
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import type { AdpRow } from '../app/adp-sources';
 import type { TypedColumn } from '../../shared/typed-columns';
 import { choicesOf } from '../../shared/choice-filter';
-import { ACTIVITY_PAGE, nextPage } from '../app/activity';
+import { MoreRow, useGrowingRows } from './useGrowingRows';
 import { t } from '../app/i18n';
 import { NoMatch, TypedHead, type HeadColumn } from './TypedHead';
 import { ZOOM_HEAD } from './ZoomTable';
@@ -43,18 +43,9 @@ export function AdpHistoryTable({ rows, resetKey, head, box, maxHeight, name = '
   const scroller = box ?? own;
   const cols = useMemo(() => COLS(rows), [rows]);
   const table = useTypedTable(cols, rows);
-  const [drawn, setDrawn] = useState(ACTIVITY_PAGE);
   const found = table.rows.length;
   const key = `${resetKey}|${JSON.stringify(table.control.filters)}|${table.control.sort?.key ?? ''}|${table.control.sort?.dir ?? ''}`;
-  useEffect(() => { setDrawn(ACTIVITY_PAGE); scroller.current?.scrollTo?.({ top: 0 }); }, [key]);
-  const more = useRef<HTMLTableRowElement>(null);
-  useEffect(() => {
-    const el = more.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
-    const io = new IntersectionObserver((seen) => { if (seen.some((e) => e.isIntersecting)) setDrawn((n) => nextPage(n, found)); }, { rootMargin: '600px 0px' });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [found, drawn < found]);
+  const { drawn, more } = useGrowingRows(found, key, scroller);
   const cell = (k: string) => `px-2 py-1.5 ${RIGHT.indexOf(k) >= 0 ? 'num text-right' : 'text-left'}`;
   const kind = KIND_NAME();
   const src = SOURCE_NAME();
@@ -78,7 +69,7 @@ export function AdpHistoryTable({ rows, resetKey, head, box, maxHeight, name = '
                 <td className={`${cell('net')} ${r.net >= 0 ? 'text-[var(--gain)]' : 'text-[var(--loss)]'}`}>{r.net >= 0 ? '+' : ''}{usd(r.net)}</td>
               </tr>
             ))}
-            {drawn < found && <tr ref={more} data-more><td colSpan={cols.length} className="px-2 py-2 text-center text-xs text-slate-500 dark:text-slate-400">{t('{n} of {total} shown, more as you scroll', { n: drawn, total: found })}</td></tr>}
+            {drawn < found && <MoreRow rowRef={more} cols={cols.length} drawn={drawn} total={found} />}
             {found === 0 && <tr><NoMatch span={cols.length} /></tr>}
           </tbody>
         </table>
