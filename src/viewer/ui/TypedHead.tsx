@@ -53,8 +53,8 @@ function TypeBadge({ type, detected, onClick, className = 'flex-none' }: { type:
 // tap-text: 16 px on a touch screen, so iOS does not zoom the page into the filter (index.css)
 const INPUT = 'tap-text w-full min-w-0 rounded-md border py-1 pl-2 text-xs font-normal placeholder:text-slate-400 focus:outline-none dark:placeholder:text-slate-500';
 // the focus border in --brand-strong: 3:1 or more on the field in both themes (the ring colour was 2.5:1 on white)
-const IDLE = 'border-slate-300 bg-white text-slate-900 focus:border-[var(--brand-strong)] dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100';
-const ACTIVE = 'border-[var(--brand-ring)] bg-[var(--brand-soft)] text-[var(--brand-ink)] focus:border-[var(--brand-strong)]';
+const IDLE = 'border-slate-300 bg-white text-slate-900 focus:border-brand-strong dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100';
+const ACTIVE = 'border-brand-ring bg-brand-soft text-brand-ink focus:border-brand-strong';
 const INVALID = 'border-rose-400 bg-rose-50 text-rose-800 dark:border-rose-500 dark:bg-rose-950 dark:text-rose-200';
 
 /**
@@ -112,8 +112,8 @@ function FilterInput({ name, label, value, type, onChange, placeholder, note, no
           else if (e.key === 'Escape' && text !== '') { e.preventDefault(); e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); clear(); }
         }} data-filter={name} />
       <span className="absolute inset-y-0 right-1.5 flex items-center gap-1">
-        {note && <span className="pointer-events-none text-[0.7rem] font-normal text-slate-500 dark:text-slate-400" title={noteTitle} data-filter-note>{note}</span>}
-        {active && <button type="button" className="hit grid size-4 place-items-center rounded-full text-[0.65rem] leading-none text-slate-500 dark:text-slate-400 hover:bg-slate-200 hover:text-slate-900 dark:hover:bg-slate-700 dark:hover:text-white" title={t('Clear this filter')} aria-label={t('Clear the {name} filter', { name: label })} onClick={clear} data-filter-clear={name}>✕</button>}
+        {note && <span className="pointer-events-none text-[0.7rem] font-normal text-muted" title={noteTitle} data-filter-note>{note}</span>}
+        {active && <button type="button" className="hit grid size-4 place-items-center rounded-full text-[0.65rem] leading-none text-muted hover:bg-slate-200 hover:text-slate-900 dark:hover:bg-slate-700 dark:hover:text-white" title={t('Clear this filter')} aria-label={t('Clear the {name} filter', { name: label })} onClick={clear} data-filter-clear={name}>✕</button>}
       </span>
       {tip && (
         <Tip id={tipId} anchor={input.current} width={288} data-filter-tip={name}>
@@ -163,7 +163,7 @@ export function TypedHead({ cols, control, className, th = '', filterTh = '', ex
                 })()}
                 {/* pb-0.5: the name's last line stands on the middle line of the 18 px type badge (and of the columns icon in
                     Positions), not 2 px under it: measured in the browser, the name box is 13.2 px and all are bottom-aligned */}
-                <button type="button" className={`min-w-0 cursor-pointer whitespace-normal pb-0.5 ${c.center ? 'text-center' : 'text-left'} font-[inherit] hover:text-[var(--brand-strong)]`}
+                <button type="button" className={`min-w-0 cursor-pointer whitespace-normal pb-0.5 ${c.center ? 'text-center' : 'text-left'} font-[inherit] hover:text-brand-strong`}
                   title={c.hint ?? t('Sort by {name}', { name: c.label })} onClick={() => control.onSort(c.key)} data-sort={c.key}>{c.label}{arrow(control.sort, c.key)}</button>
               </div>
             </th>
@@ -183,4 +183,4 @@ export function TypedHead({ cols, control, className, th = '', filterTh = '', ex
 }
 
 /** the cell a table shows when its filters leave no row */
-export const NoMatch = ({ span }: { span: number }) => <td colSpan={span} className="px-2 py-3 !text-left text-sm font-normal text-slate-500 dark:text-slate-400" data-no-match>{t('No rows match the filters')}</td>;
+export const NoMatch = ({ span }: { span: number }) => <td colSpan={span} className="px-2 py-3 !text-left text-sm font-normal text-muted" data-no-match>{t('No rows match the filters')}</td>;

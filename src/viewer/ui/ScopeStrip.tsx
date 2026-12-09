@@ -93,7 +93,7 @@ export function ScopeStrip({ root, shown, folded, className, onShown, onFold, on
     return (
       <Chip key={n.id} kind="account" active={framed.has(n.id)} label={chipLabel(root, n.id)} check={box(n)} {...(k401 ? { open: k401.open, fold: k401.fold } : {})}
         title={late ? `${leafTitle(n)}\n${t('Positions read {at}: more than a day before the newest read', { at: late })}` : leafTitle(n)} data-behind={late ? true : undefined}
-        extra={`${late ? '!text-[var(--warn)]' : ''} ${over === n.id ? 'outline-2 outline-dashed outline-[var(--brand)]' : ''} ${dragged?.id === n.id ? 'opacity-50' : ''}`}
+        extra={`${late ? '!text-warn' : ''} ${over === n.id ? 'outline-2 outline-dashed outline-brand' : ''} ${dragged?.id === n.id ? 'opacity-50' : ''}`}
         press={k401 ? k401.press : () => onShown(onlyNode(root, n.id))} move={stepper(siblings, n.id)} onBlur={() => keep(null)} data-scope={n.id}
         draggable onDragStart={draggedAs(n.id, false)} onDragEnd={drop}
         onDragOver={(e) => { if (mine) { e.preventDefault(); setOver(n.id); } }}
@@ -106,7 +106,7 @@ export function ScopeStrip({ root, shown, folded, className, onShown, onFold, on
     const kids = chipKids(root, g);
     const mine = dragged && dragged.group && dragged.parent === parentId(g.id) && dragged.id !== g.id;
     return (
-      <div key={g.id} className={`flex flex-none items-center pl-1.5 ${over === g.id ? 'rounded-lg outline-2 outline-dashed outline-[var(--brand)]' : ''} ${dragged?.id === g.id ? 'opacity-50' : ''}`}
+      <div key={g.id} className={`flex flex-none items-center pl-1.5 ${over === g.id ? 'rounded-lg outline-2 outline-dashed outline-brand' : ''} ${dragged?.id === g.id ? 'opacity-50' : ''}`}
         onDragOver={(e) => { if (mine) { e.preventDefault(); setOver(g.id); } }}
         onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver((o) => (o === g.id ? null : o)); }}
         onDrop={(e) => { if (mine) { e.preventDefault(); onMove(dragged.id, g.id); } drop(); }}>

@@ -33,7 +33,7 @@ export function BalanceHead({ value, lines, facts, id, free }: { value: string; 
 /** one fact of a card: its name in grey, the value on the right (`strong`: the line that matters most) */
 export function FactRow({ name, children, hint, strong }: { name: string; children: ReactNode; hint?: string; strong?: boolean }) {
   return (
-    <tr><td className="pr-4 text-slate-500 dark:text-slate-400">{name}</td><td className={`num text-right ${strong ? 'font-semibold' : 'font-medium'}`} title={hint}>{children}</td></tr>
+    <tr><td className="pr-4 text-muted">{name}</td><td className={`num text-right ${strong ? 'font-semibold' : 'font-medium'}`} title={hint}>{children}</td></tr>
   );
 }
 
@@ -43,7 +43,7 @@ export function ChangeRow({ usd, pct, text, period, hint }: { usd: number | unde
   return (
     <tr data-period-change={period ? '' : undefined}>
       <td className="whitespace-nowrap pr-3 align-top"><GainLoss usd={usd} pct={pct} /></td>
-      <td className="text-slate-500 dark:text-slate-400" title={hint}>{text}</td>
+      <td className="text-muted" title={hint}>{text}</td>
     </tr>
   );
 }

@@ -104,19 +104,19 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
     <section className="card flex min-h-0 flex-col gap-3" data-activity data-pulse={glowing ? 'on' : undefined}>
       <CardHead title={t('Dividends and interest')} tools={<ActivityPeriods periods={periods} value={period} onChange={(p) => setPrefs({ activityPeriod: p })} />} />
       {!store ? (
-        <p className="text-sm text-slate-500 dark:text-slate-400" data-activity-empty>{t('Needs the transactions history: update the script (the button in the navbar), then open Fidelity once')}</p>
+        <p className="text-sm text-muted" data-activity-empty>{t('Needs the transactions history: update the script (the button in the navbar), then open Fidelity once')}</p>
       ) : (
         <>
           {/* what the lines left by the filters add up to: only the parts that are not zero, the count always */}
           <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm" data-activity-totals>
             {money.map((x) => (
-              <span key={x.part} data-activity-part={x.part}><span className="text-slate-500 dark:text-slate-400">{partText(x.part)}</span> <span className="num font-semibold">{usd(x.usd)}</span></span>
+              <span key={x.part} data-activity-part={x.part}><span className="text-muted">{partText(x.part)}</span> <span className="num font-semibold">{usd(x.usd)}</span></span>
             ))}
             {/* the money by tax, every kind with money, in the tax colours of the app (app/qualified.ts taxTotals) */}
             {byTax.map((x) => (
               <span key={x.kind} className={TONE_CLASS[taxTone(x.kind)]} data-activity-tax={x.kind}>{x.kind === 'none' ? t('Undefined') : taxText(x.kind, t)} <span className="num font-semibold">{usd(x.usd)}</span></span>
             ))}
-            <span className="text-slate-500 dark:text-slate-400">{t('{n} payments', { n: table.rows.length })}</span>
+            <span className="text-muted">{t('{n} payments', { n: table.rows.length })}</span>
           </div>
           {/* the rows scroll in their own box that reaches the footer, on a phone too: its head stays on top (review UX3) */}
           <GutterScrollbars box={box} />
@@ -129,8 +129,8 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
                   // bold on a tinted line, so they are seen at once ("not very pronounced" in bold alone)
                   <tr key={r.id} className={r.pending ? 'bg-amber-50 font-semibold dark:bg-amber-400/10' : r.date === today ? 'font-semibold' : ''} data-today={r.date === today ? 'yes' : undefined} data-pending={r.pending ? 'yes' : undefined}>
                     {/* a phone shows the ticker alone: the long name made every row four lines tall there */}
-                    <td className={`${cell('symbol')} max-sm:whitespace-nowrap`}><span>{r.symbol}</span> <span className="text-xs font-normal text-slate-500 dark:text-slate-400 max-sm:hidden">{r.name}</span></td>
-                    <td className={`${cell('account')} whitespace-nowrap`}>{r.accountName} <span className="text-xs font-normal text-slate-500 dark:text-slate-400" title={r.account}>{maskAccount(r.account)}</span></td>
+                    <td className={`${cell('symbol')} max-sm:whitespace-nowrap`}><span>{r.symbol}</span> <span className="text-xs font-normal text-muted max-sm:hidden">{r.name}</span></td>
+                    <td className={`${cell('account')} whitespace-nowrap`}>{r.accountName} <span className="text-xs font-normal text-muted" title={r.account}>{maskAccount(r.account)}</span></td>
                     <td className={`${cell('date')} whitespace-nowrap`}>{siteDate(r.date)}</td>
                     <td className={cell('kind')}>{kindText(r)}</td>
                     <td className={cell('security')} data-security={r.security}>{securityText(r)}</td>
@@ -145,7 +145,7 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
                       </>
                     ) : (
                       // no DRIP: said once across the three cells, quietly
-                      <td colSpan={3} className="px-2 py-1.5 text-right text-xs font-normal text-slate-500 dark:text-slate-400" data-no-drip>{r.pending ? t('pending: not paid yet') : <PayNotes line={r} tone={taxTone(r.tax)} />}</td>
+                      <td colSpan={3} className="px-2 py-1.5 text-right text-xs font-normal text-muted" data-no-drip>{r.pending ? t('pending: not paid yet') : <PayNotes line={r} tone={taxTone(r.tax)} />}</td>
                     )}
                   </tr>
                 ))}

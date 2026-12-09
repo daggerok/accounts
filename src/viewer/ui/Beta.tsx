@@ -56,7 +56,7 @@ export function BetaCoverage({ mix }: { mix: BetaMix }) {
   // rounded down, so a share short of all never reads 100%
   const share = `${Math.floor(mix.coverage * 100)}%`;
   return (
-    <div className="num whitespace-nowrap text-xs text-slate-500 dark:text-slate-400" title={shown ? t('The beta covers {pct} of the account\'s value, the rest has no beta', { pct: share }) : undefined} data-beta-coverage={shown ? 'partial' : 'full'}>
+    <div className="num whitespace-nowrap text-xs text-muted" title={shown ? t('The beta covers {pct} of the account\'s value, the rest has no beta', { pct: share }) : undefined} data-beta-coverage={shown ? 'partial' : 'full'}>
       {shown ? share : ' '}
     </div>
   );

@@ -324,7 +324,7 @@ export function App() {
               </div>
               </EdgeScrollRow>
               {/* on a phone it stands on its own line under the pages, in the middle (owner 2026-11-29) */}
-              <span className={`text-xs leading-none max-sm:basis-full max-sm:text-center ${lateCheck ? 'text-[var(--warn)]' : 'text-slate-500 dark:text-slate-400'}`} data-scope-title data-late={lateCheck || undefined}
+              <span className={`text-xs leading-none max-sm:basis-full max-sm:text-center ${lateCheck ? 'text-warn' : 'text-muted'}`} data-scope-title data-late={lateCheck || undefined}
                 title={asOfTitle}>{asOf ? (checkedLater ? t('As of {at} - checked {checked}', { at: readTime(asOf.at, language), checked: readTime(asOf.checked!, language) }) : t('As of {at}', { at: readTime(asOf.at, language) })) : ''}</span>
               {/* Combined | Separate of the Summary with both sources, right after As of (owner 2026-12-06: As of, the pills, then the words) */}
               {page === 'summary' && <SummaryViewSwitch have={{ fidelity: !!ds && accounts.length > 0, k401: facts.k401 && !!adp }} />}

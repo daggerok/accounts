@@ -49,7 +49,7 @@ export function ChoiceFilter({ label, choices, value, onChange, match = 'exact' 
   const text = picked.length ? t('{name}: {n} chosen. Click to choose', { name: label, n: picked.length }) : t('{name}: choose from a list', { name: label });
   return (
     <span ref={box} className="relative flex-none" onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false); } }} data-choice-filter>
-      <button type="button" className={`hit grid h-[18px] w-[18px] place-items-center rounded transition-colors ${picked.length ? 'text-[var(--brand)]' : 'text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200'}`}
+      <button type="button" className={`hit grid h-[18px] w-[18px] place-items-center rounded transition-colors ${picked.length ? 'text-brand' : 'text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200'}`}
         aria-haspopup="listbox" aria-expanded={open} title={text} aria-label={text} onClick={() => setOpen((v) => !v)} data-choice-button><SlidersIcon /></button>
       {open && host && createPortal((
         <div ref={list} role="listbox" aria-multiselectable="true" aria-label={label} style={spot ? { left: spot.left, top: spot.top, maxHeight: spot.maxHeight } : { visibility: 'hidden' }}

@@ -32,10 +32,10 @@ function HistoryTotals({ shown }: { shown: AdpRow[] }) {
   const totals = adpTotals(shown);
   return (
     <div className="mb-2 flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm" data-adp-history-totals>
-      {totals.mine !== 0 && <span><span className="text-slate-500 dark:text-slate-400">{t('My contributions')}</span> <span className="num font-semibold">{usd(totals.mine)}</span></span>}
-      {totals.employer !== 0 && <span><span className="text-slate-500 dark:text-slate-400">{t('Employer')}</span> <span className="num font-semibold">{usd(totals.employer)}</span></span>}
-      {totals.dividends !== 0 && <span><span className="text-slate-500 dark:text-slate-400">{t('Dividends and earnings')}</span> <span className="num font-semibold">{usd(totals.dividends)}</span></span>}
-      <span className="text-slate-500 dark:text-slate-400">{t('{n} rows', { n: shown.length })}</span>
+      {totals.mine !== 0 && <span><span className="text-muted">{t('My contributions')}</span> <span className="num font-semibold">{usd(totals.mine)}</span></span>}
+      {totals.employer !== 0 && <span><span className="text-muted">{t('Employer')}</span> <span className="num font-semibold">{usd(totals.employer)}</span></span>}
+      {totals.dividends !== 0 && <span><span className="text-muted">{t('Dividends and earnings')}</span> <span className="num font-semibold">{usd(totals.dividends)}</span></span>}
+      <span className="text-muted">{t('{n} rows', { n: shown.length })}</span>
     </div>
   );
 }
@@ -131,13 +131,13 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today, rest:
           <Card key={h.fund} id={`adp-fund-${h.fund}`} pulse={mark(h.quantity, h.price, h.value)} title={t('Fund')}>
             <div className="flex flex-col gap-2 text-sm" data-adp-fund>
               <div className="font-medium">{info?.name ?? h.fund}</div>
-              {info && <div className="text-xs text-slate-500 dark:text-slate-400">{info.kind} · {t('tracks the {index}', { index: info.benchmark })} · ISIN {info.isin}</div>}
+              {info && <div className="text-xs text-muted">{info.kind} · {t('tracks the {index}', { index: info.benchmark })} · ISIN {info.isin}</div>}
               {/* one row under its heads, to take less room (owner 2026-12-01: "header Units, Unit price and Value and then
                   next row is actual values") */}
               {/* a strip of three facts, not a table to compare down (one row): three equal thirds, the edges at the card's
                   edges like the money tables under it, Unit price in the very middle, each head aligned as its value (owner
                   2026-12-01: "make middle column be actually in middle", then asked UI/UX how it is better) */}
-              <table className="w-full table-fixed whitespace-nowrap text-xs" data-adp-fund-row><colgroup><col className="w-1/3" /><col className="w-1/3" /><col className="w-1/3" /></colgroup><thead><tr className="text-slate-500 dark:text-slate-400 [&>th]:font-normal">
+              <table className="w-full table-fixed whitespace-nowrap text-xs" data-adp-fund-row><colgroup><col className="w-1/3" /><col className="w-1/3" /><col className="w-1/3" /></colgroup><thead><tr className="text-muted [&>th]:font-normal">
                 <th className="text-left">{t('Units')}</th><th className="text-center">{t('Unit price')}</th><th className="text-right">{t('Value')}</th>
               </tr></thead><tbody><tr className="num [&>td]:pt-0.5">
                 <td className="text-left">{qty(h.quantity)}</td><td className="text-center">{usd(h.price)}</td><td className="text-right font-semibold">{usd(h.value)}</td>
@@ -168,7 +168,7 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today, rest:
           return (
             <div className="@container">
             <div className="overflow-x-auto @max-md:hidden">
-              <table className="w-full whitespace-nowrap text-sm" data-adp-contributions><thead><tr className="text-xs text-slate-500 dark:text-slate-400"><th className="text-left font-normal" />{cols.map((c) => <th key={c.k} className="pl-3 text-right font-normal">{c.name}</th>)}</tr></thead>
+              <table className="w-full whitespace-nowrap text-sm" data-adp-contributions><thead><tr className="text-xs text-muted"><th className="text-left font-normal" />{cols.map((c) => <th key={c.k} className="pl-3 text-right font-normal">{c.name}</th>)}</tr></thead>
                 <tbody className="[&_td]:py-0.5">
                   {line(t('Roth'), (v) => v.roth, 'roth')}
                   {line(t('Pre-tax'), (v) => v.pretax, 'pretax')}
@@ -177,9 +177,9 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today, rest:
                 </tbody></table>
             </div>
             <div className="overflow-x-auto @md:hidden">
-              <table className="w-full whitespace-nowrap text-xs" data-adp-contributions-narrow><thead><tr className="text-slate-500 dark:text-slate-400"><th className="text-left font-normal" />{parts.map((p) => <th key={p.k} className={`pl-2 text-right font-normal ${p.k === 'total' ? '' : TONE_CLASS[sourceTone(p.k as SourceKey)]}`} title={p.k === 'total' ? undefined : taxHint(p.k as SourceKey)}>{p.name}</th>)}</tr></thead>
+              <table className="w-full whitespace-nowrap text-xs" data-adp-contributions-narrow><thead><tr className="text-muted"><th className="text-left font-normal" />{parts.map((p) => <th key={p.k} className={`pl-2 text-right font-normal ${p.k === 'total' ? '' : TONE_CLASS[sourceTone(p.k as SourceKey)]}`} title={p.k === 'total' ? undefined : taxHint(p.k as SourceKey)}>{p.name}</th>)}</tr></thead>
                 <tbody className="[&_td]:py-0.5">
-                  {cols.map((c) => <tr key={c.k}><td className="text-slate-500 dark:text-slate-400">{c.name}</td>{parts.map((p) => <td key={p.k} className={`num pl-2 text-right ${p.k === 'total' ? 'font-semibold' : ''}`}>{usd(p.of(c.v))}</td>)}</tr>)}
+                  {cols.map((c) => <tr key={c.k}><td className="text-muted">{c.name}</td>{parts.map((p) => <td key={p.k} className={`num pl-2 text-right ${p.k === 'total' ? 'font-semibold' : ''}`}>{usd(p.of(c.v))}</td>)}</tr>)}
                 </tbody></table>
             </div>
             {/* the rates of pay of the year so far from the ADP pay statements and the mykplan history (owner 2026-12-05) */}
@@ -202,7 +202,7 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today, rest:
         expand={<AdpHistoryTable rows={incomeRows} resetKey={hidden.join()} name="adp-income-history" head={(shown) => <HistoryTotals shown={shown} />} />}>
         <div className="flex flex-wrap justify-between gap-x-6 gap-y-3" data-adp-income>
           {incomeSpans.map((s) => ({ k: s, name: spanName(s), v: sums.get(s)!.dividends })).map((x) => (
-            <div key={x.k} className="flex-auto"><div className="text-xs text-slate-500 dark:text-slate-400">{x.name}</div><div className="num text-xl font-semibold">{usd(x.v)}</div></div>
+            <div key={x.k} className="flex-auto"><div className="text-xs text-muted">{x.name}</div><div className="num text-xl font-semibold">{usd(x.v)}</div></div>
           ))}
         </div>
       </Card>

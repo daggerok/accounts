@@ -115,7 +115,7 @@ export function LineChart({ points, height = 220, up, from = 0, span, onSpan, pl
       </svg>
       {hp && (
         <ChartTip at={hx} width={width}>
-          <span className="num font-semibold">{percent ? signedPct(changePct(hp.value, base)) : usd(hp.value)}</span>{hBalance !== null && <span className="num"> {usd(hBalance)}</span>} <span className="text-slate-500 dark:text-slate-400">{siteDate(hp.date)}</span>
+          <span className="num font-semibold">{percent ? signedPct(changePct(hp.value, base)) : usd(hp.value)}</span>{hBalance !== null && <span className="num"> {usd(hBalance)}</span>} <span className="text-muted">{siteDate(hp.date)}</span>
         </ChartTip>
       )}
     </div>

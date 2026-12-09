@@ -63,7 +63,7 @@ test('Positions: the twelve candle columns after our ranges, hidden by default; 
   // the chips: a swept low in slate, a swept high in the theme colour, the words in the tooltip
   const chips = (symbol: string) => Array.from(cell(symbol, 'sweep').querySelectorAll<HTMLElement>('[data-sweep]'));
   expect(chips('BOTH').map((c) => c.textContent)).toEqual(['PWH', 'PWL']);
-  expect(chips('BOTH')[0]!.className).toContain('var(--brand-strong)');
+  expect(chips('BOTH')[0]!.className).toContain('text-brand-strong');
   expect(chips('BOTH')[1]!.className).toContain('text-slate-600');
   expect(chips('DIPP')[0]!.title.split('\n')[0]).toBe('PWL: in the week Nov-23-2026 - Nov-29-2026 the price dipped under the low of the week before ($40.00) to $39.00 and closed back above it at $44.00. A buy-the-dip candidate');
   expect(cell('NNNN', 'sweep').textContent).toBe('--');

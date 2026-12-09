@@ -32,9 +32,9 @@ export function ContributionRates({ rows, hidden, today }: { rows: readonly AdpT
   const of = (r: YearRates, dollars: number) => t('{amount} of {wages} gross wages, YTD to {date}', { amount: usd(dollars), wages: usd(r.wages), date: siteDate(r.payDate) });
   return (
     <div className="mt-3" data-adp-rates>
-      <div className="w-fit cursor-help text-xs text-slate-500 dark:text-slate-400" title={hint}>{t('Rate of pay, year to date')}</div>
+      <div className="w-fit cursor-help text-xs text-muted" title={hint}>{t('Rate of pay, year to date')}</div>
       <table className="w-full whitespace-nowrap text-xs">
-        <thead><tr className="text-slate-500 dark:text-slate-400">
+        <thead><tr className="text-muted">
           <th className="text-left font-normal" />
           {rates.map((r) => <th key={r.year} className="pl-2 text-right font-normal" title={hint}>{t('to {date}', { date: siteDate(r.payDate) })}</th>)}
         </tr></thead>
@@ -49,7 +49,7 @@ export function ContributionRates({ rows, hidden, today }: { rows: readonly AdpT
       </table>
       {/* ADP's Roth and the mykplan history's Roth to the same pay date more than $1 apart: said, never hidden */}
       {parts.indexOf('roth') >= 0 && rates.filter((r) => r.rothDiffers).map((r) => (
-        <div key={r.year} className="mt-1 text-xs whitespace-normal text-[var(--warn)]" title={t('The Roth rate comes from the ADP pay statement; the mykplan history may lag a few days behind a paycheck or not be read that far yet')} data-adp-rate-check={r.year}>
+        <div key={r.year} className="mt-1 text-xs whitespace-normal text-warn" title={t('The Roth rate comes from the ADP pay statement; the mykplan history may lag a few days behind a paycheck or not be read that far yet')} data-adp-rate-check={r.year}>
           {t('Roth to {date}: ADP pay statement {adp}, mykplan history {journal}', { date: siteDate(r.payDate), adp: usd(r.roth), journal: usd(r.journalRoth) })}
         </div>
       ))}

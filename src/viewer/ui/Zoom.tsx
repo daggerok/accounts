@@ -24,7 +24,7 @@ const SCROLL = { wide: 'overflow-hidden', narrow: 'overflow-auto', text: 'overfl
 // way with its ellipsis and the tools never run under ✕ (their shorter looks keep the name at least app/head-fit NAME_LEAST)
 const FLOW_TOOLS = 'order-3 w-full min-w-0 sm:order-2 sm:w-auto sm:min-w-max sm:flex-1 sm:flex-nowrap sm:justify-start';
 /** the look of the smaller line after a window's title (`sub`), also for measuring it in an invisible copy */
-export const ZOOM_SUB = 'text-sm text-slate-500 dark:text-slate-400';
+export const ZOOM_SUB = 'text-sm text-muted';
 
 // what Tab can reach inside the window: no disabled controls, no tabindex -1 (the ‹ › of a strip), nothing inert or hidden
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]';
@@ -127,7 +127,7 @@ export function Zoom({ open, title, onClose, children, tools, origin, size = 'wi
         {/* the tools sit on the right next to ✕, as on the card next to ⤢ (owner 2026-11-24: "move all buttons to the right") */}
         {/* a text to read scrolls under its head: the title, the tools (the Guide's search) and ✕ stay in view; the head
             reaches over the card's padding (1.25rem 1.5rem, index.css .card) so the text passes under it, not beside it */}
-        <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${flow ? 'sm:flex-nowrap' : ''} ${size === 'text' ? 'sticky -top-5 z-10 -mx-6 -mt-5 border-b border-slate-200 bg-[var(--card-bg)] px-6 pb-3 pt-5 dark:border-slate-700' : ''}`} data-zoom-head>
+        <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${flow ? 'sm:flex-nowrap' : ''} ${size === 'text' ? 'sticky -top-5 z-10 -mx-6 -mt-5 border-b border-slate-200 bg-surface px-6 pb-3 pt-5 dark:border-slate-700' : ''}`} data-zoom-head>
           <h2 className={`text-lg font-semibold ${flow ? 'flex-none' : ''}`} style={{ color: 'var(--brand)' }}>{heading ?? title}</h2>
           {flow && sub && <span className={`min-w-0 flex-1 truncate ${ZOOM_SUB} sm:max-w-[16rem] sm:flex-initial lg:max-w-[24rem]`} title={sub} data-zoom-sub>{sub}</span>}
           {/* a phone (owner 2026-11-27): ✕ stays on the title's line, at its right end, and the chips go to the next line;

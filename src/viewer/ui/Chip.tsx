@@ -10,7 +10,7 @@ import { Check } from './Check';
 const CHIP_LINE = { all: 'border-2 font-normal', source: 'border-2 border-dashed font-normal', group: 'border-[1.5px] border-dashed font-normal', account: 'border font-semibold', part: 'border font-normal' };
 type ChipKind = keyof typeof CHIP_LINE;
 const chipClass = (kind: ChipKind, active: boolean): string =>
-  `flex h-8 flex-none cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-2.5 text-sm transition-colors border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 ${CHIP_LINE[kind]} ${active ? '!border-solid !border-[var(--brand)] ring-1 ring-[var(--brand)]' : ''}`;
+  `flex h-8 flex-none cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-2.5 text-sm transition-colors border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 ${CHIP_LINE[kind]} ${active ? '!border-solid !border-brand ring-1 ring-brand' : ''}`;
 
 // One chip of the navbar strip (the scope tree, the money sources of the 401k), one way for all (rules/reusable-components):
 // drawn as role="button", so Enter or Space press it like a button (Space without scrolling the page); the keys of the

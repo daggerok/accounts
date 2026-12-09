@@ -21,7 +21,7 @@ const usdOf = (p: Parts[number]): string => usd(p.usd);
 export function TaxSplit({ parts }: { parts: Parts }) {
   if (!parts.length) return null;
   return (
-    <div className="flex items-baseline justify-between gap-3 text-xs text-slate-500 dark:text-slate-400" title={HINT()} data-tax-split>
+    <div className="flex items-baseline justify-between gap-3 text-xs text-muted" title={HINT()} data-tax-split>
       <span><Split parts={parts} text={nameOf} /></span>
       <span className="num whitespace-nowrap"><Split parts={parts} text={usdOf} /></span>
     </div>
@@ -32,7 +32,7 @@ export function TaxSplit({ parts }: { parts: Parts }) {
 export function TaxSplitRow({ parts, span, before }: { parts: Parts; span: number; before: number }) {
   if (!parts.length) return null;
   return (
-    <tr className="text-xs text-slate-500 dark:text-slate-400" title={HINT()} data-tax-split>
+    <tr className="text-xs text-muted" title={HINT()} data-tax-split>
       <td colSpan={span}><Split parts={parts} text={nameOf} /></td>
       {Array.from({ length: before }, (_, i) => <td key={`b${i}`} />)}
       <td className="num whitespace-nowrap text-right"><Split parts={parts} text={usdOf} /></td>

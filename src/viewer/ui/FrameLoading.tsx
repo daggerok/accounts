@@ -8,7 +8,7 @@ export function FrameLoading({ state, text }: { state: FrameState; text: string 
   const look = frameLoadingLook(state);
   if (!look.shown) return null;
   return (
-    <div role="status" aria-live="polite" className="absolute inset-0 z-[1] flex select-none flex-col items-center justify-center gap-3 rounded-lg bg-[var(--card-bg)] p-4 text-center text-sm text-slate-600 dark:text-slate-300" data-frame-loading={state}>
+    <div role="status" aria-live="polite" className="absolute inset-0 z-[1] flex select-none flex-col items-center justify-center gap-3 rounded-lg bg-surface p-4 text-center text-sm text-slate-600 dark:text-slate-300" data-frame-loading={state}>
       {look.spinner && <span className="frame-spinner" aria-hidden />}
       <span>{text}</span>
     </div>

@@ -16,7 +16,7 @@ import { COLUMNS as positionCols } from './position-cols';
 import { useStore } from './useStore';
 import { Zoom } from './Zoom';
 
-const MUTED = 'text-slate-500 dark:text-slate-400';
+const MUTED = 'text-muted';
 
 type Column = { key: string; label: string; hint?: string; full?: string };
 type Entry = { key: string; name: string; about?: string };
@@ -57,7 +57,7 @@ export const Guide = memo(function Guide({ open, onClose }: { open: boolean; onC
   const search = (
     <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Search topics and columns…')} aria-label={t('Search topics and columns')}
       autoComplete="off" spellCheck={false} data-guide-search
-      className="tap-text h-8 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 text-sm focus:border-[var(--brand-strong)] focus:outline-none sm:w-72 dark:border-slate-600 dark:bg-slate-900" />
+      className="tap-text h-8 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 text-sm focus:border-brand-strong focus:outline-none sm:w-72 dark:border-slate-600 dark:bg-slate-900" />
   );
   return (
     <Zoom open={open} title={t('Guide')} onClose={onClose} tools={search} size="text">

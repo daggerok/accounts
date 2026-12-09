@@ -47,13 +47,13 @@ export function ColumnPicker({ cols, order, hidden, defaultHidden, onChange, fir
     <div className="grid gap-4 md:grid-cols-2" data-column-picker>
       <section className="flex min-w-0 flex-col gap-2">
         <div className={HEAD}>
-          <h3 className="font-semibold">{t('All columns')} <span className="text-sm font-normal text-slate-500 dark:text-slate-400">{all.length + 1}</span></h3>
+          <h3 className="font-semibold">{t('All columns')} <span className="text-sm font-normal text-muted">{all.length + 1}</span></h3>
         </div>
         <div className={BOX}>
           {/* as wide as the rows and their highlights under it (owner 2026-11-29): a row's own side padding is for its
               text, the input has its border there */}
           <div className="flex h-8 shrink-0 items-center">
-            <input className="tap-text h-7 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 text-sm focus:border-[var(--brand-strong)] focus:outline-none dark:border-slate-600 dark:bg-slate-900"
+            <input className="tap-text h-7 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 text-sm focus:border-brand-strong focus:outline-none dark:border-slate-600 dark:bg-slate-900"
               placeholder={t('Filter by column name')} aria-label={t('Filter by column name')} value={q} onChange={(e) => setQ(e.target.value)} data-column-filter />
           </div>
           {groups.map((g) => {
@@ -63,7 +63,7 @@ export function ColumnPicker({ cols, order, hidden, defaultHidden, onChange, fir
                 <label className={`${LIST_ROW} rounded-md bg-slate-100 font-medium dark:bg-slate-800`}>
                   <GroupCheck keys={keys} hidden={hidden} onHidden={setHidden} label={t('Select all')} />
                   <span className="flex-1 truncate">{g.name}</span>
-                  <span className="text-xs font-normal text-slate-500 dark:text-slate-400">{keys.filter((k) => hidden.indexOf(k) < 0).length}/{keys.length}</span>
+                  <span className="text-xs font-normal text-muted">{keys.filter((k) => hidden.indexOf(k) < 0).length}/{keys.length}</span>
                 </label>
                 {g.cols.map((c) => (
                   <label key={c.key} className={LIST_ROW} title={c.hint}>
@@ -74,17 +74,17 @@ export function ColumnPicker({ cols, order, hidden, defaultHidden, onChange, fir
               </div>
             );
           })}
-          {!groups.length && <p className={`${LIST_ROW} text-slate-500 dark:text-slate-400`}>{t('No column matches')}</p>}
+          {!groups.length && <p className={`${LIST_ROW} text-muted`}>{t('No column matches')}</p>}
         </div>
       </section>
       <section className="flex min-w-0 flex-col gap-2">
         <div className={HEAD}>
-          <h3 className="font-semibold">{t('Selected columns')} <span className="text-sm font-normal text-slate-500 dark:text-slate-400">{shown.length + 1}</span></h3>
+          <h3 className="font-semibold">{t('Selected columns')} <span className="text-sm font-normal text-muted">{shown.length + 1}</span></h3>
           <button type="button" className="btn sm" title={t('The default columns back, each in its default place')} onClick={() => onChange({ columns: [], hidden: defaultHidden.slice() })}>{t('Default')}</button>
         </div>
         <div className={BOX}>
           {/* Symbol always comes first, as on Fidelity */}
-          <div className={`${LIST_ROW} text-slate-500 dark:text-slate-400`}><Check bare checked disabled label={t('Symbol')} onChange={() => undefined} /><span className="flex-1">{t('Symbol')}</span></div>
+          <div className={`${LIST_ROW} text-muted`}><Check bare checked disabled label={t('Symbol')} onChange={() => undefined} /><span className="flex-1">{t('Symbol')}</span></div>
           <SortableList keys={shown} label={(k) => byKey.get(k)?.full ?? byKey.get(k)?.label ?? k}
             onMove={(keys) => onChange({ columns: orderAfterDrag(all, order, hidden, keys) })}
             row={(k) => (

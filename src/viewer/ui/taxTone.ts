@@ -10,10 +10,10 @@ import type { UpcomingPart } from '../app/upcoming-tax';
  */
 export const TONE_COLOR: Record<TaxTone, string> = { free: 'var(--gain)', qualified: 'var(--strong)', ordinary: 'var(--warn)', plain: 'var(--s-other)' };
 export const TONE_CLASS: Record<TaxTone, string> = {
-  free: 'text-[var(--gain)]',
-  qualified: 'text-[var(--strong)]',
-  ordinary: 'text-[var(--warn)]',
-  plain: 'text-slate-500 dark:text-slate-400',
+  free: 'text-gain',
+  qualified: 'text-strong',
+  ordinary: 'text-warn',
+  plain: 'text-muted',
 };
 /** the tone of a part of a Total's tax line */
 export const partTone = (part: UpcomingPart): TaxTone => (part === 'free' || part === 'qualified' || part === 'ordinary' ? part : 'plain');

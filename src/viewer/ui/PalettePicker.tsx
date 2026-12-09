@@ -23,7 +23,7 @@ export function PalettePicker() {
     <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('Color palette')} data-palette-picker>
       {PALETTES.map((p) => (
         <button key={p} type="button" role="radio" aria-checked={p === palette} title={from[p]}
-          className={`flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm transition-colors ${p === palette ? 'border-[var(--brand-ring)] bg-[var(--brand-soft)] text-[var(--brand-ink)]' : 'border-transparent hover:bg-slate-50 dark:hover:bg-slate-800'}`}
+          className={`flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm transition-colors ${p === palette ? 'border-brand-ring bg-brand-soft text-brand-ink' : 'border-transparent hover:bg-slate-50 dark:hover:bg-slate-800'}`}
           onClick={() => { setPalette(p); savePalette(storage(), p); }} data-palette-choice={p}>
           <span className="size-3.5 rounded-full ring-2 ring-white dark:ring-slate-900" style={{ background: SWATCH[p] }} />
           {name[p]}

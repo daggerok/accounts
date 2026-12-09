@@ -66,7 +66,7 @@ export function AdpHistoryTable({ rows, resetKey, head, box, maxHeight, name = '
                 <td className={cell('fund')}>{r.fund}</td>
                 <td className={cell('quantity')}>{qty(r.quantity)}</td>
                 <td className={cell('price')}>{usd(r.price)}</td>
-                <td className={`${cell('net')} ${r.net >= 0 ? 'text-[var(--gain)]' : 'text-[var(--loss)]'}`}>{r.net >= 0 ? '+' : ''}{usd(r.net)}</td>
+                <td className={`${cell('net')} ${r.net >= 0 ? 'text-gain' : 'text-loss'}`}>{r.net >= 0 ? '+' : ''}{usd(r.net)}</td>
               </tr>
             ))}
             {drawn < found && <MoreRow rowRef={more} cols={cols.length} drawn={drawn} total={found} />}

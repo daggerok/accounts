@@ -9,7 +9,7 @@ export function Check({ checked, mixed, label, onChange, bare, disabled }: { che
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => { if (ref.current) ref.current.indeterminate = !!mixed && !checked; }, [mixed, checked]);
   const box = (
-    <input ref={ref} type="checkbox" className="size-3.5 flex-none cursor-pointer accent-[var(--brand)]" checked={checked} disabled={disabled} aria-label={label}
+    <input ref={ref} type="checkbox" className="size-3.5 flex-none cursor-pointer accent-brand" checked={checked} disabled={disabled} aria-label={label}
       onClick={(e) => e.stopPropagation()} onChange={onChange} />
   );
   if (bare) return box;

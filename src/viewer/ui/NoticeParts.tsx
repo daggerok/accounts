@@ -15,7 +15,7 @@ export function NoticeDot({ level }: { level: NoticeLevel }) {
 
 /** whom a notice is about (owner 2026-11-30: "we know what they are related to Fidelity or ADP") */
 export function NoticeSiteLabel({ site, level }: { site: NoticeSite; level: NoticeLevel }) {
-  return <span className="text-[0.6875rem] font-semibold uppercase tracking-wide" style={{ color: noticeAccent(level) }} data-notice-site={site}>{site === 'adp' ? t('ADP 401k') : 'Fidelity'}</span>;
+  return <span className="text-2xs font-semibold uppercase tracking-wide" style={{ color: noticeAccent(level) }} data-notice-site={site}>{site === 'adp' ? t('ADP 401k') : 'Fidelity'}</span>;
 }
 
 /** sentences -> their lines in the app's language, numbers grouped its way; a notice of plain text is its text */

@@ -41,10 +41,10 @@ export const AdpActivity = memo(function AdpActivity({ store, hidden, today }: {
               lead={(
                 // the totals on the title's line, between the title and the periods (owner 2026-11-30)
                 <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm" data-adp-totals>
-                  <span><span className="text-slate-500 dark:text-slate-400">{t('My contributions')}</span> <span className="num font-semibold">{usd(totals.mine)}</span></span>
-                  <span><span className="text-slate-500 dark:text-slate-400">{t('Employer')}</span> <span className="num font-semibold">{usd(totals.employer)}</span></span>
-                  <span><span className="text-slate-500 dark:text-slate-400">{t('Dividends and earnings')}</span> <span className="num font-semibold">{usd(totals.dividends)}</span></span>
-                  <span className="text-slate-500 dark:text-slate-400">{t('{n} rows', { n: shown.length })} · {t('newest row {day}', { day: siteDate(store.rows[store.rows.length - 1]?.date ?? store.through) })}</span>
+                  <span><span className="text-muted">{t('My contributions')}</span> <span className="num font-semibold">{usd(totals.mine)}</span></span>
+                  <span><span className="text-muted">{t('Employer')}</span> <span className="num font-semibold">{usd(totals.employer)}</span></span>
+                  <span><span className="text-muted">{t('Dividends and earnings')}</span> <span className="num font-semibold">{usd(totals.dividends)}</span></span>
+                  <span className="text-muted">{t('{n} rows', { n: shown.length })} · {t('newest row {day}', { day: siteDate(store.rows[store.rows.length - 1]?.date ?? store.through) })}</span>
                 </div>
               )} />
           );

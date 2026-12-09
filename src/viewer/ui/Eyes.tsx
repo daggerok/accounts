@@ -43,7 +43,7 @@ function OpenEye({ cx, className }: { cx: number; className: string }) {
 /** the Zzz over sleeping eyes: three z, each a size bigger, pulsing slowly like the blue dot did (index.css zzz) */
 export function Zzz() {
   return (
-    <span className="zzz pointer-events-none absolute -right-2.5 -top-3 flex items-end font-bold leading-none text-[var(--brand-ring)]" aria-hidden data-zzz>
+    <span className="zzz pointer-events-none absolute -right-2.5 -top-3 flex items-end font-bold leading-none text-brand-ring" aria-hidden data-zzz>
       <span className="text-[7px]">z</span><span className="text-[8px]">z</span><span className="text-[10px]">Z</span>
     </span>
   );

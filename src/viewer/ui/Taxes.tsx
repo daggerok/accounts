@@ -84,11 +84,11 @@ export const Taxes = memo(function Taxes({ ds, accounts, pay }: { ds: Dataset; a
 function TaxAdded({ view }: { view: TaxPageView }) {
   const tax = view.tax!;
   const line = (value: number, text: string, hint: string) => (
-    <tr title={hint}><td className="num whitespace-nowrap pr-3 text-right">{usd(value)}</td><td className="text-slate-500 dark:text-slate-400">{text}</td></tr>
+    <tr title={hint}><td className="num whitespace-nowrap pr-3 text-right">{usd(value)}</td><td className="text-muted">{text}</td></tr>
   );
   return (
     <>
-      <p className="text-xs text-slate-500 dark:text-slate-400" data-tax-as-of>{t('YTD as of {day}, before the 1099s; an estimate, not tax advice', { day: siteDate(view.income.asOf) })}</p>
+      <p className="text-xs text-muted" data-tax-as-of>{t('YTD as of {day}, before the 1099s; an estimate, not tax advice', { day: siteDate(view.income.asOf) })}</p>
       <BalanceHead id="taxes" free value={usd(tax.total)}
         lines={<>
           {line(tax.federal.added, t('Federal'), tax.federal.foreignCredit > 0
@@ -106,7 +106,7 @@ function TaxAdded({ view }: { view: TaxPageView }) {
         {t('One more dollar of short-term gain costs {pct}', { pct: rate(tax.nextDollar.shortTerm) })}
       </p>
       {(tax.notes.length > 0 || view.fallback) && (
-        <ul className="flex flex-col gap-1 text-xs text-[var(--warn)]" data-tax-notes>
+        <ul className="flex flex-col gap-1 text-xs text-warn" data-tax-notes>
           {view.fallback && <li>{t('The app has no {year} rules yet: counted with those of {rules}', { year: view.year, rules: view.rulesYear })}</li>}
           {tax.notes.map((n) => <li key={n} data-tax-note={n}>{noteText(n, view.year)}</li>)}
         </ul>
@@ -192,7 +192,7 @@ function IncomeList({ view }: { view: TaxPageView }) {
               <span className={`min-w-0 ${r.sub ? 'text-xs' : ''}`}>{w.name}</span>
               <span className={`num whitespace-nowrap ${r.sub ? 'text-xs' : ''}`}>{usd(r.total)}</span>
             </div>
-            {w.note && <div className="text-[11px] leading-4 text-slate-500 dark:text-slate-400">{w.note}</div>}
+            {w.note && <div className="text-2xs leading-4 text-muted">{w.note}</div>}
           </div>
         );
       })}

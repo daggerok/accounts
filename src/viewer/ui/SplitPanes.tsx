@@ -54,7 +54,7 @@ export function SplitPanes({ dir, sizes, onChange, label, children }: { dir: 'ac
             <div role="separator" aria-orientation={across ? 'vertical' : 'horizontal'} aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(shares[i - 1] * 100)} tabIndex={0}
               onPointerDown={down(i - 1)} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key(i - 1)} onDoubleClick={() => onChange(evenSplit(panes.length))}
               className={`group flex flex-none touch-none items-center justify-center outline-none ${across ? 'w-2 cursor-col-resize' : 'h-2 cursor-row-resize'}`} data-split-handle={i - 1}>
-              <span className={`rounded-full bg-slate-300 transition-colors group-hover:bg-[var(--brand)] group-keys-focus:bg-[var(--brand)] dark:bg-slate-600 ${across ? 'h-8 w-0.5' : 'h-0.5 w-8'} ${live && drag.current?.i === i - 1 ? '!bg-[var(--brand)]' : ''}`} />
+              <span className={`rounded-full bg-slate-300 transition-colors group-hover:bg-brand group-keys-focus:bg-brand dark:bg-slate-600 ${across ? 'h-8 w-0.5' : 'h-0.5 w-8'} ${live && drag.current?.i === i - 1 ? '!bg-brand' : ''}`} />
             </div>
           )}
           <div className="min-h-0 min-w-0" style={{ flex: `${shares[i]} 1 0px`, pointerEvents: live ? 'none' : undefined }} data-split-pane={i}>{pane}</div>

@@ -53,7 +53,7 @@ export function DividendsTable({ rows, ps, accounts }: { rows: Upcoming[]; ps: P
         return (
           <>
             <tbody>
-              <tr className="border-t border-slate-200 font-semibold dark:border-slate-700"><td colSpan={6}>{t('Total')} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">{t('{n} payouts', { n: shown.length })}</span></td><td /><td className="num text-right" title={t('to buy so every listed dividend reinvests')}>{toBuy ? <DripValue value={toBuy} as="usd" /> : ''}</td><td /><td /><td className="num text-right">{usd(payoutTotal(shown.map((r) => r.u)))}</td></tr>
+              <tr className="border-t border-slate-200 font-semibold dark:border-slate-700"><td colSpan={6}>{t('Total')} <span className="text-xs font-normal text-muted">{t('{n} payouts', { n: shown.length })}</span></td><td /><td className="num text-right" title={t('to buy so every listed dividend reinvests')}>{toBuy ? <DripValue value={toBuy} as="usd" /> : ''}</td><td /><td /><td className="num text-right">{usd(payoutTotal(shown.map((r) => r.u)))}</td></tr>
               {/* the total by tax, as on the card (app/upcoming-tax.ts) */}
               <TaxSplitRow parts={upcomingTax(shown.map((r) => r.u), bySymbol, accounts, sideOf)} span={6} before={4} />
               {noMatch}
@@ -61,7 +61,7 @@ export function DividendsTable({ rows, ps, accounts }: { rows: Upcoming[]; ps: P
             {shown.map(({ u: r, parts, drip, one, tax }) => (
               <tbody key={r.symbol} className="border-t border-slate-100 dark:border-slate-800">
                 <tr>
-                  <td><span className="font-semibold">{r.symbol}</span> <span className="inline-block max-w-[22rem] truncate align-bottom text-xs text-slate-500 dark:text-slate-400" title={r.description}>{r.description}</span></td>
+                  <td><span className="font-semibold">{r.symbol}</span> <span className="inline-block max-w-[22rem] truncate align-bottom text-xs text-muted" title={r.description}>{r.description}</span></td>
                   <td className="text-slate-600 dark:text-slate-300">{one ? one.name : t('{n} accounts', { n: parts.length })}</td>
                   <td className="num">{siteDate(r.exDate)}</td>
                   <td className="num">{siteDate(r.payDate)}</td>
@@ -74,7 +74,7 @@ export function DividendsTable({ rows, ps, accounts }: { rows: Upcoming[]; ps: P
                   <td className="num text-right font-medium">{usd(r.payout)}</td>
                 </tr>
                 {!one && parts.map((p) => (
-                  <tr key={p.account.number} className="text-xs text-slate-500 dark:text-slate-400">
+                  <tr key={p.account.number} className="text-xs text-muted">
                     <td />
                     <td className="pl-6">{p.account.name} <span title={p.account.number}>{maskAccount(p.account.number)}</span></td>
                     <td colSpan={3} />

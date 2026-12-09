@@ -38,7 +38,7 @@ function Row({ row }: { row: MapRow }) {
       <div className="flex min-w-0 flex-1 flex-col break-words">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
           <span className={`min-w-0 font-semibold ${row.last ? 'text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-300'}`}>{title}</span>
-          <span className="num whitespace-nowrap text-xs text-slate-500 dark:text-slate-400" data-notice-when>{row.last ? readTime(row.last.at, language) : t('not seen yet')}</span>
+          <span className="num whitespace-nowrap text-xs text-muted" data-notice-when>{row.last ? readTime(row.last.at, language) : t('not seen yet')}</span>
         </div>
         {/* the viewer's own notices about a site's page say which one, like the popups */}
         {row.group === 'app' && n.site && <NoticeSiteLabel site={n.site} level={n.level} />}
@@ -78,7 +78,7 @@ export function NoticesMap() {
               </span>
             : <button type="button" className="btn sm danger ml-auto" disabled={!counts.seen} onClick={() => setAsking(true)} data-clear-map>{t('Clear map')}</button>}
         </div>
-        {!shown.length && <p className="text-xs text-slate-500 dark:text-slate-400">{t('Nothing of this kind has been seen yet')}</p>}
+        {!shown.length && <p className="text-xs text-muted">{t('Nothing of this kind has been seen yet')}</p>}
       </Card>
       {/* one card a site; a site with nothing under the filter has no card */}
       <div className="gap-4 md:columns-2 lg:gap-6">
@@ -88,7 +88,7 @@ export function NoticesMap() {
           const all = rows.filter((r) => r.group === g);
           return (
             <Card key={g} id={`notices-${g}`} title={GROUP_NAME[g]()}
-              lead={<span className="num text-xs text-slate-500 dark:text-slate-400">{t('Seen: {seen} of {all}', { seen: all.filter((r) => r.last).length, all: all.length })}</span>}>
+              lead={<span className="num text-xs text-muted">{t('Seen: {seen} of {all}', { seen: all.filter((r) => r.last).length, all: all.length })}</span>}>
               <ul className="flex flex-col gap-3 text-sm">{mine.map((r) => <Row key={r.kind} row={r} />)}</ul>
             </Card>
           );

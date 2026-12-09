@@ -32,7 +32,7 @@ export function RangeTable({ highs, lows }: { highs: Position[]; lows: Position[
         <tr key={r.symbol} className={HOLDING_ROW}>
           <SymbolCell r={r} />
           <td>
-            <div className="flex items-center justify-end gap-2 num text-xs text-slate-500 dark:text-slate-400">
+            <div className="flex items-center justify-end gap-2 num text-xs text-muted">
               <span>{usd(r.low52)}</span>
               <RangeBar pos={r.pos} color={high ? 'var(--gain)' : 'var(--loss)'} className="w-24 flex-none" title={pct(r.pos * 100)} />
               <span>{usd(r.high52)}</span>

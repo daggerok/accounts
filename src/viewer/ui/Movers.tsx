@@ -15,7 +15,7 @@ import { signedPct, signedUsd } from '../app/format';
 const MoverRow = ({ p, at }: { p: Position; at: 'card' | 'big' }) => (
   <tr data-fit-row style={{ viewTransitionName: `mv-${at}-${p.symbol.replace(/\W/g, '_')}` } as React.CSSProperties}>
     <td className="whitespace-nowrap py-1 pr-2 align-baseline font-semibold">{p.symbol}</td>
-    <td className="w-full max-w-0 truncate py-1 align-baseline text-xs text-slate-500 dark:text-slate-400" title={p.description}>{p.description}</td>
+    <td className="w-full max-w-0 truncate py-1 align-baseline text-xs text-muted" title={p.description}>{p.description}</td>
     <td className="whitespace-nowrap py-1 pl-3 text-right align-baseline"><GainLoss usd={p.todayGl} pct={p.todayGlPct} /></td>
   </tr>
 );
