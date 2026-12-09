@@ -27,8 +27,8 @@ test('the rows follow the ticked boxes, the newest first', () => {
 
 test('an account is named by the tree with the last 4 of its number, before the tree by the number alone', () => {
   const tree = buildTree({ fidelity: [{ number: 'X0001', name: 'Joint', group: 'Taxable' }], k401: true });
-  expect(scopeName(fidelityScope('X0001'), tree)).toBe('Joint ···0001');
-  expect(scopeName(fidelityScope('Z9999'), tree)).toBe('···9999');
+  expect(scopeName(fidelityScope('X0001'), tree)).toBe('Joint …0001');
+  expect(scopeName(fidelityScope('Z9999'), tree)).toBe('…9999');
   expect(scopeName(SCOPE_401K, null)).toBe('ADP 401k');
   expect(scopeName(SCOPE_FIDELITY, tree)).toBe('Fidelity');
 });

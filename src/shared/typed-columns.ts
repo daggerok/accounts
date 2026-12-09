@@ -4,6 +4,7 @@
 // in ./filter-engine.ts, copied verbatim and never edited here. This module wraps it with the two things our data needs
 // and the block lacks: the payment frequency type and Fidelity's own date form (Dec-12-2026); both could move into the
 // block later. It also holds the typed sort and the small state rules of a table header. Pure, no DOM
+import { fromLegacyMask } from './account-mask';
 import { ALL_COL_TYPES, COL_TYPE_LABELS, COL_TYPE_NAMES, compileFilter, detectColType, isEmptyCell, parseCellValue, type ColType, type CompiledFilter } from './filter-engine';
 
 export type ColumnType = ColType | 'frequency';
@@ -260,7 +261,8 @@ export function sortRows<T>(rows: T[], col: TypedColumn<T>, type: ColumnType, di
 // ---- filters -------------------------------------------------------------------------------------------------------
 
 /** a filter expression for a column type, in the engine's grammar; null when empty, `ok: false` with the reason when it cannot be read */
-export function compile(input: string, type: ColumnType, now: number = Date.now()): CompiledFilter | null {
+export function compile(typed: string, type: ColumnType, now: number = Date.now()): CompiledFilter | null {
+  const input = fromLegacyMask(typed); // an account filter saved with the old mask (three middle dots) still matches
   if (type === 'frequency') {
     // words become payments a year, then it is a number filter: monthly = 12, >=quarterly = >=4, !annually = !1;
     // and, or stay for the engine (AND, OR)

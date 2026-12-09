@@ -1,5 +1,6 @@
 /// <reference lib="esnext" />
 // Money and percents the way the Fidelity pages show them: $1,234.56, +$12.30, -4.06%; "--" when unknown
+import { maskTail } from '../../shared/account-mask';
 import type { Lang } from './i18n';
 
 const usdFmt = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -39,8 +40,8 @@ export const shortUsd = (n: number): string => {
   const a = Math.abs(n);
   return a >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` : a >= 1000 ? `$${(n / 1000).toFixed(1)}K` : usd(n);
 };
-/** "···1234": an account number shown on screen keeps its last four, the full one goes into the hint */
-export const maskAccount = (number: string): string => (number ? `···${number.slice(-4)}` : '');
+/** "…1234" (three dots on the baseline): an account number shown on screen keeps its last four, the full one goes into the hint */
+export const maskAccount = (number: string): string => maskTail(number);
 const LOCALES: Record<Lang, string> = { en: 'en-US', ru: 'ru-RU' };
 /** our read time in the app's language and the browser's time zone ("Dec 12, 09:41 AM"): As of and the read in Get started */
 export const readTime = (iso: string | number, lang: Lang): string =>

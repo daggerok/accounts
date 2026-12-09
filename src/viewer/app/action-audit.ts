@@ -6,6 +6,7 @@
 // selected checkboxes which will include accounts as well")
 import { SCOPE_401K, SCOPE_ADP, SCOPE_FIDELITY, SCOPE_PAY, actionRows, inScope, type ActionEntry, type ActionLog } from '../../shared/action-log';
 import { createStore } from '../../shared/store';
+import { maskAccount } from './format';
 import { t } from './i18n';
 import { nodeOf, type ScopeNode } from './scope-tree';
 
@@ -22,7 +23,7 @@ export const auditRows = (log: ActionLog, ticked: readonly string[]): ActionEntr
 export function scopeName(scope: string, tree: ScopeNode | null): string {
   const n = tree ? nodeOf(tree, scope) : null;
   if (scope.startsWith(`${SCOPE_FIDELITY}:`)) {
-    const tail = `···${scope.slice(SCOPE_FIDELITY.length + 1).slice(-4)}`;
+    const tail = maskAccount(scope.slice(SCOPE_FIDELITY.length + 1));
     return n ? `${n.name} ${tail}` : tail;
   }
   if (scope === SCOPE_401K) return t('ADP 401k');
