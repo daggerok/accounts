@@ -5,6 +5,7 @@ import { expect, test } from 'bun:test';
 import { STOCK_SCREENER_URL } from '../shared/beta';
 import { CHART_URL } from '../shared/chart';
 import type { Dataset, Position } from '../shared/model';
+import type { SymbolCandles } from '../shared/price-candles';
 import type { SymbolRanges } from '../shared/price-ranges';
 import { RANGES_BATCH, rangeSymbols, rangesAllowed, rangesDue, rangesRequest, readRanges, type RangesRequest } from './ranges-sync';
 
@@ -43,8 +44,12 @@ test('only held funds that are neither a stock nor an ETF are asked; due by 24 h
   const now = new Date(2026, 10, 25, 10);
   expect(rangesDue(d, now)).toBe(true);
   // by the time since the last run, not the calendar day
-  expect(rangesDue({ ...d, rangesAt: new Date(2026, 10, 24, 11).toISOString() }, now)).toBe(false);
-  expect(rangesDue({ ...d, rangesAt: new Date(2026, 10, 24, 10).toISOString() }, now)).toBe(true);
+  const ran = { ...d, rangesAt: new Date(2026, 10, 24, 11).toISOString(), rangesAsked: ['AAAAX', 'EEEEX'] };
+  expect(rangesDue(ran, now)).toBe(false);
+  expect(rangesDue({ ...ran, rangesAt: new Date(2026, 10, 24, 10).toISOString() }, now)).toBe(true);
+  // a symbol not asked yet (a copy from before the list, a fund bought since) makes it due at once
+  expect(rangesDue({ ...ran, rangesAsked: ['AAAAX'] }, now)).toBe(true);
+  expect(rangesDue({ ...ran, rangesAsked: undefined }, now)).toBe(true);
   expect(rangesDue(ds([pos('position', 'BBBB', 'Equity')]), now)).toBe(false);
   expect(rangesDue(null, now)).toBe(false);
 });
@@ -100,4 +105,32 @@ test('a failed batch keeps yesterday\'s entries and is one finding; a fund no lo
   // an answer that is not JSONP (a login page) is a failure too, never an exception out of the run
   const login = await readRanges(ds([pos('position', 'AAAAX', 'Mutual Fund')]), undefined, async () => '<html>login</html>', new Date(2026, 10, 25));
   expect(login).toMatchObject({ found: 0, today: 0, problems: [{ id: 'ranges.chart' }] });
+});
+
+test('the feedless list adds held stocks and ETFs only; a symbol posted but not held is never asked', () => {
+  const d = ds([pos('position', 'AAAAX', 'Mutual Fund'), pos('position', 'CCCC', 'Exchange Traded'), pos('position', 'BBBB', 'Equity'), pos('core', 'MMMXX', 'Money Market')]);
+  expect(rangeSymbols(d, ['CCCC', 'ZZZZ', 'MMMXX'])).toEqual(['AAAAX', 'CCCC']);
+  const now = new Date(2026, 10, 25, 10);
+  const ran = { ...d, rangesAt: new Date(2026, 10, 25, 9).toISOString(), rangesAsked: ['AAAAX'] };
+  expect(rangesDue(ran, now)).toBe(false);
+  // the viewer posted an ETF no feed has: due at once, not in 24 hours
+  expect(rangesDue(ran, now, ['CCCC'])).toBe(true);
+  expect(rangesDue({ ...ran, rangesAsked: ['AAAAX', 'CCCC'] }, now, ['CCCC'])).toBe(false);
+  // only stocks or ETFs held: nothing to ask, never due
+  expect(rangesDue(ds([pos('position', 'CCCC', 'Exchange Traded')]), now, ['ZZZZ'])).toBe(false);
+});
+
+test('the same closes give the candles of each fund; a failed one keeps yesterday\'s candles, a sold one drops out', async () => {
+  const request: RangesRequest = async (url) => answer(asked(url));
+  const run = await readRanges(ds([pos('position', 'AAAAX', 'Mutual Fund'), pos('position', 'CCCC', 'Exchange Traded')]), undefined, request, new Date(2026, 10, 25, 10), ['CCCC']);
+  expect(run.symbols).toEqual(['AAAAX', 'CCCC']);
+  const c = run.candles.CCCC!;
+  // 2026-11-24 is a Tuesday: the current week starts Monday 2026-11-23; closes are 10 + the day of the month
+  expect(c).toMatchObject({ asOf: '2026-11-24', close: 34, source: 'fidelity' });
+  expect(c.D).toEqual([['2026-11-22', 32, 32, 32], ['2026-11-23', 33, 33, 33], ['2026-11-24', 34, 34, 34]]);
+  expect(c.W).toEqual([['2026-11-09', 19, 25, 25], ['2026-11-16', 26, 32, 32], ['2026-11-23', 33, 34, 34]]);
+  expect(c.M[2]).toEqual(['2026-11-01', 11, 34, 34]);
+  const old: SymbolCandles = { ...c, asOf: '2026-11-23' };
+  const failed = await readRanges(ds([pos('position', 'AAAAX', 'Mutual Fund')]), undefined, async () => { throw new Error('fastquote.fidelity.com 500'); }, new Date(2026, 10, 25, 10), [], { AAAAX: old, SOLDX: old });
+  expect(failed.candles).toEqual({ AAAAX: old });
 });

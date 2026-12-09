@@ -6,7 +6,7 @@
 import { expect, test } from 'bun:test';
 import type { Position } from '../../shared/model';
 import { RANGE_WINDOWS } from '../../shared/price-ranges';
-import { BRANDS_URL, INDEX_MAX_AGE_MS, INDEX_URL, feedFromJson, feedLog, feedToJson, heldSymbols, indexedBrands, loadFeed, parseFeedIndex, type Fetcher } from './feeds';
+import { BRANDS_URL, INDEX_MAX_AGE_MS, INDEX_URL, feedFromJson, feedLog, feedToJson, feedless, heldSymbols, indexedBrands, loadFeed, parseFeedIndex, type FeedState, type Fetcher } from './feeds';
 import { CANDLES_KIND, STOCKS_CANDLES_URL } from './price-candles';
 import { RANGES_KIND, STOCKS_RANGES_URL } from './price-ranges';
 
@@ -161,4 +161,17 @@ test('the index parser drops what it cannot trust', () => {
   expect(parseFeedIndex(index(NOW, { asOf: 'yesterday' }), NOW)).toBeNull();
   expect(parseFeedIndex(index(NOW, { sources: [] }), NOW)).toBeNull();
   expect(parseFeedIndex(null, NOW)).toBeNull();
+});
+
+test('feedless: the held symbols a load looked for and no source has under any spelling, from either kind', () => {
+  // made-up symbols (public repo)
+  const st = (asked: string[], stocks: string[], etfs: string[]): FeedState<unknown> => ({ bySource: { stocks: Object.fromEntries(stocks.map((s) => [s, {}])), etfs: Object.fromEntries(etfs.map((s) => [s, {}])) }, loadedAt: 1, failed: [], brands: [], asked });
+  const held = ['AAAA', 'BBBB', 'CCCB', 'DDDD', 'EEEE'];
+  const candles = st(['AAAA', 'BBBB', 'CCCB', 'DDDD'], ['AAAA', 'CCC-B'], ['BBBB']);
+  // CCCB is in Stocks as CCC-B; EEEE was not looked for yet, so it is not judged
+  expect(feedless(held, [null, candles])).toEqual(['DDDD']);
+  // in the candles of a brand but missing from its ranges: still feedless (the script reads both from one history)
+  expect(feedless(held, [st(['BBBB'], [], []), candles])).toEqual(['BBBB', 'DDDD']);
+  expect(feedless(held, [null, null])).toBeNull();
+  expect(feedless([], [candles])).toEqual([]);
 });

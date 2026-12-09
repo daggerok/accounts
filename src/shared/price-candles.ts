@@ -237,3 +237,43 @@ export const feedEntry = (e: SymbolCandles): Omit<SymbolCandles, 'source'> => ({
  */
 export const pickCandles = (symbol: string, lastPrice: number | undefined, sources: ReadonlyArray<Record<string, SymbolCandles> | undefined>, today?: string, prevClose?: number): SymbolCandles | null =>
   pickEntry(symbol, lastPrice, sources, splitGuard(lastPrice, prevClose, today));
+
+// ---- the writer ----------------------------------------------------------------------------------------------------
+
+const round4 = (x: number): number => Math.round(x * 1e4) / 1e4;
+/**
+ * The entry of one symbol from its daily closes, the writer rules of the pattern candles-feed (the same as the ETF brands'
+ * candles block and the Stocks app): any order, a repeated date keeps the last bar, bars without an ISO date or a positive
+ * close dropped. D: the last three closes, each its own candle (a day is one close: the daily chart is a line of closes);
+ * W M Q Y: the period of the last bar, the one before it and one more back, each the lowest, the highest and the last
+ * close of its bars (a week: Monday to Friday), null when it has none. ath: the highest close before the previous and
+ * before the current month (the earliest of equal closes). Null under 2 bars. The userscript builds these for the held
+ * securities no published feed has, from Fidelity's 10 years of daily closes (userscript/ranges-sync.ts)
+ */
+export function candlesOf(bars: ReadonlyArray<{ date: string; close: number }>): Omit<SymbolCandles, 'source'> | null {
+  const byDate = new Map<string, number>();
+  bars.forEach((b) => { if (b && isDay(b.date) && isPrice(b.close)) byDate.set(b.date, b.close); });
+  const days = Array.from(byDate.keys()).sort();
+  if (days.length < 2) return null;
+  const last = days[days.length - 1]!;
+  const close = (d: string): number => round4(byDate.get(d)!);
+  const D = [3, 2, 1].map((k) => { const d = days[days.length - k]; return d ? ([d, close(d), close(d), close(d)] as Candle) : null; }) as Three;
+  const periods = (tf: Exclude<Timeframe, 'D'>): Three => {
+    const current = periodStart(tf, last);
+    return [2, 1, 0].map((back) => {
+      const start = shiftStart(tf, current, -back);
+      const next = shiftStart(tf, current, 1 - back);
+      const inside = days.filter((d) => d >= start && d < next);
+      if (!inside.length) return null;
+      const closes = inside.map((d) => byDate.get(d)!);
+      return [start, round4(Math.min(...closes)), round4(Math.max(...closes)), close(inside[inside.length - 1]!)] as Candle;
+    }) as Three;
+  };
+  const month = periodStart('M', last);
+  const athBefore = (limit: string): Ath | null => {
+    let best: Ath | null = null;
+    days.forEach((d) => { if (d < limit && (!best || byDate.get(d)! > best[0])) best = [byDate.get(d)!, d]; });
+    return best ? [round4((best as Ath)[0]), (best as Ath)[1]] : null;
+  };
+  return { asOf: last, close: close(last), since: days[0]!, D, W: periods('W'), M: periods('M'), Q: periods('Q'), Y: periods('Y'), ath: [athBefore(shiftStart('M', month, -1)), athBefore(month)] };
+}

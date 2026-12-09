@@ -8,8 +8,8 @@ import { cleanBetas, type Betas } from './beta';
 import { cleanPerf, type Performance } from './performance';
 import { cleanTaxSummary, type TaxSummary } from './tax-summary';
 import { mergeHistory, type History } from './history';
+import { cleanEntry, type SymbolCandles } from './price-candles';
 import { cleanRanges, type SymbolRanges } from './price-ranges';
-import type { SymbolCandles } from './price-candles';
 
 export const DATASET_VERSION = 1;
 
@@ -106,6 +106,11 @@ export interface Dataset {
   // by the userscript (userscript/ranges-sync.ts): the viewer's third source after the Stocks and ETFs feeds
   ranges?: Record<string, SymbolRanges>;
   rangesAt?: string; // ISO time of the last run
+  // the candles D W M Q Y and the old ATH (shared/price-candles.ts candlesOf) built by the same run from the same closes,
+  // for the held securities no published feed has: the viewer's last source of the candle columns
+  candles?: Record<string, SymbolCandles>;
+  // the symbols that run asked for: a symbol added to the list later (bought, or a feed dropped it) is asked for soon
+  rangesAsked?: string[];
 }
 
 export const emptyDataset = (builtAt: string): Dataset => ({ version: DATASET_VERSION, builtAt, asOf: null, accounts: [], positions: [], warnings: [] });
@@ -129,13 +134,21 @@ export function cleanPosition(v: unknown): Position | null {
   return { ...(v as unknown as Position), description: typeof v.description === 'string' ? v.description : '', fields: isObject(v.fields) ? (v.fields as Position['fields']) : {} };
 }
 
+/** the userscript's own candles of a stored copy, each through the feed's checks (source fidelity); none = undefined */
+function cleanCandles(v: unknown): Record<string, SymbolCandles> | undefined {
+  if (!isObject(v)) return undefined;
+  const out: Record<string, SymbolCandles> = {};
+  Object.keys(v).forEach((k) => { const e = cleanEntry(v[k], 'fidelity'); if (e) out[k] = e; });
+  return Object.keys(out).length ? out : undefined;
+}
+
 // a stored or received copy; anything else (older layout, junk) is refused
 export function parseDataset(json: string): Dataset | null {
   try {
     const d = JSON.parse(json) as Partial<Dataset>;
     if (!d || d.version !== DATASET_VERSION || typeof d.builtAt !== 'string') return null;
     const history = d.history && typeof d.history === 'object' && !Array.isArray(d.history) ? d.history : undefined;
-    return { version: d.version, builtAt: d.builtAt, asOf: d.asOf ?? null, accounts: Array.isArray(d.accounts) ? d.accounts.map(cleanAccount).filter((a): a is Account => a !== null) : [], positions: Array.isArray(d.positions) ? d.positions.map(cleanPosition).filter((p): p is Position => p !== null).map(snakeFields) : [], warnings: Array.isArray(d.warnings) ? d.warnings : [], history, historyAt: typeof d.historyAt === 'string' ? d.historyAt : undefined, betas: cleanBetas(d.betas), betasAt: typeof d.betasAt === 'string' ? d.betasAt : undefined, performance: cleanPerf(d.performance), performanceAt: typeof d.performanceAt === 'string' ? d.performanceAt : undefined, taxSummary: cleanTaxSummary(d.taxSummary), taxSummaryAt: typeof d.taxSummaryAt === 'string' ? d.taxSummaryAt : undefined, ranges: cleanRanges(d.ranges), rangesAt: typeof d.rangesAt === 'string' ? d.rangesAt : undefined };
+    return { version: d.version, builtAt: d.builtAt, asOf: d.asOf ?? null, accounts: Array.isArray(d.accounts) ? d.accounts.map(cleanAccount).filter((a): a is Account => a !== null) : [], positions: Array.isArray(d.positions) ? d.positions.map(cleanPosition).filter((p): p is Position => p !== null).map(snakeFields) : [], warnings: Array.isArray(d.warnings) ? d.warnings : [], history, historyAt: typeof d.historyAt === 'string' ? d.historyAt : undefined, betas: cleanBetas(d.betas), betasAt: typeof d.betasAt === 'string' ? d.betasAt : undefined, performance: cleanPerf(d.performance), performanceAt: typeof d.performanceAt === 'string' ? d.performanceAt : undefined, taxSummary: cleanTaxSummary(d.taxSummary), taxSummaryAt: typeof d.taxSummaryAt === 'string' ? d.taxSummaryAt : undefined, ranges: cleanRanges(d.ranges), rangesAt: typeof d.rangesAt === 'string' ? d.rangesAt : undefined, candles: cleanCandles(d.candles), rangesAsked: Array.isArray(d.rangesAsked) ? d.rangesAsked.filter((x): x is string => typeof x === 'string') : undefined };
   } catch {
     return null;
   }
@@ -185,5 +198,5 @@ export function mergeDatasets(prev: Dataset | null, next: Dataset): Dataset {
   const history = prev.history || next.history ? mergeHistory(prev.history, next.history) : undefined;
   const historyAt = [prev.historyAt, next.historyAt].filter(Boolean).sort().pop();
   // the betas and the price ranges come from their own daily runs, a read of the grid has none: the stored ones stay
-  return { ...next, accounts: Array.from(accounts.values()), positions, history, historyAt, betas: next.betas ?? prev.betas, betasAt: next.betasAt ?? prev.betasAt, performance: next.performance ?? prev.performance, performanceAt: next.performanceAt ?? prev.performanceAt, taxSummary: next.taxSummary ?? prev.taxSummary, taxSummaryAt: next.taxSummaryAt ?? prev.taxSummaryAt, ranges: next.ranges ?? prev.ranges, rangesAt: next.rangesAt ?? prev.rangesAt };
+  return { ...next, accounts: Array.from(accounts.values()), positions, history, historyAt, betas: next.betas ?? prev.betas, betasAt: next.betasAt ?? prev.betasAt, performance: next.performance ?? prev.performance, performanceAt: next.performanceAt ?? prev.performanceAt, taxSummary: next.taxSummary ?? prev.taxSummary, taxSummaryAt: next.taxSummaryAt ?? prev.taxSummaryAt, ranges: next.ranges ?? prev.ranges, rangesAt: next.rangesAt ?? prev.rangesAt, candles: next.candles ?? prev.candles, rangesAsked: next.rangesAsked ?? prev.rangesAsked };
 }

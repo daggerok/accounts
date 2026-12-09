@@ -12,6 +12,7 @@
 import { perfFromRows, perfRows, type PerfRow } from '../performance';
 import { taxSummaryFromRows, taxSummaryRows, type TaxSummaryRow } from '../tax-summary';
 import type { Betas } from '../beta';
+import { cleanEntry, type SymbolCandles } from '../price-candles';
 import { cleanRanges, type SymbolRanges } from '../price-ranges';
 import { DATASET_VERSION, parseDataset, type Account, type Dataset } from '../model';
 import { nyDay } from '../dates';
@@ -21,7 +22,7 @@ import type { PayYear, W2, WorkforceStore } from '../adp/workforce';
 import { statusOf, type ChunkPrint, type SheetsClient } from './client';
 import type { Cell, TabSpec } from './tabs';
 import { planUpsert } from './upsert-rows';
-import { ACCOUNTS, ADP_BALANCES, ADP_DAILY, ADP_TRANSACTIONS, BALANCES, BETAS, PERFORMANCE, POSITIONS, PRICE_RANGES, RANGE_COLUMNS, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED, UPDATES, WORKFORCE_PAY, WORKFORCE_W2, type BalanceRow, type BetaRow, type PositionRow, type PriceRangeRow, type TxnSyncedRow, type UpdateRow } from './tabs';
+import { ACCOUNTS, ADP_BALANCES, ADP_DAILY, ADP_TRANSACTIONS, BALANCES, BETAS, PERFORMANCE, POSITIONS, PRICE_CANDLES, PRICE_RANGES, RANGE_COLUMNS, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED, UPDATES, WORKFORCE_PAY, WORKFORCE_W2, type BalanceRow, type BetaRow, type PositionRow, type PriceCandleRow, type PriceRangeRow, type TxnSyncedRow, type UpdateRow } from './tabs';
 
 // adp: the ADP 401k history, written from a mykplan tab (owner 2026-11-30); taxes: Fidelity's Tax Info YTD summary
 // (owner 2026-12-03; `tax` is the name of the qualified marks' read time, here.ts); workforce: the ADP pay statements
@@ -37,7 +38,7 @@ export const SET_TABS: Record<DataSet, string[]> = {
   positions: [POSITIONS.name],
   transactions: [TRANSACTIONS.name, TXN_SYNCED.name],
   betas: [BETAS.name],
-  ranges: [PRICE_RANGES.name],
+  ranges: [PRICE_RANGES.name, PRICE_CANDLES.name],
   adp: [ADP_TRANSACTIONS.name, ADP_BALANCES.name, ADP_DAILY.name],
   performance: [PERFORMANCE.name],
   taxes: [TAX_SUMMARY.name],
@@ -190,11 +191,29 @@ export function rangesFromRows(rows: PriceRangeRow[]): Record<string, SymbolRang
   return cleanRanges(raw) ?? {};
 }
 
-/** ranges: one row per held fund with its last close and the low and high of each window */
+/** the userscript's candles as rows of fidelity_price_candles, by symbol, each timeframe as the feed writes it */
+export const candleRows = (candles: Record<string, SymbolCandles>): PriceCandleRow[] => Object.keys(candles).sort().map((symbol) => {
+  const c = candles[symbol]!;
+  return { symbol, asOf: c.asOf, close: c.close, since: c.since, d: c.D, w: c.W, m: c.M, q: c.Q, y: c.Y, ath: c.ath };
+});
+/** the rows read back, each through the feed's checks (shared/price-candles.ts cleanEntry): a broken row is left out */
+export function candlesFromRows(rows: PriceCandleRow[]): Record<string, SymbolCandles> {
+  const out: Record<string, SymbolCandles> = {};
+  rows.forEach((r) => {
+    if (!r.symbol) return;
+    const e = cleanEntry({ asOf: r.asOf, close: r.close, since: r.since, D: r.d, W: r.w, M: r.m, Q: r.q, Y: r.y, ath: r.ath }, 'fidelity');
+    if (e) out[r.symbol] = e;
+  });
+  return out;
+}
+
+/** ranges: one row per held fund with its last close and the low and high of each window, then its candles */
 export async function pushRanges(client: SheetsClient, ds: Dataset, log: Log): Promise<void> {
   if (!ds.ranges) return;
   const r = await client.writeAll(PRICE_RANGES, rangeRows(ds.ranges));
   log(`${PRICE_RANGES.name}: ${r.written} rows`);
+  const c = await client.writeAll(PRICE_CANDLES, candleRows(ds.candles ?? {}));
+  log(`${PRICE_CANDLES.name}: ${c.written} rows`);
 }
 
 /** Fidelity's investment results: one row per account and period */
@@ -234,7 +253,7 @@ export function fingerprint(set: DataSet, data: SetData): string | null {
     const ranges = data.ds?.ranges;
     if (!ranges || !Object.keys(ranges).length) return null;
     // the rows only: the run time (rangesAt) is not in them, so a run that brought the same closes writes nothing
-    json = JSON.stringify(rangeRows(ranges));
+    json = JSON.stringify([rangeRows(ranges), candleRows(data.ds?.candles ?? {})]);
   } else if (set === 'performance') {
     const perf = data.ds?.performance;
     if (!perf || !Object.keys(perf.accounts).length) return null;
@@ -357,7 +376,7 @@ export function changedSets(sheet: Partial<Record<DataSet, string>>, seen: Parti
 }
 
 /** what the viewer reads back for some sets; a set left out stays undefined */
-interface SheetTabs { accounts?: Account[]; positions?: PositionRow[]; days?: BalanceRow[]; txns?: Txn[]; synced?: TxnSyncedRow[]; betas?: BetaRow[]; ranges?: PriceRangeRow[]; adp?: AdpTxn[]; adpBalances?: AdpBalance[]; adpDaily?: AdpBalance[]; performance?: PerfRow[]; taxes?: TaxSummaryRow[]; workforcePay?: PayYear[]; workforceW2?: W2[] }
+interface SheetTabs { accounts?: Account[]; positions?: PositionRow[]; days?: BalanceRow[]; txns?: Txn[]; synced?: TxnSyncedRow[]; betas?: BetaRow[]; ranges?: PriceRangeRow[]; candles?: PriceCandleRow[]; adp?: AdpTxn[]; adpBalances?: AdpBalance[]; adpDaily?: AdpBalance[]; performance?: PerfRow[]; taxes?: TaxSummaryRow[]; workforcePay?: PayYear[]; workforceW2?: W2[] }
 /** the rows of a tab; a tab not created yet (400 "Unable to parse range") reads as empty, other errors surface */
 export async function readTab<T>(client: Pick<SheetsClient, 'readRows'>, spec: TabSpec<T>): Promise<T[]> {
   try {
@@ -377,7 +396,7 @@ export async function readSets(client: Pick<SheetsClient, 'readMany'>, sets: rea
     positions: sets.includes('positions') ? take(POSITIONS) : -1,
     transactions: sets.includes('transactions') ? take(TRANSACTIONS, TXN_SYNCED) : -1,
     betas: sets.includes('betas') ? take(BETAS) : -1,
-    ranges: sets.includes('ranges') ? take(PRICE_RANGES) : -1,
+    ranges: sets.includes('ranges') ? take(PRICE_RANGES, PRICE_CANDLES) : -1,
     performance: sets.includes('performance') ? take(PERFORMANCE) : -1,
     taxes: sets.includes('taxes') ? take(TAX_SUMMARY) : -1,
     workforce: sets.includes('workforce') ? take(WORKFORCE_PAY, WORKFORCE_W2) : -1,
@@ -389,7 +408,7 @@ export async function readSets(client: Pick<SheetsClient, 'readMany'>, sets: rea
   if (at.positions >= 0) out.positions = got[at.positions] as PositionRow[];
   if (at.transactions >= 0) { out.txns = got[at.transactions] as Txn[]; out.synced = got[at.transactions + 1] as TxnSyncedRow[]; }
   if (at.betas >= 0) out.betas = got[at.betas] as BetaRow[];
-  if (at.ranges >= 0) out.ranges = got[at.ranges] as PriceRangeRow[];
+  if (at.ranges >= 0) { out.ranges = got[at.ranges] as PriceRangeRow[]; out.candles = got[at.ranges + 1] as PriceCandleRow[]; }
   if (at.performance >= 0) out.performance = got[at.performance] as PerfRow[];
   if (at.taxes >= 0) out.taxes = got[at.taxes] as TaxSummaryRow[];
   if (at.workforce >= 0) { out.workforcePay = got[at.workforce] as PayYear[]; out.workforceW2 = got[at.workforce + 1] as W2[]; }
@@ -425,9 +444,12 @@ export function datasetFromTabs(prev: Dataset | null, tabs: SheetTabs): Dataset 
   const rangesRead = tabs.ranges ? rangesFromRows(tabs.ranges) : undefined;
   const got = !!rangesRead && Object.keys(rangesRead).length > 0;
   const ranges = got ? rangesRead : prev?.ranges;
+  // the candles of the same run, kept the same way
+  const candlesRead = tabs.candles ? candlesFromRows(tabs.candles) : undefined;
+  const candles = candlesRead && Object.keys(candlesRead).length ? candlesRead : prev?.candles;
   const times = (tabs.accounts ?? []).map((a) => a.asOf).concat((tabs.positions ?? []).map((p) => p.asOf), prev ? [prev.builtAt] : []).filter(Boolean);
   const builtAt = times.reduce((m, x) => (x > m ? x : m), '') || new Date().toISOString();
-  return parseDataset(JSON.stringify({ version: DATASET_VERSION, builtAt, asOf: null, accounts, positions, warnings: [], history, betas, betasAt, performance, performanceAt: perfRead ? prev?.performanceAt ?? builtAt : prev?.performanceAt, taxSummary, taxSummaryAt: taxRead ? prev?.taxSummaryAt ?? builtAt : prev?.taxSummaryAt, ranges, rangesAt: got ? prev?.rangesAt ?? builtAt : prev?.rangesAt }));
+  return parseDataset(JSON.stringify({ version: DATASET_VERSION, builtAt, asOf: null, accounts, positions, warnings: [], history, betas, betasAt, performance, performanceAt: perfRead ? prev?.performanceAt ?? builtAt : prev?.performanceAt, taxSummary, taxSummaryAt: taxRead ? prev?.taxSummaryAt ?? builtAt : prev?.taxSummaryAt, ranges, rangesAt: got ? prev?.rangesAt ?? builtAt : prev?.rangesAt, candles }));
 }
 
 /** the transactions store from its two tabs, or null when the history was never written */

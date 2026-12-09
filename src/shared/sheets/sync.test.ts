@@ -7,8 +7,8 @@ import { buildDataset } from '../parse';
 import { mergeDatasets } from '../model';
 import { SheetsClient, SheetsError } from './client';
 import { fakeSheets } from './fake-sheets';
-import { DATA_SETS, SET_TABS, balanceRows, betaRows, betasFromRows, rangeRows, rangesFromRows, changedSets, readSets, datasetFromTabs, dayOf, fingerprint, parseSignal, positionRows, pushPositions, syncedRows, txnStoreFromTabs } from './sync';
-import { ACCOUNTS, ADP_BALANCES, ADP_DAILY, ADP_TRANSACTIONS, BALANCES, BETAS, POSITIONS, PRICE_RANGES, TAB_NAMES, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED } from './tabs';
+import { DATA_SETS, SET_TABS, balanceRows, betaRows, betasFromRows, rangeRows, rangesFromRows, candleRows, candlesFromRows, changedSets, readSets, datasetFromTabs, dayOf, fingerprint, parseSignal, positionRows, pushPositions, syncedRows, txnStoreFromTabs } from './sync';
+import { ACCOUNTS, ADP_BALANCES, ADP_DAILY, ADP_TRANSACTIONS, BALANCES, BETAS, POSITIONS, PRICE_CANDLES, PRICE_RANGES, TAB_NAMES, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED } from './tabs';
 import { taxSummaryRows, type TaxSummary } from '../tax-summary';
 import type { TxnStore } from '../transactions';
 
@@ -208,7 +208,7 @@ test('price ranges round-trip through fidelity_price_ranges, go into the shown d
   };
   expect(PRICE_RANGES.columns).toEqual(['symbol_name', 'as_of', 'close', 'since', 'low_1w', 'high_1w', 'low_1m', 'high_1m', 'low_1q', 'high_1q', 'low_6m', 'high_6m', 'low_1y', 'high_1y', 'low_2y', 'high_2y', 'low_3y', 'high_3y', 'low_5y', 'high_5y', 'low_10y', 'high_10y']);
   expect(TAB_NAMES).toContain('fidelity_price_ranges');
-  expect(SET_TABS.ranges).toEqual(['fidelity_price_ranges']);
+  expect(SET_TABS.ranges).toEqual(['fidelity_price_ranges', 'fidelity_price_candles']);
   const cells = PRICE_RANGES.toRow(rangeRows(ranges)[1]!);
   expect(cells.slice(0, 6)).toEqual(['BBBBX', '2026-11-24', 10, '2025-03-05', 9.9, 10.2]);
   expect(cells.slice(14)).toEqual(['', '', '', '', '', '', '', '']); // the windows the fund is too young for
@@ -226,7 +226,34 @@ test('price ranges round-trip through fidelity_price_ranges, go into the shown d
   expect(fingerprint('ranges', { ds, store })).toBeNull();
   expect(DATA_SETS).toContain('ranges');
   const missing = many({ readRows: async <T,>(spec: { name: string }): Promise<T[]> => { throw new SheetsError(`Google Sheets 400 on read ${spec.name}`, 400); } });
-  expect(await readSets(missing, ['ranges'])).toEqual({ ranges: [] });
+  expect(await readSets(missing, ['ranges'])).toEqual({ ranges: [], candles: [] });
+});
+
+test('the candles of the userscript round-trip through fidelity_price_candles, go into the shown dataset and its print', async () => {
+  // made-up fund and closes (public repo)
+  const c = { asOf: '2026-11-24', close: 34, since: '2015-01-02', D: [['2026-11-20', 30, 30, 30], ['2026-11-23', 33, 33, 33], ['2026-11-24', 34, 34, 34]], W: [['2026-11-09', 19, 25, 25], ['2026-11-16', 26, 30, 30], ['2026-11-23', 33, 34, 34]], M: [['2026-09-01', 11, 40, 40], ['2026-10-01', 11, 41, 41], ['2026-11-01', 11, 34, 34]], Q: [null, ['2026-07-01', 11, 41, 40], ['2026-10-01', 11, 41, 34]], Y: [['2024-01-01', 11, 41, 41], ['2025-01-01', 11, 41, 41], ['2026-01-01', 11, 41, 34]], ath: [[41, '2015-01-31'], [41, '2015-01-31']], source: 'fidelity' as const } as unknown as import('../price-candles').SymbolCandles;
+  const candles = { AAAAX: c };
+  expect(PRICE_CANDLES.columns).toEqual(['symbol_name', 'as_of', 'close', 'since', 'candles_d', 'candles_w', 'candles_m', 'candles_q', 'candles_y', 'ath']);
+  expect(TAB_NAMES).toContain('fidelity_price_candles');
+  const cells = PRICE_CANDLES.toRow(candleRows(candles)[0]!);
+  expect(cells.slice(0, 5)).toEqual(['AAAAX', '2026-11-24', 34, '2015-01-02', '[["2026-11-20",30,30,30],["2026-11-23",33,33,33],["2026-11-24",34,34,34]]']);
+  const rows = candleRows(candles).map((r) => PRICE_CANDLES.fromRow(PRICE_CANDLES.toRow(r).map((x) => (typeof x === 'number' ? String(x) : x)))!);
+  expect(candlesFromRows(rows)).toEqual(candles);
+  // a broken cell drops its row, never the others
+  expect(candlesFromRows([{ ...rows[0]!, symbol: 'BBBBX', w: [['bad']] }, rows[0]!])).toEqual(candles);
+  const ranges = { AAAAX: { asOf: '2026-11-24', close: 34, since: '2015-01-02', low: [33, 11, 11, 11, 11, 11, 11, 11, 11], high: [34, 41, 41, 41, 41, 41, 41, 41, 41], source: 'fidelity' as const } };
+  const shown = datasetFromTabs(ds, { ranges: rangeRows(ranges), candles: rows })!;
+  expect(shown.candles).toEqual(candles);
+  expect(datasetFromTabs(shown, { ranges: [], candles: [] })!.candles).toEqual(candles); // an empty tab keeps the shown candles
+  const data = { ds: { ...ds, ranges, candles }, store };
+  expect(fingerprint('ranges', { ...data, ds: { ...data.ds, candles: { AAAAX: { ...c, close: 35 } } } })).not.toBe(fingerprint('ranges', data)!);
+  // written with the ranges, after them
+  const fake = fakeSheets();
+  const client = new SheetsClient({ fetch: fake.fetch, getToken: async () => 'tok', spreadsheetId: 'sheet' });
+  const { pushRanges } = await import('./sync');
+  const lines: string[] = [];
+  await pushRanges(client, data.ds, (l) => lines.push(l));
+  expect(lines).toEqual(['fidelity_price_ranges: 1 rows', 'fidelity_price_candles: 1 rows']);
 });
 
 test('the 401k daily balances: their own tab with the monthly columns, in the adp set, its print and its read', async () => {

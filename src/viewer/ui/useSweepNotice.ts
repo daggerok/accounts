@@ -6,6 +6,7 @@ import { CANDLES, candleToday, withCandles } from '../app/price-candles';
 import { announceSweeps } from '../app/sweep-notice';
 import { sweepLists } from '../app/sweeps-view';
 import { useFeed } from './useFeed';
+import { useFeedless } from './useFeedless';
 import { usePref } from './useStore';
 
 /**
@@ -19,8 +20,10 @@ export function useSweepNotice(ds: Dataset | null): void {
   const held = useMemo(() => heldSymbols(positions ?? []), [positions]);
   const state = useFeed(CANDLES, on && held.length > 0, held);
   const today = candleToday();
+  const own = ds?.candles;
+  useFeedless(held, null, state);
   useEffect(() => {
     if (!positions || !state) return;
-    announceSweeps(sweepLists(withCandles(positions, state), today).sell, today, on);
-  }, [positions, state, today, on]);
+    announceSweeps(sweepLists(withCandles(positions, state, own), today).sell, today, on);
+  }, [positions, state, own, today, on]);
 }

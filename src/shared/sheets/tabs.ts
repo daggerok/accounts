@@ -287,6 +287,24 @@ export const PRICE_RANGES = defineTab<PriceRangeRow>('fidelity_price_ranges', ([
   { key: 'since', kind: 'text' },
 ] as Col<PriceRangeRow>[]).concat(RANGE_COLUMNS.reduce<Col<PriceRangeRow>[]>((all, c) => all.concat([{ key: c.low, kind: 'num', optional: true }, { key: c.high, kind: 'num', optional: true }]), [])), (r) => r.symbol);
 
+// the candles D W M Q Y and the old ATH of the same funds and of the held stocks and ETFs no published feed has
+// (shared/price-candles.ts candlesOf, userscript/ranges-sync.ts), one row per symbol in the format of the published
+// candles.json: the day and price of the last close, the day of the first one, then each timeframe's three candles
+// [start, low, high, close] oldest first and the ATH before the previous and the current month; rewritten with the ranges
+export interface PriceCandleRow { symbol: string; asOf: string; close: number; since: string; d: unknown[]; w: unknown[]; m: unknown[]; q: unknown[]; y: unknown[]; ath: unknown[] }
+export const PRICE_CANDLES = defineTab<PriceCandleRow>('fidelity_price_candles', [
+  { key: 'symbol', as: 'symbol_name', kind: 'text' },
+  { key: 'asOf', kind: 'text' },
+  { key: 'close', kind: 'num' },
+  { key: 'since', kind: 'text' },
+  { key: 'd', as: 'candles_d', kind: 'json' },
+  { key: 'w', as: 'candles_w', kind: 'json' },
+  { key: 'm', as: 'candles_m', kind: 'json' },
+  { key: 'q', as: 'candles_q', kind: 'json' },
+  { key: 'y', as: 'candles_y', kind: 'json' },
+  { key: 'ath', kind: 'json' },
+], (r) => r.symbol);
+
 // Fidelity's own investment results per account and standard period (shared/performance.ts), rewritten after each read
 export const PERFORMANCE = defineTab<PerfRow>('fidelity_performance', [
   { key: 'account', as: 'account_number', kind: 'text' },
@@ -391,4 +409,4 @@ export const UPDATES = defineTab<UpdateRow>('fidelity_updates', [
   { key: 'script', as: 'script_version', kind: 'text', optional: true },
 ], (r) => r.set);
 
-export const TAB_NAMES = [ACCOUNTS.name, POSITIONS.name, BALANCES.name, TRANSACTIONS.name, TXN_SYNCED.name, BETAS.name, PRICE_RANGES.name, PERFORMANCE.name, TAX_SUMMARY.name, UPDATES.name, ADP_TRANSACTIONS.name, ADP_BALANCES.name, ADP_DAILY.name, WORKFORCE_PAY.name, WORKFORCE_W2.name];
+export const TAB_NAMES = [ACCOUNTS.name, POSITIONS.name, BALANCES.name, TRANSACTIONS.name, TXN_SYNCED.name, BETAS.name, PRICE_RANGES.name, PRICE_CANDLES.name, PERFORMANCE.name, TAX_SUMMARY.name, UPDATES.name, ADP_TRANSACTIONS.name, ADP_BALANCES.name, ADP_DAILY.name, WORKFORCE_PAY.name, WORKFORCE_W2.name];

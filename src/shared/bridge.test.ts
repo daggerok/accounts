@@ -88,6 +88,7 @@ test('every viewer message round-trips', () => {
     { type: 'accounts:login-set', site: 'adp', user: 'made-up-user', pass: 'made-up-pass' },
     { type: 'accounts:login-forget', site: 'fidelity' },
     { type: 'accounts:login-auto', site: 'fidelity', on: false },
+    { type: 'accounts:feedless', symbols: ['AAAA', 'BBB.B'] },
   ];
   // what postMessage carries is a structured clone of the object itself
   all.forEach((m) => expect(readViewerMessage(structuredClone(m))).toEqual(m));
@@ -106,9 +107,18 @@ test('a wrong viewer message is dropped', () => {
     { type: 'accounts:login-set', site: 'adp', user: 'u' },
     { type: 'accounts:login-forget' },
     { type: 'accounts:login-auto', site: 'adp' },
+    { type: 'accounts:feedless' },
+    { type: 'accounts:feedless', symbols: 'AAAA' },
+    { type: 'accounts:feedless', symbols: ['AAAA', 1] },
+    { type: 'accounts:feedless', symbols: ['<script>'] },
+    { type: 'accounts:feedless', symbols: ['aaaa'] },
+    { type: 'accounts:feedless', symbols: Array.from({ length: 201 }, (_, i) => `A${i}`) },
     { type: 'accounts:run', json: '{}' }, // a script message is not the viewer's
     { type: 'grid', json: '[]' },
   ].forEach((data) => expect(readViewerMessage(data)).toBeNull());
   // extra fields are not carried over
   expect(readViewerMessage({ type: 'accounts:hello', json: 'x' })).toEqual({ type: 'accounts:hello' });
+  // the feedless list comes back sorted, an empty one is a list too
+  expect(readViewerMessage({ type: 'accounts:feedless', symbols: ['CCCC', 'AAAA'] })).toEqual({ type: 'accounts:feedless', symbols: ['AAAA', 'CCCC'] });
+  expect(readViewerMessage({ type: 'accounts:feedless', symbols: [] })).toEqual({ type: 'accounts:feedless', symbols: [] });
 });

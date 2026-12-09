@@ -10,7 +10,7 @@ import { parseDataset, type Dataset } from '../../shared/model';
 import { createStore } from '../../shared/store';
 import type { Report } from '../../shared/contract';
 import { noticeFresh, noticeOf, pushNotice, type Notice } from '../../shared/notice';
-import { postToScript, readScriptMessage, type RunState } from '../../shared/bridge';
+import { FEEDLESS_MAX, postToScript, readScriptMessage, type RunState } from '../../shared/bridge';
 import { actionLog } from './action-audit';
 import type { Word } from '../../shared/notice-words';
 import { FIDELITY_TAB_NAME, MYKPLAN_ROOT, SUMMARY_URL } from '../../shared/sites';
@@ -50,6 +50,17 @@ export const panelOpen = createStore<boolean>(false);
 const NOTIFY_MIRROR = 'accounts.notify';
 const PANEL_MIRROR = 'accounts.panel-open';
 const mirrorSet = (key: string, on: boolean) => { try { localStorage.setItem(key, on ? 'on' : 'off'); } catch { /* private window */ } };
+// the held stocks and ETFs no published feed has (app/feeds.ts feedless): handed to the script, which reads their price
+// history from Fidelity once a day too (userscript/ranges-sync.ts); once a page and again on each change
+let feedlessSent: string | null = null;
+export function handFeedless(symbols: readonly string[] | null): void {
+  if (!symbols) return;
+  const list = symbols.slice(0, FEEDLESS_MAX);
+  const key = list.join(',');
+  if (key === feedlessSent) return;
+  feedlessSent = key;
+  postToScript({ type: 'accounts:feedless', symbols: list });
+}
 export function setPanelOpen(on: boolean): void {
   postToScript({ type: 'accounts:panel-set', on });
   panelOpen.set(on);
