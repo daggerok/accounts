@@ -125,8 +125,8 @@ export const CombinedSummary = memo(function CombinedSummary({ ds, accounts, adp
       <BalanceCard id="mix-balance" head="mix" pulse={mark(head?.balance, head?.total)} title={title}
         series={merged} of="mixPeriod" flows={flows} exact={exact} sources={sources} progress={progress} today={today} value={usd(head?.balance ?? sumUsd([f.balance, k.balance]))}
         lines={<>
-          <ChangeRow usd={head?.today} pct={head?.todayPct} text={t('Today')} />
           <PnlRows series={merged} of="mixPeriod" flows={flows} exact={exact} />
+          <ChangeRow usd={head?.today} pct={head?.todayPct} text={t('Today')} />
         </>}
         facts={<>
           <ReturnFacts facts={head ? { total: head.total, pct: head.totalPct, dividends: head.incomeKnown ? head.dividends : null, growth: head.incomeKnown ? head.growth : null } : { total: null, pct: null, dividends: null, growth: null }} />

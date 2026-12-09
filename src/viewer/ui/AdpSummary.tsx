@@ -109,7 +109,7 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today, rest:
       {!onlyRest && <div ref={left} className="xl:col-span-2">
       {/* the same card as Fidelity Summary (ui/BalanceCard.tsx); no Today line: the 401k has month ends and the last price
           day, no daily values (owner 2026-11-30: "Today is not applicable for ADP, but for period is"); the period line is
-          the gain without the money put in during it, the chosen one then YTD and 1Y (PnlRows). The facts are Fidelity's in
+          the gain without the money put in during it, All, YTD and the chosen one, the longest first (PnlRows). The facts are Fidelity's in
           the same rows: Total return, Growth, Dividends, Cost basis (what was put in) at the bottom; no Cash or Pending
           (owner: "cash is not applicable for 401k"), the read time in the tabs bar */}
       <BalanceCard id="adp-balance" head="adp" pulse={mark(value, gain)} title={t('ADP 401k')}

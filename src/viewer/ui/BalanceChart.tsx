@@ -35,8 +35,8 @@ export type Flows = readonly Flow[];
 export type { PeriodPref };
 
 /**
- * The P&L lines under the balance, rows of the card's Today table (owner 2026-11-24: under Today, aligned): the chosen
- * period, then YTD and 1Y (app/pnl.ts headPeriods, owner 2026-11-30)
+ * The P&L lines under the balance, rows of the card's Today table (owner 2026-11-24: aligned with Today): All, YTD and the
+ * chosen period, the longest first, Today under them (app/pnl.ts headPeriods, owner 2026-12-09)
  */
 // `exact`: the site's own P&L of a period when it has one (Fidelity's investment results), else the estimate from the flows
 export type Exact = (p: Period) => { change: number; pct: number | null } | null;
