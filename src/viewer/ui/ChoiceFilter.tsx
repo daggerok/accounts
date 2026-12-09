@@ -6,6 +6,7 @@ import { clearChoices, listButtons, pickAll, pickedChoices, toggleChoice, type C
 import { t } from '../app/i18n';
 import { SlidersIcon } from './icons';
 import { listSpot } from '../app/list-spot';
+import { Z } from './layers';
 
 // The quick list before a column's name (owner 2026-11-28, like the Type and Media lists of the twitter app; the sliders
 // icon before the name since 2026-12-06, it was a funnel after it): a list of the values the column holds, each with a
@@ -52,7 +53,7 @@ export function ChoiceFilter({ label, choices, value, onChange, match = 'exact' 
       {open && host && createPortal((
         <div ref={list} role="listbox" aria-multiselectable="true" aria-label={label} style={spot ? { left: spot.left, top: spot.top, maxHeight: spot.maxHeight } : { visibility: 'hidden' }}
           onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); } }}
-          className="fixed z-[70] min-w-48 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 text-left text-xs font-normal text-slate-800 shadow-lg dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" data-choice-list>
+          className={`fixed ${Z.tip} min-w-48 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 text-left text-xs font-normal text-slate-800 shadow-lg dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100`} data-choice-list>
           {choices.map((c) => {
             const on = picked.indexOf(c) >= 0;
             return (

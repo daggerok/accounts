@@ -5,6 +5,7 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { MIN_THUMB, gutterBars, movedAxes, scrollFor } from './gutter-bars';
+import { Z } from '../ui/layers';
 
 // a wide window with the 24 px gutter: the card fills the page down to the footer strip, the table box sits inside it
 const view = { width: 1456, height: 829 };
@@ -73,11 +74,10 @@ test('a scroll down shows only the bars that scroll down, a sideways one only th
 
 test('a control in a gutter (Clear Filters) is drawn over the bars, the bars under the sticky tabs panel', () => {
   const css = readFileSync(join(__dirname, '..', 'index.css'), 'utf8');
-  const app = readFileSync(join(__dirname, '..', 'ui', 'App.tsx'), 'utf8');
   const z = (re: RegExp, text: string): number => Number(text.match(re)?.[1]);
   const bars = z(/\.gutter-bar \{[^}]*z-index: (\d+)/, css);
   const control = z(/\[data-over-bars\] \{[^}]*z-index: (\d+)/, css);
-  const tabs = z(/ref=\{tabsBox\} className=\{`z-(\d+)/, app);
+  const tabs = z(/z-(\d+)/, Z.tabs); // the tabs panel rung of ui/layers.ts
   expect(bars).toBeGreaterThan(10); // over the cards' sticky parts and z-10 controls
   expect(control).toBeGreaterThan(bars);
   expect(tabs).toBeGreaterThan(control); // the tabs panel and its menus cover both when the page scrolls under it

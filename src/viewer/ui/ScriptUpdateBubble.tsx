@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../app/i18n';
 import { bubbleSpot } from '../app/update-bubble';
 import { isOlder } from '../app/version';
+import { Z } from './layers';
 
 /** the element the arrow points at: 👀 when it is drawn, ☰ on a phone where the buttons are folded away */
 function anchorOf(): HTMLElement | null {
@@ -47,7 +48,7 @@ export function ScriptUpdateBubble({ installed, served }: { installed: string | 
   if (!due) return null;
   return (
     <div ref={ref} role="status" data-script-update={served}
-      className="absolute top-full z-[60] mt-2 w-[min(20rem,100%)] rounded-2xl border border-blue-300 bg-white px-4 py-3 text-sm text-slate-700 shadow-lg dark:border-blue-500/50 dark:bg-slate-900 dark:text-slate-200"
+      className={`absolute top-full ${Z.over} mt-2 w-[min(20rem,100%)] rounded-2xl border border-blue-300 bg-white px-4 py-3 text-sm text-slate-700 shadow-lg dark:border-blue-500/50 dark:bg-slate-900 dark:text-slate-200`}
       style={{ right: spot.right }}>
       <span aria-hidden="true" className="absolute -top-[7px] h-3 w-3 rotate-45 border-l border-t border-blue-300 bg-white dark:border-blue-500/50 dark:bg-slate-900" style={{ right: spot.arrow - 6 }} />
       <p className="m-0 font-semibold text-slate-900 dark:text-white">{t('Script {version} is out', { version: served })}</p>

@@ -4,6 +4,7 @@ import { trapIndex } from '../app/focus';
 import { t } from '../app/i18n';
 import { frameKeys } from './frameKeys';
 import { CORNER_BUTTON, CloseIcon } from './icons';
+import { Z } from './layers';
 
 // A card or a chart drawn big on top of the page (owner 2026-11-23: maximize and minimize for every plate where it makes
 // sense; ✕, a click anywhere outside or Esc puts it back). Zoom in and out (owner 2026-11-24: "I want to see some
@@ -111,7 +112,7 @@ export function Zoom({ open, title, onClose, children, tools, origin, size = 'wi
   // drawn into <body>, not inside the card: a card in the packed columns with its own view-transition layer would let
   // the next card paint over the window (owner 2026-11-24 found it)
   return createPortal((
-    <div ref={root} className="fixed inset-0 z-50 flex items-center justify-center p-4 lg:p-6" role="dialog" aria-modal="true" aria-label={title} data-chart-zoom
+    <div ref={root} className={`fixed inset-0 ${Z.zoom} flex items-center justify-center p-4 lg:p-6`} role="dialog" aria-modal="true" aria-label={title} data-chart-zoom
       style={parked ? { visibility: 'hidden' } : undefined} inert={parked} aria-hidden={parked || undefined} data-parked={parked ? 'on' : undefined}>
       <div ref={back} className="absolute inset-0 bg-slate-950/60" onClick={onClose} />
       <div ref={panel} className={`card relative flex max-h-full w-full ${WIDTH[size]} flex-col gap-3 ${SCROLL[size]}`} style={{ transformOrigin: 'top left' }}>

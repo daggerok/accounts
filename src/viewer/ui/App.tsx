@@ -52,6 +52,7 @@ import { useStore } from './useStore';
 import { useTheme } from './useTheme';
 import { PHONE_QUERY, useMedia } from './useMedia';
 import { useSweepNotice } from './useSweepNotice';
+import { Z } from './layers';
 
 const TAB_PANEL = 'main-tabpanel';
 
@@ -268,7 +269,7 @@ export function App() {
     <div ref={pageBox} className={`flex h-dvh flex-col font-sans ${flow ? 'overflow-y-auto' : ''}`} data-page={flow ? 'flow' : 'fixed'}>
       {/* the line of the pages over the scrolled Summary of a phone: it takes no room, so its coming moves nothing */}
       {flow && (
-        <div className="sticky top-0 z-30 h-0" data-line-over={past ? 'shown' : 'hidden'}>
+        <div className={`sticky top-0 ${Z.over} h-0`} data-line-over={past ? 'shown' : 'hidden'}>
           <div className={`absolute inset-x-0 top-0 bg-slate-100 px-4 pt-2 transition-opacity duration-200 dark:bg-slate-950 ${past ? 'opacity-100' : 'pointer-events-none opacity-0'}`} inert={!past}>
             <TabLine tabs={tabList} open={open} name={tabName} onPick={(tab) => (tab === open ? pageBox.current?.scrollTo({ top: 0, behavior: 'smooth' }) : pick(tab))} />
           </div>
@@ -354,7 +355,7 @@ export function App() {
           {/* it lives in the scrolling part and sticks to its top with the gutter above it, so the tabs never scroll away; the
               open ⚙️ Settings lie over it (owner 2026-11-27: "settings menu should appeared above tabs panel, not below") */}
           {have && (
-            <div ref={tabsBox} className={`z-20 bg-slate-100 dark:bg-slate-950 lg:pt-6 ${flow ? 'relative' : 'sticky top-0'} ${flat ? 'pt-2' : 'pt-4'}`} data-tabs-wrap>
+            <div ref={tabsBox} className={`${Z.tabs} bg-slate-100 dark:bg-slate-950 lg:pt-6 ${flow ? 'relative' : 'sticky top-0'} ${flat ? 'pt-2' : 'pt-4'}`} data-tabs-wrap>
             {/* squashed above the scrolled Positions rows: the line of the pages in place of the panel */}
             {flat && <TabLine tabs={tabList} open={open} name={tabName} onPick={(tab) => (tab === open ? setHeld(true) : pick(tab))} />}
             <div className={`flex-wrap items-center justify-between gap-x-6 gap-y-1 rounded-2xl border border-slate-200 bg-white px-6 py-2 dark:border-slate-700 dark:bg-slate-900 ${flat ? 'hidden' : 'flex'}`} data-tabs-panel>

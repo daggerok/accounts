@@ -1,6 +1,7 @@
 /// <reference lib="esnext" />
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ICON_BUTTON } from './icons';
+import { Z } from './layers';
 
 // A button that opens a short list of actions under itself (Export and Import in ⚙️ Settings, owner 2026-11-27).
 // A click on an item, a click elsewhere or Esc closes it; ArrowDown and ArrowUp walk the items. With `icon` it is an icon
@@ -43,7 +44,7 @@ export function MenuButton({ label, icon, title, items, active, onPick, name }: 
         {icon ?? label}
       </button>
       {open && (
-        <div ref={menu} role="menu" className={`absolute ${right ? 'right-0' : 'left-0'} top-full z-30 mt-1 min-w-56 rounded-lg border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-600 dark:bg-slate-800`} data-align={right ? 'right' : 'left'}>
+        <div ref={menu} role="menu" className={`absolute ${right ? 'right-0' : 'left-0'} top-full ${Z.over} mt-1 min-w-56 rounded-lg border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-600 dark:bg-slate-800`} data-align={right ? 'right' : 'left'}>
           {items.map((it) => (
             <button key={it.key} type="button" role="menuitem" data-menu-item={it.key} onClick={() => { setOpen(false); onPick(it.key); }}
               className="block w-full rounded-md px-3 py-2 text-left text-xs hover:bg-slate-100 focus:bg-slate-100 focus:outline-none dark:hover:bg-slate-700 dark:focus:bg-slate-700">
