@@ -2,9 +2,10 @@
 import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { tipSpot, type TipSpot } from '../app/tip-spot';
+import { Z } from './layers';
 
 /** the tooltip's look: the see-through surface of the popups, small text, bold words a step brighter */
-export const TIP_CLASS = 'how-tip fixed z-[70] flex flex-col gap-1.5 overflow-auto glass rounded-xl border border-slate-200 px-4 py-3 text-xs text-slate-600 shadow-lg dark:border-slate-700 dark:text-slate-300 [&_b]:font-semibold [&_b]:text-slate-800 dark:[&_b]:text-slate-100';
+export const TIP_CLASS = `how-tip fixed ${Z.tip} flex flex-col gap-1.5 overflow-auto glass rounded-xl border border-slate-200 px-4 py-3 text-xs text-slate-600 shadow-lg dark:border-slate-700 dark:text-slate-300 [&_b]:font-semibold [&_b]:text-slate-800 dark:[&_b]:text-slate-100`;
 
 /**
  * A tooltip over the page at its anchor (owner 2026-12-06: "better to show tooltip on hover, not change a size of the
