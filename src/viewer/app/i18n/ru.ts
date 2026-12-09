@@ -393,7 +393,7 @@ export const RU: Record<string, string> = {
   'Sections of the ticker page': 'Разделы страницы тикера',
   'Previous sections': 'Предыдущие разделы',
   'Next sections': 'Следующие разделы',
-  'On: the wheel over a chart goes down to the page until you click the chart. Off: the wheel always zooms the chart': 'Вкл: колесо над графиком ведёт вниз к странице, пока не щёлкнешь по графику. Выкл: колесо всегда масштабирует график',
+  'On: the wheel over a chart scrolls the window until you click the chart. Off: the wheel always zooms the chart': 'Вкл: колесо над графиком прокручивает окно, пока не щёлкнешь по графику. Выкл: колесо всегда масштабирует график',
   'Chart intervals': 'Интервалы графика',
   'Several at once, the charts in the order clicked; none on: all three': 'Можно несколько сразу, графики в порядке нажатия; ни одного: все три',
   'Back to the standard view': 'Вернуть обычный вид',

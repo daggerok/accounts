@@ -41,8 +41,11 @@ export function readEmbedTabs(data: unknown, origin: string, ticker: string, all
   return { name, tabs, active, hosted: m.hosted === true };
 }
 
-/** the window's answer: it draws the title and the tab strip of `ticker` */
-export const hostHead = (ticker: string): { source: 'stocks-host'; ticker: string; head: 'tabs' } => ({ source: HOST_SOURCE, ticker: ticker.toUpperCase(), head: 'tabs' });
+/**
+ * the window's answer: it draws the title and the tab strip of `ticker`, and scrolls itself (`top: 'scroll'`), so the page
+ * hands it the scroll at its top instead of counting a pull there (ui/FundScroll.tsx)
+ */
+export const hostHead = (ticker: string): { source: 'stocks-host'; ticker: string; head: 'tabs'; top: 'scroll' } => ({ source: HOST_SOURCE, ticker: ticker.toUpperCase(), head: 'tabs', top: 'scroll' });
 /** a click on a head pill: the page jumps to `tab` */
 export const hostTab = (ticker: string, tab: string): { source: 'stocks-host'; ticker: string; tab: string } => ({ source: HOST_SOURCE, ticker: ticker.toUpperCase(), tab });
 /** the pills the head draws: only once the page said it hides its own strip */

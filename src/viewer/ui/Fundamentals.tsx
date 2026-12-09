@@ -12,7 +12,7 @@ import { pickCompanyName } from '../app/company-name';
 import { headTabs } from '../app/embed-tabs';
 import { preloadPage } from '../app/page-preload';
 import { FUND_VIEWS, TV_INTERVALS, focusChart, tvChartUrl, unfocusChart, type FundView, type TvInterval } from '../app/tv-chart';
-import type { DeckWhy } from '../app/fund-deck';
+import type { ScrollMove, ScrollWhy } from '../app/fund-scroll';
 import { MultiPills } from './MultiPills';
 import { TipLink } from './TipLink';
 import { useWidth } from './useWidth';
@@ -21,7 +21,7 @@ import { Pills } from './Pills';
 import { Switch } from './Switch';
 import { CORNER_BUTTON, ExpandIcon, ResetIcon, ShrinkIcon } from './icons';
 import { FrameLoading } from './FrameLoading';
-import { FundDeck } from './FundDeck';
+import { FundScroll } from './FundScroll';
 import { SplitPanes } from './SplitPanes';
 import { TvChart } from './TvChart';
 import { TvShield } from './TvShield';
@@ -112,16 +112,17 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
 /** the window of one symbol: the charts or the ticker page in a Zoom, grown out of the button `from` */
 function FundamentalsWindow({ p, open, kept, title, from, onClose }: { p: Position; open: boolean; kept: boolean; title: string; from: React.RefObject<HTMLButtonElement | null>; onClose: () => void }) {
   const [drawn, setDrawn] = useState(0);
-  // the charts and the ticker page are two views of one deck (ui/FundDeck.tsx, app/fund-deck.ts): what moved it last says
-  // how the next view comes in; each view is drawn from its first visit on (the page also from a hover of the rail) and
-  // stays drawn, so the charts keep their zoom and the page its scroll
-  const [why, setWhy] = useState<DeckWhy>('pill');
-  // a window drawn already and opened again comes in with the pill, as a new one does
-  useEffect(() => { if (open) setWhy('pill'); }, [open]);
-  const go = (to: FundView, w: DeckWhy): void => { setWhy(w); setPrefs({ fundamentalsView: to }); };
+  // the charts and the ticker page are two views of one scroll (ui/FundScroll.tsx, app/fund-scroll.ts): each view is drawn
+  // from its first visit on (the page also from a hover of the rail or the first pixel scrolled toward it) and stays drawn,
+  // so the charts keep their zoom and the page its scroll
   const [seen, setSeen] = useState({ chart: false, page: false });
+  const near = (v: FundView): void => setSeen((s) => (s[v] ? s : { ...s, [v]: true }));
   const language = useStore(lang);
   const pr = usePrefs('fundamentalsBefore', 'fundamentalsIntervals', 'fundamentalsSplit', 'fundamentalsView', 'tvShield');
+  // the last view asked for by the pill, the rail or the Stocks page: a new n scrolls the window there (what asked says how,
+  // the end of the page brings the chart in from below)
+  const [move, setMove] = useState<ScrollMove>({ to: pr.fundamentalsView, why: 'pill', n: 0 });
+  const go = (to: FundView, why: ScrollWhy): void => { setMove((m) => ({ to, why, n: m.n + 1 })); setPrefs({ fundamentalsView: to }); };
   const [charts, chartsWidth] = useWidth<HTMLElement>();
   // the words only while they fit on the title's line (owner 2026-12-03: "if we make window smaller we should start seeing
   // M W D", then "you started shortener too early", "lets start short charts M W D first, then F and C"): every look of the
@@ -140,7 +141,7 @@ function FundamentalsWindow({ p, open, kept, title, from, onClose }: { p: Positi
   useEffect(() => { if (open) setSeen((s) => (s[view] ? s : { ...s, [view]: true })); }, [open, view]);
   // the ticker page starts loading right after the charts have (owner 2026-12-08: "right after we loadded trading view chart
   // we must start preload othrs ... to have it already smooth view when its needed", "it would be nice to preload before we
-  // get into the point when we need this data already"): it stays hidden behind the charts (ui/FundDeck.tsx) and is
+  // get into the point when we need this data already"): it waits under the charts (ui/FundScroll.tsx) and is
   // mounted once every chart on screen has shown, so the later switch to Fundamentals finds it drawn
   const shown = shownPicked(pr.fundamentalsIntervals, TV_INTERVALS);
   const [shownCharts, setShownCharts] = useState<ReadonlySet<string>>(new Set());
@@ -195,7 +196,7 @@ function FundamentalsWindow({ p, open, kept, title, from, onClose }: { p: Positi
         {/* the shield over the charts on or off (owner 2026-12-08: "its good to have a toggle on/off for that cklick scroll in
             tradingview functionality", ui/TvShield.tsx), only for a mouse or a trackpad like the shield itself */}
         {chart && (
-          <span className="hidden [@media(pointer:fine)]:inline-flex" title={t('On: the wheel over a chart goes down to the page until you click the chart. Off: the wheel always zooms the chart')}>
+          <span className="hidden [@media(pointer:fine)]:inline-flex" title={t('On: the wheel over a chart scrolls the window until you click the chart. Off: the wheel always zooms the chart')}>
             <Switch checked={pr.tvShield} onChange={live ? (on) => setPrefs({ tvShield: on }) : off} className="whitespace-nowrap text-xs font-medium text-slate-600 dark:text-slate-300" trackClassName={pr.tvShield ? 'text-brand' : ''}>{t('Click for TradingView')}</Switch>
           </span>
         )}
@@ -237,10 +238,10 @@ function FundamentalsWindow({ p, open, kept, title, from, onClose }: { p: Positi
         {shown.map((iv) => (
           // ⤢ in each chart's top right corner, over its price scale: only this chart (focusChart); on a single
           // chart that came from several, ⤡ brings them back. The chart keeps its key, so its zoom stays. Over the
-          // chart a shield takes the wheel down to the page until the chart is clicked (ui/TvShield.tsx)
+          // chart a shield keeps the wheel for the window's scroll until the chart is clicked (ui/TvShield.tsx)
           <div key={`${iv}-${drawn}`} className="relative h-full w-full" data-tv-pane={iv}>
             <TvChart ticker={ticker} interval={iv} onShown={() => chartShown(iv)} dark={dark} language={language} className="h-full w-full overflow-hidden rounded-lg" loading={t('Loading {symbol} chart…', { symbol: p.symbol })} failed={t('Could not load the {symbol} chart', { symbol: p.symbol })} />
-            <TvShield on={pr.tvShield} onPage={() => go('page', 'rail')} hint={t('Click the chart to zoom with the wheel')} resetOn={view} />
+            <TvShield on={pr.tvShield} hint={t('Click the chart to zoom with the wheel')} resetOn={view} />
             {shown.length > 1
               ? <button type="button" className={PANE_BUTTON} title={t('Only this chart')} aria-label={t('Only this chart')} onClick={() => focus(iv)} data-tv-focus={iv}><ExpandIcon /></button>
               : back && <button type="button" className={PANE_BUTTON} title={t('Back to the charts before')} aria-label={t('Back to the charts before')} onClick={() => setPrefs({ fundamentalsIntervals: back, fundamentalsBefore: [] })} data-tv-unfocus><ShrinkIcon /></button>}
@@ -257,8 +258,8 @@ function FundamentalsWindow({ p, open, kept, title, from, onClose }: { p: Positi
   );
   return (
     <Zoom open={open} keep={kept} title={title} heading={heading} flow sub={name} origin={from} onClose={onClose} tools={tools}>
-      <FundDeck view={view} why={why} boxRef={charts} chart={seen.chart && chartView} page={seen.page && pageView} onRail={() => go('page', 'rail')}
-        onWarm={() => setSeen((s) => (s.page ? s : { ...s, page: true }))} railLabel={t('Fundamentals')} railTitle={t('Down to the fundamentals page')} />
+      <FundScroll view={view} move={move} open={open} boxRef={charts} chart={seen.chart && chartView} page={seen.page && pageView}
+        onView={(v) => setPrefs({ fundamentalsView: v })} onNear={near} onRail={() => go('page', 'rail')} railLabel={t('Fundamentals')} railTitle={t('Down to the fundamentals page')} />
     </Zoom>
   );
 }
