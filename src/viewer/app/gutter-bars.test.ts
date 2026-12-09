@@ -4,7 +4,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { MIN_THUMB, gutterBars, movedAxes, sameBars, scrollFor, scrollMoves } from './gutter-bars';
+import { MIN_THUMB, gutterBars, movedAxes, sameBars, scrollFor, scrollMoves, scrollOf } from './gutter-bars';
 import { Z } from '../ui/layers';
 
 // a wide window with the 24 px gutter: the card fills the page down to the footer strip, the table box sits inside it
@@ -108,4 +108,12 @@ test('scrollMoves: the page and a scroller around the box, not another table or 
   expect(scrollMoves(other, el)).toBe(false);
   expect(scrollMoves(el, el)).toBe(false);
   expect(scrollMoves(null, el)).toBe(false);
+});
+
+test('scrollOf takes the way down from a virtual scroll when there is one', () => {
+  const el = { scrollTop: 5, scrollLeft: 7, scrollHeight: 1600, scrollWidth: 900, clientHeight: 800, clientWidth: 600 };
+  const own = { top: 5, left: 7, height: 1600, width: 900, clientHeight: 800, clientWidth: 600 };
+  expect(scrollOf(el)).toEqual(own);
+  expect(scrollOf(el, { top: 2000, height: 4800, clientHeight: 800 })).toEqual({ top: 2000, left: 7, height: 4800, width: 900, clientHeight: 800, clientWidth: 600 });
+  expect(scrollOf(el, null)).toEqual(own);
 });

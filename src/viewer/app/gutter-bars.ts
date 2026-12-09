@@ -10,6 +10,25 @@
 export interface Rect { left: number; top: number; right: number; bottom: number }
 /** what the box scrolls: its scroll position, its content size and its visible size */
 export interface Scroll { top: number; left: number; height: number; width: number; clientHeight: number; clientWidth: number }
+/** the vertical part of a scroll */
+export interface VerticalScroll { top: number; height: number; clientHeight: number }
+/**
+ * A box whose scroll down is more than its element's (the Fundamentals window: its own scroll and the page inside a
+ * frame, app/fund-bars.ts): `read` what the bars show now, `scrollTo` a drag or a press on a bar, `subscribe` is told
+ * when `read` changed without a scroll event of the element (it returns the unsubscribe), `hold` while a bar is held
+ */
+export interface VirtualScroll { read(): VerticalScroll; scrollTo(top: number): void; subscribe(changed: () => void): () => void; hold?(on: boolean): void }
+/** the scroll sizes of an element */
+export interface BoxScroll { scrollTop: number; scrollLeft: number; scrollHeight: number; scrollWidth: number; clientHeight: number; clientWidth: number }
+/** what a box scrolls: its element's, the way down replaced by `v` when it has one */
+export const scrollOf = (el: BoxScroll, v?: VerticalScroll | null): Scroll => ({
+  top: v ? v.top : el.scrollTop,
+  left: el.scrollLeft,
+  height: v ? v.height : el.scrollHeight,
+  width: el.scrollWidth,
+  clientHeight: v ? v.clientHeight : el.clientHeight,
+  clientWidth: el.clientWidth,
+});
 /**
  * A track: `cross` the middle of the gutter across the bar (x of a vertical one, y of a horizontal one), `start` and
  * `len` the track along the bar, `thumb` the thumb's length and `at` its offset from the track's start
