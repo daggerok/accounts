@@ -116,7 +116,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
   // left, the order chips on the right (owner 2026-12-01: "intervals move below"); the unit $ or % is the % $ switch by ⤢
   const divOrder = (className: string) => (
     <div className={`flex flex-wrap items-center justify-between gap-2 ${className}`} data-div-order>
-      {/* how far: ahead DTM 1M DTQ 1Q, back MTD 1M QTD 1Q; each side keeps its own (Upcoming or Past is by the title) */}
+      {/* how far: ahead MTD 1M QTD 1Q (to the end of the month or quarter), back MTD 1M QTD 1Q (from its start); each side keeps its own (Upcoming or Past is by the title) */}
       <div className="flex flex-wrap items-center gap-2" data-div-when>
         {past
           ? <Pills items={PAST_WINDOWS} value={pr.dividendsPastWindow} label={t('Dividends since')} labelOf={(w) => w} onChange={(w) => animate(() => setPrefs({ dividendsPastWindow: w }))} />

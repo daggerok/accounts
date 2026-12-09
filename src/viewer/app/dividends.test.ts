@@ -29,21 +29,23 @@ test('upcomingDividends: one row per symbol across accounts, shares summed, earl
   expect(rows[0]!.exDate).toBe('2026-11-26');
 });
 
-test('upcoming dividends look ahead to the end of the month or quarter, or one or three months, DTM by default', () => {
-  expect(windowEnd('2026-11-24', 'DTM')).toBe('2026-11-30');
+test('upcoming dividends look ahead to the end of the month or quarter, or one or three months, MTD by default', () => {
+  expect(windowEnd('2026-11-24', 'MTD')).toBe('2026-11-30');
   expect(windowEnd('2026-11-24', '1M')).toBe('2026-12-24');
-  expect(windowEnd('2026-11-24', 'DTQ')).toBe('2026-12-31');
+  expect(windowEnd('2026-11-24', 'QTD')).toBe('2026-12-31');
   expect(windowEnd('2026-11-24', '1Q')).toBe('2027-02-24');
-  expect(windowEnd('2027-01-05', 'DTQ')).toBe('2027-03-31');
-  expect(asDivWindow('DTQ')).toBe('DTQ');
-  expect(asDivWindow('30D')).toBe('DTM');
-  // the names before DTM and DTQ (owner 2026-12-02: MTD ahead of today "doesnt make sense"), kept in old prefs
-  expect(asDivWindow('MTD')).toBe('DTM');
-  expect(asDivWindow('QTD')).toBe('DTQ');
+  expect(windowEnd('2027-01-05', 'QTD')).toBe('2027-03-31');
+  expect(asDivWindow('QTD')).toBe('QTD');
+  expect(asDivWindow('30D')).toBe('MTD');
+  // the names of 2026-12-02, kept in old prefs
+  expect(asDivWindow('DTM')).toBe('MTD');
+  expect(asDivWindow('QTD')).toBe('QTD');
+  expect(asDivWindow('MTD')).toBe('MTD');
+  expect(asDivWindow('QTD')).toBe('QTD');
   expect(asDivWindow('3M')).toBe('1Q'); // the name before 1Q, kept in old prefs
   const pos = (symbol: string, exDate: string): Position => ({ account: 'A', kind: 'position', symbol, description: '', quantity: 1, exDate, fields: {} });
   const ps = [pos('NOV', '2026-11-28'), pos('DEC', '2026-12-10'), pos('FEB', '2027-02-01')];
-  expect(upcomingDividends(ps, '2026-11-24', windowEnd('2026-11-24', 'DTM')).map((p) => p.symbol)).toEqual(['NOV']);
+  expect(upcomingDividends(ps, '2026-11-24', windowEnd('2026-11-24', 'MTD')).map((p) => p.symbol)).toEqual(['NOV']);
   expect(upcomingDividends(ps, '2026-11-24', windowEnd('2026-11-24', '1Q')).map((p) => p.symbol)).toEqual(['NOV', 'DEC', 'FEB']);
 });
 

@@ -34,21 +34,21 @@ export function upcomingDividends(ps: Position[], today: string, last = addDays(
  * default; then 3M named 1Q): to the end of this month, a month from today, to the end of this quarter, three months
  * (one quarter) from today
  */
-// ahead of today they are DTM and DTQ, to the end of the month or the quarter (owner 2026-12-02: "MTD for upcoming
-// period doesnt make sense so it must be DTM instead"); a saved MTD or QTD becomes DTM or DTQ
-export const DIV_WINDOWS = ['DTM', '1M', 'DTQ', '1Q'] as const;
+// ahead of today MTD and QTD mean to the end of the month or the quarter (owner 2026-12-02 asked for DTM and DTQ, then
+// 2026-12-09: "DTM and DTW is wrong, must be MTD and QTD"); a saved DTM or DTQ becomes MTD or QTD
+export const DIV_WINDOWS = ['MTD', '1M', 'QTD', '1Q'] as const;
 
 export type DivWindow = (typeof DIV_WINDOWS)[number];
 
-const OLD_WINDOWS: Record<string, DivWindow> = { MTD: 'DTM', QTD: 'DTQ', '3M': '1Q' };
+const OLD_WINDOWS: Record<string, DivWindow> = { DTM: 'MTD', DTQ: 'QTD', '3M': '1Q' };
 
-export const asDivWindow = (v: unknown): DivWindow => OLD_WINDOWS[String(v)] ?? oneOf(DIV_WINDOWS, v, 'DTM');
+export const asDivWindow = (v: unknown): DivWindow => OLD_WINDOWS[String(v)] ?? oneOf(DIV_WINDOWS, v, 'MTD');
 
 export function windowEnd(today: string, w: DivWindow): string {
   if (w === '1M') return addMonths(today, 1);
   if (w === '1Q') return addMonths(today, 3);
   const b = periodBounds(today);
-  return w === 'DTM' ? b.month[1] : b.quarter[1];
+  return w === 'MTD' ? b.month[1] : b.quarter[1];
 }
 
 /**
