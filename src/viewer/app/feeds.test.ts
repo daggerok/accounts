@@ -4,8 +4,9 @@
 // The hub index in the feed loader (owner 2026-12-08 PERF4): only the brand files of the held symbols are read, every brand
 // without a fresh index. A fake fetcher counts the requests; made-up brands, tickers and prices, no network
 import { expect, test } from 'bun:test';
+import type { Position } from '../../shared/model';
 import { RANGE_WINDOWS } from '../../shared/price-ranges';
-import { BRANDS_URL, INDEX_MAX_AGE_MS, INDEX_URL, feedFromJson, feedLog, feedToJson, indexedBrands, loadFeed, parseFeedIndex, type Fetcher } from './feeds';
+import { BRANDS_URL, INDEX_MAX_AGE_MS, INDEX_URL, feedFromJson, feedLog, feedToJson, heldSymbols, indexedBrands, loadFeed, parseFeedIndex, type Fetcher } from './feeds';
 import { CANDLES_KIND, STOCKS_CANDLES_URL } from './price-candles';
 import { RANGES_KIND, STOCKS_RANGES_URL } from './price-ranges';
 
@@ -38,7 +39,7 @@ const fake = (table: Record<string, unknown>, seen: string[] = []): Fetcher => a
   const body = table[u];
   return new Response(typeof body === 'string' ? body : JSON.stringify(body), { status: 200 });
 };
-const HELD = ['AAAA', 'BRK/B', 'EEEE', 'FFFFX', 'GGGG'];
+const HELD = ['AAAA', 'BRK/B', 'EEEE', 'GGGG'];
 
 test('with a fresh index only the brands of the held symbols are read: 31 requests -> held brands + 2', async () => {
   const seen: string[] = [];
@@ -56,7 +57,7 @@ test('with a fresh index only the brands of the held symbols are read: 31 reques
   expect(feedFromJson(RANGES_KIND, feedToJson(RANGES_KIND, s))).toEqual(s);
 });
 
-test('a missing, unreadable or 2 days old index reads every brand, as before; the same entries come out', async () => {
+test('a missing, unreadable or 8 days old index reads every brand, as before; the same entries come out', async () => {
   const fresh = await loadFeed(RANGES_KIND, HELD, fake(files(index(NOW))), NOW);
   for (const idx of [undefined, '{"schemaVersion": 1, "asOf"', { not: 'an index' }, index(NOW - INDEX_MAX_AGE_MS - 1), index(NOW, { schemaVersion: 2 })]) {
     const seen: string[] = [];
@@ -79,16 +80,63 @@ test('a brand the hub could not read is read whatever is held; no held symbol in
   const seen: string[] = [];
   await loadFeed(RANGES_KIND, ['AAAA'], fake(files(index(NOW, { missing: ['Brand-09', 'Nobody'] })), seen), NOW);
   expect(seen.sort()).toEqual([INDEX_URL, STOCKS_RANGES_URL, url('09')].sort());
-  // a stale ETF entry of an earlier load is not kept when the index says no brand holds the symbol any more
+  // a stale ETF entry of an earlier load is not kept when the index says no brand holds the symbol any more (EEEE is not held now)
   const prev = await loadFeed(RANGES_KIND, ['AAAA', 'EEEE'], fake(files(undefined)), NOW - 7 * 60 * 60 * 1000);
   expect(Object.keys(prev.bySource.etfs)).toEqual(['EEEE']);
   const moved = index(NOW, { sources: {} });
   const seen2: string[] = [];
-  const s = await loadFeed(RANGES_KIND, ['AAAA', 'EEEE'], fake(files(moved), seen2), NOW, prev);
+  const s = await loadFeed(RANGES_KIND, ['AAAA'], fake(files(moved), seen2), NOW, prev);
   expect(seen2.sort()).toEqual([INDEX_URL, STOCKS_RANGES_URL].sort());
   expect(s.bySource.etfs).toEqual({});
   expect(s.loadedAt).toBe(NOW);
   expect(s.read).toEqual({ files: 1, of: 30, index: ISO(NOW) });
+});
+
+const pos = (symbol: string, securityType: string): Position => ({ account: 'A1', kind: 'position', symbol, description: symbol, securityType, fields: {} });
+
+test('an index 6 days old is used, 8 days old reads every brand (7 days is the limit)', async () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  expect(INDEX_MAX_AGE_MS).toBe(7 * DAY);
+  const seen: string[] = [];
+  await loadFeed(RANGES_KIND, HELD, fake(files(index(NOW - 6 * DAY)), seen), NOW);
+  expect(seen.length).toBe(6);
+  const seen8: string[] = [];
+  const s = await loadFeed(RANGES_KIND, HELD, fake(files(index(NOW - 8 * DAY)), seen8), NOW);
+  expect(seen8.length).toBe(1 + 1 + 1 + 29);
+  expect(s.read).toEqual({ files: 30, of: 30, index: null });
+});
+
+test('a held ETF missing from the index and from Stocks reads every brand, for that load, and says why', async () => {
+  const seen: string[] = [];
+  // NEWW is a fund a brand added after the index was built: Brand-21 has it, the index does not
+  const table = files(index(NOW));
+  table[url('21')] = feed({ NEWW: entry(33) });
+  const s = await loadFeed(RANGES_KIND, [...HELD, 'NEWW'], fake(table, seen), NOW);
+  expect(seen.length).toBe(1 + 1 + 29); // the index, Stocks, every brand once (the four held ones are not read twice)
+  expect(new Set(seen).size).toBe(seen.length);
+  expect(seen).not.toContain(BRANDS_URL);
+  expect(Object.keys(s.bySource.etfs).sort()).toEqual(['BRK-B', 'EEEE', 'GGGG', 'NEWW']);
+  expect(s.read).toEqual({ files: 30, of: 30, index: ISO(NOW), gap: 1 });
+  expect(feedLog(RANGES_KIND, s)).toBe(`accounts feeds: ranges.json from 30 of 30 sources (hub index of ${ISO(NOW)}; 1 held symbols not in the index, read every brand)`);
+  expect(feedFromJson(RANGES_KIND, feedToJson(RANGES_KIND, s))).toEqual(s);
+  // the next load, with the index rebuilt, is narrow again
+  const seen2: string[] = [];
+  await loadFeed(RANGES_KIND, [...HELD, 'NEWW'], fake(table, seen2), NOW + 7 * 60 * 60 * 1000, s);
+  expect(seen2.length).toBe(1 + 1 + 29);
+  const table2 = files(index(NOW, { sources: { ...index(NOW).sources, NEWW: ['Brand-21'] } }));
+  table2[url('21')] = feed({ NEWW: entry(33) });
+  const seen3: string[] = [];
+  await loadFeed(RANGES_KIND, [...HELD, 'NEWW'], fake(table2, seen3), NOW);
+  expect(seen3.length).toBe(1 + 1 + 5);
+});
+
+test('a held mutual fund or cash the feeds never cover asks for nothing and causes no extra reads', async () => {
+  const ps = [pos('AAAA', 'Equity'), pos('EEEE', 'Exchange Traded'), pos('FFFFX', 'Mutual Fund'), pos('SPAXX**', 'Mutual Fund'), pos('GGGG', 'Exchange Traded')];
+  const held = heldSymbols(ps);
+  expect(held).toEqual(['AAAA', 'EEEE', 'GGGG']);
+  const seen: string[] = [];
+  await loadFeed(RANGES_KIND, held, fake(files(index(NOW)), seen), NOW);
+  expect(seen.sort()).toEqual([INDEX_URL, STOCKS_RANGES_URL, url('03'), url('07'), url('12')].sort());
 });
 
 test('the ranges and the candles loading together read the index once', async () => {
@@ -96,11 +144,12 @@ test('the ranges and the candles loading together read the index once', async ()
   const table = files(index(NOW));
   table[STOCKS_CANDLES_URL] = { schemaVersion: 1, candles: {} };
   const fetcher = fake(table, seen);
-  await Promise.all([loadFeed(RANGES_KIND, HELD, fetcher, NOW), loadFeed(CANDLES_KIND, HELD, fetcher, NOW + 1000)]);
+  const brandsHeld = HELD.slice(1); // AAAA is a Stock, and this table's Stocks candles file is empty
+  await Promise.all([loadFeed(RANGES_KIND, brandsHeld, fetcher, NOW), loadFeed(CANDLES_KIND, brandsHeld, fetcher, NOW + 1000)]);
   expect(seen.filter((u) => u === INDEX_URL).length).toBe(1);
   expect(seen.filter((u) => u.endsWith('/candles.json')).sort()).toEqual([STOCKS_CANDLES_URL, url('03', 'candles.json'), url('05', 'candles.json'), url('07', 'candles.json'), url('12', 'candles.json')].sort());
   // 10 minutes later it is read again
-  await loadFeed(RANGES_KIND, HELD, fetcher, NOW + 10 * 60 * 1000);
+  await loadFeed(RANGES_KIND, brandsHeld, fetcher, NOW + 10 * 60 * 1000);
   expect(seen.filter((u) => u === INDEX_URL).length).toBe(2);
 });
 
