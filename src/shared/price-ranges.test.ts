@@ -2,7 +2,7 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { RANGE_WINDOWS, cleanRanges, parseRangesFeed, pickRanges, priceRanges, rangeStart, rangeTickers, windowRange, type DailyBar, type RangeWindow, type SymbolRanges } from './price-ranges';
+import { RANGE_WINDOWS, cleanRanges, parseRangesFeed, pickRanges, prevCloseOf, priceRanges, rangeStart, rangeTickers, splitGuard, windowRange, type DailyBar, type RangeWindow, type SymbolRanges } from './price-ranges';
 
 // The shared test vector of the workspace pattern price-ranges-feed (agentic .claude/docs/patterns/price-ranges-feed/
 // vector.json), copied here as it is: the repo cannot read the workspace in CI. The Stocks app and the ETF brands carry the
@@ -119,6 +119,36 @@ test('an entry far from the last price is skipped: a 10x wrong match falls throu
   // 50% away is still in, no last price means no guard
   expect(pickRanges('AAAA', 150, [stocks])!.source).toBe('stocks');
   expect(pickRanges('AAAA', undefined, [stocks])!.source).toBe('stocks');
+});
+
+test('the split guard (FIN9): an entry of the last two sessions is within 2% of the last price or the previous close', () => {
+  // made-up AAAA closed at 100 on Fri Dec 4 (r); today is Mon Dec 7
+  const stocks = { AAAA: r(100, 'stocks') };
+  const fidelity = { AAAA: { ...r(50, 'fidelity'), asOf: '2026-12-07' } };
+  // a 2:1 split on Monday: last price 50, Fidelity's previous close adjusted to 50; the 50% guard alone let it in
+  expect(pickRanges('AAAA', 50, [stocks])!.source).toBe('stocks');
+  expect(pickRanges('AAAA', 50, [stocks], '2026-12-07', 50)).toBeNull();
+  expect(pickRanges('AAAA', 50, [stocks, undefined, fidelity], '2026-12-07', 50)!.source).toBe('fidelity');
+  // a 3:2 split: 66.67 both
+  expect(pickRanges('AAAA', 66.67, [stocks], '2026-12-07', 66.67)).toBeNull();
+  // a -9% day: last price 91, previous close 100 = the feed's close: kept
+  expect(pickRanges('AAAA', 91, [stocks], '2026-12-07', 100)!.source).toBe('stocks');
+  // the feed already has Monday's close: it is the last price
+  expect(pickRanges('AAAA', 91, [{ AAAA: { ...r(91, 'stocks'), asOf: '2026-12-07' } }], '2026-12-07', 100)!.source).toBe('stocks');
+  // a weekend: Friday's close is the last price, the previous close is Thursday's
+  expect(pickRanges('AAAA', 100, [stocks], '2026-12-06', 110)!.source).toBe('stocks');
+  // an entry one workday behind (Friday on Tuesday) gets the 50% guard only; no previous close, no split guard
+  expect(pickRanges('AAAA', 91, [stocks], '2026-12-08', 95)!.source).toBe('stocks');
+  expect(pickRanges('AAAA', 50, [stocks], '2026-12-07')!.source).toBe('stocks');
+  // within 2% either way is in, more is out
+  const guard = splitGuard(100, 90, '2026-12-07')!;
+  expect([98.1, 101.9, 88.3, 91.7, 97.9, 93].map((close) => guard({ asOf: '2026-12-04', close }))).toEqual([true, true, true, true, false, false]);
+  expect(splitGuard(undefined, 90, '2026-12-07')).toBeUndefined();
+  expect(splitGuard(100, 90, undefined)).toBeUndefined();
+  // Fidelity's previous close: the last price minus the change of the day
+  expect(prevCloseOf({ lastPrice: 91, lastPriceChange: -9 })).toBe(100);
+  expect(prevCloseOf({ lastPrice: 91 })).toBeUndefined();
+  expect(prevCloseOf({ lastPrice: 5, lastPriceChange: 5 })).toBeUndefined();
 });
 
 test('a stale entry is skipped by the New York session date: more than one workday behind', () => {

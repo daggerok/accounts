@@ -115,26 +115,55 @@ export function rangeTickers(symbol: string): string[] {
 /**
  * The entry of one symbol from the first source that has one of its spellings: own feeds first (Stocks, then a brand),
  * Fidelity's history last. An entry whose close is more than 50% away from the last price is skipped (a wrong ticker
- * match, or a split the feed does not have yet); no last price, no guard. The ranges and the candles (shared/price-candles.ts)
- * pick the same way (pattern price-ranges-feed D6, candles-feed reader rule 6)
+ * match, or a split the feed does not have yet); no last price, no guard. `accept`: one more rule an entry must pass
+ * (fresh enough, splitGuard). The ranges and the candles (shared/price-candles.ts) pick the same way (pattern
+ * price-ranges-feed D6, candles-feed reader rule 6)
  */
-export function pickEntry<E extends { close: number }>(symbol: string, lastPrice: number | undefined, sources: ReadonlyArray<Record<string, E> | undefined>, fresh?: (e: E) => boolean): E | null {
+export function pickEntry<E extends { close: number }>(symbol: string, lastPrice: number | undefined, sources: ReadonlyArray<Record<string, E> | undefined>, accept?: (e: E) => boolean): E | null {
   const names = rangeTickers(symbol);
   for (const src of sources) {
     if (!src) continue;
     for (const n of names) {
       const r = Object.prototype.hasOwnProperty.call(src, n) ? src[n] : undefined;
-      if (r && (!fresh || fresh(r)) && (!isPrice(lastPrice) || Math.abs(lastPrice / r.close - 1) <= 0.5)) return r;
+      if (r && (!accept || accept(r)) && (!isPrice(lastPrice) || Math.abs(lastPrice / r.close - 1) <= 0.5)) return r;
     }
   }
   return null;
 }
+
+/** Fidelity's previous close of a position: its last price minus the change of the day; undefined when either is missing */
+export function prevCloseOf(p: { lastPrice?: number; lastPriceChange?: number }): number | undefined {
+  const c = typeof p.lastPrice === 'number' && typeof p.lastPriceChange === 'number' ? p.lastPrice - p.lastPriceChange : NaN;
+  return isPrice(c) ? c : undefined;
+}
+
+/** how far an entry of the last two sessions may be from the last price or the previous close (splitGuard) */
+const SPLIT_TOLERANCE = 0.02;
+/**
+ * The split guard (review FIN9): the 50% guard lets a 2:1 or 3:2 split through (close 100, last price 50 or 67). Fidelity's
+ * previous close (prevCloseOf) is already split-adjusted, a feed that has not seen the split is not. So an entry of the
+ * last session or the one right before it (no workday between its day and the New York session date of `today`) must be
+ * within 2% of the last price or of that previous close: a -9% day stays (its close is the previous close), a feed one day
+ * behind a split is skipped. An older entry, or no last price, previous close or day, gets no such rule (undefined)
+ */
+export function splitGuard(lastPrice: number | undefined, prevClose: number | undefined, today: string | undefined): ((e: { asOf: string; close: number }) => boolean) | undefined {
+  if (!isPrice(lastPrice) || !isPrice(prevClose) || !today) return undefined;
+  const session = sessionDate(today);
+  const near = (close: number, price: number): boolean => Math.abs(close / price - 1) <= SPLIT_TOLERANCE;
+  return (e) => workdaysBetween(e.asOf, session) > 0 || near(e.close, lastPrice) || near(e.close, prevClose);
+}
+
 /**
  * the ranges of one symbol (pickEntry). With `today` (the New York date) an entry more than one workday behind the session
- * date is skipped, the rule of the candles (candleView): a stale feed does not win over a fresh one, all stale gives null
+ * date is skipped, the rule of the candles (candleView): a stale feed does not win over a fresh one, all stale gives null;
+ * with `prevClose` too (prevCloseOf) the split guard applies (splitGuard)
  */
-export const pickRanges = (symbol: string, lastPrice: number | undefined, sources: ReadonlyArray<Record<string, SymbolRanges> | undefined>, today?: string): SymbolRanges | null =>
-  pickEntry(symbol, lastPrice, sources, today ? (e) => workdaysBetween(e.asOf, sessionDate(today)) <= 1 : undefined);
+export function pickRanges(symbol: string, lastPrice: number | undefined, sources: ReadonlyArray<Record<string, SymbolRanges> | undefined>, today?: string, prevClose?: number): SymbolRanges | null {
+  if (!today) return pickEntry(symbol, lastPrice, sources);
+  const session = sessionDate(today);
+  const split = splitGuard(lastPrice, prevClose, today);
+  return pickEntry(symbol, lastPrice, sources, (e) => workdaysBetween(e.asOf, session) <= 1 && (!split || split(e)));
+}
 
 /**
  * The low and high of one window, widened by the last price (the files hold closes up to their last update, the diamond

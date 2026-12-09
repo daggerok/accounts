@@ -5,7 +5,7 @@
 // column is shown, sorted by or filtered, at most every 6 hours, cached in IndexedDB, a missing file quietly empty)
 import type { Position } from '../../shared/model';
 import { candleToday } from './price-candles';
-import { RANGE_WINDOWS, parseRangesFeed, pickEntry, pickRanges, type SymbolRanges } from '../../shared/price-ranges';
+import { RANGE_WINDOWS, parseRangesFeed, pickEntry, pickRanges, prevCloseOf, splitGuard, type SymbolRanges } from '../../shared/price-ranges';
 import { createFeed, stocksUrl, withFeed, type FeedKind, type FeedState } from './feeds';
 
 export type RangesState = FeedState<SymbolRanges>;
@@ -25,9 +25,10 @@ export const RANGES_KIND: FeedKind<SymbolRanges> = {
  * The last day of the newest feed that has the symbol (the price guard of pickEntry applies), undefined when none has it.
  * Asked only when every feed of the symbol is late, so the tooltip can say where the feed ends (review FIN5)
  */
-export function feedEnd(symbol: string, lastPrice: number | undefined, sources: ReadonlyArray<Record<string, SymbolRanges> | undefined>): string | undefined {
+export function feedEnd(symbol: string, lastPrice: number | undefined, sources: ReadonlyArray<Record<string, SymbolRanges> | undefined>, today?: string, prevClose?: number): string | undefined {
   let end: string | undefined;
-  sources.forEach((src) => { const e = pickEntry(symbol, lastPrice, [src]); if (e && (!end || e.asOf > end)) end = e.asOf; });
+  const split = splitGuard(lastPrice, prevClose, today);
+  sources.forEach((src) => { const e = pickEntry(symbol, lastPrice, [src], split); if (e && (!end || e.asOf > end)) end = e.asOf; });
   return end;
 }
 
@@ -38,11 +39,11 @@ export function feedEnd(symbol: string, lastPrice: number | undefined, sources: 
  */
 export function withRanges(ps: Position[], state: RangesState | null, fidelity?: Record<string, SymbolRanges>, today: string = candleToday()): Position[] {
   const sources = [state?.bySource.stocks, state?.bySource.etfs, fidelity];
-  const ranged = withFeed(ps, 'ranges', (p) => pickRanges(p.symbol, p.lastPrice, sources, today));
+  const ranged = withFeed(ps, 'ranges', (p) => pickRanges(p.symbol, p.lastPrice, sources, today, prevCloseOf(p)));
   let changed = false;
   const out = ranged.map((p) => {
     if (p.kind !== 'position') return p;
-    const end = p.ranges ? undefined : feedEnd(p.symbol, p.lastPrice, sources);
+    const end = p.ranges ? undefined : feedEnd(p.symbol, p.lastPrice, sources, today, prevCloseOf(p));
     if (end === p.rangesEnd) return p;
     changed = true;
     const next: Position = { ...p, rangesEnd: end };

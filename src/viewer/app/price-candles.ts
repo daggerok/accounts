@@ -4,6 +4,7 @@
 // shared/price-candles.ts, loaded by the shared feed loader (app/feeds.ts: read only while a candle column is shown,
 // sorted by or filtered, at most every 6 hours, cached in IndexedDB under its own key, a missing file quietly empty)
 import type { Position } from '../../shared/model';
+import { prevCloseOf } from '../../shared/price-ranges';
 import { feedEntry, nyDate, parseCandlesFeed, pickCandles, type SymbolCandles } from '../../shared/price-candles';
 import { createFeed, stocksUrl, withFeed, type FeedKind, type FeedState } from './feeds';
 
@@ -23,9 +24,9 @@ export const CANDLES_KIND: FeedKind<SymbolCandles> = {
  * The positions with their candles: own feeds first (Stocks, then a brand), Fidelity's own entries (`fidelity`, the
  * userscript, later) last, the 50% guard of the ranges; the same array back when nothing changed
  */
-export function withCandles(ps: Position[], state: CandlesState | null, fidelity?: Record<string, SymbolCandles>): Position[] {
+export function withCandles(ps: Position[], state: CandlesState | null, fidelity?: Record<string, SymbolCandles>, today: string = candleToday()): Position[] {
   const sources = [state?.bySource.stocks, state?.bySource.etfs, fidelity];
-  return withFeed(ps, 'candles', (p) => pickCandles(p.symbol, p.lastPrice, sources));
+  return withFeed(ps, 'candles', (p) => pickCandles(p.symbol, p.lastPrice, sources, today, prevCloseOf(p)));
 }
 
 /** the candles of the held symbols, null until the cache or a load gives them (ui/useFeed.ts) */
