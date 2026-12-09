@@ -26,6 +26,14 @@ test('the TradingView chart of the Fundamentals window is only a frame: no tradi
   expect(part('frame-src')).toContain('https://daggerok.github.io/Stocks/');
 });
 
+test('fonts come from the app: no Google Fonts host in the CSP or the page', () => {
+  const csp = cspFor(html);
+  expect(csp).not.toContain('fonts.googleapis.com');
+  expect(csp).not.toContain('fonts.gstatic.com');
+  expect(html).not.toContain('fonts.g');
+  expect(csp).toContain("font-src 'self' data:;");
+});
+
 test('the meta goes right after the charset', () => {
   const out = withCsp(html);
   expect(out.indexOf('Content-Security-Policy')).toBeGreaterThan(out.indexOf('charset'));

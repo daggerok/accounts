@@ -38,8 +38,8 @@ export function cspFor(html: string): string {
   return [
     "default-src 'self'",
     `script-src ${ownScriptSrc(html)} ${inlineScriptHashes(html).join(' ')} https://accounts.google.com/gsi/client`,
-    "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style https://fonts.googleapis.com",
-    "font-src 'self' data: https://fonts.gstatic.com",
+    "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
+    "font-src 'self' data:",
     "img-src 'self' data: https://*.googleusercontent.com",
     `connect-src ${CONNECT.join(' ')}`,
     // the Stocks app's ticker page and the TradingView chart in the Fundamentals window of Positions
