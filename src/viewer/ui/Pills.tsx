@@ -29,9 +29,11 @@ export const segmentClass = (on: boolean, dense = false): string => `hit whitesp
 // `edges`: a dense row too long for a phone (the 25 periods of the balance chart, on the card and in its ⤢ copy) scrolls in an EdgeScrollRow, whose
 // fading sides and ‹ › tell that more pills hide there
 // `storeKey`: an edge-scrolled row keeps its scroll position across reloads (EdgeScrollRow)
+// `prevLabel`, `nextLabel`: what the ‹ › of an edge-scrolled row say (the periods by default; the ticker page sections in
+// the Fundamentals window head say sections)
 // `disabledOf`: the hint why a pill is off, null when it is on; an off pill is dimmed, a click on it changes nothing and
 // the hint is its tooltip (aria-disabled, so the hint still shows on hover and the keys still reach it)
-export function Pills<T extends string>({ items, value, label, labelOf, onChange, className = '', dense = false, edges = false, storeKey, disabledOf }: { items: readonly T[]; value: T; label: string; labelOf: (v: T) => string; onChange: (v: T) => void; className?: string; dense?: boolean; edges?: boolean; storeKey?: string; disabledOf?: (v: T) => string | null }) {
+export function Pills<T extends string>({ items, value, label, labelOf, onChange, className = '', dense = false, edges = false, storeKey, disabledOf, prevLabel, nextLabel }: { items: readonly T[]; value: T; label: string; labelOf: (v: T) => string; onChange: (v: T) => void; className?: string; dense?: boolean; edges?: boolean; storeKey?: string; disabledOf?: (v: T) => string | null; prevLabel?: string; nextLabel?: string }) {
   const pills = items.map((v) => {
     const hint = disabledOf?.(v) ?? null;
     return (
@@ -42,7 +44,7 @@ export function Pills<T extends string>({ items, value, label, labelOf, onChange
   });
   if (dense && edges) {
     return (
-      <EdgeScrollRow label={label} items="[role=radio]" storeKey={storeKey} prevLabel={t('Previous periods')} nextLabel={t('Next periods')} reveal="[aria-checked=true]" revealKey={value} className={className}>
+      <EdgeScrollRow label={label} items="[role=radio]" storeKey={storeKey} prevLabel={prevLabel ?? t('Previous periods')} nextLabel={nextLabel ?? t('Next periods')} reveal="[aria-checked=true]" revealKey={value} className={className}>
         {/* as wide as the row at least, the pills spread over it when they fit (owner 2026-12-01: "if we have such a wide
             view please spread all the values for the 100% plate width"); a row too narrow for them scrolls as before */}
         <div className={`flex min-w-full flex-none justify-between ${TRACK}`} role="radiogroup" aria-label={label} data-pills>{pills}</div>
