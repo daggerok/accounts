@@ -14,14 +14,17 @@ export const TIP_CLASS = `how-tip fixed ${Z.tip} flex flex-col gap-1.5 overflow-
  * so a clipped table head (Positions) or a window never cuts it. The owner of the anchor decides when it shows and wires
  * `id` into the anchor's `aria-describedby`. Used by How it is computed (HowCheck.tsx) and the table filters
  * (TypedHead.tsx FilterInput; review UX4, 2026-12-08: a red filter never said why on a phone, a title does not show there)
+ * and the column explanations of the table heads and the columns window (ColumnHelp.tsx, owner 2026-12-09)
  */
-export function Tip({ id, anchor, width = 384, children, onPointerEnter, onPointerLeave, ...data }: {
+export function Tip({ id, anchor, width = 384, children, onPointerEnter, onPointerLeave, passive, ...data }: {
   id: string;
   anchor: HTMLElement | null;
   width?: number;
   children: ReactNode;
   onPointerEnter?: () => void;
   onPointerLeave?: () => void;
+  /** the pointer passes through it: a tip that must never stand in the way of a click (the table heads, ui/ColumnHelp.tsx) */
+  passive?: boolean;
 } & { [k: `data-${string}`]: string | boolean | undefined }) {
   const [spot, setSpot] = useState<TipSpot | null>(null);
   const [wide, setWide] = useState(width);
@@ -46,7 +49,7 @@ export function Tip({ id, anchor, width = 384, children, onPointerEnter, onPoint
   }, [anchor, width]);
   if (!anchor || !spot) return null;
   return createPortal(
-    <div id={id} role="tooltip" className={TIP_CLASS} style={{ left: spot.left, top: spot.top, bottom: spot.bottom, maxHeight: spot.maxHeight, width: wide }}
+    <div id={id} role="tooltip" className={passive ? `${TIP_CLASS} pointer-events-none` : TIP_CLASS} style={{ left: spot.left, top: spot.top, bottom: spot.bottom, maxHeight: spot.maxHeight, width: wide }}
       onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave} {...data}>
       {children}
     </div>,

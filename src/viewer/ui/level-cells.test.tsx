@@ -48,11 +48,14 @@ test('Positions: the twelve candle columns after our ranges, hidden by default; 
   const at = (key: string) => keys.indexOf(key);
   expect(keys.slice(at('range52Pct'), at('range52Pct') + 14)).toEqual(['range52Pct', ...LEVELS, 'todayGlPct']);
   const head = (key: string) => document.querySelector<HTMLElement>(`[data-positions-head] th[data-col="${key}"]`)!;
+  // what the head's tooltip says (ui/ColumnHelp.tsx draws it on hover; column-help.test.tsx checks that it does)
+  const { COLUMNS } = await import('./position-cols');
+  const hint = (key: string) => COLUMNS().find((c) => c.key === key)!.hint!;
   expect(head('pwlPct').textContent).toStartWith('PWL %');
-  expect(head('pwlPct').title.split('\n')[0]).toBe('PWL % - how far the last price is from the low of the previous week: its lowest daily close. Negative = under it now');
-  expect(head('pwlPct').title.split('\n').pop()).toBe("Prices are not dividend adjusted: a payout's ex-date drop can look like a swept low");
-  expect(head('pdlPct').title).toContain('A day has one close, so PDL % and PDH % are the same number');
-  expect(head('sweep').title).toContain('PMH,ATH - take profit candidates');
+  expect(hint('pwlPct').split('\n')[0]).toBe('PWL % - how far the last price is from the low of the previous week: its lowest daily close. Negative = under it now');
+  expect(hint('pwlPct').split('\n').pop()).toBe("Prices are not dividend adjusted: a payout's ex-date drop can look like a swept low");
+  expect(hint('pdlPct')).toContain('A day has one close, so PDL % and PDH % are the same number');
+  expect(hint('sweep')).toContain('PMH,ATH - take profit candidates');
   // the cells: DIPP 38 against last week's low 39; NNNN no candles
   const cell = (symbol: string, key: string) => rowOf(symbol).querySelectorAll('td')[at(key)]!;
   expect(cell('DIPP', 'pwlPct').textContent).toBe('-2.56%');
@@ -78,7 +81,7 @@ test('Positions: the twelve candle columns after our ranges, hidden by default; 
   // Russian: the same codes, the words translated
   await act(async () => { lang.set('ru'); });
   expect(head('pwlPct').textContent).toStartWith('PWL %');
-  expect(head('pwlPct').title.split('\n')[0]).toBe('PWL % - насколько последняя цена отстоит от минимума прошлой недели: самого низкого дневного закрытия. Минус = сейчас ниже него');
+  expect(hint('pwlPct').split('\n')[0]).toBe('PWL % - насколько последняя цена отстоит от минимума прошлой недели: самого низкого дневного закрытия. Минус = сейчас ниже него');
   await act(async () => { lang.set('en'); });
   await act(async () => root.unmount());
   setCandleClock(null);

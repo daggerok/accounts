@@ -5,6 +5,8 @@ import { TYPE_HELP, TYPE_LABELS, TYPE_NAMES, TYPE_PLACEHOLDERS, compile, type Co
 import { t } from '../app/i18n';
 import { ChoiceFilter } from './ChoiceFilter';
 import { Tip } from './Tip';
+import { ColumnHelp } from './ColumnHelp';
+import { guideAsk, type GuidePage } from '../app/guide';
 import type { ChoiceMatch } from '../../shared/choice-filter';
 
 // The head of every table (owner 2026-11-24: type autodetection, sort and a filter for every column, in Positions and in
@@ -17,7 +19,8 @@ import type { ChoiceMatch } from '../../shared/choice-filter';
 // `match`: how a pick of its list matches a cell, the whole cell or one word in it (shared/choice-filter.ts ChoiceMatch)
 // `noFilter`: a column with nothing to filter by (an action like Fund.'s ↗): no input under its name
 // `center`: the name and the values in the middle of the column (a one-letter column such as F)
-export interface HeadColumn { key: string; label: string; hint?: string; wrap?: boolean; choices?: readonly string[]; match?: ChoiceMatch; noFilter?: boolean; center?: boolean }
+// `full`: the column's full name where the head shows a short one (F -> F (Fundamentals)), what a jump into the Guide searches
+export interface HeadColumn { key: string; label: string; hint?: string; full?: string; wrap?: boolean; choices?: readonly string[]; match?: ChoiceMatch; noFilter?: boolean; center?: boolean }
 
 /** what a table hands its head: the state and what a click or typing does to it (useTypedTable, or Positions from prefs) */
 export interface TableControl {
@@ -130,9 +133,12 @@ const arrow = (sort: Sort | null, key: string): string => (sort && sort.key === 
 
 /**
  * The two header rows of a table. `th` and `filterTh` are the cell classes of the table it sits in, `extras` what a
- * column puts before its name, at the left edge (Positions: the columns icon before "Symbol"), `inputs` what a column's filter input gets
+ * column puts before its name, at the left edge (Positions: the columns icon before "Symbol"), `inputs` what a column's filter input gets.
+ * A column's `hint` shows in the themed tooltip over its name (ui/ColumnHelp.tsx, no `title` beside it, so two tooltips
+ * never show together); `guide`: the page of the Guide's column reference the table is listed under, its columns with a
+ * hint get the ⓘ that opens the Guide at their entry
  */
-export function TypedHead({ cols, control, className, th = '', filterTh = '', extras = {}, inputs = {} }: {
+export function TypedHead({ cols, control, className, th = '', filterTh = '', extras = {}, inputs = {}, guide }: {
   cols: HeadColumn[];
   control: TableControl;
   className?: string;
@@ -140,6 +146,7 @@ export function TypedHead({ cols, control, className, th = '', filterTh = '', ex
   filterTh?: string;
   extras?: Record<string, React.ReactNode>;
   inputs?: Record<string, { placeholder?: string; note?: string; noteTitle?: string }>;
+  guide?: GuidePage;
 }) {
   return (
     <thead className={className} data-typed-head>
@@ -147,7 +154,7 @@ export function TypedHead({ cols, control, className, th = '', filterTh = '', ex
         {cols.map((c) => {
           const dir = control.sort && control.sort.key === c.key ? control.sort.dir : 0;
           return (
-            <th key={c.key} className={th} title={c.hint} aria-sort={dir === 1 ? 'ascending' : dir === -1 ? 'descending' : undefined} data-col={c.key}>
+            <th key={c.key} className={th} aria-sort={dir === 1 ? 'ascending' : dir === -1 ? 'descending' : undefined} data-col={c.key}>
               {/* every name starts at the left edge of its column, like Symbol, its lines aligned left like Fidelity ("Est.
                   annual" / "income"), and may take two lines; the type badge lives in the filter input under it (owner
                   2026-11-28, it stood at the right of the name since 2026-11-25) */}
@@ -163,8 +170,12 @@ export function TypedHead({ cols, control, className, th = '', filterTh = '', ex
                 })()}
                 {/* pb-0.5: the name's last line stands on the middle line of the 18 px type badge (and of the columns icon in
                     Positions), not 2 px under it: measured in the browser, the name box is 13.2 px and all are bottom-aligned */}
-                <button type="button" className={`min-w-0 cursor-pointer whitespace-normal pb-0.5 ${c.center ? 'text-center' : 'text-left'} font-[inherit] hover:text-brand-strong`}
-                  title={c.hint ?? t('Sort by {name}', { name: c.label })} onClick={() => control.onSort(c.key)} data-sort={c.key}>{c.label}{arrow(control.sort, c.key)}</button>
+                <ColumnHelp hint={c.hint} ask={guide ? guideAsk(guide, c) : undefined} name={c.full ?? c.label} overlay className="flex min-w-0 items-end">
+                  {(describedBy) => (
+                    <button type="button" className={`min-w-0 cursor-pointer whitespace-normal pb-0.5 ${c.center ? 'text-center' : 'text-left'} font-[inherit] hover:text-brand-strong`}
+                      title={c.hint ? undefined : t('Sort by {name}', { name: c.label })} aria-describedby={describedBy} onClick={() => control.onSort(c.key)} data-sort={c.key}>{c.label}{arrow(control.sort, c.key)}</button>
+                  )}
+                </ColumnHelp>
               </div>
             </th>
           );

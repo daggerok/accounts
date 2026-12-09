@@ -13,12 +13,12 @@ import { Z } from './layers';
 export const ZOOM_EASE = 'cubic-bezier(.2,.8,.2,1)';
 export const ZOOM_MS = 280;
 // wide = the full screen view (owner 2026-12-05: "fix should make it full screen view"): the whole window but the gutter,
-// so a chart in it can take all the height (ui/BalanceChart.tsx); narrow and text stay a window of their own size
-const WIDTH = { wide: 'h-full', narrow: 'max-w-4xl', text: 'max-w-3xl' } as const;
+// so a chart in it can take all the height (ui/BalanceChart.tsx), the Guide too (owner 2026-12-09); narrow stays a window of its own size
+const WIDTH = { wide: 'h-full', narrow: 'max-w-4xl' } as const;
 // the full screen view never scrolls as a whole (owner 2026-12-08: "same for positions and other zoomed cards", "use as
 // much as possible on our screens"): its head stays, the body under it takes every pixel down to the bottom padding and
 // scrolls itself; a chart, a frame or a table box in it takes that room with `min-h-0 flex-1` (pattern zoom-window)
-const SCROLL = { wide: 'overflow-hidden', narrow: 'overflow-auto', text: 'overflow-auto' } as const;
+const SCROLL = { wide: 'overflow-hidden', narrow: 'overflow-auto' } as const;
 // the tools of a head; a card's zoom keeps them at the right next to ✕
 const TOOLS = '-my-1 flex items-center gap-2';
 const CARD_TOOLS = 'order-3 w-full flex-wrap justify-end sm:order-2 sm:ml-auto sm:w-auto';
@@ -39,8 +39,14 @@ const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:n
 const focusables = (root: HTMLElement): HTMLElement[] =>
   Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.tabIndex >= 0 && !el.closest('[inert]') && el.getClientRects().length > 0);
 
-// `size`: wide for charts and tables (the default); narrow for a window of controls (the positions columns); text for a
-// text to read (the Guide, pattern in-app-guide): narrower still, and its body scrolls under a head that stays in view
+/** the window is the last one drawn of the open ones: the one on top, the only one that answers the keys */
+const onTop = (el: HTMLElement | null): boolean => {
+  const open = Array.from(document.querySelectorAll<HTMLElement>('[data-chart-zoom]:not([data-parked]):not([data-zoom-shut])'));
+  return !el || open[open.length - 1] === el;
+};
+
+// `size`: wide for charts, tables and the Guide (the default, the full screen view); narrow for a window of controls (the
+// positions columns)
 // `heading`: what the title line shows when it is more than the words of `title` (a link); `flow` (the Fundamentals window,
 // owner 2026-12-08: "we want to have "CBOE ↗", then "Cboe Global Markets, Inc.", then in a middle "Chart | Fundamentals"
 // options ... and then [✕] to the very right end", 2026-12-09: "whoole the panel must be located in the mid of the page"):
@@ -52,7 +58,7 @@ const focusables = (root: HTMLElement): HTMLElement[] =>
 // keeps its state for the next open (the TradingView charts' zoom and position, owner 2026-12-03: "next time I open (if not
 // pressed on ↻) the config for these charts should stay the same as it was before I closed"); a frame cannot be moved or
 // read, only kept
-export function Zoom({ open, title, onClose, children, tools, origin, size = 'wide', heading, flow, sub, keep, side = 0 }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode; tools?: React.ReactNode; origin?: React.RefObject<HTMLElement | null>; size?: 'wide' | 'narrow' | 'text'; heading?: React.ReactNode; flow?: boolean; sub?: string; keep?: boolean; side?: number }) {
+export function Zoom({ open, title, onClose, children, tools, origin, size = 'wide', heading, flow, sub, keep, side = 0 }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode; tools?: React.ReactNode; origin?: React.RefObject<HTMLElement | null>; size?: 'wide' | 'narrow'; heading?: React.ReactNode; flow?: boolean; sub?: string; keep?: boolean; side?: number }) {
   const [mounted, setMounted] = useState(open);
   // opened at least once: before that nothing is drawn, a kept window loads its frames only when first opened
   const [opened, setOpened] = useState(open);
@@ -113,6 +119,9 @@ export function Zoom({ open, title, onClose, children, tools, origin, size = 'wi
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e: KeyboardEvent) => {
+      // a window opened over another one (the Guide over the columns window) takes the keys alone: Esc closes only it,
+      // Tab goes round only in it
+      if (!onTop(root.current)) return;
       if (e.key === 'Escape') onClose();
       else if (e.key === 'Tab' && panel.current) {
         const list = focusables(panel.current);
@@ -131,13 +140,11 @@ export function Zoom({ open, title, onClose, children, tools, origin, size = 'wi
   // the next card paint over the window (owner 2026-11-24 found it)
   return createPortal((
     <div ref={root} className={`fixed inset-0 ${Z.zoom} flex items-center justify-center p-4 lg:p-6`} role="dialog" aria-modal="true" aria-label={title} data-chart-zoom
-      style={parked ? { visibility: 'hidden' } : undefined} inert={parked} aria-hidden={parked || undefined} data-parked={parked ? 'on' : undefined}>
+      style={parked ? { visibility: 'hidden' } : undefined} inert={parked} aria-hidden={parked || undefined} data-parked={parked ? 'on' : undefined} data-zoom-shut={open ? undefined : ''}>
       <div ref={back} className="absolute inset-0 bg-slate-950/60" onClick={onClose} />
       <div ref={panel} className={`card relative flex max-h-full w-full ${WIDTH[size]} flex-col gap-3 ${SCROLL[size]}`} style={{ transformOrigin: 'top left' }}>
         {/* the tools sit on the right next to ✕, as on the card next to ⤢ (owner 2026-11-24: "move all buttons to the right") */}
-        {/* a text to read scrolls under its head: the title, the tools (the Guide's search) and ✕ stay in view; the head
-            reaches over the card's padding (1.25rem 1.5rem, index.css .card) so the text passes under it, not beside it */}
-        <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${flow ? FLOW_HEAD : ''} ${size === 'text' ? 'sticky -top-5 z-10 -mx-6 -mt-5 border-b border-slate-200 bg-surface px-6 pb-3 pt-5 dark:border-slate-700' : ''}`}
+        <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${flow ? FLOW_HEAD : ''}`}
           style={flow ? ({ '--zoom-side': `${side}px` } as React.CSSProperties) : undefined} data-zoom-head>
           {flow ? (
             <span className={FLOW_TITLE} data-zoom-title>

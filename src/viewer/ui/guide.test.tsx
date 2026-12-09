@@ -29,6 +29,8 @@ afterEach(async () => {
   // only the language key this test sets, never clear(): one origin for every app (rules/shared-origin-storage.md)
   localStorage.removeItem('accounts.lang');
   (await import('../app/i18n')).lang.set('en');
+  // the Guide's state lives in a store of the app (app/guide.ts): each test starts with it closed and empty
+  (await import('../app/guide')).guideState.set({ open: false, query: '', target: '', jump: 0 });
 });
 
 const open = async () => {
@@ -87,10 +89,10 @@ test('📖 sits right before ⚙️ (owner 2026-12-05) and opens the Guide: the 
   expect(document.querySelector('[data-guide-group="activity"] h4')!.textContent).toStartWith('Activity: Fidelity');
   expect(document.querySelector('[data-guide-group="adpActivity"] h4')!.textContent).toStartWith('Activity: ADP 401k');
   // the full name and the hint the table shows on its header
-  expect(document.querySelector('[data-guide-column="positions:estAnnualIncome"]')!.textContent).toBe('Est. incomeEst. annual income');
+  expect(document.querySelector('[data-guide-column="positions:estAnnualIncome"]')!.textContent).toStartWith("Est. incomeEst. annual income: Fidelity's estimate");
   expect(document.querySelector('[data-guide-column="adpActivity:price"]')!.textContent).toBe('PriceThe price of one unit that day');
-  // a name that says it all has no second line
-  expect(document.querySelector('[data-guide-column="positions:open"] dd')).toBeNull();
+  // every column says what it shows (owner 2026-12-09: "How for example I can know what is SEC yield?")
+  expect(document.querySelectorAll('[data-guide-column]:not(:has(dd))').length).toBe(0);
 });
 
 test('one search finds in the topics and the columns; nothing found says so', async () => {
@@ -107,6 +109,38 @@ test('one search finds in the topics and the columns; nothing found says so', as
   expect(document.querySelector('[data-guide-empty]')!.textContent).toBe('Nothing found');
   await search('');
   expect(topics().length).toBe(14);
+});
+
+test('"yield" finds Dist. rate, SEC yield and Dist. yield %; "sec yie" finds SEC yield by its words (owner 2026-12-09)', async () => {
+  await open();
+  await press(button());
+  await search('yield');
+  expect(columns()).toEqual(expect.arrayContaining(['positions:distRate', 'positions:secYield', 'positions:secYieldDate', 'activity:distYield']));
+  await search('sec yie');
+  expect(columns()).toEqual(expect.arrayContaining(['positions:secYield', 'positions:secYieldDate', 'positions:distRate']));
+  expect(columns()).not.toContain('positions:quantity');
+});
+
+test('the search finds by the English and the Russian words in either language, ё or е (owner 2026-12-09)', async () => {
+  await open();
+  await press(button());
+  // a Russian word in the English page
+  await search('доходность');
+  expect(columns()).toEqual(expect.arrayContaining(['positions:secYield', 'positions:distRate']));
+  await search('ставка выплат');
+  expect(columns()).toContain('positions:distRate');
+  // an English word in the Russian page
+  await press(document.querySelector('[data-lang-button]'));
+  await search('yield');
+  expect(columns()).toEqual(expect.arrayContaining(['positions:secYield', 'positions:distRate', 'activity:distYield']));
+  await search('covered-call');
+  expect(columns()).toEqual(expect.arrayContaining(['positions:secYield', 'positions:distRate']));
+  // ё and е are one letter for the search: «расчёт» is written with ё in the topics
+  await search('отчет');
+  const withE = columns();
+  await search('отчёт');
+  expect(columns()).toEqual(withE);
+  expect(withE).toContain('positions:earningsDate');
 });
 
 test('✕, Esc and a press on the dim page close it; the focus goes back to 📖', async () => {

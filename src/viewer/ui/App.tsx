@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { Account } from '../../shared/model';
 import { moveChip, orderAccounts } from '../app/account-order';
 import { localToday } from '../../shared/dates';
@@ -42,7 +42,8 @@ import { SummaryViewSwitch } from './SummaryViewSwitch';
 import { useUserscriptVersion } from './useUserscriptVersion';
 import { ReferenceNote, SiteMap } from './SiteMap';
 import { goPage, goReference, useRoute } from './useRoute';
-import { usePrefs, useStore, useStorePick } from './useStore';
+import { usePrefs, useStore, useStoreField, useStorePick } from './useStore';
+import { closeGuide, guideState, openGuide } from '../app/guide';
 import { useTheme } from './useTheme';
 import { PHONE_QUERY, useMedia } from './useMedia';
 import { useSweepNotice } from './useSweepNotice';
@@ -50,6 +51,9 @@ import { Z } from './layers';
 import { FrameLoading } from './FrameLoading';
 import { firstReadWaits } from '../app/frame-loading';
 import { Activity, AdpActivity, FundamentalsHost, Guide, NoticesMap, PayTaxes, Reports, SettingsPanel, SettingsTools, Taxes } from './lazyPages';
+
+/** 📖: the Guide as it was left */
+const openGuideAsLeft = (): void => openGuide();
 
 const TAB_PANEL = 'main-tabpanel';
 
@@ -107,11 +111,11 @@ export function App() {
   const themeAway = useRef<HTMLSpanElement>(null);
   const [showSettings, setShowSettings] = useState(panelOpen);
   // 📖 the Guide: a modal window over everything (ui/Guide.tsx), not a slide-down panel; session UI, closed after a reload
-  const [guideOpen, setGuideOpen] = useState(false);
+  // its state is app/guide.ts guideState: 📖 opens it as it was left, a column's ⓘ (ui/ColumnHelp.tsx) at its entry
+  const guideOpen = useStoreField(guideState, 'open');
   // the Guide's chunk loads the first time it is asked for, and the window stays mounted after, for its closing motion
   const [guideAsked, setGuideAsked] = useState(false);
   useEffect(() => { if (guideOpen) setGuideAsked(true); }, [guideOpen]);
-  const closeGuide = useCallback(() => setGuideOpen(false), []);
   // the one Fundamentals window over whatever page is shown (app/fund-window.ts): the held securities tell every ticker on any
   // page what it is, and a window saved open before a reload opens again once they are known
   const fundamentals = useStore(fundWindow);
@@ -266,7 +270,7 @@ export function App() {
               {/* 🚀 only while something needs setup; afterwards Get started lives in ⚙️ Settings (owner 2026-11-23) */}
               {settled && !done && <button type="button" className="tb" title={t('Get started: the setup steps')} aria-label={t('Get started: the setup steps')} onClick={openSetup} data-get-started-button>🚀</button>}
               {/* order (owner 2026-12-05: "switch on navbar settings and guide icons"): the Guide (pattern in-app-guide), settings, language, then the theme last on the right */}
-              <GuideButton open={guideOpen} onOpen={() => setGuideOpen(true)} />
+              <GuideButton open={guideOpen} onOpen={openGuideAsLeft} />
               <button type="button" className={`tb ${showSettings ? 'on' : ''}`} title={t('Settings')} aria-label={t('Settings')} aria-expanded={showSettings} aria-controls="settings-wrap" data-panel-button="settings" onClick={toggleSettings}>⚙️</button>
               <LangButton />
               {phone ? <Slot slot={themeAway} /> : <ThemeButton theme={theme} />}

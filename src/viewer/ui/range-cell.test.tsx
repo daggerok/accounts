@@ -72,9 +72,12 @@ test('Positions: our range % columns right after the DRIPs in ascending order, 5
   expect(pctCell('NNNN').querySelector<HTMLElement>('[title]')!.title).toBe('no price history for this symbol yet');
   expect(pctCell('BBBB').querySelector<HTMLElement>('[title]')!.title).toStartWith('$19.75 - $24.80, closes ');
   const head52 = document.querySelector<HTMLElement>('[data-positions-head] th[data-col="range52Pct"]')!;
+  // what the head's tooltip says (ui/ColumnHelp.tsx draws it on hover; column-help.test.tsx checks that it does)
+  const { COLUMNS } = await import('./position-cols');
+  const hint = (key: string) => COLUMNS().find((c) => c.key === key)!.hint!;
   expect(head52.textContent).toStartWith('52W range %');
-  expect(head52.title.split('\n').slice(-3)).toEqual(['Filter examples:', '>50 - in the upper half of the range', '<=50 - at a discount: in the lower half of the range']);
-  expect(head52.title).toContain("Fidelity's own 52W range");
+  expect(hint('range52Pct').split('\n').slice(-3)).toEqual(['Filter examples:', '>50 - in the upper half of the range', '<=50 - at a discount: in the lower half of the range']);
+  expect(hint('range52Pct')).toContain("Fidelity's own 52W range");
   // the nine turned on in the columns window
   await act(async () => { setPrefs({ hidden: DEFAULT_PREFS.hidden.filter((k) => !k.startsWith('range')) }); });
   const keys = headKeys();
@@ -82,8 +85,8 @@ test('Positions: our range % columns right after the DRIPs in ascending order, 5
   expect(keys.slice(at('dripAdj'), at('dripAdj') + 11)).toEqual(['dripAdj', 'range1w', 'range1m', 'range1q', 'range6m', 'range52Pct', 'range2y', 'range3y', 'range5y', 'range10y', 'todayGlPct']);
   expect(document.querySelector('[data-positions-head] th[data-col="range1m"]')!.textContent).toStartWith('1M range %');
   // only 1W tells how to find a new weekly low by closes
-  expect(document.querySelector<HTMLElement>('[data-positions-head] th[data-col="range1w"]')!.title.split('\n').pop()).toBe('=0 - at or under every daily close of the last 7 days: a new 1-week low by closes');
-  expect(document.querySelector<HTMLElement>('[data-positions-head] th[data-col="range1m"]')!.title).not.toContain('=0');
+  expect(hint('range1w').split('\n').pop()).toBe('=0 - at or under every daily close of the last 7 days: a new 1-week low by closes');
+  expect(hint('range1m')).not.toContain('=0');
   // per row: the cells with a percent and its bar; BBBB is young: 1W to 52W only; the percent, no dollars, in the cell
   const bars = (symbol: string) => rowOf(symbol).querySelectorAll('[data-range-pct]').length;
   expect([bars('BBBB'), bars('EEEE'), bars('NNNN')]).toEqual([5, 9, 0]);
