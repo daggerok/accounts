@@ -2,7 +2,7 @@
 import type { Account, Dataset, Position } from '../../shared/model';
 import { Tickers } from './Tickers';
 import { ACCOUNT_SORTS, sortAccounts, type AccountSort } from '../app/account-order';
-import { movers, ofKind } from '../app/derive';
+import { accountsTotal, movers, ofKind } from '../app/derive';
 import { payoutTotal, sortDividends, yieldNote, DIV_CHIPS, DIV_WINDOWS, DIV_WHEN, PAST_WINDOWS, windowStart, divChips, divSizeOf, setDivSize, toggleDivChip, type DivChip } from '../app/dividends';
 import { type MedianSpan } from '../app/income';
 import { MOVERS_MAX, accountBetas, dividendsView, incomeView, summaryBase } from '../app/summary';
@@ -13,12 +13,12 @@ import { fidelityFacts, fidelityFlows, fidelityPnl, paidIn, returnFacts } from '
 import { periodGain } from '../../shared/history';
 import { animate } from './animate';
 import { memo, useMemo } from 'react';
-import { GainLoss } from './GainLoss';
 import { Toggle } from './Toggle';
 import { KindFilter } from './KindFilter';
 import { OrderPills, Pills } from './Pills';
 import { useFitRows } from './useFitRows';
 import { AccountBeta } from './BetaBreakdown';
+import { AccountRow } from './AccountRow';
 import { Card } from './Card';
 import { Movers, MoversBig } from './Movers';
 import { Allocation, AllocationBig, ViewSwitch } from './Allocation';
@@ -85,8 +85,9 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
   const sortName: Record<AccountSort, string> = { mine: t('My order'), value: t('Value'), todayUsd: t("Today's $"), todayPct: t("Today's %"), totalUsd: t('Total $'), totalPct: t('Total %'), beta: 'β' };
   const betas = useMemo(() => accountBetas(ps, accounts, ds.betas), [ps, accounts, ds.betas]);
   const shownAccounts = useMemo(() => sortAccounts(accounts, pr.accountSort, (n) => betas.get(n)?.beta ?? undefined), [accounts, pr.accountSort, betas]);
-  // sorted by Total $ or Total %: each account shows its total gain or loss, not today's (owner 2026-11-25)
-  const totalView = pr.accountSort === 'totalUsd' || pr.accountSort === 'totalPct';
+  // every account shows Day G/L and Total G/L at once, under the total of them all (owner 2026-12-08; until then the
+  // Total sorts swapped Today's for the total, owner 2026-11-25)
+  const allAccounts = useMemo(() => accountsTotal(accounts), [accounts]);
   const { ps: divPs, until: divsUntil, divs: divsFound } = useMemo(() => dividendsView(ps, pr.dividendsOf, pr.dividendsWindow, today), [ps, pr.dividendsOf, pr.dividendsWindow, today]);
   // in the chosen order: one or several of dollars, yield, frequency, ex date, pay date (app/derive.ts sortDividends)
   const divs = useMemo(() => sortDividends(divsFound, pr.dividendsSort, today), [divsFound, pr.dividendsSort, today]);
@@ -165,20 +166,20 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
 
       {/* the order as pills in one row on the right of the title row (owner 2026-11-24: buttons in line, like Fidelity's
           1M YTD 1Y 3Y; then "move to the right" for some air after the title); on a narrow card they wrap under it */}
-      {!rest && <Card id="accounts" pulse={mark(shownAccounts.map((a) => [a.number, a.balance, a.todayGl]))} title={t('Accounts')} tools={(
+      {!rest && <Card id="accounts" pulse={mark(allAccounts && [allAccounts.balance, allAccounts.todayGl, allAccounts.totalGl], shownAccounts.map((a) => [a.number, a.balance, a.todayGl, a.totalGl]))} title={t('Accounts')} tools={(
         <Pills items={ACCOUNT_SORTS} value={pr.accountSort} label={t('Sort accounts by')} labelOf={(k) => sortName[k]} className="justify-end"
           onChange={(k) => animate(() => setPrefs({ accountSort: k }))} />
       )}>
-        <div className="flex flex-col divide-y divide-slate-100 dark:divide-slate-800">
+        <div className="@container flex flex-col divide-y divide-slate-100 dark:divide-slate-800">
+          {/* the shown accounts together on top, like All Accounts of Fidelity desktop's My Trading (owner 2026-12-08) */}
+          {allAccounts && <AccountRow total name={title} sub={t('{n} accounts', { n: accounts.length })} balance={allAccounts.balance}
+            todayGl={allAccounts.todayGl} todayGlPct={allAccounts.todayGlPct} totalGl={allAccounts.totalGl} totalGlPct={allAccounts.totalGlPct} />}
+          {/* the account's beta from its positions' sizes, the right-most column (owner 2026-11-25); 1.17β with the covered
+              share under it instead of the word Beta (owner 2026-11-26), a click opens where it comes from */}
           {shownAccounts.map((a) => (
-            <div key={a.number} className="flex items-center justify-between gap-3 py-2 text-sm">
-              <div className="min-w-0 flex-1"><div className="font-medium">{a.name}</div><div className="text-xs text-slate-500 dark:text-slate-400"><span title={a.number}>{maskAccount(a.number)}</span> · {a.group}{a.type ? ` · ${a.type}` : ''}</div></div>
-              <div className="text-right"><div className="num">{usd(a.balance)}</div><div className="text-xs" title={totalView ? t('Total gain/loss') : t("Today's gain/loss")}>{totalView ? <GainLoss usd={a.totalGl} pct={a.totalGlPct} /> : <GainLoss usd={a.todayGl} pct={a.todayGlPct} />}</div></div>
-              {/* the account's beta from its positions' sizes, the right-most column (owner 2026-11-25); 1.17β with the
-                  covered share under it instead of the word Beta (owner 2026-11-26), a click opens where it comes from.
-                  A fixed width keeps the amounts column aligned from row to row */}
-              <div className="w-11 shrink-0 text-right" data-beta-cell><AccountBeta name={a.name} breakdown={betas.get(a.number)!} /></div>
-            </div>
+            <AccountRow key={a.number} name={a.name} sub={<><span title={a.number}>{maskAccount(a.number)}</span> · {a.group}{a.type ? ` · ${a.type}` : ''}</>}
+              balance={a.balance} todayGl={a.todayGl} todayGlPct={a.todayGlPct} totalGl={a.totalGl} totalGlPct={a.totalGlPct}
+              side={<AccountBeta name={a.name} breakdown={betas.get(a.number)!} />} />
           ))}
         </div>
       </Card>}

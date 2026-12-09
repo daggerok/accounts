@@ -189,6 +189,9 @@ export const RU: Record<string, string> = {
   'Both on or both off: every security': 'Обе включены или обе выключены: все бумаги',
   'Ex-dividend dates of': 'Экс-даты для',
   'Total gain/loss': 'Прибыль/убыток',
+  // the Summary Accounts card lines (ui/AccountRow.tsx), the words of Fidelity desktop's My Trading
+  'Day G/L': 'За день',
+  'Total G/L': 'Всего',
   'Cost basis': 'Себестоимость',
   'Cash (core)': 'Кэш (core)',
   'Pending activity': 'Операции в обработке',

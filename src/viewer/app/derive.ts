@@ -98,3 +98,10 @@ export function bySymbol(ps: readonly Position[]): Position[][] {
   ps.forEach((p) => { const g = by.get(p.symbol); if (g) g.push(p); else by.set(p.symbol, [p]); });
   return Array.from(by.values());
 }
+
+/**
+ * The total line on top of the Summary Accounts card (owner 2026-12-08, after Fidelity desktop's My Trading: "All
+ * Accounts" with its value, Day G/L and Total G/L above every account): the sums of the shown accounts, only when two or
+ * more are shown (one account would repeat itself)
+ */
+export const accountsTotal = (accounts: Account[]): Totals | null => (accounts.length > 1 ? totalsOf(accounts) : null);
