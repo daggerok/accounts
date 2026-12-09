@@ -43,9 +43,9 @@ export function readEmbedTabs(data: unknown, origin: string, ticker: string, all
 
 /**
  * the window's answer: it draws the title and the tab strip of `ticker`, and scrolls itself (`top: 'scroll'`), so the page
- * hands it the scroll at its top instead of counting a pull there (ui/FundScroll.tsx)
+ * hands it the scroll at its top instead of counting a pull there (ui/FundScroll.tsx), and draws the scrollbars (`bars: 'host'`, app/embed-scroll.ts)
  */
-export const hostHead = (ticker: string): { source: 'stocks-host'; ticker: string; head: 'tabs'; top: 'scroll' } => ({ source: HOST_SOURCE, ticker: ticker.toUpperCase(), head: 'tabs', top: 'scroll' });
+export const hostHead = (ticker: string): { source: 'stocks-host'; ticker: string; head: 'tabs'; top: 'scroll'; bars: 'host' } => ({ source: HOST_SOURCE, ticker: ticker.toUpperCase(), head: 'tabs', top: 'scroll', bars: 'host' });
 /** a click on a head pill: the page jumps to `tab` */
 export const hostTab = (ticker: string, tab: string): { source: 'stocks-host'; ticker: string; tab: string } => ({ source: HOST_SOURCE, ticker: ticker.toUpperCase(), tab });
 /** the pills the head draws: only once the page said it hides its own strip */

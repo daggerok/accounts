@@ -43,7 +43,7 @@ test('the head answers its own frame once, draws the pills once hosted, jumps, a
   expect(sent).toEqual([]);
   // the page says its tabs, not yet hosted: the head answers "I draw the head" to the Stocks site only, draws nothing yet
   await send(msg({}));
-  expect(sent).toEqual([[{ source: 'stocks-host', ticker: 'ZZZQ', head: 'tabs', top: 'scroll' }, PAGES]]);
+  expect(sent).toEqual([[{ source: 'stocks-host', ticker: 'ZZZQ', head: 'tabs', top: 'scroll', bars: 'host' }, PAGES]]);
   expect(probe().dataset.n).toBe('0');
   // hosted: the pills show, no second answer
   await send(msg({ hosted: true }));

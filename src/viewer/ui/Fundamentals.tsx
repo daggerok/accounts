@@ -26,6 +26,7 @@ import { TvChart } from './TvChart';
 import { TvShield } from './TvShield';
 import { useCompanyName } from './useCompanyName';
 import { useEmbedLoading } from './useEmbedLoading';
+import { useEmbedScroll } from './useEmbedScroll';
 import { useEmbedTabs } from './useEmbedTabs';
 import { useHeadSlide } from './useHeadSlide';
 import { usePrefs, useStore } from './useStore';
@@ -102,6 +103,8 @@ function FundamentalsWindow({ p, open, title, from, onClose }: { p: Charted; ope
   // the sections of the ticker page in the head (owner 2026-12-08: "then finally these chips", app/embed-tabs.ts): drawn
   // only once the page said it hides its own title and strip, so they are never shown twice nor missing
   const sections = useEmbedTabs(stocksFrame, frame ?? '', ticker ?? '', STOCKS_ORIGIN, hasPage && !!ticker && seen.page);
+  // the page's own scroll for the window's bars (owner 2026-12-09, app/fund-bars.ts): the page says it, a drag of the bar sets it
+  const pageBars = useEmbedScroll(stocksFrame, frame ?? '', ticker ?? '', STOCKS_ORIGIN, !!frame && !!ticker && seen.page);
   const strip = headTabs(sections.tabs);
   // the company name after the ticker (app/company-name.ts): the name the page in the frame says, else the Stocks file
   // read when the window first opens, else Fidelity's description; nothing while the file loads
@@ -223,7 +226,8 @@ function FundamentalsWindow({ p, open, title, from, onClose }: { p: Charted; ope
   return (
     <Zoom open={open} keep title={title} heading={heading} flow sub={name} side={fit.side} origin={from} onClose={onClose} tools={tools}>
       <FundScroll view={view} move={move} open={open} boxRef={charts} chart={seen.chart && chartView} page={hasPage && seen.page && pageView}
-        onView={(v) => setPrefs({ fundamentalsView: v })} onNear={near} onRail={() => go('page', 'rail')} hasPage={hasPage} railLabel={t('Fundamentals')} railTitle={t('Down to the fundamentals page')} />
+        onView={(v) => setPrefs({ fundamentalsView: v })} onNear={near} onRail={() => go('page', 'rail')} hasPage={hasPage} railLabel={t('Fundamentals')} railTitle={t('Down to the fundamentals page')}
+        pageScroll={pageBars.page} onPageScroll={pageBars.scrollTo} />
     </Zoom>
   );
 }
