@@ -4,6 +4,7 @@ import { t } from '../app/i18n';
 import { panelRoom, pressCloses, zoomOpen } from '../app/overlay';
 import { GutterScrollbars } from './GutterScrollbars';
 import { Z } from './layers';
+import { useOutsidePress } from './useOutsidePress';
 
 // A panel that slides down under the toolbar and back up (pattern slide-down-panels, its overlay form): it lies OVER the
 // page (owner 2026-12-03: "do not move whole page content when we open settings ... slide down like now, but on top of
@@ -35,23 +36,22 @@ export function SlidePanel({ open, title, onClose, id, children, tools }: { open
 
   // a press on the page under it closes it (the press still does its own thing there); Esc closes it, except while a ⤢
   // window is open above (its Esc is its own). Focus inside goes back to the button that opened it
+  useOutsidePress([box], (e) => {
+    const at = e.target instanceof Element ? e.target : null;
+    if (pressCloses({ panel: false, page: !!at?.closest('[data-scroll], footer') })) close.current();
+  }, open);
   useEffect(() => {
     if (!open) return undefined;
     const done = () => {
       if (box.current?.contains(document.activeElement)) document.querySelector<HTMLElement>(`[aria-controls="${id}"]`)?.focus();
       close.current();
     };
-    const press = (e: PointerEvent) => {
-      const at = e.target instanceof Element ? e.target : null;
-      if (pressCloses({ panel: !!at && !!box.current?.contains(at), page: !!at?.closest('[data-scroll], footer') })) close.current();
-    };
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || zoomOpen(document)) return;
       done();
     };
-    document.addEventListener('pointerdown', press, true);
     document.addEventListener('keydown', key);
-    return () => { document.removeEventListener('pointerdown', press, true); document.removeEventListener('keydown', key); };
+    return () => document.removeEventListener('keydown', key);
   }, [open, id]);
 
   return (

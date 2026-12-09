@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useCopied } from './useCopied';
 import { t } from '../app/i18n';
 
 // Settings values like twitter and youtube: hidden behind dots, 👁 shows and hides, 📋 copies without showing
@@ -9,18 +10,13 @@ import { t } from '../app/i18n';
 export const iconButton = 'ib disabled:opacity-40'; // twitter's .ib (src/index.css)
 const input = 'inp text-xs'; // twitter's .inp: .mono while shown, .masked while hidden
 
-export async function copyText(text: string): Promise<boolean> {
-  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
-}
-
 // the 👁 and 📋 pair, also used next to the spreadsheet link
 export function RevealCopy({ label, value, shown, onToggle }: { label: string; value: string; shown: boolean; onToggle: () => void }) {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => { if (await copyText(value)) { setCopied(true); setTimeout(() => setCopied(false), 1200); } };
+  const [copied, copy] = useCopied(1200);
   return (
     <span className="flex items-center gap-1">
       <button type="button" className={iconButton} title={shown ? t('Hide {label}', { label }) : t('Show {label}', { label })} onClick={onToggle}>{shown ? '🙈' : '👁'}</button>
-      <button type="button" className={iconButton} title={t('Copy {label}', { label })} disabled={!value} onClick={() => { void copy(); }}>{copied ? '✅' : '📋'}</button>
+      <button type="button" className={iconButton} title={t('Copy {label}', { label })} disabled={!value} onClick={() => { void copy(value); }}>{copied ? '✅' : '📋'}</button>
     </span>
   );
 }
