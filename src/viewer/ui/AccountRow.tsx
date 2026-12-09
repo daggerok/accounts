@@ -5,25 +5,46 @@ import { GainLoss } from './GainLoss';
 
 type Num = number | undefined | null;
 
-// One line of the Summary Accounts card, an account or the total of the shown ones (owner 2026-12-08, after Fidelity
-// desktop's My Trading): the name, the value, then Day G/L and Total G/L each in $ and %, both at once whatever the order.
-// `side`: the beta cell of an account; the total keeps an empty cell of the same width, so the amounts stay in one column
-export function AccountRow({ name, sub, balance, todayGl, todayGlPct, totalGl, totalGlPct, side, total }: {
-  name: ReactNode; sub: ReactNode; balance: Num; todayGl: Num; todayGlPct: Num; totalGl: Num; totalGlPct: Num; side?: ReactNode; total?: boolean;
-}) {
-  const label = 'mr-1.5 text-muted';
-  // a grid that follows the card's width, not the screen's (two Summary columns make a narrow card on a wide screen): from
-  // 28rem the name and the beta stand beside the value with its two gain lines; narrower, the gain lines go under the
-  // name and the value, so the name keeps its room (a 375 px phone squeezed it into overlapping words)
+// The Summary Accounts card as a table (owner 2026-12-08: "Account Value Daily Total", the accounts, then "Grand Total
+// (7 accounts)" at the bottom): AccountsTable holds the columns, AccountsHead names them, AccountRow is one account or the
+// grand total. The columns follow the card's width, not the screen's (two Summary columns make a narrow card on a wide
+// screen): from 36rem every row is a subgrid of one table, so the columns line up from row to row; narrower, the Daily and
+// Total lines go under the name and the value with their names in front, so the name keeps its room
+const cell = 'text-right whitespace-nowrap';
+const label = 'mr-1.5 text-muted @xl:hidden';
+
+export function AccountsTable({ children }: { children: ReactNode }) {
   return (
-    <div className={`grid grid-cols-[minmax(0,1fr)_auto_2.75rem] items-center gap-x-3 py-2 text-sm ${total ? 'font-semibold' : ''}`} data-account-row={total ? 'total' : 'account'}>
-      <div className="col-start-1 row-start-1 min-w-0 @md:row-span-2"><div className={total ? '' : 'font-medium'}>{name}</div><div className="text-xs font-normal text-muted">{sub}</div></div>
-      <div className="num col-start-2 row-start-1 text-right @md:self-end">{usd(balance)}</div>
-      <div className="col-span-2 col-start-1 row-start-2 justify-self-end text-right text-xs whitespace-nowrap @md:col-span-1 @md:col-start-2 @md:self-start">
-        <div title={t("Today's gain/loss")} data-gl="day"><span className={label}>{t('Day G/L')}</span><GainLoss usd={todayGl} pct={todayGlPct} /></div>
-        <div title={t('Total gain/loss')} data-gl="total"><span className={label}>{t('Total G/L')}</span><GainLoss usd={totalGl} pct={totalGlPct} /></div>
-      </div>
-      <div className="col-start-3 row-span-2 row-start-1 text-right" data-beta-cell>{side}</div>
+    <div className="@container">
+      <div className="grid grid-cols-1 gap-x-3 divide-y divide-slate-100 @xl:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto] dark:divide-slate-800" data-accounts-table>{children}</div>
+    </div>
+  );
+}
+
+/** the names of the columns, only while they stand side by side */
+export function AccountsHead() {
+  const head = 'text-xs font-normal text-muted';
+  return (
+    <div className={`hidden pb-1.5 @xl:col-span-full @xl:grid @xl:grid-cols-subgrid ${head}`} data-accounts-head>
+      <div>{t('Account')}</div><div className={cell}>{t('Value')}</div>
+      <div className={cell} title={t("Today's gain/loss")}>{t('Daily')}</div><div className={cell} title={t('Total gain/loss')}>{t('Total')}</div>
+      <div className={cell}>β</div>
+    </div>
+  );
+}
+
+// `side`: the beta cell, of an account or of all the shown accounts
+export function AccountRow({ name, balance, todayGl, todayGlPct, totalGl, totalGlPct, side, total }: {
+  name: ReactNode; balance: Num; todayGl: Num; todayGlPct: Num; totalGl: Num; totalGlPct: Num; side?: ReactNode; total?: boolean;
+}) {
+  const gain = `col-span-2 col-start-1 justify-self-end text-xs @xl:col-span-1 @xl:row-start-1 @xl:text-sm ${cell}`;
+  return (
+    <div className={`grid grid-cols-[minmax(0,1fr)_auto_2.75rem] items-center gap-x-3 py-2 text-sm @xl:col-span-full @xl:grid-cols-subgrid ${total ? 'font-semibold' : ''}`} data-account-row={total ? 'total' : 'account'}>
+      <div className={`col-start-1 row-start-1 min-w-0 ${total ? '' : 'font-medium'}`} data-account-name>{name}</div>
+      <div className={`num col-start-2 row-start-1 ${cell}`}>{usd(balance)}</div>
+      <div className={`row-start-2 @xl:col-start-3 ${gain}`} title={t("Today's gain/loss")} data-gl="day"><span className={label}>{t('Daily')}</span><GainLoss usd={todayGl} pct={todayGlPct} /></div>
+      <div className={`row-start-3 @xl:col-start-4 ${gain}`} title={t('Total gain/loss')} data-gl="total"><span className={label}>{t('Total')}</span><GainLoss usd={totalGl} pct={totalGlPct} /></div>
+      <div className={`col-start-3 row-span-3 row-start-1 @xl:col-start-5 @xl:row-span-1 ${cell}`} data-beta-cell>{side}</div>
     </div>
   );
 }

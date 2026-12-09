@@ -100,8 +100,8 @@ export function bySymbol(ps: readonly Position[]): Position[][] {
 }
 
 /**
- * The total line on top of the Summary Accounts card (owner 2026-12-08, after Fidelity desktop's My Trading: "All
- * Accounts" with its value, Day G/L and Total G/L above every account): the sums of the shown accounts, only when two or
- * more are shown (one account would repeat itself)
+ * The Grand total line at the bottom of the Summary Accounts card (owner 2026-12-08, after Fidelity desktop's My
+ * Trading, then "lets use Grand Total on bottom"): the sums of the shown accounts, only when two or more are shown (one
+ * account would repeat itself)
  */
 export const accountsTotal = (accounts: Account[]): Totals | null => (accounts.length > 1 ? totalsOf(accounts) : null);

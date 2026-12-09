@@ -233,6 +233,47 @@ export function mixBeta(positions: Position[], betas: Betas | undefined): BetaMi
 /** one account's beta with the positions behind it (the Accounts card and its breakdown window) */
 export const accountBreakdown = (positions: Position[], account: string, betas: Betas | undefined): BetaBreakdown => betaBreakdown(positions.filter((p) => p.account === account), betas);
 
+/** one account in the beta of several: its value, its share of them, its own beta and coverage, what it adds */
+export interface AccountBetaRow { account: string; name: string; value: number; weight: number | null; beta: number | null; coverage: number; contribution: number | null }
+/** the beta of several accounts with the accounts behind it; `missing`: how many of them have no beta */
+export interface AccountsBeta extends BetaMix { rows: AccountBetaRow[]; missing: number }
+
+/**
+ * The beta of several accounts from each account's own beta, weighted by the account's value (owner 2026-12-08: "betta
+ * should be really according to each acc values sizing"): beta = sum(value x beta) / the value of the accounts with a
+ * beta, an account without one left out of both sums; coverage = the value that has a beta, each account's own coverage
+ * counted, over the whole value, 0..1; the Contribution column sums to the beta. Rows: those with a beta first, by value
+ */
+export function accountsBeta(accounts: ReadonlyArray<{ number: string; name: string; balance?: number }>, of: (account: string) => BetaMix | undefined): AccountsBeta {
+  let total = 0;
+  let net = 0;
+  let covered = 0;
+  let weighted = 0;
+  let weight = 0;
+  const sources = new Set<BetaSource>();
+  const kept = accounts.map((a) => {
+    const v = typeof a.balance === 'number' && Number.isFinite(a.balance) ? a.balance : 0;
+    const mix = of(a.number);
+    const b = mix && mix.beta !== null && Number.isFinite(mix.beta) ? mix.beta : null;
+    total += Math.abs(v);
+    net += v;
+    if (b !== null) {
+      covered += Math.abs(v) * (mix?.coverage ?? 0);
+      weighted += v * b;
+      weight += v;
+      mix?.sources.forEach((x) => sources.add(x));
+    }
+    return { a, v, b, coverage: mix?.coverage ?? 0 };
+  });
+  const beta = weight !== 0 ? weighted / weight : null;
+  const rows: AccountBetaRow[] = kept.map(({ a, v, b, coverage }) => ({
+    account: a.number, name: a.name, value: v, weight: net !== 0 ? v / net : null, beta: b, coverage,
+    contribution: b !== null && beta !== null ? (v * b) / weight : null,
+  }));
+  rows.sort((x, y) => (x.beta !== null ? 0 : 1) - (y.beta !== null ? 0 : 1) || y.value - x.value);
+  return { beta, coverage: total > 0 ? covered / total : 0, sources: BETA_SOURCES.filter((x) => sources.has(x)), rows, missing: rows.filter((r) => r.beta === null).length };
+}
+
 /** a stored or read map: entries with a finite beta and a known source only */
 export function cleanBetas(raw: unknown): Betas | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
