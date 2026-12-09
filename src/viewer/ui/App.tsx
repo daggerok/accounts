@@ -1,7 +1,8 @@
 /// <reference lib="esnext" />
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Account } from '../../shared/model';
-import { localToday, moveChip, orderAccounts } from '../app/derive';
+import { moveChip, orderAccounts } from '../app/derive';
+import { localToday } from '../../shared/dates';
 import { ADP_SOURCES } from '../app/adp-sources';
 import { FIDELITY_LEAF, LEAF_401K, ROOT, buildTree, leafNodes, scopeOf, scopeTitle, scopeWord, shownLeaves, tickedOf, toggleFolded, treeWords } from '../app/scope-tree';
 import { adpHistory, autoWatch, dataset, loginSaved, sheetPin, transactions, watchChosen, watching, workforce } from '../app/data';
@@ -197,6 +198,7 @@ export function App() {
   const onMove = (moved: string, target: string) => { const order = ds && moveChip(ds, moved, target); if (order) animate(() => setPrefs(order)); };
   const stripClass = 'order-last w-full max-sm:mt-2 lg:order-none lg:w-auto lg:flex-1 lg:basis-0';
   const refPage = reference ? REFERENCE_PAGES.find((r) => r.tab === reference)! : null;
+  // the owner's own day (local), what the pages count up to; the sites' reads use New York days (shared/dates.ts)
   const today = localToday();
   const hintOf = (a: Account | null | undefined): string | undefined => (a ? [a.type, a.number].filter(Boolean).join(': ') : undefined);
 

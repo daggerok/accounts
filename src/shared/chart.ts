@@ -4,11 +4,11 @@
 // ranges 1W to 10Y of held funds (price-ranges.ts, userscript/ranges-sync.ts). Both may send this GET and nothing else
 // to fastquote (`chartAllowed`). Seen live 2026-12-06: one DAILY request answers 10 years (about 2,520 bars a symbol),
 // 5 symbols in one request work, mutual funds have one bar a day, closes are split-adjusted (a split shows as action SP)
+import { two } from './dates';
 
 export const CHART_URL = 'https://fastquote.fidelity.com/service/marketdata/historical/chart/json';
 
 type BarWidth = 'DAILY' | 'WEEKLY' | 'MONTHLY';
-const two = (n: number): string => String(n).padStart(2, '0');
 const chartDay = (d: Date, end: boolean): string => `${d.getFullYear()}/${two(d.getMonth() + 1)}/${two(d.getDate())}-${end ? '23:59:59' : '00:00:00'}`;
 
 /** the price history request the quote pages make: several symbols at once, JSONP with `callback` (required) */

@@ -5,6 +5,7 @@
 // period: the balances at both ends, deposits, withdrawals, dividends, interest, fees, the market change and the gain or
 // loss. The viewer sums the shown accounts (dollars add up) and takes its P&L lines and Total return from here
 import type { Account } from './model';
+import { isoFromUs } from './dates';
 
 export const PERF_FLOW_URL = '/ftgw/digital/performance-api/account/v1/flow';
 /** Fidelity's standard periods, as its page asks for them */
@@ -41,10 +42,6 @@ export function perfRequest(accounts: ReadonlyArray<Pick<Account, 'number'>>): u
   };
 }
 
-const iso = (us: unknown): string => {
-  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(us ?? ''));
-  return m ? `${m[3]}-${m[1]!.padStart(2, '0')}-${m[2]!.padStart(2, '0')}` : '';
-};
 const n = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 
 /** the answer of the flow request: each account's summary per period (the monthly one, the others repeat it) */
@@ -54,7 +51,7 @@ export function parsePerf(json: unknown): Performance {
   if (!Array.isArray(ents)) return out;
   ents.forEach((e: { entityId?: unknown; entityType?: unknown; asOfDate?: unknown; flowSummaryDetails?: unknown }) => {
     if (String(e?.entityType).toUpperCase() !== 'ACCOUNT' || typeof e.entityId !== 'string' || !Array.isArray(e.flowSummaryDetails)) return;
-    const asOf = iso(e.asOfDate);
+    const asOf = isoFromUs(e.asOfDate);
     if (asOf > out.asOf) out.asOf = asOf;
     const mine: Partial<Record<PerfPeriod, PerfFlow>> = {};
     e.flowSummaryDetails.forEach((f: { timePeriodLable?: unknown; flowSummary?: Record<string, unknown> }) => {
@@ -62,7 +59,7 @@ export function parsePerf(json: unknown): Performance {
       const s = f?.flowSummary;
       if (!(PERF_PERIODS as readonly string[]).includes(p) || !s || mine[p]) return;
       mine[p] = {
-        start: iso(s.startDate), end: iso(s.endDate), begin: n(s.beginBalance), endBalance: n(s.endBalance),
+        start: isoFromUs(s.startDate), end: isoFromUs(s.endDate), begin: n(s.beginBalance), endBalance: n(s.endBalance),
         deposits: n(s.deposits), withdrawals: Math.abs(n(s.withdrawals)), dividends: n(s.dividends), interest: n(s.interest),
         fees: n(s.fees), market: n(s.marketChange), gain: n(s.gainLoss),
       };

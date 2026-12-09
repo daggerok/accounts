@@ -1,6 +1,7 @@
 /// <reference lib="esnext" />
 // ADP Workforce Now (roles workforce, workforceLogout and workforceSignin): the pay statements and the W-2 list, its
 // logged-out page and its sign-in through mykplan
+import { clock, localToday } from '../shared/dates';
 import { mountBadge } from './badge';
 import { act, audited } from './audit';
 import { parseSessionLives } from './session-life';
@@ -64,7 +65,7 @@ export function onWorkforce(): void {
   const badge = audited(mountBadge(VERSION, (a) => {
     if (a === 'watch') gmSet(WATCH_KEY, !watching());
     if (a === 'notify') gmSet(NOTIFY_KEY, !notifying());
-    if (a === 'json') { const saved = gmGet<string | null>(WORKFORCE_KEY, null); if (saved) download(`accounts-adp-pay-${new Date().toISOString().slice(0, 10)}.json`, saved); }
+    if (a === 'json') { const saved = gmGet<string | null>(WORKFORCE_KEY, null); if (saved) download(`accounts-adp-pay-${localToday()}.json`, saved); }
   }, loginHooks('adp'), 'adp', panelHooks()), () => 'ADP Workforce', SCOPE_PAY);
   followPanel(badge);
   badge.watching(watching());
@@ -82,12 +83,11 @@ export function onWorkforce(): void {
     const now = Date.now();
     const down = downNow('workforce');
     const step = failedNext({ lastAt: gmGet<unknown>(WORKFORCE_LOGOFF_KEY, null), now, downUntil: down ? down.until : null });
-    const at = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     if (step.next === 'wait') {
       badge.status(step.why === 'down'
-        ? `~ADP Workforce says "Sign In Failed" and ADP is down for maintenance: the next try at ${at(step.at)}`
-        : `~ADP Workforce says "Sign In Failed" again right after a sign-in: the next try at ${at(step.at)} (once in 10 minutes)`);
-      if (!failTold) { failTold = true; announceNotice('warning', workforceSigninFailed(at(step.at)), 'adp'); }
+        ? `~ADP Workforce says "Sign In Failed" and ADP is down for maintenance: the next try at ${clock(step.at)}`
+        : `~ADP Workforce says "Sign In Failed" again right after a sign-in: the next try at ${clock(step.at)} (once in 10 minutes)`);
+      if (!failTold) { failTold = true; announceNotice('warning', workforceSigninFailed(clock(step.at)), 'adp'); }
       setTimeout(signInAgain, Math.max(1000, step.at - now + 1000));
       return;
     }
@@ -127,7 +127,7 @@ export function onWorkforce(): void {
       location.reload();
       return;
     }
-    const next = new Date(step.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const next = clock(step.at);
     badge.status(`~${why}: the page reloads at ${next} and reads again (once in 10 minutes)`);
     if (!troubleTold) { troubleTold = true; announceNotice('warning', workforceTrouble(side, next), 'adp'); }
     setTimeout(() => reloadLater(err), Math.max(1000, step.at - now + 1000));
@@ -155,7 +155,7 @@ export function onWorkforce(): void {
     if (busy) { if (asked) again = true; return; }
     const kept = parseWorkforceStore(gmGet<string>(WORKFORCE_KEY, ''));
     if (!asked && kept && !workforceDue(kept.at, Date.now())) {
-      badge.status(`pay statements: ${kept.years.length} years, read ${new Date(kept.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} (👀 or a reload of the viewer reads again)`);
+      badge.status(`pay statements: ${kept.years.length} years, read ${clock(Date.parse(kept.at))} (👀 or a reload of the viewer reads again)`);
       try { await writeAdpSet('workforce', { ds: null, store: null, workforce: kept }, badge, 'adp_workforce_pay, adp_workforce_w2'); } catch (err) { badge.sheets(`!sheets: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200)); }
       checkDrawn();
       return;

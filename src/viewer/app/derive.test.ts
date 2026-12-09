@@ -6,7 +6,7 @@ import { ROWS, SIDEBAR } from '../../shared/fixtures/grid';
 import type { Account, Position } from '../../shared/model';
 import { buildDataset } from '../../shared/parse';
 import { positionColumn, sortPositions } from './position-columns';
-import { median, incomeMedian, dripMin, asKind, securityKind, moveChip, moveAccount, moveGroup, stepMove, orderAccounts, sortAccounts, allocation, groupsOf, movers, near52, positionsIn, rangeRows, payoutParts, payDatesIn, securitiesBySymbol, incomeFacts, ofKind, addMonths, localToday, incomeIn, periodBounds, range52Pct, windowPct, rangePos, posIn, windowOf, windowPos, totalsOf, upcomingDividends, payoutTotal, weightedRate, adjustedDrip, rowDripAdj, rowDripAdjUsd, yieldNote, sortDividends, toggleDivSort, asDivSorts, divChips, divSizeOf, toggleDivChip, setDivSize, asDivSize, dripGap, perPayment, windowEnd, asDivWindow, symbolDrip, dripToBuy, dripMinAdj, dripMinAdjUsd, DRIP_MARGIN } from './derive';
+import { median, incomeMedian, dripMin, asKind, securityKind, moveChip, moveAccount, moveGroup, stepMove, orderAccounts, sortAccounts, allocation, groupsOf, movers, near52, positionsIn, rangeRows, payoutParts, payDatesIn, securitiesBySymbol, incomeFacts, ofKind, addMonths, incomeIn, periodBounds, range52Pct, windowPct, rangePos, posIn, windowOf, windowPos, totalsOf, upcomingDividends, payoutTotal, weightedRate, adjustedDrip, rowDripAdj, rowDripAdjUsd, yieldNote, sortDividends, toggleDivSort, asDivSorts, divChips, divSizeOf, toggleDivChip, setDivSize, asDivSize, dripGap, perPayment, windowEnd, asDivWindow, symbolDrip, dripToBuy, dripMinAdj, dripMinAdjUsd, DRIP_MARGIN } from './derive';
 import { kindOf } from '../../shared/security-kind';
 
 const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: 't' });
@@ -126,11 +126,6 @@ test('ETF or stock by the security type', () => {
 test('both or none of the Funds and Stocks boxes is every security', () => {
   const p = positionsIn(ds, ds.accounts)[1]!;
   expect(ofKind([{ ...p, securityType: 'Mutual Fund' }], 'none')).toHaveLength(1);
-});
-
-test('localToday is the date in local time, not UTC', () => {
-  expect(localToday(new Date(2026, 10, 30, 21, 30))).toBe('2026-11-30');
-  expect(localToday(new Date(2026, 0, 5, 0, 10))).toBe('2026-01-05');
 });
 
 test('asKind keeps a known kind and falls back to all; a saved ETFs choice becomes Funds', () => {

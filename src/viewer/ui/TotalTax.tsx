@@ -3,7 +3,7 @@ import { useMemo, type ReactNode } from 'react';
 import type { Account, Dataset } from '../../shared/model';
 import { rulesFor } from '../../shared/tax-rules-2026';
 import { workforce } from '../app/data';
-import { localToday } from '../app/derive';
+import { localToday } from '../../shared/dates';
 import { t } from '../app/i18n';
 import { pulseKey } from '../app/pulse';
 import { household, householdFor, type AdpField } from '../app/tax-household';
@@ -112,6 +112,7 @@ function TotalTable({ ytd, full }: { ytd: TotalView; full: TotalView | null }) {
 export function TotalTaxCard({ ds, accounts, year }: { ds: Dataset | null; accounts: readonly Account[]; year: string }) {
   const wf = useStore(workforce);
   const settings = useStore(household);
+  // the owner's own day (local): how far the tax year has gone
   const today = localToday();
   const { rules, fallback } = rulesFor(year);
   // the investments of the shown taxable accounts, the same sums as the Fidelity Taxes cards

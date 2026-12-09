@@ -9,6 +9,7 @@
 // collects, the viewer only reads the fidelity_betas tab. The price history request and its answer: chart.ts
 import type { Position } from './model';
 import type { Series } from './chart';
+import { two } from './dates';
 
 export type BetaSource = 'stock5y' | 'stock3y' | 'stock1y' | 'etf3y' | 'calcMonthly' | 'calcDaily' | 'cash';
 export const BETA_SOURCES: readonly BetaSource[] = ['stock5y', 'stock3y', 'stock1y', 'etf3y', 'calcMonthly', 'calcDaily', 'cash'];
@@ -109,7 +110,6 @@ export function screenerBetas(kind: ScreenerKind, answer: unknown, asOf: string)
  */
 export const slashVariant = (sym: string): string | null => (sym.length >= 4 && /^[A-Z]+$/.test(sym) ? `${sym.slice(0, -1)}/${sym.slice(-1)}` : null);
 
-const two = (n: number): string => String(n).padStart(2, '0');
 // a period return beyond these is taken for an unadjusted split, not a move, and left out
 const SPLIT_GUARD: Record<'MONTHLY' | 'DAILY', [number, number]> = { MONTHLY: [-0.6, 1.5], DAILY: [-0.4, 0.6] };
 const prevMonth = (ym: string): string => {

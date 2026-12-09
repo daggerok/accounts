@@ -4,6 +4,7 @@
 // Stocks app and the ETF brands publish `api/<feed>/ranges.json`, the userscript builds the same entry from Fidelity's
 // daily price history for held funds (userscript/ranges-sync.ts). Framework free: the viewer and the userscript use it
 import { sessionDate, workdaysBetween } from './price-candles';
+import { two } from './dates';
 
 export const RANGE_WINDOWS = ['1W', '1M', '1Q', '6M', '1Y', '2Y', '3Y', '5Y', '10Y'] as const;
 export type RangeWindow = (typeof RANGE_WINDOWS)[number];
@@ -23,7 +24,6 @@ export interface DailyBar { date: string; close: number }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MONTHS: Record<RangeWindow, number> = { '1W': 0, '1M': 1, '1Q': 3, '6M': 6, '1Y': 12, '2Y': 24, '3Y': 36, '5Y': 60, '10Y': 120 };
-const two = (n: number): string => String(n).padStart(2, '0');
 const round4 = (x: number): number => Math.round(x * 1e4) / 1e4;
 const isPrice = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x) && x > 0;
 

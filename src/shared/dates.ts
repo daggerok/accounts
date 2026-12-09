@@ -1,5 +1,22 @@
 /// <reference lib="esnext" />
-// Calendar arithmetic on ISO dates (YYYY-MM-DD), done in UTC so a time zone never moves a day
+// Calendar arithmetic on ISO dates (YYYY-MM-DD), done in UTC so a time zone never moves a day, and the few date and time
+// helpers every part shares (review TS6). Which "today" a read needs: Fidelity's and ADP's days are New York days
+// (`nyDay`), what the owner sees and saves is his own local day (`localToday`)
+
+/** a number of two digits at least: 7 -> "07" */
+export const two = (n: number): string => String(n).padStart(2, '0');
+
+/** "10/9/2026" (MM/DD/YYYY, US) -> "2026-10-09"; '' when it is not such a day */
+export function isoFromUs(us: unknown): string {
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(us ?? ''));
+  return m ? `${m[3]}-${two(Number(m[1]))}-${two(Number(m[2]))}` : '';
+}
+
+/** the owner's calendar date (local time), ISO */
+export const localToday = (now: Date = new Date()): string => `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+
+/** the local hh:mm of a moment, for the script's panel lines */
+export const clock = (ms: number): string => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 /** an ISO date `n` days later (earlier for negative) */
 export function addDays(iso: string, n: number): string {

@@ -9,6 +9,7 @@
 // navbar ... so we will see what is going on for selected checkboxes"). The newest result of the same action replaces the
 // older one, whichever page it ran on (the page is shown, not part of the key). Kept in the script's Tampermonkey storage only, never in
 // the sheet; the viewer shows it in ⚙️ Settings. Pure: the storage and the clock come from the caller
+import { two } from './dates';
 
 // the scopes, the ids of the viewer's tree (viewer app/pages.ts holds the same leaf ids, a test keeps them equal)
 export const SCOPE_FIDELITY = 'fidelity';
@@ -84,7 +85,6 @@ export function actionOfStatus(line: string): { action: string; result: ActionRe
 /** how long ago, minutes:seconds ("0:07", "12:40"), past an hour h:mm:ss, past a day "2d 3:04:05" */
 export function agoText(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
-  const two = (n: number) => String(n).padStart(2, '0');
   const sec = s % 60;
   const min = Math.floor(s / 60) % 60;
   const hours = Math.floor(s / 3600);

@@ -6,6 +6,7 @@
 // with the other reads). One request carries several accounts. The numbers are preliminary until the 1099 comes: the
 // current year is read again and again, the year before too while its forms may still change. Framework-free: the
 // userscript reads, the sheet keeps it in fidelity_tax_summary, the viewer sums what it shows
+import { isoFromUs } from './dates';
 export const TAX_SUMMARY_URL = '/ftgw/digital/api-ytd-tax-info/api/tax-info-summary/v1';
 
 /** one account's year so far */
@@ -38,8 +39,7 @@ const amount = (v: unknown): number | null => {
 const isoDay = (v: unknown): string => {
   const s = str(v);
   if (/^\d{4}-\d\d-\d\d/.test(s)) return s.slice(0, 10);
-  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
-  return m ? `${m[3]}-${m[1]!.padStart(2, '0')}-${m[2]!.padStart(2, '0')}` : '';
+  return isoFromUs(s);
 };
 
 /**

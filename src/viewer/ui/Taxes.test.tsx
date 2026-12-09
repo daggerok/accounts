@@ -143,7 +143,7 @@ test('the Total Tax Summary under Work: first card, YTD and Full year, owed or r
   const { setPrefs } = await import('../app/prefs');
   const { DEFAULT_SETTINGS, saveHousehold } = await import('../app/tax-household');
   const { workforce } = await import('../app/data');
-  const { localToday } = await import('../app/derive');
+  const { localToday } = await import('../../shared/dates');
   const { totalCard } = await import('../app/total-tax');
   const { taxPage } = await import('../app/taxes-page');
   const { RULES_2026 } = await import('../../shared/tax-rules-2026');
