@@ -7,9 +7,10 @@ import { closeFundamentals, followFundamentals, fundWindow, type Charted } from 
 import { readStocksMessage } from '../app/stocks-ticker';
 import { shownPicked } from '../app/multi';
 import { asSplit, paneDir } from '../app/split';
-import { centredFit, CHART_HEAD_STEPS, chartHeadLook, STRIP_LEAST, TOOLS_GAP } from '../app/head-fit';
+import { centredFit, CHART_HEAD_STEPS, chartHeadLook, HEAD_OWN_LINE, STRIP_LEAST, TOOLS_GAP } from '../app/head-fit';
 import { pickCompanyName } from '../app/company-name';
 import { activeTab, headTabs } from '../app/embed-tabs';
+import { headSwitches, type EmbedSwitches } from '../app/embed-switches';
 import { markLoading, markShown, preloadPage } from '../app/page-preload';
 import { FUND_VIEWS, TV_INTERVALS, focusChart, tvChartUrl, unfocusChart, type FundView, type TvInterval } from '../app/tv-chart';
 import type { ScrollMove, ScrollWhy } from '../app/fund-scroll';
@@ -29,6 +30,7 @@ import { TvShield } from './TvShield';
 import { useCompanyName } from './useCompanyName';
 import { useEmbedLoading } from './useEmbedLoading';
 import { useEmbedScroll } from './useEmbedScroll';
+import { useEmbedSwitches } from './useEmbedSwitches';
 import { useEmbedTabs } from './useEmbedTabs';
 import { useHeadSlide } from './useHeadSlide';
 import { usePrefs, useStore } from './useStore';
@@ -110,7 +112,10 @@ function FundamentalsWindow({ p, open, said, title, from, onClose }: { p: Charte
   const pageLoad = useEmbedLoading(stocksFrame, frame ?? '', ticker ?? '', STOCKS_ORIGIN, hasPage && !!ticker && seen.page, (from) => go('chart', from));
   // the sections of the ticker page in the head (owner 2026-12-08: "then finally these chips", app/embed-tabs.ts): drawn
   // only once the page said it hides its own title and strip, so they are never shown twice nor missing
-  const sections = useEmbedTabs(stocksFrame, frame ?? '', ticker ?? '', STOCKS_ORIGIN, hasPage && !!ticker && seen.page);
+  // `claim`: the head draws the period and view switches of the SEC sections too (it fits, app/embed-switches.ts), set after the fit below
+  const [claim, setClaim] = useState(false);
+  const sections = useEmbedTabs(stocksFrame, frame ?? '', ticker ?? '', STOCKS_ORIGIN, hasPage && !!ticker && seen.page, claim);
+  const sw = useEmbedSwitches(stocksFrame, frame ?? '', ticker ?? '', STOCKS_ORIGIN, hasPage && !!ticker && seen.page);
   // the page's own scroll for the window's bars (owner 2026-12-09, app/fund-bars.ts): the page says it, a drag of the bar sets it
   const pageBars = useEmbedScroll(stocksFrame, frame ?? '', ticker ?? '', STOCKS_ORIGIN, !!frame && !!ticker && seen.page);
   const strip = headTabs(sections.tabs);
@@ -189,7 +194,15 @@ function FundamentalsWindow({ p, open, said, title, from, onClose }: { p: Charte
   });
   const nameWidth = looks[2 * CHART_HEAD_STEPS] ?? 0;
   const mine = chart ? looks.slice(0, CHART_HEAD_STEPS) : looks.slice(CHART_HEAD_STEPS, 2 * CHART_HEAD_STEPS);
-  const fit = centredFit(chartsWidth, headingWidth, nameWidth, mine, !chart && strip.length > 0 ? TOOLS_GAP + STRIP_LEAST : 0);
+  // the width of the switches in each look, measured in invisible copies after the name's (none while the page has said none)
+  const rightLooks = sw.switches ? looks.slice(2 * CHART_HEAD_STEPS + 1, 3 * CHART_HEAD_STEPS + 1) : [];
+  const pageLooks = looks.slice(CHART_HEAD_STEPS, 2 * CHART_HEAD_STEPS);
+  const pageFit = centredFit(chartsWidth, headingWidth, nameWidth, pageLooks, strip.length > 0 ? TOOLS_GAP + STRIP_LEAST : 0, undefined, rightLooks);
+  const fit = chart ? centredFit(chartsWidth, headingWidth, nameWidth, mine, 0) : pageFit;
+  // who draws the switches: the head when the whole head fits with them (pageFit.end), else the page's own row; before the page
+  // has said its switches, the head claims them when it is wide enough that they probably fit
+  const wantSwitches = sw.switches ? pageFit.end : chartsWidth >= HEAD_OWN_LINE;
+  useEffect(() => setClaim(wantSwitches), [wantSwitches]);
   const look = chartHeadLook(fit.step, chart);
   // the controls of the view shown, never both (owner 2026-12-09): the chart's, or the sections of the ticker page on one
   // track of their own width that scrolls inside when the sides are at their least. Each stands on its own pill's side of
@@ -206,6 +219,20 @@ function FundamentalsWindow({ p, open, said, title, from, onClose }: { p: Charte
       )}
     </span>
   ) : null;
+  // Annual Quarters TTM and Charts Table (the page's state, ui/Pills): live in the head, and in the invisible copies to measure them
+  const switchGroup = (s: EmbedSwitches, lk: Look, live: boolean) => (
+    <span className="flex flex-none items-center gap-2" {...(live ? { 'data-head-switches': true } : {})}>
+      <Pills items={s.periods.map((x) => x.id)} value={s.period} label={live ? s.labels.period : ''}
+        labelOf={(id) => { const x = s.periods.find((o) => o.id === id)!; return lk.letters ? x.short : x.label; }}
+        disabledOf={(id) => (s.busy ? t('Loading {symbol}…', { symbol: p.symbol }) : s.periods.find((o) => o.id === id)?.off ?? null)}
+        onChange={live ? (id) => sw.set({ period: id }) : off} className="flex-none" />
+      <Pills items={s.views.map((x) => x.id)} value={s.view} label={live ? s.labels.view : ''}
+        labelOf={(id) => s.views.find((o) => o.id === id)?.label ?? id}
+        disabledOf={() => (s.busy ? t('Loading {symbol}…', { symbol: p.symbol }) : null)}
+        onChange={live ? (id) => sw.set({ view: id }) : off} className="flex-none" />
+    </span>
+  );
+  const shownSwitches = !chart && pageFit.end ? headSwitches(sw.switches) : null;
   const tools = (
     <>
       {chart ? [restNode, trackNode] : [trackNode, restNode]}
@@ -214,6 +241,7 @@ function FundamentalsWindow({ p, open, said, title, from, onClose }: { p: Charte
         {copies(true)}
         {copies(false)}
         <span className={`block w-max whitespace-nowrap ${ZOOM_SUB}`}>{name}</span>
+        {sw.switches && Array.from({ length: CHART_HEAD_STEPS }, (_, i) => <span key={`s${i}`} className="flex w-max items-center gap-2 whitespace-nowrap">{switchGroup(sw.switches!, chartHeadLook(i, false), false)}</span>)}
       </span>
     </>
   );
@@ -241,12 +269,12 @@ function FundamentalsWindow({ p, open, said, title, from, onClose }: { p: Charte
   );
   const pageView = (
     <div className="absolute inset-0" data-fundamentals-room>
-      <iframe ref={stocksFrame} src={frame ?? undefined} title={title} onLoad={pageLoad.onLoad} className="absolute inset-0 h-full w-full rounded-lg border-0 bg-slate-50 dark:bg-slate-950" style={{ colorScheme: dark ? 'dark' : 'light' }} data-fundamentals-frame />
+      <iframe ref={stocksFrame} src={frame ?? undefined} title={title} onLoad={pageLoad.onLoad} className="absolute inset-0 h-full w-full rounded-lg border-0 bg-white dark:bg-slate-900" style={{ colorScheme: dark ? 'dark' : 'light' }} data-fundamentals-frame />
       <FrameLoading state={pageLoad.state} text={pageLoad.state === 'empty' ? t('No data for {symbol}', { symbol: p.symbol }) : pageLoad.state === 'error' ? t('Could not load {symbol}: open it in a new tab with ↗ above', { symbol: p.symbol }) : t('Loading {symbol}…', { symbol: p.symbol })} />
     </div>
   );
   return (
-    <Zoom open={open} keep title={title} heading={heading} flow sub={name} side={fit.side} origin={from} onClose={onClose} tools={tools}>
+    <Zoom open={open} keep title={title} heading={heading} flow sub={name} side={fit.side} origin={from} onClose={onClose} tools={tools} end={shownSwitches ? switchGroup(shownSwitches, look, true) : undefined}>
       <FundScroll view={view} move={move} open={open} boxRef={charts} chart={seen.chart && chartView} page={hasPage && seen.page && pageView}
         onView={(v) => setPrefs({ fundamentalsView: v })} onNear={near} onRail={() => go('page', 'rail')} hasPage={hasPage} railLabel={t('Fundamentals')} railTitle={t('Down to the fundamentals page')}
         pageScroll={pageBars.page} onPageScroll={pageBars.scrollTo} />

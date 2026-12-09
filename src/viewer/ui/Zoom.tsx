@@ -54,11 +54,13 @@ const onTop = (el: HTMLElement | null): boolean => {
 // title and `sub` (a smaller line after it, cut with an ellipsis, the whole of it in the tooltip) in the left side, ✕ at
 // the far end of the right one; on a phone the title, `sub` and ✕ on the first line, the tools centred on the second
 // `side`: the least width in px of each side column of a `flow` head; the caller measures its title
+// `end` (a `flow` head): what stands before ✕ at the far end of the right side (the period and view switches of the Fundamentals
+// window); Tab order: the tools, `end`, ✕
 // `keep`: closed, the window stays drawn but hidden (visibility, the same size, no events), so what lives in its frames
 // keeps its state for the next open (the TradingView charts' zoom and position, owner 2026-12-03: "next time I open (if not
 // pressed on ↻) the config for these charts should stay the same as it was before I closed"); a frame cannot be moved or
 // read, only kept
-export function Zoom({ open, title, onClose, children, tools, origin, size = 'wide', heading, flow, sub, keep, side = 0 }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode; tools?: React.ReactNode; origin?: React.RefObject<HTMLElement | null>; size?: 'wide' | 'narrow'; heading?: React.ReactNode; flow?: boolean; sub?: string; keep?: boolean; side?: number }) {
+export function Zoom({ open, title, onClose, children, tools, origin, size = 'wide', heading, flow, sub, keep, side = 0, end }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode; tools?: React.ReactNode; origin?: React.RefObject<HTMLElement | null>; size?: 'wide' | 'narrow'; heading?: React.ReactNode; flow?: boolean; sub?: string; keep?: boolean; side?: number; end?: React.ReactNode }) {
   const [mounted, setMounted] = useState(open);
   // opened at least once: before that nothing is drawn, a kept window loads its frames only when first opened
   const [opened, setOpened] = useState(open);
@@ -156,7 +158,14 @@ export function Zoom({ open, title, onClose, children, tools, origin, size = 'wi
               on the title's line, at its right end, and the chips go to the next line; from sm up they sit before ✕ on one
               line. `order` places them, the Tab order stays tools then ✕ */}
           {tools && <span className={`${TOOLS} ${flow ? FLOW_TOOLS : CARD_TOOLS}`} data-zoom-tools>{tools}</span>}
-          <button ref={closeButton} type="button" className={`${CORNER_BUTTON} order-2 !ml-auto ${!tools ? '' : flow ? 'sm:order-3' : 'sm:order-3 sm:!-ml-1'}`} title={t('Close')} aria-label={t('Close')} onClick={onClose}><CloseIcon /></button>
+          {flow && end ? (
+            <span className="order-2 !ml-auto flex min-w-0 items-center gap-2 sm:order-3" data-zoom-end>
+              {end}
+              <button ref={closeButton} type="button" className={CORNER_BUTTON} title={t('Close')} aria-label={t('Close')} onClick={onClose}><CloseIcon /></button>
+            </span>
+          ) : (
+            <button ref={closeButton} type="button" className={`${CORNER_BUTTON} order-2 !ml-auto ${!tools ? '' : flow ? 'sm:order-3' : 'sm:order-3 sm:!-ml-1'}`} title={t('Close')} aria-label={t('Close')} onClick={onClose}><CloseIcon /></button>
+          )}
         </div>
         {size === 'wide' ? <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto" data-zoom-body>{children}</div> : children}
       </div>

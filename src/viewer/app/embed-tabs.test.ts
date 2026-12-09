@@ -40,6 +40,8 @@ test('the name is a string of at most 120 characters, at most MAX_TABS tabs', ()
 
 test('the host messages, the head pills only once hosted, the same tabs', () => {
   expect(hostHead('zzzq')).toEqual({ source: 'stocks-host', ticker: 'ZZZQ', head: 'tabs', top: 'scroll', bars: 'host' });
+  expect('switches' in hostHead('zzzq')).toBe(false);
+  expect(hostHead('amgn', true).switches).toBe('host');
   expect(hostTab('zzzq', 'dcf')).toEqual({ source: 'stocks-host', ticker: 'ZZZQ', tab: 'dcf' });
   const shown: EmbedTabs = { name: '', tabs: TWO, active: 'dcf', hosted: true };
   expect(headTabs(null)).toEqual([]);
