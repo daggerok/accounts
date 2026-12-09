@@ -1,8 +1,10 @@
 /// <reference lib="esnext" />
 // The published feeds of the held symbols, one loader for every kind (owner 2026-12-06 price ranges, 2026-12-07 candles):
 // the Stocks app and the ETF brands publish `api/<feed>/<file>` on the same origin as this viewer (https://daggerok.github.io,
-// CSP connect-src 'self'); the hub's brands.json lists the brands. Read only while something shows the data, at most every
-// 6 hours; the entries of the held symbols are kept in the viewer's IndexedDB database `accounts` (app/cache.ts) under
+// CSP connect-src 'self'). The hub's index (api/feeds/index.json, symbol -> brands, owner 2026-12-08 PERF4) says which brand
+// files hold a held symbol: only those are read, plus Stocks always; without a fresh index (missing, unreadable, older than
+// 2 days) the hub's brands.json lists the brands and every brand file is read, as before. Read only while something shows
+// the data, at most every 6 hours; the entries of the held symbols are kept in the viewer's IndexedDB database `accounts` (app/cache.ts) under
 // the kind's own key. A file that is not there yet (a brand before its rollout answers 404) or fails reads as empty,
 // quietly: its cells say "--". The kinds: app/price-ranges.ts (ranges.json), app/price-candles.ts (candles.json)
 import type { Position } from '../../shared/model';
@@ -20,7 +22,10 @@ export interface FeedState<E> {
   failed: string[]; // the files that failed or are not there yet
   brands: Brand[]; // the brands of that load: the list used when the hub's brands.json fails next time
   asked: string[]; // the held symbols that load looked for: a symbol bought later is looked for soon (feedDue)
+  read?: FeedRead; // what that load read (the log line)
 }
+/** the feed files a load read (Stocks and brands) of all it could read, and the hub index it went by (its asOf) or null */
+export interface FeedRead { files: number; of: number; index: string | null }
 /** one kind of feed: its file name, the key of its entries in the file, its cache key and its parser */
 export interface FeedKind<E> {
   file: string;
@@ -32,6 +37,9 @@ export interface FeedKind<E> {
 }
 
 export const BRANDS_URL = `${ETFS_URL}brands.json`;
+/** the hub's symbol -> brands index of the feeds (pattern price-ranges-feed, section Index), rebuilt by every hub deploy */
+export const INDEX_URL = `${ETFS_URL}api/feeds/index.json`;
+export const INDEX_MAX_AGE_MS = 2 * 24 * 60 * 60 * 1000;
 export const FEED_GAP_MS = 6 * 60 * 60 * 1000;
 export const FEED_RETRY_MS = 10 * 60 * 1000;
 const TIMEOUT_MS = 15000;
@@ -50,6 +58,44 @@ export function parseBrands(json: unknown): Brand[] {
 /** the files to read: the Stocks one first, then one per brand */
 export function feedUrls(brands: Brand[], file: string): Array<{ url: string; source: RangeSource }> {
   return [{ url: stocksUrl(file), source: 'stocks' as RangeSource }].concat(brands.map((b) => ({ url: `https://daggerok.github.io/${b.repo}/api/${b.slug}/${file}`, source: 'etfs' as RangeSource })));
+}
+
+/** the hub index as the loader uses it */
+export interface FeedIndex { asOf: string; brands: Brand[]; missing: string[]; sources: Record<string, string[]> }
+
+/**
+ * The hub index when it is usable at `now`: schema 1, `asOf` at most 2 days old, at least one brand; anything else is null
+ * and the loader reads every brand. Brands and symbols with unsafe names are dropped, a source naming no listed brand too
+ */
+export function parseFeedIndex(json: unknown, now: number): FeedIndex | null {
+  if (!json || typeof json !== 'object') return null;
+  const d = json as { schemaVersion?: unknown; asOf?: unknown; brands?: unknown; missing?: unknown; sources?: unknown };
+  if (d.schemaVersion !== 1 || typeof d.asOf !== 'string') return null;
+  const at = Date.parse(d.asOf);
+  if (!Number.isFinite(at) || now - at > INDEX_MAX_AGE_MS) return null;
+  if (!d.brands || typeof d.brands !== 'object' || Array.isArray(d.brands)) return null;
+  if (!d.sources || typeof d.sources !== 'object' || Array.isArray(d.sources)) return null;
+  const map = d.brands as Record<string, unknown>;
+  const brands = parseBrands(Object.keys(map).map((repo) => ({ repo, slug: map[repo] })));
+  if (!brands.length) return null;
+  const known = new Set(brands.map((b) => b.repo));
+  const missing = Array.isArray(d.missing) ? d.missing.filter((r): r is string => typeof r === 'string' && known.has(r)) : [];
+  const raw = d.sources as Record<string, unknown>;
+  const sources: Record<string, string[]> = {};
+  Object.keys(raw).forEach((sym) => {
+    const list = raw[sym];
+    if (!NAME.test(sym) || !Array.isArray(list)) return;
+    const repos = list.filter((r): r is string => typeof r === 'string' && known.has(r));
+    if (repos.length) sources[sym] = repos;
+  });
+  return { asOf: d.asOf, brands, missing, sources };
+}
+
+/** the brands to read for the held symbols: those the index lists for any spelling of one, plus its missing ones; index order */
+export function indexedBrands(index: FeedIndex, symbols: string[]): Brand[] {
+  const wanted = new Set<string>(index.missing);
+  symbols.forEach((s) => rangeTickers(s).forEach((n) => (index.sources[n] ?? []).forEach((r) => wanted.add(r))));
+  return index.brands.filter((b) => wanted.has(b.repo));
 }
 
 export type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
@@ -73,7 +119,18 @@ function keepOf<E>(symbols: string[]) {
 }
 
 /**
- * Reads every file of a kind at once (the Stocks file together with the hub's brand list, then the brand files), each
+ * The hub index, read once for every kind loading within 10 minutes with the same fetcher (the ranges and the candles
+ * load together): one request, not one per kind
+ */
+let indexRead: { fetcher: Fetcher; at: number; json: Promise<unknown> } | null = null;
+function readIndex(fetcher: Fetcher, now: number): Promise<unknown> {
+  if (!indexRead || indexRead.fetcher !== fetcher || now < indexRead.at || now - indexRead.at >= FEED_RETRY_MS) indexRead = { fetcher, at: now, json: getJson(INDEX_URL, fetcher) };
+  return indexRead.json;
+}
+
+/**
+ * Reads the files of a kind at once: the Stocks file together with the hub index, then the brand files the index names
+ * for the held symbols (without a fresh index the hub's brand list and every brand file), each (the Stocks file together with the hub's brand list, then the brand files), each
  * given 15 s. A failed file is listed in `failed` and keeps the earlier entries of its source when no file of that source
  * answered. When nothing answered at all the load counts as an old one, so it is tried again in 10 minutes, not in 6 hours
  */
@@ -82,15 +139,19 @@ export async function loadFeed<E>(kind: FeedKind<E>, symbols: string[], fetcher:
   const failed: string[] = [];
   const stocksAt = stocksUrl(kind.file);
   const stocksFile = getJson(stocksAt, fetcher);
-  const brandList = await getJson(BRANDS_URL, fetcher);
-  let brands = parseBrands(brandList);
-  if (!brands.length) { failed.push(BRANDS_URL); brands = prev?.brands ?? []; }
-  const files = feedUrls(brands, kind.file).slice(1);
+  const index = parseFeedIndex(await readIndex(fetcher, now), now);
+  let brands: Brand[];
+  if (index) brands = index.brands;
+  else {
+    brands = parseBrands(await getJson(BRANDS_URL, fetcher));
+    if (!brands.length) { failed.push(BRANDS_URL); brands = prev?.brands ?? []; }
+  }
+  const files = feedUrls(index ? indexedBrands(index, symbols) : brands, kind.file).slice(1);
   const answers = await Promise.all([stocksFile].concat(files.map((f) => getJson(f.url, fetcher))));
   const stocks: Record<string, E> = {};
   const etfs: Record<string, E> = {};
   let stocksOk = false;
-  let etfsOk = false;
+  let etfsOk = !!index && !files.length; // the index says no held symbol is in a brand: nothing to read is not a failure
   answers.forEach((json, i) => {
     const url = i === 0 ? stocksAt : files[i - 1]!.url;
     const parsed = json === undefined ? null : kind.parse(json, i === 0 ? 'stocks' : 'etfs');
@@ -101,7 +162,8 @@ export async function loadFeed<E>(kind: FeedKind<E>, symbols: string[], fetcher:
   if (!stocksOk && prev) keep(prev.bySource.stocks, stocks);
   if (!etfsOk && prev) keep(prev.bySource.etfs, etfs);
   const loadedAt = stocksOk || etfsOk ? now : now - FEED_GAP_MS + FEED_RETRY_MS;
-  return { bySource: { stocks, etfs }, loadedAt, failed, brands, asked: symbols.slice() };
+  const read: FeedRead = { files: files.length + 1, of: brands.length + 1, index: index ? index.asOf : null };
+  return { bySource: { stocks, etfs }, loadedAt, failed, brands, asked: symbols.slice(), read };
 }
 
 /** a load is due: never loaded, 6 hours old, or 10 minutes old while a held symbol was not looked for yet (bought since) */
@@ -114,18 +176,31 @@ export function feedDue<E>(state: FeedState<E> | null, symbols: string[], now: n
 
 /** the state as the cache keeps it: each source in the file's format, read back through the same checks as a file */
 export function feedToJson<E>(kind: FeedKind<E>, s: FeedState<E>): string {
-  return JSON.stringify({ v: 1, loadedAt: s.loadedAt, failed: s.failed, brands: s.brands, asked: s.asked, stocks: kind.toFeed(s.bySource.stocks), etfs: kind.toFeed(s.bySource.etfs) });
+  return JSON.stringify({ v: 1, loadedAt: s.loadedAt, failed: s.failed, brands: s.brands, asked: s.asked, read: s.read, stocks: kind.toFeed(s.bySource.stocks), etfs: kind.toFeed(s.bySource.etfs) });
 }
 export function feedFromJson<E>(kind: FeedKind<E>, text: string | null): FeedState<E> | null {
   try {
-    const d = JSON.parse(text ?? '') as { v?: unknown; loadedAt?: unknown; failed?: unknown; brands?: unknown; asked?: unknown; stocks?: unknown; etfs?: unknown };
+    const d = JSON.parse(text ?? '') as { v?: unknown; loadedAt?: unknown; failed?: unknown; brands?: unknown; asked?: unknown; read?: unknown; stocks?: unknown; etfs?: unknown };
     if (!d || d.v !== 1 || typeof d.loadedAt !== 'number' || !Number.isFinite(d.loadedAt)) return null;
     const strings = (x: unknown): string[] => (Array.isArray(x) ? x.filter((v): v is string => typeof v === 'string') : []);
-    return { bySource: { stocks: kind.parse(d.stocks, 'stocks'), etfs: kind.parse(d.etfs, 'etfs') }, loadedAt: d.loadedAt, failed: strings(d.failed), brands: parseBrands(d.brands), asked: strings(d.asked) };
+    const state: FeedState<E> = { bySource: { stocks: kind.parse(d.stocks, 'stocks'), etfs: kind.parse(d.etfs, 'etfs') }, loadedAt: d.loadedAt, failed: strings(d.failed), brands: parseBrands(d.brands), asked: strings(d.asked) };
+    const r = d.read as Partial<FeedRead> | undefined;
+    if (r && typeof r.files === 'number' && typeof r.of === 'number' && (typeof r.index === 'string' || r.index === null)) state.read = { files: r.files, of: r.of, index: r.index };
+    return state;
   } catch {
     return null;
   }
 }
+
+/** the log line of a load: how many feed files it read and by what */
+export function feedLog<E>(kind: FeedKind<E>, s: FeedState<E>): string {
+  const r = s.read;
+  if (!r) return `accounts feeds: ${kind.file} loaded`;
+  return `accounts feeds: ${kind.file} from ${r.files} of ${r.of} sources (${r.index ? `hub index of ${r.index}` : 'no fresh hub index: every brand'})`;
+}
+
+/** the browser's fetch, one function for every load, so the kinds share one index read (readIndex) */
+const netFetch: Fetcher = (input, init) => fetch(input, init);
 
 /** the live state of a kind: its store, filled from the cache once a page, then by loads when due (one at a time) */
 export interface Feed<E> { kind: FeedKind<E>; store: Store<FeedState<E> | null>; restore: () => Promise<void>; ensure: (symbols: string[], fetcher?: Fetcher, now?: number) => Promise<void> }
@@ -137,10 +212,10 @@ export function createFeed<E>(kind: FeedKind<E>): Feed<E> {
     return restoring;
   };
   let loading: Promise<void> | null = null;
-  const ensure = async (symbols: string[], fetcher: Fetcher = (input, init) => fetch(input, init), now: number = Date.now()): Promise<void> => {
+  const ensure = async (symbols: string[], fetcher: Fetcher = netFetch, now: number = Date.now()): Promise<void> => {
     await restore();
     if (loading || !feedDue(store.get(), symbols, now)) return loading ?? undefined;
-    loading = loadFeed(kind, symbols, fetcher, now, store.get()).then((s) => { store.set(s); void cacheSet(kind.cacheKey, feedToJson(kind, s)); }).finally(() => { loading = null; });
+    loading = loadFeed(kind, symbols, fetcher, now, store.get()).then((s) => { console.info(feedLog(kind, s)); store.set(s); void cacheSet(kind.cacheKey, feedToJson(kind, s)); }).finally(() => { loading = null; });
     return loading;
   };
   return { kind, store, restore, ensure };
