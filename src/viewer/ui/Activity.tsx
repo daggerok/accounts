@@ -1,12 +1,14 @@
 /// <reference lib="esnext" />
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useMemo, useRef } from 'react';
 import type { Account, Dataset } from '../../shared/model';
 import type { TxnStore } from '../../shared/transactions';
 import type { TypedColumn } from '../../shared/typed-columns';
-import { ACTIVITY_PAGE, activityPeriods, distYields, earliestDay, securityKinds, type SecurityKind, inPeriod, nextPage, payLines, payParts, payTotals, shownActivityPeriod, type PayLine, type PayPart } from '../app/activity';
+import { activityPeriods, distYields, earliestDay, securityKinds, type SecurityKind, inPeriod, payLines, payParts, payTotals, shownActivityPeriod, type PayLine, type PayPart } from '../app/activity';
 import { choicesOf } from '../../shared/choice-filter';
 import { t } from '../app/i18n';
 import { likelyMarks, paymentTaxOf, taxText, taxTone, taxTotals, type LikelyMark, type SymbolTax } from '../app/qualified';
+import { CardHead } from './CardHead';
+import { MoreRow, useGrowingRows } from './useGrowingRows';
 import { TONE_CLASS } from './taxTone';
 import { PayNotes } from './PayNotes';
 import { shelterOf } from '../../shared/tax';
@@ -88,20 +90,10 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
   }), [all, likely, yields, kinds, period, today, names, shelters]);
   const cols = useMemo(() => COLS(rows), [rows]);
   const table = useTypedTable(cols, rows);
-  // drawn a part at a time, more when the end comes into view (app/activity.ts nextPage): the search, the order and the
-  // totals always cover every line, only the drawing is cut. A new search or order starts from the first part again
-  const [drawn, setDrawn] = useState(ACTIVITY_PAGE);
+  // drawn a part at a time: the search, the order and the totals always cover every line, only the drawing is cut
   const found = table.rows.length;
   const key = `${period}|${JSON.stringify(table.control.filters)}|${table.control.sort?.key ?? ''}|${table.control.sort?.dir ?? ''}`;
-  useEffect(() => { setDrawn(ACTIVITY_PAGE); box.current?.scrollTo?.({ top: 0 }); }, [key]);
-  const more = useRef<HTMLTableRowElement>(null);
-  useEffect(() => {
-    const el = more.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
-    const io = new IntersectionObserver((seen) => { if (seen.some((e) => e.isIntersecting)) setDrawn((n) => nextPage(n, found)); }, { rootMargin: '600px 0px' });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [found, drawn < found]);
+  const { drawn, more } = useGrowingRows(found, key, box);
   const money = useMemo(() => payParts(table.rows), [table.rows]);
   const byTax = useMemo(() => taxTotals(table.rows), [table.rows]);
   // the box glows when a new transactions read brought new payments (app/pulse.ts)
@@ -109,12 +101,7 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
   const cell = (key: string) => `px-2 py-1.5 ${RIGHT.indexOf(key) >= 0 ? 'num text-right' : 'text-left'}`;
   return (
     <section className="card flex min-h-0 flex-col gap-3" data-activity data-pulse={glowing ? 'on' : undefined}>
-      <div className="card-head flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h2 className="text-lg font-semibold" style={{ color: 'var(--brand)' }}>{t('Dividends and interest')}</h2>
-        <span className="card-tools -my-1 ml-auto flex items-center gap-2">
-          <ActivityPeriods periods={periods} value={period} onChange={(p) => setPrefs({ activityPeriod: p })} />
-        </span>
-      </div>
+      <CardHead title={t('Dividends and interest')} tools={<ActivityPeriods periods={periods} value={period} onChange={(p) => setPrefs({ activityPeriod: p })} />} />
       {!store ? (
         <p className="text-sm text-slate-500 dark:text-slate-400" data-activity-empty>{t('Needs the transactions history: update the script (the button in the navbar), then open Fidelity once')}</p>
       ) : (
@@ -162,7 +149,7 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
                   </tr>
                 ))}
                 {/* the end of what is drawn: coming into view it asks for the next part */}
-                {drawn < found && <tr ref={more} data-more><td colSpan={cols.length} className="px-2 py-2 text-center text-xs text-slate-500 dark:text-slate-400">{t('{n} of {total} shown, more as you scroll', { n: drawn, total: found })}</td></tr>}
+                {drawn < found && <MoreRow rowRef={more} cols={cols.length} drawn={drawn} total={found} />}
                 {table.rows.length === 0 && <tr><NoMatch span={cols.length} /></tr>}
               </tbody>
             </table>

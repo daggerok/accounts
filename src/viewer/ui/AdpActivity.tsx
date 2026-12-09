@@ -1,4 +1,5 @@
 /// <reference lib="esnext" />
+import { CardHead } from './CardHead';
 import { usePulse } from './usePulse';
 import { pulseKey } from '../app/pulse';
 import { memo, useMemo, useRef } from 'react';
@@ -36,19 +37,16 @@ export const AdpActivity = memo(function AdpActivity({ store, hidden, today }: {
         head={(shown) => {
           const totals = adpTotals(shown);
           return (
-            <div className="card-head flex flex-wrap items-center gap-x-3 gap-y-2">
-              <h2 className="text-lg font-semibold" style={{ color: 'var(--brand)' }}>{t('401k history')}</h2>
-              {/* the totals on the title's line, between the title and the periods (owner 2026-11-30) */}
-              <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm" data-adp-totals>
-                <span><span className="text-slate-500 dark:text-slate-400">{t('My contributions')}</span> <span className="num font-semibold">{usd(totals.mine)}</span></span>
-                <span><span className="text-slate-500 dark:text-slate-400">{t('Employer')}</span> <span className="num font-semibold">{usd(totals.employer)}</span></span>
-                <span><span className="text-slate-500 dark:text-slate-400">{t('Dividends and earnings')}</span> <span className="num font-semibold">{usd(totals.dividends)}</span></span>
-                <span className="text-slate-500 dark:text-slate-400">{t('{n} rows', { n: shown.length })} · {t('newest row {day}', { day: siteDate(store.rows[store.rows.length - 1]?.date ?? store.through) })}</span>
-              </div>
-              <span className="card-tools -my-1 ml-auto flex items-center gap-2">
-                <ActivityPeriods periods={periods} value={period} onChange={(p) => setPrefs({ adpActivityPeriod: p })} />
-              </span>
-            </div>
+            <CardHead title={t('401k history')} tools={<ActivityPeriods periods={periods} value={period} onChange={(p) => setPrefs({ adpActivityPeriod: p })} />}
+              lead={(
+                // the totals on the title's line, between the title and the periods (owner 2026-11-30)
+                <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm" data-adp-totals>
+                  <span><span className="text-slate-500 dark:text-slate-400">{t('My contributions')}</span> <span className="num font-semibold">{usd(totals.mine)}</span></span>
+                  <span><span className="text-slate-500 dark:text-slate-400">{t('Employer')}</span> <span className="num font-semibold">{usd(totals.employer)}</span></span>
+                  <span><span className="text-slate-500 dark:text-slate-400">{t('Dividends and earnings')}</span> <span className="num font-semibold">{usd(totals.dividends)}</span></span>
+                  <span className="text-slate-500 dark:text-slate-400">{t('{n} rows', { n: shown.length })} · {t('newest row {day}', { day: siteDate(store.rows[store.rows.length - 1]?.date ?? store.through) })}</span>
+                </div>
+              )} />
           );
         }} />
     </section>
