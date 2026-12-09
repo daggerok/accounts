@@ -1,7 +1,8 @@
 /// <reference lib="esnext" />
 import type { Account, Position } from '../../shared/model';
 import { shelterOf } from '../../shared/tax';
-import { payoutParts, type Upcoming } from './derive';
+import { payoutParts } from './drip';
+import { type Upcoming } from './dividends';
 import type { TaxSide } from './pair';
 
 /**

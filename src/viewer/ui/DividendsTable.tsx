@@ -2,7 +2,8 @@
 import { useMemo } from 'react';
 import type { Account, Position } from '../../shared/model';
 import type { TypedColumn } from '../../shared/typed-columns';
-import { payoutParts, payoutTotal, securitiesBySymbol, symbolDrip, dripToBuy, type Drip, type PayoutPart, type Upcoming } from '../app/derive';
+import { payoutParts, securitiesBySymbol, symbolDrip, dripToBuy, type Drip, type PayoutPart } from '../app/drip';
+import { payoutTotal, type Upcoming } from '../app/dividends';
 import { t } from '../app/i18n';
 import { choicesOf } from '../../shared/choice-filter';
 import { DRIP_HINT, DRIP_USD_HINT, DripValue } from './Drip';

@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Account } from '../../shared/model';
-import { moveChip, orderAccounts } from '../app/derive';
+import { moveChip, orderAccounts } from '../app/account-order';
 import { localToday } from '../../shared/dates';
 import { ADP_SOURCES } from '../app/adp-sources';
 import { FIDELITY_LEAF, LEAF_401K, ROOT, buildTree, leafNodes, scopeOf, scopeTitle, scopeWord, shownLeaves, tickedOf, toggleFolded, treeWords } from '../app/scope-tree';

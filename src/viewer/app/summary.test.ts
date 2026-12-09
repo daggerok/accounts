@@ -5,7 +5,10 @@ import { ROWS, SIDEBAR } from '../../shared/fixtures/grid';
 import { accountBreakdown } from '../../shared/beta';
 import { combine } from '../../shared/history';
 import { buildDataset } from '../../shared/parse';
-import { allocation, incomeFacts, near52, ofKind, periodBounds, positionsIn, totalsOf, upcomingDividends, windowEnd, incomeMedian } from './derive';
+import { allocation, ofKind, positionsIn, totalsOf } from './derive';
+import { incomeFacts, incomeMedian } from './income';
+import { near52 } from './ranges-view';
+import { periodBounds, upcomingDividends, windowEnd } from './dividends';
 import { accountBetas, dividendsView, incomeView, sectorAllocation, summaryBase, typeName } from './summary';
 
 const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: 't' });

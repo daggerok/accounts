@@ -24,7 +24,7 @@ const DS: Dataset = {
 };
 
 test('every Positions column has a merge kind, the same as the field it shows', async () => {
-  const { COLUMNS } = await import('./Positions');
+  const { COLUMNS } = await import('./position-cols');
   const { MERGE_KINDS, PROPERTY_MERGE } = await import('../app/merge');
   const cols = COLUMNS();
   expect(cols.length).toBeGreaterThan(70);

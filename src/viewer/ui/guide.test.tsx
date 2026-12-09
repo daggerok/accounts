@@ -76,7 +76,7 @@ test('📖 sits right before ⚙️ (owner 2026-12-05) and opens the Guide: the 
   expect(button().getAttribute('aria-expanded')).toBe('true');
   expect(topics()).toEqual(['about', 'setup', 'fresh', 'strip', 'pages', 'summary', 'positions', 'tables', 'activity', 'reports', 'taxes', 'adp', 'settings', 'advice']);
   // the reference is the tables' own definitions: Positions by the groups of its columns window, Activity, ADP Activity
-  const { COLUMNS } = await import('./Positions');
+  const { COLUMNS } = await import('./position-cols');
   const { COLS: activity } = await import('./Activity');
   const { COLS: adp } = await import('./AdpHistoryTable');
   const keys = columns();

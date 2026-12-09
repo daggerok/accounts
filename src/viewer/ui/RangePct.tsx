@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 import type { Position } from '../../shared/model';
 import type { RangeWindow } from '../../shared/price-ranges';
-import { windowPct } from '../app/derive';
+import { windowPct } from '../app/ranges-view';
 import { RangeBar } from './RangeBar';
 import { rangeTitle } from './RangeHints';
 import { DASH, pct } from '../app/format';

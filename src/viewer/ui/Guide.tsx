@@ -12,7 +12,7 @@ import { pageName } from '../app/pages';
 import { COLS as activityCols } from './Activity';
 import { COLS as adpCols } from './AdpHistoryTable';
 import { guideTopics } from './guide-words';
-import { COLUMNS as positionCols } from './Positions';
+import { COLUMNS as positionCols } from './position-cols';
 import { useStore } from './useStore';
 import { Zoom } from './Zoom';
 

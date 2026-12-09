@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 import type { Position } from '../../shared/model';
 import type { TypedColumn } from '../../shared/typed-columns';
-import { rangeRows, type RangeRow } from '../app/derive';
+import { rangeRows, type RangeRow } from '../app/ranges-view';
 import { t } from '../app/i18n';
 import { HOLDING_ROW, HoldingCells, LastPriceCell, SymbolCell, holdingCols, lastPriceCol, symbolCol } from './HoldingCells';
 import { RangeBar } from './RangeBar';

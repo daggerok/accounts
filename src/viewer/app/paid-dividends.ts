@@ -2,7 +2,9 @@
 import type { Account, Position } from '../../shared/model';
 import { isIncome, isInterest, type Txn } from '../../shared/transactions';
 import { shelterOf } from '../../shared/tax';
-import { compareDividends, kindKeep, securities, type DivSort, type Kind, type Upcoming } from './derive';
+import { compareDividends, type DivSort, type Upcoming } from './dividends';
+import { kindKeep } from './income';
+import { securities, type Kind } from './derive';
 import type { TaxSide } from './pair';
 import type { UpcomingPart } from './upcoming-tax';
 

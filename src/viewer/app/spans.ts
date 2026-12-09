@@ -4,7 +4,7 @@
 // Summary's Income with MTD QTD YTD only): each chip on and off on its own, the shown ones always in this order,
 // shortest first; none on shows every span of the card, as the ETFs and Stocks chips do (app/pair.ts). Each card keeps
 // its own choice. `of`: the spans a card offers. The rules of any such chip set are app/multi.ts
-import { periodBounds } from './derive';
+import { periodBounds } from './dividends';
 import { asSome, shownIn } from './multi';
 
 export const SPANS = ['MTD', 'QTD', 'YTD', '1Y', 'All'] as const;

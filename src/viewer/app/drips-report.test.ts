@@ -2,7 +2,7 @@
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
 import type { Account, Position } from '../../shared/model';
-import { dripGap, dripMin } from './derive';
+import { dripGap, dripMin } from './drip';
 import { dripTable, dripsCsv } from './drips-report';
 
 // made-up account and positions

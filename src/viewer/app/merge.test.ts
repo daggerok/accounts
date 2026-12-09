@@ -4,7 +4,7 @@
 // Merge (owner 2026-11-25): one line per ticker over the shown accounts. Every number here is made up
 import { expect, test } from 'bun:test';
 import type { Account, Position } from '../../shared/model';
-import { dripGap, dripMin } from './derive';
+import { dripGap, dripMin } from './drip';
 import { FIELD_COLUMNS, positionColumn } from './position-columns';
 import { FIELD_MERGE, MERGE_KINDS, PROPERTY_MERGE, RAW_OF, fieldMerge, mergeOn, mergePositions, toggleMerge, totalPosition, type MergedPosition } from './merge';
 import { DEFAULT_PREFS, loadPrefs } from './prefs';

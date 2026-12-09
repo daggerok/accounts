@@ -121,7 +121,7 @@ test('Alt+Left and Alt+Right move an account inside its group and a group among 
   const { createRoot } = await import('react-dom/client');
   const { ScopeStrip } = await import('./ScopeStrip');
   const { buildTree, tickedOf } = await import('../app/scope-tree');
-  const { moveChip, orderAccounts } = await import('../app/derive');
+  const { moveChip, orderAccounts } = await import('../app/account-order');
   // made-up accounts
   const raw = { version: 1, builtAt: '2026-01-01T00:00:00Z', asOf: null, warnings: [], positions: [], accounts: [
     { number: 'X0001111', name: 'Alpha', group: 'Investment', asOf: '' }, { number: 'X0002222', name: 'Beta', group: 'Investment', asOf: '' },

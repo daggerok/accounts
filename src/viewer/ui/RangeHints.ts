@@ -3,7 +3,7 @@
 // the language takes effect (like DRIP_HINT() in ui/Drip.tsx). Every t() key is a plain literal (i18n.test.ts)
 import type { Position } from '../../shared/model';
 import { rangeStart, type RangeSource, type RangeWindow } from '../../shared/price-ranges';
-import { windowOf } from '../app/derive';
+import { windowOf } from '../app/ranges-view';
 import { t } from '../app/i18n';
 import { siteDate, usd } from '../app/format';
 

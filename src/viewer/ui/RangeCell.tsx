@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-import { posIn } from '../app/derive';
+import { posIn } from '../app/ranges-view';
 import { RangeBar } from './RangeBar';
 import { DASH, usd } from '../app/format';
 

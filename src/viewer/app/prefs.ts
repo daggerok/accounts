@@ -17,7 +17,9 @@ import { asAdpHidden, type AdpSourceChip } from './adp-sources';
 import { INCOME_SPANS, SPANS, asSpans, type Span } from './spans';
 import { PAGES, type Page } from './pages';
 import { ADP, ROOT, migrateFolded, oldScopeIds } from './scope-tree';
-import { ACCOUNT_SORTS, DEFAULT_DIV_SORTS, asDivSize, asDivSorts, asDivWhen, asDivWindow, asKind, asPastWindow, type AccountSort, type DivSize, type DivSort, type DivWhen, type DivWindow, type Kind, type PastWindow } from './derive';
+import { ACCOUNT_SORTS, type AccountSort } from './account-order';
+import { DEFAULT_DIV_SORTS, asDivSize, asDivSorts, asDivWhen, asDivWindow, asPastWindow, type DivSize, type DivSort, type DivWhen, type DivWindow, type PastWindow } from './dividends';
+import { asKind, type Kind } from './derive';
 
 // the reports of the Fidelity Reports page (owner 2026-12-01: Watchlist, then Dividends)
 export const REPORTS = ['watchlist', 'investments', 'dividends', 'drips'] as const;

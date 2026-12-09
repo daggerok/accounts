@@ -8,7 +8,7 @@
 // of derive.ts: the real dividend of one payment, the cents that buy 0.001 share rounded up, 0.001 share of margin, the
 // shares rounded up to 0.001 and the dollars up to a cent. A position with no dividend amount has no line, as on Positions
 import type { Account, Position } from '../../shared/model';
-import { dripGap, dripMin } from './derive';
+import { dripGap, dripMin } from './drip';
 import { capOf } from './dividends-report';
 
 const FREQUENCY: Record<string, [string, number]> = {
