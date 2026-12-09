@@ -3,12 +3,13 @@
 // the Stocks app and the ETF brands publish `api/<feed>/<file>` on the same origin as this viewer (https://daggerok.github.io,
 // CSP connect-src 'self'). The hub's index (api/feeds/index.json, symbol -> brands, owner 2026-12-08 PERF4) says which brand
 // files hold a held symbol: only those are read, plus Stocks always; without a fresh index (missing, unreadable, older than
-// 2 days) the hub's brands.json lists the brands and every brand file is read, as before. Read only while something shows
+// 7 days) the hub's brands.json lists the brands and every brand file is read, as before. Read only while something shows
 // the data, at most every 6 hours; the entries of the held symbols are kept in the viewer's IndexedDB database `accounts` (app/cache.ts) under
 // the kind's own key. A file that is not there yet (a brand before its rollout answers 404) or fails reads as empty,
 // quietly: its cells say "--". The kinds: app/price-ranges.ts (ranges.json), app/price-candles.ts (candles.json)
 import type { Position } from '../../shared/model';
 import { createStore, type Store } from '../../shared/store';
+import { kindOf } from '../../shared/security-kind';
 import { rangeTickers, type RangeSource } from '../../shared/price-ranges';
 import { cacheGet, cacheSet } from './cache';
 import { ETFS_URL, STOCKS_URL } from './fundamentals';
@@ -25,7 +26,7 @@ export interface FeedState<E> {
   read?: FeedRead; // what that load read (the log line)
 }
 /** the feed files a load read (Stocks and brands) of all it could read, and the hub index it went by (its asOf) or null */
-export interface FeedRead { files: number; of: number; index: string | null }
+export interface FeedRead { files: number; of: number; index: string | null; gap?: number }
 /** one kind of feed: its file name, the key of its entries in the file, its cache key and its parser */
 export interface FeedKind<E> {
   file: string;
@@ -39,7 +40,7 @@ export interface FeedKind<E> {
 export const BRANDS_URL = `${ETFS_URL}brands.json`;
 /** the hub's symbol -> brands index of the feeds (pattern price-ranges-feed, section Index), rebuilt by every hub deploy */
 export const INDEX_URL = `${ETFS_URL}api/feeds/index.json`;
-export const INDEX_MAX_AGE_MS = 2 * 24 * 60 * 60 * 1000;
+export const INDEX_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 export const FEED_GAP_MS = 6 * 60 * 60 * 1000;
 export const FEED_RETRY_MS = 10 * 60 * 1000;
 const TIMEOUT_MS = 15000;
@@ -64,7 +65,7 @@ export function feedUrls(brands: Brand[], file: string): Array<{ url: string; so
 export interface FeedIndex { asOf: string; brands: Brand[]; missing: string[]; sources: Record<string, string[]> }
 
 /**
- * The hub index when it is usable at `now`: schema 1, `asOf` at most 2 days old, at least one brand; anything else is null
+ * The hub index when it is usable at `now`: schema 1, `asOf` at most 7 days old, at least one brand; anything else is null
  * and the loader reads every brand. Brands and symbols with unsafe names are dropped, a source naming no listed brand too
  */
 export function parseFeedIndex(json: unknown, now: number): FeedIndex | null {
@@ -146,12 +147,26 @@ export async function loadFeed<E>(kind: FeedKind<E>, symbols: string[], fetcher:
     brands = parseBrands(await getJson(BRANDS_URL, fetcher));
     if (!brands.length) { failed.push(BRANDS_URL); brands = prev?.brands ?? []; }
   }
-  const files = feedUrls(index ? indexedBrands(index, symbols) : brands, kind.file).slice(1);
-  const answers = await Promise.all([stocksFile].concat(files.map((f) => getJson(f.url, fetcher))));
+  let files = feedUrls(index ? indexedBrands(index, symbols) : brands, kind.file).slice(1);
+  const asked = await Promise.all([stocksFile].concat(files.map((f) => getJson(f.url, fetcher))));
+  let answers = asked;
+  let gap = 0;
+  if (index && asked[0] !== undefined) {
+    // a fund a brand added after the index was built is in no listed brand: read every brand not read yet, for this load only
+    const inStocks = kind.parse(asked[0], 'stocks');
+    gap = symbols.filter((s) => rangeTickers(s).every((n) => !Object.prototype.hasOwnProperty.call(inStocks, n) && !(index.sources[n] ?? []).length)).length;
+    if (gap) {
+      const done = new Set(files.map((f) => f.url));
+      const rest = feedUrls(index.brands, kind.file).slice(1).filter((f) => !done.has(f.url));
+      const more = await Promise.all(rest.map((f) => getJson(f.url, fetcher)));
+      files = files.concat(rest);
+      answers = asked.concat(more);
+    }
+  }
   const stocks: Record<string, E> = {};
   const etfs: Record<string, E> = {};
   let stocksOk = false;
-  let etfsOk = !!index && !files.length; // the index says no held symbol is in a brand: nothing to read is not a failure
+  let etfsOk = !!index && !files.length && !gap; // the index says no held symbol is in a brand: nothing to read is not a failure
   answers.forEach((json, i) => {
     const url = i === 0 ? stocksAt : files[i - 1]!.url;
     const parsed = json === undefined ? null : kind.parse(json, i === 0 ? 'stocks' : 'etfs');
@@ -163,6 +178,7 @@ export async function loadFeed<E>(kind: FeedKind<E>, symbols: string[], fetcher:
   if (!etfsOk && prev) keep(prev.bySource.etfs, etfs);
   const loadedAt = stocksOk || etfsOk ? now : now - FEED_GAP_MS + FEED_RETRY_MS;
   const read: FeedRead = { files: files.length + 1, of: brands.length + 1, index: index ? index.asOf : null };
+  if (gap) read.gap = gap;
   return { bySource: { stocks, etfs }, loadedAt, failed, brands, asked: symbols.slice(), read };
 }
 
@@ -185,7 +201,10 @@ export function feedFromJson<E>(kind: FeedKind<E>, text: string | null): FeedSta
     const strings = (x: unknown): string[] => (Array.isArray(x) ? x.filter((v): v is string => typeof v === 'string') : []);
     const state: FeedState<E> = { bySource: { stocks: kind.parse(d.stocks, 'stocks'), etfs: kind.parse(d.etfs, 'etfs') }, loadedAt: d.loadedAt, failed: strings(d.failed), brands: parseBrands(d.brands), asked: strings(d.asked) };
     const r = d.read as Partial<FeedRead> | undefined;
-    if (r && typeof r.files === 'number' && typeof r.of === 'number' && (typeof r.index === 'string' || r.index === null)) state.read = { files: r.files, of: r.of, index: r.index };
+    if (r && typeof r.files === 'number' && typeof r.of === 'number' && (typeof r.index === 'string' || r.index === null)) {
+      state.read = { files: r.files, of: r.of, index: r.index };
+      if (typeof r.gap === 'number' && r.gap > 0) state.read.gap = r.gap;
+    }
     return state;
   } catch {
     return null;
@@ -196,7 +215,7 @@ export function feedFromJson<E>(kind: FeedKind<E>, text: string | null): FeedSta
 export function feedLog<E>(kind: FeedKind<E>, s: FeedState<E>): string {
   const r = s.read;
   if (!r) return `accounts feeds: ${kind.file} loaded`;
-  return `accounts feeds: ${kind.file} from ${r.files} of ${r.of} sources (${r.index ? `hub index of ${r.index}` : 'no fresh hub index: every brand'})`;
+  return `accounts feeds: ${kind.file} from ${r.files} of ${r.of} sources (${r.index ? `hub index of ${r.index}` : 'no fresh hub index: every brand'}${r.gap ? `; ${r.gap} held symbols not in the index, read every brand` : ''})`;
 }
 
 /** the browser's fetch, one function for every load, so the kinds share one index read (readIndex) */
@@ -239,5 +258,9 @@ export function withFeed<K extends 'ranges' | 'candles'>(ps: Position[], prop: K
   return changed ? out : ps;
 }
 
-/** the symbols a feed is asked for: every held security over all accounts, so a switch of the accounts shown asks for nothing new */
-export const heldSymbols = (ps: readonly Position[]): string[] => Array.from(new Set(ps.filter((p) => p.kind === 'position' && p.symbol).map((p) => p.symbol))).sort();
+/**
+ * The symbols a feed is asked for: every held stock and ETF over all accounts, so a switch of the accounts shown asks for
+ * nothing new. Mutual funds and cash (kindOf 'other') are in no published feed (the userscript reads their history into the
+ * sheet), so they are not asked for and never count as missing from the hub index
+ */
+export const heldSymbols = (ps: readonly Position[]): string[] => Array.from(new Set(ps.filter((p) => p.kind === 'position' && p.symbol && kindOf(p) !== 'other').map((p) => p.symbol))).sort();
