@@ -25,6 +25,25 @@ export const PLATE = 'rounded-xl bg-slate-100 dark:bg-slate-800';
 export const TRACK = `${PLATE} p-0.5 [--hit-x:0px]`;
 export const segmentClass = (on: boolean, dense = false): string => `hit whitespace-nowrap rounded-full ${dense ? 'px-1.5' : 'px-2.5'} py-0.5 text-xs font-medium transition-colors ${on ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-600 dark:text-white' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'}`;
 
+/**
+ * The keys of one choice drawn as radio pills (WAI-ARIA radio group), for Pills and for a choice spread over several
+ * places (the Accounts column heads, ui/AccountRow.tsx): one Tab stop (the chosen pill, else the first one that is on),
+ * the arrows move and choose. The radios under the element that gets `onKeyDown` must stand in the order of `items`
+ */
+export function radioKeys<T extends string>(items: readonly T[], value: T, onChange: (v: T) => void, disabledOf?: (v: T) => string | null): { stop: number; onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void } {
+  const enabled = items.map((v) => (disabledOf?.(v) ?? null) === null);
+  const stop = items.includes(value) ? items.indexOf(value) : Math.max(0, enabled.indexOf(true));
+  const onKeyDown = (e: React.KeyboardEvent<HTMLElement>): void => {
+    if (!(e.target as HTMLElement).closest('[role=radio]')) return;
+    const to = rovingEnabled(enabled, Math.max(0, items.indexOf(value)), e.key);
+    if (to === null) return;
+    e.preventDefault();
+    e.currentTarget.querySelectorAll<HTMLElement>('[role=radio]')[to]?.focus();
+    if (items[to] !== value) onChange(items[to]!);
+  };
+  return { stop, onKeyDown };
+}
+
 // A row of options, one chosen (the balance periods, the Accounts order, the Upcoming dividends window), drawn as a track
 // with a thumb (TRACK, segmentClass). One component for every such row (rules/reusable-components.md)
 // `dense`: one line for a long row (the periods, owner 2026-11-24: "single line only", never on top of each other): tight
@@ -38,17 +57,7 @@ export const segmentClass = (on: boolean, dense = false): string => `hit whitesp
 // `disabledOf`: the hint why a pill is off, null when it is on; an off pill is dimmed, a click on it changes nothing and
 // the hint is its tooltip (aria-disabled, so the hint still shows on hover and the keys still reach it)
 export function Pills<T extends string>({ items, value, label, labelOf, onChange, className = '', dense = false, edges = false, wide = false, storeKey, disabledOf, prevLabel, nextLabel }: { items: readonly T[]; value: T; label: string; labelOf: (v: T) => string; onChange: (v: T) => void; className?: string; dense?: boolean; edges?: boolean; wide?: boolean; storeKey?: string; disabledOf?: (v: T) => string | null; prevLabel?: string; nextLabel?: string }) {
-  const enabled = items.map((v) => (disabledOf?.(v) ?? null) === null);
-  // one Tab stop for the row (the chosen pill, else the first one that is on); the arrows move and choose (WAI-ARIA radio group)
-  const stop = items.includes(value) ? items.indexOf(value) : Math.max(0, enabled.indexOf(true));
-  const onKeyDown = (e: React.KeyboardEvent<HTMLElement>): void => {
-    if (!(e.target as HTMLElement).closest('[role=radio]')) return;
-    const to = rovingEnabled(enabled, Math.max(0, items.indexOf(value)), e.key);
-    if (to === null) return;
-    e.preventDefault();
-    e.currentTarget.querySelectorAll<HTMLElement>('[role=radio]')[to]?.focus();
-    if (items[to] !== value) onChange(items[to]!);
-  };
+  const { stop, onKeyDown } = radioKeys(items, value, onChange, disabledOf);
   const pills = items.map((v, i) => {
     const hint = disabledOf?.(v) ?? null;
     return (
