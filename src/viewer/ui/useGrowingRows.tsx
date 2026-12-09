@@ -24,5 +24,5 @@ export function useGrowingRows(total: number, resetKey: string, scroller: RefObj
 
 /** the last row of a growing table: coming into view it asks for the next part */
 export function MoreRow({ rowRef, cols, drawn, total }: { rowRef: RefObject<HTMLTableRowElement | null>; cols: number; drawn: number; total: number }) {
-  return <tr ref={rowRef} data-more><td colSpan={cols} className="px-2 py-2 text-center text-xs text-slate-500 dark:text-slate-400">{t('{n} of {total} shown, more as you scroll', { n: drawn, total })}</td></tr>;
+  return <tr ref={rowRef} data-more><td colSpan={cols} className="px-2 py-2 text-center text-xs text-muted">{t('{n} of {total} shown, more as you scroll', { n: drawn, total })}</td></tr>;
 }

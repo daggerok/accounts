@@ -108,7 +108,7 @@ export function SortableList({ keys, label, row, onMove }: { keys: string[]; lab
           <li key={key} className={`${LIST_ROW} rounded-md bg-white dark:bg-slate-900 ${dragged ? 'relative z-10 shadow-lg ring-1 ring-slate-300 dark:ring-slate-600' : ''}`}
             style={{ transform: drag ? `translateY(${shift(i)}px)` : undefined, transition: drag && !dragged ? 'transform 150ms ease' : undefined }} data-key={key}>
             <div className="min-w-0 flex-1">{row(key)}</div>
-            <button type="button" data-handle={key} className="grid size-6 shrink-0 cursor-grab touch-none place-items-center rounded text-lg leading-none text-slate-500 dark:text-slate-400 hover:text-slate-900 active:cursor-grabbing dark:hover:text-white"
+            <button type="button" data-handle={key} className="grid size-6 shrink-0 cursor-grab touch-none place-items-center rounded text-lg leading-none text-muted hover:text-slate-900 active:cursor-grabbing dark:hover:text-white"
               title={t('Move {name}: drag, or the arrow keys', { name: label(key) })} aria-label={t('Move {name}: drag, or the arrow keys', { name: label(key) })}
               onPointerDown={(e) => start(e, key, i)} onPointerMove={follow} onPointerUp={drop} onPointerCancel={stop} onKeyDown={(e) => byKeys(e, key, i)} onBlur={() => setFocus(null)}>≡</button>
           </li>

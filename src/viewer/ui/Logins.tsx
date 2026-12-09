@@ -27,7 +27,7 @@ export function LoginForm({ site, userscript, open, openLabel }: { site: LoginSi
     <div className="flex flex-col gap-2" data-login-row={site}>
       <div className="flex flex-wrap items-baseline gap-x-2">
         <b>{t('Saved login')}</b>
-        <span className="text-xs text-slate-500 dark:text-slate-400" data-login-state>
+        <span className="text-xs text-muted" data-login-state>
           {disabled ? t('needs the script installed first') : !state ? '—' : state.refused ? t('the saved password was refused: save the new one') : state.saved ? t('saved: {user}', { user: state.user ?? '' }) : t('not saved: you log in yourself')}
         </span>
       </div>
@@ -42,10 +42,10 @@ export function LoginForm({ site, userscript, open, openLabel }: { site: LoginSi
       </form>
       {/* an on/off setting is a switch, not a checkbox (owner 2026-12-05): the whole line switches */}
       <Switch checked={state?.auto ?? true} disabled={disabled || !state} onChange={(on) => setLoginAuto(site, on)}
-        className="self-start text-xs text-slate-600 dark:text-slate-300" trackClassName={state?.auto ?? true ? 'text-[var(--brand)]' : ''}>
+        className="self-start text-xs text-slate-600 dark:text-slate-300" trackClassName={state?.auto ?? true ? 'text-brand' : ''}>
         {t('log in by itself whenever the sign-in page opens')}
       </Switch>
-      <span className="text-xs text-slate-500 dark:text-slate-400">{t('Optional. Each login is handed to the script once and kept only in its Tampermonkey storage on this computer (never here, in the repo or in Sheets); Tampermonkey itself can read it, and a backup of script storage includes it. The script logs in by itself when the site asks, at most once in 30 minutes on Fidelity and once in 10 minutes on ADP, never again after a refused password; a one-time code you type yourself.')}</span>
+      <span className="text-xs text-muted">{t('Optional. Each login is handed to the script once and kept only in its Tampermonkey storage on this computer (never here, in the repo or in Sheets); Tampermonkey itself can read it, and a backup of script storage includes it. The script logs in by itself when the site asks, at most once in 30 minutes on Fidelity and once in 10 minutes on ADP, never again after a refused password; a one-time code you type yourself.')}</span>
     </div>
   );
 }

@@ -210,10 +210,10 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
               <div key={p.symbol} className="flex items-center justify-between gap-3 py-1.5 text-sm" data-fit-row>
                 {/* the ticker with its yield a year and payments a year (owner 2026-11-27: "AU 5.59% / 4"), both dates on the line
                     under it (owner 2026-11-24) */}
-                <div className="min-w-0"><div><span className="font-semibold">{p.symbol}</span>{yieldNote(p) && <span className="num ml-2 text-xs text-slate-500 dark:text-slate-400" title={t('Yield a year / payments a year')} data-yield-note>{yieldNote(p)}</span>}{taxTag(p)}</div><div className="text-xs text-slate-500 dark:text-slate-400">{t('ex date: {ex} pay date: {pay}', { ex: siteDate(p.exDate), pay: siteDate(p.payDate) })}</div></div>
+                <div className="min-w-0"><div><span className="font-semibold">{p.symbol}</span>{yieldNote(p) && <span className="num ml-2 text-xs text-muted" title={t('Yield a year / payments a year')} data-yield-note>{yieldNote(p)}</span>}{taxTag(p)}</div><div className="text-xs text-muted">{t('ex date: {ex} pay date: {pay}', { ex: siteDate(p.exDate), pay: siteDate(p.payDate) })}</div></div>
                 <div className="text-right">
                   <div className="num font-medium">{p.payout !== undefined ? usd(p.payout) : p.paymentFrequency ?? ''}</div>
-                  {p.dividendAmount !== undefined && <div className="num text-xs text-slate-500 dark:text-slate-400">{t('{shares} × {amount}', { amount: usd(p.dividendAmount), shares: qty(p.shares) })}</div>}
+                  {p.dividendAmount !== undefined && <div className="num text-xs text-muted">{t('{shares} × {amount}', { amount: usd(p.dividendAmount), shares: qty(p.shares) })}</div>}
                 </div>
               </div>
             ))}
@@ -222,7 +222,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
             {/* its second line: the total by tax, only the parts with money (owner 2026-12-02, app/upcoming-tax.ts) */}
             <div className="py-1.5 text-sm" data-dividends-total>
               <div className="flex items-center justify-between gap-3">
-                <div><span className="font-semibold">{t('Total')}</span> <span className="text-xs text-slate-500 dark:text-slate-400">{t('{n} payouts', { n: divs.length })}</span></div>
+                <div><span className="font-semibold">{t('Total')}</span> <span className="text-xs text-muted">{t('{n} payouts', { n: divs.length })}</span></div>
                 <div className="num font-semibold">{usd(payoutTotal(divs))}</div>
               </div>
               <TaxSplit parts={divTax} />
@@ -265,14 +265,14 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
                 <span className="num whitespace-nowrap">{v.received === null
                 ? <span className="text-[clamp(1.125rem,12cqw,1.5rem)] font-semibold text-slate-400" title={t('Needs the transactions history: update the script (the button in the navbar), then open Fidelity once')}>--</span>
                 : <span className="text-[clamp(1.125rem,12cqw,1.5rem)] font-semibold" title={words.receivedHint}>{usd(v.received)}</span>}</span>
-                <span className="flex flex-col whitespace-nowrap text-[11px] leading-[14px] text-slate-500 dark:text-slate-400" title={t('Expected for the whole period: received so far plus {coming} still to come from the positions held today, by their next pay dates', { coming: usd(v.coming) })} data-income-expected><span className="num">{t('of {total}', { total: usd0(v.planned) })}</span><span>{words.expected}</span></span>
+                <span className="flex flex-col whitespace-nowrap text-2xs leading-[14px] text-muted" title={t('Expected for the whole period: received so far plus {coming} still to come from the positions held today, by their next pay dates', { coming: usd(v.coming) })} data-income-expected><span className="num">{t('of {total}', { total: usd0(v.planned) })}</span><span>{words.expected}</span></span>
               </div>
               {/* progress of the facts towards the expected total */}
               <FillBar className="mt-1" title={t('The share of the expected total already received')} pct={v.received !== null && v.planned > 0 ? (v.received / v.planned) * 100 : 0} />
               {/* the average first, then the share of the balance (owner 2026-11-24); the year has no average, an empty
                   line keeps its share level with the others */}
-              <div className="mt-1 text-xs text-slate-500 dark:text-slate-400" title={med ? (med.n === 1 ? t('The money of {from} in the transactions history (the current one is not over yet)', { from: med.from }) : t('The median of {n} {periods} from {from} to {to} in the transactions history: the middle one, so a first one paid only in part pulls it less than an average (the current one is not over yet)', { n: med.n, periods: words.periods, from: med.from, to: med.to })) : t('Shows once the transactions history has a finished one')} data-income-median>{med ? <>{words.median}: <span className="num">{usd(med.usd)}</span></> : '\u00a0'}</div>
-              <div className="text-xs text-slate-500 dark:text-slate-400" title={t('The expected total of the period divided by the balance of the shown accounts today')}>{tot.balance > 0 ? t('Est. {pct} of the balance', { pct: pct((v.planned / tot.balance) * 100) }) : ''}</div>
+              <div className="mt-1 text-xs text-muted" title={med ? (med.n === 1 ? t('The money of {from} in the transactions history (the current one is not over yet)', { from: med.from }) : t('The median of {n} {periods} from {from} to {to} in the transactions history: the middle one, so a first one paid only in part pulls it less than an average (the current one is not over yet)', { n: med.n, periods: words.periods, from: med.from, to: med.to })) : t('Shows once the transactions history has a finished one')} data-income-median>{med ? <>{words.median}: <span className="num">{usd(med.usd)}</span></> : '\u00a0'}</div>
+              <div className="text-xs text-muted" title={t('The expected total of the period divided by the balance of the shown accounts today')}>{tot.balance > 0 ? t('Est. {pct} of the balance', { pct: pct((v.planned / tot.balance) * 100) }) : ''}</div>
               {/* the received money by tax (owner 2026-12-02: "separate off of this tax free and then qualified/non
                   qualified will be more significant ... for all sections in income plate"): the sheltered parts and
                   Taxable as shares of Received, Qualified and Ordinary as shares of the taxable dividends Fidelity has
@@ -285,7 +285,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
         {/* with no fact in any period the reason and the next step show once under the tiles: the tooltip of -- is
             invisible on a touch screen */}
         {incY.received === null && incQ.received === null && incM.received === null && (
-          <p className="text-xs text-slate-500 dark:text-slate-400" data-income-hint>{t('Needs the transactions history: update the script (the button in the navbar), then open Fidelity once')}</p>
+          <p className="text-xs text-muted" data-income-hint>{t('Needs the transactions history: update the script (the button in the navbar), then open Fidelity once')}</p>
         )}
       </Card>
 

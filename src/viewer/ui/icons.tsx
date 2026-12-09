@@ -40,6 +40,6 @@ export const MergeIcon = () => svg(<><rect x="4.2" y="4.2" width="15.6" height="
 // 28 px from the top. No background on hover, only the colour, so it reads as an icon, not a button. On a touch screen
 // its invisible hit area is 44 px tall (index.css .hit), the 26 px button was easy to miss
 // no focus box on an icon, ever (owner 2026-12-01: "do not select like so any icons"): the keys see the focus as the brand colour
-export const CORNER_BUTTON = 'hit [--hit-y:9px] -my-1 -ml-1 -mr-[5px] grid flex-none place-items-center p-1 text-slate-500 outline-none transition-colors hover:text-slate-900 keys-focus:text-[var(--brand)] dark:text-slate-400 dark:hover:text-white';
+export const CORNER_BUTTON = 'hit [--hit-y:9px] -my-1 -ml-1 -mr-[5px] grid flex-none place-items-center p-1 text-slate-500 outline-none transition-colors hover:text-slate-900 keys-focus:text-brand dark:text-slate-400 dark:hover:text-white';
 /** an icon button inside a row of tools (Export, Import): the corner button's look and hit area without the corner margins */
-export const ICON_BUTTON = 'hit [--hit-y:9px] -my-1 grid flex-none place-items-center p-1 text-slate-500 outline-none transition-colors hover:text-slate-900 keys-focus:text-[var(--brand)] disabled:cursor-default disabled:opacity-40 disabled:hover:text-slate-500 dark:text-slate-400 dark:hover:text-white';
+export const ICON_BUTTON = 'hit [--hit-y:9px] -my-1 grid flex-none place-items-center p-1 text-slate-500 outline-none transition-colors hover:text-slate-900 keys-focus:text-brand disabled:cursor-default disabled:opacity-40 disabled:hover:text-slate-500 dark:text-slate-400 dark:hover:text-white';

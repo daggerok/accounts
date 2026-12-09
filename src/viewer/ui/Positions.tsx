@@ -137,7 +137,7 @@ const PositionsHead = memo(function PositionsHead({ cols, control, tableWidth, p
                 before the word Symbol (owner 2026-11-25: floating between the name and the badge "looks ugly"; the word stays,
                 it is what sorts by symbol: a bare sort mark in its place "looks ugly" too). As tall as a type badge (18 px),
                 so the icon, the name and the badge stand on one line: a 24 px box lifted the icon above them */}
-            <button ref={colsButton} type="button" className={`hit grid h-[18px] w-6 place-items-center rounded text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white ${showCols ? 'bg-slate-200 dark:bg-slate-700' : ''}`} title={t('Columns: choose what the table shows')} aria-label={t('Columns: choose what the table shows')} onClick={() => onCols(true)} aria-haspopup="dialog" data-columns-button><SlidersIcon /></button>
+            <button ref={colsButton} type="button" className={`hit grid h-[18px] w-6 place-items-center rounded text-muted hover:text-slate-900 dark:hover:text-white ${showCols ? 'bg-slate-200 dark:bg-slate-700' : ''}`} title={t('Columns: choose what the table shows')} aria-label={t('Columns: choose what the table shows')} onClick={() => onCols(true)} aria-haspopup="dialog" data-columns-button><SlidersIcon /></button>
           </span>
         ) }} />
     </table>
@@ -225,11 +225,11 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
       if (!filtered) own.filter((p) => p.kind === 'core').forEach((p) => out.push({ key: `${at}-c-${p.symbol}`, cls: 'cash-row', cells: () => <>
         {/* a cash line reads like any position (owner 2026-11-25: "SPAXX" on top, "CASH HELD IN MONEY MARKET" under it): the
             ticker in bold, then the word Cash with Fidelity's description; cash with no ticker keeps the word on top */}
-        <td><div className="font-semibold">{p.symbol || t('Cash')}</div><CellScroll className="text-xs uppercase text-slate-500 dark:text-slate-400">{p.symbol ? `${t('Cash')} ${p.description}`.trim() : p.description}</CellScroll></td>
+        <td><div className="font-semibold">{p.symbol || t('Cash')}</div><CellScroll className="text-xs uppercase text-muted">{p.symbol ? `${t('Cash')} ${p.description}`.trim() : p.description}</CellScroll></td>
         {cols.map((c) => <td key={c.key}>{c.key === 'currentValue' ? usd(p.currentValue) : c.key === 'secYield' || c.key === 'distRate' ? c.cell(p) : ''}</td>)}
       </> }));
       secs.forEach((p) => out.push({ key: `${at}-${p.symbol}`, cls: '', cells: () => <>
-        <td><div className="font-semibold">{p.symbol}</div><CellScroll className="text-xs text-slate-500 dark:text-slate-400">{p.description}</CellScroll></td>
+        <td><div className="font-semibold">{p.symbol}</div><CellScroll className="text-xs text-muted">{p.description}</CellScroll></td>
         {cols.map((c) => <td key={c.key} className={c.center ? '!px-0 !text-center' : undefined}>{c.cell(p)}</td>)}
       </> }));
       if (!filtered) own.filter((p) => p.kind === 'pending').forEach((p) => out.push({ key: `${at}-p`, cls: '', cells: () => <><td>{t('Pending activity')}</td>{cols.map((c) => <td key={c.key}>{c.key === 'currentValue' ? signedUsd(p.currentValue) : ''}</td>)}</> }));
@@ -357,7 +357,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
           hidden columns count too. The top gutter bar (Above) runs through the same strip: data-over-bars draws the button over
           it, so it stays whole and takes its own press while the bar shows, is hovered or dragged (index.css .gutter-bar) */}
       {on > 0 && (
-        <button type="button" className="hit absolute left-1/2 top-0 -translate-x-1/2 -translate-y-[calc(50%+0.5rem)] rounded-md border border-[var(--brand-ring)] bg-white px-2 text-xs font-medium leading-5 text-[var(--brand-strong)] hover:bg-[var(--brand-soft)] dark:bg-slate-900 lg:-translate-y-[calc(50%+0.75rem)]"
+        <button type="button" className="hit absolute left-1/2 top-0 -translate-x-1/2 -translate-y-[calc(50%+0.5rem)] rounded-md border border-brand-ring bg-white px-2 text-xs font-medium leading-5 text-brand-strong hover:bg-brand-soft dark:bg-slate-900 lg:-translate-y-[calc(50%+0.75rem)]"
           title={t('Clear all {n} filters', { n: on })} onClick={() => setPrefs({ search: '', filters: {} })} data-clear-filters data-over-bars>{t('Clear Filters')}</button>
       )}
       <Zoom open={showCols} title={t('Columns')} origin={colsButton} size="narrow" onClose={() => setShowCols(false)}>

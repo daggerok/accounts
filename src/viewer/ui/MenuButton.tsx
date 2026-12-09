@@ -35,7 +35,7 @@ export function MenuButton({ label, icon, title, items, active, onPick, name }: 
   };
   return (
     <div ref={box} className="relative" onKeyDown={onKey} data-menu={name}>
-      <button type="button" className={icon ? `${ICON_BUTTON}${active || open ? ' !text-[var(--brand)]' : ''}` : `btn sm ${active || open ? 'active' : ''}`} aria-haspopup="menu" aria-expanded={open}
+      <button type="button" className={icon ? `${ICON_BUTTON}${active || open ? ' !text-brand' : ''}` : `btn sm ${active || open ? 'active' : ''}`} aria-haspopup="menu" aria-expanded={open}
         title={title} aria-label={icon ? title : undefined} onClick={() => setOpen((v) => !v)}>
         {icon ?? label}
       </button>
@@ -45,7 +45,7 @@ export function MenuButton({ label, icon, title, items, active, onPick, name }: 
             <button key={it.key} type="button" role="menuitem" data-menu-item={it.key} onClick={() => { setOpen(false); onPick(it.key); }}
               className="block w-full rounded-md px-3 py-2 text-left text-xs hover:bg-slate-100 focus:bg-slate-100 focus:outline-none dark:hover:bg-slate-700 dark:focus:bg-slate-700">
               <div className="font-medium text-slate-800 dark:text-slate-100">{it.label}</div>
-              {it.hint && <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">{it.hint}</div>}
+              {it.hint && <div className="mt-0.5 text-2xs text-muted">{it.hint}</div>}
             </button>
           ))}
         </div>

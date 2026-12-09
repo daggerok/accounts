@@ -67,8 +67,8 @@ export function Donut({ slices, otherName, big }: { slices: DonutSlice[]; otherN
             onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)} title={`${s.name}: ${usd(s.value)} · ${pct(s.pct)}`}>
             <span className="size-2.5 flex-none rounded-full" style={{ background: color(i, list.length, folded) }} />
             <span className="min-w-0 flex-1 truncate">{s.name}</span>
-            {noted && <span className={`truncate ${s.noteTone ? TONE_CLASS[s.noteTone] : 'text-slate-500 dark:text-slate-400'}`}>{s.note ?? ''}</span>}
-            <span className="num text-right text-slate-500 dark:text-slate-400">{pct(s.pct)}</span>
+            {noted && <span className={`truncate ${s.noteTone ? TONE_CLASS[s.noteTone] : 'text-muted'}`}>{s.note ?? ''}</span>}
+            <span className="num text-right text-muted">{pct(s.pct)}</span>
           </li>
         ))}
       </ul>

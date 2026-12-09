@@ -13,7 +13,7 @@ import { Card } from './Card';
 // before the tree, each with the new page to compare it with; the notifications map (#notices) has its own line under the
 // pages. Plain links: the address opens the page (ui/useRoute.ts)
 const LINK = 'underline decoration-dotted underline-offset-2 hover:decoration-solid';
-const SUB = 'text-xs text-slate-500 dark:text-slate-400';
+const SUB = 'text-xs text-muted';
 
 const scopeName = (w: ScopeWord): string => ({ all: t('All'), fidelity: t('Fidelity'), adp: t('ADP') })[w];
 const shownWhen = (p: Page): string => ({

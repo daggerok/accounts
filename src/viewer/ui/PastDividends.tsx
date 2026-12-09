@@ -13,7 +13,7 @@ import { siteDate, usd } from '../app/format';
  * its line by tax (app/paid-dividends.ts)
  */
 export function PastDividends({ rows, tax, n = rows.length, box, taxTag, since }: { rows: PaidRow[]; tax: ReadonlyArray<{ part: UpcomingPart; usd: number }>; n?: number; box?: RefObject<HTMLDivElement | null>; taxTag: (p: Upcoming) => ReactNode; since: string }) {
-  if (!rows.length) return <p className="text-sm text-slate-500 dark:text-slate-400" data-past-empty>{t('No dividends since {date}', { date: siteDate(since) })}</p>;
+  if (!rows.length) return <p className="text-sm text-muted" data-past-empty>{t('No dividends since {date}', { date: siteDate(since) })}</p>;
   const total = Math.round(rows.reduce((x, r) => x + (r.u.payout ?? 0), 0) * 100) / 100;
   const due = Math.round(rows.reduce((x, r) => x + r.due, 0) * 100) / 100;
   return (
@@ -21,18 +21,18 @@ export function PastDividends({ rows, tax, n = rows.length, box, taxTag, since }
       {rows.slice(0, n).map(({ u, due: left }) => (
         <div key={u.symbol} className="flex items-center justify-between gap-3 py-1.5 text-sm" data-fit-row>
           <div className="min-w-0">
-            <div><span className="font-semibold">{u.symbol || t('Interest')}</span>{yieldNote(u) && <span className="num ml-2 text-xs text-slate-500 dark:text-slate-400" title={t('Yield a year / payments a year')}>{yieldNote(u)}</span>}{u.symbol && taxTag(u)}</div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">{t('ex date: {ex} pay date: {pay}', { ex: siteDate(u.exDate), pay: siteDate(u.payDate) })}</div>
+            <div><span className="font-semibold">{u.symbol || t('Interest')}</span>{yieldNote(u) && <span className="num ml-2 text-xs text-muted" title={t('Yield a year / payments a year')}>{yieldNote(u)}</span>}{u.symbol && taxTag(u)}</div>
+            <div className="text-xs text-muted">{t('ex date: {ex} pay date: {pay}', { ex: siteDate(u.exDate), pay: siteDate(u.payDate) })}</div>
           </div>
           <div className="text-right">
             <div className="num font-medium">{usd(u.payout)}</div>
-            <div className="num text-xs text-slate-500 dark:text-slate-400" title={left ? t('The ex date has passed, the money comes on the pay date: the dividend at today\'s shares') : t('Paid, from the transactions history')}>{left ? t('{usd} to come', { usd: usd(left) }) : t('paid')}</div>
+            <div className="num text-xs text-muted" title={left ? t('The ex date has passed, the money comes on the pay date: the dividend at today\'s shares') : t('Paid, from the transactions history')}>{left ? t('{usd} to come', { usd: usd(left) }) : t('paid')}</div>
           </div>
         </div>
       ))}
       <div className="py-1.5 text-sm" data-dividends-total>
         <div className="flex items-center justify-between gap-3">
-          <div><span className="font-semibold">{t('Total')}</span> <span className="text-xs text-slate-500 dark:text-slate-400">{t('{n} payouts', { n: rows.reduce((x, r) => x + r.payments, 0) })}{due ? ` · ${t('{usd} to come', { usd: usd(due) })}` : ''}</span></div>
+          <div><span className="font-semibold">{t('Total')}</span> <span className="text-xs text-muted">{t('{n} payouts', { n: rows.reduce((x, r) => x + r.payments, 0) })}{due ? ` · ${t('{usd} to come', { usd: usd(due) })}` : ''}</span></div>
           <div className="num font-semibold">{usd(total)}</div>
         </div>
         <TaxSplit parts={tax} />

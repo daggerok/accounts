@@ -6,7 +6,7 @@ export function TabLine<T extends string>({ tabs, open, name, onPick }: { tabs: 
     <div className="flex gap-2" data-tab-stripes>
       {tabs.map((tab) => (
         <button key={tab} type="button" className="block min-w-0 flex-1 py-2" title={name(tab)} aria-label={name(tab)} aria-current={open === tab ? 'page' : undefined} data-tab-stripe={tab} onClick={() => onPick(tab)}>
-          <span className={`block h-1.5 rounded-full ${open === tab ? 'bg-[var(--brand)]' : 'bg-slate-300 dark:bg-slate-700'}`} />
+          <span className={`block h-1.5 rounded-full ${open === tab ? 'bg-brand' : 'bg-slate-300 dark:bg-slate-700'}`} />
         </button>
       ))}
     </div>

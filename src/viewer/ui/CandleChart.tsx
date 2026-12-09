@@ -105,7 +105,7 @@ export function CandleChart({ candles, interval, height = 220, format, label, ba
       {hc && (
         <ChartTip at={x(hover!)} width={width} fit>
           <div data-candle-tip>
-            <div className="text-slate-500 dark:text-slate-400">
+            <div className="text-muted">
               {hc.from === hc.date ? siteDate(hc.date) : `${siteDate(hc.from)} - ${siteDate(hc.date)}`}
               {hc.live && <span className="ml-1">({t('not finished')})</span>}
             </div>
@@ -113,7 +113,7 @@ export function CandleChart({ candles, interval, height = 220, format, label, ba
               {t('Open {v}', { v: format(hc.open) })} · {t('Close {v}', { v: format(hc.close) })} <span className={change === null ? '' : change >= 0 ? 'gain' : 'loss'}>{signedPct(change)}</span>
             </div>
             <div className="num">
-              {t('High {v}', { v: format(hc.high) })} · {t('Low {v}', { v: format(hc.low) })} <span className="text-slate-500 dark:text-slate-400">{hc.n === 1 ? t('of 1 close') : t('of {n} closes', { n: hc.n })}</span>
+              {t('High {v}', { v: format(hc.high) })} · {t('Low {v}', { v: format(hc.low) })} <span className="text-muted">{hc.n === 1 ? t('of 1 close') : t('of {n} closes', { n: hc.n })}</span>
             </div>
             {balance !== null && <div className="num">{t('Balance at the close {v}', { v: usd(balance) })}</div>}
           </div>
@@ -124,4 +124,4 @@ export function CandleChart({ candles, interval, height = 220, format, label, ba
 }
 
 /** a hint in the chart's top left corner, over the candles */
-const HINT_CLASS = 'rounded-md bg-white/85 px-1.5 py-0.5 text-[11px] text-slate-600 dark:bg-slate-900/85 dark:text-slate-300';
+const HINT_CLASS = 'rounded-md bg-white/85 px-1.5 py-0.5 text-2xs text-slate-600 dark:bg-slate-900/85 dark:text-slate-300';

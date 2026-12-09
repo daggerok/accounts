@@ -39,14 +39,14 @@ export function FundamentalsCell({ p, empty }: { p: Position; empty: React.React
       ? <span className="cursor-not-allowed text-slate-300 dark:text-slate-600" title={t('No ticker page for ETFs and funds yet')} aria-disabled="true" data-fundamentals="later">↗</span>
       : <>{empty}</>;
   }
-  return <FundamentalsLink p={p} className="font-semibold hover:text-[var(--brand)]">↗</FundamentalsLink>;
+  return <FundamentalsLink p={p} className="font-semibold hover:text-brand">↗</FundamentalsLink>;
 }
 
 /** a security with a Stocks ticker page (a stock), so a link can open its Fundamentals window */
 export const hasFundamentals = (p: Position): boolean => !!fundamentalsFrame(p, false) && !!fundamentalsUrl(p);
 
 // a chart's own ⤢ or ⤡: a small square over the top right corner of its price scale, on the chart's dark or light card
-const PANE_BUTTON = 'absolute right-1 top-1 z-10 grid h-7 w-7 place-items-center rounded-md bg-white/80 text-slate-600 outline-none transition-colors hover:text-slate-900 keys-focus:text-[var(--brand)] dark:bg-slate-900/80 dark:text-slate-300 dark:hover:text-white';
+const PANE_BUTTON = 'absolute right-1 top-1 z-10 grid h-7 w-7 place-items-center rounded-md bg-white/80 text-slate-600 outline-none transition-colors hover:text-slate-900 keys-focus:text-brand dark:bg-slate-900/80 dark:text-slate-300 dark:hover:text-white';
 
 // the words of the intervals, said in the app's language when drawn
 const WORDS: Record<TvInterval, () => string> = { D: () => t('Daily'), W: () => t('Weekly'), M: () => t('Monthly') };
@@ -186,7 +186,7 @@ function FundamentalsWindow({ p, open, kept, title, from, onClose }: { p: Positi
             tradingview functionality", ui/TvShield.tsx), only for a mouse or a trackpad like the shield itself */}
         {chart && (
           <span className="hidden [@media(pointer:fine)]:inline-flex" title={t('On: the wheel over a chart goes down to the page until you click the chart. Off: the wheel always zooms the chart')}>
-            <Switch checked={pr.tvShield} onChange={live ? (on) => setPrefs({ tvShield: on }) : off} className="whitespace-nowrap text-xs font-medium text-slate-600 dark:text-slate-300" trackClassName={pr.tvShield ? 'text-[var(--brand)]' : ''}>{t('Click for TradingView')}</Switch>
+            <Switch checked={pr.tvShield} onChange={live ? (on) => setPrefs({ tvShield: on }) : off} className="whitespace-nowrap text-xs font-medium text-slate-600 dark:text-slate-300" trackClassName={pr.tvShield ? 'text-brand' : ''}>{t('Click for TradingView')}</Switch>
           </span>
         )}
         {chart && <MultiPills items={TV_INTERVALS} value={pr.fundamentalsIntervals} label={live ? t('Chart intervals') : ''} title={t('Several at once, the charts in the order clicked; none on: all three')} labelOf={(v) => (look.letters ? v : WORDS[v]())} onChange={live ? (v) => setPrefs({ fundamentalsIntervals: v }) : off} name={live ? 'intervals' : undefined} picked track />}

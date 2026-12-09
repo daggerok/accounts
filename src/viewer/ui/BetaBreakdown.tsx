@@ -33,13 +33,13 @@ const COLS = (): (TypedColumn<BetaRow> & HeadColumn)[] => [
 function BetaBreakdownTable({ breakdown }: { breakdown: BetaBreakdown }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <p className="text-sm text-slate-500 dark:text-slate-400" data-beta-totals>
+      <p className="text-sm text-muted" data-beta-totals>
         {t('Beta {beta}, covers {pct} of the value; positions without a beta: {n}', { beta: betaNumber(breakdown.beta), pct: pct(breakdown.coverage * 100), n: breakdown.missing })}
       </p>
       <ZoomTable cols={COLS()} rows={breakdown.rows} name="beta-breakdown" className="w-full whitespace-nowrap text-sm" row={(r) => (
         <tr key={`${r.symbol}|${r.value}`} className="border-t border-slate-100 dark:border-slate-800 [&>td]:px-2 [&>td]:py-1.5" data-beta-row={r.beta ? r.beta.source : 'none'}>
           <td className="font-semibold">{r.symbol}</td>
-          <td className="max-w-[18rem] truncate text-xs text-slate-500 dark:text-slate-400" title={r.description}>{r.description}</td>
+          <td className="max-w-[18rem] truncate text-xs text-muted" title={r.description}>{r.description}</td>
           <td className="num text-right">{usd(r.value)}</td>
           <td className="num text-right">{r.weight === null ? DASH : pct(r.weight * 100)}</td>
           <td className="num text-right">{fixed(r.beta?.beta, 2)}</td>
@@ -64,7 +64,7 @@ export function AccountBeta({ name, breakdown }: { name: string; breakdown: Beta
   return (
     <>
       <div>
-        <button ref={button} type="button" aria-haspopup="dialog" className="hit rounded transition-colors hover:text-[var(--brand)]" onClick={() => setOpen(true)} data-beta-button>
+        <button ref={button} type="button" aria-haspopup="dialog" className="hit rounded transition-colors hover:text-brand" onClick={() => setOpen(true)} data-beta-button>
           <BetaValue mix={breakdown} more={t('Click for the positions behind it')} />
         </button>
       </div>

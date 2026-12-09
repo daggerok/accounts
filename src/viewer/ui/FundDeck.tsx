@@ -11,7 +11,7 @@ import type { FundView } from '../app/tv-chart';
 const EASE = 'cubic-bezier(.2,.8,.2,1)';
 // the rail: a wheel down, a click, Enter or a swipe up on it goes down to the page; hovering or focusing it starts loading
 // the page, so it is there when the slide begins; 44 px tall on a touch screen
-const RAIL = 'hit flex h-7 w-full flex-none select-none items-center justify-center rounded-lg text-xs font-medium text-slate-500 outline-none transition-colors hover:bg-slate-100 hover:text-slate-900 keys-focus:text-[var(--brand)] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100 [@media(pointer:coarse)]:h-11';
+const RAIL = 'hit flex h-7 w-full flex-none select-none items-center justify-center rounded-lg text-xs font-medium text-slate-500 outline-none transition-colors hover:bg-slate-100 hover:text-slate-900 keys-focus:text-brand dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100 [@media(pointer:coarse)]:h-11';
 // how far a finger moves up on the rail to go down to the page
 const SWIPE_PX = 24;
 

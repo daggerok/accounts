@@ -11,7 +11,7 @@ import { DASH } from '../app/format';
 // the level, the candle's dates, its close and a partial listing candle. The chips stay on one line, so a row keeps its
 // height; more than the cell shows scroll inside it (CellScroll). Nothing swept: "--" (`empty`)
 const LOW = 'border-slate-300 bg-white text-slate-600 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300';
-const HIGH = 'border-[var(--brand-ring)] bg-[var(--brand-soft)] text-[var(--brand-strong)]';
+const HIGH = 'border-brand-ring bg-brand-soft text-brand-strong';
 
 export function SweepChips({ p, list, empty = DASH }: { p: Position; list: readonly Sweep[]; empty?: string }) {
   if (!list.length) return <span>{empty}</span>;
@@ -19,7 +19,7 @@ export function SweepChips({ p, list, empty = DASH }: { p: Position; list: reado
     <CellScroll className="sweep-chips">
       <span className="inline-flex items-center gap-1 align-middle" data-sweeps>
         {list.map((s) => (
-          <span key={s.chip} className={`whitespace-nowrap rounded border px-1 text-[11px] font-semibold leading-4 tracking-wide ${isSellChip(s.chip) ? HIGH : LOW}`} title={sweepTitle(p, s)} data-sweep={s.chip}>{s.chip}</span>
+          <span key={s.chip} className={`whitespace-nowrap rounded border px-1 text-2xs font-semibold leading-4 tracking-wide ${isSellChip(s.chip) ? HIGH : LOW}`} title={sweepTitle(p, s)} data-sweep={s.chip}>{s.chip}</span>
         ))}
       </span>
     </CellScroll>

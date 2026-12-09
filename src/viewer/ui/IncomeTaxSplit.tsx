@@ -48,7 +48,7 @@ export function IncomeTaxRow({ line, tax, received, first }: { line: TaxLine; ta
   const tone = line === 'free' || line === 'qualified' || line === 'ordinary' ? TONE_CLASS[line] : '';
   return (
     <div className={`@container text-xs ${first ? 'mt-1.5' : ''}`} title={hint} data-income-tax={line}>
-      <div className={`flex items-start gap-x-1.5 ${sub ? 'pl-2 text-slate-500 dark:text-slate-400' : 'font-medium text-slate-700 dark:text-slate-200'}`}>
+      <div className={`flex items-start gap-x-1.5 ${sub ? 'pl-2 text-muted' : 'font-medium text-slate-700 dark:text-slate-200'}`}>
         <span className={`mt-1 size-2 shrink-0 rounded-sm ${line === 'taxable' ? 'border border-slate-400 dark:border-slate-500' : ''}`} style={{ background: TAX_COLOR[line] }} aria-hidden />
         <span className={`min-w-0 ${tone}`}>{name}</span>
         <span className={`num ml-auto flex flex-col items-end whitespace-nowrap @[11.5rem]:flex-row @[11.5rem]:items-baseline @[11.5rem]:gap-1 ${tone}`} data-tone={tone ? line : undefined}>

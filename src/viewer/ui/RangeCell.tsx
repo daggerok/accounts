@@ -14,7 +14,7 @@ export function RangeCell({ last, low, high, title }: { last?: number; low?: num
   return (
     <span data-range className="inline-flex w-full min-w-0 max-w-[7rem] flex-col items-stretch gap-0.5 align-middle" title={title}>
       <RangeBar pos={r} shape="diamond" />
-      <span className="flex flex-wrap justify-between gap-x-1 text-[10px] leading-tight text-slate-500 dark:text-slate-400"><span>{usd(low)}</span><span className="ml-auto">{usd(high)}</span></span>
+      <span className="flex flex-wrap justify-between gap-x-1 text-[10px] leading-tight text-muted"><span>{usd(low)}</span><span className="ml-auto">{usd(high)}</span></span>
     </span>
   );
 }

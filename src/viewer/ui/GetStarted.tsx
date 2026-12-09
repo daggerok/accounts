@@ -50,9 +50,9 @@ const CODE = (text: string) => <code className="rounded bg-slate-100 px-1 text-[
 function Step({ n, title, optional, done, children }: { n: number; title: string; optional?: boolean; done?: boolean; children: React.ReactNode }) {
   return (
     <li className="flex gap-3" data-step={n} data-done={done ? 'yes' : 'no'}>
-      <span className={`flex size-7 flex-none items-center justify-center rounded-full text-sm font-semibold ${done ? 'bg-[var(--brand-btn)] text-white' : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200'}`}>{done ? '✓' : n}</span>
+      <span className={`flex size-7 flex-none items-center justify-center rounded-full text-sm font-semibold ${done ? 'bg-brand-btn text-white' : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200'}`}>{done ? '✓' : n}</span>
       <div className="min-w-0 flex-1">
-        <div className="font-semibold">{title}{optional && <span className="ml-2 text-xs font-normal text-slate-500 dark:text-slate-400">{t('optional')}</span>}</div>
+        <div className="font-semibold">{title}{optional && <span className="ml-2 text-xs font-normal text-muted">{t('optional')}</span>}</div>
         <div className="mt-1 flex flex-col gap-2 text-sm text-slate-600 dark:text-slate-300">{children}</div>
       </div>
     </li>
@@ -101,12 +101,12 @@ export function GetStarted({ userscript, all = false }: { userscript: string | n
   const steps: Array<{ key: string; title: string; optional?: boolean; done?: boolean; body: React.ReactNode }> = [];
   if (all || !s.clientId) steps.push({ key: 'client', done: s.clientId, title: t('Google OAuth Client ID'), body: <>
     <span>{t('In console.cloud.google.com: enable the Google Sheets API, set the OAuth consent screen to External with your email under Test users, then create an OAuth client ID of type Web application with this authorized JavaScript origin:')} {CODE(origin)}</span>
-    <span className="text-xs text-slate-500 dark:text-slate-400">{t('Already have an OAuth client of type Web application for another app of yours? The same client works: add this origin to it if it is not there.')}</span>
+    <span className="text-xs text-muted">{t('Already have an OAuth client of type Web application for another app of yours? The same client works: add this origin to it if it is not there.')}</span>
     <MaskedField label="Google OAuth Client ID" value={cfg.clientId} mask={mask} placeholder="1234567890-abc.apps.googleusercontent.com" onChange={(v) => change({ clientId: v.trim() })} hint={t('Public, no secret. Stored in this browser only.')} />
   </> });
   if (all || !s.connected) steps.push({ key: 'connect', done: s.connected, title: t('Connect Google'), body: <>
     <span>{t('Google asks you to pick your account once; later the page connects by itself.')}</span>
-    <span className="text-xs text-slate-500 dark:text-slate-400">{t('Your own client in Testing mode makes Google show "Google hasn\'t verified this app": press Advanced, then Go to (the name of your app), and allow the Sheets access.')}</span>
+    <span className="text-xs text-muted">{t('Your own client in Testing mode makes Google show "Google hasn\'t verified this app": press Advanced, then Go to (the name of your app), and allow the Sheets access.')}</span>
     <div className="flex flex-wrap items-center gap-2"><button type="button" className="btn sm primary" disabled={!cfg.clientId || s.connected} onClick={() => void connectGoogle()}>{t('Connect Google')}</button><Needs when={!cfg.clientId} text={t('needs the Client ID first')} /></div>
   </> });
   if (all || !s.spreadsheet) steps.push({ key: 'sheet', done: s.spreadsheet, title: t('Google Sheet for your Fidelity data'), body: <>
@@ -139,11 +139,11 @@ export function GetStarted({ userscript, all = false }: { userscript: string | n
   const sheetUrl = sheetId ? spreadsheetUrl(sheetId) : '';
   // Google Sheets is part of Get started (owner 2026-11-23): the connection, the sheet link and its actions
   const sheetsBox = (cfg.clientId || s.connected) && (
-    <div className={`rounded-xl border p-3 ${g.connected ? 'border-[var(--brand-line)] bg-[var(--brand-soft)]' : 'border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/40'}`} data-sheets-box>
+    <div className={`rounded-xl border p-3 ${g.connected ? 'border-brand-line bg-brand-soft' : 'border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/40'}`} data-sheets-box>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="font-medium">{g.connected ? t('Connected to Google Sheets') : t('Not connected to Google Sheets')}</div>
-          <div className="text-xs text-slate-500 dark:text-slate-400">{TAB_NAMES.join(', ')}</div>
+          <div className="text-xs text-muted">{TAB_NAMES.join(', ')}</div>
           {sheetUrl && (
             <div className="mt-1 flex min-w-0 items-center gap-2">
               <a className="masked min-w-0 break-all text-xs underline" href={sheetUrl} target="_blank" rel="noreferrer">{showUrl ? sheetUrl : maskSpreadsheetUrl(sheetUrl)}</a>
@@ -159,7 +159,7 @@ export function GetStarted({ userscript, all = false }: { userscript: string | n
         </div>
       </div>
       {g.error && <p className="mt-2 text-xs text-rose-600 dark:text-rose-400">{t('Last error: {error}', { error: g.error })}</p>}
-      {g.log.length > 0 && <pre className="mt-2 max-h-28 overflow-auto whitespace-pre-wrap text-xs text-slate-500 dark:text-slate-400">{g.log.slice(-6).join('\n')}</pre>}
+      {g.log.length > 0 && <pre className="mt-2 max-h-28 overflow-auto whitespace-pre-wrap text-xs text-muted">{g.log.slice(-6).join('\n')}</pre>}
     </div>
   );
 

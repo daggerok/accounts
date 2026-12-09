@@ -119,7 +119,7 @@ export function BalanceChart({ series, big, empty, of = 'period', flows, exact, 
       labelOf={(p) => (p === 'All' ? t('All') : periodLabel(p))} dense edges onChange={(p) => { setSpan(null); setPrefs({ [of]: p }); }}
       storeKey={`accounts.periods-scroll.${of}${big ? '.big' : ''}`} />
   );
-  const head = ch && <div className="text-sm"><GainLoss usd={ch.change} pct={ch.pct} /> <span className="text-slate-500 dark:text-slate-400" title={pnlHint(!!own)}>{text}</span></div>;
+  const head = ch && <div className="text-sm"><GainLoss usd={ch.change} pct={ch.pct} /> <span className="text-muted" title={pnlHint(!!own)}>{text}</span></div>;
   // the zoomed chart fills the full screen window (owner 2026-12-05: it was smaller than on its card): it takes the room
   // its box gets between the line above and the periods below (app/fit.ts roomHeight)
   const measured = useBoxHeight(room, !!big);

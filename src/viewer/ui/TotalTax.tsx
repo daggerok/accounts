@@ -37,8 +37,8 @@ function Balance({ value }: { value: number | undefined }) {
   const cents = Math.round(value * 100);
   const word = cents > 0 ? t('owed') : cents < 0 ? t('refund') : t('even');
   return (
-    <span className={`inline-flex flex-col items-end leading-tight ${cents < 0 ? 'gain' : cents > 0 ? 'text-[var(--warn)]' : ''}`}>
-      <span className="num">{usd(Math.abs(value))}</span><span className="text-[11px]">{word}</span>
+    <span className={`inline-flex flex-col items-end leading-tight ${cents < 0 ? 'gain' : cents > 0 ? 'text-warn' : ''}`}>
+      <span className="num">{usd(Math.abs(value))}</span><span className="text-2xs">{word}</span>
     </span>
   );
 }
@@ -87,7 +87,7 @@ function TotalTable({ ytd, full }: { ytd: TotalView; full: TotalView | null }) {
   return (
     <table className="w-full text-sm" data-total-table>
       <thead>
-        <tr className="text-xs text-slate-500 dark:text-slate-400">
+        <tr className="text-xs text-muted">
           <th className="text-left font-normal" />
           <th className="pl-2 text-right font-medium" title={t('The pay statements and the investments read so far this year')}>{t('YTD')}</th>
           <th className="pl-3 text-right font-medium" title={t('The pay and its withholding carried on to December 31, the investments as they are')}>{t('Full year')}</th>
@@ -95,7 +95,7 @@ function TotalTable({ ytd, full }: { ytd: TotalView; full: TotalView | null }) {
       </thead>
       {SECTIONS().map((s) => (
         <tbody key={s.key}>
-          <tr><th colSpan={3} className="pt-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{s.name}</th></tr>
+          <tr><th colSpan={3} className="pt-3 text-left text-xs font-semibold uppercase tracking-wide text-muted">{s.name}</th></tr>
           {s.lines.filter((l) => !l.skipZero || Math.round(l.of(ytd) * 100) !== 0 || (full && Math.round(l.of(full) * 100) !== 0)).map(row)}
         </tbody>
       ))}
@@ -132,7 +132,7 @@ export function TotalTaxCard({ ds, accounts, year }: { ds: Dataset | null; accou
         ? <Empty text={t('No ADP pay statement of {year} yet: the total needs its withholding', { year })} name="tax-total" />
         : (
           <>
-            <p className="text-xs text-slate-500 dark:text-slate-400" data-total-as-of>
+            <p className="text-xs text-muted" data-total-as-of>
               {p?.kind === 'projected'
                 ? t('Full year: the pay and its withholding carried on from {n} pay dates to {day}, paid {freq}: {left} more by Dec 31', { n: p.done, day: siteDate(pay.readPayDate), freq: freq[p.frequency!], left: p.left })
                 : p?.kind === 'complete'
@@ -146,7 +146,7 @@ export function TotalTaxCard({ ds, accounts, year }: { ds: Dataset | null; accou
                 : t('No taxable Fidelity account with a tax summary of {year} is shown: the investments add $0; an estimate, not tax advice', { year })}
             </p>
             <BalanceHead id="total" free value={usd(Math.abs(main.balance))}
-              lines={<tr><td className="text-slate-500 dark:text-slate-400" data-total-word>
+              lines={<tr><td className="text-muted" data-total-word>
                 {Math.round(main.balance * 100) > 0 ? (c.full ? t('owed at filing, full year') : t('owed at filing, YTD')) : Math.round(main.balance * 100) < 0 ? (c.full ? t('refund at filing, full year') : t('refund at filing, YTD')) : (c.full ? t('even at filing, full year') : t('even at filing, YTD'))}
               </td></tr>}
               facts={<>
@@ -155,13 +155,13 @@ export function TotalTaxCard({ ds, accounts, year }: { ds: Dataset | null; accou
               </>} />
             <TotalTable ytd={c.ytd} full={c.full} />
             <CheckLine ok={totalAddsUp(c.ytd) && (!c.full || totalAddsUp(c.full))} text={t('each column adds up: tax − credits − paid = owed or refund, federal + New Jersey = total')} />
-            <ul className="flex flex-col gap-1 text-xs text-[var(--warn)]" data-total-notes>
+            <ul className="flex flex-col gap-1 text-xs text-warn" data-total-notes>
               {fallback && <li>{t('The app has no {year} rules yet: counted with those of {rules}', { year, rules: rules.year })}</li>}
               {settings.otherWages > 0 && <li data-total-note="other-wages">{t('Other household wages of {amount} are counted, their withholding is not: owed is too high, or the refund too low, by what is withheld from them', { amount: usd0(settings.otherWages) })}</li>}
               {typed.length > 0 && <li data-total-note="typed">{t('Typed in ⚙️ Settings (Taxes) and counted as typed in both columns: {names}', { names: typed.join(', ') })}</li>}
               {main.notes.map((n) => <li key={n} data-total-note={n}>{noteText(n, year)}</li>)}
             </ul>
-            <p className="text-xs text-slate-500 dark:text-slate-400" data-total-left-out>
+            <p className="text-xs text-muted" data-total-left-out>
               {main.children > 0
                 ? t('Child tax credit: {n} children under 17 (⚙️ Settings, Taxes). Not counted: estimated tax payments, the New Jersey property tax deduction or credit, other credits', { n: main.children })
                 : t('No child tax credit: no children under 17 in ⚙️ Settings, Taxes. Not counted: estimated tax payments, the New Jersey property tax deduction or credit, other credits')}

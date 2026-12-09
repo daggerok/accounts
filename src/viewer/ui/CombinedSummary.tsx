@@ -81,16 +81,16 @@ export const CombinedSummary = memo(function CombinedSummary({ ds, accounts, adp
     // there is more (owner 2026-12-03 review: the Total column was cut with no sign of a scroll)
     <EdgeScrollRow label={t('Profit and loss by kind')} items="thead th" prevLabel={t('Previous columns')} nextLabel={t('Next columns')}>
       <table className={`w-full flex-none whitespace-nowrap ${big ? 'text-sm' : 'text-xs [&_td:first-child]:min-w-24 [&_td:first-child]:whitespace-normal [&_td:first-child]:pr-1'}`} data-mix-pnl={big ? 'big' : 'card'}>
-        <thead><tr className="text-slate-500 dark:text-slate-400 [&>th]:font-normal">
+        <thead><tr className="text-muted [&>th]:font-normal">
           <th />{pnl.columns.map((c) => <th key={c.id} className="pl-3 text-right"><div className="font-medium">{COLUMN_NAME()[c.id]![0]}</div><div>{COLUMN_NAME()[c.id]![1]}</div></th>)}<th className="pl-3 text-right font-medium">{t('Total')}</th>
         </tr></thead>
         <tbody className="[&_td]:py-0.5">
           {pnlRows.map((r) => (
-            <tr key={r.kind}><td className="text-slate-500 dark:text-slate-400">{KIND_NAME()[r.kind]}{r.kind === 'unrealized' && cols!.some((c) => c.id === 'k401') ? ' *' : ''}</td>{r.cells.map((v, i) => <Money key={i} v={v} />)}<Money v={r.total} /></tr>
+            <tr key={r.kind}><td className="text-muted">{KIND_NAME()[r.kind]}{r.kind === 'unrealized' && cols!.some((c) => c.id === 'k401') ? ' *' : ''}</td>{r.cells.map((v, i) => <Money key={i} v={v} />)}<Money v={r.total} /></tr>
           ))}
           <tr className="font-semibold"><td>{t('Total return')}</td>{pnl.columns.map((c) => <Money key={c.id} v={c.total} />)}<Money v={pnl.total} /></tr>
-          <tr><td className="text-slate-500 dark:text-slate-400">{t('Money put in')}</td>{pnl.columns.map((c) => <td key={c.id} className="num pl-3 text-right">{usd(c.putIn)}</td>)}<td className="num pl-3 text-right">{usd(pnl.putIn)}</td></tr>
-          <tr><td className="text-slate-500 dark:text-slate-400">{t('Return, % of the money put in')}</td>{pnl.columns.map((c) => <td key={c.id} className="num pl-3 text-right">{signedPct(c.pct)}</td>)}<td className="num pl-3 text-right">{signedPct(pnl.pct)}</td></tr>
+          <tr><td className="text-muted">{t('Money put in')}</td>{pnl.columns.map((c) => <td key={c.id} className="num pl-3 text-right">{usd(c.putIn)}</td>)}<td className="num pl-3 text-right">{usd(pnl.putIn)}</td></tr>
+          <tr><td className="text-muted">{t('Return, % of the money put in')}</td>{pnl.columns.map((c) => <td key={c.id} className="num pl-3 text-right">{signedPct(c.pct)}</td>)}<td className="num pl-3 text-right">{signedPct(pnl.pct)}</td></tr>
         </tbody>
       </table>
     </EdgeScrollRow>
@@ -150,10 +150,10 @@ export const CombinedSummary = memo(function CombinedSummary({ ds, accounts, adp
           {rows.rows.map((r) => (
             <div key={r.id} className="flex items-center justify-between gap-3 py-2">
               <div className="min-w-0 flex-1">{r.a
-                ? <><div className="font-medium">{r.a.name}</div><div className="text-xs text-slate-500 dark:text-slate-400"><span title={r.a.number}>{maskAccount(r.a.number)}</span> · {r.a.group}{r.a.type ? ` · ${r.a.type}` : ''}</div></>
-                : <><div className="font-medium">{t('ADP 401k')}</div><div className="text-xs text-slate-500 dark:text-slate-400">ADP · 401k</div></>}</div>
+                ? <><div className="font-medium">{r.a.name}</div><div className="text-xs text-muted"><span title={r.a.number}>{maskAccount(r.a.number)}</span> · {r.a.group}{r.a.type ? ` · ${r.a.type}` : ''}</div></>
+                : <><div className="font-medium">{t('ADP 401k')}</div><div className="text-xs text-muted">ADP · 401k</div></>}</div>
               <div className="text-right"><div className="num">{usd(r.balance)}</div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">{t('{pct} of the total', { pct: pct(r.pct) })} · {r.a ? <GainLoss usd={r.a.todayGl} pct={r.a.todayGlPct} /> : t('priced once a day')}</div></div>
+                <div className="text-xs text-muted">{t('{pct} of the total', { pct: pct(r.pct) })} · {r.a ? <GainLoss usd={r.a.todayGl} pct={r.a.todayGlPct} /> : t('priced once a day')}</div></div>
             </div>
           ))}
           <div className="flex items-center justify-between gap-3 py-2 font-semibold"><div>{t('Total')}</div><div className="num">{usd(rows.total)}</div></div>
@@ -166,7 +166,7 @@ export const CombinedSummary = memo(function CombinedSummary({ ds, accounts, adp
         {pnl ? (
           <>
             {pnlTable(false)}
-            <p className="text-xs text-slate-500 dark:text-slate-400">{t('* the 401k\'s growth holds its realized part too: mykplan does not split them')}</p>
+            <p className="text-xs text-muted">{t('* the 401k\'s growth holds its realized part too: mykplan does not split them')}</p>
             <CheckLine ok={!!head && sameUsd(pnl.total, head.total) && sameUsd(pnl.total, sumUsd(pnl.columns.map((c) => c.total)))} text={t('rows and columns add up to the Total return of the Balance card (balance − money put in)')} />
             <How>
               <p>{t('Each Fidelity column is the Total return of its accounts as on their Summary. Interest and Dividends: Fidelity\'s investment results of the whole time; Unrealized: the total gain or loss of the positions held; Realized and other: the rest of the column (sales, fees, cash), so the column adds up')}</p>
@@ -181,13 +181,13 @@ export const CombinedSummary = memo(function CombinedSummary({ ds, accounts, adp
         <div className="grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-x-4 gap-y-3" data-mix-income>
           {income.map(({ s, v }) => (
             <div key={s} className="flex flex-col gap-0.5 text-xs" data-mix-income-span={s}>
-              <div className="text-slate-500 dark:text-slate-400">{s}</div>
+              <div className="text-muted">{s}</div>
               <div className="num text-xl font-semibold">{v ? usd(v.total) : '--'}</div>
               {v && <>
                 <div className="flex justify-between gap-2"><span>{t('Taxable')}</span><span className="num">{usd(v.taxable)}</span></div>
-                <div className="flex justify-between gap-2 pl-2 text-slate-500 dark:text-slate-400"><span>{t('Qualified')}</span><span className="num">{usd(v.qualified)}</span></div>
-                <div className="flex justify-between gap-2 pl-2 text-slate-500 dark:text-slate-400"><span>{t('Ordinary and interest')}</span><span className="num">{usd(v.ordinary)}</span></div>
-                {v.unmarked !== 0 && <div className="flex justify-between gap-2 pl-2 text-slate-500 dark:text-slate-400"><span>{t('Not marked yet')}</span><span className="num">{usd(v.unmarked)}</span></div>}
+                <div className="flex justify-between gap-2 pl-2 text-muted"><span>{t('Qualified')}</span><span className="num">{usd(v.qualified)}</span></div>
+                <div className="flex justify-between gap-2 pl-2 text-muted"><span>{t('Ordinary and interest')}</span><span className="num">{usd(v.ordinary)}</span></div>
+                {v.unmarked !== 0 && <div className="flex justify-between gap-2 pl-2 text-muted"><span>{t('Not marked yet')}</span><span className="num">{usd(v.unmarked)}</span></div>}
                 <div className="flex justify-between gap-2"><span className="gain">{t('Tax-free')}</span><span className="num">{usd(v.taxFree)}</span></div>
                 {v.deferred !== 0 && <div className="flex justify-between gap-2"><span>{t('Tax-deferred')}</span><span className="num">{usd(v.deferred)}</span></div>}
                 <div className="flex justify-between gap-2"><span>{t('Inside the 401k')}</span><span className="num">{usd(v.k401)}</span></div>
@@ -196,7 +196,7 @@ export const CombinedSummary = memo(function CombinedSummary({ ds, accounts, adp
           ))}
         </div>
         {income.every((x) => x.v === null)
-          ? <p className="text-xs text-slate-500 dark:text-slate-400">{t('Needs the transactions history: update the script (the button in the navbar), then open Fidelity once')}</p>
+          ? <p className="text-xs text-muted">{t('Needs the transactions history: update the script (the button in the navbar), then open Fidelity once')}</p>
           // two checks, a line each (owner 2026-12-06: "try to use oneliner ... or two lines"): one long line wrapped
           : (
             <div className="flex flex-col gap-1" data-income-checks>
@@ -211,10 +211,10 @@ export const CombinedSummary = memo(function CombinedSummary({ ds, accounts, adp
         </How>
       </Card>
 
-      <Card id="mix-put-in" pulse={mark(put.flows, period)} title={t('Money put in')} tools={<span className="text-xs text-slate-500 dark:text-slate-400">{period === 'All' ? t('All') : periodLabel(period)}</span>}>
+      <Card id="mix-put-in" pulse={mark(put.flows, period)} title={t('Money put in')} tools={<span className="text-xs text-muted">{period === 'All' ? t('All') : periodLabel(period)}</span>}>
         <div className="flex flex-col divide-y divide-slate-100 text-sm dark:divide-slate-800" data-mix-put-in>
           {[{ id: 'fidelity', name: 'Fidelity', sub: t('deposits − withdrawals; transfers between shown accounts net to $0') }, { id: 'k401', name: t('ADP 401k'), sub: t('your and the employer\'s contributions') }].map((x) => (
-            <div key={x.id} className="flex items-center justify-between gap-3 py-2"><div><div className="font-medium">{x.name}</div><div className="text-xs text-slate-500 dark:text-slate-400">{x.sub}</div></div><div className="num">{signedUsd(putOf(x.id)?.flows ?? 0)}</div></div>
+            <div key={x.id} className="flex items-center justify-between gap-3 py-2"><div><div className="font-medium">{x.name}</div><div className="text-xs text-muted">{x.sub}</div></div><div className="num">{signedUsd(putOf(x.id)?.flows ?? 0)}</div></div>
           ))}
           <div className="flex items-center justify-between gap-3 py-2 font-semibold"><div>{t('Total')}</div><div className="num">{signedUsd(put.flows)}</div></div>
         </div>

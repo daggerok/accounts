@@ -39,7 +39,7 @@ export function ActionAudit({ tree, ticked, open }: { tree: ScopeNode | null; ti
     { key: 'result', label: t('Result'), choices: [words.ok, words.warning, words.failed], text: (r) => words[r.result] },
     { key: 'details', label: t('Details'), text: (r) => r.details || '--' },
   ];
-  if (!Object.keys(log).length) return <p className="text-slate-500 dark:text-slate-400">{t('Nothing yet: the script writes here what it does on the Fidelity and ADP pages.')}</p>;
+  if (!Object.keys(log).length) return <p className="text-muted">{t('Nothing yet: the script writes here what it does on the Fidelity and ADP pages.')}</p>;
   return (
     <ZoomTable cols={cols} rows={rows} name="action-audit" sort={{ key: 'when', dir: -1 }} className="w-full text-sm"
       row={(r) => (

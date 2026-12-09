@@ -82,9 +82,9 @@ function WatchlistReport({ ps, accounts, name, today, version, tools }: Props) {
   return (
     // how many tickers and what is left out, right after the title (owner 2026-12-01)
     <Card id="watchlist" pulse={{ key: pulseKey(rows.map((r) => [r.symbol, r.marketCap])), version }} title={t('Watchlist')} titleHint={name}
-      lead={<span className="text-sm text-slate-500 dark:text-slate-400" data-watchlist-count>{t('{n} tickers of {name}, the largest market cap first; the cash core and SGOV are left out', { n: rows.length, name })}</span>}
+      lead={<span className="text-sm text-muted" data-watchlist-count>{t('{n} tickers of {name}, the largest market cap first; the cash core and SGOV are left out', { n: rows.length, name })}</span>}
       tools={tools(
-      <MenuButton name="watchlist-export" icon={copied ? <span className="text-[var(--brand)]"><CheckIcon /></span> : <ExportIcon />} title={copied ? t('Copied') : `${t('Export')}: ${t('the watchlist as a file or in the clipboard')}`} onPick={exportAs}
+      <MenuButton name="watchlist-export" icon={copied ? <span className="text-brand"><CheckIcon /></span> : <ExportIcon />} title={copied ? t('Copied') : `${t('Export')}: ${t('the watchlist as a file or in the clipboard')}`} onPick={exportAs}
         items={[
           { key: 'txt', label: t('Text, one ticker a line'), hint: t('For a brokerage watchlist import') },
           { key: 'tradingview', label: t('TradingView list'), hint: t('A .txt for Import list in TradingView: ###name, tickers comma separated') },
@@ -98,7 +98,7 @@ function WatchlistReport({ ps, accounts, name, today, version, tools }: Props) {
               the dividends, named Dividends, before Type (owner: "switch columns Type and Qualified, rename Qualified into
               Dividends") */}
           {/* even gaps between the columns (ui/spread.tsx) */}
-          <thead><tr className={`text-xs text-slate-500 dark:text-slate-400 [&>th]:px-2 [&>th]:pb-1 [&>th]:font-medium`}>
+          <thead><tr className={`text-xs text-muted [&>th]:px-2 [&>th]:pb-1 [&>th]:font-medium`}>
             {spread([<th key="s" className="text-left">{t('Symbol')}</th>, <th key="n" className="text-left">{t('Name')}</th>, <th key="c" className="text-right">{t('Market cap')}</th>, <th key="d" className="text-left">{t('Dividends')}</th>, <th key="t" className="text-left">{t('Type')}</th>, <th key="a" className="text-right">{t('Accounts')}</th>], true)}
           </tr></thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -126,13 +126,13 @@ function WatchlistReport({ ps, accounts, name, today, version, tools }: Props) {
 }
 
 const money = (x: number) => x.toFixed(2);
-const HEAD = 'text-xs text-slate-500 dark:text-slate-400 [&>th]:px-2 [&>th]:pb-1 [&>th]:text-right [&>th]:font-medium';
+const HEAD = 'text-xs text-muted [&>th]:px-2 [&>th]:pb-1 [&>th]:text-right [&>th]:font-medium';
 
 /** a table an account, its name and positions over it */
 function AccountTable({ account, n, children }: { account: Account; n: number; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-1" data-report-account={account.number}>
-      <h3 className="text-sm font-semibold">{account.name} <span className="font-normal text-slate-500 dark:text-slate-400">{t('{n} positions', { n })}</span></h3>
+      <h3 className="text-sm font-semibold">{account.name} <span className="font-normal text-muted">{t('{n} positions', { n })}</span></h3>
       <div className="-mx-2 overflow-x-auto"><table className="w-full whitespace-nowrap text-sm">{children}</table></div>
     </section>
   );
@@ -152,8 +152,8 @@ function InvestmentsReport({ ps, accounts, today, version, tools }: Props) {
       <MenuButton name="investments-export" icon={<ExportIcon />} title={`${t('Export')}: ${t('the report as a file')}`} onPick={exportAs}
         items={[{ key: 'csv', label: 'CSV', hint: t('Every shown account in one file, an Account column first') }]} />,
     )}>
-      <p className="text-sm text-slate-500 dark:text-slate-400" data-investments-note>{t('How much more to put in so a position costs $2, $3 ... $100 in all: the dollars, then the shares to buy at the last price, rounded up. Only the steps some position still needs a $1 order for; the smallest need first, then the largest market cap')}</p>
-      {tables.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">{t('Every position of the shown accounts costs $100 or more')}</p>}
+      <p className="text-sm text-muted" data-investments-note>{t('How much more to put in so a position costs $2, $3 ... $100 in all: the dollars, then the shares to buy at the last price, rounded up. Only the steps some position still needs a $1 order for; the smallest need first, then the largest market cap')}</p>
+      {tables.length === 0 && <p className="text-sm text-muted">{t('Every position of the shown accounts costs $100 or more')}</p>}
       {tables.map((tb) => (
         <AccountTable key={tb.account.number} account={tb.account} n={tb.lines.length}>
           <thead><tr className={HEAD}>
@@ -192,8 +192,8 @@ function DividendsReport({ ps, accounts, today, version, tools }: Props) {
       <MenuButton name="dividends-export" icon={<ExportIcon />} title={`${t('Export')}: ${t('the report as a file')}`} onPick={exportAs}
         items={[{ key: 'csv', label: 'CSV', hint: t('Every shown account in one file, an Account column first') }]} />,
     )}>
-      <p className="text-sm text-slate-500 dark:text-slate-400" data-dividends-note>{t('How much more to put in so one payment buys 0.001 share (1x), or 2x, 3x ... as many: the dollars, then the shares to buy, rounded up. Only positions with a distribution yield and a payment frequency; the smallest first')}</p>
-      {tables.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">{t('No position of the shown accounts pays a dividend it could reinvest more of')}</p>}
+      <p className="text-sm text-muted" data-dividends-note>{t('How much more to put in so one payment buys 0.001 share (1x), or 2x, 3x ... as many: the dollars, then the shares to buy, rounded up. Only positions with a distribution yield and a payment frequency; the smallest first')}</p>
+      {tables.length === 0 && <p className="text-sm text-muted">{t('No position of the shown accounts pays a dividend it could reinvest more of')}</p>}
       {tables.map((tb) => (
         <AccountTable key={tb.account.number} account={tb.account} n={tb.lines.length}>
           <thead><tr className={HEAD}>
@@ -231,8 +231,8 @@ function DripsReport({ ps, accounts, today, version, tools }: Props) {
       <MenuButton name="drips-export" icon={<ExportIcon />} title={`${t('Export')}: ${t('the report as a file')}`} onPick={exportAs}
         items={[{ key: 'csv', label: 'CSV', hint: t('Every shown account in one file, an Account column first') }]} />,
     )}>
-      <p className="text-sm text-slate-500 dark:text-slate-400" data-drips-note>{t('The positions whose payment does not buy 0.001 share yet: Minimal DRIP is the value at which it does, Amount Needed what is missing, in dollars and in shares (rounded up), by the rule of Positions (Min. DRIP, DRIP: the real dividend, whole cents, 0.001 share more); the most frequent payers first, then the smallest Minimal DRIP')}</p>
-      {tables.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">{t('Every paying position of the shown accounts reinvests already')}</p>}
+      <p className="text-sm text-muted" data-drips-note>{t('The positions whose payment does not buy 0.001 share yet: Minimal DRIP is the value at which it does, Amount Needed what is missing, in dollars and in shares (rounded up), by the rule of Positions (Min. DRIP, DRIP: the real dividend, whole cents, 0.001 share more); the most frequent payers first, then the smallest Minimal DRIP')}</p>
+      {tables.length === 0 && <p className="text-sm text-muted">{t('Every paying position of the shown accounts reinvests already')}</p>}
       {tables.map((tb) => (
         <AccountTable key={tb.account.number} account={tb.account} n={tb.lines.length}>
           <thead><tr className={HEAD}>

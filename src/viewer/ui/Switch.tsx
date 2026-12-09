@@ -15,7 +15,7 @@ import { nextChecked, switchState, type SwitchState } from '../app/switch';
 const TRACK = 'relative inline-flex h-3.5 w-6 flex-none items-center rounded-full border border-current transition-colors duration-150 motion-reduce:transition-none';
 const TRACK_BG: Record<SwitchState, string> = { on: 'bg-current/30', mixed: 'bg-current/15', off: 'bg-transparent' };
 const KNOB_LEFT: Record<SwitchState, string> = { on: 'left-[calc(100%-0.6875rem)]', mixed: 'left-[calc(50%-0.25rem)]', off: 'left-[0.1875rem]' };
-const BUTTON = 'hit cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 keys-focus:outline-2 keys-focus:outline-offset-2 keys-focus:outline-solid keys-focus:outline-[var(--brand-ring)]';
+const BUTTON = 'hit cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 keys-focus:outline-2 keys-focus:outline-offset-2 keys-focus:outline-solid keys-focus:outline-brand-ring';
 
 function Track({ state, className = '' }: { state: SwitchState; className?: string }) {
   return (

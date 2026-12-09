@@ -110,10 +110,10 @@ export function SettingsTransfer() {
         <form ref={form} className="order-last flex basis-full flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900/40" onSubmit={(e) => { void submit(e); }} data-transfer-form={`${mode.kind}-${mode.via}`}>
           <div className="text-xs font-medium text-slate-700 dark:text-slate-200">
             {mode.kind === 'export' ? t('Export settings: choose a password') : t('Import settings: enter the password they were exported with')}
-            {mode.kind === 'import' && mode.via === 'file' && <span className="ml-2 font-normal text-slate-500 dark:text-slate-400" data-file-name>📄 {mode.name}</span>}
+            {mode.kind === 'import' && mode.via === 'file' && <span className="ml-2 font-normal text-muted" data-file-name>📄 {mode.name}</span>}
           </div>
           {mode.kind === 'import' && mode.via === 'clipboard' && (
-            <textarea className="inp mono h-16 max-w-xl resize-none text-[11px] leading-tight" value={mode.text} onChange={(e) => setMode({ ...mode, text: e.target.value })} placeholder={t('Paste the text copied by Export here')} aria-label={t('Paste the text copied by Export here')}
+            <textarea className="inp mono h-16 max-w-xl resize-none text-2xs leading-tight" value={mode.text} onChange={(e) => setMode({ ...mode, text: e.target.value })} placeholder={t('Paste the text copied by Export here')} aria-label={t('Paste the text copied by Export here')}
               spellCheck={false} autoComplete="off" data-transfer-text />
           )}
           <div className="flex flex-wrap items-center gap-2">
@@ -136,7 +136,7 @@ export function SettingsTransfer() {
       {!mode && message?.ok && (
         <div className="order-last flex basis-full flex-col gap-2" role="status" data-transfer-done>
           <div className="text-xs text-emerald-700 dark:text-emerald-300">{message.text}</div>
-          {manual && <textarea className="inp mono h-16 max-w-xl resize-none text-[11px] leading-tight" readOnly value={manual} onFocus={(e) => e.target.select()} data-transfer-manual />}
+          {manual && <textarea className="inp mono h-16 max-w-xl resize-none text-2xs leading-tight" readOnly value={manual} onFocus={(e) => e.target.select()} data-transfer-manual />}
         </div>
       )}
     </>
