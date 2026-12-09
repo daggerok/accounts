@@ -9,7 +9,7 @@ import { asSplit, paneDir } from '../app/split';
 import { centredFit, CHART_HEAD_STEPS, chartHeadLook, STRIP_LEAST, TOOLS_GAP } from '../app/head-fit';
 import { pickCompanyName } from '../app/company-name';
 import { activeTab, headTabs } from '../app/embed-tabs';
-import { preloadPage } from '../app/page-preload';
+import { markLoading, markShown, preloadPage } from '../app/page-preload';
 import { FUND_VIEWS, TV_INTERVALS, focusChart, tvChartUrl, unfocusChart, type FundView, type TvInterval } from '../app/tv-chart';
 import type { ScrollMove, ScrollWhy } from '../app/fund-scroll';
 import { MultiPills } from './MultiPills';
@@ -19,6 +19,7 @@ import { useWidths } from './useWidths';
 import { Pills, PLATE } from './Pills';
 import { Switch } from './Switch';
 import { CORNER_BUTTON, ExpandIcon, ResetIcon, ShrinkIcon } from './icons';
+import { PaneButton } from './PaneButton';
 import { FrameLoading } from './FrameLoading';
 import { FundScroll } from './FundScroll';
 import { SplitPanes } from './SplitPanes';
@@ -31,9 +32,6 @@ import { useEmbedTabs } from './useEmbedTabs';
 import { useHeadSlide } from './useHeadSlide';
 import { usePrefs, useStore } from './useStore';
 import { Zoom, ZOOM_SUB } from './Zoom';
-
-// a chart's own ⤢ or ⤡: a small square over the top right corner of its price scale, on the chart's dark or light card
-const PANE_BUTTON = 'absolute right-1 top-1 z-10 grid h-7 w-7 place-items-center rounded-md bg-white/80 text-slate-600 outline-none transition-colors hover:text-slate-900 keys-focus:text-brand dark:bg-slate-900/80 dark:text-slate-300 dark:hover:text-white';
 
 // the words of the intervals, said in the app's language when drawn
 const WORDS: Record<TvInterval, () => string> = { D: () => t('Daily'), W: () => t('Weekly'), M: () => t('Monthly') };
@@ -88,13 +86,17 @@ function FundamentalsWindow({ p, open, title, from, onClose }: { p: Charted; ope
   // the ticker page starts loading right after the charts have (owner 2026-12-08: "right after we loadded trading view chart
   // we must start preload othrs ... to have it already smooth view when its needed", "it would be nice to preload before we
   // get into the point when we need this data already"): it waits under the charts (ui/FundScroll.tsx) and is
-  // mounted once every chart on screen has shown, so the later switch to Fundamentals finds it drawn
+  // mounted once every chart on screen has shown, so the later switch to Fundamentals finds it drawn. A chart drawn again
+  // (↺, a new theme, put back on screen) leaves the set until it has shown again: its ⤢ and the borders between the charts
+  // wait for it (owner 2026-12-09: "leave only spinners and then everything is ready - fade in each part")
   const shown = shownPicked(pr.fundamentalsIntervals, TV_INTERVALS);
   const [shownCharts, setShownCharts] = useState<ReadonlySet<string>>(new Set());
-  const chartShown = (iv: string): void => setShownCharts((d) => (d.has(iv) ? d : new Set(d).add(iv)));
+  const chartShown = (iv: string): void => setShownCharts((d) => markShown(d, iv));
+  const chartLoading = (iv: string): void => setShownCharts((d) => markLoading(d, iv));
+  const allShown = preloadPage(shown, shownCharts);
   useEffect(() => {
-    if (open && hasPage && seen.chart && preloadPage(shown, shownCharts)) setSeen((s) => (s.page ? s : { ...s, page: true }));
-  }, [open, seen.chart, shown.join(','), shownCharts]);
+    if (open && hasPage && seen.chart && allShown) setSeen((s) => (s.page ? s : { ...s, page: true }));
+  }, [open, seen.chart, allShown]);
   // a spinner over the ticker page until Stocks says it has drawn its data, a note when it has none or failed (owner
   // 2026-12-08: "we dont know if it was loading or there are no data", app/frame-loading.ts); the page asks for the chart
   // with its Chart pill, a pull past its top or past its end (app/frame-loading.ts readEmbedGo)
@@ -127,6 +129,7 @@ function FundamentalsWindow({ p, open, title, from, onClose }: { p: Charted; ope
     const rest = { ...prefs.get().fundamentalsSplit };
     delete rest[set];
     setPrefs({ fundamentalsSplit: rest });
+    setShownCharts(new Set());
     setDrawn((n) => n + 1);
   };
   // the ticker opens the same page or chart in a new tab, its ↗ right after it, the words in its tooltip (owner 2026-12-03:
@@ -201,17 +204,18 @@ function FundamentalsWindow({ p, open, title, from, onClose }: { p: Charted; ope
   // head, no share of the viewport (owner 2026-12-08: "i still see quite a lot of non used space in bottom")
   const chartView = (
     <div className="h-full w-full" data-tv-charts={shown.join(' ')}>
-      <SplitPanes dir={paneDir(chartsWidth || 9999, shown.length)} sizes={sizes} onChange={saveSizes} label={t('Chart sizes')}>
+      <SplitPanes dir={paneDir(chartsWidth || 9999, shown.length)} sizes={sizes} onChange={saveSizes} label={t('Chart sizes')} ready={allShown}>
         {shown.map((iv) => (
           // ⤢ in each chart's top right corner, over its price scale: only this chart (focusChart); on a single
-          // chart that came from several, ⤡ brings them back. The chart keeps its key, so its zoom stays. Over the
-          // chart a shield keeps the wheel for the window's scroll until the chart is clicked (ui/TvShield.tsx)
+          // chart that came from several, ⤡ brings them back, each only once its chart has shown (ui/PaneButton.tsx). The
+          // chart keeps its key, so its zoom stays. Over the chart a shield keeps the wheel for the window's scroll until
+          // the chart is clicked (ui/TvShield.tsx)
           <div key={`${iv}-${drawn}`} className="relative h-full w-full" data-tv-pane={iv}>
-            <TvChart ticker={ticker} interval={iv} onShown={() => chartShown(iv)} dark={dark} language={language} className="h-full w-full overflow-hidden rounded-lg" loading={t('Loading {symbol} chart…', { symbol: p.symbol })} failed={t('Could not load the {symbol} chart', { symbol: p.symbol })} />
+            <TvChart ticker={ticker} interval={iv} onShown={() => chartShown(iv)} onLoading={() => chartLoading(iv)} dark={dark} language={language} className="h-full w-full overflow-hidden rounded-lg" loading={t('Loading {symbol} chart…', { symbol: p.symbol })} failed={t('Could not load the {symbol} chart', { symbol: p.symbol })} />
             <TvShield on={pr.tvShield} hint={t('Click the chart to zoom with the wheel')} resetOn={view} />
             {shown.length > 1
-              ? <button type="button" className={PANE_BUTTON} title={t('Only this chart')} aria-label={t('Only this chart')} onClick={() => focus(iv)} data-tv-focus={iv}><ExpandIcon /></button>
-              : back && <button type="button" className={PANE_BUTTON} title={t('Back to the charts before')} aria-label={t('Back to the charts before')} onClick={() => setPrefs({ fundamentalsIntervals: back, fundamentalsBefore: [] })} data-tv-unfocus><ShrinkIcon /></button>}
+              ? <PaneButton ready={shownCharts.has(iv)} label={t('Only this chart')} onClick={() => focus(iv)} data-tv-focus={iv}><ExpandIcon /></PaneButton>
+              : back && <PaneButton ready={shownCharts.has(iv)} label={t('Back to the charts before')} onClick={() => setPrefs({ fundamentalsIntervals: back, fundamentalsBefore: [] })} data-tv-unfocus><ShrinkIcon /></PaneButton>}
           </div>
         ))}
       </SplitPanes>

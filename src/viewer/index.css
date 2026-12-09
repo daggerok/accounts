@@ -82,6 +82,15 @@ html.dark[data-palette='blue'] { --brand: #60a5fa; --brand-soft: #172554; --bran
 .frame-spinner { width: 2rem; height: 2rem; border-radius: 9999px; border: 3px solid color-mix(in srgb, var(--brand) 25%, transparent); border-top-color: var(--brand); animation: frame-spin .8s linear infinite; }
 @keyframes frame-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .frame-spinner { animation-duration: 2.4s; } }
+/* what waits for its chart (owner 2026-12-09: "leave only spinners and then everything is ready - fade in each part"): a
+   chart's ⤢ or ⤡ (ui/PaneButton.tsx) and the borders between the charts (ui/SplitPanes.tsx) keep their room but are not
+   seen, not reached by Tab nor the mouse while `data-waiting`, then fade in with the chart's frame, one duration
+   (--load-fade, app/tv-chart.ts hideUntilLoaded); no fade when the system asks for reduced motion */
+:root { --load-fade: 150ms; }
+@media (prefers-reduced-motion: reduce) { :root { --load-fade: 0s; } }
+.until-ready { transition: opacity var(--load-fade) ease-in, visibility var(--load-fade), color .15s, background-color .15s; }
+/* hidden at once when its chart is drawn again (a new theme): only the way in fades */
+.until-ready[data-waiting] { opacity: 0; visibility: hidden; pointer-events: none; transition: none; }
 .gutter-bar[data-dir='v'] .gutter-thumb { left: 3px; width: 6px; }
 .gutter-bar[data-dir='h'] .gutter-thumb { top: 3px; height: 6px; }
 .loss { color: var(--loss); }

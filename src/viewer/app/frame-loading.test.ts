@@ -31,11 +31,11 @@ test('the spinner stays until a message says ready; a silent frame loses it afte
   expect(nextFrameLoad(empty, { kind: 'reset' })).toEqual(FRAME_START);
 });
 
-test('the overlay: a spinner while loading, a plain note for no data or a failure, nothing once ready', () => {
-  expect(frameLoadingLook('loading')).toEqual({ shown: true, spinner: true });
-  expect(frameLoadingLook('empty')).toEqual({ shown: true, spinner: false });
-  expect(frameLoadingLook('error')).toEqual({ shown: true, spinner: false });
-  expect(frameLoadingLook('ready')).toEqual({ shown: false, spinner: false });
+test('the overlay: the spinner alone while loading (its words for a screen reader), a plain note for no data or a failure, nothing once ready', () => {
+  expect(frameLoadingLook('loading')).toEqual({ shown: true, spinner: true, words: false });
+  expect(frameLoadingLook('empty')).toEqual({ shown: true, spinner: false, words: true });
+  expect(frameLoadingLook('error')).toEqual({ shown: true, spinner: false, words: true });
+  expect(frameLoadingLook('ready')).toEqual({ shown: false, spinner: false, words: false });
 });
 
 test('a Stocks embed asks for the chart only from the Stocks site, for the ticker asked, with a known way back', () => {

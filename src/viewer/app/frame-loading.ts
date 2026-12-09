@@ -59,9 +59,13 @@ export function nextFrameLoad(now: FrameLoad, e: FrameEvent): FrameLoad {
   return !now.heard && now.state === 'loading' ? { state: 'ready', heard: false } : now;
 }
 
-/** what the overlay draws: nothing once ready, a spinner while loading, a plain note for no data or a failure */
-export function frameLoadingLook(state: FrameState): { shown: boolean; spinner: boolean } {
-  return { shown: state !== 'ready', spinner: state === 'loading' };
+/**
+ * what the overlay draws: nothing once ready, a plain note for no data or a failure, and while loading the spinner alone
+ * (owner 2026-12-09 on the charts: "can u leave only spinners and then everything is ready - fade in each part"): its
+ * words stay for a screen reader only (`words` false: visually hidden, still in the status)
+ */
+export function frameLoadingLook(state: FrameState): { shown: boolean; spinner: boolean; words: boolean } {
+  return { shown: state !== 'ready', spinner: state === 'loading', words: state === 'empty' || state === 'error' };
 }
 
 /**
