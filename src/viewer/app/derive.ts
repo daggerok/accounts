@@ -1,6 +1,5 @@
 /// <reference lib="esnext" />
 // Numbers the screens show for the chosen scope (all accounts, a group, one account), computed from the dataset only
-import { pairOn, togglePair } from './pair';
 import type { Account, Dataset, Position } from '../../shared/model';
 import { incomeReceived, isIncome, type TxnStore } from '../../shared/transactions';
 import { incomeTax, type IncomeTax } from './income-tax';
@@ -135,10 +134,6 @@ export type Kind = 'all' | 'none' | SecurityKind;
 const isOne = (kind: Kind): kind is SecurityKind => kind === 'fund' || kind === 'stock';
 export const ofKind = (ps: Position[], kind: Kind): Position[] => (isOne(kind) ? ps.filter((p) => securityKind(p) === kind) : ps);
 
-/** is the Funds or the Stocks box ticked */
-export const kindOn = (value: Kind, k: SecurityKind): boolean => pairOn(value, k);
-/** one box switched on or off, the other kept (owner 2026-11-24: both or none shows all); the rule of every pair (app/pair.ts) */
-export const toggleKind = (value: Kind, k: SecurityKind): Kind => togglePair(value, k, 'fund', 'stock');
 /** a saved filter value, anything unknown is both ticked; 'etf', saved before the Funds chip (2026-12-06), is Funds */
 export const asKind = (v: unknown): Kind => (v === 'etf' ? 'fund' : v === 'none' || v === 'fund' || v === 'stock' ? v : 'all');
 
@@ -265,12 +260,12 @@ export function yieldNote(p: Pick<Position, 'distRate' | 'dividendAmount' | 'las
  * frequency, the ex date or the pay date, and by several at once: the first chosen orders the rows, the next one only
  * the rows the first left equal, and so on. Listed as the pills stand, left to right; the default is the rightmost
  */
-export const DIV_SORTS = ['payDate', 'exDate', 'frequency', 'yield', 'payout'] as const;
+const DIV_SORTS = ['payDate', 'exDate', 'frequency', 'yield', 'payout'] as const;
 export type DivSort = typeof DIV_SORTS[number];
 export const DEFAULT_DIV_SORTS: DivSort[] = ['payout'];
 // with every pill switched off the rows stand by ex date anyway (the list is built so): that pill shows it (owner
 // 2026-11-28: "lets select ex date if we deselected and $ and %")
-export const NO_DIV_SORTS: DivSort[] = ['exDate'];
+const NO_DIV_SORTS: DivSort[] = ['exDate'];
 // dollars and percent are two views of one thing, the size of the dividend: only one of them is ever chosen
 const SIZE_SORTS: readonly DivSort[] = ['payout', 'yield'];
 const isSize = (k: DivSort): boolean => SIZE_SORTS.indexOf(k) >= 0;
@@ -361,11 +356,11 @@ export function weightedRate(ps: Position[], rate: (p: Position) => number | und
 export const payoutTotal = (rows: Upcoming[]): number => Math.round(rows.reduce((x, r) => x + (r.payout ?? 0), 0) * 100) / 100;
 
 /** the step between two pay dates: a number of months, or a number of days (a weekly payer) */
-export type PayStep = number | { days: number };
+type PayStep = number | { days: number };
 const STEPS: Record<string, PayStep> = { Weekly: { days: 7 }, Monthly: 1, Quarterly: 3, 'Semi-annually': 6, Annually: 12 };
 
 /** the smallest piece DRIP buys: Fidelity reinvests in fractional shares to 3 decimal places */
-export const DRIP_MIN = 0.001;
+const DRIP_MIN = 0.001;
 /** the dividend per share of one payment: Fidelity's own, else the estimated annual income split by the payments a year */
 export function perPayment(p: Position): number | undefined {
   if (p.dividendAmount !== undefined) return p.dividendAmount;
@@ -523,7 +518,7 @@ export function symbolDrip(parts: { drip: Drip | null }[], add: 'short' | 'all' 
 }
 
 /** the smallest order Fidelity takes, in dollars (owner 2026-11-25: "we cannot buy less than for 1$ in Fidelity") */
-export const FIDELITY_MIN_BUY_USD = 1;
+const FIDELITY_MIN_BUY_USD = 1;
 /**
  * The adjusted columns (owner 2026-11-25: "calculations are the same, but show and calculate actual minimums";
  * 2026-11-27: KO, DRIP 0.01 share at $97.40 is $0.97, "we cannot buy anything for

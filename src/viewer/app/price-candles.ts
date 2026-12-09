@@ -8,7 +8,7 @@ import { feedEntry, nyDate, parseCandlesFeed, pickCandles, type SymbolCandles } 
 import { createFeed, stocksUrl, withFeed, type FeedKind, type FeedState } from './feeds';
 
 export type CandlesState = FeedState<SymbolCandles>;
-export const CANDLES_FILE = 'candles.json';
+const CANDLES_FILE = 'candles.json';
 export const STOCKS_CANDLES_URL = stocksUrl(CANDLES_FILE);
 
 export const CANDLES_KIND: FeedKind<SymbolCandles> = {

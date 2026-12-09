@@ -10,7 +10,7 @@ export type FrameState = 'loading' | 'ready' | 'empty' | 'error';
 const STATES: readonly FrameState[] = ['loading', 'ready', 'empty', 'error'];
 
 /** the source name of the Stocks embed messages */
-export const EMBED_SOURCE = 'stocks-embed';
+const EMBED_SOURCE = 'stocks-embed';
 /** how long after the frame's load the spinner waits for a first message before it goes away (an older Stocks build) */
 export const FRAME_FALLBACK_MS = 15000;
 
@@ -44,8 +44,8 @@ export function readEmbedGo(data: unknown, origin: string, ticker: string, allow
 }
 
 /** where a frame is: its state and whether it has said anything yet (a frame that has spoken is never given up on) */
-export interface FrameLoad { state: FrameState; heard: boolean }
-export type FrameEvent = { kind: 'message'; state: FrameState } | { kind: 'fallback' } | { kind: 'reset' };
+interface FrameLoad { state: FrameState; heard: boolean }
+type FrameEvent = { kind: 'message'; state: FrameState } | { kind: 'fallback' } | { kind: 'reset' };
 export const FRAME_START: FrameLoad = { state: 'loading', heard: false };
 
 /** the next look: a message sets it, the fallback after the frame's load ends the spinner of a silent frame, a new page starts over */

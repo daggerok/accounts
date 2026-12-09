@@ -20,7 +20,7 @@ const SHEETS_LINE = 'Google Sheets updated';
 export const NOTICE_LOG_MAX = 200;
 
 /** the group of a notice: `own` = made by the viewer itself; a notice of the script always names its site */
-export const noticeGroup = (n: Notice, own = false): NoticeGroup => (own || !n.site ? 'app' : n.site);
+const noticeGroup = (n: Notice, own = false): NoticeGroup => (own || !n.site ? 'app' : n.site);
 
 /** how many of the first lines make the kind: two after the generic sheet line, else one */
 export const kindLines = (n: Notice): number => (n.words && n.words.length > 1 && n.words[0]!.key === SHEETS_LINE ? 2 : 1);

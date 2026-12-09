@@ -18,7 +18,7 @@ export interface SweepLine extends Holding {
   fromLevel: number | null;
 }
 /** both lists, and how many held symbols have candles at all (0: nothing to say yet, not "nothing swept") */
-export interface SweepLists { sell: SweepLine[]; buy: SweepLine[]; covered: number }
+interface SweepLists { sell: SweepLine[]; buy: SweepLine[]; covered: number }
 
 const lineOf = (group: Position[], list: Sweep[]): SweepLine => {
   const h = holdingOf(group);

@@ -8,11 +8,11 @@
 import type { Account, Position } from '../../shared/model';
 import { activeMultiples, capOf } from './dividends-report';
 
-export const INVESTMENT_STEPS = Array.from({ length: 39 }, (_, i) => i + 2).concat([45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100]);
+const INVESTMENT_STEPS = Array.from({ length: 39 }, (_, i) => i + 2).concat([45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100]);
 /** Fidelity takes no order under $1 */
 const MIN_ORDER = 1;
 
-export interface InvestmentLine {
+interface InvestmentLine {
   symbol: string;
   value: number; // current value $
   cost: number; // cost basis total $
@@ -21,7 +21,7 @@ export interface InvestmentLine {
   diffShares: number[]; // the same as shares to buy, rounded up to 0.001
   marketCapText: string;
 }
-export interface InvestmentTable { account: Account; steps: number[]; lines: InvestmentLine[] }
+interface InvestmentTable { account: Account; steps: number[]; lines: InvestmentLine[] }
 
 const cents = (x: number): number => Math.round(x * 100) / 100;
 const up3 = (x: number): number => Math.ceil(Math.round(x * 1e9) / 1e6) / 1000;

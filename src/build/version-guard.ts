@@ -22,7 +22,7 @@ export function bodyOf(script: string): string {
   return script.replace(VERSION_LINE, '');
 }
 
-export type Verdict = { ok: boolean; message: string };
+type Verdict = { ok: boolean; message: string };
 
 export function verdict(built: string, live: string): Verdict {
   const b = versionOf(built);

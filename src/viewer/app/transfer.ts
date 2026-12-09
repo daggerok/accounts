@@ -11,14 +11,14 @@ import { VIEW_KEYS } from './prefs';
 import { HOUSEHOLD_KEY } from './tax-household';
 
 export const FILE_APP = 'accounts';
-export const ITERATIONS = 600000;
+const ITERATIONS = 600000;
 export const MIN_PASSWORD = 8;
 /** the only keys that leave this browser and the only ones a file may write; the household of Settings -> Taxes is
  * setup, so Reset view keeps it, but it travels */
 export const TRANSFER_KEYS: readonly string[] = [CONFIG_KEY, ...VIEW_KEYS, HOUSEHOLD_KEY];
 
-export interface SettingsFile { app: string; kind: 'settings'; v: 1; kdf: 'PBKDF2-SHA256'; cipher: 'AES-256-GCM'; iterations: number; salt: string; iv: string; data: string }
-export type TransferError = 'not-ours' | 'wrong-password';
+interface SettingsFile { app: string; kind: 'settings'; v: 1; kdf: 'PBKDF2-SHA256'; cipher: 'AES-256-GCM'; iterations: number; salt: string; iv: string; data: string }
+type TransferError = 'not-ours' | 'wrong-password';
 
 const b64 = (bytes: Uint8Array): string => btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''));
 const unb64 = (text: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));

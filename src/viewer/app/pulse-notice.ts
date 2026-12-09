@@ -12,7 +12,7 @@ import { noteOwn } from './notice-logs';
 export const updateWords = (names: readonly string[]): Word[] => [{ key: '{cards} updated on this page', params: { cards: names.join(', ') } }];
 
 /** how long the glows of one data arrival are gathered before the notice */
-export const GATHER_MS = 900;
+const GATHER_MS = 900;
 const pending = new Map<NoticeSite, string[]>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 

@@ -7,10 +7,10 @@ import { isAdpTimeout } from './adp-sync';
 import { isMykplanRoot } from './entry';
 import { isWorkforceLogout } from './workforce-sync';
 
-export type Role = 'adpTimeout' | 'mykplanRoot' | 'mykplan' | 'workforceLogout' | 'workforce' | 'adpSignin' | 'workforceSignin' | 'sorry' | 'fidelityLogin' | 'portfolio' | 'viewer' | 'none';
+type Role = 'adpTimeout' | 'mykplanRoot' | 'mykplan' | 'workforceLogout' | 'workforce' | 'adpSignin' | 'workforceSignin' | 'sorry' | 'fidelityLogin' | 'portfolio' | 'viewer' | 'none';
 
 /** ADP's maintenance page (owner 2026-12-05: mykplan sent its tab to https://sorry.adp.com/) */
-export const SORRY_HOST = 'sorry.adp.com';
+const SORRY_HOST = 'sorry.adp.com';
 
 export function roleOf(host: string, pathname: string, search: string): Role {
   if (host === SORRY_HOST) return 'sorry';
@@ -32,11 +32,3 @@ export function roleOf(host: string, pathname: string, search: string): Role {
   return 'viewer';
 }
 
-/** the site whose tab mark a role beats, or null (the maintenance page beats the site its Refresh link names: main.ts onSorry) */
-export type TabSite = 'fidelity' | 'adp' | 'workforce';
-export function tabSiteOf(role: Role): TabSite | null {
-  if (role === 'adpTimeout' || role === 'mykplanRoot' || role === 'mykplan' || role === 'adpSignin') return 'adp';
-  if (role === 'workforceLogout' || role === 'workforce' || role === 'workforceSignin') return 'workforce';
-  if (role === 'fidelityLogin' || role === 'portfolio') return 'fidelity';
-  return null;
-}

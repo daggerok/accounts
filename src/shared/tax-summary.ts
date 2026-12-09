@@ -97,8 +97,8 @@ export function cleanTaxSummary(v: unknown): TaxSummary | undefined {
 
 // the due rule: every hour, and after each read of Positions (its numbers moved), but never sooner than 5 minutes after
 // the last read
-export const TAX_SUMMARY_GAP_MS = 60 * 60_000;
-export const TAX_SUMMARY_MIN_MS = 5 * 60_000;
+const TAX_SUMMARY_GAP_MS = 60 * 60_000;
+const TAX_SUMMARY_MIN_MS = 5 * 60_000;
 /** times in ms; null = never */
 export function taxSummaryDue(lastRead: number | null, lastGridRead: number | null, now: number): boolean {
   if (lastRead === null) return true;
@@ -108,7 +108,7 @@ export function taxSummaryDue(lastRead: number | null, lastGridRead: number | nu
 
 /** the rows of the sheet's fidelity_tax_summary tab: one per account, year and box; the gains as form "gain-loss" */
 export interface TaxSummaryRow { account: string; year: string; form: string; box: string; amount: number; asOf: string }
-export const GAIN_LOSS = 'gain-loss';
+const GAIN_LOSS = 'gain-loss';
 export function taxSummaryRows(s: TaxSummary): TaxSummaryRow[] {
   const out: TaxSummaryRow[] = [];
   Object.keys(s.years).sort().forEach((year) => {

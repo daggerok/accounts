@@ -17,7 +17,7 @@ import type { SummaryView } from './prefs';
 import { periodChange, sumUsd, type Series } from './series';
 
 /** what a Summary draws under the scope: one source as on its own page, or both, separate or combined */
-export type SummaryMode = 'none' | 'fidelity' | 'k401' | 'separate' | 'combined';
+type SummaryMode = 'none' | 'fidelity' | 'k401' | 'separate' | 'combined';
 export function summaryMode(have: { fidelity: boolean; k401: boolean }, view: SummaryView): SummaryMode {
   if (have.fidelity && have.k401) return view;
   return have.fidelity ? 'fidelity' : have.k401 ? 'k401' : 'none';
@@ -26,7 +26,7 @@ export function summaryMode(have: { fidelity: boolean; k401: boolean }, view: Su
  * The parts of the page in their order (the plan: Fidelity first, then ADP 401k; where data can be combined a Combined
  * view, below it what cannot be combined)
  */
-export type SummarySection = 'fidelity' | 'k401' | 'combined' | 'fidelityOnly' | 'k401Only';
+type SummarySection = 'fidelity' | 'k401' | 'combined' | 'fidelityOnly' | 'k401Only';
 export function summarySections(mode: SummaryMode): SummarySection[] {
   if (mode === 'fidelity' || mode === 'k401') return [mode];
   if (mode === 'separate') return ['fidelity', 'k401'];
@@ -34,15 +34,13 @@ export function summarySections(mode: SummaryMode): SummarySection[] {
 }
 /** the Combined | Separate switch is there only with both sources: one source alone has nothing to combine */
 export const hasSwitch = (mode: SummaryMode): boolean => mode === 'separate' || mode === 'combined';
-/** the combined cards in their order */
-export const COMBINED_CARDS = ['balance', 'accounts', 'pnl', 'income', 'putIn', 'tax', 'type', 'sector'] as const;
 
 /**
  * One source's result: the balance, Total return (all-time, the money put in set aside), the dividends and interest of
  * the whole time (`income`; split into `dividends` and `interest` where the source tells them apart), and the money put
  * in = balance - Total return; null where the source does not have it yet
  */
-export interface SourceReturn { balance: number; total: number | null; pct: number | null; income: number | null; dividends: number | null; interest: number | null; putIn: number | null }
+interface SourceReturn { balance: number; total: number | null; pct: number | null; income: number | null; dividends: number | null; interest: number | null; putIn: number | null }
 
 /** Fidelity's result of some accounts, the same numbers as its Summary: Fidelity's own investment results, else the estimate from the history */
 export function fidelityReturn(ds: Dataset, accounts: readonly Account[], txns: TxnStore | null, today: string): SourceReturn {
@@ -59,7 +57,7 @@ export function fidelityReturn(ds: Dataset, accounts: readonly Account[], txns: 
 }
 
 /** the 401k's numbers, the same as ADP Summary's: the balance of the last balance day, the money put in up to it */
-export interface K401Numbers extends SourceReturn { series: Point[]; flows: Flow[]; asOf: string; bySource: { roth: number; pretax: number; employer: number } }
+interface K401Numbers extends SourceReturn { series: Point[]; flows: Flow[]; asOf: string; bySource: { roth: number; pretax: number; employer: number } }
 export function k401Numbers(store: AdpStore): K401Numbers {
   const series = adpSeries(store);
   const read = series.length > 0;
@@ -110,8 +108,8 @@ export function shares<T extends { balance: number }>(rows: readonly T[]): { row
 }
 
 /** the Fidelity accounts by how they are taxed: taxable, Roth (tax-free later), other retirement (taxed when taken out) */
-export const SHELTER_COLUMNS = ['taxable', 'free', 'deferred'] as const;
-export type ShelterColumn = (typeof SHELTER_COLUMNS)[number];
+const SHELTER_COLUMNS = ['taxable', 'free', 'deferred'] as const;
+type ShelterColumn = (typeof SHELTER_COLUMNS)[number];
 const columnOf = (s: Shelter | null): ShelterColumn => (s === null ? 'taxable' : s);
 export function byShelter(accounts: readonly Account[]): Array<{ id: ShelterColumn; accounts: Account[] }> {
   return SHELTER_COLUMNS.map((id) => ({ id, accounts: accounts.filter((a) => columnOf(shelterOf(a)) === id) })).filter((g) => g.accounts.length > 0);

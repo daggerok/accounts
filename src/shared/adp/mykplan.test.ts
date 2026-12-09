@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { AUTH_WAIT, NoPriceDay, SiteTrouble, adpFlows, mergeDays, weekday, errorText, noPriceDay, priced, adpHoldings, adpIn, adpSeries, parseWindow, adpStoreFromRows, adpTotals, FIRST_MONTH, SessionEnded, earliestDay, hiddenFields, historyFields, isoDay, kindOf, lastPriceDay, num, parseAdpStore, parseHistory, readAdpHistory, replaceFrom, startOf, usDay, type AdpStore, type AdpTxn } from './mykplan';
+import { AUTH_WAIT, NoPriceDay, SiteTrouble, adpFlows, mergeDays, weekday, errorText, noPriceDay, priced, adpHoldings, adpIn, adpSeries, adpStoreFromRows, adpTotals, FIRST_MONTH, SessionEnded, earliestDay, hiddenFields, historyFields, isoDay, kindOf, lastPriceDay, num, parseAdpStore, parseWindow, readAdpHistory, replaceFrom, startOf, usDay, type AdpStore, type AdpTxn } from './mykplan';
 
 // made-up funds and amounts in the page's shape: 12 cells a row, the fund on the first row of its block
 import { page, row } from '../fixtures/mykplan-pages';
@@ -20,7 +20,7 @@ const QUIET = page([row('DEMO INDEX FUND', '11/1/2026', '', 'Beginning Balance',
 const NO_TABLE = '<html><body>No activity in this period</body></html>';
 
 test('the history table of one window: rows with kind and source, the balance lines left out', () => {
-  const rows = parseHistory(OCT)!;
+  const rows = parseWindow(OCT)!.rows;
   expect(rows.map((r) => [r.fund, r.date, r.kind, r.source, r.net])).toEqual([
     ['DEMO INDEX FUND', '2026-10-09', 'contribution', 'roth', 50],
     ['DEMO INDEX FUND', '2026-10-09', 'contribution', 'match', 25],
@@ -30,11 +30,11 @@ test('the history table of one window: rows with kind and source, the balance li
   ]);
   expect(rows[0]).toMatchObject({ payDate: '2026-10-09', type: 'Contribution - Employee Roth 401k', quantity: 2.5, price: 20 });
   expect(rows[3]!.quantity).toBe(-1);
-  expect(parseHistory('<html><body>no activity</body></html>')).toBeNull();
+  expect(parseWindow('<html><body>no activity</body></html>')).toBeNull();
 });
 
 test('the history read back from the sheet, and what rows add up to', () => {
-  const rows = parseHistory(OCT)!;
+  const rows = parseWindow(OCT)!.rows;
   const store = adpStoreFromRows(rows.slice().reverse(), 'at')!;
   expect(store.rows[0]!.date).toBe('2026-10-09');
   expect(store.through).toBe('2026-10-20');
@@ -119,8 +119,8 @@ test('the ending balances of each window make the value of the plan over time', 
   // a store from before the balances is read again from the start
   expect(startOf({ version: 1, at: 'x', through: '2026-11-27', rows: [] })).toBe(FIRST_MONTH);
   expect(startOf({ ...store, through: '2026-11-27' })).toBe('2026-10-01');
-  expect(adpIn(parseHistory(OCT)!, '2026-10-01', '2026-10-31')).toEqual({ roth: 50, pretax: 0, employer: 25, dividends: 2.1 });
-  expect(adpStoreFromRows(parseHistory(OCT)!, 'at', [{ date: '2026-10-31', fund: 'F', value: 1 }])!.balances).toEqual([{ date: '2026-10-31', fund: 'F', quantity: 0, price: 0, value: 1 }]);
+  expect(adpIn(parseWindow(OCT)!.rows, '2026-10-01', '2026-10-31')).toEqual({ roth: 50, pretax: 0, employer: 25, dividends: 2.1 });
+  expect(adpStoreFromRows(parseWindow(OCT)!.rows, 'at', [{ date: '2026-10-31', fund: 'F', value: 1 }])!.balances).toEqual([{ date: '2026-10-31', fund: 'F', quantity: 0, price: 0, value: 1 }]);
 });
 
 test('months before the first activity have no table, also when the whole history is read again', async () => {
@@ -196,7 +196,7 @@ test('a day mykplan has not priced yet (units, price 0, $0) is not a balance, a 
   // the sheet and the cached store written before this fix: the line keeps its last priced day
   const nov = { date: '2026-11-30', fund: 'F', quantity: 100, price: 20, value: 2000 };
   const bad = { date: '2026-12-02', fund: 'F', quantity: 102.5, price: 0, value: 0 };
-  const rows = parseHistory(DEC)!;
+  const rows = parseWindow(DEC)!.rows;
   const fromSheet = adpStoreFromRows(rows, 'at', [nov, bad])!;
   expect(fromSheet.balances).toEqual([nov]);
   expect(adpSeries(fromSheet).slice(-1)).toEqual([{ date: '2026-11-30', value: 2000 }]);

@@ -39,7 +39,7 @@ function journalCents(rows: readonly AdpTxn[], year: string, payDate: string, wh
 }
 
 /** the most a Roth of ADP and the history's Roth to the same day may differ before a note says so */
-export const ROTH_CHECK_CENTS = 100;
+const ROTH_CHECK_CENTS = 100;
 
 /**
  * The rates of the current year (by `today`) and of the year before, each only when its pay statement was read with

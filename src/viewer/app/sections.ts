@@ -3,7 +3,7 @@
 // state doesnt work ... I constantly see that getting started menu is expanded even if I collapsed it"), and a section
 // nobody touched follows its default
 export const SECTIONS_KEY = 'accounts-settings-sections';
-export type SectionChoices = Record<string, boolean>;
+type SectionChoices = Record<string, boolean>;
 
 type Reads = Pick<Storage, 'getItem'>;
 type Writes = Pick<Storage, 'setItem'>;

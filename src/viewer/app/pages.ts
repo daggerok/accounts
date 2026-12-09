@@ -19,10 +19,10 @@ export const pageName = (page: Page): string => ({ summary: t('Summary'), positi
 export const LEAF_401K = 'adp:401k';
 export const LEAF_PAY = 'adp:pay';
 export const FIDELITY_LEAF = 'fidelity:';
-export const isFidelityLeaf = (id: string): boolean => id.startsWith(FIDELITY_LEAF);
+const isFidelityLeaf = (id: string): boolean => id.startsWith(FIDELITY_LEAF);
 
 /** what the shown accounts hold: the facts the pages are chosen by */
-export interface PageFacts { fidelity: boolean; taxable: boolean; roth: boolean; k401: boolean; pay: boolean }
+interface PageFacts { fidelity: boolean; taxable: boolean; roth: boolean; k401: boolean; pay: boolean }
 
 /**
  * The facts of the shown leaves. A Fidelity account is taxable when it shelters nothing (shared/tax.ts shelterOf), a
@@ -73,7 +73,7 @@ export const REFERENCE_TABS = ['summary', 'positions', 'activity', 'reports', 't
 export type RefTab = (typeof REFERENCE_TABS)[number];
 
 /** a page of today, kept for comparing: its tab, the source it shows and the new page it becomes */
-export interface ReferencePage { tab: RefTab; source: 'fidelity' | 'adp'; page: Page }
+interface ReferencePage { tab: RefTab; source: 'fidelity' | 'adp'; page: Page }
 
 // the order of today's tabs (owner 2026-11-29: the pages of one source carry its name, the ADP 401k ones after Fidelity's)
 export const REFERENCE_PAGES: readonly ReferencePage[] = [

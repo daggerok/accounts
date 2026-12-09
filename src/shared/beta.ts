@@ -22,9 +22,9 @@ export const BENCHMARK = 'SPY';
 export const SCREEN_BATCH = 100; // tickers per screener request (RowCount 500 below; 1000 answers 0 matches)
 export const CHART_BATCH = 10; // symbols per price history request, SPY comes on top
 export const MONTHS = 36;
-export const MIN_MONTHS = 12;
-export const DAYS = 252;
-export const MIN_DAYS = 40;
+const MIN_MONTHS = 12;
+const DAYS = 252;
+const MIN_DAYS = 40;
 
 // a symbol worth asking for: letters, digits, a dot or a slash (no CUSIPs of bonds, no plan fund names)
 export const askable = (s: string): boolean => /^[A-Z][A-Z0-9./]{0,9}$/.test(s);
@@ -65,7 +65,7 @@ const number = (raw: string): number | undefined => {
 };
 
 /** the `html` of a screener answer (JSON text or object); throws when the answer has another shape */
-export function screenerHtml(answer: unknown): string {
+function screenerHtml(answer: unknown): string {
   const json = typeof answer === 'string' ? (JSON.parse(answer) as unknown) : answer;
   const html = (json as { html?: unknown } | null)?.html;
   if (typeof html !== 'string') throw new Error('no html in the screener answer');
@@ -232,11 +232,6 @@ export function mixBeta(positions: Position[], betas: Betas | undefined): BetaMi
 
 /** one account's beta with the positions behind it (the Accounts card and its breakdown window) */
 export const accountBreakdown = (positions: Position[], account: string, betas: Betas | undefined): BetaBreakdown => betaBreakdown(positions.filter((p) => p.account === account), betas);
-/** the beta of several accounts together (the scope shown) */
-export const scopeBeta = (positions: Position[], accounts: string[], betas: Betas | undefined): BetaMix => {
-  const set = new Set(accounts);
-  return mixBeta(positions.filter((p) => set.has(p.account)), betas);
-};
 
 /** a stored or read map: entries with a finite beta and a known source only */
 export function cleanBetas(raw: unknown): Betas | undefined {

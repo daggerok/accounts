@@ -9,8 +9,8 @@ import { createStore } from '../../shared/store';
  * (ui/scrollbars.ts). Kept in this browser as the number of seconds
  */
 export const SHOWN_SECONDS: readonly number[] = [1, 2, 3, 5, 10];
-export const DEFAULT_SHOWN = 3;
-export const SHOWN_KEY = 'accounts.scrollbarSeconds';
+const DEFAULT_SHOWN = 3;
+const SHOWN_KEY = 'accounts.scrollbarSeconds';
 
 /** the stored text back to seconds: nothing stored or a value not offered = the default */
 export function parseShown(raw: string | null | undefined): number {

@@ -16,7 +16,7 @@ import { useStore } from './useStore';
 // cannot be combined of each (app/combined.ts summarySections). The switch stands in the tabs panel (ui/SummaryViewSwitch.tsx)
 
 /** the head of one source's part of a page that shows several */
-export function SourceHead({ name, note }: { name: string; note?: string }) {
+function SourceHead({ name, note }: { name: string; note?: string }) {
   return (
     // a panel like the one of the tabs (owner 2026-12-06: "sections separation with the panel similar to this ... simply
     // our textes only"): the same box, padding and line height, as far from the cards as the cards are from each other.

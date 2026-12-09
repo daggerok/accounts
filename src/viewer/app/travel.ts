@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 // Where a traveling control sits: the offset of a slot (an empty box that keeps its place) inside the box the control
 // is positioned in. The phone navbar moves the theme button between two slots with it (ui/MobileMenu.tsx)
-export interface Box { left: number; top: number }
+interface Box { left: number; top: number }
 export interface Offset { x: number; y: number }
 
 export const slotOffset = (slot: Box, within: Box): Offset => ({ x: Math.round(slot.left - within.left), y: Math.round(slot.top - within.top) });

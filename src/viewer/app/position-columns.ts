@@ -21,7 +21,7 @@ type Cell = Omit<TypedColumn<Position>, 'key'>;
  * shown in one format. They come hidden at first (NEW_COLUMN_KEYS), the columns window turns them on. Percents are in
  * percent units as Fidelity gives them; a flag shows as ✓ or nothing
  */
-export type FieldFormat = 'usd' | 'signedUsd' | 'pct' | 'signedPct' | 'num' | 'int' | 'big' | 'date' | 'text' | 'flag' | 'stars';
+type FieldFormat = 'usd' | 'signedUsd' | 'pct' | 'signedPct' | 'num' | 'int' | 'big' | 'date' | 'text' | 'flag' | 'stars';
 export type FieldGroup = 'acct' | 'quote' | 'div' | 'fund' | 'perf' | 'other';
 // `since`: the columns list version that added it (prefs COLUMNS_V): a choice saved before that version gets it hidden once.
 // `merge`: how the column joins a ticker's rows of several accounts (app/merge.ts): the quotes, fundamentals and returns
@@ -29,7 +29,7 @@ export type FieldGroup = 'acct' | 'quote' | 'div' | 'fund' | 'perf' | 'other';
 // type has no meaning over several accounts (blank); the cost method and the holding type are the account's own settings,
 // shown only when every account agrees; shares on loan show when they are on loan in any account (owner 2026-11-25:
 // "loaned should show yes if loaned in any account")
-export interface FieldColumn { key: string; field: string; format: FieldFormat; group: FieldGroup; merge: MergeKind; sortBy?: string; since?: number }
+interface FieldColumn { key: string; field: string; format: FieldFormat; group: FieldGroup; merge: MergeKind; sortBy?: string; since?: number }
 export const FIELD_COLUMNS: FieldColumn[] = [
   { key: 'avgCost', field: 'cost_basis_per_share', format: 'usd', group: 'acct', merge: 'recomputed' },
   { key: 'acctType', field: 'meta_account_type', format: 'text', group: 'acct', merge: 'blank' },
@@ -128,7 +128,7 @@ export const isRangeKey = (key: string): boolean => RANGE_KEY_LIST.indexOf(key) 
  * The candle level columns (owner 2026-12-07, plan swing-low-screener section 0): `P<tf>L %` and `P<tf>H %`, the last price
  * against the previous day's, week's, month's, quarter's and year's lowest and highest daily close, in that order
  */
-export type LevelTf = Timeframe;
+type LevelTf = Timeframe;
 export const LEVEL_COLUMNS: ReadonlyArray<{ key: string; tf: LevelTf; side: 'L' | 'H' }> = (['D', 'W', 'M', 'Q', 'Y'] as LevelTf[]).reduce<Array<{ key: string; tf: LevelTf; side: 'L' | 'H' }>>(
   (all, tf) => all.concat([{ key: `p${tf.toLowerCase()}lPct`, tf, side: 'L' }, { key: `p${tf.toLowerCase()}hPct`, tf, side: 'H' }]), []);
 export const ATH_COL = 'athPct';

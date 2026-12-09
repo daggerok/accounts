@@ -4,9 +4,9 @@ import { panDays, sameWin, zoomDays, type Span, type Win } from '../../shared/vi
 import type { Placing } from '../app/chart-frame';
 
 /** where the items stand along the time axis, set by the chart on every render (app/chart-frame.ts timeSlots or timePlaces) */
-export type ChartPlacing = Pick<Placing, 'at' | 'days' | 'perPx' | 'dayAt'>;
+type ChartPlacing = Pick<Placing, 'at' | 'days' | 'perPx' | 'dayAt'>;
 
-export interface ChartWindowOptions {
+interface ChartWindowOptions {
   /** the window drawn now */
   win: Win;
   /** the fewest and the most items a zoom may show (the most: the candles that fit at the floor, the whole line) */

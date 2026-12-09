@@ -7,7 +7,7 @@ import type { PayYear } from '../../shared/adp/workforce';
 import { RULES_2026 } from '../../shared/tax-rules-2026';
 import { DEFAULT_SETTINGS } from './tax-household';
 import { investmentIncome } from './taxes';
-import { balanceOf, childCredit, totalCard, dayOfYear, payCountRange, payDatesLeft, payFrequency, projectPay, scaleUsd, totalAddsUp, totalTax, withholding } from './total-tax';
+import { childCredit, totalCard, dayOfYear, payCountRange, payDatesLeft, payFrequency, projectPay, scaleUsd, totalAddsUp, totalTax, withholding } from './total-tax';
 
 const pay = (patch: Partial<PayYear> = {}): PayYear => ({
   year: '2026', lastPayDate: '2026-11-27', payDates: 24, readPayDate: '2026-11-27', wages: 72_000, federalTax: 4_800, socialSecurityTax: 4_464, medicareTax: 1_044,
@@ -69,11 +69,9 @@ test('the full year of a pay year: projected, complete, unknown, stale', () => {
   expect(projectPay(pay({ readPayDate: '2026-11-13' }), null, '2026-12-05')).toMatchObject({ kind: 'stale', pay: null });
 });
 
-test('withholding and owed or refund from cents', () => {
+test('withholding from cents', () => {
   expect(withholding({ federalTax: 0.1, stateTax: 0.3 }, 0.2)).toEqual({ federalAdp: 0.1, federalFidelity: 0.2, federal: 0.3, nj: 0.3 });
   expect(withholding(null, 5)).toEqual({ federalAdp: 0, federalFidelity: 5, federal: 5, nj: 0 });
-  expect(balanceOf(100, 100.01)).toBe(-0.01);
-  expect(balanceOf(0.3, 0.1)).toBe(0.2);
 });
 
 test('the child tax credit: the phase-out steps, up to the tax, the refundable rest', () => {

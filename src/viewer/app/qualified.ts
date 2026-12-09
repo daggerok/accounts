@@ -118,7 +118,7 @@ const FOREIGN_FUND = /foreign|international|emerging|world|global|region|china|j
 // Morningstar's categories of plain US stock funds: the size and style boxes and the sectors
 const US_STOCK_FUND = /^(large|mid-cap|small) (blend|growth|value)$|^(technology|communications|consumer cyclical|consumer defensive|financial|health|industrials|utilities|equity energy|natural resources)$/i;
 /** a fund that yields this much a year or more pays mostly ordinary income (owner: "4 and more, well, 5 and more") */
-export const HIGH_YIELD_PCT = 5;
+const HIGH_YIELD_PCT = 5;
 const DEPOSITARY = /\b(ADR|ADS)\b|\bSPON(SORED)?\b|DEPOSITARY/i;
 
 /**

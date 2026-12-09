@@ -38,12 +38,12 @@ export const INCOME_LINES: ReadonlyArray<{ key: IncomeKey; sub?: boolean }> = [
 ];
 
 /** one shown account with its year so far */
-export interface TaxColumn { account: Account; ytd: TaxYtd; income: InvestmentIncome }
+interface TaxColumn { account: Account; ytd: TaxYtd; income: InvestmentIncome }
 /** one line of the Income card: the sum and each account's part, in the order of `columns` */
 export interface IncomeRow { key: IncomeKey; sub: boolean; total: number; byAccount: number[] }
 
 /** one bar of the Room card: dollars left before `line` and the rate past it; `left` null = already in the top row */
-export type RoomKey = 'ordinary22' | 'preferential' | 'nj';
+type RoomKey = 'ordinary22' | 'preferential' | 'nj';
 export interface RoomRow { key: RoomKey; left: number | null; line: number | null; used: number; rate: number | null }
 
 export interface TaxPageView {

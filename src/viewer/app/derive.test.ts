@@ -6,7 +6,7 @@ import { ROWS, SIDEBAR } from '../../shared/fixtures/grid';
 import type { Account, Position } from '../../shared/model';
 import { buildDataset } from '../../shared/parse';
 import { positionColumn, sortPositions } from './position-columns';
-import { median, incomeMedian, dripMin, asKind, securityKind, moveChip, moveAccount, moveGroup, stepMove, orderAccounts, sortAccounts, allocation, groupsOf, movers, near52, positionsIn, rangeRows, payoutParts, payDatesIn, securitiesBySymbol, incomeFacts, ofKind, toggleKind, kindOn, addMonths, localToday, incomeIn, periodBounds, range52Pct, windowPct, rangePos, posIn, windowOf, windowPos, totalsOf, upcomingDividends, payoutTotal, weightedRate, adjustedDrip, rowDripAdj, rowDripAdjUsd, yieldNote, sortDividends, toggleDivSort, asDivSorts, divChips, divSizeOf, toggleDivChip, setDivSize, asDivSize, dripGap, perPayment, windowEnd, asDivWindow, symbolDrip, dripToBuy, dripMinAdj, dripMinAdjUsd, DRIP_MARGIN } from './derive';
+import { median, incomeMedian, dripMin, asKind, securityKind, moveChip, moveAccount, moveGroup, stepMove, orderAccounts, sortAccounts, allocation, groupsOf, movers, near52, positionsIn, rangeRows, payoutParts, payDatesIn, securitiesBySymbol, incomeFacts, ofKind, addMonths, localToday, incomeIn, periodBounds, range52Pct, windowPct, rangePos, posIn, windowOf, windowPos, totalsOf, upcomingDividends, payoutTotal, weightedRate, adjustedDrip, rowDripAdj, rowDripAdjUsd, yieldNote, sortDividends, toggleDivSort, asDivSorts, divChips, divSizeOf, toggleDivChip, setDivSize, asDivSize, dripGap, perPayment, windowEnd, asDivWindow, symbolDrip, dripToBuy, dripMinAdj, dripMinAdjUsd, DRIP_MARGIN } from './derive';
 import { kindOf } from '../../shared/security-kind';
 
 const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: 't' });
@@ -123,12 +123,7 @@ test('ETF or stock by the security type', () => {
   expect(ofKind(ps, 'all')).toHaveLength(4);
 });
 
-test('Funds and Stocks boxes switch on their own; both or none is all', () => {
-  expect(toggleKind('all', 'fund')).toBe('stock'); // Funds off: Stocks only
-  expect(toggleKind('stock', 'stock')).toBe('none'); // both clear: every security
-  expect(toggleKind('none', 'fund')).toBe('fund');
-  expect(toggleKind('fund', 'stock')).toBe('all');
-  expect(kindOn('none', 'fund') || kindOn('none', 'stock')).toBe(false);
+test('both or none of the Funds and Stocks boxes is every security', () => {
   const p = positionsIn(ds, ds.accounts)[1]!;
   expect(ofKind([{ ...p, securityType: 'Mutual Fund' }], 'none')).toHaveLength(1);
 });

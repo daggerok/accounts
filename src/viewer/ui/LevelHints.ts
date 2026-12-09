@@ -22,7 +22,7 @@ const BEFORE = (): Record<Timeframe, string> => ({ D: t('the day before'), W: t(
 const CLOSED = (tf: Timeframe, dates: string): string => ({ D: t('the day {dates}', { dates }), W: t('the week {dates}', { dates }), M: t('the month {dates}', { dates }), Q: t('the quarter {dates}', { dates }), Y: t('the year {dates}', { dates }) })[tf];
 
 /** the dates of a candle: one day, or its first and last calendar day */
-export const candleDates = (tf: Timeframe, start: string): string => (tf === 'D' ? siteDate(start) : `${siteDate(start)} - ${siteDate(periodEnd(tf, start))}`);
+const candleDates = (tf: Timeframe, start: string): string => (tf === 'D' ? siteDate(start) : `${siteDate(start)} - ${siteDate(periodEnd(tf, start))}`);
 
 const CAVEAT = (): string => t("Prices are not dividend adjusted: a payout's ex-date drop can look like a swept low");
 const CLOSES = (): string => t('Closes only: a move inside a day that closed back is not seen');

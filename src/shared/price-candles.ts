@@ -8,7 +8,7 @@ import { addDays, addMonths } from './dates';
 import { pickEntry, type RangeSource } from './price-ranges';
 
 export type Timeframe = 'D' | 'W' | 'M' | 'Q' | 'Y';
-export const TIMEFRAMES: readonly Timeframe[] = ['D', 'W', 'M', 'Q', 'Y'];
+const TIMEFRAMES: readonly Timeframe[] = ['D', 'W', 'M', 'Q', 'Y'];
 /** a candle by daily closes: its period start, the lowest close, the highest close, the last close */
 export type Candle = [start: string, low: number, high: number, close: number];
 type Three = [Candle | null, Candle | null, Candle | null];
@@ -21,9 +21,9 @@ export interface SymbolCandles {
   ath: [Ath | null, Ath | null];
   source: RangeSource;
 }
-export type Signal = 'sweptHigh' | 'aboveHigh' | 'sweptLow' | 'belowLow';
-export interface CandleView { rolled: boolean; stale: string | null; before: Candle | null; previous: Candle | null; current: Candle | null; partial: boolean }
-export interface AthView { stale: string | null; old: Ath | null; level: number | null; signal: 'sweptAth' | 'aboveAth' | null }
+type Signal = 'sweptHigh' | 'aboveHigh' | 'sweptLow' | 'belowLow';
+interface CandleView { rolled: boolean; stale: string | null; before: Candle | null; previous: Candle | null; current: Candle | null; partial: boolean }
+interface AthView { stale: string | null; old: Ath | null; level: number | null; signal: 'sweptAth' | 'aboveAth' | null }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const isPrice = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x) && x > 0;
@@ -42,7 +42,7 @@ export function periodStart(tf: Timeframe, date: string): string {
   return `${y}-01-01`;
 }
 /** the start of the period `n` periods after (before, for a negative `n`) the one starting on `start` */
-export function shiftStart(tf: Timeframe, start: string, n: number): string {
+function shiftStart(tf: Timeframe, start: string, n: number): string {
   if (tf === 'D') return addDays(start, n);
   if (tf === 'W') return addDays(start, 7 * n);
   return addMonths(start, MONTHS[tf] * n);
@@ -108,7 +108,7 @@ export function athView(entry: SymbolCandles, today: string): AthView {
 // ---- the Positions cells -------------------------------------------------------------------------------------------
 
 /** why a level cell is "--": no entry for the symbol, the feed is late, the period had no closes, or the symbol was not listed yet */
-export type NoLevel = 'none' | 'stale' | 'empty' | 'young' | 'price';
+type NoLevel = 'none' | 'stale' | 'empty' | 'young' | 'price';
 export interface Level { value: number | null; level: number | null; candle: Candle | null; partial: boolean; why: NoLevel | null; asOf: string | null }
 const noLevel = (why: NoLevel, asOf: string | null = null): Level => ({ value: null, level: null, candle: null, partial: false, why, asOf });
 

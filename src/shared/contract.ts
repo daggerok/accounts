@@ -6,7 +6,7 @@
 // on recorded shapes (made-up values) and on broken copies, so a check that would not notice a change fails too.
 // Seen live on 2026-11-23..24 (1,100 positions, 6 accounts): every check below passed
 
-export interface Clause {
+interface Clause {
   id: string;
   what: string; // what we rely on, in plain words
   source: string; // where on Fidelity
@@ -39,20 +39,20 @@ export const CLAUSES: Clause[] = [
   { id: 'login', what: 'the login page has a username field, a password field and a "Log In" button; a one-time code page has a code field', source: '/prgw/digital/login/full-page', usedIn: ['src/userscript/signin.ts'] },
 ];
 
-export const clause = (id: string): Clause => CLAUSES.find((c) => c.id === id)!;
+const clause = (id: string): Clause => CLAUSES.find((c) => c.id === id)!;
 
-export const ROW_TYPES = ['ACCOUNT', 'POSITION', 'POSITION_CORE', 'PENDING', 'ACCOUNT_TOTAL', 'SPACER', 'GRAND_TOTAL'];
+const ROW_TYPES = ['ACCOUNT', 'POSITION', 'POSITION_CORE', 'PENDING', 'ACCOUNT_TOTAL', 'SPACER', 'GRAND_TOTAL'];
 
 // t = text, c = { val, disp } cell; required = an error when no row of that kind has it, optional = a warning
 type Want = Record<string, 't' | 'c'>;
-export const REQUIRED: Record<string, Want> = {
+const REQUIRED: Record<string, Want> = {
   POSITION: { actNum: 't', 'sym.name': 't', 'sym.desc': 't', qty: 'c', lstPrc: 'c', curVal: 'c', todGL: 'c', todGLPct: 'c', totGL: 'c', totGLPct: 'c', cstBasTot: 'c', 'meta.securityType': 't' },
   POSITION_CORE: { actNum: 't', 'sym.name': 't', curVal: 'c' },
   PENDING: { actNum: 't', curVal: 'c' },
   ACCOUNT: { actNum: 't', actNam: 't', 'meta.acctType': 't' },
   ACCOUNT_TOTAL: { actNum: 't', curVal: 'c', todGL: 'c', todGLPct: 'c' },
 };
-export const OPTIONAL: Record<string, Want> = {
+const OPTIONAL: Record<string, Want> = {
   POSITION: { 'sym.cusip': 't', 'meta.securitySubType': 't', cstBasShr: 'c', actPer: 'c', distYld: 'c', secYld: 'c', estAnuInc: 'c', dvAmt: 'c', dividendFrequency: 'c', exDvDte: 'c', pyDte: 'c', marketCap: 'c', sector: 'c', industry: 'c', 'fifTwo.low': 'c', 'fifTwo.high': 'c', lstPrChg: 'c', lstPrChgPct: 'c' },
   ACCOUNT_TOTAL: { totGL: 'c', cstBasTot: 'c', estAnuInc: 'c' },
 };
@@ -133,7 +133,7 @@ export function checkTransactions(json: unknown): Finding[] {
 }
 
 /** the checks whose error means the rows cannot be trusted: nothing of such a read is stored or written */
-export const FATAL_CHECKS = ['grid.api', 'grid.rowTypes', 'grid.fields', 'grid.percents'];
+const FATAL_CHECKS = ['grid.api', 'grid.rowTypes', 'grid.fields', 'grid.percents'];
 
 /** false when a read has an error of a check in FATAL_CHECKS (a renamed field would blank the stored copy); warnings and the other checks never stop a store */
 export const shouldStore = (findings: readonly Finding[]): boolean => !findings.some((f) => f.level === 'error' && FATAL_CHECKS.indexOf(f.id) >= 0);

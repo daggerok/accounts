@@ -6,7 +6,7 @@
 
 /** the pref that holds a page's period, and so names the page: Fidelity Summary, ADP Summary, Combined */
 export type PeriodPref = 'period' | 'adpPeriod' | 'mixPeriod';
-export const PERIOD_PREFS: readonly PeriodPref[] = ['period', 'adpPeriod', 'mixPeriod'];
+const PERIOD_PREFS: readonly PeriodPref[] = ['period', 'adpPeriod', 'mixPeriod'];
 
 export type ChartView = 'line' | 'candles';
 /**

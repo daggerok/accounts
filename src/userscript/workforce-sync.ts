@@ -12,7 +12,7 @@ declare const unsafeWindow: Window | undefined;
 export const WORKFORCE_PAY_HASH = '#/Myself/PayandAnnualStatements';
 export const isPayPage = (hash: string): boolean => /^#\/Myself\/PayandAnnualStatements(\b|\/|$|\?)/i.test(hash);
 /** one second between requests, as on mykplan: no burst */
-export const WORKFORCE_PAUSE_MS = 1000;
+const WORKFORCE_PAUSE_MS = 1000;
 /** an open page reads at most this often by itself; a reload of the viewer asks for more */
 export const WORKFORCE_GAP_MS = 60 * 60 * 1000;
 export const workforceDue = (at: string | undefined, now: number): boolean => !at || Number.isNaN(Date.parse(at)) || now - Date.parse(at) >= WORKFORCE_GAP_MS;
@@ -25,9 +25,9 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // for the page to finish loading, every request has a time limit, and a dropped or timed-out request or a 5xx or 429
 // of the site is asked again after these pauses before it counts as failed
 /** the pauses before the second and the third try */
-export const WORKFORCE_RETRY_WAITS_MS: readonly number[] = [3000, 10000];
+const WORKFORCE_RETRY_WAITS_MS: readonly number[] = [3000, 10000];
 /** one request, headers and body, at most this long */
-export const WORKFORCE_TIMEOUT_MS = 30_000; // owner 2026-12-05: "30 sec enough"
+const WORKFORCE_TIMEOUT_MS = 30_000; // owner 2026-12-05: "30 sec enough"
 /** the page gets this long to load (its title names Pay & Tax Statements) before the read starts anyway */
 export const WORKFORCE_READY_MS = 30_000; // owner 2026-12-05: "30 sec enough"
 /** the page finished loading: its title names the statements page (seen live 2026-12-05: "ADP Workforce Now" while it loads, "ADP Workforce Now - Pay & Tax Statements" once it is there) */
@@ -142,7 +142,7 @@ export const SIGNIN_FAILED_WATCH_MS = 60_000;
  * the gap key shared with the logged-out page, adp-sync.ts mayLeaveLogoff) and never while ADP is down for maintenance
  * (`downUntil`: until when, adp-down.ts). `at`: when to try again
  */
-export type FailedNext = { next: 'go' } | { next: 'wait'; at: number; why: 'gap' | 'down' };
+type FailedNext = { next: 'go' } | { next: 'wait'; at: number; why: 'gap' | 'down' };
 export function failedNext(s: { lastAt: unknown; now: number; downUntil: number | null }): FailedNext {
   if (s.downUntil !== null && s.now < s.downUntil) return { next: 'wait', at: s.downUntil, why: 'down' };
   if (!mayLeaveLogoff(s.lastAt, s.now)) return { next: 'wait', at: (s.lastAt as number) + LOGOFF_GAP_MS, why: 'gap' };

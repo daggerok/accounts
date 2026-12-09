@@ -9,7 +9,7 @@ export const READS_KEY = 'accounts.readsAt'; // ReadsAt as an object
 // txnsFull: the last full transactions read (schedule.ts txnsPlan), txns: the last one of either kind; taxSummary: the
 // Tax Info YTD summary (shared/tax-summary.ts), of the taxable accounts only
 export type ReadKind = 'history' | 'txns' | 'txnsFull' | 'tax' | 'taxSummary';
-export type ReadsAt = Record<string, Partial<Record<ReadKind, string>>>;
+type ReadsAt = Record<string, Partial<Record<ReadKind, string>>>;
 
 /** the stored accounts of the login on this page: those in its account list; none while the list is not there */
 export function accountsHere(stored: readonly Account[], sidebar: ReadonlyArray<{ number: string }>): Account[] {

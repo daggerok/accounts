@@ -22,14 +22,14 @@ export async function accountEmail(fetchFn: (url: string, init: RequestInit) => 
   } catch { return ''; }
 }
 /** a token with less than this left is renewed at the owner's next click or key, while the page is open */
-export const RENEW_BEFORE_MS = 15 * 60 * 1000;
+const RENEW_BEFORE_MS = 15 * 60 * 1000;
 export const renewDue = (expiresAt: number, now: number): boolean => expiresAt - now < RENEW_BEFORE_MS;
 export const CONFIG_KEY = 'accounts-gs-config';
 const GIS_SRC = 'https://accounts.google.com/gsi/client';
 // a token with less than this left is renewed before use
 const MARGIN_MS = 60000;
 // the start of every sign-in failure below and of get() after Disconnect: authFailed() tells them from a network failure
-export const SIGN_IN_ERROR = 'Google sign-in';
+const SIGN_IN_ERROR = 'Google sign-in';
 const DISCONNECTED_ERROR = 'Google is disconnected';
 
 export interface GsConfig {
@@ -38,7 +38,6 @@ export interface GsConfig {
   email: string;
 }
 
-export const EMPTY_CONFIG: GsConfig = { clientId: '', spreadsheetId: '', email: '' };
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
@@ -146,7 +145,7 @@ function waitForGis(timeoutMs: number): Promise<void> {
 }
 
 /** Adds the GIS script once and waits for google.accounts.oauth2. */
-export function loadGis(timeoutMs = 12000): Promise<void> {
+function loadGis(timeoutMs = 12000): Promise<void> {
   const g = windowGis();
   if (g && g.accounts && g.accounts.oauth2) return Promise.resolve();
   if (!loading) {
@@ -169,12 +168,12 @@ export function loadGis(timeoutMs = 12000): Promise<void> {
   return loading;
 }
 
-export interface Token {
+interface Token {
   value: string;
   expiresAt: number;
 }
 
-export interface GoogleAuthOptions {
+interface GoogleAuthOptions {
   // read at every request so Setup changes apply at once
   config: () => GsConfig;
   // tests inject a fake; the browser default loads the GIS script

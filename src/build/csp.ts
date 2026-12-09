@@ -15,8 +15,8 @@ export const CONNECT = [
 ];
 
 // the chart's script (TV_SCRIPT, tv.js) and its frame
-export const TV_SCRIPT_HOST = 'https://s3.tradingview.com';
-export const TV_FRAMES = ['https://s.tradingview.com'];
+const TV_SCRIPT_HOST = 'https://s3.tradingview.com';
+const TV_FRAMES = ['https://s.tradingview.com'];
 
 export function inlineScriptHashes(html: string): string[] {
   const out: string[] = [];
@@ -30,7 +30,7 @@ export function inlineScriptHashes(html: string): string[] {
 // repo must not load); a local build (`bun run build` without --public-url, scripts at /) keeps 'self'
 export const PAGES_SCRIPTS = 'https://daggerok.github.io/accounts/';
 
-export function ownScriptSrc(html: string): string {
+function ownScriptSrc(html: string): string {
   return /\bsrc=["']?\/accounts\//.test(html) ? PAGES_SCRIPTS : "'self'";
 }
 

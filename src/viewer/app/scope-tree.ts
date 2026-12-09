@@ -10,7 +10,7 @@ import { t } from './i18n';
 import { FIDELITY_LEAF, LEAF_401K, LEAF_PAY } from './pages';
 
 export { FIDELITY_LEAF, LEAF_401K, LEAF_PAY };
-export type NodeKind = 'all' | 'source' | 'group' | 'account';
+type NodeKind = 'all' | 'source' | 'group' | 'account';
 export interface ScopeNode {
   id: string; // 'all', 'fidelity', 'adp', 'group:fidelity/<name>', or a leaf: 'fidelity:<number>', 'adp:401k', 'adp:pay'
   kind: NodeKind;
@@ -37,8 +37,8 @@ export function groupAccounts<T extends { group: string }>(accounts: readonly T[
   return out;
 }
 
-export interface TreeWords { all: string; allShort?: string; fidelity: string; adp: string; k401: string; k401Short: string; pay: string; payShort: string }
-export const TREE_WORDS: TreeWords = { all: 'All accounts', fidelity: 'Fidelity', adp: 'ADP', k401: 'ADP 401k', k401Short: '401k', pay: 'ADP Workforce', payShort: 'Work' };
+interface TreeWords { all: string; allShort?: string; fidelity: string; adp: string; k401: string; k401Short: string; pay: string; payShort: string }
+const TREE_WORDS: TreeWords = { all: 'All accounts', fidelity: 'Fidelity', adp: 'ADP', k401: 'ADP 401k', k401Short: '401k', pay: 'ADP Workforce', payShort: 'Work' };
 /**
  * The words of the strip in the chosen language: short labels on the chips (owner 2026-12-03: the root "All", "All ->
  * ADP: 401k and Work"), the full names in the tooltips, for a screen reader and on the cards
@@ -179,8 +179,6 @@ export function chipLabel(root: ScopeNode, id: string): string {
   return lone ? `${parent!.name} ${node.short}` : node.short;
 }
 
-/** a kept scope whose leaves are gone (an account closed, another browser): only the leaves still there; none = everything */
-export const validScope = (root: ScopeNode, shown: ReadonlySet<string>): Set<string> => new Set(scopeOf(root, shown));
 
 /**
  * The kept scope (`Prefs.scope`) as ticked leaves. It holds leaf ids; a node id there stands for all its leaves (an
@@ -205,8 +203,6 @@ export function oldScopeIds(scope: string): string[] {
   return [];
 }
 
-/** the scope kept before the tree as ticked leaves: 'all' ticks every leaf, 'none' none, a group its accounts, an account itself */
-export const migrateScope = (root: ScopeNode, scope: string): Set<string> => tickedOf(root, oldScopeIds(scope));
 
 /** a fold key that is a node id already: All, a source, a group or a leaf (`group:...`, `fidelity:...`, `adp:...`) */
 const isNodeId = (c: string): boolean => c === ROOT || c === FIDELITY || c === ADP || c.indexOf(':') >= 0;

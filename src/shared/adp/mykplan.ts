@@ -10,17 +10,16 @@
 import { addDays } from '../dates';
 import { monthWindows } from '../transactions';
 
-export const MYKPLAN_ORIGIN = 'https://mykplan.adp.com';
-export const MYKPLAN_BASE = '/ParticipantSecure_Net/';
+const MYKPLAN_BASE = '/ParticipantSecure_Net/';
 export const HISTORY_PATH = `${MYKPLAN_BASE}TransactionHistory.aspx`;
 /** nothing before this month exists in the plan's history online (the Quicken limit and the plan start, 2023) */
 export const FIRST_MONTH = '2023-05-01';
 /** a read goes this many months back again: a late posting or a correction of the last month is caught */
-export const OVERLAP_MONTHS = 1;
+const OVERLAP_MONTHS = 1;
 
 /** where a contribution comes from: the employee before tax or Roth, the employer match or non-elective */
-export type AdpSource = 'pretax' | 'roth' | 'match' | 'nec' | '';
-export type AdpKind = 'contribution' | 'dividend' | 'transferIn' | 'transferOut' | 'fee' | 'withdrawal' | 'other';
+type AdpSource = 'pretax' | 'roth' | 'match' | 'nec' | '';
+type AdpKind = 'contribution' | 'dividend' | 'transferIn' | 'transferOut' | 'fee' | 'withdrawal' | 'other';
 /** one row of the history (the beginning, ending and market value lines of each window are not rows) */
 export interface AdpTxn {
   date: string; // activity day, ISO
@@ -56,7 +55,7 @@ export interface AdpStore { version: 1; at: string; through: string; rows: AdpTx
  * started; `announced`: the first-part notice was given and the complete one is still due; `seeded`: the daily rows of
  * the tab were read back once into this store; `misses`: per day, the runs it answered with no usable page
  */
-export interface DaysFill { at?: string; announced?: boolean; seeded?: boolean; misses?: Record<string, number> }
+interface DaysFill { at?: string; announced?: boolean; seeded?: boolean; misses?: Record<string, number> }
 
 /** Monday to Friday: the only days a trading day can be (weekends are never stored nor asked) */
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -122,10 +121,6 @@ export function historyFields(from: string, to: string): Record<string, string> 
  * block, [3] activity day, [5] paycheck day, [7] type, [8] units, [9] price, [10] amount). Null when the page has no
  * such table (a window before the first activity, an error or a sign-in page)
  */
-/** the history table of one window: its rows and the ending balance of each fund (null: no table) */
-export function parseHistory(html: string): AdpTxn[] | null {
-  return parseWindow(html)?.rows ?? null;
-}
 
 /**
  * `ends`: the priced ending balance of each fund; `unpriced`: the funds whose ending balance has units and no price (a
@@ -175,7 +170,7 @@ export function errorText(html: string): string {
 }
 
 /** an error page that says the session is over: a sign-in on the way and the read goes on (main.ts onMykplan) */
-export const SESSION_WORDS = /session|expired|timed? ?out|log ?(in|on) again|sign ?in again|re-?authenticat/i;
+const SESSION_WORDS = /session|expired|timed? ?out|log ?(in|on) again|sign ?in again|re-?authenticat/i;
 
 /** the last price day an error page names ("... last price date: 11/27/2026"), or '' */
 export function lastPriceDay(html: string): string {
@@ -217,7 +212,7 @@ export class NoPriceDay extends Error { constructor() { super('mykplan gives no 
  * mykplan's own trouble page (GlobalError.aspx: "An error occurred while processing this request. Close your browser and
  * try again."; seen 2026-11-30 on its own balance pages too): the site's side, the read waits as for NoPriceDay
  */
-export const GLOBAL_ERROR = /GlobalError\.aspx/i;
+const GLOBAL_ERROR = /GlobalError\.aspx/i;
 export class SiteTrouble extends Error { constructor() { super('mykplan answers its own error page right now (its side): the 401k read waits'); } }
 /** the date rule's answer with the date left empty */
 export const noPriceDay = (html: string): boolean => /last price date\s*:?\s*\.?\s*(12:00:00\s*AM)?\s*\.?\s*(<|$)/i.test(html) && !lastPriceDay(html);
@@ -331,7 +326,7 @@ export const DAY_PAUSE_MS = 3000;
  */
 export const ADP_FILL_GAP_MS = 10 * 60 * 1000;
 /** the store is saved after this many days of a part: a closed tab or a sign-out loses at most 4 days */
-export const DAYS_SAVE_EVERY = 5;
+const DAYS_SAVE_EVERY = 5;
 /** runs a day may answer with no usable page; the last one leaves it out (closed), so the read never loops */
 export const DAY_TRIES = 3;
 
@@ -399,7 +394,7 @@ export function neighbour(store: AdpStore, day: string, step: -1 | 1): AdpBalanc
 }
 
 /** what one day's answer means for the daily table (dayAnswer) */
-export type DayAnswer =
+type DayAnswer =
   | { kind: 'priced'; ends: End[] }
   | { kind: 'closed'; why: 'unpriced' | 'empty' | 'carried' | 'dateRule' | 'beforeStart' }
   | { kind: 'session' }
@@ -458,7 +453,7 @@ export function seedDays(store: AdpStore, tab: Array<Partial<AdpBalance>>): AdpS
   return { ...store, daily: mergeDays(read, store.daily ?? []), fill: { ...store.fill, seeded: true } };
 }
 
-export interface DaysRun {
+interface DaysRun {
   store: AdpStore;
   /** days asked in this part */
   asked: number;
@@ -596,7 +591,7 @@ export function adpTotals(rows: readonly AdpTxn[]): { mine: number; employer: nu
 }
 
 /** the first day money came into the plan (a contribution or a transfer in), '' when none */
-export const firstMoney = (rows: readonly AdpTxn[]): string =>
+const firstMoney = (rows: readonly AdpTxn[]): string =>
   rows.reduce((d, r) => ((r.kind === 'contribution' || r.kind === 'transferIn') && (!d || r.date < d) ? r.date : d), '');
 
 /**

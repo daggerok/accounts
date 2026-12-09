@@ -4,7 +4,7 @@
 // The scope tree: the plan's traces (owner 2026-12-03) and the rules of the strip. Names and numbers are made up
 import { expect, test } from 'bun:test';
 import { pageFacts, visiblePages } from './pages';
-import { ADP, FIDELITY, LEAF_401K, LEAF_PAY, ROOT, buildTree, checkState, chipKids, chipLabel, fidelityLeaf, framedNodes, groupAccounts, groupId, leavesOf, leafNodes, migrateFolded, migrateScope, nodeOf, oldScopeIds, scopeWord, tickedOf, toggleFolded, treeWords, onlyNode, pathTo, scopeOf, scopeTitle, shownLeaves, toggleLeaf, toggleNode, validScope, type ScopeNode } from './scope-tree';
+import { ADP, FIDELITY, LEAF_401K, LEAF_PAY, ROOT, buildTree, checkState, chipKids, chipLabel, fidelityLeaf, framedNodes, groupAccounts, groupId, leavesOf, leafNodes, migrateFolded, nodeOf, oldScopeIds, scopeWord, tickedOf, toggleFolded, treeWords, onlyNode, pathTo, scopeOf, scopeTitle, shownLeaves, toggleLeaf, toggleNode, type ScopeNode } from './scope-tree';
 
 const acct = (number: string, name: string, group: string, type?: string) => ({ number, name, group, type });
 // Fidelity = Investment {A1, A2}, Retirement {R1}; ADP = {K} (the plan's traces)
@@ -126,15 +126,15 @@ test('a level with one child is one chip: the 401k alone in ADP is drawn as "ADP
 });
 
 test('a kept scope: only the leaves still there; the scope of before the tree as leaves', () => {
-  expect(sorted(validScope(tree, set(A1, 'fidelity:closed')))).toEqual([A1]);
-  expect(sorted(validScope(tree, set('fidelity:closed')))).toEqual([]);
+  expect(scopeOf(tree, set(A1, 'fidelity:closed'))).toEqual([A1]);
+  expect(scopeOf(tree, set('fidelity:closed'))).toEqual([]);
   expect(scopeOf(tree, set(K, A2, A1))).toEqual([A1, A2, K]);
-  expect(sorted(migrateScope(tree, 'all'))).toEqual(ALL.slice().sort());
-  expect(sorted(migrateScope(tree, 'none'))).toEqual([]);
-  expect(sorted(migrateScope(tree, 'group:Investment'))).toEqual([A1, A2].sort());
-  expect(sorted(migrateScope(tree, 'group:Gone'))).toEqual([]);
-  expect(sorted(migrateScope(tree, 'account:R1'))).toEqual([R1]);
-  expect(sorted(migrateScope(tree, 'set:A2,R1,closed'))).toEqual([A2, R1].sort());
+  expect(sorted(tickedOf(tree, oldScopeIds('all')))).toEqual(ALL.slice().sort());
+  expect(sorted(tickedOf(tree, oldScopeIds('none')))).toEqual([]);
+  expect(sorted(tickedOf(tree, oldScopeIds('group:Investment')))).toEqual([A1, A2].sort());
+  expect(sorted(tickedOf(tree, oldScopeIds('group:Gone')))).toEqual([]);
+  expect(sorted(tickedOf(tree, oldScopeIds('account:R1')))).toEqual([R1]);
+  expect(sorted(tickedOf(tree, oldScopeIds('set:A2,R1,closed')))).toEqual([A2, R1].sort());
   expect(migrateFolded(['*', 'Retirement'])).toEqual([ROOT, RET]);
 });
 
@@ -176,7 +176,7 @@ test('the strip\'s words: the short labels and the full names', () => {
 test('nothing here changes the tree or the set it is given', () => {
   const before = JSON.stringify(tree);
   const shown = set(A1, A2);
-  toggleNode(tree, shown, INV); toggleNode(tree, shown, ROOT); toggleLeaf(tree, shown, K); framedNodes(tree, shown); onlyNode(tree, RET); migrateScope(tree, 'all');
+  toggleNode(tree, shown, INV); toggleNode(tree, shown, ROOT); toggleLeaf(tree, shown, K); framedNodes(tree, shown); onlyNode(tree, RET); tickedOf(tree, oldScopeIds('all'));
   expect(JSON.stringify(tree)).toBe(before);
   expect(sorted(shown)).toEqual([A1, A2].sort());
 });

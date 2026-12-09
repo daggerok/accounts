@@ -19,7 +19,7 @@ import { updateWords } from './pulse-notice';
 import { sectorPeFailed, sectorPeSame, sectorPeUnreadable, sectorPeUpdated } from './sector-pe-notice';
 
 /** one kind: its group and level, the sample the map shows until it happens, `also` its other forms (the same kind) */
-export interface CatalogEntry { kind: string; group: NoticeGroup; level: NoticeLevel; sample: Notice; also: Notice[] }
+interface CatalogEntry { kind: string; group: NoticeGroup; level: NoticeLevel; sample: Notice; also: Notice[] }
 
 const entry = (group: NoticeGroup, level: NoticeLevel, site: NoticeSite | undefined, words: readonly Word[], also: (readonly Word[])[]): CatalogEntry => {
   const sample = noticeOf(level, words, 0, site);

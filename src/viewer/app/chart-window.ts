@@ -12,7 +12,7 @@ export const LINE_MIN = 10;
 export const CANDLE_MIN = 5;
 
 /** the window drawn: the period (`home`) until a zoom or a pan, then the span of dates it left, kept inside the limits */
-export function shownWin(items: readonly Dated[], home: Win, span: Span | null, min: number, max: number): Win {
+function shownWin(items: readonly Dated[], home: Win, span: Span | null, min: number, max: number): Win {
   return span ? clampWin(winOfDates(items, span), items.length, min, max) : home;
 }
 
@@ -25,7 +25,7 @@ export function lineWindow(items: readonly Dated[], from: number, span: Span | n
   return { home, win: shownWin(items, home, span, LINE_MIN, items.length) };
 }
 
-export interface CandleWindow {
+interface CandleWindow {
   /** the chosen period: from its first candle (`from`), at most the newest that fit */
   home: Win;
   win: Win;

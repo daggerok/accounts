@@ -7,7 +7,7 @@ import { HISTORY_PATH, SessionEnded, hiddenFields, historyFields, signedOut, typ
 /** the only form this script posts on mykplan */
 export const mykplanAllowed = (path: string): boolean => path === HISTORY_PATH;
 /** one second between requests: the site is old and slow, and a burst would look like a robot */
-export const ADP_PAUSE_MS = 1000;
+const ADP_PAUSE_MS = 1000;
 /** a page open again reads at most this often; 👀 and a reload of the viewer ask for more (main.ts onMykplan) */
 export const ADP_GAP_MS = 60 * 60 * 1000;
 
@@ -44,7 +44,7 @@ export const adpDue = (at: string | undefined, now: number): boolean => !at || N
  * by script"), then the owner is asked: a session that ends at once every time is not a loop to run forever
  */
 export const RESUME_TRIES = 3;
-export interface Resume { at: number; n: number }
+interface Resume { at: number; n: number }
 /** the trips made so far by a mark read on a page load: none when there is no mark or it is old (a mark of 0.1.57 = 1) */
 export function resumeTries(raw: unknown, now: number, maxAge: number): number {
   const r = raw as { at?: unknown; n?: unknown } | null;
@@ -65,7 +65,7 @@ export const authPage = (url: string, html: string): boolean => signedOut(url, h
  * reading takes it right after; an open page reloads first, as Fidelity does, and reads after the load (owner 2026-11-30:
  * "if I'm on viewer and refreshing, that refresh is seen only on fidelity, not on adp"); the load also renews the session
  */
-export type AdpAsk = 'read' | 'queue' | 'reload';
+type AdpAsk = 'read' | 'queue' | 'reload';
 export const adpAsk = (s: { justLoaded: boolean; busy: boolean }): AdpAsk => (s.justLoaded ? 'read' : s.busy ? 'queue' : 'reload');
 
 /** how long after opening a mykplan tab no other one is opened, whatever that tab shows (a sign-in, a code to type) */
@@ -145,7 +145,7 @@ export function logoffTrips(raw: unknown, now: number): number[] {
  * until `at`: ADP is down for maintenance (`down`, the maintenance page handles the site meanwhile), or the loop guard
  * holds (`loop`: LOGOFF_TRIPS trips in the window already)
  */
-export type LogoffStep = { next: 'go'; trips: number[] } | { next: 'wait'; at: number; why: 'down' | 'loop' };
+type LogoffStep = { next: 'go'; trips: number[] } | { next: 'wait'; at: number; why: 'down' | 'loop' };
 export function logoffNext(s: { trips: unknown; now: number; downUntil: number | null }): LogoffStep {
   if (s.downUntil !== null && s.downUntil > s.now) return { next: 'wait', at: s.downUntil, why: 'down' };
   const trips = logoffTrips(s.trips, s.now);

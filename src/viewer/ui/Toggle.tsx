@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 
-export interface ToggleOption<T extends string> { value: T; text: React.ReactNode; title: string }
+interface ToggleOption<T extends string> { value: T; text: React.ReactNode; title: string }
 
 // One switch for two choices (owner 2026-11-24: "toggle here, not two buttons", only one view at a time): both choices
 // stay readable, the thumb slides under the one in use, a click anywhere flips it. The look of every choice of one

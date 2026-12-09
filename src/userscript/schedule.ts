@@ -6,8 +6,8 @@
 // missed (the tab was closed) runs at the next page load. Before 2026-12-02 the reads waited for 9:30 and 20:00 New York
 // on workdays (git history of this file)
 
-export const READ_GAP_MS = 6 * 60 * 60_000; // the daily values, the tax info and the full transactions read: every 6 hours
-export const TXNS_GAP_MS = 10 * 60_000; // 👀: the last days of the transactions at most every 10 minutes
+const READ_GAP_MS = 6 * 60 * 60_000; // the daily values, the tax info and the full transactions read: every 6 hours
+const TXNS_GAP_MS = 10 * 60_000; // 👀: the last days of the transactions at most every 10 minutes
 export const DUE_TICK_MS = 5 * 60_000; // how often an open Fidelity page checks if a read is due
 
 /** never run, or run at least `gap` ago (a broken time counts as never) */

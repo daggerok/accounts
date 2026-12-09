@@ -6,8 +6,8 @@
 // the I/O). One row is one group at one date and granularity: id = `date|group|granularity`
 import { defineTab, type Cell } from './sheets/tabs';
 
-export const GRANULARITIES = ['month', 'week', 'now'] as const;
-export type Granularity = (typeof GRANULARITIES)[number];
+const GRANULARITIES = ['month', 'week', 'now'] as const;
+type Granularity = (typeof GRANULARITIES)[number];
 
 /**
  * One row. Names follow the sheet naming rule (one thing, one name in every tab, spelled out): `group` is a sector or an
@@ -147,7 +147,7 @@ export const STALE_WORKDAYS = 3;
 export const isStaleFeed = (asOf: string, today: string): boolean => !!asOf && workdaysAfter(asOf, today) > STALE_WORKDAYS;
 
 export interface StoredRow { row: number; rec: SectorPeRow }
-export interface SectorPeDiff {
+interface SectorPeDiff {
   /** rows of the tab whose cells change (a differing id, or the `now` of a group moved to its new date) */
   updates: { row: number; rec: SectorPeRow }[];
   /** rows to blank: a second `now` row of a group */

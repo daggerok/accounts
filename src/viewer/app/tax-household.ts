@@ -15,7 +15,7 @@ export const MAX_DEPENDENTS = 20;
 // both of them; the spouse's wages are not in ADP, so they have a line of their own, and the household's wages are the
 // gross wages plus that line
 export type AdpField = 'grossWages' | 'pretax401k' | 'otherPretax';
-export const ADP_FIELDS: readonly AdpField[] = ['grossWages', 'pretax401k', 'otherPretax'];
+const ADP_FIELDS: readonly AdpField[] = ['grossWages', 'pretax401k', 'otherPretax'];
 /**
  * what Settings -> Taxes keeps: the household, the other household wages, which ADP amounts the owner typed and the
  * children under 17 the federal child tax credit counts in the Total Tax Summary (F20; not what the investments add, so
@@ -61,7 +61,7 @@ export function parseHousehold(raw: string | null | undefined): HouseholdSetting
 
 /** where an amount of Settings -> Taxes comes from: the ADP pay statements, the owner's own number, or the default */
 export type AmountSource = 'adp' | 'typed' | 'default';
-export interface HouseholdView {
+interface HouseholdView {
   household: Household; // what the tax math counts: the household's wages = gross wages + other household wages
   amounts: Record<AdpField, number>; // what the three boxes show
   source: Record<AdpField, AmountSource>;

@@ -4,7 +4,7 @@
 // Measured, not guessed from the screen width ("you started shortener too early" at about 1020 px where the words fit)
 
 /** what the head holds besides the title and the controls: the gap after the title, ✕ and the gap before it, a margin */
-export const HEAD_REST = 48;
+const HEAD_REST = 48;
 
 /** the first look (0 = all words) whose controls fit next to the title; none fits: the last; nothing measured yet: 0 */
 export function fitStep(room: number, title: number, looks: number[], rest = HEAD_REST): number {

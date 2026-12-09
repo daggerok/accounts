@@ -6,7 +6,7 @@
 import { createStore } from '../../shared/store';
 
 export type LoginSite = 'fidelity' | 'adp';
-export interface LoginState { saved: boolean; user: string | null; auto: boolean; refused: boolean }
+interface LoginState { saved: boolean; user: string | null; auto: boolean; refused: boolean }
 export const logins = createStore<Partial<Record<LoginSite, LoginState>>>({});
 
 /** the state the script posted, checked; anything else is ignored */

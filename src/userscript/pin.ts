@@ -6,7 +6,7 @@
 // origin, no sibling page can script it); a declined id is remembered and not asked again
 export const PIN_KEY = 'accounts.sheetsPin'; // { id, declined }: the allowed spreadsheet, the last declined one
 
-export interface Pin { id: string; declined: string }
+interface Pin { id: string; declined: string }
 
 /**
  * - `idle`: no spreadsheet handed over (disconnected), nothing to write

@@ -56,7 +56,7 @@ const chunks = <T>(xs: T[], n: number): T[][] => Array.from({ length: Math.ceil(
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err)).slice(0, 200);
 
 // found: symbols with a beta (cash included), held: all held symbols, today: securities that got a beta in this run
-export interface BetaRun { betas: Betas; found: number; held: number; today: number; asked: number; problems: Finding[] }
+interface BetaRun { betas: Betas; found: number; held: number; today: number; asked: number; problems: Finding[] }
 
 const computed = (b: Beta | undefined): boolean => b?.source === 'calcMonthly' || b?.source === 'calcDaily';
 

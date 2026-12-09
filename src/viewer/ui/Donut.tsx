@@ -7,7 +7,7 @@ import type { TaxTone } from '../app/qualified';
 // look). Colors follow the categorical palette in a fixed order (dataviz skill, validated on our light and dark card
 // surfaces); past 7 slices the rest folds into "Other"; the legend names every slice with its share, so identity is
 // never color alone (three light-mode hues sit under 3:1 contrast); 2px card-colored gaps between slices; hover tells
-export interface DonutSlice { name: string; value: number; pct: number; note?: string; noteTone?: TaxTone }
+interface DonutSlice { name: string; value: number; pct: number; note?: string; noteTone?: TaxTone }
 
 const SLOTS = 7;
 

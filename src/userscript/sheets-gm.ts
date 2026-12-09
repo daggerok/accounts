@@ -69,9 +69,9 @@ const clientOf = (g: GoogleHandoff, fetcher: FetchLike): SheetsClient => new She
  */
 export const readAdpDaily = (g: GoogleHandoff, fetcher: FetchLike): Promise<AdpBalance[]> => readTab(clientOf(g, fetcher), ADP_DAILY);
 
-export type Prints = Partial<Record<DataSet, string>>;
+type Prints = Partial<Record<DataSet, string>>;
 /** the chunk prints of a tab written in parts, by tab name (only fidelity_transactions has them) */
-export type TabChunks = Partial<Record<string, ChunkPrint[]>>;
+type TabChunks = Partial<Record<string, ChunkPrint[]>>;
 
 /**
  * Write the given sets (summary, positions, transactions, betas, ranges, ...) from the script's copies, skipping a set with nothing in it

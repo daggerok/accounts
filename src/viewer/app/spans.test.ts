@@ -1,18 +1,14 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { INCOME_SPANS, SPANS, asSpans, shownSpans, spanBounds, toggleSpan } from './spans';
+import { INCOME_SPANS, SPANS, asSpans, shownSpans, spanBounds } from './spans';
 
-test('chips on and off, always in the spans order; none on shows every span', () => {
-  expect(toggleSpan(SPANS, 'MTD')).toEqual(['QTD', 'YTD', '1Y', 'All']);
-  expect(toggleSpan(['All'], 'YTD')).toEqual(['YTD', 'All']);
-  expect(toggleSpan(['YTD'], 'YTD')).toEqual([]);
+test('none on shows every span, in the spans order', () => {
   expect(shownSpans(['All', 'YTD'])).toEqual(['YTD', 'All']);
   expect(shownSpans([])).toEqual(SPANS.slice());
 });
 
 test('a card that offers some spans only: Income with MTD QTD YTD', () => {
-  expect(toggleSpan(['YTD'], 'MTD', INCOME_SPANS)).toEqual(['MTD', 'YTD']);
   expect(shownSpans([], INCOME_SPANS)).toEqual(['MTD', 'QTD', 'YTD']);
   expect(asSpans(undefined, INCOME_SPANS)).toEqual(['MTD', 'QTD', 'YTD']);
   expect(asSpans(['All', 'QTD'], INCOME_SPANS)).toEqual(['QTD']);

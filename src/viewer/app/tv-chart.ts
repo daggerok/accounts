@@ -49,9 +49,9 @@ export const tvChartUrl = (ticker: string): string => `https://www.tradingview.c
  * the colour of the card titles: Fidelity green, Indigo Desk, Ocean blue, each with its dark and light shade), body,
  * outline and wick; a falling one is white in the dark, dark grey with a black outline and wick in the light
  */
-export interface CandleColors { up: string; down: string; borderUp: string; borderDown: string; wickUp: string; wickDown: string }
-export const DOWN_DARK = '#ffffff';
-export const DOWN_LIGHT = { body: '#4a4a4a', line: '#000000' };
+interface CandleColors { up: string; down: string; borderUp: string; borderDown: string; wickUp: string; wickDown: string }
+const DOWN_DARK = '#ffffff';
+const DOWN_LIGHT = { body: '#4a4a4a', line: '#000000' };
 export function candleColors(dark: boolean, brand: string): CandleColors {
   return dark
     ? { up: brand, down: DOWN_DARK, borderUp: brand, borderDown: DOWN_DARK, wickUp: brand, wickDown: DOWN_DARK }
@@ -155,7 +155,7 @@ export function hideUntilLoaded(box: HTMLElement, latestMs = TV_SHOW_LATEST_MS, 
 }
 
 /** the longest a chart's frame stays hidden while it loads */
-export const TV_SHOW_LATEST_MS = 8000;
+const TV_SHOW_LATEST_MS = 8000;
 
 /** tv.js once per page: the same promise for every chart, a failed load is tried again by the next chart */
 interface TvWindow { TradingView?: { widget: new (config: Record<string, unknown>) => unknown } }

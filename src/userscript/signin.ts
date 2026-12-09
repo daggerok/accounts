@@ -9,7 +9,7 @@
 import { ATTEMPT_GAP_MS } from '../shared/sites';
 export interface Login { user: string; pass: string }
 
-export type SigninStep = 'mfa' | 'filled-user' | 'filled-pass' | 'nothing' | 'too-soon' | 'not-login';
+type SigninStep = 'mfa' | 'filled-user' | 'filled-pass' | 'nothing' | 'too-soon' | 'not-login';
 
 function deepAll(root: Document | ShadowRoot | Element, selector: string): HTMLElement[] {
   const out: HTMLElement[] = [];
@@ -217,7 +217,7 @@ export const focusBackDue = (mark: { at: number } | null | undefined, now: numbe
  * claims the sign-in first ({ id, at } under the site's claim key) and types on its next tick only if the claim is still
  * its own; another tab's claim holds for FLOW_MS. `me`: the page's id
  */
-export interface TypeClaim { id: string; at: number }
+interface TypeClaim { id: string; at: number }
 export function mayType(raw: unknown, me: string, now: number): boolean {
   const c = raw as Partial<TypeClaim> | null;
   return !c || typeof c.id !== 'string' || typeof c.at !== 'number' || c.id === me || now - c.at >= FLOW_MS || c.at > now;

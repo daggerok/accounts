@@ -24,7 +24,7 @@ export function pointAt(points: readonly Point[], date: string): Point | null {
 }
 
 /** a day of the combined line: the sum, and the point of each series it came from (its date says how old it is) */
-export interface MergedPoint extends Point { parts: Array<{ id: string; date: string; value: number }> }
+interface MergedPoint extends Point { parts: Array<{ id: string; date: string; value: number }> }
 
 /**
  * Several series as one line: from the first day every series has a value, each day any series has a point = the sum of
@@ -42,8 +42,8 @@ export function mergeSeries(list: readonly Series[]): MergedPoint[] {
 }
 
 /** the change of one series over a period: from its own start to its own last point, its flows in between */
-export interface SeriesChange { id: string; from: string; to: string; start: number; end: number; flows: number; weighted: number }
-export interface PeriodChange { rows: SeriesChange[]; start: number; end: number; flows: number; change: number; gain: number; changePct: number | null; gainPct: number | null }
+interface SeriesChange { id: string; from: string; to: string; start: number; end: number; flows: number; weighted: number }
+interface PeriodChange { rows: SeriesChange[]; start: number; end: number; flows: number; change: number; gain: number; changePct: number | null; gainPct: number | null }
 
 /**
  * The change of a period over several series. Per series: from its last known point at or before `from` (else its first)

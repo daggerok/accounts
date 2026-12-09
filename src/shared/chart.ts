@@ -7,7 +7,7 @@
 
 export const CHART_URL = 'https://fastquote.fidelity.com/service/marketdata/historical/chart/json';
 
-export type BarWidth = 'DAILY' | 'WEEKLY' | 'MONTHLY';
+type BarWidth = 'DAILY' | 'WEEKLY' | 'MONTHLY';
 const two = (n: number): string => String(n).padStart(2, '0');
 const chartDay = (d: Date, end: boolean): string => `${d.getFullYear()}/${two(d.getMonth() + 1)}/${two(d.getDate())}-${end ? '23:59:59' : '00:00:00'}`;
 

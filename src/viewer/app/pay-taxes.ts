@@ -27,7 +27,7 @@ export type WageKey = 'wages' | 'federalWages' | 'njWages';
 export type TaxKey = 'federalTax' | 'socialSecurityTax' | 'medicareTax' | 'stateTax' | 'stateDisabilityTax' | 'stateUnemploymentTax' | 'familyLeaveTax' | 'otherTaxes';
 export type DeductionKey = 'pretax401k' | 'roth401k' | 'otherPretax';
 /** the tax lines in the card's order; `always`: shown at $0 too */
-export const TAX_LINES: ReadonlyArray<{ key: TaxKey; always?: boolean }> = [
+const TAX_LINES: ReadonlyArray<{ key: TaxKey; always?: boolean }> = [
   { key: 'federalTax', always: true },
   { key: 'socialSecurityTax', always: true },
   { key: 'medicareTax', always: true },
@@ -37,7 +37,7 @@ export const TAX_LINES: ReadonlyArray<{ key: TaxKey; always?: boolean }> = [
   { key: 'familyLeaveTax' },
   { key: 'otherTaxes' },
 ];
-export const DEDUCTION_KEYS: readonly DeductionKey[] = ['pretax401k', 'roth401k', 'otherPretax'];
+const DEDUCTION_KEYS: readonly DeductionKey[] = ['pretax401k', 'roth401k', 'otherPretax'];
 
 /** the ADP tax lines that make one column, by the same words the script sorts them with (shared/adp/workforce.ts) */
 export function taxNamesOf(taxes: Record<string, number>, key: TaxKey): string[] {
@@ -48,7 +48,7 @@ export function taxNamesOf(taxes: Record<string, number>, key: TaxKey): string[]
 }
 
 /** what the pay card shows for a year */
-export interface PayView {
+interface PayView {
   year: string;
   pay: PayYear | null;
   wages: Array<{ key: WageKey; amount: number }>;

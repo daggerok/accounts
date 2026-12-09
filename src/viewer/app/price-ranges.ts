@@ -6,13 +6,11 @@
 import type { Position } from '../../shared/model';
 import { candleToday } from './price-candles';
 import { RANGE_WINDOWS, parseRangesFeed, pickRanges, type SymbolRanges } from '../../shared/price-ranges';
-import { FEED_GAP_MS, FEED_RETRY_MS, createFeed, feedDue, feedFromJson, feedToJson, loadFeed, stocksUrl, withFeed, type FeedKind, type FeedState, type Fetcher } from './feeds';
+import { createFeed, stocksUrl, withFeed, type FeedKind, type FeedState } from './feeds';
 
 export type RangesState = FeedState<SymbolRanges>;
 export const RANGES_FILE = 'ranges.json';
 export const STOCKS_RANGES_URL = stocksUrl(RANGES_FILE);
-export const RANGES_GAP_MS = FEED_GAP_MS;
-export const RANGES_RETRY_MS = FEED_RETRY_MS;
 
 export const RANGES_KIND: FeedKind<SymbolRanges> = {
   file: RANGES_FILE,
@@ -22,10 +20,6 @@ export const RANGES_KIND: FeedKind<SymbolRanges> = {
   toFeed: (m) => ({ windows: RANGE_WINDOWS, ranges: Object.fromEntries(Object.keys(m).map((k) => [k, { asOf: m[k]!.asOf, close: m[k]!.close, since: m[k]!.since, low: m[k]!.low, high: m[k]!.high }])) }),
 };
 
-export const loadRanges = (symbols: string[], fetcher?: Fetcher, now?: number, prev: RangesState | null = null): Promise<RangesState> => loadFeed(RANGES_KIND, symbols, fetcher, now, prev);
-export const rangesDue = (state: RangesState | null, symbols: string[], now: number): boolean => feedDue(state, symbols, now);
-export const rangesToJson = (s: RangesState): string => feedToJson(RANGES_KIND, s);
-export const rangesFromJson = (text: string | null): RangesState | null => feedFromJson(RANGES_KIND, text);
 
 /** the positions with their ranges: own feeds first, Fidelity's history (Dataset.ranges, the userscript) last; an entry more than one workday behind the New York session date of `today` is skipped; the same array back when nothing changed */
 export function withRanges(ps: Position[], state: RangesState | null, fidelity?: Record<string, SymbolRanges>, today: string = candleToday()): Position[] {

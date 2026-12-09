@@ -32,7 +32,7 @@ export const statementUrl = (href: string): string | null => (!DOTS.test(href) &
 export class WorkforceSignedOut extends Error { constructor() { super('the ADP Workforce session ended: open Workforce again'); } }
 
 /** one line of the pay statements list */
-export interface PayListItem { payDate: string; href: string; adjustment: boolean }
+interface PayListItem { payDate: string; href: string; adjustment: boolean }
 
 /** one calendar year as its newest statement tells it (YTD amounts) */
 export interface PayYear {
@@ -68,7 +68,7 @@ const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : typeof 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const cents = (x: number): number => Math.round(x * 100) / 100;
 /** an amount object { amountValue } as a number; a missing or broken one is undefined */
-export function amountOf(v: unknown): number | undefined {
+function amountOf(v: unknown): number | undefined {
   const a = obj(v);
   const raw = a ? a.amountValue : undefined;
   const n = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() ? Number(raw.replace(/,/g, '')) : NaN;
@@ -126,7 +126,7 @@ export const TAX_COLUMNS: ReadonlyArray<[keyof PayYear, RegExp]> = [
 ];
 
 /** the parts of one statement this app keeps: the YTD amounts by kind; Banking and Other lines are left out */
-export interface StatementYtd { payDate: string; wages: number; taxes: Record<string, number>; pretax401k: number; roth401k: number; otherPretax: number }
+interface StatementYtd { payDate: string; wages: number; taxes: Record<string, number>; pretax401k: number; roth401k: number; otherPretax: number }
 export function parseStatement(json: unknown): StatementYtd {
   const s = obj(obj(json)?.payStatement);
   if (!s) throw new Error('ADP Workforce changed: the statement answer has no payStatement');

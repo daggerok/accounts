@@ -13,7 +13,7 @@ import { LIST_ROW, SortableList } from './SortableList';
 // starting on the same line, every row LIST_ROW (SortableList, the list on the right uses it too) tall with the same
 // padding, every checkbox on one vertical line; the explanations of our columns are tooltips, so no row grows
 // `full`: the name in this list when the table's head shows a short one (F -> F (Fundamentals))
-export interface PickColumn { key: string; label: string; group: string; hint?: string; full?: string }
+interface PickColumn { key: string; label: string; group: string; hint?: string; full?: string }
 
 const HEAD = 'flex h-8 items-center justify-between gap-2';
 const BOX = 'flex h-[min(60vh,32rem)] flex-col gap-1 overflow-auto rounded-xl border border-slate-200 p-2 text-sm dark:border-slate-700';

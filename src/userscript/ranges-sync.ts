@@ -16,9 +16,9 @@ import type { FetchLike } from '../shared/sheets/client';
 import { olderThan } from './schedule';
 
 export const RANGES_BATCH = 5; // symbols per price history request (seen live 2026-12-06: 5 work, about 250 KB each for 10 years)
-export const RANGES_READ_GAP_MS = 24 * 60 * 60_000; // once a day, by the time since the last run
-export const RANGES_YEARS = 10; // the longest window, 10Y, plus RANGES_SLACK_DAYS so its first day is surely inside
-export const RANGES_SLACK_DAYS = 10;
+const RANGES_READ_GAP_MS = 24 * 60 * 60_000; // once a day, by the time since the last run
+const RANGES_YEARS = 10; // the longest window, 10Y, plus RANGES_SLACK_DAYS so its first day is surely inside
+const RANGES_SLACK_DAYS = 10;
 
 export type RangesRequest = (url: string) => Promise<string>;
 
@@ -49,7 +49,7 @@ const chunks = <T>(xs: T[], n: number): T[][] => Array.from({ length: Math.ceil(
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err)).slice(0, 200);
 
 // found: funds with ranges (today's or kept), asked: funds asked for, today: funds that got ranges in this run
-export interface RangesRun { ranges: Record<string, SymbolRanges>; found: number; asked: number; today: number; problems: Finding[] }
+interface RangesRun { ranges: Record<string, SymbolRanges>; found: number; asked: number; today: number; problems: Finding[] }
 
 /** the ranges of the held funds; `prev`: the entries of the last run, kept for a fund that fails today */
 export async function readRanges(ds: Dataset, prev: Record<string, SymbolRanges> | undefined, request: RangesRequest, now: Date): Promise<RangesRun> {

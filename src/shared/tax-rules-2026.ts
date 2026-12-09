@@ -15,7 +15,7 @@ export interface NjBracket extends Bracket { subtract: number }
  * `phaseOutStep` (or part of it) of modified AGI over `phaseOutFrom`; the part the tax does not use is refundable up to
  * `refundablePerChild` a child and `earnedRate` of the earned income over `earnedFloor`
  */
-export interface ChildCredit { perChild: number; refundablePerChild: number; phaseOutFrom: number; phaseOutStep: number; phaseOutPerStep: number; earnedFloor: number; earnedRate: number }
+interface ChildCredit { perChild: number; refundablePerChild: number; phaseOutFrom: number; phaseOutStep: number; phaseOutPerStep: number; earnedFloor: number; earnedRate: number }
 
 export interface TaxRules {
   year: string;
