@@ -6,8 +6,9 @@
 // is visible (Google sends no change events to a browser) and at once when the script signals a write
 import { SheetsClient } from '../../shared/sheets/client';
 import { GoogleAuth, accountEmail, authFailed, hintOf, loadConfig, parseSpreadsheetId, renewDue, saveConfig } from '../../shared/sheets/gis';
-import { DATA_SETS, changedSets, datasetFromTabs, parseSignal, readMarks, readSets, txnStoreFromTabs, type DataSet, type Marks } from '../../shared/sheets/sync';
+import { DATA_SETS, changedSets, datasetFromTabs, readMarks, readSets, txnStoreFromTabs, type DataSet, type Marks } from '../../shared/sheets/sync';
 import { createStore } from '../../shared/store';
+import { postToScript, readScriptMessage } from '../../shared/bridge';
 import { accept, acceptAdp, acceptTxns, acceptWorkforce, cacheRestored, clearData, dataset, requestSync } from './data';
 import { adpStoreFromRows } from '../../shared/adp/mykplan';
 import { workforceFromRows } from '../../shared/adp/workforce';
@@ -65,7 +66,7 @@ export function handOff(): void {
   const tok = auth.peek();
   const spreadsheetId = loadConfig().spreadsheetId;
   if (!tok || !spreadsheetId) return;
-  window.postMessage({ type: 'accounts:google', json: JSON.stringify({ token: tok.value, expiresAt: tok.expiresAt, spreadsheetId }) }, location.origin);
+  postToScript({ type: 'accounts:google', json: JSON.stringify({ token: tok.value, expiresAt: tok.expiresAt, spreadsheetId }) });
 }
 // The token is renewed only when it is about to run out and only at the owner's next click or key on the page (owner
 // 2026-12-02: "ask for google auth only when its really needed? and not so often?"): a renewal opens Google's window,
@@ -142,7 +143,7 @@ async function connected(line: string): Promise<void> {
 export function disconnectGoogle(): void {
   auth.disconnect();
   dropToken();
-  window.postMessage({ type: 'accounts:google', json: JSON.stringify({ token: '', expiresAt: 0, spreadsheetId: '' }) }, location.origin);
+  postToScript({ type: 'accounts:google', json: JSON.stringify({ token: '', expiresAt: 0, spreadsheetId: '' }) });
   sheets.set((s) => ({ ...s, connected: false }));
   add(t('disconnected'));
 }
@@ -293,7 +294,7 @@ function watchSheet(): void {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { void checkSheet(); mirrorSectorPe(); } });
   // the script's signal after a write in the Fidelity tab of this computer: check at once
   window.addEventListener('message', (e) => {
-    if (e.origin === location.origin && e.data?.type === 'accounts:sheets' && parseSignal(e.data.json)) {
+    if (e.origin === location.origin && readScriptMessage(e.data)?.type === 'accounts:sheets') {
       // a hidden tab asks for nothing: the check on its return (visibilitychange above) catches up once
       if (document.visibilityState === 'visible') void checkSheet();
     }

@@ -3,6 +3,7 @@
 // ID and the spreadsheet, the Google connection, the cached data, the view. The script is asked to forget its copy of
 // the data and the Google token; the Fidelity login stays where the owner manages it (🔑 on Fidelity)
 import { clearConfig } from '../../shared/sheets/gis';
+import { postToScript } from '../../shared/bridge';
 import { disconnectGoogle } from './google';
 
 export const PREFIX = 'accounts';
@@ -19,7 +20,7 @@ function appKeys(storage: Pick<Storage, 'length' | 'key'>): string[] {
 export async function fullReset(reload: () => void = () => location.reload()): Promise<void> {
   try { disconnectGoogle(); } catch { /* not connected */ }
   clearConfig();
-  window.postMessage({ type: 'accounts:forget' }, location.origin);
+  postToScript({ type: 'accounts:forget' });
   [globalThis.localStorage, globalThis.sessionStorage].forEach((s) => {
     try { if (s) appKeys(s).forEach((k) => s.removeItem(k)); } catch { /* blocked storage */ }
   });

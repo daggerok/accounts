@@ -22,8 +22,8 @@ test('the viewer bridge drops a message nobody posted: isTrusted is the first ch
   const src = readFileSync(join(__dirname, 'main.ts'), 'utf8');
   const at = src.indexOf("if (!e.isTrusted) return;");
   expect(at).toBeGreaterThan(0);
-  // the line right before the origin and shape check of the bridge handler, no code between them
-  expect(src.slice(at).split('\n').slice(0, 2).map((l) => l.trim())).toEqual(['if (!e.isTrusted) return;', "if (e.origin !== location.origin || !e.data) return;"]);
+  // the line right before the origin check of the bridge handler, no code between them (the shape check follows: shared/bridge.ts)
+  expect(src.slice(at).split('\n').slice(0, 2).map((l) => l.trim())).toEqual(['if (!e.isTrusted) return;', "if (e.origin !== location.origin) return;"]);
   expect(src.slice(src.lastIndexOf('window.addEventListener', at), at)).toMatch(/^window\.addEventListener\('message', \(e\) => \{\s*(\/\/[^\n]*\s*)?$/);
   // a dispatched event is not trusted, a real one is
   const fake = new MessageEvent('message', { data: 1 });

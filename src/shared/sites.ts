@@ -8,8 +8,6 @@ export const SUMMARY_URL = 'https://digital.fidelity.com/ftgw/digital/portfolio/
 export const MYKPLAN_ROOT = 'https://mykplan.adp.com/';
 /** the name of the Fidelity tab the viewer opens and reuses (data.ts openFidelity) */
 export const FIDELITY_TAB_NAME = 'accounts-sync';
-/** the viewer's message before it opens a site tab: the script notes the time (the same mark as its own openings) */
-export const OPENED_MESSAGE = 'accounts:opened';
 
 /** Fidelity: one new sign-in flow per 30 minutes */
 export const ATTEMPT_GAP_MS = 30 * 60 * 1000;

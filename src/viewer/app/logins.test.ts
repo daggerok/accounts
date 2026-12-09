@@ -1,15 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { SAVE_ANSWER_MS, confirmedSaves, parseLogins } from './logins';
-
-test('the state of the logins as the script posts it', () => {
-  expect(parseLogins(JSON.stringify({ fidelity: { saved: true, user: 'som****', auto: false, refused: false }, adp: { saved: false, user: null, auto: true, refused: true } }))).toEqual({
-    fidelity: { saved: true, user: 'som****', auto: false, refused: false },
-    adp: { saved: false, user: null, auto: true, refused: true },
-  });
-  expect(parseLogins('{"other":1}')).toEqual({});
-  expect(parseLogins('nope')).toBeNull();
-});
+import { SAVE_ANSWER_MS, confirmedSaves } from './logins';
 
 test('a Save counts as confirmed when the answer shows the site saved within 10 s, a second Save of the same too', () => {
   const state = { fidelity: { saved: true, user: 'a***', auto: true, refused: false }, adp: { saved: true, user: 'b***', auto: true, refused: false } };
