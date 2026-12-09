@@ -8,7 +8,7 @@ import { HISTORY_PATH, SessionEnded, hiddenFields, historyFields, signedOut, typ
 export const mykplanAllowed = (path: string): boolean => path === HISTORY_PATH;
 /** one second between requests: the site is old and slow, and a burst would look like a robot */
 const ADP_PAUSE_MS = 1000;
-/** a page open again reads at most this often; 👀 and a reload of the viewer ask for more (main.ts onMykplan) */
+/** a page open again reads at most this often; 👀 and a reload of the viewer ask for more (mykplan.ts onMykplan) */
 export const ADP_GAP_MS = 60 * 60 * 1000;
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
@@ -39,7 +39,7 @@ export function mykplanPost(fetcher: Fetch = fetch, pause = ADP_PAUSE_MS, seen: 
 export const adpDue = (at: string | undefined, now: number): boolean => !at || Number.isNaN(Date.parse(at)) || now - Date.parse(at) >= ADP_GAP_MS;
 
 /**
- * A stopped read opens mykplan again and goes on after the sign-in (main.ts onMykplan); `n` counts those trips. Up to
+ * A stopped read opens mykplan again and goes on after the sign-in (mykplan.ts onMykplan); `n` counts those trips. Up to
  * RESUME_TRIES within the mark's age (owner 2026-11-30: "important is to eventually has all the data in order and login
  * by script"), then the owner is asked: a session that ends at once every time is not a loop to run forever
  */

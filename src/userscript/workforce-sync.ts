@@ -2,7 +2,7 @@
 // The ADP Workforce Now tab (owner 2026-12-03 and 2026-12-05): its pay statements and W-2 list for the Taxes page,
 // read only with the page's own session (shared/adp/workforce.ts parses them). The tab opens third, only after the
 // mykplan sign-in succeeded (same ADP sign-in, so Workforce lands signed in); later reloads of the viewer read Fidelity,
-// mykplan and Workforce at the same time (main.ts onMykplan, onWorkforce)
+// mykplan and Workforce at the same time (mykplan.ts onMykplan, workforce.ts onWorkforce)
 import { WorkforceSignedOut, workforceAllowed, type WorkforceGet } from '../shared/adp/workforce';
 import { LOGOFF_GAP_MS, mayLeaveLogoff } from './adp-sync';
 

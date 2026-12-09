@@ -30,7 +30,7 @@ test('the viewer role runs only on the viewer, never on a page of ADP or Fidelit
   expect(roleOf('online.adp.com', '/other/', '')).toBe('none');
   expect(roleOf('mykplan.origin.adp.com', '/', '')).toBe('none'); // the maintenance page's wrong Refresh address
   expect(roleOf('www.fidelity.com', '/', '')).toBe('none');
-  expect(roleOf('sorry.adp.com', '/', '')).toBe('sorry'); // ADP's maintenance page has its own role (main.ts onSorry)
+  expect(roleOf('sorry.adp.com', '/', '')).toBe('sorry'); // ADP's maintenance page has its own role (mykplan.ts onSorry)
 });
 
 test('each page of a site the script opens has its role', () => {

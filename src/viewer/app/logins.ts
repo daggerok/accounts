@@ -2,7 +2,7 @@
 // The logins of the script, set up here (owner 2026-11-30: "setup everything inside our viewer and not spread
 // different settings/configs in between different sites"). A login is handed over to the script once and kept only in
 // its Tampermonkey storage; this page keeps nothing of it, not even in memory after Save. The script answers with the
-// state of each: saved or not, the user name masked, auto login on or off, refused or not (userscript main.ts postLogins)
+// state of each: saved or not, the user name masked, auto login on or off, refused or not (userscript viewer-bridge.ts postLogins)
 import { createStore } from '../../shared/store';
 import { postToScript, readScriptMessage, type LoginSite, type LoginState, type LoginsState } from '../../shared/bridge';
 

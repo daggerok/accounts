@@ -2,7 +2,7 @@
 // Every kind of notice there is, for the notifications map at #notices (owner 2026-12-05: "collect all out possible
 // different kinds of notifications ... as a map"; shared/notice-log.ts): one entry a kind with a sample made by the real
 // builders of shared/notice-words.ts with made-up values, so the map shows the kinds that never happened yet too. Each
-// entry is a call the script or the viewer really makes (userscript/main.ts announceNotice, app/data.ts autoWatch,
+// entry is a call the script or the viewer really makes (userscript/common.ts announceNotice, app/data.ts autoWatch,
 // app/pulse-notice.ts); notice-catalog.test.ts checks that every sentence key is in a sample and every kind is unique.
 // A new notice in the code gets its entry here
 import { noticeOf, type Notice, type NoticeLevel, type NoticeSite } from '../../shared/notice';

@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 // Which role the script plays on a page, by its address (main.ts runs the role at the bottom), and which site's tab
-// that page counts as: every page of a site that the script may have opened beats that site's mark (main.ts beatTab),
+// that page counts as: every page of a site that the script may have opened beats that site's mark (common.ts beatTab),
 // so a viewer reload or a signed-in mykplan page never opens a second tab of a site while one is alive
 import { isAdpSignin, isLoginPage } from './signin';
 import { isAdpTimeout } from './adp-sync';

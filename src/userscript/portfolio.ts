@@ -1,0 +1,638 @@
+/// <reference lib="esnext" />
+// The Fidelity portfolio pages (role portfolio): read the positions grid and run the due API reads, write the fidelity_*
+// sets to the pinned spreadsheet. READ ONLY on Fidelity: the only clicks are the page's own Refresh Positions
+import { buildDataset, reconcile, type GridRow } from '../shared/parse';
+import { mergeDatasets, parseDataset, type Account, type Dataset } from '../shared/model';
+import { runJob, type JobDeps } from './jobs';
+import { nyDay } from '../shared/dates';
+import { mountBadge, type Badge } from './badge';
+import { act, audited } from './audit';
+import { SCOPE_FIDELITY, fidelityScope } from '../shared/action-log';
+import { COMMAND_KEY, SYNC_AT_KEY, freshCommand, syncAllowed } from './command';
+import { DATASET_KEY, RUN_KEY, SHEETS_KEY, VIEW_NOTICE_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, TXNS_PARSER_KEY, gmDelete, gmGet, gmSet, gmWatch } from './gm';
+import { POSITIONS_URL } from './header';
+import { SUMMARY_URL } from '../shared/sites';
+import { type RunState } from '../shared/bridge';
+import { REACHED_POSITIONS, toPositions } from './entry';
+import { PAGE_TAG, askGrid, injectPageReader } from './inject';
+import { pagePost, readHistory } from './history-sync';
+import { PERF_FLOW_URL, parsePerf, perfDue, perfRequest } from '../shared/performance';
+import { TAX_SUMMARY_URL, parseTaxSummary, taxSummaryDue, taxSummaryRequest, taxYearsToRead, withTaxYear } from '../shared/tax-summary';
+import { mergeHistory } from '../shared/history';
+import { parseTxnStore, type TxnStore } from '../shared/transactions';
+import { TAX_DETAIL_URL, markQualified, mergeMarks, parseTaxDetail, parseTaxStore, taxRequest, taxable, withYear, yearsToRead, type TaxStore } from '../shared/tax';
+import { EMPTY_STORE, OVERLAP_DAYS, PARSER, RECENT_DAYS, lastTxnsRead, needRefill, parserBehind, readTransactions, refill, refilled, sameTxns } from './transactions-sync';
+import { betaRequest, betasDue, readBetas } from './beta-sync';
+import { rangesDue, rangesRequest, readRanges } from './ranges-sync';
+import { brokenProblems, checkBalanceHistory, checkGridRows, checkPage, checkTransactions, findingsOf, shouldStore, type Finding } from '../shared/contract';
+import { FORCE_READ_MS, WATCH_KEY, WATCH_REFRESH_MS, acceptRead, findRefreshButton, sheetsDue } from './watch';
+import { DUE_TICK_MS, historyDue, taxDue, txnsPlan } from './schedule';
+import { READS_KEY, accountsHere, markRead, oldestRead, readsOf, type ReadKind } from './here';
+import { SENT_KEY, TRIP_KEY, backNow, backToSummary, handAtLoad, pageName, tripFrom, tripOfPositions } from './trip';
+import { NOTIFY_KEY, type NoticeLevel } from '../shared/notice';
+import { outageText, sourceSide } from '../shared/site-trouble';
+import { readAsOf, readSidebar } from './read';
+import { GOOGLE_KEY, gmFetch, handoffSheet, usableHandoff, setsAfterRead, writeKept, type KeptPrints } from './sheets-gm';
+import { NO_POSITIONS, NO_READER, OUTAGE_NOTICE_GAP_MS, VIEW_MISSING, VIEW_NOTICE_GAP_MS, siteOutage, SHEETS_WAITING, balancesRead, betasFailed, betasRead, rangesFailed, rangesRead, fidelityChanged, perfRead, taxSummaryRead, jobFailed, positionsRead, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
+import { PIN_KEY, allowPin, declinePin, idTail, readPin, type PinStep } from './pin';
+import { DATA_SETS, type DataSet } from '../shared/sheets/sync';
+import { memoByRaw } from './memo';
+import { createSheetsQueue } from './sheets-queue';
+import { addAsk, askOf, tabLead } from './fidelity-lead';
+import { VERSION, PRINTS_KEY, ASKED_KEY, RESUME_KEY, FIDELITY_OPENED_KEY, FIDELITY_LEAD_KEY, FIDELITY_ASK_KEY, panelHooks, followPanel, RESUME_MAX_AGE_MS, loginWorked, PAGE_ID, beatFidelityTab, report, pinFor, time, onPositions, download, loginHooks, announceNotice, failedJob } from './common';
+declare const GM_xmlhttpRequest: Parameters<typeof gmFetch>[0] | undefined;
+
+// what a read of the positions grid checks (contract.ts ids)
+const GRID_CHECKS = ['grid.api', 'grid.rowTypes', 'grid.fields', 'grid.dates', 'grid.percents', 'grid.view', 'grid.total', 'sidebar', 'asOf', 'refresh'];
+
+
+
+export function onPortfolio(): void {
+  beatFidelityTab();
+  // a tab opened at Summary (the start page, entry.ts) goes on to Positions once it is signed in; Positions marks the tab
+  let reachedAt = 0;
+  try { reachedAt = Number(sessionStorage.getItem(REACHED_POSITIONS)) || 0; if (onPositions()) sessionStorage.setItem(REACHED_POSITIONS, String(Date.now())); } catch { /* no session storage */ }
+  if (toPositions({ onPositions: onPositions(), reachedAt, openedAt: gmGet<number>(FIDELITY_OPENED_KEY, 0), now: Date.now() })) {
+    gmSet(SENT_KEY, { at: Date.now() });
+    location.href = POSITIONS_URL;
+    return;
+  }
+  // one Fidelity tab leads (review FT8, fidelity-lead.ts): only it runs the due reads, the sheet queue and 👀; another tab
+  // reads the grid it shows, keeps the copy and asks the lead for the rest
+  const lead = tabLead({ get: (k) => gmGet<unknown>(k, null), set: (k, v) => { gmSet(k, v); }, del: gmDelete }, FIDELITY_LEAD_KEY, PAGE_ID, Date.now);
+  lead.claim();
+  window.addEventListener('pagehide', lead.release);
+  const askLead = (more: { sets?: DataSet[]; due?: boolean; asked?: boolean }) => gmSet(FIDELITY_ASK_KEY, addAsk(gmGet<unknown>(FIDELITY_ASK_KEY, null), more, Date.now()));
+  let lastRead = 0;
+  let lastWrite = 0;
+  let asked = false; // the next copy of the grid was asked for (a command of the viewer): taken at once, the sheet written at once
+  let readDone = false; // a copy of the grid was taken on this page (the round trip goes back after it)
+  const watching = () => gmGet<boolean>(WATCH_KEY, false) === true;
+  // the stored copies, parsed once per stored string (memo.ts): read only for everyone below
+  const datasetMemo = memoByRaw(parseDataset);
+  const txnsMemo = memoByRaw(parseTxnStore);
+  const storedDataset = () => datasetMemo.get(gmGet<string>(DATASET_KEY, ''));
+  const storedTxns = () => txnsMemo.get(gmGet<string>(TXNS_KEY, ''));
+  const taxMemo = memoByRaw(parseTaxStore);
+  const storedTax = () => taxMemo.get(gmGet<string>(TAX_KEY, ''));
+  // the transactions with the qualified marks of the stored tax info put on (shared/tax.ts): every fresh read comes
+  // without them, so they are put on again after each one
+  const withMarks = (store: TxnStore): TxnStore => {
+    const tax = storedTax();
+    const rows = tax ? markQualified(store.rows, tax.marks, tax.years) : store.rows;
+    return rows === store.rows ? store : { ...store, rows };
+  };
+  // when the transactions were last read: the store's time or a later read that changed nothing (transactions-sync.ts)
+  const txnsAt = () => lastTxnsRead(storedTxns(), gmGet<unknown>(TXNS_CHECKED_KEY, null));
+  const notifying = () => gmGet<boolean>(NOTIFY_KEY, false) === true;
+  const announce = (level: NoticeLevel, words: Word[]) => announceNotice(level, words, 'fidelity');
+  const failJob = (job: Parameters<typeof jobFailed>[0], err: unknown) => failedJob(job, err, 'fidelity');
+  // a finished job or an error, only while 🔔 is on: left for the viewer, a popup there (announceNotice). The words are
+  // plain sentences with their values (shared/notice-words.ts; owner 2026-11-25: the glued panel lines were "very low
+  // quality", and the popups "should support i18n"): the viewer says them in its language
+  // the page to come back to after this visit of Positions (trip.ts)
+  // right after the script's own login (its mark, used below): read and go on to the Summary
+  const resumeMark = gmGet<{ at: number } | null>(RESUME_KEY, null);
+  const resumed = !!resumeMark && Date.now() - resumeMark.at < RESUME_MAX_AGE_MS;
+  const trip = onPositions() ? tripOfPositions(gmGet<unknown>(TRIP_KEY, null), resumed, Date.now()) : null;
+  if (!trip) gmDelete(TRIP_KEY);
+  const back = trip ? ` · back to ${pageName(trip.from)}` : '';
+
+  // after a press of Refresh Positions the copy is asked for anyway: the page reader posts only a changed copy
+  const refreshAndRead = () => {
+    asked = true;
+    const b = findRefreshButton(document);
+    if (b) b.click(); else askGrid();
+    setTimeout(() => { if (asked) askGrid(); }, FORCE_READ_MS);
+  };
+  // elsewhere: keep this page for the way back, open Positions (a fresh page reads by itself)
+  const goPositions = () => {
+    if (onPositions()) { asked = true; askGrid(); return; }
+    const from = tripFrom(location.href);
+    if (from) gmSet(TRIP_KEY, { from, at: Date.now() }); else gmDelete(TRIP_KEY);
+    gmSet(SENT_KEY, { at: Date.now() });
+    location.href = POSITIONS_URL;
+  };
+  // a sync (the viewer, 👀 every 10 minutes): on Positions its own refresh and a read, elsewhere the round trip
+  const syncNow = () => { if (onPositions()) refreshAndRead(); else goPositions(); };
+
+  const badge: Badge = audited(mountBadge(VERSION, (a) => {
+    if (a === 'watch') gmSet(WATCH_KEY, !watching());
+    if (a === 'notify') gmSet(NOTIFY_KEY, !notifying());
+    if (a === 'json') { const saved = gmGet<string | null>(DATASET_KEY, null); if (saved) download(`accounts-${new Date().toISOString().slice(0, 10)}.json`, saved); }
+    // Allow pins the spreadsheet that was shown, and only while the viewer still hands it over (a swap in between asks
+    // again); every stored set is then written to it, so a new sheet fills without waiting for the next reads
+    if (a === 'sheet-allow') {
+      if (askedId && askedId === handoffSheet(gmGet<string | null>(GOOGLE_KEY, null))) {
+        gmSet(PIN_KEY, allowPin(askedId));
+        sheetsNote = `sheets: spreadsheet ${idTail(askedId)} allowed`;
+        badge.sheets(sheetsNote);
+        checkPin();
+        void saveSets(DATA_SETS.slice());
+      } else checkPin();
+    }
+    if (a === 'sheet-keep' && askedId) { gmSet(PIN_KEY, declinePin(readPin(gmGet<unknown>(PIN_KEY, null)), askedId)); checkPin(); }
+  }, loginHooks(), 'fidelity', panelHooks()), () => `Fidelity ${pageName(location.href)}`, SCOPE_FIDELITY);
+  followPanel(badge);
+  badge.notifying(notifying());
+  gmWatch(NOTIFY_KEY, () => badge.notifying(notifying()));
+  const how = injectPageReader();
+  if (how === 'failed') announce('warning', NO_READER);
+  badge.status(how === 'failed' ? '!could not start the page reader (Tampermonkey: allow GM_addElement)' : onPositions() ? `waiting for the positions table…${back}` : 'open Positions, turn 👀 on or reload the viewer: the script reads by itself');
+
+  // the fidelity_* tabs are written only from here (one way data flow, shared/sheets/sync.ts), by data set: summary and
+  // positions after a read of the grid, summary after the daily values, transactions after their read. Each write
+  // marks fidelity_updates and leaves a signal for the viewer, which then reads those sets back from the sheet. Without
+  // a Google token the sets wait until the viewer hands one over
+  let sheetsNote = '';
+  // the last run of the queue put something new into the sheet: a notice then says so (notice-text.ts)
+  let sheetsSaved = false;
+  // the spreadsheet of the handoff against the pinned one (pin.ts): writes go only to the pinned id. The first handoff
+  // after the update to the pin pins the sheet this script has been writing to (its prints) with no click; any other id
+  // waits for Allow on this panel, and while it waits nothing is written at all: the token belongs to that handoff, and
+  // writing on to the old sheet with it is not what the viewer asked for
+  const sheetStep = (id: string): PinStep => {
+    const step = pinFor(id);
+    if (step !== 'adopt') return step;
+    gmSet(PIN_KEY, allowPin(id));
+    return 'write';
+  };
+  let askedId = ''; // the spreadsheet the panel asks about now
+  const checkPin = (): PinStep => {
+    const id = handoffSheet(gmGet<string | null>(GOOGLE_KEY, null));
+    const step = id ? sheetStep(id) : 'idle';
+    if (step !== 'ask' && step !== 'declined') {
+      if (askedId) { askedId = ''; badge.askSheet(null); }
+      return step;
+    }
+    askedId = id;
+    const current = readPin(gmGet<unknown>(PIN_KEY, null)).id;
+    badge.askSheet({ tail: idTail(id), current: current ? idTail(current) : '', declined: step === 'declined' });
+    sheetsNote = step === 'ask'
+      ? `sheets: the viewer hands over spreadsheet ${idTail(id)}: nothing is written until Allow on this panel`
+      : `sheets: spreadsheet ${idTail(id)} was declined here: nothing is written`;
+    badge.sheets(sheetsNote);
+    // one notice per asked spreadsheet, kept in storage: the pages of a round trip and the other Fidelity tabs ask again
+    // on the panel but do not ring again
+    if (step === 'ask' && gmGet<string>(ASKED_KEY, '') !== id) {
+      gmSet(ASKED_KEY, id);
+      announce('warning', sheetWaitsAllow(idTail(id)));
+    }
+    return step;
+  };
+  const sheetsQueue = createSheetsQueue({
+    ready: () => {
+      const g = usableHandoff(gmGet<string | null>(GOOGLE_KEY, null), Date.now());
+      return !!g && typeof GM_xmlhttpRequest === 'function' && sheetStep(g.spreadsheetId) === 'write';
+    },
+    waiting: () => {
+      const step = checkPin();
+      if (step === 'ask' || step === 'declined') return;
+      sheetsNote = 'sheets: waiting for ☁️ in the viewer (it hands over the Google sign-in)'; badge.sheets(sheetsNote); announce('warning', SHEETS_WAITING);
+    },
+    failed: (err) => { sheetsNote = `sheets: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200); badge.sheets(sheetsNote); announce(sourceSide(err) ? 'warning' : 'error', sheetsFailed(err)); },
+    write: async (sets) => {
+      const g = usableHandoff(gmGet<string | null>(GOOGLE_KEY, null), Date.now());
+      if (!g || typeof GM_xmlhttpRequest !== 'function') throw new Error('no Google sign-in');
+      if (sheetStep(g.spreadsheetId) !== 'write') throw new Error(`spreadsheet ${idTail(g.spreadsheetId)} waits for Allow on this panel`);
+      // the store goes out with the time of the last read, as it did when every read stored the whole store again
+      const store = storedTxns();
+      const at = txnsAt();
+      const data = { ds: storedDataset(), store: store && at !== store.at ? { ...store, at } : store };
+      // prints belong to one spreadsheet: a new one gets every set (writeKept)
+      const done = await writeKept(sets, data, g, gmFetch(GM_xmlhttpRequest), { get: () => gmGet<KeptPrints | null>(PRINTS_KEY, null), set: (k) => { gmSet(PRINTS_KEY, k); } }, VERSION);
+      // the viewer is told only when something new is in the sheet
+      if (done.length) gmSet(SHEETS_KEY, JSON.stringify({ at: Date.now(), sets: done }));
+      sheetsSaved = done.length > 0;
+      sheetsNote = done.length ? `sheets: ${done.join(', ')} written` : 'sheets: nothing new';
+      badge.sheets(`${sheetsNote} ${time()}`);
+    },
+  });
+  // queue these sets and tell whether this run saved something new to the sheet (a notice is then titled "Google Sheets updated")
+  // a tab that does not lead hands the sets to the lead and reports nothing saved (the lead's own notice says it)
+  const saveSets = async (sets: DataSet[]): Promise<boolean> => {
+    if (!lead.leads()) { askLead({ sets }); badge.sheets(`sheets: ${sets.join(', ')} handed to the Fidelity tab that leads ${time()}`); return false; }
+    sheetsSaved = false;
+    await sheetsQueue.add(sets);
+    return sheetsSaved;
+  };
+  checkPin();
+  gmWatch(GOOGLE_KEY, () => { checkPin(); void sheetsQueue.retry(); });
+  // Allow or decline in another Fidelity tab
+  gmWatch(PIN_KEY, () => { checkPin(); void sheetsQueue.retry(); });
+
+  // the accounts of the login that is signed in on this page (here.ts): the API reads ask only for these
+  const here = () => accountsHere(storedDataset()?.accounts ?? [], readSidebar(document));
+  const readAt = (kind: ReadKind) => oldestRead(readsOf(gmGet<unknown>(READS_KEY, null)), here(), kind);
+  // each account read is a line of its own in the audit (owner 2026-12-07: "accounts row which will be specifying what
+  // acount data is related to"), a failed one with its reason; its number stays in this browser, the viewer names it
+  const READ_ACTIONS: Partial<Record<ReadKind, string>> = { history: 'daily values', txns: 'transactions', tax: 'qualified dividends', taxSummary: 'tax summary' };
+  const wasRead = (accounts: Account[], kind: ReadKind, failed: Record<string, string> = {}) => {
+    gmSet(READS_KEY, markRead(readsOf(gmGet<unknown>(READS_KEY, null)), accounts, kind, new Date().toISOString()));
+    const action = READ_ACTIONS[kind];
+    if (action) accounts.forEach((a) => act(`Fidelity ${pageName(location.href)}`, fidelityScope(a.number), action, a.number in failed ? 'failed' : 'ok', failed[a.number] ?? ''));
+  };
+
+  // the daily values for the chart (BalanceHistory): 3Y the first time, then 1M
+  const syncHistory = async () => {
+    try {
+      const stored = storedDataset();
+      const mine = here();
+      if (!stored || !mine.length) return;
+      const seen: Finding[] = [];
+      const fresh = await readHistory(mine, stored.history, async (url, body) => { const json = await pagePost(url, body); seen.push(...checkBalanceHistory(json)); return json; });
+      report(['balanceHistory'], seen.slice(0, 1));
+      const latest = storedDataset() ?? stored;
+      gmSet(DATASET_KEY, JSON.stringify({ ...latest, history: mergeHistory(latest.history, fresh), historyAt: new Date().toISOString() }));
+      wasRead(mine, 'history');
+      const line = `daily values: ${Object.keys(fresh).length} of ${mine.length} accounts`;
+      badge.status(`${line} · ${time()}`);
+      const saved = await saveSets(['summary']);
+      announce(seen.length ? 'error' : 'ok', seen.length ? fidelityChanged([seen[0]!.problem]) : balancesRead(Object.keys(fresh).length, mine.length, saved));
+    } catch (err) {
+      const line = `daily values: ${err instanceof Error ? err.message : String(err)}`;
+      badge.status(`!${line}`);
+      failJob('balances', err);
+    }
+  };
+
+  // the transactions history: `full` (10 days again) or `recent` (yesterday and today, 👀 in the session)
+  const syncTransactions = async (plan: 'full' | 'recent') => {
+    try {
+      const stored = storedDataset();
+      const mine = here();
+      if (!stored || !mine.length) return;
+      badge.status(`transactions: reading${plan === 'recent' ? ' the last days' : ''}…`);
+      const now = new Date();
+      const today = nyDay(now);
+      const kept = storedTxns();
+      const before = kept ?? EMPTY_STORE;
+      // an account whose rows lack the fields added later is read once more from its first day (transactions-sync.ts)
+      const fieldsDone = gmGet<unknown>(TXNS_FIELDS_KEY, null);
+      const again = needRefill(mine, fieldsDone);
+      // every answer is checked against the contract (shared/contract.ts transactions.posted) on its way
+      const seen: Finding[] = [];
+      const read = await readTransactions(mine, refill(before, again), stored.history, today, async (url, body) => { const json = await pagePost(url, body); seen.push(...checkTransactions(json)); return json; }, plan === 'recent' ? RECENT_DAYS : OVERLAP_DAYS);
+      report(['transactions.posted'], seen.slice(0, 1));
+      if (seen.length) announce('error', fidelityChanged([seen[0]!.problem]));
+      if (again.length) gmSet(TXNS_FIELDS_KEY, refilled(fieldsDone, again, read.failed));
+      const store = withMarks(read.store);
+      const failed = read.failed;
+      // why each account failed, the number masked to its last 4 (a notice can be seen over the shoulder)
+      const why = failed.map((n) => `…${n.slice(-4)}: ${read.reasons[n] ?? 'unknown'}`);
+      // nothing new (the usual 👀 read): only its time is kept, not the whole store again (sameTxns). A changed store is
+      // stored, and its object stands for the stored string (it is plain JSON data, a parse of the string equals it)
+      if (kept && sameTxns(kept, store)) gmSet(TXNS_CHECKED_KEY, store.at);
+      else {
+        const raw = JSON.stringify(store);
+        gmSet(TXNS_KEY, raw);
+        txnsMemo.prime(raw, store);
+      }
+      const failedWhy: Record<string, string> = {};
+      failed.forEach((n) => { failedWhy[n] = read.reasons[n] ?? 'unknown'; });
+      wasRead(mine, 'txns', failedWhy);
+      if (plan === 'full') { wasRead(mine, 'txnsFull', failedWhy); gmSet(TXNS_PARSER_KEY, PARSER); }
+      const added = store.rows.length - before.rows.length;
+      const line = `transactions: ${store.rows.length} rows${added > 0 ? `, ${added} new` : ''}${failed.length ? `, ${failed.length} accounts failed` : ''}`;
+      badge.status(`${failed.length ? '!' : ''}${line} · ${time()}${why.length ? `\n${why.join('\n')}` : ''}`);
+      // the sheet gets a copy only when its content changed (the prints in writeSets)
+      const saved = await saveSets(['transactions']);
+      // a recent read speaks only when something came or failed, so 👀 does not ring every 10 minutes for nothing
+      if (failed.length) announce(why.every((w) => sourceSide(w)) ? 'warning' : 'error', transactionsFailed(failed.length, why));
+      else if (plan === 'full' || added > 0) announce('ok', transactionsRead(store.rows.length, added));
+    } catch (err) {
+      const line = `transactions: ${err instanceof Error ? err.message : String(err)}`;
+      badge.status(`!${line}`);
+      failJob('transactions', err);
+    }
+  };
+
+  // which dividends are qualified (shared/tax.ts): Fidelity's tax info of every account on this page, once a day: the
+  // current year each time, an earlier year once (yearsToRead). The marks are kept and put on the stored transactions;
+  // the sheet gets them with that set
+  const syncTax = async () => {
+    try {
+      const mine = here();
+      if (!mine.length) return;
+      const today = nyDay(new Date());
+      const txns = storedTxns();
+      // the first year with a transaction of these accounts; with no history yet, this year alone
+      const numbers = new Set(mine.map((a) => a.number));
+      const firstRow = txns?.rows.find((r) => numbers.has(r.account));
+      let tax: TaxStore = storedTax() ?? { version: 2, at: '', years: {}, marks: {} };
+      const years = yearsToRead(firstRow ? Number(firstRow.date.slice(0, 4)) : Number(today.slice(0, 4)), today, mine, tax.years);
+      let listed = 0;
+      for (const year of years) {
+        const fresh = parseTaxDetail(await pagePost(TAX_DETAIL_URL, taxRequest(mine, year)));
+        listed += Object.keys(fresh).length;
+        tax = { version: 2, at: new Date().toISOString(), years: withYear(tax.years, mine, year), marks: mergeMarks(tax.marks, fresh, mine, year) };
+      }
+      const raw = JSON.stringify(tax);
+      gmSet(TAX_KEY, raw);
+      taxMemo.prime(raw, tax);
+      wasRead(mine, 'tax');
+      const kept = storedTxns();
+      const marked = kept ? withMarks(kept) : null;
+      const changed = !!kept && !!marked && marked !== kept;
+      if (changed) {
+        const rawTxns = JSON.stringify(marked);
+        gmSet(TXNS_KEY, rawTxns);
+        txnsMemo.prime(rawTxns, marked);
+      }
+      badge.status(`qualified dividends: ${listed} payments of ${years.join(', ')} · ${time()}`);
+      // it speaks only when a mark changed, so the daily read does not ring for nothing
+      if (changed) announce('ok', taxRead(listed, await saveSets(['transactions'])));
+    } catch (err) {
+      badge.status(`!qualified dividends: ${err instanceof Error ? err.message : String(err)}`);
+      failJob('tax', err);
+    }
+  };
+
+  // the jobs that read something once in a while into the stored dataset share one runner (jobs.ts): the retry gap of
+  // this tab, the dataset read again right before the write, the sheet, the panel line and the notice
+  const jobDeps: JobDeps = {
+    storedDataset,
+    setDataset: (ds) => gmSet(DATASET_KEY, JSON.stringify(ds)),
+    saveSets,
+    status: (line) => badge.status(line),
+    announce,
+    failJob,
+    now: Date.now,
+  };
+  const failedIds = (problems: Finding[]) => (problems.length ? ` (${problems.map((p) => p.id).join(', ')} failed)` : '');
+  const HOUR_MS = 60 * 60 * 1000;
+
+  // the beta of every held symbol once a day (beta-sync.ts: Fidelity's screeners and price history, reads only). A run
+  // that found nothing is tried again at most once an hour in this tab
+  const betasJob = runJob<Awaited<ReturnType<typeof readBetas>>>({
+    name: 'betas',
+    label: 'beta',
+    gapMs: HOUR_MS,
+    canRun: () => typeof GM_xmlhttpRequest === 'function',
+    ready: (stored) => stored.positions.length > 0,
+    read: async (stored) => {
+      const run = await readBetas(stored, stored.betas, betaRequest(gmFetch(GM_xmlhttpRequest!)), new Date());
+      report(['betas.stock', 'betas.etf', 'betas.chart'], run.problems);
+      return run;
+    },
+    // saved when today brought something (or there is nothing to ask): a run that found nothing tries again later
+    keep: (run) => !!run.today || !run.asked,
+    merge: (latest, run) => ({ ...latest, betas: run.betas, betasAt: new Date().toISOString() }),
+    set: 'betas',
+    done: (run, saved) => ({
+      status: `${run.problems.length ? '!' : ''}beta: ${run.found} of ${run.held}${failedIds(run.problems)} · ${time()}`,
+      notice: run.problems.length
+        ? { level: 'error', words: betasFailed(run.found, run.held, run.problems.map((p) => p.id)) }
+        : { level: 'ok', words: betasRead(run.found, run.held, saved) },
+    }),
+  }, jobDeps);
+
+  // the price ranges 1W to 10Y of held funds once a day (ranges-sync.ts: Fidelity's price history, a GET per 5 funds,
+  // reads only). A run that found nothing is tried again at most once an hour in this tab
+  const rangesJob = runJob<Awaited<ReturnType<typeof readRanges>>>({
+    name: 'ranges',
+    label: 'price ranges',
+    gapMs: HOUR_MS,
+    canRun: () => typeof GM_xmlhttpRequest === 'function',
+    ready: (stored) => stored.positions.length > 0,
+    read: async (stored) => {
+      const run = await readRanges(stored, stored.ranges, rangesRequest(gmFetch(GM_xmlhttpRequest!)), new Date());
+      report(['ranges.chart'], run.problems);
+      return run;
+    },
+    // saved when today brought something or every request was answered (a fund with no history at all is not asked
+    // again every hour); a run whose every request failed tries again in an hour
+    keep: (run) => !!run.today || !run.problems.length,
+    merge: (latest, run) => ({ ...latest, ranges: run.ranges, rangesAt: new Date().toISOString() }),
+    set: 'ranges',
+    done: (run, saved) => ({
+      status: `${run.problems.length ? '!' : ''}price ranges: ${run.found} of ${run.asked} funds${failedIds(run.problems)} · ${time()}`,
+      notice: run.problems.length
+        ? { level: 'error', words: rangesFailed(run.found, run.asked, run.problems.map((p) => p.id)) }
+        : { level: 'ok', words: rangesRead(run.found, run.asked, saved) },
+    }),
+  }, jobDeps);
+
+  // Fidelity's investment results (shared/performance.ts): once a day, per account, the Performance page's own request
+  const perfJob = runJob<{ fresh: ReturnType<typeof parsePerf>; n: number }>({
+    name: 'performance',
+    label: 'investment results',
+    gapMs: HOUR_MS,
+    ready: () => here().length > 0,
+    read: async () => {
+      const fresh = parsePerf(await pagePost(PERF_FLOW_URL, perfRequest(here())));
+      const n = Object.keys(fresh.accounts).length;
+      if (!n) throw new Error('the answer named no account');
+      return { fresh, n };
+    },
+    merge: (latest, { fresh }) => ({ ...latest, performance: { asOf: fresh.asOf, accounts: { ...(latest.performance?.accounts ?? {}), ...fresh.accounts } }, performanceAt: new Date().toISOString() }),
+    set: 'performance',
+    done: ({ fresh, n }, saved) => ({ status: `investment results: ${n} accounts, as of ${fresh.asOf} · ${time()}`, notice: { level: 'ok', words: perfRead(n, fresh.asOf, saved) } }),
+    failMax: 200,
+  }, jobDeps);
+
+  // Fidelity's Tax Info YTD summary (shared/tax-summary.ts): the 1099 boxes and the gains of the taxable accounts on
+  // this page (a Roth or another retirement account gets no 1099), one request a year for all of them (taxYearsToRead).
+  // Due every hour and after a read of Positions, never within 5 minutes of the last read or try (taxSummaryDue)
+  const taxSummaryMine = () => here().filter(taxable);
+  const taxSummaryJob = runJob<{ mine: Account[]; years: number[]; summary: Dataset['taxSummary']; n: number }>({
+    name: 'taxSummary',
+    label: 'tax summary',
+    gapMs: 0,
+    canRun: () => taxSummaryMine().length > 0,
+    read: async (stored) => {
+      const mine = taxSummaryMine();
+      const years = taxYearsToRead(nyDay(new Date()));
+      let summary = stored.taxSummary;
+      let n = 0;
+      for (const y of years) {
+        const fresh = parseTaxSummary(await pagePost(TAX_SUMMARY_URL, taxSummaryRequest(mine, y)));
+        const read = Object.keys(fresh.accounts).length;
+        if (!read) throw new Error(`the answer of ${y} named no account`);
+        n = Math.max(n, read);
+        summary = withTaxYear(summary, fresh.year || String(y), fresh.accounts);
+      }
+      return { mine, years, summary, n };
+    },
+    merge: (latest, { summary }) => ({ ...latest, taxSummary: summary, taxSummaryAt: new Date().toISOString() }),
+    kept: ({ mine }) => wasRead(mine, 'taxSummary'),
+    set: 'taxes',
+    // it speaks the first time and when the sheet got new numbers, so a read every hour or after each read of
+    // Positions does not ring for nothing
+    done: ({ years, n }, saved, stored) => ({
+      status: `tax summary: ${n} accounts, ${years.join(', ')} · ${time()}`,
+      notice: saved || !stored.taxSummary ? { level: 'ok', words: taxSummaryRead(n, years.join(', '), saved) } : undefined,
+    }),
+    failMax: 200,
+  }, jobDeps);
+  const taxSummaryNext = (): boolean => {
+    // the oldest last read among the taxable accounts of this page (the others are never read, so never marked)
+    const at = oldestRead(readsOf(gmGet<unknown>(READS_KEY, null)), taxSummaryMine(), 'taxSummary');
+    const stored = at ? Date.parse(at) : NaN;
+    const last = Math.max(Number.isNaN(stored) ? 0 : stored, taxSummaryJob.tried());
+    const grid = Date.parse(storedDataset()?.builtAt ?? '');
+    return taxSummaryDue(last || null, Number.isNaN(grid) ? null : grid, Date.now());
+  };
+
+  // the API reads, one after the other when schedule.ts says they are due: on any portfolio page (they need no grid),
+  // a few seconds after it opens, after each read of the grid and every 5 minutes while the page stays open
+  let dueBusy = false;
+  const runDue = async (asked = false) => {
+    if (dueBusy || !lead.leads()) return;
+    // nothing to ask while the page shows no account of the stored copy (another login before its first Positions read)
+    if (!here().length) return;
+    dueBusy = true;
+    try {
+      if (historyDue(readAt('history'), new Date())) await syncHistory();
+      // a full read also when an account still waits for its one read from the first day (the fields added later), and
+      // when the stored rows were read by an older parser (transactions-sync.ts PARSER)
+      const plan = txnsPlan(readAt('txns'), readAt('txnsFull'), new Date(), watching(), asked) ?? (needRefill(here(), gmGet<unknown>(TXNS_FIELDS_KEY, null)).length || parserBehind(gmGet<unknown>(TXNS_PARSER_KEY, null)) ? 'full' : null);
+      if (plan) await syncTransactions(plan);
+      // after the transactions: the marks go on rows that have their CUSIP
+      if (taxDue(readAt('tax'), new Date())) await syncTax();
+      if (betasDue(storedDataset(), new Date())) await betasJob.run();
+      if (rangesDue(storedDataset(), new Date())) await rangesJob.run();
+      if (perfDue(storedDataset(), new Date())) await perfJob.run();
+      if (taxSummaryMine().length && taxSummaryNext()) await taxSummaryJob.run();
+    } finally {
+      dueBusy = false;
+    }
+  };
+  setTimeout(() => void runDue(), 3000);
+  setInterval(() => void runDue(), DUE_TICK_MS);
+  // the lead takes what another tab asked: at once when asked, when it becomes the lead, and at its 30 s beat
+  const takeAsk = () => {
+    if (!lead.leads()) return;
+    const raw = gmGet<unknown>(FIDELITY_ASK_KEY, null);
+    if (raw === null) return;
+    gmDelete(FIDELITY_ASK_KEY);
+    const ask = askOf(raw, Date.now());
+    if (!ask) return;
+    if (ask.sets.length) void saveSets(ask.sets);
+    if (ask.due) void runDue(ask.asked);
+  };
+  gmWatch(FIDELITY_ASK_KEY, takeAsk);
+  setTimeout(takeAsk, 500);
+  setInterval(() => { lead.claim(); takeAsk(); }, 30_000);
+
+  window.addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data || e.data.source !== PAGE_TAG) return;
+    if (e.data.type === 'error') {
+      badge.status(`!page reader: ${String(e.data.message)}`);
+      report(['grid.api'], [{ id: 'grid.api', level: 'error', problem: String(e.data.message).slice(0, 200) }]);
+      announce('error', jobFailed('page', String(e.data.message)));
+      return;
+    }
+    if (e.data.type !== 'grid' || typeof e.data.json !== 'string') return;
+    const now = Date.now();
+    const wasAsked = asked || e.data.forced === true;
+    const first = lastRead === 0;
+    if (!acceptRead({ asked: wasAsked, watching: watching(), now, lastRead })) return;
+    lastRead = now;
+    asked = false;
+    if (first) loginWorked('fidelity');
+    try {
+      const rows = JSON.parse(e.data.json) as GridRow[];
+      const ds = buildDataset({ rows, sidebar: readSidebar(document), asOf: readAsOf(document), builtAt: new Date().toISOString() });
+      // the rows of each account against its total (review FT5): a warning, the read is still stored
+      const gaps = reconcile(ds);
+      ds.warnings.push(...gaps);
+      const r = report(GRID_CHECKS, checkGridRows(rows).concat(checkPage(document, onPositions()), gaps.map((problem): Finding => ({ id: 'grid.total', level: 'warning', problem }))));
+      // only what this read checked: a finding of another page (an old sign-in one) is not a change of the grid
+      const mine = findingsOf(r.findings, GRID_CHECKS);
+      // Fidelity's own outage banner on the page: a temporary problem of the source, never "Fidelity changed"
+      const outage = outageText(document.body ? document.body.innerText : '');
+      const broken = outage ? [] : mine.filter((f) => f.level === 'error');
+      // a read whose rows cannot be trusted (a field gone, percents in other units) is kept out of the stored copy and the sheet
+      const store = shouldStore(mine);
+      if (outage) badge.sheets(`Fidelity: ${outage}`);
+      if (broken.length) badge.sheets(`!Fidelity changed: ${broken.map((f) => f.id).join(', ')} (details in ⚙️ of the viewer)`);
+      if (store) {
+        const merged = mergeDatasets(storedDataset(), ds);
+        gmSet(DATASET_KEY, JSON.stringify(merged));
+        gmSet(RUN_KEY, JSON.stringify({ status: 'done', at: Date.now(), accounts: merged.accounts.length, positions: merged.positions.length, message: ds.asOf } satisfies RunState));
+      } else {
+        gmSet(RUN_KEY, JSON.stringify({ status: 'failed', at: Date.now(), message: `Fidelity changed: ${mine.filter((f) => f.level === 'error').map((f) => f.id).join(', ')}` } satisfies RunState));
+      }
+      const line = `read: ${ds.accounts.length} accounts, ${ds.positions.length} positions`;
+      badge.status(`${line} · ${time()}${watching() ? ' · watching' : ''}${back}${ds.asOf ? `\n${ds.asOf}` : ''}`);
+      const write = store && sheetsDue({ asked: wasAsked, watching: watching(), now, lastWrite });
+      if (write) lastWrite = now;
+      // a sync or the first read of a page is a job worth a notice; the reads of 👀 between them (every 30 s) are not
+      const told = wasAsked || first;
+      void (async () => {
+        const saved = write ? await saveSets(setsAfterRead(told)) : false;
+        if (outage) {
+          if (Date.now() - gmGet<number>(VIEW_NOTICE_KEY, 0) >= OUTAGE_NOTICE_GAP_MS) { gmSet(VIEW_NOTICE_KEY, Date.now()); announce('warning', siteOutage('Fidelity', outage)); }
+        } else if (broken.length) announce('error', fidelityChanged(brokenProblems(mine)));
+        else if (mine.some((f) => f.id === 'grid.view') && Date.now() - gmGet<number>(VIEW_NOTICE_KEY, 0) >= VIEW_NOTICE_GAP_MS) {
+          gmSet(VIEW_NOTICE_KEY, Date.now());
+          announce('warning', VIEW_MISSING);
+        }
+        else if (told) announce('ok', positionsRead(ds.accounts.length, ds.positions.length, saved));
+        readDone = true;
+      })();
+      if (lead.leads()) void runDue(told); else askLead({ due: true, asked: told });
+    } catch (err) {
+      const line = `read failed: ${err instanceof Error ? err.message : String(err)}`;
+      badge.status(`!${line}`);
+      failJob('positions', err);
+      readDone = true;
+    }
+  });
+
+  // the way back (trip.ts): after the read, once the sheet write and the due reads are done, or after 3 minutes anyway
+  if (trip) {
+    const timer = setInterval(() => {
+      if (!backNow({ trip, now: Date.now(), read: readDone, busy: dueBusy || sheetsQueue.busy() })) return;
+      clearInterval(timer);
+      gmDelete(TRIP_KEY);
+      if (!readDone) announce('error', NO_POSITIONS);
+      location.href = trip.from;
+    }, 1000);
+  } else if (onPositions()) {
+    // no trip: after a read the Summary, unless the owner opened or used this page by hand in the last 10 minutes
+    let handAt = handAtLoad(gmGet<unknown>(SENT_KEY, null), Date.now());
+    gmDelete(SENT_KEY);
+    const byHand = (e: Event) => { if (e.isTrusted) handAt = Date.now(); };
+    ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((t) => window.addEventListener(t, byHand, { capture: true, passive: true }));
+    const timer = setInterval(() => {
+      if (!backToSummary({ now: Date.now(), handAt, read: readDone, busy: dueBusy || sheetsQueue.busy() })) return;
+      clearInterval(timer);
+      location.href = SUMMARY_URL;
+    }, 1000);
+  }
+
+  // 👀 Watch: every 10 minutes a sync, the same as the viewer's (owner 2026-11-25: "each 10 minutes
+  // switch, do and go back"): on Positions the page's own Refresh Positions and a read, elsewhere the round trip
+  let refreshTimer: ReturnType<typeof setInterval> | null = null;
+  const applyWatch = () => {
+    const on = watching();
+    badge.watching(on);
+    // no jump to Positions and no refresh when a page opens or reloads (owner 2026-11-24); the first sync comes 10
+    // minutes after the page opened, then every 10 minutes at any hour (owner 2026-12-02: no market hours in the logic)
+    if (on && !refreshTimer) refreshTimer = setInterval(() => { if (lead.leads()) syncNow(); }, WATCH_REFRESH_MS);
+    if (!on && refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
+  };
+  applyWatch();
+  gmWatch(WATCH_KEY, applyWatch);
+
+  // ⬇ Sync in the viewer (and each viewer reload): this tab was opened (or is reused) for it
+  const takeCommand = (raw: unknown) => {
+    const now = Date.now();
+    if (!freshCommand(raw, now)) return;
+    gmDelete(COMMAND_KEY);
+    // sync commands at least 10 seconds apart (command.ts: a page of the viewer's origin could post them in a loop)
+    if (!syncAllowed(gmGet<unknown>(SYNC_AT_KEY, null), now)) { badge.status('sync asked again within 10 seconds: skipped, reload the viewer once more'); return; }
+    gmSet(SYNC_AT_KEY, now);
+    badge.status('sync asked from the viewer: reading the positions…');
+    syncNow();
+  };
+  takeCommand(gmGet<string | null>(COMMAND_KEY, null));
+  gmWatch(COMMAND_KEY, takeCommand);
+  // back after the script's login (or a login with a sync waiting): read Positions, then the Summary
+  if (resumeMark) {
+    gmDelete(RESUME_KEY);
+    if (resumed) goPositions();
+  }
+}
