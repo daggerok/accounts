@@ -4,6 +4,7 @@
 import { expect, test } from 'bun:test';
 import { ROWS, SIDEBAR } from '../fixtures/grid';
 import { buildDataset } from '../parse';
+import { mergeDatasets } from '../model';
 import { SheetsClient, SheetsError } from './client';
 import { fakeSheets } from './fake-sheets';
 import { DATA_SETS, SET_TABS, balanceRows, betaRows, betasFromRows, rangeRows, rangesFromRows, changedSets, readSets, datasetFromTabs, dayOf, fingerprint, parseSignal, positionRows, pushPositions, syncedRows, txnStoreFromTabs } from './sync';
@@ -256,4 +257,26 @@ test('no balance row for the day of a Saturday or a Sunday', () => {
   expect(at('As of Nov-21-2026 9:00 a.m. ET')).toBe(0); // Saturday
   expect(at('As of Nov-22-2026 9:00 a.m. ET')).toBe(0); // Sunday
   expect(at('As of Nov-20-2026 4:01 p.m. ET')).toBe(2); // Friday
+});
+
+// review FT4: positions not read in this pass keep their own read time
+test('positions kept from an earlier read keep their time in the sheet; the print does not change with the time alone', () => {
+  const T0 = '2026-11-01T15:00:00.000Z';
+  const T1 = '2026-11-21T15:00:00.000Z';
+  const prev = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: T0 });
+  // the next read holds only the first account (one account chosen on the site, or the other login not open)
+  const next = buildDataset({ rows: ROWS.filter((r) => r.actNum === 'X10000001'), sidebar: [], asOf: null, builtAt: T1 });
+  const merged = mergeDatasets(prev, next);
+  const times = (acct: string) => Array.from(new Set(positionRows(merged).filter((p) => p.account === acct).map((p) => p.asOf)));
+  expect(times('X10000001')).toEqual([T1]);
+  expect(times('200000002')).toEqual([T0]);
+  // a copy from before the field: the dataset's time
+  expect(positionRows({ ...merged, positions: merged.positions.map(({ asOf: _a, ...p }) => p) }).every((p) => p.asOf === T1)).toBe(true);
+  // the same positions read an hour later print the same: no write
+  const later = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: '2026-11-01T16:00:00.000Z' });
+  expect(fingerprint('positions', { ds: later, store: null })).toBe(fingerprint('positions', { ds: prev, store: null })!);
+  // and the viewer reads each row's time back
+  const back = datasetFromTabs(null, { positions: positionRows(merged) })!;
+  expect(back.positions.find((p) => p.account === '200000002')!.asOf).toBe(T0);
+  expect(back.builtAt).toBe(T1);
 });

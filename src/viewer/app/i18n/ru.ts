@@ -97,6 +97,10 @@ export const RU: Record<string, string> = {
   'Install {version}': 'Установить {version}',
   'read {at}': 'прочитано {at}',
   'As of {at}': 'на {at}',
+  'As of {at} - checked {checked}': 'на {at} - проверено {checked}',
+  '{name}: {at}, checked {checked}': '{name}: {at}, проверено {checked}',
+  'The script has not looked at the data for more than a day: is it running?': 'Скрипт не смотрел данные больше суток: он работает?',
+  'Positions read {at}: more than a day before the newest read': 'Позиции прочитаны {at}: больше чем на сутки раньше последнего чтения',
 
   // accounts bar
   Accounts: 'Счета',

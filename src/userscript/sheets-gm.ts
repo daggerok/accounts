@@ -3,7 +3,7 @@
 // sync.ts): the viewer hands over its Google token and the spreadsheet id through Tampermonkey storage after ☁️ and on
 // every silent renew; requests to sheets.googleapis.com go through GM_xmlhttpRequest (page CSP and CORS do not apply)
 import { SheetsClient, chunkPrintsOf, type ChunkPrint, type FetchLike } from '../shared/sheets/client';
-import { SET_TABS, fingerprint, markUpdated, readTab, pushAdp, pushBetas, pushPerformance, pushRanges, pushPositions, pushSummary, pushTaxSummary, pushTransactions, pushWorkforce, type DataSet, type SetData } from '../shared/sheets/sync';
+import { SET_TABS, fingerprint, markUpdated, setRows, readTab, pushAdp, pushBetas, pushPerformance, pushRanges, pushPositions, pushSummary, pushTaxSummary, pushTransactions, pushWorkforce, type DataSet, type SetData } from '../shared/sheets/sync';
 import { ADP_DAILY, TRANSACTIONS } from '../shared/sheets/tabs';
 import type { AdpBalance } from '../shared/adp/mykplan';
 
@@ -82,7 +82,7 @@ type TabChunks = Partial<Record<string, ChunkPrint[]>>;
  * `laidOut`: fidelity_updates of this spreadsheet is in DATA_SETS order already (sync.ts markUpdated); `laidOut` comes back
  * true once a mark went in, so the caller keeps it for the next run
  */
-export async function writeSets(sets: readonly DataSet[], data: SetData, prints: Prints, g: GoogleHandoff, fetcher: FetchLike, log: (line: string) => void, more: { chunks?: TabChunks; starting?: (set: DataSet) => void; laidOut?: boolean } = {}): Promise<{ done: DataSet[]; prints: Prints; chunks: TabChunks; laidOut: boolean }> {
+export async function writeSets(sets: readonly DataSet[], data: SetData, prints: Prints, g: GoogleHandoff, fetcher: FetchLike, log: (line: string) => void, more: { chunks?: TabChunks; starting?: (set: DataSet) => void; laidOut?: boolean; heartbeat?: (set: DataSet) => boolean; script?: string } = {}): Promise<{ done: DataSet[]; prints: Prints; chunks: TabChunks; laidOut: boolean; checked: DataSet[]; at: string }> {
   const client = clientOf(g, fetcher);
   const done: DataSet[] = [];
   const next: Prints = { ...prints };
@@ -95,10 +95,15 @@ export async function writeSets(sets: readonly DataSet[], data: SetData, prints:
     if (!tabs) tabs = new Set((await client.listTabs()).tabs.map((t) => t.title));
     return SET_TABS[set].every((name) => tabs!.has(name));
   };
+  // the sets found unchanged whose heartbeat is due (review FT3): only their checked_at goes to fidelity_updates
+  const beat: DataSet[] = [];
   for (const set of sets) {
     const print = fingerprint(set, data);
     if (!print) continue;
-    if (print === prints[set] && (await tabsThere(set))) continue;
+    if (print === prints[set] && (await tabsThere(set))) {
+      if (more.heartbeat && more.heartbeat(set)) beat.push(set);
+      continue;
+    }
     if (more.starting) more.starting(set);
     if (set === 'summary') await pushSummary(client, data.ds!, log);
     if (set === 'positions') await pushPositions(client, data.ds!, log);
@@ -113,8 +118,12 @@ export async function writeSets(sets: readonly DataSet[], data: SetData, prints:
     done.push(set);
     tabs = null; // the write may have added tabs
   }
-  if (done.length) await markUpdated(client, done, new Date().toISOString(), !!more.laidOut);
-  return { done, prints: next, chunks, laidOut: !!more.laidOut || done.length > 0 };
+  const at = new Date().toISOString();
+  const checked = done.concat(beat);
+  const rows: Partial<Record<DataSet, number>> = {};
+  checked.forEach((set) => { const n = setRows(set, data); if (n !== undefined) rows[set] = n; });
+  if (checked.length) await markUpdated(client, done, at, !!more.laidOut, { checked: beat, rows, script: more.script });
+  return { done, prints: next, chunks, laidOut: !!more.laidOut || checked.length > 0, checked, at };
 }
 
 /**
@@ -127,7 +136,13 @@ export async function writeSets(sets: readonly DataSet[], data: SetData, prints:
 export const setsAfterRead = (job: boolean): DataSet[] => (job ? ['summary', 'positions', 'transactions', 'betas', 'ranges', 'performance', 'taxes'] : ['summary', 'positions']);
 
 /** what the script keeps in Tampermonkey storage about its writes (main.ts PRINTS_KEY), for one spreadsheet; `laidOut`: its fidelity_updates is in DATA_SETS order */
-export interface KeptPrints { id?: string; prints?: Prints; chunks?: TabChunks; laidOut?: boolean }
+// `checked`: when each set last got a checked_at in fidelity_updates (written or found unchanged), for the hourly heartbeat
+export interface KeptPrints { id?: string; prints?: Prints; chunks?: TabChunks; laidOut?: boolean; checked?: Partial<Record<DataSet, string>> }
+
+/** a set found unchanged gets its checked_at at most this often (review FT3: about 6 small writes an hour less than every 10 min) */
+export const HEARTBEAT_MS = 60 * 60_000;
+/** whether a set's heartbeat is due: never checked, or checked at least HEARTBEAT_MS ago */
+export const heartbeatDue = (last: string | undefined, now: number): boolean => !last || !(now - Date.parse(last) < HEARTBEAT_MS);
 
 /**
  * What storage keeps after a run that wrote `done` to spreadsheet `id`: the record as storage holds it NOW (another tab,
@@ -136,7 +151,7 @@ export interface KeptPrints { id?: string; prints?: Prints; chunks?: TabChunks; 
  * only what this run wrote. `laidOut` stays once either side knows it (review FT8: the whole object read at the start
  * and written at the end dropped the print another tab had stored in between, so that set was written again)
  */
-export function mergeKept(now: KeptPrints | null, id: string, done: readonly DataSet[], own: { prints: Prints; chunks: TabChunks; laidOut: boolean }): KeptPrints {
+export function mergeKept(now: KeptPrints | null, id: string, done: readonly DataSet[], own: { prints: Prints; chunks: TabChunks; laidOut: boolean; checked?: Partial<Record<DataSet, string>> }): KeptPrints {
   const base: KeptPrints = now && now.id === id ? now : { id };
   const prints: Prints = { ...(base.prints ?? {}) };
   const chunks: TabChunks = { ...(base.chunks ?? {}) };
@@ -145,7 +160,8 @@ export function mergeKept(now: KeptPrints | null, id: string, done: readonly Dat
     const parts = own.chunks[TRANSACTIONS.name];
     if (parts) chunks[TRANSACTIONS.name] = parts; else delete chunks[TRANSACTIONS.name];
   }
-  return { id, prints, chunks, laidOut: !!base.laidOut || own.laidOut };
+  const checked = { ...(base.checked ?? {}), ...(own.checked ?? {}) };
+  return { id, prints, chunks, laidOut: !!base.laidOut || own.laidOut, ...(Object.keys(checked).length ? { checked } : {}) };
 }
 
 /**
@@ -153,9 +169,10 @@ export function mergeKept(now: KeptPrints | null, id: string, done: readonly Dat
  * transactions go out, their print and parts are dropped from storage, so a write cut short (an error, the page left
  * on the way back) writes that tab whole next time and never trusts parts it may have changed. The new prints are
  * stored only after the whole run succeeded, as the set prints always were. Each store reads storage again and changes
- * only this run's sets (mergeKept). Returns the sets written
+ * only this run's sets (mergeKept). A set found unchanged gets its checked_at in fidelity_updates at most once an hour
+ * (`checked` per set, review FT3), so the sheet tells a script that runs from one that stopped. Returns the sets written
  */
-export async function writeKept(sets: readonly DataSet[], data: SetData, g: GoogleHandoff, fetcher: FetchLike, storage: { get: () => KeptPrints | null; set: (k: KeptPrints) => void }): Promise<DataSet[]> {
+export async function writeKept(sets: readonly DataSet[], data: SetData, g: GoogleHandoff, fetcher: FetchLike, storage: { get: () => KeptPrints | null; set: (k: KeptPrints) => void }, script?: string): Promise<DataSet[]> {
   const kept = storage.get() ?? {};
   const same = kept.id === g.spreadsheetId;
   const starting = (set: DataSet) => {
@@ -168,7 +185,9 @@ export async function writeKept(sets: readonly DataSet[], data: SetData, g: Goog
     delete chunks[TRANSACTIONS.name];
     storage.set({ ...now, prints, chunks });
   };
-  const { done, prints, chunks, laidOut } = await writeSets(sets, data, same ? kept.prints ?? {} : {}, g, fetcher, () => {}, { chunks: same ? kept.chunks ?? {} : {}, starting, laidOut: same && !!kept.laidOut });
-  storage.set(mergeKept(storage.get(), g.spreadsheetId, done, { prints, chunks, laidOut }));
+  // the heartbeat of a set found unchanged: at most once an hour per set, by what storage holds NOW (another tab may have just beaten it)
+  const heartbeat = (set: DataSet): boolean => { const now = storage.get(); return heartbeatDue(now && now.id === g.spreadsheetId ? now.checked?.[set] : undefined, Date.now()); };
+  const { done, prints, chunks, laidOut, checked, at } = await writeSets(sets, data, same ? kept.prints ?? {} : {}, g, fetcher, () => {}, { chunks: same ? kept.chunks ?? {} : {}, starting, laidOut: same && !!kept.laidOut, heartbeat, script });
+  storage.set(mergeKept(storage.get(), g.spreadsheetId, done, { prints, chunks, laidOut, checked: Object.fromEntries(checked.map((set) => [set, at])) }));
   return done;
 }

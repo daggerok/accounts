@@ -74,6 +74,10 @@ export interface Position {
   candles?: SymbolCandles;
   // every field of the grid row, flattened (key -> value as shown, or the raw value): the "all columns" part
   fields: Record<string, string | number | boolean>;
+  // ISO time this position was read (review FT4, 2026-12-08): positions of an account not on the page read (another
+  // login, one account chosen on the site) keep their own time through mergeDatasets instead of the newest read's;
+  // a copy from before has none and stands for the dataset's builtAt
+  asOf?: string;
 }
 
 export interface Dataset {

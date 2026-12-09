@@ -27,6 +27,11 @@ export function fakeSheets(opts: { expiredTokens?: string[]; gridRows?: number }
     if (!p) throw new Error('bad range ' + a1);
     return { tab: p[1]!.replace(/^'|'$/g, ''), r1: Number(p[3]), r2: p[5] ? Number(p[5]) : Infinity };
   };
+  // the 0-based column a range starts at ("'tab'!C2:E2" -> 2), 0 for a whole tab or whole rows
+  const colOf = (a1: string): number => {
+    const m = /!([A-Z]+)\d/.exec(a1);
+    return m ? m[1]!.split('').reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1 : 0;
+  };
   const fetch: FetchLike = async (url, init) => {
     const method = (init && init.method) || 'GET';
     const headers = (init && init.headers) as Record<string, string>;
@@ -55,7 +60,9 @@ export function fakeSheets(opts: { expiredTokens?: string[]; gridRows?: number }
         const tab = tabs[r.tab];
         if (!tab) return json(400, { error: { message: 'Unable to parse range: ' + r.tab } });
         if (r.r1 > tab.rows) return json(400, { error: { message: `Range (${r.tab}!A${r.r1}) exceeds grid limits. Max rows: ${tab.rows}` } });
-        d.values.forEach((row, i) => { const next = (tab.values[r.r1 - 1 + i] || []).slice(); row.forEach((v, j) => { next[j] = v; }); tab.values[r.r1 - 1 + i] = next; });
+        // a range may start right of column A (C2:E2): its cells land from that column on
+        const c1 = colOf(d.range);
+        d.values.forEach((row, i) => { const next = (tab.values[r.r1 - 1 + i] || []).slice(); for (let k = next.length; k < c1; k++) next[k] = ''; row.forEach((v, j) => { next[c1 + j] = v; }); tab.values[r.r1 - 1 + i] = next; });
         tab.rows = Math.max(tab.rows, r.r1 - 1 + d.values.length);
       }
       return json(200, { totalUpdatedRows: data.reduce((n, d) => n + d.values.length, 0) });

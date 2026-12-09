@@ -41,6 +41,7 @@ import { Summary } from './Summary';
 import { Taxes } from './Taxes';
 import { animate } from './animate';
 import { readTime } from '../app/format';
+import { CHECK_SETS, behindAccounts, checkedOf, isLate } from '../app/read-age';
 import { GutterScrollbars } from './GutterScrollbars';
 import { ScopeSummary } from './ScopeSummary';
 import { SummaryViewSwitch } from './SummaryViewSwitch';
@@ -223,10 +224,22 @@ export function App() {
   const reads: Read[] = [];
   const fidelityShown = reference ? !adpRef : view.kind === 'sitemap' || facts.fidelity;
   const adpShown = reference ? adpRef : view.kind === 'sitemap' || facts.k401;
-  if (fidelityShown && ds) reads.push({ name: 'Fidelity', at: ds.builtAt });
-  if (adpShown && adp) reads.push({ name: t('ADP 401k'), at: adp.at });
-  if (!reference && (view.kind === 'sitemap' || facts.pay) && wf && pay) reads.push({ name: t('ADP Workforce'), at: wf.at });
+  if (fidelityShown && ds) reads.push({ name: 'Fidelity', at: ds.builtAt, checked: checkedOf(g.checked, CHECK_SETS.fidelity) });
+  if (adpShown && adp) reads.push({ name: t('ADP 401k'), at: adp.at, checked: checkedOf(g.checked, CHECK_SETS.adp) });
+  if (!reference && (view.kind === 'sitemap' || facts.pay) && wf && pay) reads.push({ name: t('ADP Workforce'), at: wf.at, checked: checkedOf(g.checked, CHECK_SETS.workforce) });
   const asOf = oldestRead(reads);
+  // "As of X - checked Y" (review FT3): checked = the script's last look, written or found unchanged; amber when that
+  // look is more than a day old, so a stopped script never passes for a quiet weekend
+  const checkedLater = !!asOf?.checked && asOf.checked > asOf.at;
+  const lateCheck = !!asOf?.checked && isLate(asOf.checked, Date.now());
+  const readLine = (r: Read): string => (r.checked && r.checked > r.at ? t('{name}: {at}, checked {checked}', { name: r.name, at: readTime(r.at, language), checked: readTime(r.checked, language) }) : `${r.name}: ${readTime(r.at, language)}`);
+  const asOfTitle = (reads.length > 1 ? reads.map(readLine) : []).concat(lateCheck ? [t('The script has not looked at the data for more than a day: is it running?')] : []).join('\n') || undefined;
+  // accounts whose positions were read more than a day before the newest read (review FT4): marked on their chips
+  const behind = useMemo(() => {
+    const out = new Map<string, string>();
+    if (ds) behindAccounts(ds).forEach((at, number) => out.set(number, readTime(at, language)));
+    return out;
+  }, [ds, language]);
   const year = new Date().getFullYear();
   const googleTitle = loadConfig().clientId ? t('Connect Google Sheets') : t('Google Sheets: set the Client ID first (🚀 Get started)');
   // the tabs: the pages of the tree, or the reference copies while one of them is drawn (with their names of today)
@@ -281,10 +294,10 @@ export function App() {
                 its own full row under them */}
             {/* the whole tree: All -> Fidelity -> its groups -> accounts, All -> ADP -> 401k with its money sources (the scope
                 tree plan, 2026-12-03); a reference copy keeps its strip of today: the Fidelity accounts, or the money sources */}
-            {have && !reference && <ScopeStrip root={tree} shown={ticked} folded={folded} className={stripClass} onFold={onFold} onMove={onMove}
+            {have && !reference && <ScopeStrip root={tree} shown={ticked} folded={folded} className={stripClass} onFold={onFold} onMove={onMove} behind={behind}
               onShown={(next) => animate(() => setPrefs({ scope: Array.from(next) }))}
               parts={{ hidden: pr.adpHidden, onChange: (c) => animate(() => setPrefs({ scope: Array.from(c.ticked), adpHidden: c.hidden })) }} />}
-            {ds && reference && !adpRef && <ScopeStrip root={fidTree} shown={fidTicked} folded={folded} className={stripClass} onFold={onFold} onMove={onMove}
+            {ds && reference && !adpRef && <ScopeStrip root={fidTree} shown={fidTicked} folded={folded} className={stripClass} onFold={onFold} onMove={onMove} behind={behind}
               onShown={(next) => animate(() => setPrefs({ scope: Array.from(next).concat(Array.from(ticked).filter((x) => !x.startsWith(FIDELITY_LEAF))) }))} />}
             {adp && adpRef && <ScopeStrip root={adpTree} shown={adpTicked} folded={folded} className={stripClass} onFold={onFold} onMove={onMove}
               onShown={(next) => animate(() => setPrefs({ adpHidden: next.has(LEAF_401K) ? [] : ADP_SOURCES.slice() }))}
@@ -370,8 +383,8 @@ export function App() {
               </div>
               </EdgeScrollRow>
               {/* on a phone it stands on its own line under the pages, in the middle (owner 2026-11-29) */}
-              <span className="text-xs leading-none text-slate-500 max-sm:basis-full max-sm:text-center dark:text-slate-400" data-scope-title
-                title={reads.length > 1 ? reads.map((r) => `${r.name}: ${readTime(r.at, language)}`).join('\n') : undefined}>{asOf ? t('As of {at}', { at: readTime(asOf.at, language) }) : ''}</span>
+              <span className={`text-xs leading-none max-sm:basis-full max-sm:text-center ${lateCheck ? 'text-[var(--warn)]' : 'text-slate-500 dark:text-slate-400'}`} data-scope-title data-late={lateCheck || undefined}
+                title={asOfTitle}>{asOf ? (checkedLater ? t('As of {at} - checked {checked}', { at: readTime(asOf.at, language), checked: readTime(asOf.checked!, language) }) : t('As of {at}', { at: readTime(asOf.at, language) })) : ''}</span>
               {/* Combined | Separate of the Summary with both sources, right after As of (owner 2026-12-06: As of, the pills, then the words) */}
               {page === 'summary' && <SummaryViewSwitch have={{ fidelity: !!ds && accounts.length > 0, k401: facts.k401 && !!adp }} />}
             </div>
