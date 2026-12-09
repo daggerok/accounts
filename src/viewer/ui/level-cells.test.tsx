@@ -24,7 +24,8 @@ test('Positions: the twelve candle columns after our ranges, hidden by default; 
   const { RANGES } = await import('../app/price-ranges');
   const { CANDLES, setCandleClock } = await import('../app/price-candles');
   const { setPrefs, DEFAULT_PREFS } = await import('../app/prefs');
-  const { lang } = await import('../app/i18n');
+  const { lang, loadRu } = await import('../app/i18n');
+  await loadRu(); // the Russian lines are a chunk of their own
   setCandleClock(() => Date.UTC(2026, 11, 4, 18));
   setPrefs({ columns: [], hidden: DEFAULT_PREFS.hidden.slice(), search: '', filters: {}, merge: false });
   const asked = ['DIPP', 'BOTH', 'NNNN'];

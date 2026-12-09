@@ -1,12 +1,14 @@
 /// <reference types="bun" />
 /// <reference types="node" />
 /// <reference lib="esnext" />
-import { expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { lang, ruPlural, t } from '.';
+import { lang, loadRu, ruPlural, setLang, t } from '.';
 import { THEME_MODES, themeTitle } from '../../../shared/theme';
 import { RU } from './ru';
+
+beforeAll(() => loadRu()); // the Russian lines are a chunk of their own (review PERF1)
 
 const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => {
   const p = join(dir, f);
@@ -89,4 +91,13 @@ test('the check of «вы» forms catches them and lets ordinary words pass', ()
 test('every Russian line speaks as «ты», never «вы»', () => {
   const wrong = Object.keys(RU).map((k) => [k, vyForms(RU[k]!)] as const).filter(([, forms]) => forms.length).map(([k, forms]) => `${forms.join(', ')}: ${k}`);
   expect(wrong).toEqual([]);
+});
+
+test('setLang switches to Russian only once its lines are loaded, so no English line shows in a Russian page', async () => {
+  const switching = setLang('ru');
+  await switching;
+  expect(lang.get()).toBe('ru');
+  expect(t('{n} payouts', { n: 2 })).toBe('2 выплаты');
+  await setLang('en');
+  expect(t('{n} payouts', { n: 2 })).toBe('2 payouts');
 });

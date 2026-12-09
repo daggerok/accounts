@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Account } from '../../shared/model';
 import { localToday, moveChip, orderAccounts } from '../app/derive';
 import { ADP_SOURCES } from '../app/adp-sources';
@@ -17,28 +17,20 @@ import { hasPay } from '../app/pay-taxes';
 import { APP_VERSION } from '../app/version';
 import { ScriptUpdateBubble } from './ScriptUpdateBubble';
 import { loadConfig } from '../../shared/sheets/gis';
-import { Activity } from './Activity';
-import { AdpActivity } from './AdpActivity';
-import { Reports } from './Reports';
 import { AdpSummary } from './AdpSummary';
 import { GuideButton, LangButton, MergeButton, ThemeButton, WatchButton } from './IconButtons';
-import { Guide } from './Guide';
 import { Banner } from './Banner';
 import { ErrorBoundary } from './ErrorBoundary';
 import { laterThisSession, saidLater, setupDone, setupStarted, setupState } from './GetStarted';
 import { Logo } from './Logo';
 import { MenuToggle, Slot, Traveler } from './MobileMenu';
 import { Notices } from './Notices';
-import { NoticesMap } from './NoticesMap';
-import { PayTaxes } from './PayTaxes';
 import { Positions } from './Positions';
 import { ScopeStrip } from './ScopeStrip';
 import { EdgeScrollRow } from './EdgeScrollRow';
-import { SettingsPanel, SettingsTools } from './SettingsPanel';
 import { SlidePanel } from './SlidePanel';
 import { TabLine } from './TabLine';
 import { Summary } from './Summary';
-import { Taxes } from './Taxes';
 import { animate } from './animate';
 import { readTime } from '../app/format';
 import { CHECK_SETS, behindAccounts, checkedOf, isLate } from '../app/read-age';
@@ -53,6 +45,7 @@ import { useTheme } from './useTheme';
 import { PHONE_QUERY, useMedia } from './useMedia';
 import { useSweepNotice } from './useSweepNotice';
 import { Z } from './layers';
+import { Activity, AdpActivity, Guide, NoticesMap, PayTaxes, Reports, SettingsPanel, SettingsTools, Taxes } from './lazyPages';
 
 const TAB_PANEL = 'main-tabpanel';
 
@@ -127,6 +120,9 @@ export function App() {
   const [showSettings, setShowSettings] = useState(panelOpen);
   // 📖 the Guide: a modal window over everything (ui/Guide.tsx), not a slide-down panel; session UI, closed after a reload
   const [guideOpen, setGuideOpen] = useState(false);
+  // the Guide's chunk loads the first time it is asked for, and the window stays mounted after, for its closing motion
+  const [guideAsked, setGuideAsked] = useState(false);
+  useEffect(() => { if (guideOpen) setGuideAsked(true); }, [guideOpen]);
   const closeGuide = useCallback(() => setGuideOpen(false), []);
   // a phone on Positions (owner 2026-11-27, after Fidelity's own app): once the rows are scrolled the navbar folds away
   // and the tabs panel is squashed into one line cut in pieces (ui/TabLine.tsx), so the table has the screen; the lit
@@ -335,11 +331,11 @@ export function App() {
       </div></div>
       {/* ⚙️ Settings slide down OVER the page under the navbar (owner 2026-12-03: "do not move whole page content when we
           open settings"): the tabs and the cards stay put (ui/SlidePanel.tsx) */}
-      <Guide open={guideOpen} onClose={closeGuide} />
-      <SlidePanel id="settings-wrap" open={showSettings} title={`⚙️ ${t('Settings')}`} onClose={closeSettings} tools={<SettingsTools />}>
+      {(guideOpen || guideAsked) && <Suspense fallback={null}><Guide open={guideOpen} onClose={closeGuide} /></Suspense>}
+      <SlidePanel id="settings-wrap" open={showSettings} title={`⚙️ ${t('Settings')}`} onClose={closeSettings} tools={<Suspense fallback={null}><SettingsTools /></Suspense>}>
         <div onKeyDown={onSettingsKey}>
           <ErrorBoundary resetKey="settings">
-            <SettingsPanel userscript={userscript} done={done} fresh={!setupStarted(setupState(userscript))} expand={expandSetup} theme={theme} scope={auditScope} />
+            <Suspense fallback={null}><SettingsPanel userscript={userscript} done={done} fresh={!setupStarted(setupState(userscript))} expand={expandSetup} theme={theme} scope={auditScope} /></Suspense>
           </ErrorBoundary>
         </div>
       </SlidePanel>
@@ -407,6 +403,8 @@ export function App() {
             {/* the cards start one gutter below the tabs panel */}
             <main id={TAB_PANEL} role="tabpanel" aria-labelledby={open ? `tab-${open}` : undefined} aria-label={open ? undefined : view.kind === 'notices' ? t('Notifications map') : t('Site map')} className="flex flex-col pt-4 lg:pt-6" data-tab={open ?? view.kind} data-view={view.kind}>
               <ErrorBoundary resetKey={`${ds?.builtAt ?? ''}|${adp?.at ?? ''}|${view.kind}|${open ?? ''}`}>
+                {/* a page whose chunk is still coming shows nothing for that moment (the tabs and the footer stay) */}
+                <Suspense fallback={null}>
                 {view.kind === 'notices' ? <NoticesMap />
                   : view.kind === 'sitemap' ? <SiteMap root={tree} have={{ fidelity: !!ds?.accounts.length, adp: k401, taxYears: taxYearsRead }} />
                   : reference ? (
@@ -434,6 +432,7 @@ export function App() {
                         : !ds || !accounts.length ? null
                           : page === 'reports' ? <Reports ds={ds} accounts={accounts} title={fidelityTitle} today={today} />
                             : page === 'positions' ? <Positions ds={ds} accounts={accounts} onAsk={onAsk} layout={flat} /> : null}
+                </Suspense>
               </ErrorBoundary>
             </main>
           </div>

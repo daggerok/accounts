@@ -31,7 +31,7 @@ export function LangButton() {
   const language = useStore(lang);
   const text = t('Language: English (click for Russian)');
   return (
-    <button type="button" className="tb" aria-label={text} title={text} data-lang-button={language} onClick={() => setLang(language === 'en' ? 'ru' : 'en')}>
+    <button type="button" className="tb" aria-label={text} title={text} data-lang-button={language} onClick={() => void setLang(language === 'en' ? 'ru' : 'en')}>
       <span aria-hidden="true" className="text-base leading-none">{LANG_FLAGS[language]}</span>
     </button>
   );

@@ -3,7 +3,18 @@
 // dictionary and a missing Russian line falls back to English. A flag button switches, the choice is remembered.
 // Placeholders: t('{n} positions', { n }). Keys must be plain literals: i18n.test.ts checks every t('...') in src
 import { createStore } from '../../../shared/store';
-import { RU } from './ru';
+
+// The Russian dictionary is a fifth of the whole app (review PERF1, 2026-12-08), so it is a chunk of its own: an English
+// session never loads it. main.tsx waits for it before the first draw when the saved language is Russian, and setLang
+// loads it before it switches, so no English line flashes; t() stays synchronous
+let RU: Readonly<Record<string, string>> | null = null;
+let loading: Promise<void> | null = null;
+/** the Russian lines, loaded once; later calls get the same promise */
+export function loadRu(): Promise<void> {
+  if (RU) return Promise.resolve();
+  if (!loading) loading = import('./ru').then((m) => { RU = m.RU; }, (e: unknown) => { loading = null; throw e; });
+  return loading;
+}
 
 export type Lang = 'en' | 'ru';
 export const LANG_FLAGS: Record<Lang, string> = { en: '🇺🇸', ru: '🇷🇺' };
@@ -15,7 +26,12 @@ const read = (): Lang => {
 
 export const lang = createStore<Lang>(read());
 
-export function setLang(next: Lang): void {
+/** the saved language, before the first draw: Russian waits for its lines (main.tsx) */
+export const langReady = (): Promise<void> => (lang.get() === 'ru' ? loadRu().catch(() => undefined) : Promise.resolve());
+
+/** switch the language; Russian first loads its lines, so the page never shows half of each */
+export async function setLang(next: Lang): Promise<void> {
+  if (next === 'ru') await loadRu();
   try { globalThis.localStorage?.setItem(KEY, next); } catch { /* private window: this session only */ }
   try { document.documentElement.lang = next; } catch { /* tests */ }
   lang.set(next);
@@ -34,7 +50,7 @@ export function ruPlural(n: number): 0 | 1 | 2 {
 // A Russian line may hold its three plural forms split by | ('{n} выплата|{n} выплаты|{n} выплат'): the count in {n}
 // picks one. English keys never hold a |
 export function t(text: string, params?: Record<string, string | number>): string {
-  let out = lang.get() === 'ru' ? RU[text] ?? text : text;
+  let out = lang.get() === 'ru' ? RU?.[text] ?? text : text;
   if (out.includes('|') && typeof params?.n === 'number') out = out.split('|')[ruPlural(params.n)] ?? out;
   if (params) Object.keys(params).forEach((k) => { out = out.split(`{${k}}`).join(String(params[k])); });
   return out;

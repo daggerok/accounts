@@ -19,6 +19,7 @@ test('at 390 px ✕ of the menu closes an open Settings panel and folds the butt
   const { App } = await import('./App');
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
+  await (await import('./lazyPages')).loadPages(); // the pages are chunks of their own (review PERF1)
   await act(async () => root.render(<App />));
   const toggle = () => document.querySelector<HTMLElement>('[data-menu-toggle]')!;
   const settings = () => document.querySelector<HTMLElement>('[data-panel-button="settings"]')!;
