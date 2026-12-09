@@ -69,6 +69,9 @@ export interface Position {
   // the price ranges 1W to 10Y of the symbol (shared/price-ranges.ts): put on by the viewer from the published feeds
   // (app/price-ranges.ts withRanges), never stored or written to the sheet
   ranges?: SymbolRanges;
+  // the day the newest range feed of the symbol ends when every feed is more than a workday late (review FIN5): the
+  // ranges stay empty and the cell tooltip says where the feed ends; put on by the viewer, never stored
+  rangesEnd?: string;
   // the candles D W M Q Y and the old ATH of the symbol by daily closes (shared/price-candles.ts): put on by the viewer
   // from the published feeds (app/price-candles.ts withCandles), never stored or written to the sheet
   candles?: SymbolCandles;

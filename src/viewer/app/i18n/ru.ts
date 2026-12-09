@@ -1446,6 +1446,7 @@ export const RU: Record<string, string> = {
   'closes to {date}, {source}': 'закрытия по {date}, {source}',
   'partial candle: the symbol was listed on {date}': 'неполная свеча: бумага появилась на бирже {date}',
   'the feed ends {date}: its closing prices are late, so no level is shown': 'данные заканчиваются {date}: закрытия запаздывают, поэтому уровень не показан',
+  'the feed ends {date}: its closing prices are late, so no range is shown': 'данные заканчиваются {date}: закрытия запаздывают, поэтому диапазон не показан',
   '{prev} has no daily close': 'у {prev} нет дневных закрытий',
   'the symbol was not listed yet in {prev}': 'во время {prev} бумаги ещё не было на бирже',
   'no candles for this symbol yet': 'для этой бумаги пока нет свечей',
