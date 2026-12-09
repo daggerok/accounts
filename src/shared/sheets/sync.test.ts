@@ -105,13 +105,6 @@ test('a set with the same content has the same print, whatever the read time', (
   expect(fingerprint('summary', { ds: null, store })).toBeNull();
 });
 
-test('a tab not created yet reads as empty, other errors still fail the read', async () => {
-  const fake = (failing: string, status: number) => ({
-    readRows: async <T,>(spec: { name: string }): Promise<T[]> => { if (spec.name === failing) throw new SheetsError(`Google Sheets ${status} on read ${spec.name}`, status); return []; },
-  });
-  expect(await readSets(fake(TXN_SYNCED.name, 400), ['transactions'])).toEqual({ txns: [], synced: [] });
-  await expect(readSets(fake(POSITIONS.name, 500), ['positions'])).rejects.toThrow('500');
-});
 
 test('betas round-trip through fidelity_betas, go into the shown dataset and print without their day', () => {
   const betas = { AAAA: { beta: 1.25, source: 'stock5y' as const, asOf: '2026-11-25T10:00:00.000Z' }, BBBB: { beta: 0.8, source: 'calcMonthly' as const, months: 36, asOf: '2026-11-25T10:00:00.000Z' } };
@@ -131,8 +124,13 @@ test('betas round-trip through fidelity_betas, go into the shown dataset and pri
   expect(parseSignal(JSON.stringify({ at: 1, sets: ['betas'] }))).toEqual({ at: 1, sets: ['betas'] });
 });
 
+// what SheetsClient.readMany gives readSets (client.test.ts checks the batch itself): the tabs in the order asked, a missing one empty
+const many = (c: { readRows: <T,>(spec: { name: string }) => Promise<T[]> }) => ({
+  readMany: (specs: readonly { name: string }[]): Promise<unknown[][]> => Promise.all(specs.map((spec) => c.readRows(spec).catch((e: unknown): unknown[] => { if ((e as { status?: number }).status === 400) return []; throw e; }))),
+});
+
 test('a beta tab not created yet reads as empty', async () => {
-  const fake = { readRows: async <T,>(spec: { name: string }): Promise<T[]> => { throw new SheetsError(`Google Sheets 400 on read ${spec.name}`, 400); } };
+  const fake = many({ readRows: async <T,>(spec: { name: string }): Promise<T[]> => { throw new SheetsError(`Google Sheets 400 on read ${spec.name}`, 400); } });
   expect(await readSets(fake, ['betas'])).toEqual({ betas: [] });
 });
 
@@ -196,9 +194,9 @@ test('the tax summary round-trips through fidelity_tax_summary, goes into the sh
   expect(fingerprint('taxes', { ds, store })).toBeNull();
   expect(fingerprint('taxes', { ds: { ...ds, taxSummary: { years: {} } }, store })).toBeNull();
   expect(parseSignal(JSON.stringify({ at: 1, sets: ['taxes'] }))).toEqual({ at: 1, sets: ['taxes'] });
-  const fake = { readRows: async <T,>(spec: { name: string }): Promise<T[]> => (spec.name === TAX_SUMMARY.name ? (rows as unknown as T[]) : []) };
+  const fake = many({ readRows: async <T,>(spec: { name: string }): Promise<T[]> => (spec.name === TAX_SUMMARY.name ? (rows as unknown as T[]) : []) });
   expect(await readSets(fake, ['taxes'])).toEqual({ taxes: rows });
-  const missing = { readRows: async <T,>(spec: { name: string }): Promise<T[]> => { throw new SheetsError(`Google Sheets 400 on read ${spec.name}`, 400); } };
+  const missing = many({ readRows: async <T,>(spec: { name: string }): Promise<T[]> => { throw new SheetsError(`Google Sheets 400 on read ${spec.name}`, 400); } });
   expect(await readSets(missing, ['taxes'])).toEqual({ taxes: [] });
 });
 
@@ -227,7 +225,7 @@ test('price ranges round-trip through fidelity_price_ranges, go into the shown d
   expect(fingerprint('ranges', { ds: { ...ds, ranges: { ...ranges, AAAAX: { ...ranges.AAAAX, close: 20.75 } } }, store })).not.toBe(fingerprint('ranges', data)!);
   expect(fingerprint('ranges', { ds, store })).toBeNull();
   expect(DATA_SETS).toContain('ranges');
-  const missing = { readRows: async <T,>(spec: { name: string }): Promise<T[]> => { throw new SheetsError(`Google Sheets 400 on read ${spec.name}`, 400); } };
+  const missing = many({ readRows: async <T,>(spec: { name: string }): Promise<T[]> => { throw new SheetsError(`Google Sheets 400 on read ${spec.name}`, 400); } });
   expect(await readSets(missing, ['ranges'])).toEqual({ ranges: [] });
 });
 
@@ -246,9 +244,9 @@ test('the 401k daily balances: their own tab with the monthly columns, in the ad
   expect(fingerprint('adp', { ds: null, store: null, adp: { ...adp, daily: [{ ...day, value: 2040 }] } })).not.toBe(print);
   expect(fingerprint('adp', { ds: null, store: null, adp: { ...adp, closed: ['2026-11-26'] } })).not.toBe(print);
   expect(fingerprint('adp', { ds: null, store: null, adp: JSON.parse(JSON.stringify(adp)) })).toBe(print);
-  const fake = { readRows: async <T,>(spec: { name: string }): Promise<T[]> => (spec.name === ADP_DAILY.name ? ([day] as unknown as T[]) : []) };
+  const fake = many({ readRows: async <T,>(spec: { name: string }): Promise<T[]> => (spec.name === ADP_DAILY.name ? ([day] as unknown as T[]) : []) });
   expect(await readSets(fake, ['adp'])).toEqual({ adp: [], adpBalances: [], adpDaily: [day] });
-  const missing = { readRows: async <T,>(spec: { name: string }): Promise<T[]> => { throw new SheetsError(`Google Sheets 400 on read ${spec.name}`, 400); } };
+  const missing = many({ readRows: async <T,>(spec: { name: string }): Promise<T[]> => { throw new SheetsError(`Google Sheets 400 on read ${spec.name}`, 400); } });
   expect(await readSets(missing, ['adp'])).toEqual({ adp: [], adpBalances: [], adpDaily: [] });
 });
 
@@ -290,4 +288,13 @@ test('a symbol held twice in one account (cash and margin) is written and read b
   const back = await c.readRows(POSITIONS);
   expect(back.filter((p) => p.symbol === 'AAAA').map((p) => p.quantity)).toEqual([2.5, 1]);
   expect(back).toHaveLength(twice.positions.length);
+});
+
+test('the first load of every set asks for all its tabs in one batchGet first; tabs not created yet read as empty', async () => {
+  const fake = fakeSheets();
+  const c = new SheetsClient({ fetch: fake.fetch, getToken: async () => 't', spreadsheetId: 'book' });
+  const tabs = await readSets(c, DATA_SETS);
+  expect(fake.calls[0]!.url).toContain('/values:batchGet?');
+  expect(tabs.accounts).toEqual([]);
+  expect(tabs.adpDaily).toEqual([]);
 });

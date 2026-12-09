@@ -271,14 +271,29 @@ export class SheetsClient {
    */
   async readRows<T>(spec: TabSpec<T>): Promise<T[]> {
     const r = await this.call<{ values?: unknown[][] }>('GET', this.base + '/values/' + enc(spec.name, 'A1:' + spec.lastCol) + '?valueRenderOption=UNFORMATTED_VALUE&majorDimension=ROWS', undefined, 'read ' + spec.name);
-    const values = r && r.values ? r.values : [];
-    checkHeader(spec, (values[0] ?? []).map((v) => String(v)));
-    const out: T[] = [];
-    values.slice(1).forEach((row) => {
-      const rec = spec.fromRow(row);
-      if (rec) out.push(rec);
-    });
-    return out;
+    return recordsOf(spec, r && r.values ? r.values : []);
+  }
+
+  /**
+   * The records of several tabs in ONE values:batchGet (a first load read 15 tabs in 15 calls), in the order of `specs`; each
+   * tab passes the header rule of readRows. A tab not created yet fails the whole batch with a 400: then every tab is read
+   * alone and a missing one reads as empty (other errors surface). A single tab is a plain readRows
+   */
+  async readMany(specs: readonly TabSpec<any>[]): Promise<unknown[][]> {
+    if (specs.length === 0) return [];
+    const alone = async (): Promise<unknown[][]> => Promise.all(specs.map((spec) => this.readRows(spec).catch((e: unknown): unknown[] => { if (statusOf(e) === 400) return []; throw e; })));
+    if (specs.length === 1) return alone();
+    const ranges = specs.map((spec) => 'ranges=' + enc(spec.name, 'A1:' + spec.lastCol)).join('&');
+    let r: { valueRanges?: { values?: unknown[][] }[] };
+    try {
+      r = await this.call('GET', this.base + '/values:batchGet?' + ranges + '&valueRenderOption=UNFORMATTED_VALUE&majorDimension=ROWS', undefined, 'read ' + specs.map((spec) => spec.name).join(', '));
+    } catch (e) {
+      if (statusOf(e) === 400) return alone();
+      throw e;
+    }
+    const got = r && r.valueRanges ? r.valueRanges : [];
+    if (got.length !== specs.length) return alone();
+    return specs.map((spec, i) => recordsOf(spec, got[i]!.values ?? []));
   }
 
   /** Every record of a tab with its sheet row number, and the last row that holds anything (1 = only the header). Rows without an id are skipped. */
@@ -464,6 +479,17 @@ function checkHeader<T>(spec: Pick<TabSpec<T>, 'name' | 'columns' | 'earlier'>, 
     throw new SheetsError(`${spec.name}: its header differs from this version (${ours.slice(0, 4).join(', ')}…): update the script and the page to the same version, or rename the tab to start it fresh`, 409);
   }
   return empty;
+}
+
+/** the records of a tab read from A1: row 1 must pass the header rule (checkHeader), the rows without an id are skipped */
+function recordsOf<T>(spec: TabSpec<T>, values: unknown[][]): T[] {
+  checkHeader(spec, (values[0] ?? []).map((v) => String(v)));
+  const out: T[] = [];
+  values.slice(1).forEach((row) => {
+    const rec = spec.fromRow(row);
+    if (rec) out.push(rec);
+  });
+  return out;
 }
 
 function dedupe<T>(spec: TabSpec<T>, records: T[]): T[] {
