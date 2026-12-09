@@ -43,11 +43,12 @@ test('the Accounts table: two accounts, then their Total; Daily and Total on eve
     expect(r.querySelector('[data-gl="day"]')!.textContent).toContain('Daily');
     expect(r.querySelector('[data-gl="total"]')!.textContent).toContain('Total');
   });
-  // the Balance card: Total G/L right under Today, with the sums' dollars
+  // the Balance card: Total G/L in the facts on the right, right under Total return, with the sums' dollars
   const lines = Array.from(document.querySelectorAll('[data-card="balance"] tr')).map((tr) => tr.textContent ?? '');
-  const today = lines.findIndex((l) => l.endsWith('Today'));
-  expect(lines[today + 1]).toContain('Total G/L');
-  expect(lines[today + 1]).toContain(usd(Math.abs(sums.totalGl)));
+  const ret = lines.findIndex((l) => l.startsWith('Total return'));
+  expect(lines[ret + 1]).toContain('Total G/L');
+  expect(lines[ret + 1]).toContain(usd(Math.abs(sums.totalGl)));
+  expect(lines.some((l) => l.endsWith('Total G/L'))).toBe(false);
   // every line has its beta, the grand total too: over all the shown positions, a button to the breakdown like an account's
   expect(rows().map((r) => !!r.querySelector('[data-beta-cell] [data-beta-button]'))).toEqual([true, true, true]);
   // made-up: one account holds cash 25.50 at 0 and AAAA 1000 at 1.5 (its beta 1500 / 1025.50 = 1.46), the other BBBB 800

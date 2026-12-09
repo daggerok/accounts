@@ -18,6 +18,7 @@ import { KindFilter } from './KindFilter';
 import { OrderPills, Pills } from './Pills';
 import { useFitRows } from './useFitRows';
 import { AccountBeta, AccountsBetaCell } from './BetaBreakdown';
+import { GainLoss } from './GainLoss';
 import { accountsBeta } from '../../shared/beta';
 import { AccountName, AccountRow, AccountsHead, AccountsTable } from './AccountRow';
 import { Card } from './Card';
@@ -149,12 +150,12 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
         series={balance} flows={flows} exact={exact} today={today} value={usd(tot.balance)}
         lines={<>
           <ChangeRow usd={tot.todayGl} pct={tot.todayGlPct} text={t('Today')} />
-          {/* Fidelity's Total gain/loss of the shown accounts: their positions' value over the cost basis (owner 2026-12-08) */}
-          <ChangeRow usd={tot.totalGl} pct={tot.totalGlPct} text={t('Total G/L')} hint={t('Total gain/loss')} />
           <PnlRows series={balance} flows={flows} exact={exact} />
         </>}
         facts={<>
-          <ReturnFacts facts={facts} />
+          {/* Fidelity's Total gain/loss of the shown accounts: their value over the cost basis, right under Total return
+              (owner 2026-12-08: "Total G/L must be moved to the right side", "Below Total return") */}
+          <ReturnFacts facts={facts} afterTotal={<FactRow name={t('Total G/L')} hint={t('Total gain/loss')}><GainLoss usd={tot.totalGl} pct={tot.totalGlPct} /></FactRow>} />
           <FactRow name={t('Cost basis')}>{usd(tot.costBasis)}</FactRow>
           <FactRow name={t('Cash (core)')}>{usd(tot.cash)}</FactRow>
           {tot.pending !== 0 && <FactRow name={t('Pending activity')} hint={t('Not settled yet: buys, sells and transfers in progress')}>{signedUsd(tot.pending)}</FactRow>}
