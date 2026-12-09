@@ -20,6 +20,7 @@ import type { AdpBalance, AdpStore, AdpTxn } from '../adp/mykplan';
 import type { PayYear, W2, WorkforceStore } from '../adp/workforce';
 import { statusOf, type ChunkPrint, type SheetsClient } from './client';
 import type { Cell, TabSpec } from './tabs';
+import { planUpsert } from './upsert-rows';
 import { ACCOUNTS, ADP_BALANCES, ADP_DAILY, ADP_TRANSACTIONS, BALANCES, BETAS, PERFORMANCE, POSITIONS, PRICE_RANGES, RANGE_COLUMNS, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED, UPDATES, WORKFORCE_PAY, WORKFORCE_W2, type BalanceRow, type BetaRow, type PositionRow, type PriceRangeRow, type TxnSyncedRow, type UpdateRow } from './tabs';
 
 // adp: the ADP 401k history, written from a mykplan tab (owner 2026-11-30); taxes: Fidelity's Tax Info YTD summary
@@ -79,7 +80,7 @@ export const balanceRows = (ds: Dataset): BalanceRow[] => {
 };
 
 // a stored row keeps the fields a new row of the same day does not have (a history value never wipes today's gains)
-const keepFilled = (stored: BalanceRow, incoming: BalanceRow): BalanceRow => {
+export const keepFilled = (stored: BalanceRow, incoming: BalanceRow): BalanceRow => {
   const out: BalanceRow = { ...stored };
   (Object.keys(incoming) as Array<keyof BalanceRow>).forEach((k) => { if (incoming[k] !== undefined) (out as unknown as Record<string, unknown>)[k] = incoming[k]; });
   return out;
@@ -88,13 +89,27 @@ const keepFilled = (stored: BalanceRow, incoming: BalanceRow): BalanceRow => {
 type Log = (line: string) => void;
 const byDate = (x: BalanceRow, y: BalanceRow): number => (x.date === y.date ? (x.account < y.account ? -1 : 1) : x.date < y.date ? -1 : 1);
 
-/** summary: the accounts now and the daily balances (history days plus today's row of each account) */
+/**
+ * summary: the accounts now and the daily balances (history days plus today's row of each account). The balances are
+ * edited by rows (review PERF6, upsert-rows.ts planUpsert): a changed row in place, new days under the last row, in one
+ * or two requests; the whole tab is merged and written again only when a new row sorts before the last stored one (a
+ * backfill of history, a new account on a stored day) or the stored rows are out of order
+ */
 export async function pushSummary(client: SheetsClient, ds: Dataset, log: Log): Promise<void> {
   if (!ds.accounts.length) return;
   const a = await client.writeAll(ACCOUNTS, ds.accounts);
   log(`${ACCOUNTS.name}: ${a.written} rows`);
-  const b = await client.upsertById(BALANCES, balanceRows(ds), { merge: keepFilled, sort: byDate });
-  log(`${BALANCES.name}: ${b.inserted} new, ${b.updated} updated, ${b.total} rows`);
+  const rows = balanceRows(ds);
+  const tab = await client.ensureTab(BALANCES);
+  const { rows: stored, last } = await client.readRowsAt(BALANCES);
+  const plan = planUpsert(BALANCES, stored, last, rows, keepFilled, byDate);
+  if (!plan) {
+    const b = await client.upsertById(BALANCES, rows, { merge: keepFilled, sort: byDate });
+    log(`${BALANCES.name}: ${b.inserted} new, ${b.updated} updated, ${b.total} rows (written whole)`);
+    return;
+  }
+  if (plan.updates.length || plan.appends.length) await client.writeRowEdits(BALANCES, tab, { updates: plan.updates, clears: [], appendAt: plan.appendAt, appends: plan.appends });
+  log(`${BALANCES.name}: ${plan.inserted} new, ${plan.updated} updated (${plan.updates.length} changed), ${plan.total} rows`);
 }
 
 /** positions: the common columns with every field in JSON */
