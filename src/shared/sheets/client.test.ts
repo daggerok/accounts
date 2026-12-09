@@ -4,8 +4,9 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { CHUNK_CHARS, SheetsClient, chunkPrintsOf, setChunkChars, setRetrySleep, type ChunkPrint, type FetchLike } from './client';
 import { fakeSheets, type FakeCall } from './fake-sheets';
-import { TRANSACTIONS as FIDELITY_TRANSACTIONS, columnLetter, defineTab } from './tabs';
+import { BALANCES, POSITIONS, TRANSACTIONS as FIDELITY_TRANSACTIONS, columnLetter, defineTab } from './tabs';
 import type { Txn } from '../transactions';
+import type { TabSpec } from './tabs';
 
 // a record shape of 11 columns (A..K) for the generic client tests (the client knows nothing about fidelity data)
 interface Transaction { id: string; activityDate: string; payCheckDate?: string; fund: string; source?: string; type: string; rawType: string; units?: number; price?: number; amount: number; origin: string }
@@ -61,6 +62,18 @@ describe('SheetsClient', () => {
     await c.ensureTab(TABS.tx);
     expect(fake.calls.filter((x) => x.url.endsWith(':batchUpdate'))).toHaveLength(1);
     expect(fake.calls.filter((x) => x.method === 'PUT')).toHaveLength(1);
+  });
+
+  test('a new tab gets exactly as many columns as its header', async () => {
+    const addSheetGrid = async (spec: TabSpec<any>): Promise<unknown> => {
+      const fake = fakeSheets();
+      const { c } = client(fake);
+      await c.ensureTab(spec);
+      const req = (fake.calls.find((x) => x.url.endsWith(':batchUpdate'))!.body as { requests: { addSheet: { properties: { gridProperties: unknown } } }[] }).requests[0]!;
+      return req.addSheet.properties.gridProperties;
+    };
+    expect(await addSheetGrid(BALANCES)).toEqual({ frozenRowCount: 1, columnCount: 8 });
+    expect(await addSheetGrid(POSITIONS)).toEqual({ frozenRowCount: 1, columnCount: 34 });
   });
 
   test('a tab with a header it had before is ours: the names are rewritten, the rows are kept', async () => {
