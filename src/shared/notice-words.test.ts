@@ -36,6 +36,7 @@ describe('notification words', () => {
     expect(lines(rangesRead(4, 5, true))).toEqual(['Google Sheets updated', 'Price ranges of funds: 4 of 5']);
     expect(lines(rangesRead(4, 5, false))).toEqual(['Price ranges of funds updated', 'Found: 4 of 5']);
     expect(lines(rangesFailed(3, 5, ['ranges.chart']))).toEqual(['Price ranges update failed', 'Found: 3 of 5', 'Failed: ranges.chart']);
+    expect(lines(rangesFailed(3, 5, ['a', 'b'])).slice(2)).toEqual(['Failed: a', 'Failed: b']);
     expect(lines(jobFailed('ranges', new Error('HTTP 500')))).toEqual(['Price ranges read failed', 'HTTP 500']);
     expect(lines(jobFailed('positions', new Error('no grid')))).toEqual(['Positions update failed', 'no grid']);
     expect(say(sheetsFailed('x'.repeat(500))).length).toBeLessThan(260);

@@ -93,7 +93,7 @@ export const NOTICE_CATALOG: readonly CatalogEntry[] = [
   ...logins('adp', 'ADP'),
   // the viewer's own: the browser blocked the Fidelity window, cards that glowed with new data
   own('warning', BLOCKED_WINDOW),
-  own('ok', updateWords(['Balance', 'Positions']), 'fidelity'),
+  own('ok', updateWords(['Balance', 'Positions'], 'fidelity'), 'fidelity'),
   // the take profit notice of the Sweeps (app/sweep-notice.ts): made-up symbols, more than a notice holds
   own('ok', sweepSell(['AAAA', 'BBBB', 'CCCC', 'DDDD', 'EEEE', 'FFFF', 'GGGG'].map((symbol, i) => ({ symbol, chips: i ? 'PWH' : 'ATH PMH' }))), 'fidelity'),
   // the Stocks sector P/E history mirrored into the sheet: new or changed rows, nothing new, a failure
