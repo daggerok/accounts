@@ -4,11 +4,10 @@ import type { Account, Dataset } from '../../shared/model';
 import type { AdpSourceChip } from '../app/adp-sources';
 import { summaryMode, summarySections } from '../app/combined';
 import { t } from '../app/i18n';
-import { prefs } from '../app/prefs';
 import { AdpSummary } from './AdpSummary';
 import { CombinedSummary } from './CombinedSummary';
 import { Summary } from './Summary';
-import { useStore } from './useStore';
+import { usePref } from './useStore';
 
 // Summary of the scope tree (owner 2026-12-03): Fidelity alone is exactly today's Fidelity Summary, the 401k alone today's
 // ADP Summary, both: a Separate | Combined switch (Combined first, remembered: the owner took Fable's pick), Separate =
@@ -33,7 +32,7 @@ export function ScopeSummary({ ds, accounts, adp, hidden, title, fidelityTitle, 
   ds: Dataset | null; accounts: Account[]; adp: AdpStore | null; hidden: readonly AdpSourceChip[];
   title: string; fidelityTitle: string; titleHint?: string; today: string;
 }) {
-  const view = useStore(prefs).summaryView;
+  const view = usePref('summaryView');
   const fidelity = ds && accounts.length ? ds : null;
   const mode = summaryMode({ fidelity: !!fidelity, k401: !!adp }, view);
   // the sources are as far apart as the cards inside them (16 px, 24 px from lg: Summary's columns gap and card margin;

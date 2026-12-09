@@ -12,13 +12,13 @@ import { MoreRow, useGrowingRows } from './useGrowingRows';
 import { TONE_CLASS } from './taxTone';
 import { PayNotes } from './PayNotes';
 import { shelterOf } from '../../shared/tax';
-import { prefs, setPrefs } from '../app/prefs';
+import { setPrefs } from '../app/prefs';
 import { ActivityPeriods } from './ActivityPeriods';
 import { NoMatch, TypedHead, type HeadColumn } from './TypedHead';
 import { ZOOM_HEAD } from './ZoomTable';
 import { DASH, maskAccount, pct, qty, siteDate, usd } from '../app/format';
 import { useFill } from './useFill';
-import { useStore } from './useStore';
+import { usePrefs } from './useStore';
 import { useTypedTable } from './useTypedTable';
 import { usePulse } from './usePulse';
 import { GutterScrollbars } from './GutterScrollbars';
@@ -66,7 +66,7 @@ const RIGHT = ['distYield', 'amount', 'dripShares', 'dripPrice', 'dripUsd'];
 const CARD_PAD = 22; // the card's bottom padding and its borders: the rows end that far above the footer, the card at it
 
 export const Activity = memo(function Activity({ ds, accounts, store, today }: { ds: Dataset; accounts: Account[]; store: TxnStore | null; today: string }) {
-  const pr = useStore(prefs);
+  const pr = usePrefs('activityPeriod');
   const box = useRef<HTMLDivElement>(null);
   const { fill } = useFill(box, undefined, 240, !!store);
   const names = useMemo(() => new Map(ds.accounts.map((a) => [a.number, a.name] as [string, string])), [ds.accounts]);

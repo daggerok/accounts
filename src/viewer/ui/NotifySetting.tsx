@@ -2,12 +2,12 @@
 import { t } from '../app/i18n';
 import { CORNER_ARROW, NOTICE_CORNERS } from '../app/notice-corner';
 import { openNotices } from '../app/notices-page';
-import { prefs, setPrefs } from '../app/prefs';
+import { setPrefs } from '../app/prefs';
 import { NotifyButton, PanelButton } from './IconButtons';
 import { Pills } from './Pills';
 import { SettingRow } from './SettingRow';
 import { Toggle } from './Toggle';
-import { useStore } from './useStore';
+import { usePref } from './useStore';
 
 // 🔔 Notifications in ⚙️ (owner 2026-11-25: off by default, "user can change"): the same switch as 🔔 on the Fidelity
 // panel, kept in the script's storage; needs the script, which sends them. One button whose icon is the state
@@ -25,7 +25,7 @@ export function PanelSetting({ userscript }: { userscript: string | null }) {
 // ↗ top right (the default), ↘ bottom right, ↖ top left, ↙ bottom left (app/notice-corner.ts); the app's own popups
 // (Sheets updated, errors) follow it too, so it works without the script
 export function NotifySetting({ userscript }: { userscript: string | null }) {
-  const at = useStore(prefs).noticesAt;
+  const at = usePref('noticesAt');
   const corner = <span title={t('Where the popups appear')}><Pills items={NOTICE_CORNERS} value={at} label={t('Where the popups appear')} labelOf={(c) => CORNER_ARROW[c]} onChange={(c) => setPrefs({ noticesAt: c })} /></span>;
   return (
     <SettingRow control={<><NotifyButton userscript={userscript} />{corner}</>}>
@@ -48,7 +48,7 @@ export function NoticesMapSetting() {
 // on, a held position whose last week or month closed back below a swept high, or a month below its all-time high, pops
 // up once for that symbol, chip and candle. A notice of the viewer itself: it needs no script
 export function SweepNoticeSetting() {
-  const on = useStore(prefs).sweepNotices;
+  const on = usePref('sweepNotices');
   return (
     <SettingRow control={<Toggle value={on ? 'on' : 'off'} label={t('Take profit notifications')} a={{ value: 'off', text: '🔕', title: t('Switch the take profit notifications off') }} b={{ value: 'on', text: '🔔', title: t('Switch the take profit notifications on') }} onChange={(v) => setPrefs({ sweepNotices: v === 'on' })} />}>
       {t('Tell me when a held position closes back below a swept week, month or all-time high')}

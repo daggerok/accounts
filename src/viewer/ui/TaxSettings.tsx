@@ -3,7 +3,6 @@ import { payOfYear } from '../../shared/adp/workforce';
 import { RULES_2026 } from '../../shared/tax-rules-2026';
 import { dataset, workforce } from '../app/data';
 import { t } from '../app/i18n';
-import { prefs } from '../app/prefs';
 import { MAX_DEPENDENTS, adpAmount, household, householdFor, saveHousehold, settingsYear, typedAmount, type AdpField } from '../app/tax-household';
 import { DEFAULT_HOUSEHOLD } from '../app/taxes';
 import { shownYear, taxYears } from '../app/taxes-page';
@@ -12,7 +11,7 @@ import { AmountField } from './AmountField';
 import { usd0 } from '../app/format';
 import { Pills } from './Pills';
 import { SettingRow } from './SettingRow';
-import { useStore } from './useStore';
+import { usePrefs, useStore } from './useStore';
 
 // ⚙️ Settings -> Taxes: the household the Fidelity Taxes page counts for (app/tax-household.ts). Each line says where
 // its default comes from (owner 2026-12-03: the gross wages, two children counted for New Jersey only, the standard
@@ -24,7 +23,7 @@ type DeductionKind = (typeof DEDUCTIONS)[number];
 export function TaxSettings() {
   const h = useStore(household);
   const ds = useStore(dataset).ds;
-  const pr = useStore(prefs);
+  const pr = usePrefs('taxYear');
   const wf = useStore(workforce);
   const year = settingsYear(shownYear(taxYears(ds?.taxSummary), pr.taxYear), (wf?.years ?? []).map((y) => y.year));
   const pay = payOfYear(wf, year);

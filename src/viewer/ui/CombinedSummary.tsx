@@ -10,7 +10,6 @@ import { transactions } from '../app/data';
 import type { Slice } from '../app/derive';
 import { lang, t } from '../app/i18n';
 import { fidelityFlows } from '../app/pnl';
-import { prefs } from '../app/prefs';
 import { pulseKey, type PulseMark } from '../app/pulse';
 import { mergeSeries, periodChange, sumUsd, type Series } from '../app/series';
 import { spanBounds } from '../app/spans';
@@ -25,7 +24,7 @@ import { GainLoss } from './GainLoss';
 import { EdgeScrollRow } from './EdgeScrollRow';
 import { CheckLine, How } from './HowCheck';
 import { maskAccount, pct, signedPct, signedUsd, usd } from '../app/format';
-import { useStore } from './useStore';
+import { usePrefs, useStore } from './useStore';
 
 // The Combined Summary of Fidelity and the 401k (the scope tree plan, owner 2026-12-03: "where data can be combined" one
 // set of numbers, "mathematically everything should be correct"): Balance, Accounts with the 401k as a row, Profit and
@@ -48,7 +47,7 @@ function Money({ v }: { v: number | null }) {
 
 export const CombinedSummary = memo(function CombinedSummary({ ds, accounts, adp, title, today }: { ds: Dataset; accounts: Account[]; adp: AdpStore; title: string; today: string }) {
   useStore(lang);
-  const pr = useStore(prefs);
+  const pr = usePrefs('mixPeriod');
   const txns = useStore(transactions);
   const base = useMemo(() => summaryBase(ds, accounts), [ds, accounts]);
   const numbers = useMemo(() => accounts.map((a) => a.number), [accounts]);

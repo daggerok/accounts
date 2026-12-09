@@ -1,9 +1,9 @@
 import { hasSwitch, summaryMode } from '../app/combined';
 import { t } from '../app/i18n';
-import { SUMMARY_VIEWS, prefs, setPrefs } from '../app/prefs';
+import { SUMMARY_VIEWS, setPrefs } from '../app/prefs';
 import { Pills } from './Pills';
 import { animate } from './animate';
-import { useStore } from './useStore';
+import { usePref } from './useStore';
 
 /**
  * Combined | Separate of the Summary with both Fidelity and the 401k in the scope, in the tabs panel on the right after
@@ -13,7 +13,7 @@ import { useStore } from './useStore';
  * the panel; owner 2026-12-06: "inconsistent spacing")
  */
 export function SummaryViewSwitch({ have }: { have: { fidelity: boolean; k401: boolean } }) {
-  const view = useStore(prefs).summaryView;
+  const view = usePref('summaryView');
   if (!hasSwitch(summaryMode(have, view))) return null;
   const words = view === 'combined'
     ? t('One set of numbers for everything ticked, then what cannot be combined')

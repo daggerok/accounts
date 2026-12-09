@@ -24,7 +24,7 @@ import { activeFilters, columnTypes, nextSort, rowTest, withFilter, withType } f
 import { NoMatch, TypedHead, type HeadColumn, type TableControl } from './TypedHead';
 import { lang, t } from '../app/i18n';
 import { DEFAULT_PREFS, prefs, setPrefs } from '../app/prefs';
-import { useStore } from './useStore';
+import { usePrefs, useStore } from './useStore';
 import { PHONE_QUERY, useMedia } from './useMedia';
 import { useFill } from './useFill';
 import { PHONE_EDGE, PHONE_SYMBOL_W, columnWidth, nameRoom, phoneColumnWidth } from '../app/fit';
@@ -298,7 +298,7 @@ interface Line { key: string; cls: string; cells: () => React.ReactNode }
 // `onAsk`: what a scroll of the rows asks of the page on a phone (app/squash.ts); `layout` changes when the page around
 // the table changed its height, so the table measures its room again
 export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }: { ds: Dataset; accounts: Account[]; onAsk?: (ask: 'squash' | 'open') => void; layout?: unknown }) {
-  const pr = useStore(prefs);
+  const pr = usePrefs('columns', 'filters', 'hidden', 'merge', 'search', 'sort', 'types');
   // the column names are words: built again on a switch of the language only, not on every draw (~93 columns, ~250 t())
   const language = useStore(lang);
   const [showCols, setShowCols] = useState(false);

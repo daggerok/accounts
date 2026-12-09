@@ -25,7 +25,7 @@ import { TvChart } from './TvChart';
 import { TvShield } from './TvShield';
 import { useCompanyName } from './useCompanyName';
 import { useEmbedLoading } from './useEmbedLoading';
-import { useStore } from './useStore';
+import { usePrefs, useStore } from './useStore';
 import { Zoom, ZOOM_SUB } from './Zoom';
 
 // The Fundamentals cell of Positions (owner 2026-12-01: just an arrow; an ETF a disabled one until the ETFs hub has a
@@ -118,7 +118,7 @@ function FundamentalsWindow({ p, open, kept, title, from, onClose }: { p: Positi
   const go = (to: FundView, w: DeckWhy): void => { setWhy(w); setPrefs({ fundamentalsView: to }); };
   const [seen, setSeen] = useState({ chart: false, page: false });
   const language = useStore(lang);
-  const pr = useStore(prefs);
+  const pr = usePrefs('fundamentalsBefore', 'fundamentalsIntervals', 'fundamentalsSplit', 'fundamentalsView', 'tvShield');
   const [charts, chartsWidth] = useWidth<HTMLElement>();
   // the words only while they fit on the title's line (owner 2026-12-03: "if we make window smaller we should start seeing
   // M W D", then "you started shortener too early", "lets start short charts M W D first, then F and C"): every look of the

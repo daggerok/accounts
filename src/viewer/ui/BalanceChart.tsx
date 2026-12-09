@@ -17,7 +17,7 @@ import { Pills } from './Pills';
 import { ChangeRow } from './BalanceHead';
 import { GainLoss } from './GainLoss';
 import { useBoxHeight } from './useBoxHeight';
-import { useStore } from './useStore';
+import { usePrefs } from './useStore';
 
 // the name of a P&L line: the period itself, All as "All-time" (owner 2026-11-30: "instead of All-time gain -> All-time";
 // Fidelity's "1Y balance change" went with the balance change)
@@ -41,7 +41,7 @@ export type { PeriodPref };
 // `exact`: the site's own P&L of a period when it has one (Fidelity's investment results), else the estimate from the flows
 export type Exact = (p: Period) => { change: number; pct: number | null } | null;
 export function PnlRows({ series, of = 'period', flows, exact }: { series: Point[]; of?: PeriodPref; flows: Flows; exact?: Exact }) {
-  const pr = useStore(prefs);
+  const pr = usePrefs(of);
   const chosen = shownPeriod(series, pr[of]);
   return (
     <>
@@ -79,7 +79,7 @@ export function BalanceChart({ series, big, empty, of = 'period', flows, exact, 
   series: Point[]; big?: boolean; empty?: string; of?: PeriodPref; flows: Flows; exact?: Exact; tall?: number;
   sources?: readonly FlowSource[]; source?: string; today?: string; progress?: DaysProgress | null; scope?: string;
 }) {
-  const pr = useStore(prefs);
+  const pr = usePrefs('balanceChart', of);
   const room = useRef<HTMLDivElement>(null);
   // only the periods the series covers, then All; a chosen period the series does not cover draws All
   const period = shownPeriod(series, pr[of]);
