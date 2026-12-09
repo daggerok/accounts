@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { describe, expect, test } from 'bun:test';
-import { SECTOR_PE_TAB, cellsOf, diffRows, docStamp, rowId, rowsOfDoc, sameRow, type SectorPeRow, type StoredRow } from './sector-pe';
+import { SECTOR_PE_TAB, cellsOf, diffRows, docAsOf, docStamp, isStaleFeed, rowId, rowsOfDoc, sameRow, workdaysAfter, type SectorPeRow, type StoredRow } from './sector-pe';
 
 const point = (date: string, pe: number | null, extra: Record<string, unknown> = {}) => ({
   date, pe, earningsYield: pe ? 100 / pe : null, forwardPe: null, coverage: 0.97, basis: 'quarter', membership: 'then', method: 1, n: 40, members: 41, cap: 1e12, netIncome: 5e10, ...extra,
@@ -10,7 +10,7 @@ const doc = () => ({
   asOf: '2026-12-07',
   indexes: { spy: { id: 'spy', now: point('2026-12-07', 22), monthly: [point('2026-11-30', 21)], weekly: [] } },
   sectors: {
-    tech: { id: 'tech', now: point('2026-12-07', 30, { forwardPe: 27 }), monthly: [point('2026-10-31', 29), point('2026-11-30', null)], weekly: [point('2026-12-04', 30)] },
+    tech: { id: 'tech', now: point('2026-12-07', 30, { forwardPe: 27, forwardCoverage: 0.976 }), monthly: [point('2026-10-31', 29), point('2026-11-30', null)], weekly: [point('2026-12-04', 30)] },
   },
 });
 
@@ -26,8 +26,12 @@ describe('rowsOfDoc', () => {
   test('maps the document fields to the columns, n/m (null) is an empty cell', () => {
     const rows = rowsOfDoc(doc())!;
     const now = rows.find((r) => r.id === '2026-12-07|tech|now')!;
-    expect(SECTOR_PE_TAB.columns).toEqual(['id', 'date', 'group', 'granularity', 'pe', 'earnings_yield', 'forward_pe', 'coverage', 'basis', 'membership', 'members', 'cap', 'ttm_net_income', 'method']);
-    expect(cellsOf(now)).toEqual(['2026-12-07|tech|now', '2026-12-07', 'tech', 'now', 30, 100 / 30, 27, 0.97, 'quarter', 'then', 41, 1e12, 5e10, 1]);
+    // counted and forward_coverage were appended at the end (FUND1): an older tab only grows
+    expect(SECTOR_PE_TAB.columns).toEqual(['id', 'date', 'group', 'granularity', 'pe', 'earnings_yield', 'forward_pe', 'coverage', 'basis', 'membership', 'members', 'cap', 'ttm_net_income', 'method', 'counted', 'forward_coverage']);
+    expect(cellsOf(now)).toEqual(['2026-12-07|tech|now', '2026-12-07', 'tech', 'now', 30, 100 / 30, 27, 0.97, 'quarter', 'then', 41, 1e12, 5e10, 1, 40, 0.976]);
+    expect(now.forwardCoverage).toBe(0.976);
+    // a month row has no forward coverage: an empty cell
+    expect(cellsOf(rows.find((r) => r.id === '2026-10-31|tech|month')!).slice(-2)).toEqual([40, '']);
     const nm = rows.find((r) => r.id === '2026-11-30|tech|month')!;
     expect(cellsOf(nm).slice(4, 7)).toEqual(['', '', '']);
   });
@@ -82,5 +86,26 @@ describe('docStamp', () => {
     const other = doc();
     other.sectors.tech.now = point('2026-12-07', 31) as never;
     expect(docStamp(other, rowsOfDoc(other)!)).not.toBe(docStamp(doc(), rows));
+  });
+});
+
+describe('a stopped feed (FUND2)', () => {
+  test('workdays after a date, weekends left out', () => {
+    expect(workdaysAfter('2026-12-04', '2026-12-07')).toBe(1); // Fri -> Mon
+    expect(workdaysAfter('2026-12-04', '2026-12-06')).toBe(0); // Fri -> Sun
+    expect(workdaysAfter('2026-11-27', '2026-12-08')).toBe(7);
+    expect(workdaysAfter('2026-12-08', '2026-12-08')).toBe(0);
+  });
+  test('stale when the document is more than 3 workdays old', () => {
+    expect(isStaleFeed('2026-11-27', '2026-12-08')).toBe(true);
+    expect(isStaleFeed('2026-12-02', '2026-12-08')).toBe(true); // Thu, Fri, Mon, Tue = 4
+    expect(isStaleFeed('2026-12-03', '2026-12-08')).toBe(false); // Fri, Mon, Tue = 3
+    expect(isStaleFeed('2026-12-04', '2026-12-07')).toBe(false);
+    expect(isStaleFeed('', '2026-12-08')).toBe(false);
+  });
+  test('the date of a document: its asOf, else its latest now row', () => {
+    expect(docAsOf(doc(), rowsOfDoc(doc())!)).toBe('2026-12-07');
+    const { asOf: _drop, ...bare } = doc();
+    expect(docAsOf(bare, rowsOfDoc(bare)!)).toBe('2026-12-07');
   });
 });
