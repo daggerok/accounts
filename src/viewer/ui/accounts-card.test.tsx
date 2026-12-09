@@ -15,7 +15,7 @@ beforeAll(() => {
 });
 afterAll(() => GlobalRegistrator.unregister());
 
-test('the Accounts table: two accounts, then their Grand total; Daily and Total on every line; Total G/L on the Balance card', async () => {
+test('the Accounts table: two accounts, then their Total; Daily and Total on every line; Total G/L on the Balance card', async () => {
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { Summary } = await import('./Summary');
@@ -33,10 +33,12 @@ test('the Accounts table: two accounts, then their Grand total; Daily and Total 
   expect(rows().map((r) => r.getAttribute('data-account-row'))).toEqual(['account', 'account', 'total']);
   const total = rows()[2]!;
   const sums = totalsOf(ds.accounts);
-  expect(total.querySelector('[data-account-name]')!.textContent).toBe('Grand total (2 accounts)');
+  expect(total.querySelector('[data-account-name]')!.textContent).toBe('Total 2 accounts');
   expect(total.textContent).toContain(usd(sums.balance));
-  // an account: its name and the masked number in brackets
-  expect(rows()[0]!.querySelector('[data-account-name]')!.textContent).toBe(`${ds.accounts[0]!.name} (${maskAccount(ds.accounts[0]!.number)})`);
+  // an account: its name and the masked number after it (owner 2026-12-08: "Elena ROTH IRA ***0730")
+  expect(Array.from(rows()[0]!.querySelectorAll('[data-account-name] > span > span')).map((x) => x.textContent)).toEqual([ds.accounts[0]!.name, maskAccount(ds.accounts[0]!.number)]);
+  // a long name ends in … and the number stays whole
+  expect(rows()[0]!.querySelector('[data-account-name] .truncate')!.textContent).toBe(ds.accounts[0]!.name);
   rows().forEach((r) => {
     expect(r.querySelector('[data-gl="day"]')!.textContent).toContain('Daily');
     expect(r.querySelector('[data-gl="total"]')!.textContent).toContain('Total');

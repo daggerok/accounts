@@ -16,7 +16,7 @@ const label = 'mr-1.5 text-muted @xl:hidden';
 export function AccountsTable({ children }: { children: ReactNode }) {
   return (
     <div className="@container">
-      <div className="grid grid-cols-1 gap-x-3 divide-y divide-slate-100 @xl:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto] dark:divide-slate-800" data-accounts-table>{children}</div>
+      <div className="grid grid-cols-1 gap-x-3 @xl:gap-x-2 divide-y divide-slate-100 @xl:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto] dark:divide-slate-800" data-accounts-table>{children}</div>
     </div>
   );
 }
@@ -33,13 +33,26 @@ export function AccountsHead() {
   );
 }
 
+/**
+ * An account's name and its masked number on one line (owner 2026-12-08: "Elena ROTH IRA ***0730", then "can be changed
+ * to something like this: Elena ROT.. ***0730"): when the column is too narrow the name ends in … and the number stays
+ * whole; the full name and number in the tooltip
+ */
+export function AccountName({ name, mask, hint }: { name: string; mask: string; hint: string }) {
+  return (
+    <span className="flex min-w-0 gap-1" title={`${name} · ${hint}`}>
+      <span className="truncate">{name}</span><span className="shrink-0 font-normal text-muted">{mask}</span>
+    </span>
+  );
+}
+
 // `side`: the beta cell, of an account or of all the shown accounts
 export function AccountRow({ name, balance, todayGl, todayGlPct, totalGl, totalGlPct, side, total }: {
   name: ReactNode; balance: Num; todayGl: Num; todayGlPct: Num; totalGl: Num; totalGlPct: Num; side?: ReactNode; total?: boolean;
 }) {
   const gain = `col-span-2 col-start-1 justify-self-end text-xs @xl:col-span-1 @xl:row-start-1 @xl:text-sm ${cell}`;
   return (
-    <div className={`grid grid-cols-[minmax(0,1fr)_auto_2.75rem] items-center gap-x-3 py-2 text-sm @xl:col-span-full @xl:grid-cols-subgrid ${total ? 'font-semibold' : ''}`} data-account-row={total ? 'total' : 'account'}>
+    <div className={`grid grid-cols-[minmax(0,1fr)_auto_2.75rem] items-center gap-x-3 py-2 @xl:gap-x-2 text-sm @xl:col-span-full @xl:grid-cols-subgrid ${total ? 'font-semibold' : ''}`} data-account-row={total ? 'total' : 'account'}>
       <div className={`col-start-1 row-start-1 min-w-0 ${total ? '' : 'font-medium'}`} data-account-name>{name}</div>
       <div className={`num col-start-2 row-start-1 ${cell}`}>{usd(balance)}</div>
       <div className={`row-start-2 @xl:col-start-3 ${gain}`} title={t("Today's gain/loss")} data-gl="day"><span className={label}>{t('Daily')}</span><GainLoss usd={todayGl} pct={todayGlPct} /></div>
