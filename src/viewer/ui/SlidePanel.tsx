@@ -3,13 +3,14 @@ import { useEffect, useRef, useState } from 'react';
 import { t } from '../app/i18n';
 import { panelRoom, pressCloses, zoomOpen } from '../app/overlay';
 import { GutterScrollbars } from './GutterScrollbars';
+import { Z } from './layers';
 
 // A panel that slides down under the toolbar and back up (pattern slide-down-panels, its overlay form): it lies OVER the
 // page (owner 2026-12-03: "do not move whole page content when we open settings ... slide down like now, but on top of
 // current site ... less blinks and jumps"), so the tabs, the cards and the tables stay where they are and measure nothing
 // again. It takes no room (a sticky box of no height under the navbar), is as tall as its content up to the footer strip
 // and scrolls inside past that. ⚙️, ✕, Esc and a press on the page under it close it. `tools` sit right after the title
-// (the Settings resets, owner 2026-11-24). Above the gutter scrollbars (z 40), under the ⤢ windows and the 🔔 popups (z 50)
+// (the Settings resets, owner 2026-11-24). Above the gutter scrollbars (z 15), under the ⤢ windows (z 50) and the 🔔 popups (z 60), the ladder is ui/layers.ts
 export function SlidePanel({ open, title, onClose, id, children, tools }: { open: boolean; title: string; onClose: () => void; id: string; children: React.ReactNode; tools?: React.ReactNode }) {
   const box = useRef<HTMLElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -54,7 +55,7 @@ export function SlidePanel({ open, title, onClose, id, children, tools }: { open
   }, [open, id]);
 
   return (
-    <div className="sticky top-0 z-[45] h-0" data-overlay={id}>
+    <div className={`sticky top-0 ${Z.panel} h-0`} data-overlay={id}>
       {/* the gap above is padding inside the sliding part, so it opens and closes with the panel in one motion (owner
           2026-11-23: the gap vanished first and the panel slid up after it, a visible jump); closed it is inert, like the
           folded accounts strip: its fields leave the Tab order and the screen reader */}

@@ -10,6 +10,7 @@ import { prefs } from '../app/prefs';
 import { CORNER_BUTTON, CloseIcon } from './icons';
 import { NoticeDot, NoticeSiteLabel, useNoticeLines } from './NoticeParts';
 import { useStore } from './useStore';
+import { Z } from './layers';
 
 // The popups of 🔔 (shared/notice.ts; owner 2026-11-25: "success color - our theme, red color - error"): a success closes
 // by itself, an error stays until ✕. Where and how (owner 2026-11-25: "toast should appears on top right", "it should
@@ -166,7 +167,7 @@ export function Notices() {
   // window's corner one gutter from its edges, over the footer; above the ⤢ windows (z 50) and the Settings panel (45)
   const topStyle = spot ? { top: spot.top, width: spot.width, ...(left ? { left: spot.side } : { right: spot.side }) } : undefined;
   const stack = (
-    <div className={`pointer-events-none fixed z-[60] flex flex-col gap-2 ${bottom ? `bottom-4 w-[min(26rem,calc(100%-2rem))] lg:bottom-6 ${left ? 'left-4 lg:left-6' : 'right-4 lg:right-6'}` : spot ? '' : `top-4 w-[min(26rem,calc(100%-2rem))] ${left ? 'left-4' : 'right-4'}`}`} style={bottom ? undefined : topStyle} data-notices data-notices-at={at}>
+    <div className={`pointer-events-none fixed ${Z.notice} flex flex-col gap-2 ${bottom ? `bottom-4 w-[min(26rem,calc(100%-2rem))] lg:bottom-6 ${left ? 'left-4 lg:left-6' : 'right-4 lg:right-6'}` : spot ? '' : `top-4 w-[min(26rem,calc(100%-2rem))] ${left ? 'left-4' : 'right-4'}`}`} style={bottom ? undefined : topStyle} data-notices data-notices-at={at}>
       {/* the newest nearest the corner: a popup that comes while another is still shown takes its place and moves it away
           from the corner (owner 2026-11-25: "next should move down previous toast"); the store keeps them oldest first */}
       {noticeOrder(list, at).map((n) => <NoticeItem key={keyOf(n)} n={n} leaving={gone.indexOf(keyOf(n)) >= 0} leave={leave} slot={slot} />)}
