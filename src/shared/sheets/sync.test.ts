@@ -9,6 +9,7 @@ import { SheetsClient, SheetsError } from './client';
 import { fakeSheets } from './fake-sheets';
 import { DATA_SETS, SET_TABS, balanceRows, betaRows, betasFromRows, rangeRows, rangesFromRows, candleRows, candlesFromRows, changedSets, readSets, datasetFromTabs, dayOf, fingerprint, parseSignal, positionRows, pushPositions, syncedRows, txnStoreFromTabs } from './sync';
 import { ACCOUNTS, ADP_BALANCES, ADP_DAILY, ADP_TRANSACTIONS, BALANCES, BETAS, POSITIONS, PRICE_CANDLES, PRICE_RANGES, TAB_NAMES, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED } from './tabs';
+import { sheetFields } from '../position-fields';
 import { taxSummaryRows, type TaxSummary } from '../tax-summary';
 import type { TxnStore } from '../transactions';
 
@@ -49,7 +50,8 @@ test('rows of the fidelity_* tabs round-trip and keep account numbers as text', 
   const rows = positionRows(ds);
   const back = POSITIONS.fromRow(POSITIONS.toRow(rows[1]!))!;
   expect(back).toMatchObject({ account: 'X10000001', symbol: 'AAAA', quantity: 2.5, exDate: '2026-12-12' });
-  expect(back.fields.market_cap_text).toBe('Large cap ($234.93B)');
+  expect(back.fields.market_cap_text).toBeUndefined(); // not a field the viewer reads: the column marketCapText carries it
+  expect(back.marketCapText).toBe('Large cap ($234.93B)');
   expect(POSITIONS.columns[0]).toBe('account_number');
   expect(POSITIONS.columns).toContain('cost_basis_total');
   const b = balanceRows(ds);
@@ -74,14 +76,15 @@ test('the sheet sets go into the shown dataset, the rest stays', () => {
   const days = balanceRows(ds).map((b) => BALANCES.fromRow(BALANCES.toRow(b))!);
   const full = datasetFromTabs(null, { accounts, positions, days })!;
   expect(full.builtAt).toBe(ds.builtAt);
-  expect(full.positions).toEqual(ds.positions);
+  const slimPositions = ds.positions.map((p) => ({ ...p, fields: sheetFields(p.fields) }));
+  expect(full.positions).toEqual(slimPositions);
   expect(Object.keys(full.history!).sort()).toEqual(['200000002', 'X10000001']);
   // a later summary only: new accounts and time, positions kept
   const later = accounts.map((a) => ({ ...a, balance: 1, asOf: '2026-11-22T00:00:00.000Z' }));
   const next = datasetFromTabs(full, { accounts: later, days: [] })!;
   expect(next.builtAt).toBe('2026-11-22T00:00:00.000Z');
   expect(next.accounts[0]!.balance).toBe(1);
-  expect(next.positions).toEqual(ds.positions);
+  expect(next.positions).toEqual(slimPositions);
   expect(next.history).toEqual(full.history); // no days in the sheet: the shown history stays
   expect(datasetFromTabs(null, { accounts: [], positions: [] })).toBeNull();
 });
@@ -324,4 +327,23 @@ test('the first load of every set asks for all its tabs in one batchGet first; t
   expect(fake.calls[0]!.url).toContain('/values:batchGet?');
   expect(tabs.accounts).toEqual([]);
   expect(tabs.adpDaily).toEqual([]);
+});
+
+const slim = (fields: Record<string, string | number>): ReturnType<typeof buildDataset> => ({
+  ...ds,
+  positions: [{ account: 'X10000001', kind: 'position', symbol: 'AAAA', description: 'ALPHA DEMO CORP', fields } as (typeof ds.positions)[number]],
+});
+
+test('only the fields the viewer reads go into the positions cell, and a dropped key changes no print', () => {
+  const a = slim({ volume: 10, meta_row_id: 7 });
+  const cell = POSITIONS.toRow(positionRows(a)[0]!).at(-1);
+  expect(cell).toBe('{"volume":10}');
+  expect(fingerprint('positions', { ds: a, store })).toBe(fingerprint('positions', { ds: slim({ volume: 10, meta_row_id: 8 }), store })!);
+  expect(fingerprint('positions', { ds: a, store })).not.toBe(fingerprint('positions', { ds: slim({ volume: 11, meta_row_id: 7 }), store })!);
+});
+
+test('an old tab row with extra keys in fields still reads with both keys', () => {
+  const row = POSITIONS.toRow(positionRows(slim({ volume: 10 }))[0]!);
+  row[row.length - 1] = '{"volume":10,"meta_row_id":7}';
+  expect(POSITIONS.fromRow(row)!.fields).toEqual({ volume: 10, meta_row_id: 7 });
 });

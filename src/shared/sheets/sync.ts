@@ -22,6 +22,7 @@ import type { PayYear, W2, WorkforceStore } from '../adp/workforce';
 import { statusOf, type ChunkPrint, type SheetsClient } from './client';
 import type { Cell, TabSpec } from './tabs';
 import { planUpsert } from './upsert-rows';
+import { sheetFields } from '../position-fields';
 import { ACCOUNTS, ADP_BALANCES, ADP_DAILY, ADP_TRANSACTIONS, BALANCES, BETAS, PERFORMANCE, POSITIONS, PRICE_CANDLES, PRICE_RANGES, RANGE_COLUMNS, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED, UPDATES, WORKFORCE_PAY, WORKFORCE_W2, type BalanceRow, type BetaRow, type PositionRow, type PriceCandleRow, type PriceRangeRow, type TxnSyncedRow, type UpdateRow } from './tabs';
 
 // adp: the ADP 401k history, written from a mykplan tab (owner 2026-11-30); taxes: Fidelity's Tax Info YTD summary
@@ -67,7 +68,7 @@ export function dayOf(ds: Dataset): string {
 }
 
 // each position with its own read time (review FT4): positions kept from an earlier read are not stamped with this one
-export const positionRows = (ds: Dataset): PositionRow[] => ds.positions.map((p) => ({ ...p, asOf: p.asOf ?? ds.builtAt }));
+export const positionRows = (ds: Dataset): PositionRow[] => ds.positions.map((p) => ({ ...p, fields: sheetFields(p.fields), asOf: p.asOf ?? ds.builtAt }));
 
 // every day of BalanceHistory (value only) plus today's row of each account with its gains, cost basis and cash
 export const balanceRows = (ds: Dataset): BalanceRow[] => {
@@ -243,7 +244,7 @@ export function fingerprint(set: DataSet, data: SetData): string | null {
   } else if (set === 'positions') {
     if (!data.ds?.positions.length) return null;
     // the read time is left out (review FT4): the same positions read again an hour later are not written again
-    json = JSON.stringify(data.ds.positions.map(({ asOf: _asOf, ...p }) => p));
+    json = JSON.stringify(positionRows(data.ds).map(({ asOf: _asOf, ...p }) => p));
   } else if (set === 'betas') {
     const betas = data.ds?.betas;
     if (!betas || !Object.keys(betas).length) return null;
