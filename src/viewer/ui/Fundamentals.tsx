@@ -9,6 +9,7 @@ import { shownPicked } from '../app/multi';
 import { asSplit, paneDir } from '../app/split';
 import { CHART_HEAD_STEPS, chartHeadLook, fitStep, headTitle } from '../app/head-fit';
 import { pickCompanyName } from '../app/company-name';
+import { headTabs } from '../app/embed-tabs';
 import { FUND_VIEWS, TV_INTERVALS, focusChart, tvChartUrl, unfocusChart, type FundView, type TvInterval } from '../app/tv-chart';
 import type { DeckWhy } from '../app/fund-deck';
 import { MultiPills } from './MultiPills';
@@ -25,6 +26,7 @@ import { TvChart } from './TvChart';
 import { TvShield } from './TvShield';
 import { useCompanyName } from './useCompanyName';
 import { useEmbedLoading } from './useEmbedLoading';
+import { useEmbedTabs } from './useEmbedTabs';
 import { usePrefs, useStore } from './useStore';
 import { Zoom, ZOOM_SUB } from './Zoom';
 
@@ -140,10 +142,14 @@ function FundamentalsWindow({ p, open, kept, title, from, onClose }: { p: Positi
   // with its Chart pill, a pull past its top or past its end (app/frame-loading.ts readEmbedGo)
   const stocksFrame = useRef<HTMLIFrameElement>(null);
   const pageLoad = useEmbedLoading(stocksFrame, frame ?? '', ticker ?? '', STOCKS_ORIGIN, !!frame && !!ticker && seen.page, (from) => go('chart', from));
-  // the company name after the ticker (app/company-name.ts): the Stocks file read when the window first opens, else
-  // Fidelity's description; nothing while the file loads
+  // the sections of the ticker page in the head (owner 2026-12-08: "then finally these chips", app/embed-tabs.ts): drawn
+  // only once the page said it hides its own title and strip, so they are never shown twice nor missing
+  const sections = useEmbedTabs(stocksFrame, frame ?? '', ticker ?? '', STOCKS_ORIGIN, !!frame && !!ticker && seen.page);
+  const strip = headTabs(sections.tabs);
+  // the company name after the ticker (app/company-name.ts): the name the page in the frame says, else the Stocks file
+  // read when the window first opens, else Fidelity's description; nothing while the file loads
   const feedName = useCompanyName(ticker, seen.chart || seen.page);
-  const name = pickCompanyName({ frame: '', feed: feedName, description: p.description ?? '' });
+  const name = pickCompanyName({ frame: sections.tabs?.name ?? '', feed: feedName, description: p.description ?? '' });
   if (!frame || !page || !ticker) return null;
   // several intervals at once (owner 2026-12-03), the charts in the order the chips were clicked, none chosen shows all
   // three M W D; the letters when the words do not fit ("on mobile use D W and M instead of full words")
@@ -196,6 +202,15 @@ function FundamentalsWindow({ p, open, kept, title, from, onClose }: { p: Positi
   const tools = (
     <>
       {controls(step, true)}
+      {/* the ticker page's sections, one chosen (the accounts track look, a choice of one): the rest of the line from sm up,
+          scrolling inside its own area; on a phone its own full line under the controls. Not measured in the looks, and
+          [contain:inline-size] keeps its pills out of the tools' content width (Zoom FLOW_TOOLS sm:min-w-max), else the
+          strip never scrolls and pushes ✕ out of the window */}
+      {!chart && strip.length > 0 && (
+        <Pills items={strip.map((s) => s.id)} value={sections.tabs?.active ?? ''} label={t('Sections of the ticker page')}
+          labelOf={(id) => strip.find((s) => s.id === id)?.label ?? id} onChange={sections.jump} dense edges
+          prevLabel={t('Previous sections')} nextLabel={t('Next sections')} className="order-last w-full min-w-0 [contain:inline-size] sm:order-none sm:w-auto sm:flex-1" />
+      )}
       {/* every look, from all words to all letters, in an invisible copy that takes no room (never seen, never reached by Tab) */}
       <span ref={looksBox} inert aria-hidden className="pointer-events-none invisible absolute left-0 top-0 w-0 overflow-hidden" data-head-looks>
         {Array.from({ length: CHART_HEAD_STEPS }, (_, i) => <span key={i} className="flex w-max items-center gap-2 whitespace-nowrap">{controls(i, false)}</span>)}

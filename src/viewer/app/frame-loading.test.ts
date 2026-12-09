@@ -53,3 +53,10 @@ test('a Stocks embed asks for the chart only from the Stocks site, for the ticke
   expect(readEmbedGo({ source: 'stocks-embed', ticker: 'ZZZQ', state: 'ready' }, PAGES, 'ZZZQ', PAGES)).toBeNull();
   expect(readEmbedState(go({}), PAGES, 'ZZZQ', PAGES)).toBeNull();
 });
+
+test('a tabs message of the Stocks embed is neither a state nor a way back to the chart', () => {
+  const PAGES = 'https://daggerok.github.io';
+  const tabs = { source: 'stocks-embed', ticker: 'ZZZQ', name: 'Made Up Markets, Inc.', tabs: [{ id: 'income', label: 'Income Statement' }, { id: 'dcf', label: 'DCF' }], active: 'dcf', hosted: false };
+  expect(readEmbedState(tabs, PAGES, 'ZZZQ', PAGES)).toBeNull();
+  expect(readEmbedGo(tabs, PAGES, 'ZZZQ', PAGES)).toBeNull();
+});
