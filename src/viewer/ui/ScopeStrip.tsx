@@ -15,7 +15,7 @@ import { useKeepFocus } from './useKeepFocus';
 // chip stays pinned on the left. The chips share one background and differ by their line (ui/chip.ts), so a section never
 // looks like an account. A click on the root or a group folds or unfolds it (the root unfolds every group); a click on
 // an account shows only it. Checkboxes alone choose: the root ticks or clears every account, a group its accounts, an
-// account itself, so any set can be shown (Elena + Elena ROTH IRA). Names only, no balances, changes or account numbers
+// account itself, so any set can be shown (Demo + Demo ROTH IRA). Names only, no balances, changes or account numbers
 // (owner 2026-11-24: the Balance card shows the numbers; the number stays in the chip's tooltip). Drag or Alt+arrows
 // move a chip among the chips of its parent (owner 2026-11-24: my own order)
 

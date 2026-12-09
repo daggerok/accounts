@@ -35,7 +35,7 @@ test('the Accounts table: two accounts, then their Total; Daily and Total on eve
   const sums = totalsOf(ds.accounts);
   expect(total.querySelector('[data-account-name]')!.textContent).toBe('Total 2 accounts');
   expect(total.textContent).toContain(usd(sums.balance));
-  // an account: its name and the masked number after it (owner 2026-12-08: "Elena ROTH IRA ***0730")
+  // an account: its name and the masked number after it (owner 2026-12-08: "Demo ROTH IRA ***2222")
   expect(Array.from(rows()[0]!.querySelectorAll('[data-account-name] > span > span')).map((x) => x.textContent)).toEqual([ds.accounts[0]!.name, maskAccount(ds.accounts[0]!.number)]);
   // a long name ends in … and the number stays whole
   expect(rows()[0]!.querySelector('[data-account-name] .truncate')!.textContent).toBe(ds.accounts[0]!.name);
