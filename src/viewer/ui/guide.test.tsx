@@ -40,9 +40,15 @@ const open = async () => {
   await act(async () => root.render(<App />));
   unmount = () => act(async () => root.unmount());
 };
+// the Guide and the Russian lines are chunks of their own (review PERF1): a press waits until they came and drew
 const press = async (el: Element | null | undefined) => {
   const { act } = await import('react');
   await act(async () => (el as HTMLElement).click());
+  await act(async () => {
+    await import('./Guide');
+    await (await import('../app/i18n')).loadRu();
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+  });
 };
 const button = () => document.querySelector<HTMLButtonElement>('[data-guide-button]')!;
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"][aria-label="Guide"], [role="dialog"][aria-label="Гайд"]');

@@ -42,7 +42,8 @@ test('Positions: our range % columns right after the DRIPs in ascending order, 5
   const { Positions } = await import('./Positions');
   const { RANGES } = await import('../app/price-ranges');
   const { setPrefs, DEFAULT_PREFS } = await import('../app/prefs');
-  const { lang } = await import('../app/i18n');
+  const { lang, loadRu } = await import('../app/i18n');
+  await loadRu(); // the Russian lines are a chunk of their own
   setPrefs({ columns: [], hidden: DEFAULT_PREFS.hidden.slice(), search: '', filters: {}, merge: false });
   const nine = (x: number | null) => RANGE_WINDOWS.map(() => x);
   const young = { asOf: '2026-12-04', close: 24.1, since: '2025-03-05', low: [23.3, 23.3, 23.3, 19.75, 19.75, null, null, null, null], high: [24.1, 24.8, 24.8, 24.8, 24.8, null, null, null, null], source: 'stocks' as const };

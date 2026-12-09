@@ -2,13 +2,15 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 // The Line | Candles rules of a balance chart (plan accounts-candles-plan, 2026-12-07). Made-up values only
-import { expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { addDays } from '../../shared/dates';
 import type { Point } from '../../shared/history';
 import { buildCandles, candleChange, candleLine, candleState, changePct, drawable, firstOnOrAfter, periodStart, supportHint, withOwnCounts, type FlowSource } from './candle-view';
 import { PICK_DEFAULTS, type ChartPick } from './chart-pick';
-import { lang } from './i18n';
+import { lang, loadRu } from './i18n';
 import { mergeSeries } from './series';
+
+beforeAll(() => loadRu()); // the Russian lines are a chunk of their own
 
 const TODAY = '2026-12-07';
 /** a close every weekday from `from` to `to`, rising by 1 a day from `start` */
