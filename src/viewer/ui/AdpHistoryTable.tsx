@@ -26,14 +26,14 @@ export const COLS = (rows: AdpRow[]): (TypedColumn<AdpRow> & HeadColumn)[] => {
   const kindText = (r: AdpRow) => kind[r.kind] ?? r.type;
   const sourceText = (r: AdpRow) => src[r.source] ?? r.source;
   return [
-    { key: 'date', label: t('Date'), text: (r) => siteDate(r.date) },
+    { key: 'date', label: t('Date'), hint: t('The day of the row in the 401k history of mykplan'), text: (r) => siteDate(r.date) },
     { key: 'payDate', label: t('Paycheck'), hint: t('The paycheck a contribution came from; empty for other rows'), text: (r) => (r.payDate ? siteDate(r.payDate) : '') },
     { key: 'kind', label: t('Type'), hint: t("The kind of the row; the site's own words are in its tooltip"), text: kindText, choices: choicesOf(rows, kindText) },
     { key: 'source', label: t('Source'), hint: t('Where a contribution came from: Roth or pre-tax from your pay, or the employer'), text: sourceText, choices: choicesOf(rows, sourceText) },
-    { key: 'fund', label: t('Fund'), text: (r) => r.fund, choices: choicesOf(rows, (r) => r.fund) },
-    { key: 'quantity', label: t('Units'), hint: t('Units of the fund bought (minus: sold)'), text: (r) => qty(r.quantity), value: (r) => r.quantity },
+    { key: 'fund', label: t('Fund'), hint: t('The fund of the plan the row bought or sold'), text: (r) => r.fund, choices: choicesOf(rows, (r) => r.fund) },
+    { key: 'quantity', label: t('Units'), hint: t('Units of the fund the row bought (minus: sold), as mykplan gives them'), text: (r) => qty(r.quantity), value: (r) => r.quantity },
     { key: 'price', label: t('Price'), hint: t('The price of one unit that day'), text: (r) => usd(r.price), value: (r) => r.price },
-    { key: 'net', label: t('Amount'), text: (r) => usd(r.net), value: (r) => r.net },
+    { key: 'net', label: t('Amount'), hint: t('The dollars of the row as mykplan gives them; minus: money out of the fund'), text: (r) => usd(r.net), value: (r) => r.net },
   ];
 };
 const RIGHT = ['quantity', 'price', 'net'];
@@ -55,7 +55,7 @@ export function AdpHistoryTable({ rows, resetKey, head, box, maxHeight, name = '
       <GutterScrollbars box={scroller} />
       <div ref={scroller} className="scrollbar-hidden -mx-2 min-h-0 overflow-auto" style={{ maxHeight }}>
         <table className="w-full text-sm" {...{ [`data-${name}`]: true }}>
-          <TypedHead cols={cols} control={table.control} className={`${ZOOM_HEAD} sticky top-0 z-[1]`} th="px-2 pt-2 pb-1 align-bottom font-medium" filterTh="min-w-[6.5rem] px-2 pb-2 font-normal" />
+          <TypedHead cols={cols} guide="adpActivity" control={table.control} className={`${ZOOM_HEAD} sticky top-0 z-[1]`} th="px-2 pt-2 pb-1 align-bottom font-medium" filterTh="min-w-[6.5rem] px-2 pb-2 font-normal" />
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {table.rows.slice(0, drawn).map((r) => (
               <tr key={r.id} data-kind={r.kind}>

@@ -361,3 +361,12 @@ html[data-keys] .copy-value:focus-visible{color:var(--brand);text-decoration:und
    (checked 2026-12-07: a 16px blur under 50% hid the page entirely and still read as solid; 4px keeps its shapes) */
 .glass{background:color-mix(in srgb,#fff 50%,transparent);-webkit-backdrop-filter:blur(4px) saturate(1.4);backdrop-filter:blur(4px) saturate(1.4)}
 .dark .glass{background:color-mix(in srgb,#0f172a 45%,transparent)}
+/* the ⓘ of a column (ui/ColumnHelp.tsx, owner 2026-12-09): with a mouse it shows while the pointer is on the column's
+   head or row, on a key focus and while its tooltip is out; a touch screen has no hover, there it always shows */
+@media (hover: hover) {
+  .guide-link { opacity: 0; transition: opacity .15s; }
+  th:hover .guide-link, .guide-host:hover .guide-link, html[data-keys] .guide-link:focus-visible, .guide-link[data-tip-open] { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .guide-link { transition: none; } }
+/* the phone's compact Positions head has 3 px of side padding: the ⓘ stays over its own column, not the next one's name */
+.pos-table.compact .guide-link { right: -.375rem; }

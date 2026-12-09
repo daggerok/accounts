@@ -54,7 +54,7 @@ test('closed, a kept window stays hidden with its content, a plain one is gone',
   await act(async () => root.unmount());
 });
 
-test('the wide window is the full screen view, a window of controls or text keeps its own size (owner 2026-12-05)', async () => {
+test('the wide window is the full screen view (the Guide too, owner 2026-12-09), a window of controls keeps its own size (owner 2026-12-05)', async () => {
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { Zoom } = await import('./Zoom');

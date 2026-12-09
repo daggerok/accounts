@@ -49,8 +49,21 @@ export function ruPlural(n: number): 0 | 1 | 2 {
 
 // A Russian line may hold its three plural forms split by | ('{n} выплата|{n} выплаты|{n} выплат'): the count in {n}
 // picks one. English keys never hold a |
+// the language t() speaks while `withLang` runs, else the page's own
+let forced: Lang | null = null;
+
+/**
+ * Words of the other language without switching the page: the Guide's search finds a column by its English and its Russian
+ * words whatever the page shows (owner 2026-12-09). Synchronous; Russian falls back to English until its lines are loaded
+ */
+export function withLang<T>(l: Lang, fn: () => T): T {
+  const before = forced;
+  forced = l;
+  try { return fn(); } finally { forced = before; }
+}
+
 export function t(text: string, params?: Record<string, string | number>): string {
-  let out = lang.get() === 'ru' ? RU?.[text] ?? text : text;
+  let out = (forced ?? lang.get()) === 'ru' ? RU?.[text] ?? text : text;
   if (out.includes('|') && typeof params?.n === 'number') out = out.split('|')[ruPlural(params.n)] ?? out;
   if (params) Object.keys(params).forEach((k) => { out = out.split(`{${k}}`).join(String(params[k])); });
   return out;

@@ -4,6 +4,8 @@ import { filterColumns, orderAfterDrag, shownKeys, toggleKeys, turnOnFirst } fro
 import { t } from '../app/i18n';
 import { Check } from './Check';
 import { LIST_ROW, SortableList } from './SortableList';
+import { ColumnHelp } from './ColumnHelp';
+import { guideAsk } from '../app/guide';
 
 // The positions columns, chosen in the ⤢ window (owner 2026-11-24, like Fidelity's "Create My View"): all columns by
 // group on the left with a filter, the chosen ones on the right in the table's order, moved by their ≡ handle. Every
@@ -11,7 +13,8 @@ import { LIST_ROW, SortableList } from './SortableList';
 // start hidden, prefs DEFAULT_PREFS), every column in its place.
 // One grid for both halves (owner 2026-11-24: "geometrically in sync"): the same header row, boxes of the same height
 // starting on the same line, every row LIST_ROW (SortableList, the list on the right uses it too) tall with the same
-// padding, every checkbox on one vertical line; the explanations of our columns are tooltips, so no row grows
+// padding, every checkbox on one vertical line; the explanations of the columns are tooltips, so no row grows, and the ⓘ
+// at the end of a row opens the Guide at the column (ui/ColumnHelp.tsx, owner 2026-12-09)
 // `full`: the name in this list when the table's head shows a short one (F -> F (Fundamentals))
 interface PickColumn { key: string; label: string; group: string; hint?: string; full?: string }
 
@@ -66,10 +69,14 @@ export function ColumnPicker({ cols, order, hidden, defaultHidden, onChange, fir
                   <span className="text-xs font-normal text-muted">{keys.filter((k) => hidden.indexOf(k) < 0).length}/{keys.length}</span>
                 </label>
                 {g.cols.map((c) => (
-                  <label key={c.key} className={LIST_ROW} title={c.hint}>
-                    <Check bare label={c.full ?? c.label} checked={hidden.indexOf(c.key) < 0} onChange={() => setHidden(toggleKeys(hidden, [c.key], hidden.indexOf(c.key) >= 0))} />
-                    <span className="truncate">{c.full ?? c.label}</span>
-                  </label>
+                  <ColumnHelp key={c.key} hint={c.hint} ask={guideAsk('positions', c)} name={c.full ?? c.label} className={LIST_ROW}>
+                    {(describedBy) => (
+                      <label className="flex min-w-0 flex-1 items-center gap-2" aria-describedby={describedBy}>
+                        <Check bare label={c.full ?? c.label} checked={hidden.indexOf(c.key) < 0} onChange={() => setHidden(toggleKeys(hidden, [c.key], hidden.indexOf(c.key) >= 0))} />
+                        <span className="truncate">{c.full ?? c.label}</span>
+                      </label>
+                    )}
+                  </ColumnHelp>
                 ))}
               </div>
             );
@@ -87,12 +94,20 @@ export function ColumnPicker({ cols, order, hidden, defaultHidden, onChange, fir
           <div className={`${LIST_ROW} text-muted`}><Check bare checked disabled label={t('Symbol')} onChange={() => undefined} /><span className="flex-1">{t('Symbol')}</span></div>
           <SortableList keys={shown} label={(k) => byKey.get(k)?.full ?? byKey.get(k)?.label ?? k}
             onMove={(keys) => onChange({ columns: orderAfterDrag(all, order, hidden, keys) })}
-            row={(k) => (
-              <label className="flex min-w-0 items-center gap-2" title={byKey.get(k)?.hint}>
-                <Check bare checked label={byKey.get(k)?.full ?? byKey.get(k)?.label ?? k} onChange={() => setHidden(toggleKeys(hidden, [k], false))} />
-                <span className="truncate">{byKey.get(k)?.full ?? byKey.get(k)?.label ?? k}</span>
-              </label>
-            )} />
+            row={(k) => {
+              const c = byKey.get(k);
+              const name = c?.full ?? c?.label ?? k;
+              return (
+                <ColumnHelp hint={c?.hint} ask={c ? guideAsk('positions', c) : undefined} name={name} className="flex min-w-0 items-center gap-2">
+                  {(describedBy) => (
+                    <label className="flex min-w-0 flex-1 items-center gap-2" aria-describedby={describedBy}>
+                      <Check bare checked label={name} onChange={() => setHidden(toggleKeys(hidden, [k], false))} />
+                      <span className="truncate">{name}</span>
+                    </label>
+                  )}
+                </ColumnHelp>
+              );
+            }} />
         </div>
       </section>
     </div>

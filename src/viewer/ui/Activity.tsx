@@ -49,14 +49,14 @@ const kindText = (r: Row): string => (r.pending ? t('Pending dividend') : r.kind
 // Symbol first (owner 2026-11-28: "symbol I want to see first"; the default order is still by date, the newest first).
 // Account and Type can be picked from a list by their names: the values are the ones the lines hold
 export const COLS = (rows: Row[]): (TypedColumn<Row> & HeadColumn)[] => [
-  { key: 'symbol', label: t('Symbol'), text: (r) => `${r.symbol} ${r.name}`.trim() },
-  { key: 'account', label: t('Account'), text: accountText, choices: choicesOf(rows, accountText) },
-  { key: 'date', label: t('Date'), text: (r) => siteDate(r.date) },
-  { key: 'kind', label: t('Type'), text: kindText, choices: choicesOf(rows, kindText) },
+  { key: 'symbol', label: t('Symbol'), hint: t('The ticker and the name of the security that paid'), text: (r) => `${r.symbol} ${r.name}`.trim() },
+  { key: 'account', label: t('Account'), hint: t('The account the payment went into, with its masked number'), text: accountText, choices: choicesOf(rows, accountText) },
+  { key: 'date', label: t('Date'), hint: t('The day Fidelity booked the payment in the account'), text: (r) => siteDate(r.date) },
+  { key: 'kind', label: t('Type'), hint: t('What the line is: Dividend, Interest, Capital gain distribution, Return of capital, or Pending dividend (announced, not paid yet)'), text: kindText, choices: choicesOf(rows, kindText) },
   { key: 'security', label: t('Security type'), hint: t('Stock or Fund, by the ticker in Positions: Stock is a company share or a REIT, Fund is an ETF, a mutual fund or a money market fund. "--" when no account holds the ticker any more'), text: securityText, choices: choicesOf(rows, securityText) },
   { key: 'qualified', label: t('Qualified'), hint: t("What the payment is for the taxes. Qualified or Ordinary (non-qualified, taxed as ordinary income): as Fidelity's tax info lists the dividend (this year's are preliminary until the 1099). Tax-free: paid in a Roth or HSA account. Tax-deferred: paid in another retirement account. Pending: not paid yet. Interest: taxed as ordinary income. Likely qualified or Likely ordinary: Fidelity's tax info does not list it yet, the last earlier payment of the same ticker in the same account it marked was so (the tooltip gives its day); the real mark replaces it once read. No data: Fidelity's tax info does not list it yet and marked no earlier payment of the ticker in this account"), text: qualifiedText, choices: choicesOf(rows, qualifiedText) },
   // the position's distribution yield by ticker (app/activity.ts distYields), "--" for a ticker not held, sorted as 0
-  { key: 'distYield', label: t('Dist. yield %'), hint: t("Fidelity's distribution yield of the ticker today, as the Dist. rate of Positions: the yearly payments as a share of the price. The same on every line of the ticker; \"--\" when no account holds it any more, sorted as 0"), text: (r) => pct(r.distYield), value: (r) => r.distYield ?? 0 },
+  { key: 'distYield', label: t('Dist. yield %'), hint: t("Dist. yield %: the ticker's Dist. rate of Positions today (Fidelity's distribution yield): the latest payment times the payments a year, divided by today's price; it can hold more than the fund earns, see SEC yield in Positions. The same on every line of the ticker; \"--\" when no account holds it any more, sorted as 0"), text: (r) => pct(r.distYield), value: (r) => r.distYield ?? 0 },
   { key: 'amount', label: t('Paid $'), hint: t('The dividend or the interest paid into the account, in the color of its tax mark: green tax-free, white qualified, orange ordinary'), text: (r) => usd(r.amount), value: (r) => r.amount },
   { key: 'dripShares', label: t('DRIP shares'), hint: t('The shares the payment bought by DRIP that day; empty: it bought none, the payment was too small or DRIP is off'), text: (r) => (r.drip ? qty(r.drip.shares) : ''), value: (r) => r.drip?.shares },
   { key: 'dripPrice', label: t('DRIP price'), hint: t('The price of a share in the DRIP buy, as Fidelity gives it; empty for an older small buy whose price cannot be worked out'), text: (r) => (r.drip ? usd(r.drip.price) : ''), value: (r) => r.drip?.price },
@@ -123,7 +123,7 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
           <GutterScrollbars box={box} />
           <div ref={box} className="scrollbar-hidden -mx-2 min-h-0 overflow-auto" style={{ maxHeight: fill === null ? undefined : fill - CARD_PAD }}>
             <table className="w-full text-sm" data-activity-table>
-              <TypedHead cols={cols} control={table.control} className={`${ZOOM_HEAD} sticky top-0 z-[1]`} th="px-2 pt-2 pb-1 align-bottom font-medium" filterTh="min-w-[6.5rem] px-2 pb-2 font-normal" />
+              <TypedHead cols={cols} guide="activity" control={table.control} className={`${ZOOM_HEAD} sticky top-0 z-[1]`} th="px-2 pt-2 pb-1 align-bottom font-medium" filterTh="min-w-[6.5rem] px-2 pb-2 font-normal" />
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {table.rows.slice(0, drawn).map((r) => (
                   // new ones stand out, as on Fidelity (owner 2026-11-28): paid today in bold; announced and not paid yet in
