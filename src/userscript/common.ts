@@ -1,6 +1,7 @@
 /// <reference lib="esnext" />
 // What the roles of the script share (review TS2): the Tampermonkey keys of the sign-ins and the tabs, the tab beats and
 // openings, the contract report, the notices, the login hooks and the ADP sheet writes. Imports no role
+import { clock } from '../shared/dates';
 import { type Badge, type PanelHooks } from './badge';
 import { act } from './audit';
 import { livesText, parseSessionLives, sessionAlive, sessionEnded } from './session-life';
@@ -207,7 +208,7 @@ export function pinFor(id: string): PinStep {
   return pinStep({ pin: pin.id, declined: pin.declined, printsId: gmGet<{ id?: string } | null>(PRINTS_KEY, null)?.id ?? '', handoffId: id });
 }
 
-export const time = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+export const time = () => clock(Date.now());
 export const onPositions = () => /\/portfolio\/positions/.test(location.pathname);
 
 export function download(name: string, data: string): void {

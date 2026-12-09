@@ -4,7 +4,7 @@ import { periodGain, periodsFor, shownPeriod, periodLabel, periodSlice, type Per
 import type { Span } from '../../shared/viewport';
 import { buildCandles, candleLine, candleState, drawable, firstOnOrAfter, periodStart, supportHint, type DaysProgress, type FlowSource } from '../app/candle-view';
 import { pickOf, withPick, type ChartPick, type PeriodPref } from '../app/chart-pick';
-import { localToday } from '../app/derive';
+import { localToday } from '../../shared/dates';
 import { headPeriods, type Flow } from '../app/pnl';
 import { roomHeight } from '../app/fit';
 import { t } from '../app/i18n';

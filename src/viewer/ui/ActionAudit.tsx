@@ -8,6 +8,7 @@ import type { ScopeNode } from '../app/scope-tree';
 import type { HeadColumn } from './TypedHead';
 import { ZoomTable } from './ZoomTable';
 import { useStore } from './useStore';
+import { two } from '../../shared/dates';
 
 // The audit of the script's actions, the last section of ⚙️ Settings (app/action-audit.ts): one row per action and
 // account, the newest first (owner 2026-12-07: "by default sorted desc by time"), with the same sort and filters as
@@ -15,7 +16,6 @@ import { useStore } from './useStore';
 const RESULT_WORDS = (): Record<ActionResult, string> => ({ ok: t('success'), warning: t('warning'), failed: t('failed') });
 // not a gain or a loss (memory color-meaning-accounts): ok in the theme color, a warning amber, a failure red
 const RESULT_COLOR: Record<ActionResult, string> = { ok: 'var(--brand)', warning: 'var(--warn)', failed: 'var(--loss)' };
-const two = (n: number) => String(n).padStart(2, '0');
 /** the local time of a result: 2026-12-07 15:04:05 (a date and time filter reads it) */
 const whenText = (at: number): string => { const d = new Date(at); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`; };
 

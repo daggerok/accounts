@@ -1,6 +1,7 @@
 /// <reference lib="esnext" />
 // The sign-in page of Fidelity or of the ADP 401k (roles fidelityLogin and adpSignin): the saved login of that site is
 // typed when it is allowed
+import { clock } from '../shared/dates';
 import { mountBadge } from './badge';
 import { audited } from './audit';
 import { SCOPE_ADP, SCOPE_FIDELITY } from '../shared/action-log';
@@ -121,7 +122,7 @@ export function onLogin(site: Site = 'fidelity'): void {
       // passwords with no signed-in page after them the owner signs in
       const at = retryAt(marks, now, gap, gmGet<number>(k.misses, 0));
       if (at === null) { badge.status(`!an automatic login was tried less than ${gapMinutes} minutes ago: log in yourself (no lockout)`); announceNotice('warning', loginTooSoon(name, gapMinutes), site); } else {
-        badge.status(`an automatic login was tried less than ${gapMinutes} minutes ago: the next one at ${new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} by itself (no lockout), or log in yourself`);
+        badge.status(`an automatic login was tried less than ${gapMinutes} minutes ago: the next one at ${clock(at)} by itself (no lockout), or log in yourself`);
         setTimeout(() => location.reload(), at - now + 1000);
       }
     }

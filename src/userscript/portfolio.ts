@@ -4,7 +4,7 @@
 import { buildDataset, reconcile, type GridRow } from '../shared/parse';
 import { mergeDatasets, parseDataset, type Account, type Dataset } from '../shared/model';
 import { runJob, type JobDeps } from './jobs';
-import { nyDay } from '../shared/dates';
+import { nyDay, localToday } from '../shared/dates';
 import { mountBadge, type Badge } from './badge';
 import { act, audited } from './audit';
 import { SCOPE_FIDELITY, fidelityScope } from '../shared/action-log';
@@ -119,7 +119,7 @@ export function onPortfolio(): void {
   const badge: Badge = audited(mountBadge(VERSION, (a) => {
     if (a === 'watch') gmSet(WATCH_KEY, !watching());
     if (a === 'notify') gmSet(NOTIFY_KEY, !notifying());
-    if (a === 'json') { const saved = gmGet<string | null>(DATASET_KEY, null); if (saved) download(`accounts-${new Date().toISOString().slice(0, 10)}.json`, saved); }
+    if (a === 'json') { const saved = gmGet<string | null>(DATASET_KEY, null); if (saved) download(`accounts-${localToday()}.json`, saved); }
     // Allow pins the spreadsheet that was shown, and only while the viewer still hands it over (a swap in between asks
     // again); every stored set is then written to it, so a new sheet fills without waiting for the next reads
     if (a === 'sheet-allow') {
@@ -264,6 +264,7 @@ export function onPortfolio(): void {
       if (!stored || !mine.length) return;
       badge.status(`transactions: reading${plan === 'recent' ? ' the last days' : ''}…`);
       const now = new Date();
+      // Fidelity's day is a New York day: the last day the transactions read asks for
       const today = nyDay(now);
       const kept = storedTxns();
       const before = kept ?? EMPTY_STORE;
@@ -314,6 +315,7 @@ export function onPortfolio(): void {
     try {
       const mine = here();
       if (!mine.length) return;
+      // the New York day (Fidelity's): this year's tax info and the years still to read
       const today = nyDay(new Date());
       const txns = storedTxns();
       // the first year with a transaction of these accounts; with no history yet, this year alone
@@ -442,6 +444,7 @@ export function onPortfolio(): void {
     canRun: () => taxSummaryMine().length > 0,
     read: async (stored) => {
       const mine = taxSummaryMine();
+      // the New York day (Fidelity's) picks the tax years to read
       const years = taxYearsToRead(nyDay(new Date()));
       let summary = stored.taxSummary;
       let n = 0;

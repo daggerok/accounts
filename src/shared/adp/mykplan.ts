@@ -7,7 +7,7 @@
 // 11/27/2026") and the start day not before the plan's first day ("The start date can be no earlier than ..."); a
 // month with no activity yet answers without the table. Framework-free: the userscript posts and
 // stores, the viewer shows
-import { addDays } from '../dates';
+import { addDays, isoFromUs } from '../dates';
 import { monthWindows } from '../transactions';
 
 const MYKPLAN_BASE = '/ParticipantSecure_Net/';
@@ -86,10 +86,7 @@ export function kindOf(type: string): { kind: AdpKind; source: AdpSource } | nul
 }
 
 /** "10/9/2026" -> "2026-10-09"; '' when it is not a day */
-export function isoDay(us: string): string {
-  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(us.trim());
-  return m ? `${m[3]}-${m[1]!.padStart(2, '0')}-${m[2]!.padStart(2, '0')}` : '';
-}
+export const isoDay = (us: string): string => isoFromUs(us.trim());
 /** "2026-10-09" -> "10/09/2026", the form's own spelling */
 export const usDay = (iso: string): string => `${iso.slice(5, 7)}/${iso.slice(8, 10)}/${iso.slice(0, 4)}`;
 /** "$1,234.56", "(12.30)", "-0.5" -> a number; NaN when it is not one */

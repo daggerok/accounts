@@ -8,11 +8,15 @@ import { TAX_DETAIL_URL } from '../shared/tax';
 import { PERF_FLOW_URL } from '../shared/performance';
 import { TAX_SUMMARY_URL } from '../shared/tax-summary';
 import type { Account } from '../shared/model';
+import { nyDay } from '../shared/dates';
 
 export type Post = (url: string, body: unknown) => Promise<unknown>;
 
-/** one request per account: 3Y for an account without points or with the newest older than 25 days, else 1M; a failed account is skipped */
-export async function readHistory(accounts: Account[], have: History | undefined, post: Post, today: string = new Date().toISOString().slice(0, 10)): Promise<History> {
+/**
+ * one request per account: 3Y for an account without points or with the newest older than 25 days, else 1M; a failed
+ * account is skipped. `today` is Fidelity's day, a New York day (the UTC day until 0.1.133: a day ahead in the evening)
+ */
+export async function readHistory(accounts: Account[], have: History | undefined, post: Post, today: string = nyDay(new Date())): Promise<History> {
   const out: History = {};
   for (const a of accounts) {
     const range = historyRange(have?.[a.number], today);

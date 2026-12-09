@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 // The ADP 401k on mykplan (roles mykplan, adpTimeout and sorry): the history read month by month into adp_mykplan_* tabs,
 // the timed-out page and ADP's maintenance page
-import { nyDay } from '../shared/dates';
+import { nyDay, clock, localToday } from '../shared/dates';
 import { mountBadge } from './badge';
 import { act, audited } from './audit';
 import { parseSessionLives } from './session-life';
@@ -51,7 +51,7 @@ export function onMykplan(): void {
   const badge = audited(mountBadge(VERSION, (a) => {
     if (a === 'watch') gmSet(WATCH_KEY, !watching());
     if (a === 'notify') gmSet(NOTIFY_KEY, !notifying());
-    if (a === 'json') { const saved = gmGet<string | null>(ADP_KEY, null); if (saved) download(`accounts-adp-401k-${new Date().toISOString().slice(0, 10)}.json`, saved); }
+    if (a === 'json') { const saved = gmGet<string | null>(ADP_KEY, null); if (saved) download(`accounts-adp-401k-${localToday()}.json`, saved); }
   }, loginHooks('adp'), 'adp', panelHooks()), () => 'mykplan', SCOPE_401K);
   followPanel(badge);
   badge.watching(watching());
@@ -90,7 +90,7 @@ export function onMykplan(): void {
         : `401k daily balances: ${days.done} of ${days.total} days · ${time()}`);
       await write(days.store);
     } else if (days.waited) {
-      const next = new Date(Date.parse(days.store.fill?.at ?? '') + ADP_FILL_GAP_MS).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const next = clock(Date.parse(days.store.fill?.at ?? '') + ADP_FILL_GAP_MS);
       badge.status(`401k daily balances: ${days.done} of ${days.total} days, the next part after ${next}`);
     }
   };
@@ -103,13 +103,14 @@ export function onMykplan(): void {
       // every ask of the viewer (each reload) reads: a read goes on from the last month kept, a few requests (owner
       // 2026-11-30: "its fine to re read something")
       if (!asked && kept && !adpDue(kept.at, Date.now())) {
-        badge.status(`401k history: ${kept.rows.length} rows through ${kept.through}, read ${new Date(kept.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} (👀 or a reload of the viewer reads again)`);
+        badge.status(`401k history: ${kept.rows.length} rows through ${kept.through}, read ${clock(Date.parse(kept.at))} (👀 or a reload of the viewer reads again)`);
         let store = kept;
         try { store = (await write(kept)).store; } catch (err) { badge.sheets(`!sheets: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200)); return; }
         await fillDays(store);
         return;
       }
       const post = mykplanPost(fetch, undefined, (from) => badge.status(`401k history: reading ${from.slice(0, 7)}…`));
+      // ADP's day is a New York day: the last day the history asks for
       const read = await readAdpHistory(kept, nyDay(new Date()), post);
       const months = read.months;
       let store = read.store;
@@ -208,7 +209,6 @@ export function onAdpTimeout(): void {
   badge.status('mykplan ended the session: going to its start page…');
   // an ADP tab is open: the viewer does not open another one, and this one takes the asks
   beatAdpTab();
-  const at = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   let gone = false;
   let held = false; // the loop guard stopped this page: only a read wanted moves it again
   const leave = (asked: boolean) => {
@@ -223,9 +223,9 @@ export function onAdpTimeout(): void {
     const down = downNow('mykplan');
     const step = logoffNext({ trips: gmGet<unknown>(ADP_LOGOFF_KEY, null), now, downUntil: down ? down.until : null });
     if (step.next === 'wait') {
-      if (step.why === 'down') { badge.status(`~mykplan ended the session and ADP is down for maintenance: the tab goes to its start page after ${at(step.at)}`); return; }
-      badge.status(`!mykplan logged off again after ${LOGOFF_TRIPS} trips to its start page in 10 minutes: the tab stays here; sign in at ${MYKPLAN_ROOT} yourself, or the next read tries again after ${at(step.at)}`);
-      if (!held) { held = true; announceNotice('warning', adpLogoffLoop(at(step.at)), 'adp'); }
+      if (step.why === 'down') { badge.status(`~mykplan ended the session and ADP is down for maintenance: the tab goes to its start page after ${clock(step.at)}`); return; }
+      badge.status(`!mykplan logged off again after ${LOGOFF_TRIPS} trips to its start page in 10 minutes: the tab stays here; sign in at ${MYKPLAN_ROOT} yourself, or the next read tries again after ${clock(step.at)}`);
+      if (!held) { held = true; announceNotice('warning', adpLogoffLoop(clock(step.at)), 'adp'); }
       return;
     }
     gone = true;
