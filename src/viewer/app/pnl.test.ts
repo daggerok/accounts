@@ -7,13 +7,16 @@ import { fidelityFacts, fidelityFlows, fidelityPnl, headPeriods, isFlow, isShare
 
 const ALL: Period[] = ['1D', 'MTD', '1M', '3M', '10M', 'YTD', '11M', '1Y', '2Y', 'All'];
 
-test('the chosen period first, then YTD; YTD chosen: it alone; no 1Y line any more', () => {
-  expect(headPeriods('3M', ALL)).toEqual(['3M', 'YTD']);
+test('the longest first: All, YTD and the chosen period, each once', () => {
+  expect(headPeriods('3M', ALL)).toEqual(['All', 'YTD', '3M']);
+  expect(headPeriods('YTD', ALL)).toEqual(['All', 'YTD']);
   expect(headPeriods('All', ALL)).toEqual(['All', 'YTD']);
-  expect(headPeriods('YTD', ALL)).toEqual(['YTD']);
-  expect(headPeriods('1Y', ALL)).toEqual(['1Y', 'YTD']);
+  // a chosen period longer than YTD goes above it
+  expect(headPeriods('2Y', ALL)).toEqual(['All', '2Y', 'YTD']);
+  // in January YTD is shorter than 1M: still by length
+  expect(headPeriods('1M', ['1D', 'YTD', '1M', '1Y', 'All'])).toEqual(['All', '1M', 'YTD']);
   // a series that does not reach the new year has no YTD
-  expect(headPeriods('3M', ['1D', '3M', 'All'])).toEqual(['3M']);
+  expect(headPeriods('3M', ['1D', '3M', 'All'])).toEqual(['All', '3M']);
 });
 
 const txn = (account: string, date: string, cat: string, sub: string, mnemonic: string, net: number, cancelled = false): Txn =>

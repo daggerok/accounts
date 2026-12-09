@@ -11,12 +11,13 @@ import { perfChange, perfOf, type Performance, type PerfPeriod } from '../../sha
 export type Flow = { date: string; net: number };
 
 /**
- * The period lines under the balance: the chosen one, then YTD (owner 2026-12-08: "here we no needed 1Y, only Today,
- * selected and YTD"; 1Y was there since 2026-11-30); YTD chosen: that line alone. `available`: the periods the series
- * has (periodsFor); YTD is left out when it does not cover it
+ * The period lines under the balance, the longest first: All, YTD and the chosen one, each once (owner 2026-12-09:
+ * "lets add All", the lines read All, YTD, 7M, then Today under them; 2026-12-08: "here we no needed 1Y"). `available`:
+ * the periods the series has, shortest first (periodsFor); one it does not cover is left out
  */
 export function headPeriods(chosen: Period, available: readonly Period[]): Period[] {
-  return chosen === 'YTD' || available.indexOf('YTD') < 0 ? [chosen] : [chosen, 'YTD'];
+  const wanted = (['All', 'YTD', chosen] as Period[]).filter((p, i, all) => all.indexOf(p) === i && available.indexOf(p) >= 0);
+  return wanted.sort((a, b) => available.indexOf(b) - available.indexOf(a));
 }
 
 /**

@@ -149,8 +149,8 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
       {!rest && <BalanceCard id="balance" head="fidelity" pulse={mark(tot.balance, tot.todayGl, tot.cash)} title={title} titleHint={titleHint}
         series={balance} flows={flows} exact={exact} today={today} value={usd(tot.balance)}
         lines={<>
-          <ChangeRow usd={tot.todayGl} pct={tot.todayGlPct} text={t('Today')} />
           <PnlRows series={balance} flows={flows} exact={exact} />
+          <ChangeRow usd={tot.todayGl} pct={tot.todayGlPct} text={t('Today')} />
         </>}
         facts={<>
           {/* Fidelity's Total gain/loss of the shown accounts: their value over the cost basis, right under Total return

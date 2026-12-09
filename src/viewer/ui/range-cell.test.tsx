@@ -41,6 +41,10 @@ test('Positions: our range % columns right after the DRIPs in ascending order, 5
   const { createRoot } = await import('react-dom/client');
   const { Positions } = await import('./Positions');
   const { RANGES } = await import('../app/price-ranges');
+  // the ranges below are of 2026-12-04: the clock is pinned to that day, or a feed more than a workday old is skipped
+  // and the test fails once the calendar moves on (it did on 2026-12-09)
+  const { setCandleClock } = await import('../app/price-candles');
+  setCandleClock(() => Date.UTC(2026, 11, 4, 18));
   const { setPrefs, DEFAULT_PREFS } = await import('../app/prefs');
   const { lang, loadRu } = await import('../app/i18n');
   await loadRu(); // the Russian lines are a chunk of their own
@@ -99,6 +103,7 @@ test('Positions: our range % columns right after the DRIPs in ascending order, 5
   expect(document.querySelector('[data-positions-head] th[data-col="range52Pct"]')!.textContent).toStartWith('Диапазон 52 нед. %');
   await act(async () => { lang.set('en'); });
   await act(async () => root.unmount());
+  setCandleClock(null);
   // the state was fresh and held every symbol: nothing was asked of the network
   expect(fetched).toEqual([]);
 });
