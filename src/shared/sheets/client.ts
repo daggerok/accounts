@@ -225,7 +225,7 @@ export class SheetsClient {
     if (!tab) {
       try {
         const r = await this.call<{ replies?: { addSheet?: { properties?: SheetProps } }[] }>('POST', this.base + ':batchUpdate', {
-          requests: [{ addSheet: { properties: { title: spec.name, gridProperties: { frozenRowCount: 1 } } } }],
+          requests: [{ addSheet: { properties: { title: spec.name, gridProperties: { frozenRowCount: 1, columnCount: spec.columns.length } } } }],
         }, 'create tab ' + spec.name);
         const added = r && r.replies && r.replies[0] && r.replies[0].addSheet ? r.replies[0].addSheet.properties : undefined;
         tab = added ? toInfo(added) : undefined;
