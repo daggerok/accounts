@@ -51,7 +51,7 @@ export function CandleChart({ candles, interval, height = 220, format, label, ba
   // the frame of a window: the value lines fit its candles, the last date is its last close
   const frameOf = (w: Win) => {
     const part = candles.slice(w.from, w.to + 1);
-    return chartFrame({ values: part.reduce<number[]>((all, c) => all.concat([c.high, c.low]), []), at: bucketShares(starts, ends, w), width, height, label, lastDate: siteDate(part[part.length - 1]!.date) });
+    return chartFrame({ values: part.flatMap((c) => [c.high, c.low]), at: bucketShares(starts, ends, w), width, height, label, lastDate: siteDate(part[part.length - 1]!.date) });
   };
   const cw = candles.length ? candleWindow(candles, from, spanNow, frameOf, fitByTime(starts, ends, bucketDays)) : null;
   const win = cw?.win ?? { from: 0, to: -1 };
