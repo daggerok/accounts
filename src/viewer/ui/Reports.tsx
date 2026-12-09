@@ -230,7 +230,7 @@ function DripsReport({ ps, accounts, today, version, tools }: Props) {
       <MenuButton name="drips-export" icon={<ExportIcon />} title={`${t('Export')}: ${t('the report as a file')}`} onPick={exportAs}
         items={[{ key: 'csv', label: 'CSV', hint: t('Every shown account in one file, an Account column first') }]} />,
     )}>
-      <p className="text-sm text-slate-500 dark:text-slate-400" data-drips-note>{t('The positions whose payment does not buy 0.001 share yet: Minimal DRIP is the value at which it does, Amount Needed what is missing, in dollars and in shares (rounded up); the most frequent payers first, then the smallest Minimal DRIP')}</p>
+      <p className="text-sm text-slate-500 dark:text-slate-400" data-drips-note>{t('The positions whose payment does not buy 0.001 share yet: Minimal DRIP is the value at which it does, Amount Needed what is missing, in dollars and in shares (rounded up), by the rule of Positions (Min. DRIP, DRIP: the real dividend, whole cents, 0.001 share more); the most frequent payers first, then the smallest Minimal DRIP')}</p>
       {tables.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">{t('Every paying position of the shown accounts reinvests already')}</p>}
       {tables.map((tb) => (
         <AccountTable key={tb.account.number} account={tb.account} n={tb.lines.length}>
