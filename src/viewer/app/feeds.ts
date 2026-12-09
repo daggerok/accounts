@@ -264,3 +264,15 @@ export function withFeed<K extends 'ranges' | 'candles'>(ps: Position[], prop: K
  * sheet), so they are not asked for and never count as missing from the hub index
  */
 export const heldSymbols = (ps: readonly Position[]): string[] => Array.from(new Set(ps.filter((p) => p.kind === 'position' && p.symbol && kindOf(p) !== 'other').map((p) => p.symbol))).sort();
+
+/**
+ * The held stocks and ETFs no published feed has (owner 2026-12-08: their candle columns said "--"): looked for by every
+ * loaded kind (ranges, candles) under every spelling, a symbol missing from either kind counts. Only what a load looked
+ * for (`asked`) is judged; with no load yet the answer is null (nothing known, nothing to hand over)
+ */
+export function feedless(symbols: readonly string[], states: ReadonlyArray<FeedState<unknown> | null>): string[] | null {
+  const loaded = states.filter((s): s is FeedState<unknown> => !!s);
+  if (!loaded.length) return null;
+  const has = (src: Record<string, unknown>, s: string): boolean => rangeTickers(s).some((n) => Object.prototype.hasOwnProperty.call(src, n));
+  return symbols.filter((s) => loaded.some((st) => st.asked.indexOf(s) >= 0 && !has(st.bySource.stocks, s) && !has(st.bySource.etfs, s))).slice().sort();
+}

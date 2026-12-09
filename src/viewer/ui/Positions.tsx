@@ -8,6 +8,7 @@ import { RANGES, withRanges } from '../app/price-ranges';
 import { heldSymbols } from '../app/feeds';
 import { CANDLES, withCandles } from '../app/price-candles';
 import { useFeed } from './useFeed';
+import { useFeedless } from './useFeedless';
 import { mergeOn, mergePositions, totalPosition, type MergeKind } from '../app/merge';
 import { enumColumns } from '../../shared/choice-filter';
 import { activeFilters, columnTypes, nextSort, rowTest, withFilter, withType } from '../../shared/typed-columns';
@@ -178,7 +179,9 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   const candlesState = useFeed(CANDLES, inUse(isCandleKey), held);
   // the third source: Fidelity's own price history of held funds, read once a day by the userscript (fidelity_price_ranges)
   const ranged = useMemo(() => withRanges(base, rangesState, ds.ranges), [base, rangesState, ds.ranges]);
-  const all = useMemo(() => withCandles(ranged, candlesState), [ranged, candlesState]);
+  // the candles of what no feed has: built by the userscript from the same Fidelity history (fidelity_price_candles)
+  const all = useMemo(() => withCandles(ranged, candlesState, ds.candles), [ranged, candlesState, ds.candles]);
+  useFeedless(held, rangesState, candlesState);
   const several = accounts.length > 1;
   // the table glows when a new read changed the shown positions (app/pulse.ts)
   const pulseOn = usePulse({ key: useMemo(() => pulseKey(all.map((p) => [p.account, p.symbol, p.quantity, p.lastPrice])), [all]), version: ds.builtAt, site: 'fidelity' }, t('Positions'));

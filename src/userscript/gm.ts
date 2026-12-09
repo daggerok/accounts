@@ -32,6 +32,9 @@ export const TAX_KEY = 'accounts.tax';
 export const ADP_KEY = 'accounts.adpTransactions';
 // the signal after a sheet write, { at, sets } (shared/sheets/sync SheetsSignal): the viewer reads those sets back
 export const SHEETS_KEY = 'accounts.sheets';
+// the held stocks and ETFs no published feed has, as the viewer last handed them over (shared/bridge.ts accounts:feedless):
+// the daily price history run asks Fidelity for them too (ranges-sync.ts rangeSymbols); symbols only, public data
+export const FEEDLESS_KEY = 'accounts.feedless';
 
 /**
  * The values kept under the app's earlier name move to the new keys once (shared/rename.ts), before anything reads

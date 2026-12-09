@@ -51,11 +51,16 @@ export type ViewerMessage =
   | { type: 'accounts:panel-set'; on: boolean }
   | { type: 'accounts:login-set'; site: LoginSite; user: string; pass: string }
   | { type: 'accounts:login-forget'; site: LoginSite }
-  | { type: 'accounts:login-auto'; site: LoginSite; on: boolean };
+  | { type: 'accounts:login-auto'; site: LoginSite; on: boolean }
+  // the held stocks and ETFs no published feed has (app/feeds.ts feedless): the script reads their price history too
+  | { type: 'accounts:feedless'; symbols: string[] };
 
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const json = (raw: string): unknown => { try { return JSON.parse(raw); } catch { return undefined; } };
 const isSite = (v: unknown): v is LoginSite => v === 'fidelity' || v === 'adp';
+/** the most symbols one feedless list may carry, and the shape of each */
+export const FEEDLESS_MAX = 200;
+const TICKER = /^[A-Z0-9][A-Z0-9./-]{0,11}$/;
 
 /** the logins the script posted, checked; anything else is null */
 export function parseLogins(raw: unknown): LoginsState | null {
@@ -139,6 +144,8 @@ export function readViewerMessage(data: unknown): ViewerMessage | null {
     case 'accounts:login-set': return isSite(d.site) && typeof d.user === 'string' && typeof d.pass === 'string' ? { type: d.type, site: d.site, user: d.user, pass: d.pass } : null;
     case 'accounts:login-forget': return isSite(d.site) ? { type: d.type, site: d.site } : null;
     case 'accounts:login-auto': return isSite(d.site) && on !== null ? { type: d.type, site: d.site, on } : null;
+    // symbols only, at most FEEDLESS_MAX, each a ticker's letters, digits, dot, dash or slash: anything else is refused
+    case 'accounts:feedless': return Array.isArray(d.symbols) && d.symbols.length <= FEEDLESS_MAX && d.symbols.every((s) => typeof s === 'string' && TICKER.test(s)) ? { type: d.type, symbols: (d.symbols as string[]).slice().sort() } : null;
     default: return null;
   }
 }

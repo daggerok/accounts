@@ -9,7 +9,7 @@ import { mountBadge, type Badge } from './badge';
 import { act, audited } from './audit';
 import { SCOPE_FIDELITY, fidelityScope } from '../shared/action-log';
 import { COMMAND_KEY, SYNC_AT_KEY, freshCommand, syncAllowed } from './command';
-import { DATASET_KEY, RUN_KEY, SHEETS_KEY, VIEW_NOTICE_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, TXNS_PARSER_KEY, gmDelete, gmGet, gmSet, gmWatch } from './gm';
+import { DATASET_KEY, FEEDLESS_KEY, RUN_KEY, SHEETS_KEY, VIEW_NOTICE_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, TXNS_PARSER_KEY, gmDelete, gmGet, gmSet, gmWatch } from './gm';
 import { POSITIONS_URL } from './header';
 import { SUMMARY_URL } from '../shared/sites';
 import { type RunState } from '../shared/bridge';
@@ -23,7 +23,7 @@ import { parseTxnStore, type TxnStore } from '../shared/transactions';
 import { TAX_DETAIL_URL, markQualified, mergeMarks, parseTaxDetail, parseTaxStore, taxRequest, taxable, withYear, yearsToRead, type TaxStore } from '../shared/tax';
 import { EMPTY_STORE, OVERLAP_DAYS, PARSER, RECENT_DAYS, lastTxnsRead, needRefill, parserBehind, readTransactions, refill, refilled, sameTxns } from './transactions-sync';
 import { betaRequest, betasDue, readBetas } from './beta-sync';
-import { rangesDue, rangesRequest, readRanges } from './ranges-sync';
+import { feedlessOf, rangesDue, rangesRequest, readRanges } from './ranges-sync';
 import { brokenProblems, checkBalanceHistory, checkGridRows, checkPage, checkTransactions, findingsOf, shouldStore, type Finding } from '../shared/contract';
 import { FORCE_READ_MS, WATCH_KEY, WATCH_REFRESH_MS, acceptRead, findRefreshButton, sheetsDue } from './watch';
 import { DUE_TICK_MS, historyDue, taxDue, txnsPlan } from './schedule';
@@ -401,14 +401,14 @@ export function onPortfolio(): void {
     canRun: () => typeof GM_xmlhttpRequest === 'function',
     ready: (stored) => stored.positions.length > 0,
     read: async (stored) => {
-      const run = await readRanges(stored, stored.ranges, rangesRequest(gmFetch(GM_xmlhttpRequest!)), new Date());
+      const run = await readRanges(stored, stored.ranges, rangesRequest(gmFetch(GM_xmlhttpRequest!)), new Date(), feedlessOf(gmGet<unknown>(FEEDLESS_KEY, null)), stored.candles);
       report(['ranges.chart'], run.problems);
       return run;
     },
     // saved when today brought something or every request was answered (a fund with no history at all is not asked
     // again every hour); a run whose every request failed tries again in an hour
     keep: (run) => !!run.today || !run.problems.length,
-    merge: (latest, run) => ({ ...latest, ranges: run.ranges, rangesAt: new Date().toISOString() }),
+    merge: (latest, run) => ({ ...latest, ranges: run.ranges, rangesAt: new Date().toISOString(), candles: run.candles, rangesAsked: run.symbols }),
     set: 'ranges',
     done: (run, saved) => ({
       status: `${run.problems.length ? '!' : ''}price ranges: ${run.found} of ${run.asked} funds${failedIds(run.problems)} · ${time()}`,
@@ -497,7 +497,7 @@ export function onPortfolio(): void {
       // after the transactions: the marks go on rows that have their CUSIP
       if (taxDue(readAt('tax'), new Date())) await syncTax();
       if (betasDue(storedDataset(), new Date())) await betasJob.run();
-      if (rangesDue(storedDataset(), new Date())) await rangesJob.run();
+      if (rangesDue(storedDataset(), new Date(), feedlessOf(gmGet<unknown>(FEEDLESS_KEY, null)))) await rangesJob.run();
       if (perfDue(storedDataset(), new Date())) await perfJob.run();
       if (taxSummaryMine().length && taxSummaryNext()) await taxSummaryJob.run();
     } finally {
