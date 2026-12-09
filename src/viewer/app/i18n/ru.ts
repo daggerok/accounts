@@ -1083,7 +1083,7 @@ export const RU: Record<string, string> = {
   'Margin interest paid': 'Уплаченные проценты по марже',
   'Deductible only when itemizing; not counted here': 'Вычитаются только при постатейном вычете; здесь не учтены',
   'Section 199A dividends': 'Дивиденды по разделу 199A',
-  '1099-DIV box 5: part of the ordinary dividends; its deduction is not counted here': '1099-DIV поле 5: часть обычных дивидендов; их вычет здесь не учтён',
+  '1099-DIV box 5: part of the ordinary dividends; 20% of it comes off the federal taxable income': '1099-DIV поле 5: часть обычных дивидендов; 20% от них вычитаются из федерального налогооблагаемого дохода',
   'Line': 'Строка',
   'Taxes': 'Налоги',
   'Standard': 'Стандартный',

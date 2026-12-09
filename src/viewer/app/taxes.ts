@@ -160,11 +160,14 @@ export function taxReturns(rules: TaxRules, h: Household, x: InvestmentIncome) {
   const ordinary = x.nonQualified + x.interest + x.treasuryInterest + x.otherOrdinary + capital.ordinary;
   const preferential = x.qualified + capital.preferential;
   const base = fedWages - deduction;
+  // Section 199A (1099-DIV box 5, REIT dividends; Form 8995): 20% of it comes off the federal taxable income, at most 20%
+  // of that income without the net capital gain (qualified dividends and long-term gains). New Jersey has no such deduction
+  const qbi = 0.2 * Math.min(Math.max(0, x.section199a), Math.max(0, base + ordinary));
   const before = federalTax(rules, base, 0);
-  const gross = federalTax(rules, base + ordinary, preferential);
+  const gross = federalTax(rules, base + ordinary - qbi, preferential);
   const foreignCredit = Math.min(x.foreignTax, f.foreignCreditWithout1116, gross); // the credit never makes tax negative
   const after = gross - foreignCredit;
-  const total = Math.max(0, base + ordinary + preferential);
+  const total = Math.max(0, base + ordinary - qbi + preferential);
   const ordinaryTaxable = total - Math.min(Math.max(0, preferential), total);
   const exemptions = 2 * rules.nj.exemptionPerSpouse + rules.nj.exemptionPerDependent * h.njDependents;
   const njBefore = Math.max(0, njWages - exemptions);
@@ -172,7 +175,7 @@ export function taxReturns(rules: TaxRules, h: Household, x: InvestmentIncome) {
   // exemptions the wages leave unused take their part of the investments
   const njTaxable = Math.max(0, njWages - exemptions + x.ordinaryDividends + x.interest + x.otherOrdinary + Math.max(0, x.shortTerm + x.longTerm + x.capGainDistributions));
   const njAdded = njTax(rules, njTaxable) - njTax(rules, njBefore);
-  return { fedWages, njWages, ordinary, preferential, before, after, foreignCredit, total, ordinaryTaxable, njTaxable, njAdded, njTotal: njTax(rules, njTaxable) };
+  return { fedWages, njWages, ordinary, preferential, qbi, before, after, foreignCredit, total, ordinaryTaxable, njTaxable, njAdded, njTotal: njTax(rules, njTaxable) };
 }
 
 export function investmentTax(rules: TaxRules, household: Household, income: InvestmentIncome): InvestmentTax {

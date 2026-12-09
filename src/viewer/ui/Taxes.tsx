@@ -157,7 +157,7 @@ const INCOME_WORDS = (year: string): Record<IncomeKey, { name: string; hint: str
     foreignTax: { name: t('Foreign tax paid'), hint: t('1099-DIV box 7 and 1099-INT box 6'), note: t('A federal credit only: up to {limit} with no Form 1116', { limit: usd0(f.foreignCreditWithout1116) }) },
     withheld: { name: t('Federal tax withheld'), hint: t('Already paid toward the federal tax') },
     marginInterest: { name: t('Margin interest paid'), hint: t('Deductible only when itemizing; not counted here') },
-    section199a: { name: t('Section 199A dividends'), hint: t('1099-DIV box 5: part of the ordinary dividends; its deduction is not counted here') },
+    section199a: { name: t('Section 199A dividends'), hint: t('1099-DIV box 5: part of the ordinary dividends; 20% of it comes off the federal taxable income') },
   };
 };
 const QUIET = 'text-slate-400 dark:text-slate-500';
