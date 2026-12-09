@@ -95,7 +95,7 @@ Sheet tabs:
 
 | Tab | What | Written |
 |-----|------|---------|
-| `fidelity_accounts` | one row per account: group, type, balance, gains, cost basis, income, cash | rewritten when changed |
+| `fidelity_accounts` | one row per account: group, type, balance, gains, cost basis, cash, pending | rewritten when changed |
 | `fidelity_positions` | positions now, the main columns plus the fields the viewer reads as JSON; a symbol held twice in one account keeps both rows; the reader checks the header and stops on a column inserted by hand | rewritten |
 | `fidelity_balances_daily` | balance history, one row per day and account, since each account opened | added and updated |
 | `fidelity_positions_all` | every field of every position as its own column; nothing read it, so since 2026-12-08 it is no longer written (an existing tab stays as it was) | not written |
@@ -103,19 +103,21 @@ Sheet tabs:
 | `adp_mykplan_transactions` | the ADP 401k history: date, pay date, fund, type, category, source (roth, pretax, match, nec), quantity, price, net amount | rewritten after each read on mykplan |
 | `adp_mykplan_balances_monthly` | the 401k balance of each fund at the end of every month read and on the last price day: date, fund, quantity, price, balance | rewritten after each read on mykplan |
 | `adp_mykplan_balances_daily` | the 401k balance of each fund on a trading day, one row per fund and day (no total row, the viewer sums a day's funds): date, fund, quantity, price, balance. Since 0.1.111 each read adds its last price day, since 0.1.113 the script reads every past trading day since the first money by itself; the ADP Summary chart uses these days and the month ends only where a day is missing | rewritten after each read on mykplan |
-| `adp_workforce_pay` | one row per calendar year of the ADP pay statements: tax year, last pay date, pay dates, the pay date of the YTD amounts, gross wages, federal income, social security, medicare, state income, state disability, family leave, state unemployment and other taxes, pre-tax 401(k), Roth 401(k), other pre-tax (all YTD), every tax line as JSON, as of | rewritten after each read on Workforce |
-| `adp_workforce_w2` | one row per W-2 of the list: tax year, form, jurisdiction, amount, its label, as of | rewritten after each read on Workforce |
+| `adp_workforce_pay` | one row per calendar year of the ADP pay statements: tax year, last pay date, pay dates, the pay date of the YTD amounts, gross wages, federal income, social security, medicare, state income, state disability, family leave, state unemployment and other taxes, pre-tax 401(k), Roth 401(k), other pre-tax (all YTD), every tax line as JSON | rewritten after each read on Workforce |
+| `adp_workforce_w2` | one row per W-2 of the list: tax year, form, jurisdiction, amount, its label | rewritten after each read on Workforce |
 | `fidelity_transactions_synced` | how far each account's transactions were read | rewritten with it |
 | `fidelity_betas` | the beta of each held symbol, its source and months behind it | rewritten after its daily run |
 | `fidelity_price_ranges` | the price ranges of each held fund from Fidelity's price history: symbol, the day and price of the last close, the day of the first one, the lowest and highest close of each window 1W to 10Y (`low_1w`, `high_1w` ... `low_10y`, `high_10y`; empty where the fund is younger) | rewritten after its daily run |
 | `fidelity_price_candles` | the candles of the same funds, in the format of the published `candles.json`: symbol, the day and price of the last close, the day of the first one, then `candles_d` ... `candles_y` (three candles each, oldest first, `[start, lowest close, highest close, last close]`) and `ath` (the highest close before the previous and before the current month) | rewritten with the ranges |
 | `fidelity_tax_summary` | Fidelity's Tax Info YTD summary: account, tax year, form, box, amount, as of; the gains as form `gain-loss`, box `short-term` or `long-term` | rewritten after each read |
 | `stocks_sector_pe` | the sector and index P/E history of the Stocks app (its public `sectors.json`), one row per group, date and granularity (month, week, now): `pe`, `earnings_yield`, `forward_pe`, `coverage`, `basis`, `membership`, `members`, `cap`, `ttm_net_income`, `method`, `counted` (the companies whose earnings are counted, out of `members`), `forward_coverage` (the share of the market cap with a forward estimate, on the `now` row only). `ttm_net_income` is the trailing twelve months when `basis` is `quarter`, the last fiscal year when it is `annual`. Written by the viewer; a feed whose last day is more than 3 workdays ago is told once as stopped | added and updated when the feed changes |
-| `fidelity_updates` | one fixed row per data set (summary, positions, transactions, betas, ranges, performance, taxes, adp, workforce): when it was last written (`updated_at`), when the script last looked at it, written or found unchanged (`checked_at`, at most once an hour while nothing changes), its rows and the script version | updated after every write, `checked_at` hourly |
+| `fidelity_updates` | one fixed row per data set (summary, positions, transactions, betas, ranges, performance, taxes, adp, workforce): when it was last written (`updated_at`), when the script last looked at it, written or found unchanged (`checked_at`, at most once an hour while nothing changes) | updated after every write, `checked_at` hourly |
 
 One thing has one name in every tab, Fidelity's own field names made readable: `account_number`, `account_name`, `symbol_name`, `symbol_description`, `quantity`, `week_52_low` and so on, all in snake_case. A tab written under earlier names gets its header renamed in place on the next write, the rows stay
 
 Each tab is as wide as its header: a new tab is created that way, and once a page load the script deletes the empty columns right of the header of its own tabs (a tab made 26 columns wide by Google, A to Z). It reads them first: when any cell there holds something (a note, a formula), it deletes nothing in that tab and its panel names the tab. Tabs of other apps are never touched
+
+Only what the viewer reads is written (since 0.1.142): `fidelity_performance` keeps account, period, begin balance, deposits, withdrawals, dividends, interest and gain or loss; `est_annual_income` of `fidelity_accounts`, `as_of` of the two workforce tabs and `rows` and `script_version` of `fidelity_updates` are gone. A tab still in its old layout reads as before and the next write lays it out again in the new columns, rows kept
 
 ## When Fidelity changes something
 

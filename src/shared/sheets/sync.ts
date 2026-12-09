@@ -240,7 +240,8 @@ export function fingerprint(set: DataSet, data: SetData): string | null {
   let json: string;
   if (set === 'summary') {
     if (!data.ds?.accounts.length) return null;
-    json = JSON.stringify([data.ds.accounts.map(({ asOf: _asOf, ...a }) => a), data.ds.history ?? null]);
+    // what fidelity_accounts holds: a change of a number it does not keep (est_annual_income, 2026-12-09) writes nothing
+    json = JSON.stringify([data.ds.accounts.map(({ asOf: _asOf, estAnnualIncome: _income, ...a }) => a), data.ds.history ?? null]);
   } else if (set === 'positions') {
     if (!data.ds?.positions.length) return null;
     // the read time is left out (review FT4): the same positions read again an hour later are not written again
@@ -258,7 +259,8 @@ export function fingerprint(set: DataSet, data: SetData): string | null {
   } else if (set === 'performance') {
     const perf = data.ds?.performance;
     if (!perf || !Object.keys(perf.accounts).length) return null;
-    json = JSON.stringify(perfRows(perf));
+    // the cells fidelity_performance holds: a change of a number it does not keep (fees, market change, 2026-12-09) writes nothing
+    json = JSON.stringify(perfRows(perf).map(PERFORMANCE.toRow));
   } else if (set === 'taxes') {
     const rows = data.ds?.taxSummary ? taxSummaryRows(data.ds.taxSummary) : [];
     if (!rows.length) return null;
@@ -290,8 +292,8 @@ const NAMES = 'n2';
  */
 export const updateRow = (set: DataSet): number => DATA_SETS.indexOf(set) + 2;
 
-/** the heartbeat part of a mark (review FT3): the sets found unchanged, the rows of each set and the script's version */
-interface MarkMore { checked?: readonly DataSet[]; rows?: Partial<Record<DataSet, number>>; script?: string }
+/** the heartbeat part of a mark (review FT3): the sets found unchanged */
+interface MarkMore { checked?: readonly DataSet[] }
 
 /**
  * After the sets are written: their time in fidelity_updates (the viewer watches it). `laidOut`: this spreadsheet's tab is
@@ -300,15 +302,17 @@ interface MarkMore { checked?: readonly DataSet[]; rows?: Partial<Record<DataSet
  * (review FT7: a read-modify-write of every row did). Otherwise, and when that write gets a 400 (the tab was deleted, or
  * the grid is shorter than a set's row), the tab is laid out once: the stored marks are read, every set goes to its own
  * row (a set never marked leaves its row blank), rows of sets this version does not know follow them, then these marks.
- * A written set's checked_at is its updated_at; a set in `more.checked` (found unchanged) gets only checked_at, rows and
- * script_version, from column C on, so its updated_at stays and the viewer reads nothing new (review FT3). The header
- * goes with the fast write, so a tab laid out before these columns gets their names without a read
+ * A written set's checked_at is its updated_at; a set in `more.checked` (found unchanged) gets only checked_at, in column
+ * C, so its updated_at stays and the viewer reads nothing new (review FT3). The header goes with the fast write, so a tab
+ * laid out before these columns gets their names without a read; a tab still in a previous layout (rows and
+ * script_version, removed 2026-12-09) is never written the fast way: the script trusts `laidOut` only for this layout
+ * (sheets-gm.ts MARKS_LAYOUT), so the slow way's ensureTab lays it out again first
  */
 export async function markUpdated(client: SheetsClient, sets: readonly DataSet[], at: string, laidOut = false, more: MarkMore = {}): Promise<void> {
   const checked = (more.checked ?? []).filter((set) => !sets.includes(set));
   if (!sets.length && !checked.length) return;
-  const full = (set: DataSet): UpdateRow => ({ set, at, checkedAt: at, rows: more.rows?.[set], script: more.script });
-  const tail = (set: DataSet): Cell[] => UPDATES.toRow({ set, at: '', checkedAt: at, rows: more.rows?.[set], script: more.script }).slice(2);
+  const full = (set: DataSet): UpdateRow => ({ set, at, checkedAt: at });
+  const tail = (set: DataSet): Cell[] => UPDATES.toRow({ set, at: '', checkedAt: at }).slice(2);
   if (laidOut) {
     try {
       await client.writeRowsAt(UPDATES, [{ row: 1, cells: UPDATES.columns.slice() as Cell[] }]
@@ -325,7 +329,7 @@ export async function markUpdated(client: SheetsClient, sets: readonly DataSet[]
   rows.forEach(({ rec }) => byId.set(rec.set, rec));
   sets.forEach((set) => byId.set(set, full(set)));
   // a set never marked has no updated_at to keep: its heartbeat waits for its first write
-  checked.forEach((set) => { const old = byId.get(set); if (old) byId.set(set, { ...old, checkedAt: at, rows: more.rows?.[set] ?? old.rows, script: more.script ?? old.script }); });
+  checked.forEach((set) => { const old = byId.get(set); if (old) byId.set(set, { ...old, checkedAt: at }); });
   const blank = UPDATES.columns.map(() => '');
   const laid: Cell[][] = DATA_SETS.map((set) => (byId.has(set) ? UPDATES.toRow(byId.get(set)!) : blank));
   byId.forEach((r, set) => { if (!(DATA_SETS as readonly string[]).includes(set)) laid.push(UPDATES.toRow(r)); });
@@ -353,22 +357,6 @@ export async function readMarks(client: Pick<SheetsClient, 'readRows'>): Promise
 /** the time of each set in fidelity_updates */
 export async function readUpdates(client: Pick<SheetsClient, 'readRows'>): Promise<Partial<Record<DataSet, string>>> {
   return (await readMarks(client)).at;
-}
-
-/** how many rows a set holds in its main tab, for the rows column of fidelity_updates; undefined when it has nothing */
-export function setRows(set: DataSet, data: SetData): number | undefined {
-  const ds = data.ds;
-  switch (set) {
-    case 'summary': return ds?.accounts.length;
-    case 'positions': return ds?.positions.length;
-    case 'transactions': return data.store?.rows.length;
-    case 'betas': return ds?.betas ? Object.keys(ds.betas).length : undefined;
-    case 'ranges': return ds?.ranges ? rangeRows(ds.ranges).length : undefined;
-    case 'performance': return ds?.performance ? perfRows(ds.performance).length : undefined;
-    case 'taxes': return ds?.taxSummary ? taxSummaryRows(ds.taxSummary).length : undefined;
-    case 'adp': return data.adp?.rows.length;
-    case 'workforce': return data.workforce?.years.length;
-  }
 }
 
 /** the sets the sheet has newer than the ones the viewer loaded (a set never marked is not new) */

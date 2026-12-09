@@ -200,7 +200,7 @@ export function onPortfolio(): void {
       const at = txnsAt();
       const data = { ds: storedDataset(), store: store && at !== store.at ? { ...store, at } : store };
       // prints belong to one spreadsheet: a new one gets every set (writeKept)
-      const done = await writeKept(sets, data, g, gmFetch(GM_xmlhttpRequest), { get: () => gmGet<KeptPrints | null>(PRINTS_KEY, null), set: (k) => { gmSet(PRINTS_KEY, k); } }, VERSION);
+      const done = await writeKept(sets, data, g, gmFetch(GM_xmlhttpRequest), { get: () => gmGet<KeptPrints | null>(PRINTS_KEY, null), set: (k) => { gmSet(PRINTS_KEY, k); } });
       // the viewer is told only when something new is in the sheet
       if (done.length) gmSet(SHEETS_KEY, JSON.stringify({ at: Date.now(), sets: done }));
       sheetsSaved = done.length > 0;

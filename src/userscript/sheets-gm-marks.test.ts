@@ -6,7 +6,7 @@ import { expect, test } from 'bun:test';
 import { fakeSheets } from '../shared/sheets/fake-sheets';
 import { updateRow } from '../shared/sheets/sync';
 import type { TxnStore } from '../shared/transactions';
-import { HEARTBEAT_MS, heartbeatDue, mergeKept, writeKept, type KeptPrints } from './sheets-gm';
+import { HEARTBEAT_MS, MARKS_LAYOUT, heartbeatDue, mergeKept, writeKept, type KeptPrints } from './sheets-gm';
 
 // made-up rows only
 const storeOf = (n: number): TxnStore => ({ version: 1, at: '2026-11-24T17:00:00.000Z', synced: { X1: '2026-11-24' }, rows: Array.from({ length: n }, (_, i) => ({ account: 'X1', date: '2026-11-0' + (1 + (i % 9)), mnemonic: 'DIV', cat: 'DV', sub: 'VP', dir: 'D', symbol: 'SYM' + i, qty: 0, net: i + 1, desc: 'MADE UP ROW ' + i, cancelled: false })) });
@@ -53,10 +53,10 @@ test('a print another tab stores while this one writes stays (review FT8 scenari
 });
 
 test('mergeKept: only this run\'s sets change; another spreadsheet is replaced; laidOut stays known', () => {
-  const now: KeptPrints = { id: 'book', prints: { summary: 's0', adp: 'a1' }, chunks: { fidelity_transactions: [{ start: 2, count: 1, print: 'p0' }] }, laidOut: true };
-  expect(mergeKept(now, 'book', ['summary'], { prints: { summary: 's1', adp: 'old', positions: 'x' }, chunks: {}, laidOut: false })).toEqual({ id: 'book', prints: { summary: 's1', adp: 'a1' }, chunks: { fidelity_transactions: [{ start: 2, count: 1, print: 'p0' }] }, laidOut: true });
+  const now: KeptPrints = { id: 'book', prints: { summary: 's0', adp: 'a1' }, chunks: { fidelity_transactions: [{ start: 2, count: 1, print: 'p0' }] }, laidOut: true, layout: MARKS_LAYOUT };
+  expect(mergeKept(now, 'book', ['summary'], { prints: { summary: 's1', adp: 'old', positions: 'x' }, chunks: {}, laidOut: false })).toEqual({ id: 'book', prints: { summary: 's1', adp: 'a1' }, chunks: { fidelity_transactions: [{ start: 2, count: 1, print: 'p0' }] }, laidOut: true, layout: MARKS_LAYOUT });
   expect(mergeKept(now, 'book', ['transactions'], { prints: { transactions: 't1' }, chunks: { fidelity_transactions: [{ start: 2, count: 2, print: 'p1' }] }, laidOut: true }).chunks).toEqual({ fidelity_transactions: [{ start: 2, count: 2, print: 'p1' }] });
-  expect(mergeKept(now, 'book2', ['adp'], { prints: { adp: 'a2' }, chunks: {}, laidOut: true })).toEqual({ id: 'book2', prints: { adp: 'a2' }, chunks: {}, laidOut: true });
+  expect(mergeKept(now, 'book2', ['adp'], { prints: { adp: 'a2' }, chunks: {}, laidOut: true })).toEqual({ id: 'book2', prints: { adp: 'a2' }, chunks: {}, laidOut: true, layout: MARKS_LAYOUT });
   expect(mergeKept(null, 'book', [], { prints: {}, chunks: {}, laidOut: false })).toEqual({ id: 'book', prints: {}, chunks: {}, laidOut: false });
 });
 
@@ -67,17 +67,17 @@ test('unchanged transactions twice within the hour: one checked_at write, update
   const g = { token: 't', expiresAt: Date.now() + 3600_000, spreadsheetId: 'book' };
   const marksWritten = () => f.calls.filter((c) => c.method === 'POST' && c.url.endsWith('/values:batchUpdate') && JSON.stringify(c.body).includes('fidelity_updates')).length;
   const row = () => f.tabs.fidelity_updates!.values[updateRow('transactions') - 1]!;
-  expect(await writeKept(['transactions'], { ds: null, store: storeOf(3) }, g, f.fetch, kept, '0.1.9')).toEqual(['transactions']);
+  expect(await writeKept(['transactions'], { ds: null, store: storeOf(3) }, g, f.fetch, kept)).toEqual(['transactions']);
   const at = row()[1];
-  expect(row()).toEqual(['transactions', at, at, 3, '0.1.9']);
+  expect(row()).toEqual(['transactions', at, at]);
   expect(kept.get()!.checked!.transactions).toBe(at as string);
   // the same content right after: nothing written, the heartbeat is not due yet
   const before = marksWritten();
-  expect(await writeKept(['transactions'], { ds: null, store: storeOf(3) }, g, f.fetch, kept, '0.1.9')).toEqual([]);
+  expect(await writeKept(['transactions'], { ds: null, store: storeOf(3) }, g, f.fetch, kept)).toEqual([]);
   expect(marksWritten()).toBe(before);
   // two hours later: one heartbeat, updated_at stays
   kept.set({ ...kept.get()!, checked: { transactions: new Date(Date.now() - 2 * HEARTBEAT_MS).toISOString() } });
-  expect(await writeKept(['transactions'], { ds: null, store: storeOf(3) }, g, f.fetch, kept, '0.1.9')).toEqual([]);
+  expect(await writeKept(['transactions'], { ds: null, store: storeOf(3) }, g, f.fetch, kept)).toEqual([]);
   expect(marksWritten()).toBe(before + 1);
   expect(row()[1]).toBe(at);
   // the heartbeat time went to checked_at and to storage (the same millisecond as the write may happen in a fast test)
@@ -85,7 +85,7 @@ test('unchanged transactions twice within the hour: one checked_at write, update
   expect(kept.get()!.checked!.transactions).toBe(row()[2] as string);
   expect(kept.get()!.checked!.transactions! > new Date(Date.now() - HEARTBEAT_MS).toISOString()).toBe(true);
   // and again within the hour: nothing
-  expect(await writeKept(['transactions'], { ds: null, store: storeOf(3) }, g, f.fetch, kept, '0.1.9')).toEqual([]);
+  expect(await writeKept(['transactions'], { ds: null, store: storeOf(3) }, g, f.fetch, kept)).toEqual([]);
   expect(marksWritten()).toBe(before + 1);
 });
 
@@ -100,4 +100,22 @@ test('heartbeatDue: never checked or an hour ago yes, a minute ago no, a broken 
 test('mergeKept keeps the heartbeat times of other sets', () => {
   const now: KeptPrints = { id: 'book', prints: {}, chunks: {}, laidOut: true, checked: { adp: 'A0', summary: 'S0' } };
   expect(mergeKept(now, 'book', [], { prints: {}, chunks: {}, laidOut: true, checked: { summary: 'S1' } }).checked).toEqual({ adp: 'A0', summary: 'S1' });
+});
+
+// owner 2026-12-09 (Sheet audit 7 b): a laidOut flag kept for the old five columns is not trusted, so the old tab is laid out again
+test('a laidOut flag of the old layout takes the slow way once, which lays the tab out in three columns; then the fast way again', async () => {
+  const f = fakeSheets();
+  const kept = memory();
+  const g = { token: 't', expiresAt: Date.now() + 3600_000, spreadsheetId: 'book' };
+  f.tabs.fidelity_updates = { sheetId: 9, rows: 1000, frozen: 1, values: [['data_set', 'updated_at', 'checked_at', 'rows', 'script_version']] };
+  kept.set({ id: 'book', prints: {}, chunks: {}, laidOut: true });
+  expect(mergeKept(kept.get(), 'book', [], { prints: {}, chunks: {}, laidOut: false }).laidOut).toBe(false);
+  await writeKept(['transactions'], { ds: null, store: storeOf(3) }, g, f.fetch, kept);
+  // the slow way: the old layout is read once to lay it out again, then the marks are read
+  const slow = marksRead(f);
+  expect(slow).toBeGreaterThan(0);
+  expect(f.tabs.fidelity_updates!.values[0]!.filter((v) => v !== '')).toEqual(['data_set', 'updated_at', 'checked_at']);
+  expect(kept.get()).toMatchObject({ laidOut: true, layout: MARKS_LAYOUT });
+  await writeKept(['transactions'], { ds: null, store: storeOf(4) }, g, f.fetch, kept);
+  expect(marksRead(f)).toBe(slow);
 });
