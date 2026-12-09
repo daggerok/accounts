@@ -6,6 +6,7 @@ import { GainLoss } from './GainLoss';
 import type { HeadColumn } from './TypedHead';
 import { ZoomTable } from './ZoomTable';
 import { signedPct, signedUsd } from '../app/format';
+import { TickerButton } from './TickerButton';
 
 // The top and bottom movers of the Summary: the card's lists and the lists of its ⤢ window
 // each row has its own transition name, so on % and $ the rows glide to their new places; `at` keeps the card's and
@@ -14,7 +15,7 @@ import { signedPct, signedUsd } from '../app/format';
 // the bottom line up too
 const MoverRow = ({ p, at }: { p: Position; at: 'card' | 'big' }) => (
   <tr data-fit-row style={{ viewTransitionName: `mv-${at}-${p.symbol.replace(/\W/g, '_')}` } as React.CSSProperties}>
-    <td className="whitespace-nowrap py-1 pr-2 align-baseline font-semibold">{p.symbol}</td>
+    <td className="whitespace-nowrap py-1 pr-2 align-baseline font-semibold"><TickerButton symbol={p.symbol} p={p} /></td>
     <td className="w-full max-w-0 truncate py-1 align-baseline text-xs text-muted" title={p.description}>{p.description}</td>
     <td className="whitespace-nowrap py-1 pl-3 text-right align-baseline"><GainLoss usd={p.todayGl} pct={p.todayGlPct} /></td>
   </tr>

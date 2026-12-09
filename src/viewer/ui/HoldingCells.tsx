@@ -4,6 +4,7 @@ import type { Holding } from '../app/ranges-view';
 import { t } from '../app/i18n';
 import type { HeadColumn } from './TypedHead';
 import { qty, signedPct, signedUsd, tone, usd } from '../app/format';
+import { TickerButton } from './TickerButton';
 
 // The cells every ⤢ table of a Summary card has for a symbol held over the shown accounts (app/derive.ts Holding): the
 // symbol with its sector and name, the last price with today's move, and the shares, value and total gain at the end.
@@ -22,7 +23,7 @@ export const holdingCols = <T extends Holding>(): Col<T>[] => [
 export const HOLDING_ROW = 'border-t border-slate-100 dark:border-slate-800 [&>td]:px-2 [&>td]:py-1.5';
 
 export function SymbolCell({ r }: { r: Holding }) {
-  return <td className="max-w-[18rem]"><div><span className="font-semibold">{r.symbol}</span> <span className="text-xs text-muted">{r.sector ?? ''}</span></div><div className="truncate text-xs text-muted" title={r.description}>{r.description}</div></td>;
+  return <td className="max-w-[18rem]"><div><span className="font-semibold"><TickerButton symbol={r.symbol} p={r} /></span> <span className="text-xs text-muted">{r.sector ?? ''}</span></div><div className="truncate text-xs text-muted" title={r.description}>{r.description}</div></td>;
 }
 export function LastPriceCell({ r }: { r: Holding }) {
   return <td className="num text-right"><div className="font-medium">{usd(r.lastPrice)}</div><div className={`text-xs ${tone(r.dayPct)}`}>{signedPct(r.dayPct)}</div></td>;

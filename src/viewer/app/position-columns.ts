@@ -2,7 +2,6 @@
 // What every Positions column shows as text and the exact number behind it: the input of the type detection, the typed
 // sort and the column filters (src/shared/typed-columns.ts). The table draws its cells itself (colours, the range bar);
 // a column with no entry here reads its own field of the position, so a new column sorts and filters with no extra code
-import { fundamentalsUrl } from './fundamentals';
 import type { Position } from '../../shared/model';
 import { parseCellValue } from '../../shared/filter-engine';
 import { columnTypes, sortRows, type ColumnType, type TypedColumn } from '../../shared/typed-columns';
@@ -109,10 +108,10 @@ export const NEW_COLUMNS_BY_V: Record<number, string[]> = {
   15: ['pdlPct', 'pdhPct', 'pwlPct', 'pwhPct', 'pmlPct', 'pmhPct', 'pqlPct', 'pqhPct', 'pylPct', 'pyhPct', 'athPct', 'sweep'],
 };
 /**
- * The columns that move to the front, shown, for a view saved before that version (owner 2026-12-02: "by default I want
- * to see fundamentals as a first column and name it Fund.")
+ * The columns taken out of the table for good: a saved choice that still lists one loads without it (owner 2026-12-09:
+ * "we want to remove F column in positions for fundamentals, and instead we want to have clickable tickers", ui/TickerButton.tsx)
  */
-export const FIRST_COLUMNS_BY_V: Record<number, string[]> = { 8: ['fundamentals'] };
+export const REMOVED_COLUMNS: readonly string[] = ['fundamentals'];
 /** 52W range %: where the last price sits in our own 1Y range of daily closes, the 1Y window of the range columns */
 export const RANGE52_PCT = 'range52Pct';
 /**
@@ -218,8 +217,6 @@ const inWindow = (w: RangeWindow) => (p: Position): number | undefined => window
 const CELLS: Record<string, Cell> = {
   // the ticker first, so the order is by ticker; the name is in it for the search (owner 2026-11-24: symbol or name)
   symbol: { text: (p) => `${p.symbol} ${p.description}`.trim() },
-  // filtered and sorted by whether there is a ticker page: "stocks" for a link, empty for none (app/fundamentals.ts)
-  fundamentals: { text: (p) => (fundamentalsUrl(p) ? 'stocks' : '') },
   drip: num((p) => rowDrip(p)?.shares, signedQty),
   dripUsd: num((p) => rowDrip(p)?.usd, signedUsd),
   dripMin: num((p) => dripMin(p)?.shares, qty),

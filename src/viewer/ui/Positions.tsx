@@ -34,6 +34,7 @@ import { uniqueKeys } from '../app/unique-keys';
 import { GutterScrollbars } from './GutterScrollbars';
 import { maskAccount, signedUsd, usd } from '../app/format';
 import { COLUMNS, type Col } from './position-cols';
+import { TickerButton } from './TickerButton';
 
 // Positions: the columns of Fidelity's "My View", sortable, one block per account with its cash and its total, and a
 // grand total when several accounts are shown (merged: one line per ticker over them, app/merge.ts). Our own columns come first (owner 2026-11-24: DRIP and DRIP $), then
@@ -232,7 +233,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
         {cols.map((c) => <td key={c.key}>{c.key === 'currentValue' ? usd(p.currentValue) : c.key === 'secYield' || c.key === 'distRate' ? c.cell(p) : ''}</td>)}
       </> }));
       secs.forEach((p) => out.push({ key: `${at}-${p.symbol}`, cls: '', cells: () => <>
-        <td><div className="font-semibold">{p.symbol}</div><CellScroll className="text-xs text-muted">{p.description}</CellScroll></td>
+        <td><div className="font-semibold"><TickerButton symbol={p.symbol} p={p} /></div><CellScroll className="text-xs text-muted">{p.description}</CellScroll></td>
         {cols.map((c) => <td key={c.key} className={c.center ? '!px-0 !text-center' : undefined}>{c.cell(p)}</td>)}
       </> }));
       if (!filtered) own.filter((p) => p.kind === 'pending').forEach((p) => out.push({ key: `${at}-p`, cls: '', cells: () => <><td>{t('Pending activity')}</td>{cols.map((c) => <td key={c.key}>{c.key === 'currentValue' ? signedUsd(p.currentValue) : ''}</td>)}</> }));

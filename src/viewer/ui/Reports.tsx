@@ -22,6 +22,7 @@ import { GROUP_GAP } from './Pills';
 import { QualifiedTag } from './QualifiedTag';
 import { usePrefs } from './useStore';
 import { useSymbolTax, useTaxSide } from './useSymbolTax';
+import { TickerButton } from './TickerButton';
 
 // Fidelity Reports (owner 2026-12-01: the reports of fidelity-reports, built from the positions this viewer already has,
 // no files): Watchlist, Investments, Dividends, DRIPs. The navbar's account chips choose the accounts; every report has its own Funds
@@ -107,7 +108,7 @@ function WatchlistReport({ ps, accounts, name, today, version, tools }: Props) {
               return (
                 <tr key={r.symbol} className={`[&>td]:px-2 [&>td]:py-1.5`}>
                   {spread([
-                    <td key="s" className="font-semibold">{r.symbol}</td>,
+                    <td key="s" className="font-semibold"><TickerButton symbol={r.symbol} /></td>,
                     <td key="n" className="max-w-[24rem] truncate text-slate-600 dark:text-slate-300" title={r.name}>{r.name}</td>,
                     <td key="c" className="num text-right">{r.marketCapText ?? ''}</td>,
                     <td key="d">{p ? <QualifiedTag {...taxOf(p)} /> : ''}</td>,
@@ -165,7 +166,7 @@ function InvestmentsReport({ ps, accounts, today, version, tools }: Props) {
               const p = bySymbol.get(l.symbol);
               return (
                 <tr key={l.symbol} className="num [&>td]:px-2 [&>td]:py-1.5 [&>td]:text-right">
-                  <td className="!text-left font-semibold">{l.symbol}</td><td className="!text-left">{p ? <QualifiedTag {...taxOf(p, tb.account)} /> : ''}</td>
+                  <td className="!text-left font-semibold"><TickerButton symbol={l.symbol} /></td><td className="!text-left">{p ? <QualifiedTag {...taxOf(p, tb.account)} /> : ''}</td>
                   <td>{money(l.value)}</td><td>{money(l.cost)}</td><td>{l.shares.toFixed(3)}</td><td>{l.marketCapText}</td>
                   {l.diffs.flatMap((d, i) => [<td key={`${i}$`} className={d === 0 ? 'text-slate-400' : ''}>{money(d)}</td>, <td key={`${i}s`} className={d === 0 ? 'text-slate-400' : ''}>{l.diffShares[i]!.toFixed(3)}</td>])}
                 </tr>
@@ -206,7 +207,7 @@ function DividendsReport({ ps, accounts, today, version, tools }: Props) {
               const p = bySymbol.get(l.symbol);
               return (
                 <tr key={l.symbol} className="num [&>td]:px-2 [&>td]:py-1.5 [&>td]:text-right">
-                  <td className="!text-left font-semibold">{l.symbol}</td><td className="!text-left">{p ? <QualifiedTag {...taxOf(p, tb.account)} /> : ''}</td>
+                  <td className="!text-left font-semibold"><TickerButton symbol={l.symbol} /></td><td className="!text-left">{p ? <QualifiedTag {...taxOf(p, tb.account)} /> : ''}</td>
                   <td>{money(l.yieldPct)}</td><td>{money(l.value)}</td><td>{money(l.costOfStep)}</td><td>{money(l.baseline)}</td><td>{l.shares.toFixed(3)}</td>
                   {l.diffs.flatMap((d, i) => [<td key={`${i}$`} className={d === 0 ? 'text-slate-400' : ''}>{money(d)}</td>, <td key={`${i}s`} className={d === 0 ? 'text-slate-400' : ''}>{l.diffShares[i]!.toFixed(3)}</td>])}
                   <td>{l.marketCapText}</td>
@@ -245,7 +246,7 @@ function DripsReport({ ps, accounts, today, version, tools }: Props) {
               const p = bySymbol.get(l.symbol);
               return (
                 <tr key={l.symbol} className="num [&>td]:px-2 [&>td]:py-1.5 [&>td]:text-right">
-                  <td className="!text-left font-semibold">{l.symbol}</td><td className="!text-left">{p ? <QualifiedTag {...taxOf(p, tb.account)} /> : ''}</td>
+                  <td className="!text-left font-semibold"><TickerButton symbol={l.symbol} /></td><td className="!text-left">{p ? <QualifiedTag {...taxOf(p, tb.account)} /> : ''}</td>
                   <td>{money(l.yieldPct)}</td><td>{money(l.value)}</td><td>{money(l.minimalDrip)}</td><td>{money(l.needed)}</td>
                   <td>{l.valueShares.toFixed(3)}</td><td>{l.minimalShares.toFixed(3)}</td><td>{l.neededShares.toFixed(3)}</td><td className="!text-left">{l.frequency}</td><td>{l.perYear}</td>
                   <td>{l.exDate}</td><td>{l.payDate}</td><td>{l.marketCapText}</td>

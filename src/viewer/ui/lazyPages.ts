@@ -11,6 +11,7 @@ const load = {
   payTaxes: () => import('./PayTaxes'),
   noticesMap: () => import('./NoticesMap'),
   guide: () => import('./Guide'),
+  fundamentals: () => import('./Fundamentals'),
   settings: () => import('./SettingsPanel'),
 };
 
@@ -21,6 +22,7 @@ export const Taxes = lazyPage(() => load.taxes().then((m) => m.Taxes));
 export const PayTaxes = lazyPage(() => load.payTaxes().then((m) => m.PayTaxes));
 export const NoticesMap = lazyPage(() => load.noticesMap().then((m) => m.NoticesMap));
 export const Guide = lazyPage(() => load.guide().then((m) => m.Guide));
+export const FundamentalsHost = lazyPage(() => load.fundamentals().then((m) => m.FundamentalsHost));
 export const SettingsPanel = lazyPage(() => load.settings().then((m) => m.SettingsPanel));
 export const SettingsTools = lazyPage(() => load.settings().then((m) => m.SettingsTools));
 

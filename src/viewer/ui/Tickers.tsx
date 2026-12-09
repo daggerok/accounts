@@ -1,9 +1,9 @@
 /// <reference lib="esnext" />
 import type { Position } from '../../shared/model';
-import { FundamentalsLink, hasFundamentals } from './Fundamentals';
+import { TickerButton } from './TickerButton';
 
-// A line of tickers, the commas plain (the Summary cards Near a 52-week high or low and Sweeps): a stock's ticker opens its
-// Fundamentals window (owner 2026-12-02), an ETF's stays plain text. `tone`: near a high green, near a low red (owner
+// A line of tickers, the commas plain (the Summary cards Near a 52-week high or low and Sweeps): a ticker opens its
+// charts (owner 2026-12-02 for stocks, 2026-12-09 for every ticker). `tone`: near a high green, near a low red (owner
 // 2026-11-24); `plain` the text colour (the Sweeps lists are signals, not a profit or a loss). One ticker once; `after`
 // what follows a ticker (the Sweeps chips)
 type TickerTone = 'gain' | 'loss' | 'plain';
@@ -14,9 +14,7 @@ export function Tickers({ ps, tone, title, after }: { ps: Position[]; tone: Tick
     <div title={title} data-tickers={tone}>
       {one.map((p, i) => (
         <span key={p.symbol}>{i > 0 && <span className="text-slate-400">, </span>}
-          {hasFundamentals(p)
-            ? <FundamentalsLink p={p} className={`${cls} font-medium underline decoration-dotted underline-offset-2 hover:decoration-solid`}>{p.symbol}</FundamentalsLink>
-            : <span className={`${cls} font-medium`}>{p.symbol}</span>}
+          <TickerButton symbol={p.symbol} p={p} className={`${cls} font-medium`} />
           {after?.(p)}
         </span>
       ))}

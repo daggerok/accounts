@@ -11,7 +11,7 @@ import { asBalanceCharts, type BalanceCharts } from './chart-pick';
 import { ALL_PERIODS, periodAlias, type Period } from '../../shared/history';
 import { createStore } from '../../shared/store';
 import { cleanFilters, cleanTypes, type ColumnType } from '../../shared/typed-columns';
-import { DEFAULT_HIDDEN, FIRST_COLUMNS_BY_V, HIDDEN_COLUMNS_BY_V, MOVED_COLUMNS_BY_V, NEW_COLUMNS_BY_V, REPLACED_COLUMNS_BY_V, type ReplacedColumn } from './position-columns';
+import { DEFAULT_HIDDEN, HIDDEN_COLUMNS_BY_V, MOVED_COLUMNS_BY_V, NEW_COLUMNS_BY_V, REMOVED_COLUMNS, REPLACED_COLUMNS_BY_V, type ReplacedColumn } from './position-columns';
 import { asActivityPeriod, type ActivityPeriod } from './activity';
 import { asAdpHidden, type AdpSourceChip } from './adp-sources';
 import { INCOME_SPANS, SPANS, asSpans, type Span } from './spans';
@@ -129,15 +129,15 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
     const raw = storage?.getItem(KEY);
     const p = raw ? (JSON.parse(raw) as Partial<Prefs>) : {};
     // the columns added, moved or hidden since the saved version, then the ones that took another's place (version 14)
-    const view = withReplacedColumns({
+    const view = withoutRemovedColumns(withReplacedColumns({
       // the columns added later start hidden once, for a choice saved before them (owner 2026-11-24: all of Fidelity's
       // columns, the table keeps the owner's view); no choice saved at all: the defaults of a new browser
-      hidden: Array.isArray(p.hidden) ? withFirstColumns(withNewColumns(p.hidden.filter((x): x is string => typeof x === 'string'), p.columnsV), [], p.columnsV).hidden : DEFAULT_HIDDEN.slice(),
-      columns: Array.isArray(p.columns) ? withMovedColumns(withFirstColumns([], p.columns.filter((x): x is string => typeof x === 'string'), p.columnsV).columns, p.columnsV) : [],
+      hidden: Array.isArray(p.hidden) ? withNewColumns(p.hidden.filter((x): x is string => typeof x === 'string'), p.columnsV) : DEFAULT_HIDDEN.slice(),
+      columns: Array.isArray(p.columns) ? withMovedColumns(p.columns.filter((x): x is string => typeof x === 'string'), p.columnsV) : [],
       sort: savedSort(p.sort, p.columnsV),
       filters: cleanFilters(p.filters),
       types: cleanTypes(p.types),
-    }, p.columnsV, Array.isArray(p.hidden));
+    }, p.columnsV, Array.isArray(p.hidden)));
     return {
       ...DEFAULT_PREFS,
       ...p,
@@ -201,12 +201,11 @@ function savedSort(sort: unknown, v: unknown): Prefs['sort'] {
   const s = sort as Prefs['sort'] | null | undefined;
   return seen >= SORT_DEFAULT_V && s && typeof s.key === 'string' && (s.dir === 1 || s.dir === -1) ? { key: s.key, dir: s.dir } : DEFAULT_PREFS.sort;
 }
-/** a view saved before a version of FIRST_COLUMNS_BY_V: those columns shown and first in the order (an empty order is the default one, which has them first) */
-export function withFirstColumns(hidden: string[], columns: string[], v: unknown): { hidden: string[]; columns: string[] } {
-  const seen = typeof v === 'number' ? v : 1;
-  const first = Object.keys(FIRST_COLUMNS_BY_V).map(Number).filter((n) => n > seen).sort((a, b) => a - b).reduce<string[]>((all, n) => all.concat(FIRST_COLUMNS_BY_V[n]!), []);
-  if (!first.length) return { hidden, columns };
-  return { hidden: hidden.filter((k) => first.indexOf(k) < 0), columns: columns.length ? first.concat(columns.filter((k) => first.indexOf(k) < 0)) : columns };
+/** a saved view without the columns that are gone (REMOVED_COLUMNS): out of the hidden list and the order, and a sort, filter or type of one dropped (the sort goes back to the default) */
+export function withoutRemovedColumns(view: View): View {
+  const gone = (k: string): boolean => REMOVED_COLUMNS.indexOf(k) >= 0;
+  const keep = <T,>(map: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(map).filter(([k]) => !gone(k)));
+  return { hidden: view.hidden.filter((k) => !gone(k)), columns: view.columns.filter((k) => !gone(k)), sort: gone(view.sort.key) ? DEFAULT_PREFS.sort : view.sort, filters: keep(view.filters), types: keep(view.types) };
 }
 /**
  * A saved order from before a version of MOVED_COLUMNS_BY_V: those columns right after (or right before) their anchor. An

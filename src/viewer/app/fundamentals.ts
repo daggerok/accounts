@@ -7,7 +7,7 @@
 // itself in a frame, `#ticker=<T>`; the same origin as this viewer, GitHub Pages sends no frame refusal
 import type { Position } from '../../shared/model';
 import { kindOf } from '../../shared/security-kind';
-import { stocksTicker } from '../../shared/ticker-forms';
+import { stocksTicker, tvSymbol } from '../../shared/ticker-forms';
 
 const INVESTMENTS_URL = 'https://daggerok.github.io/investments/';
 export const STOCKS_URL = 'https://daggerok.github.io/Stocks/';
@@ -31,24 +31,20 @@ export function fundamentalsFrame(p: Pick<Position, 'symbol' | 'securityType' | 
   const t = tickerOf(p);
   return t && kindOf(p as Position) === 'stock' ? `${STOCKS_URL}?embed=1&chart=1&theme=${dark ? 'dark' : 'light'}&lang=${language}#ticker=${t}` : null;
 }
-/** a security with a ticker but no page yet (an ETF, a fund): the column shows a dimmed arrow */
-export const fundamentalsLater = (p: Pick<Position, 'symbol' | 'securityType' | 'securitySubType' | 'kind'>): boolean =>
-  p.kind === 'position' && !!tickerOf(p) && kindOf(p as Position) !== 'stock';
-/** the ticker of a stock for its price chart (app/tv-chart.ts), or null: not a stock, no ticker */
-export function fundamentalsTicker(p: Pick<Position, 'symbol' | 'securityType' | 'securitySubType'>): string | null {
-  const t = tickerOf(p);
-  return t && kindOf(p as Position) === 'stock' ? decodeURIComponent(t) : null;
+/** a line the price chart can be asked for (owner 2026-12-09: "whenever we have that ticker seen, its better to be clickable"): a security row with a ticker, not the cash core position (Fidelity writes SPAXX**), not pending activity, no text that is no ticker. A mutual fund counts: TradingView lists the funds by their ticker; a symbol it does not know shows its own "no such symbol" in the frame */
+export function chartable(p: { symbol?: string; kind?: string }): boolean {
+  const s = (p.symbol ?? '').trim();
+  if (p.kind !== undefined && p.kind !== 'position') return false;
+  if (s.endsWith('**')) return false;
+  return /^[A-Za-z0-9][A-Za-z0-9.\/:-]{0,11}\*?$/.test(s) && tvSymbol(s) !== '';
+}
+/** the ticker of any chartable security for its price chart (app/tv-chart.ts), or null */
+export function chartTicker(p: Pick<Position, 'symbol'> & { kind?: string }): string | null {
+  const t = chartable(p) ? tickerOf(p) : '';
+  return t ? decodeURIComponent(t) : null;
 }
 // the Stocks app's spelling (shared/ticker-forms.ts: BRKB, BRK.B, BRK/B -> BRK-B; owner 2026-12-08: BRKB opened nothing)
 function tickerOf(p: Pick<Position, 'symbol'>): string {
   const t = stocksTicker(p.symbol ?? '');
   return t ? encodeURIComponent(t) : '';
 }
-
-/**
- * whether this link opens its window by itself after a reload (owner 2026-12-03: "when I do refresh and charts was opened,
- * please save the state and open as it was"): the window of `saved` (the symbol kept while a window was open, '' none)
- * was open, this link is of that symbol, and no other link of it opened it already (a symbol has a link in each of its
- * rows and on the 52-week card)
- */
-export const reopens = (saved: string, symbol: string, taken: boolean): boolean => !!saved && saved === symbol && !taken;

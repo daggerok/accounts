@@ -45,6 +45,7 @@ import { FillBar } from './FillBar';
 import { HeadGroup } from './HeadGroup';
 import { lang, t } from '../app/i18n';
 import { maskAccount, pct, qty, signedUsd, siteDate, usd, usd0 } from '../app/format';
+import { TickerButton } from './TickerButton';
 
 // the Income tiles' and chips' words: received this month / the month's total
 const INCOME_NAME = (): Partial<Record<Span, string>> => ({ MTD: t('MTD / M'), QTD: t('QTD / Q'), YTD: t('YTD / Y') });
@@ -220,7 +221,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
               <div key={p.symbol} className="flex items-center justify-between gap-3 py-1.5 text-sm" data-fit-row>
                 {/* the ticker with its yield a year and payments a year (owner 2026-11-27: "AU 5.59% / 4"), both dates on the line
                     under it (owner 2026-11-24) */}
-                <div className="min-w-0"><div><span className="font-semibold">{p.symbol}</span>{yieldNote(p) && <span className="num ml-2 text-xs text-muted" title={t('Yield a year / payments a year')} data-yield-note>{yieldNote(p)}</span>}{taxTag(p)}</div><div className="text-xs text-muted">{t('ex date: {ex} pay date: {pay}', { ex: siteDate(p.exDate), pay: siteDate(p.payDate) })}</div></div>
+                <div className="min-w-0"><div><span className="font-semibold"><TickerButton symbol={p.symbol} p={p} /></span>{yieldNote(p) && <span className="num ml-2 text-xs text-muted" title={t('Yield a year / payments a year')} data-yield-note>{yieldNote(p)}</span>}{taxTag(p)}</div><div className="text-xs text-muted">{t('ex date: {ex} pay date: {pay}', { ex: siteDate(p.exDate), pay: siteDate(p.payDate) })}</div></div>
                 <div className="text-right">
                   <div className="num font-medium">{p.payout !== undefined ? usd(p.payout) : p.paymentFrequency ?? ''}</div>
                   {p.dividendAmount !== undefined && <div className="num text-xs text-muted">{t('{shares} × {amount}', { amount: usd(p.dividendAmount), shares: qty(p.shares) })}</div>}

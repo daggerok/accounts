@@ -26,13 +26,16 @@ const pos = (symbol: string) => ({ account: 'X00000001', kind: 'position' as con
 async function openWindow(symbol: string, answer: () => Response): Promise<() => Promise<void>> {
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
-  const { FundamentalsLink } = await import('./Fundamentals');
+  const { FundamentalsHost } = await import('./Fundamentals');
+  const { TickerButton } = await import('./TickerButton');
+  const { fundWindow } = await import('../app/fund-window');
+  fundWindow.set({ p: null, open: false, origin: null });
   const was = globalThis.fetch;
   globalThis.fetch = (async () => answer()) as unknown as typeof fetch;
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
-  await act(async () => root.render(<FundamentalsLink p={pos(symbol)} className="x">↗</FundamentalsLink>));
-  await act(async () => { document.querySelector<HTMLButtonElement>('[data-fundamentals]')!.click(); await wait(50); });
+  await act(async () => root.render(<><TickerButton symbol={symbol} p={pos(symbol)} /><FundamentalsHost /></>));
+  await act(async () => { document.querySelector<HTMLButtonElement>('[data-ticker]')!.click(); await wait(50); });
   return async () => {
     await act(async () => root.unmount());
     globalThis.fetch = was;

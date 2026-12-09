@@ -47,6 +47,7 @@ export function guideTopics(): GuideTopic[] {
       body: [
         t('The panel under the navbar holds the pages Summary, Positions, Activity, Reports and Taxes, only those with data under what the strip shows: Positions and Reports for Fidelity, Activity for Fidelity or the 401k, Taxes for a taxable Fidelity account once Fidelity has a tax summary of a year, and for the ADP Workforce pay'),
         t('The address keeps the page and the scope (#summary/all, #activity/adp), so Back works; the logo goes back to the Summary of All. On a phone the buttons of the navbar fold under ☰'),
+        t('Click a ticker, on any page, to open its charts in a window over the page; Esc or ✕ closes it and you stay where you were. A stock also has its Stocks ticker page under the charts. Cash is plain text'),
         t('The site map, next to the copyright at the bottom, lists every page, the notifications map and the reference copies of the pages of before (Fidelity Summary, Fidelity Positions, Fidelity Activity, Fidelity Reports, Fidelity Taxes, ADP Summary, ADP Activity), kept as they were to compare the numbers of the new pages with them'),
       ],
     },
@@ -65,7 +66,7 @@ export function guideTopics(): GuideTopic[] {
       id: 'positions',
       title: t('Positions'),
       body: [
-        t('One block per account with its cash and its total, and a grand total over several accounts. Our columns come first (F: ↗ opens the page of a stock in the Stocks app; the DRIP columns), then the columns of Fidelity. Every column is in the reference below'),
+        t('One block per account with its cash and its total, and a grand total over several accounts. Our columns come first (the DRIP columns), then the columns of Fidelity. Every column is in the reference below'),
         t('The sliders icon in the Symbol header opens the columns window: turn columns on and off by group, move them by ≡, Default brings the default set back. The merge icon before the word Positions shows one line per ticker over the shown accounts'),
       ],
     },

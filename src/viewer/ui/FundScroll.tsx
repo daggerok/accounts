@@ -17,7 +17,7 @@ const RAIL = 'hit flex h-7 w-full flex-none select-none items-center justify-cen
 const span = (el: HTMLElement): number => el.scrollHeight - el.clientHeight;
 const reduced = (): boolean => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-export function FundScroll({ view, move, open, chart, page, boxRef, onView, onNear, onRail, railLabel, railTitle }: {
+export function FundScroll({ view, move, open, chart, page, boxRef, onView, onNear, onRail, hasPage = true, railLabel, railTitle }: {
   view: FundView;
   move: ScrollMove;
   open: boolean;
@@ -27,6 +27,8 @@ export function FundScroll({ view, move, open, chart, page, boxRef, onView, onNe
   onView: (view: FundView) => void;
   onNear: (view: FundView) => void;
   onRail: () => void;
+  /** false: the charts alone, no rail and no page under them */
+  hasPage?: boolean;
   railLabel: string;
   railTitle: string;
 }): React.ReactElement {
@@ -141,10 +143,10 @@ export function FundScroll({ view, move, open, chart, page, boxRef, onView, onNe
       <div ref={scroller} className="scrollbar-hidden absolute inset-0 overflow-y-auto overflow-x-hidden overscroll-contain" data-fund-scroller>
         <section ref={chartEl} className="flex h-full flex-col gap-2" data-fund-view="chart" inert={view !== 'chart'} aria-hidden={view !== 'chart' || undefined}>
           <div className="min-h-0 flex-1">{chart}</div>
-          <button type="button" data-fund-rail title={railTitle} aria-label={railTitle} className={RAIL}
-            onClick={onRail} onPointerEnter={() => onNear('page')} onFocus={() => onNear('page')}>{railLabel} ↓</button>
+          {hasPage && <button type="button" data-fund-rail title={railTitle} aria-label={railTitle} className={RAIL}
+            onClick={onRail} onPointerEnter={() => onNear('page')} onFocus={() => onNear('page')}>{railLabel} ↓</button>}
         </section>
-        <section ref={pageEl} className="relative h-full" data-fund-view="page" inert={view !== 'page'} aria-hidden={view !== 'page' || undefined}>{page}</section>
+        {hasPage && <section ref={pageEl} className="relative h-full" data-fund-view="page" inert={view !== 'page'} aria-hidden={view !== 'page' || undefined}>{page}</section>}
       </div>
     </div>
   );
