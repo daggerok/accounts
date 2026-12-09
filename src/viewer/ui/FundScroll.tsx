@@ -140,7 +140,9 @@ export function FundScroll({ view, move, open, chart, page, boxRef, onView, onNe
       if (r.to !== viewRef.current) onViewRef.current(r.to);
       if (r.move) glide(el, r.to);
     };
-    endRef.current = end;
+    // a bar let go: its move is taken in first, a quick press on the track ends before the box's scroll event has told the
+    // state where the move began (measured 2026-12-09: a click at the top of the track went back to the page)
+    endRef.current = (): void => { state.current = onScroll(state.current, el.scrollTop, span(el)); end(); };
     const idle = (): void => {
       if (ends) return;
       clearTimeout(timer);

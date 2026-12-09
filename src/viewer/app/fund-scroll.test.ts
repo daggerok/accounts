@@ -77,3 +77,14 @@ test('only a pull past the end of the page, resting on it, brings the chart in f
   expect(wraps('bottom', 'chart', 0, 0)).toBe(false);
   expect(wrapFrames()).toEqual({ enter: ['translateY(200%)', 'translateY(100%)'], leave: ['translateY(0)', 'translateY(-100%)'] });
 });
+
+test('a quick press on the bar at its top, page view: taken in before the end rule, it settles on the chart', () => {
+  // the bar put the box at 0 and was let go before the box's scroll event: without the move taken in, the end rule kept
+  // the page (start null -> rest) and glided back
+  const rest = scrollRest('page', 984);
+  expect(onEnd(rest, 0, 984).to).toBe('page');
+  const taken = onScroll(rest, 0, 984);
+  expect(onEnd(taken, 0, 984)).toEqual({ next: scrollRest('chart', 984), to: 'chart', move: false });
+  // a press on the thumb that moved nothing stays where it was
+  expect(onEnd(onScroll(rest, 984, 984), 984, 984).to).toBe('page');
+});
