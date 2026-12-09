@@ -55,3 +55,24 @@ test('a flow head: title with name, tools, ✕ in that order, three columns from
   expect(plainTools.className).toContain('justify-end');
   await act(async () => root.unmount());
 });
+
+test('a flow head with `end`: it stands before ✕ in one box at the far end, none without it', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { Zoom } = await import('./Zoom');
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  const draw = (end: boolean) => root.render(
+    <Zoom open title="Fundamentals of ZZZQ" flow sub="Made Up" side={173} tools={<button id="tool" />} end={end ? <i data-x /> : undefined} onClose={() => undefined}>
+      <div />
+    </Zoom>,
+  );
+  await act(async () => draw(true));
+  const box = document.querySelector('[data-zoom-end]')!;
+  expect(Array.from(box.children).map((c) => c.tagName)).toEqual(['I', 'BUTTON']);
+  expect(box.lastElementChild!.getAttribute('aria-label')).toBe('Close');
+  await act(async () => draw(false));
+  expect(document.querySelector('[data-zoom-end]')).toBeNull();
+  expect(document.querySelector('[data-zoom-head] > button[aria-label="Close"]')).not.toBeNull();
+  await act(async () => root.unmount());
+});
