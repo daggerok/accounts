@@ -7,6 +7,7 @@ import type { Account, Position } from '../../shared/model';
 import { dripGap, dripMin } from './drip';
 import { FIELD_COLUMNS, positionColumn } from './position-columns';
 import { FIELD_MERGE, MERGE_KINDS, PROPERTY_MERGE, RAW_OF, fieldMerge, mergeOn, mergePositions, toggleMerge, totalPosition, type MergedPosition } from './merge';
+import { SHEET_FIELDS } from '../../shared/position-fields';
 import { DEFAULT_PREFS, loadPrefs } from './prefs';
 import { setCandleClock } from './price-candles';
 import type { Candle, SymbolCandles } from '../../shared/price-candles';
@@ -243,4 +244,9 @@ test('a merged line keeps the candles of its ticker, the same in every account: 
   expect(positionColumn('pwlPct').value!(merged[0]!)).toBe(positionColumn('pwlPct').value!(rows[0]!));
   expect(positionColumn('sweep').text(merged[0]!)).toBe('PWL');
   setCandleClock(null);
+});
+
+test('every merged raw field the viewer reads is in the list the script writes to the sheet', () => {
+  const missing = Object.keys(FIELD_MERGE).filter((k) => !(k in RAW_OF) && !k.startsWith('dividends_qualified') && !SHEET_FIELDS.includes(k));
+  expect(missing).toEqual([]);
 });
