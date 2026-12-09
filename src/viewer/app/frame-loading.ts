@@ -59,3 +59,9 @@ export function nextFrameLoad(now: FrameLoad, e: FrameEvent): FrameLoad {
 export function frameLoadingLook(state: FrameState): { shown: boolean; spinner: boolean } {
   return { shown: state !== 'ready', spinner: state === 'loading' };
 }
+
+/**
+ * Whether the main area waits for the first sheet read: the read runs, there is nothing to draw yet, and the page is not
+ * the notifications map (that one shows with or without data). A transient wait, so a spinner and a line, not an empty-state card
+ */
+export const firstReadWaits = (busy: boolean, have: boolean, kind: string): boolean => busy && !have && kind !== 'notices';

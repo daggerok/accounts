@@ -714,6 +714,7 @@ export const RU: Record<string, string> = {
   'Fundamentals of {symbol}': 'Фундаментальные данные {symbol}',
   // the overlay of the Fundamentals window while it loads (ui/FrameLoading.tsx)
   'Loading {symbol}…': 'Загрузка {symbol}…',
+  'Reading your spreadsheet…': 'Читаю твою таблицу…',
   'No data for {symbol}': 'Нет данных по {symbol}',
   'Could not load {symbol}: open it in a new tab with ↗ above': 'Не удалось загрузить {symbol}: открой в новой вкладке через ↗ выше',
   'Loading {symbol} chart…': 'Загрузка графика {symbol}…',

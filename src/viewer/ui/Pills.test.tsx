@@ -64,3 +64,21 @@ test('without disabledOf nothing is off', async () => {
   expect(seen).toEqual(['D']);
   await unmount();
 });
+
+test('one Tab stop on the chosen pill; arrows move the focus and choose, over a pill that is off', async () => {
+  const { act } = await import('react');
+  const { seen, pill, unmount } = await draw((v) => (v === 'Y' ? 'no Y' : null));
+  const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[role=radio]')).filter((b) => b.tabIndex === 0);
+  expect(tabs.map((b) => b.textContent)).toEqual(['Q']);
+  const key = (el: HTMLElement, k: string) => act(async () => { el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); });
+  pill('Q').focus();
+  await key(pill('Q'), 'ArrowRight'); // Y is off: wraps to D
+  expect(seen).toEqual(['D']);
+  expect(document.activeElement).toBe(pill('D'));
+  await key(pill('D'), 'ArrowLeft'); // from the chosen Q (the value did not change in this fixture) to M
+  expect(seen).toEqual(['D', 'M']);
+  await key(pill('Q'), 'End'); // the last one that is on is Q, already chosen: nothing is sent again
+  expect(seen).toEqual(['D', 'M']);
+  expect(document.activeElement).toBe(pill('Q'));
+  await unmount();
+});
