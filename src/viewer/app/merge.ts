@@ -40,6 +40,7 @@ export const PROPERTY_MERGE: { [K in Prop]-?: MergeKind } = {
   dividendAmount: 'static', paymentFrequency: 'static', exDate: 'static', payDate: 'static', marketCap: 'static',
   marketCapText: 'static', sector: 'static', industry: 'static', low52: 'static', high52: 'static',
   ranges: 'static', // the price ranges of the ticker, the same in every account (app/price-ranges.ts)
+  rangesEnd: 'static', // where the late feed of the ticker ends, the same in every account (review FIN5)
   candles: 'static', // the candles of the ticker, the same in every account (app/price-candles.ts)
   asOf: 'agree', // the read time of the positions (review FT4): kept when every account was read at once
 };

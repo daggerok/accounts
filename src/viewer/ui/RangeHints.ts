@@ -47,7 +47,8 @@ export const RANGE_HINT = (w: RangeWindow): string => [
 /** the tooltip of a cell: the range with its days and its source, or why it is empty */
 export function rangeTitle(p: Position, w: RangeWindow): string {
   const r = p.ranges;
-  if (!r) return t('no price history for this symbol yet');
+  // every feed of the symbol is more than a workday late (review FIN5): say where it ends instead of "no history"
+  if (!r) return p.rangesEnd ? t('the feed ends {date}: its closing prices are late, so no range is shown', { date: siteDate(p.rangesEnd) }) : t('no price history for this symbol yet');
   const shown = windowOf(p, w);
   if (!shown) return `${t('prices since {date}', { date: siteDate(r.since) })}: ${UNDER()[w]}`;
   return t('{low} - {high}, closes {from} to {to}, {source}', { low: usd(shown.low), high: usd(shown.high), from: siteDate(rangeStart(r.asOf, w)), to: siteDate(r.asOf), source: RANGE_SOURCE()[r.source] });

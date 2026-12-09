@@ -6,7 +6,9 @@ import { expect, test } from 'bun:test';
 import type { Position } from '../../shared/model';
 import { RANGE_WINDOWS, type SymbolRanges } from '../../shared/price-ranges';
 import { BRANDS_URL, FEED_GAP_MS, FEED_RETRY_MS, feedDue, feedFromJson, feedToJson, feedUrls, loadFeed, parseBrands, type Fetcher } from './feeds';
-import { RANGES_FILE, RANGES_KIND, STOCKS_RANGES_URL, withRanges, type RangesState } from './price-ranges';
+import { RANGES_FILE, RANGES_KIND, STOCKS_RANGES_URL, feedEnd, withRanges, type RangesState } from './price-ranges';
+import { rangeTitle } from '../ui/RangeHints';
+import { lang } from './i18n';
 
 const NOW = Date.UTC(2026, 11, 6, 12);
 const nine = (x: number) => RANGE_WINDOWS.map(() => x);
@@ -109,4 +111,32 @@ test('the positions get their ranges: own feeds before Fidelity, a wrong match s
   const gone = withRanges(out, { ...state, bySource: { stocks: {}, etfs: state.bySource.etfs } }, fidelity, '2026-12-07');
   expect(gone[0]!.ranges).toBeUndefined();
   expect('ranges' in gone[0]!).toBe(false);
+});
+
+// review FIN5: every feed of a symbol late -> no ranges, and the tooltip says where the newest one ends
+test('a symbol whose every feed is late gets no ranges and the day its newest feed ends, in the tooltip in both languages', () => {
+  const r = (close: number, source: SymbolRanges['source'], asOf: string): SymbolRanges => ({ ...entry(close), asOf, source });
+  // 2026-12-10 (Thu): the session date is 12-10, a feed of 12-09 is fresh, one of 12-04 or 12-03 is late
+  const state: RangesState = { bySource: { stocks: { AAAA: r(10, 'stocks', '2026-12-03'), BBBB: r(10, 'stocks', '2026-12-03') }, etfs: { AAAA: r(10, 'etfs', '2026-12-04'), WRNG: r(500, 'etfs', '2026-12-04') } }, loadedAt: NOW, failed: [], brands: [], asked: [] };
+  const fidelity = { BBBB: r(10, 'fidelity', '2026-12-09') };
+  const pos = (symbol: string, lastPrice: number): Position => ({ account: 'A', kind: 'position', symbol, description: '', lastPrice, fields: {} });
+  const ps = [pos('AAAA', 10), pos('BBBB', 10), pos('WRNG', 50), pos('NONE', 5)];
+  const out = withRanges(ps, state, fidelity, '2026-12-10');
+  // AAAA: both feeds late, the newer one ends 12-04; BBBB: the fresh Fidelity history wins; WRNG: the price guard drops
+  // the only entry, so no end either; NONE: listed nowhere
+  expect(out.map((p) => [p.ranges?.source ?? null, p.rangesEnd ?? null])).toEqual([[null, '2026-12-04'], ['fidelity', null], [null, null], [null, null]]);
+  expect(withRanges(out, state, fidelity, '2026-12-10')).toBe(out);
+  expect(feedEnd('AAAA', 10, [state.bySource.stocks, state.bySource.etfs, fidelity])).toBe('2026-12-04');
+  // the feed caught up: the end goes, the ranges come
+  const caught = withRanges(out, { ...state, bySource: { ...state.bySource, etfs: { AAAA: r(10, 'etfs', '2026-12-10') } } }, fidelity, '2026-12-10');
+  expect(caught[0]!.ranges?.source).toBe('etfs');
+  expect('rangesEnd' in caught[0]!).toBe(false);
+  // the tooltip
+  expect(rangeTitle(out[0]!, '1Y')).toBe('the feed ends Dec-04-2026: its closing prices are late, so no range is shown');
+  expect(rangeTitle(out[3]!, '1Y')).toBe('no price history for this symbol yet');
+  lang.set('ru');
+  try {
+    expect(rangeTitle(out[0]!, '1Y')).toContain('данные заканчиваются');
+    expect(rangeTitle(out[0]!, '1Y')).toContain('поэтому диапазон не показан');
+  } finally { lang.set('en'); }
 });
