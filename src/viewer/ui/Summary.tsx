@@ -20,7 +20,7 @@ import { useFitRows } from './useFitRows';
 import { AccountBeta, AccountsBetaCell } from './BetaBreakdown';
 import { GainLoss } from './GainLoss';
 import { accountsBeta } from '../../shared/beta';
-import { AccountName, AccountRow, AccountsHead, AccountsTable } from './AccountRow';
+import { AccountName, AccountRow, AccountsTable } from './AccountRow';
 import { Card } from './Card';
 import { Movers, MoversBig } from './Movers';
 import { Allocation, AllocationBig, ViewSwitch } from './Allocation';
@@ -180,7 +180,6 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
           onChange={(k) => animate(() => setPrefs({ accountSort: k }))} />
       )}>
         <AccountsTable>
-          <AccountsHead />
           {/* the account's beta from its positions' sizes, the right-most column (owner 2026-11-25); 1.17β with the covered
               share under it instead of the word Beta (owner 2026-11-26), a click opens where it comes from */}
           {shownAccounts.map((a) => (
