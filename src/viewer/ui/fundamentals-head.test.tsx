@@ -39,16 +39,18 @@ async function openWindow(symbol: string, answer: () => Response): Promise<() =>
   };
 }
 
-test('the head: the Stocks name, then Chart | Fundamentals first, the switch for TradingView, one more measured look', async () => {
+test('the head: the Stocks name, on the Chart view the chart controls left of Chart | Fundamentals, the switch for TradingView, one more measured look', async () => {
   const { CHART_HEAD_STEPS } = await import('../app/head-fit');
   const done = await openWindow('ZZZQ', () => new Response('{"name":"Made Up, Inc."}'));
   try {
     expect(document.querySelector('[data-zoom-sub]')!.textContent).toBe('Made Up, Inc.');
     const tools = document.querySelector('[data-zoom-tools]')!;
-    const first = tools.firstElementChild!;
-    expect(first.hasAttribute('data-head-view')).toBe(true);
-    expect(Array.from(first.querySelectorAll('[role=radio]')).map((r) => r.textContent)).toEqual(['Chart', 'Fundamentals']);
-    const rest = tools.querySelector('[data-head-rest]')!;
+    // owner 2026-12-09: "in between [the name] and [Chart | Fundamentals] when chart is selected we should see [↺, the
+    // switch, the intervals]": the chart's controls first, then the view track
+    const [rest, view] = [tools.children[0]!, tools.children[1]!];
+    expect(rest.hasAttribute('data-head-rest')).toBe(true);
+    expect(view.hasAttribute('data-head-view')).toBe(true);
+    expect(Array.from(view.querySelectorAll('[role=radio]')).map((r) => r.textContent)).toEqual(['Chart', 'Fundamentals']);
     expect(rest.getAttribute('data-head-rest')).toBe('chart');
     expect(rest.querySelector('[data-tv-reset]')).not.toBeNull();
     expect(Array.from(rest.querySelectorAll('[role=switch]')).some((s) => s.textContent === 'Click for TradingView')).toBe(true);
