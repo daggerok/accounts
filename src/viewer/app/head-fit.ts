@@ -13,6 +13,21 @@ export function fitStep(room: number, title: number, looks: number[], rest = HEA
   return i < 0 ? looks.length - 1 : i;
 }
 
+/** below this head width the tools sit on their own line under the title: Tailwind sm 640 less the window gutters 2*16, the card padding 2*24 and its borders 2*1 (measured: a 558 px head at 640) */
+export const HEAD_OWN_LINE = 558;
+/** the least room the company name keeps before the controls get shorter */
+export const NAME_LEAST = 96;
+
+/**
+ * The room the title takes before the controls on one head line (owner 2026-12-08: the ticker, the company name, then the
+ * controls): the ticker and at most NAME_LEAST of the name, which shrinks with an ellipsis before the controls get shorter;
+ * 0 when the head is so narrow that the controls sit on their own line (the phone)
+ */
+export function headTitle(room: number, ticker: number, name: number, gap = 12): number {
+  if (room > 0 && room < HEAD_OWN_LINE) return 0;
+  return ticker + (name > 0 ? gap + Math.min(name, NAME_LEAST) : 0);
+}
+
 /** the looks of the chart window head, in the order they are tried */
 export const CHART_HEAD_STEPS = 4;
 

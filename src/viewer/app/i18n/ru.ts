@@ -387,7 +387,7 @@ export const RU: Record<string, string> = {
   'Ticker page or price chart': 'Страница тикера или график цены',
   'Down to the fundamentals page': 'Вниз, к странице отчётности',
   'Click the chart to zoom with the wheel': 'Щёлкни по графику, чтобы масштабировать колесом',
-  'Click to zoom': 'Масштаб по клику',
+  'Click for TradingView': 'TradingView по клику',
   'On: the wheel over a chart goes down to the page until you click the chart. Off: the wheel always zooms the chart': 'Вкл: колесо над графиком ведёт вниз к странице, пока не щёлкнешь по графику. Выкл: колесо всегда масштабирует график',
   'Chart intervals': 'Интервалы графика',
   'Several at once, the charts in the order clicked; none on: all three': 'Можно несколько сразу, графики в порядке нажатия; ни одного: все три',

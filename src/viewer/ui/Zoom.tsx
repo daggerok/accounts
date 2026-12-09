@@ -19,6 +19,12 @@ const WIDTH = { wide: 'h-full', narrow: 'max-w-4xl', text: 'max-w-3xl' } as cons
 // much as possible on our screens"): its head stays, the body under it takes every pixel down to the bottom padding and
 // scrolls itself; a chart, a frame or a table box in it takes that room with `min-h-0 flex-1` (pattern zoom-window)
 const SCROLL = { wide: 'overflow-hidden', narrow: 'overflow-auto', text: 'overflow-auto' } as const;
+// the tools of a `flow` head: on a phone their own full line under the title, ending at the right edge; from sm up right
+// after the title and `sub`, taking the rest of the line up to ✕, never narrower than their content, so the name gives
+// way with its ellipsis and the tools never run under ✕ (their shorter looks keep the name at least app/head-fit NAME_LEAST)
+const FLOW_TOOLS = 'order-3 w-full min-w-0 sm:order-2 sm:w-auto sm:min-w-max sm:flex-1 sm:flex-nowrap sm:justify-start';
+/** the look of the smaller line after a window's title (`sub`), also for measuring it in an invisible copy */
+export const ZOOM_SUB = 'text-sm text-slate-500 dark:text-slate-400';
 
 // what Tab can reach inside the window: no disabled controls, no tabindex -1 (the ‹ › of a strip), nothing inert or hidden
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]';
@@ -27,14 +33,16 @@ const focusables = (root: HTMLElement): HTMLElement[] =>
 
 // `size`: wide for charts and tables (the default); narrow for a window of controls (the positions columns); text for a
 // text to read (the Guide, pattern in-app-guide): narrower still, and its body scrolls under a head that stays in view
-// `heading`: what the title line shows when it is more than the words of `title` (a link); `oneLine`: the tools stay on the
-// title's line on a phone too, wrapping only when they do not fit (the chart window, owner 2026-12-03: "I dont want to see
-// intervals below line with ticker")
+// `heading`: what the title line shows when it is more than the words of `title` (a link); `flow` (the Fundamentals window,
+// owner 2026-12-08: "we want to have "CBOE ↗", then "Cboe Global Markets, Inc.", then in a middle "Chart | Fundamentals"
+// options ... and then [✕] to the very right end"): from sm up ONE line that never wraps, the title, `sub` (a smaller
+// line after it, cut with an ellipsis, the whole of it in the tooltip), the tools right after them and ✕ at the far end;
+// on a phone (the phone head rule) the title, `sub` and ✕ on the first line, the tools under it ending at the right edge
 // `keep`: closed, the window stays drawn but hidden (visibility, the same size, no events), so what lives in its frames
 // keeps its state for the next open (the TradingView charts' zoom and position, owner 2026-12-03: "next time I open (if not
 // pressed on ↻) the config for these charts should stay the same as it was before I closed"); a frame cannot be moved or
 // read, only kept
-export function Zoom({ open, title, onClose, children, tools, origin, size = 'wide', heading, oneLine, keep }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode; tools?: React.ReactNode; origin?: React.RefObject<HTMLElement | null>; size?: 'wide' | 'narrow' | 'text'; heading?: React.ReactNode; oneLine?: boolean; keep?: boolean }) {
+export function Zoom({ open, title, onClose, children, tools, origin, size = 'wide', heading, flow, sub, keep }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode; tools?: React.ReactNode; origin?: React.RefObject<HTMLElement | null>; size?: 'wide' | 'narrow' | 'text'; heading?: React.ReactNode; flow?: boolean; sub?: string; keep?: boolean }) {
   const [mounted, setMounted] = useState(open);
   // opened at least once: before that nothing is drawn, a kept window loads its frames only when first opened
   const [opened, setOpened] = useState(open);
@@ -119,12 +127,13 @@ export function Zoom({ open, title, onClose, children, tools, origin, size = 'wi
         {/* the tools sit on the right next to ✕, as on the card next to ⤢ (owner 2026-11-24: "move all buttons to the right") */}
         {/* a text to read scrolls under its head: the title, the tools (the Guide's search) and ✕ stay in view; the head
             reaches over the card's padding (1.25rem 1.5rem, index.css .card) so the text passes under it, not beside it */}
-        <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${size === 'text' ? 'sticky -top-5 z-10 -mx-6 -mt-5 border-b border-slate-200 bg-[var(--card-bg)] px-6 pb-3 pt-5 dark:border-slate-700' : ''}`} data-zoom-head>
-          <h2 className="text-lg font-semibold" style={{ color: 'var(--brand)' }}>{heading ?? title}</h2>
+        <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${flow ? 'sm:flex-nowrap' : ''} ${size === 'text' ? 'sticky -top-5 z-10 -mx-6 -mt-5 border-b border-slate-200 bg-[var(--card-bg)] px-6 pb-3 pt-5 dark:border-slate-700' : ''}`} data-zoom-head>
+          <h2 className={`text-lg font-semibold ${flow ? 'flex-none' : ''}`} style={{ color: 'var(--brand)' }}>{heading ?? title}</h2>
+          {flow && sub && <span className={`min-w-0 flex-1 truncate ${ZOOM_SUB} sm:max-w-[16rem] sm:flex-initial lg:max-w-[24rem]`} title={sub} data-zoom-sub>{sub}</span>}
           {/* a phone (owner 2026-11-27): ✕ stays on the title's line, at its right end, and the chips go to the next line;
               from sm up they sit before ✕ on one line. `order` places them, the Tab order stays tools then ✕ */}
-          {tools && <span className={`-my-1 flex flex-wrap items-center justify-end gap-2 ${oneLine ? 'order-2 ml-auto' : 'order-3 w-full sm:order-2 sm:ml-auto sm:w-auto'}`} data-zoom-tools>{tools}</span>}
-          <button ref={closeButton} type="button" className={`${CORNER_BUTTON} ${!tools ? 'order-2 !ml-auto' : oneLine ? 'order-3 !-ml-1' : 'order-2 !ml-auto sm:order-3 sm:!-ml-1'}`} title={t('Close')} aria-label={t('Close')} onClick={onClose}><CloseIcon /></button>
+          {tools && <span className={`-my-1 flex flex-wrap items-center justify-end gap-2 ${flow ? FLOW_TOOLS : 'order-3 w-full sm:order-2 sm:ml-auto sm:w-auto'}`} data-zoom-tools>{tools}</span>}
+          <button ref={closeButton} type="button" className={`${CORNER_BUTTON} ${!tools ? 'order-2 !ml-auto' : 'order-2 !ml-auto sm:order-3 sm:!-ml-1'}`} title={t('Close')} aria-label={t('Close')} onClick={onClose}><CloseIcon /></button>
         </div>
         {size === 'wide' ? <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto" data-zoom-body>{children}</div> : children}
       </div>
