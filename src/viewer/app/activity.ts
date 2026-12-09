@@ -8,6 +8,7 @@ import { coversPeriod, shortestFirst } from '../../shared/history';
 import { isInterest, payKind, type Txn } from '../../shared/transactions';
 import type { Position } from '../../shared/model';
 import { securityKind, type SecurityKind } from './derive';
+import { oneOf } from '../../shared/one-of';
 
 // a capital gain distribution and a return of capital are lines of their own kind (FIN6), never a dividend
 export type PayKind = 'dividend' | 'interest' | 'capgain' | 'roc';
@@ -175,7 +176,7 @@ const ACTIVITY_PERIODS = ['1M', '3M', 'YTD', '1Y', '2Y', '3Y', '5Y', '10Y', 'All
 export type ActivityPeriod = typeof ACTIVITY_PERIODS[number];
 const ALWAYS: readonly ActivityPeriod[] = ['1M', '3M', 'YTD', '1Y', 'All'];
 const DEFAULT_ACTIVITY_PERIOD: ActivityPeriod = 'All';
-export const asActivityPeriod = (v: unknown): ActivityPeriod => ((ACTIVITY_PERIODS as readonly unknown[]).indexOf(v) >= 0 ? (v as ActivityPeriod) : DEFAULT_ACTIVITY_PERIOD);
+export const asActivityPeriod = (v: unknown): ActivityPeriod => oneOf(ACTIVITY_PERIODS, v, DEFAULT_ACTIVITY_PERIOD);
 /**
  * The period pills of an Activity page (owner 2026-12-03: "this is also should growth with time, I mean when we will have
  * full 2Y or 3Y we should add that"): 1M, 3M, YTD, 1Y, then 2Y, 3Y, 5Y and 10Y once the history read reaches back that

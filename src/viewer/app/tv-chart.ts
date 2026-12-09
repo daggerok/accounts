@@ -1,6 +1,7 @@
 /// <reference lib="esnext" />
 import { tvSymbol } from '../../shared/ticker-forms';
 import { asPicked } from './multi';
+import { isOneOf } from '../../shared/one-of';
 /**
  * The price chart of the Fundamentals window (owner 2026-12-02: "is it possible for our fundamental window add Monthly,
  * Weekly and Daily charts?", 2026-12-03 chose TradingView's free widget: one PR, every interval; US stock prices in it
@@ -24,7 +25,7 @@ const TV_FRAME = 'https://s.tradingview.com/widgetembed/';
 export const asFundView = (v: unknown): FundView => (v === 'chart' ? 'chart' : 'page');
 /** the saved intervals in the order picked; a single interval saved before (fundamentalsInterval) becomes a list of one, nothing saved is Daily */
 export const asTvIntervals = (v: unknown, old?: unknown): TvInterval[] =>
-  Array.isArray(v) ? asPicked(v, TV_INTERVALS) : (TV_INTERVALS as readonly unknown[]).indexOf(old) >= 0 ? [old as TvInterval] : ['D'];
+  Array.isArray(v) ? asPicked(v, TV_INTERVALS) : isOneOf(TV_INTERVALS, old) ? [old] : ['D'];
 
 /**
  * ⤢ on one chart of the window shows only that chart (owner 2026-12-03: "a zoom button for each chart ... if I clicked for

@@ -20,6 +20,7 @@ import { ADP, ROOT, migrateFolded, oldScopeIds } from './scope-tree';
 import { ACCOUNT_SORTS, type AccountSort } from './account-order';
 import { DEFAULT_DIV_SORTS, asDivSize, asDivSorts, asDivWhen, asDivWindow, asPastWindow, type DivSize, type DivSort, type DivWhen, type DivWindow, type PastWindow } from './dividends';
 import { asKind, type Kind } from './derive';
+import { oneOf } from '../../shared/one-of';
 
 // the reports of the Fidelity Reports page (owner 2026-12-01: Watchlist, then Dividends)
 export const REPORTS = ['watchlist', 'investments', 'dividends', 'drips'] as const;
@@ -114,7 +115,7 @@ const strings = (x: unknown): string[] => (Array.isArray(x) ? x.filter((v): v is
  * before, which kept that navV and wrote its own tab, scope and folds next to it again
  */
 export function migrateNav(p: { navV?: unknown; tab?: unknown; scope?: unknown; collapsed?: unknown }): Pick<Prefs, 'tab' | 'scope' | 'collapsed' | 'navV'> {
-  const page = (x: unknown): Page => ((PAGES as readonly unknown[]).indexOf(x) >= 0 ? (x as Page) : 'summary');
+  const page = (x: unknown): Page => oneOf(PAGES, x, 'summary');
   const oldWords = typeof p.scope === 'string' || p.tab === 'adpSummary' || p.tab === 'adpActivity';
   if (p.navV === NAV_V && !oldWords) return { navV: NAV_V, tab: page(p.tab), scope: Array.isArray(p.scope) ? strings(p.scope) : DEFAULT_PREFS.scope.slice(), collapsed: migrateFolded(strings(p.collapsed)) };
   const adp = p.tab === 'adpSummary' || p.tab === 'adpActivity';
@@ -144,9 +145,9 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
       search: typeof p.search === 'string' ? p.search : '',
       ...view,
       columnsV: COLUMNS_V,
-      period: (ALL_PERIODS as readonly string[]).indexOf(periodAlias(String(p.period))) >= 0 ? (periodAlias(String(p.period)) as Period) : '1Y',
-      adpPeriod: (ALL_PERIODS as readonly string[]).indexOf(periodAlias(String(p.adpPeriod))) >= 0 ? (periodAlias(String(p.adpPeriod)) as Period) : '1Y',
-      mixPeriod: (ALL_PERIODS as readonly string[]).indexOf(periodAlias(String(p.mixPeriod))) >= 0 ? (periodAlias(String(p.mixPeriod)) as Period) : '1Y',
+      period: oneOf(ALL_PERIODS, periodAlias(String(p.period)), '1Y'),
+      adpPeriod: oneOf(ALL_PERIODS, periodAlias(String(p.adpPeriod)), '1Y'),
+      mixPeriod: oneOf(ALL_PERIODS, periodAlias(String(p.mixPeriod)), '1Y'),
       balanceChart: asBalanceCharts(p.balanceChart),
       summaryView: p.summaryView === 'separate' ? 'separate' : 'combined',
       views: p.views && typeof p.views === 'object' && !Array.isArray(p.views) ? p.views : {},
@@ -156,7 +157,7 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
       dividendsOf: asKind(p.dividendsOf),
       reportOf: Object.fromEntries(REPORTS.map((r) => [r, asKind((p.reportOf as Record<string, unknown> | undefined)?.[r])])),
       reportTax: Object.fromEntries(REPORTS.map((r) => [r, asPair((p.reportTax as Record<string, unknown> | undefined)?.[r], 'qualified', 'ordinary')])),
-      report: (REPORTS as readonly string[]).indexOf(String(p.report)) >= 0 ? (p.report as Report) : 'watchlist',
+      report: oneOf(REPORTS, String(p.report), 'watchlist'),
       dividendsWindow: asDivWindow(p.dividendsWindow),
       dividendsWhen: asDivWhen(p.dividendsWhen),
       dividendsPastWindow: asPastWindow(p.dividendsPastWindow),
@@ -164,7 +165,7 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
       dividendsSize: asDivSize(p.dividendsSize),
       activityPeriod: asActivityPeriod(p.activityPeriod),
       adpActivityPeriod: asActivityPeriod(p.adpActivityPeriod),
-      accountSort: (ACCOUNT_SORTS as readonly string[]).indexOf(String(p.accountSort)) >= 0 ? (p.accountSort as AccountSort) : 'mine',
+      accountSort: oneOf(ACCOUNT_SORTS, String(p.accountSort), 'mine'),
       accountOrder: Array.isArray(p.accountOrder) ? p.accountOrder.filter((x): x is string => typeof x === 'string') : [],
       groupOrder: Array.isArray(p.groupOrder) ? p.groupOrder.filter((x): x is string => typeof x === 'string') : [],
       merge: p.merge === true,
