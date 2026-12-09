@@ -23,6 +23,7 @@ import { useTypedTable } from './useTypedTable';
 import { usePulse } from './usePulse';
 import { GutterScrollbars } from './GutterScrollbars';
 import { pulseKey } from '../app/pulse';
+import { TickerButton } from './TickerButton';
 
 // The Activity page (owner 2026-11-28): for now the dividends and the interest of the shown accounts, ONE line a
 // payment: what was paid and, beside it, what it bought by DRIP (shares, price, dollars) or that it bought nothing. The
@@ -129,7 +130,7 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
                   // bold on a tinted line, so they are seen at once ("not very pronounced" in bold alone)
                   <tr key={r.id} className={r.pending ? 'bg-amber-50 font-semibold dark:bg-amber-400/10' : r.date === today ? 'font-semibold' : ''} data-today={r.date === today ? 'yes' : undefined} data-pending={r.pending ? 'yes' : undefined}>
                     {/* a phone shows the ticker alone: the long name made every row four lines tall there */}
-                    <td className={`${cell('symbol')} max-sm:whitespace-nowrap`}><span>{r.symbol}</span> <span className="text-xs font-normal text-muted max-sm:hidden">{r.name}</span></td>
+                    <td className={`${cell('symbol')} max-sm:whitespace-nowrap`}><TickerButton symbol={r.symbol} /> <span className="text-xs font-normal text-muted max-sm:hidden">{r.name}</span></td>
                     <td className={`${cell('account')} whitespace-nowrap`}>{r.accountName} <span className="text-xs font-normal text-muted" title={r.account}>{maskAccount(r.account)}</span></td>
                     <td className={`${cell('date')} whitespace-nowrap`}>{siteDate(r.date)}</td>
                     <td className={cell('kind')}>{kindText(r)}</td>

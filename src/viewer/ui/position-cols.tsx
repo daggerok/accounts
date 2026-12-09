@@ -19,7 +19,6 @@ import { type MergeKind } from '../app/merge';
 import { type ChoiceMatch } from '../../shared/choice-filter';
 import { t } from '../app/i18n';
 import { prefs } from '../app/prefs';
-import { FundamentalsCell } from './Fundamentals';
 import { DRIP_ADJ_HINT, DRIP_ADJ_USD_HINT, DRIP_HINT, DRIP_MIN_ADJ_HINT, DRIP_MIN_ADJ_USD_HINT, DRIP_MIN_HINT, DRIP_MIN_USD_HINT, DRIP_USD_HINT, DripValue } from './Drip';
 import { QUALIFIED_TONE_FIELD, type TaxTone } from '../app/qualified';
 import { DASH, bigUsd, pct, qty, signedPct, signedUsd, signedUsdPct, siteDate, tone, usd } from '../app/format';
@@ -39,7 +38,6 @@ const dripOf = (p: Position, f: (d: { shares: number; usd: number }) => React.Re
 // then "in both i18n", the same way: words the column does not need go, Fidelity's full name stays as the hint)
 // Our columns are several topic sections of the columns window (owner 2026-12-07: "our columns setup we also must separate
 // by topic"); `own` marks a column as ours, which is what the table's one divider looks at, never the group name
-const FLAGS = () => t('Our columns: Flags');
 const DRIPS = () => t('Our columns: DRIP');
 const RANGES_GROUP = () => t('Our columns: Ranges');
 const LEVELS = () => t('Our columns: Candle levels');
@@ -118,10 +116,6 @@ export const COLUMNS = (): Col[] => [
   // has the plain name. The keys keep their first meaning (drip = the calculation, dripAdj = the
   // order), so saved views stay as they are. A merged line adds up each account's order; Min. DRIP is the threshold,
   // from the last price and the dividend only, so static. What shows by default: app/position-columns.ts DEFAULT_HIDDEN
-  // a stock's ticker page of the Stocks app, in a window over Positions; an ETF's arrow dimmed (owner 2026-12-01; ui/Fundamentals.tsx)
-  // first and short (owner 2026-12-02: "fundamentals as a first column and name it Fund. to save some space while tooltip should be clear")
-  // one letter, as narrow as it gets (owner 2026-12-02: "instead of Fund. -> F ... arrows should stay below F"); the full name in the columns list
-  { key: 'fundamentals', merge: 'static', noFilter: true, center: true, label: 'F', full: t('F (Fundamentals)'), ...own(FLAGS), hint: t('F = Fundamentals: the ↗ of a stock opens its ticker page of the Stocks app (fundamentals, statements, peers, DCF) in a window over Positions, with a link to the same page in a new tab; the ↗ of an ETF or a fund is dimmed until the ETFs hub has a ticker page'), cell: (p) => <FundamentalsCell p={p} empty={DASH} /> },
   { key: 'dripMinUsd', merge: 'static', label: t('Non-adj. min. DRIP $'), ...own(DRIPS), hint: DRIP_MIN_USD_HINT(), cell: (p) => dripOf(p, (d) => <DripValue value={d.usd} as="usd" min />, dripMin) },
   { key: 'dripMinAdjUsd', merge: 'static', label: t('Min. DRIP $'), ...own(DRIPS), hint: DRIP_MIN_ADJ_USD_HINT(), cell: (p) => { const v = dripMinAdjUsd(p); return v === null ? DASH : <DripValue value={v} as="usd" min />; } },
   { key: 'dripMin', merge: 'static', label: t('Non-adj. min. DRIP'), ...own(DRIPS), hint: DRIP_MIN_HINT(), cell: (p) => dripOf(p, (d) => <DripValue value={d.shares} as="shares" min />, dripMin) },

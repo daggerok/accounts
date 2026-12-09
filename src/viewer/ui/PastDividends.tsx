@@ -6,6 +6,7 @@ import type { UpcomingPart } from '../app/upcoming-tax';
 import { t } from '../app/i18n';
 import { TaxSplit } from './TaxSplit';
 import { siteDate, usd } from '../app/format';
+import { TickerButton } from './TickerButton';
 
 /**
  * The Past side of the dividends card (owner 2026-12-02), on the card (`n` rows that fit, `box` measures them) and in
@@ -21,7 +22,7 @@ export function PastDividends({ rows, tax, n = rows.length, box, taxTag, since }
       {rows.slice(0, n).map(({ u, due: left }) => (
         <div key={u.symbol} className="flex items-center justify-between gap-3 py-1.5 text-sm" data-fit-row>
           <div className="min-w-0">
-            <div><span className="font-semibold">{u.symbol || t('Interest')}</span>{yieldNote(u) && <span className="num ml-2 text-xs text-muted" title={t('Yield a year / payments a year')}>{yieldNote(u)}</span>}{u.symbol && taxTag(u)}</div>
+            <div><span className="font-semibold">{u.symbol ? <TickerButton symbol={u.symbol} /> : t('Interest')}</span>{yieldNote(u) && <span className="num ml-2 text-xs text-muted" title={t('Yield a year / payments a year')}>{yieldNote(u)}</span>}{u.symbol && taxTag(u)}</div>
             <div className="text-xs text-muted">{t('ex date: {ex} pay date: {pay}', { ex: siteDate(u.exDate), pay: siteDate(u.payDate) })}</div>
           </div>
           <div className="text-right">

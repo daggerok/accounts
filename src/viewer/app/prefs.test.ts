@@ -2,8 +2,8 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { COLUMNS_V, DEFAULT_PREFS, NAV_V, SORT_DEFAULT_V, loadPrefs, migrateNav, withFirstColumns, withMovedColumns, withReplacedColumns } from './prefs';
-import { HIDDEN_COLUMNS_BY_V, NEW_COLUMNS_BY_V, NEW_COLUMN_KEYS, RANGE_KEYS } from './position-columns';
+import { COLUMNS_V, DEFAULT_PREFS, NAV_V, SORT_DEFAULT_V, loadPrefs, migrateNav, withMovedColumns, withReplacedColumns } from './prefs';
+import { DEFAULT_HIDDEN, HIDDEN_COLUMNS_BY_V, NEW_COLUMNS_BY_V, NEW_COLUMN_KEYS, RANGE_KEYS } from './position-columns';
 import { RANGE_WINDOWS } from '../../shared/price-ranges';
 
 const load = (json: string | null) => loadPrefs({ getItem: () => json });
@@ -114,12 +114,18 @@ test('ADP pages keep their own periods, apart from the Fidelity ones (owner 2026
   expect(load('{"adpPeriod":"junk","adpActivityPeriod":"junk"}').adpPeriod).toBe('1Y');
 });
 
-test('a view saved before version 8 gets Fund. shown and first; a later or default view is left as it is', () => {
-  expect(withFirstColumns(['fundamentals', 'sector'], ['drip', 'fundamentals', 'sector'], 7)).toEqual({ hidden: ['sector'], columns: ['fundamentals', 'drip', 'sector'] });
-  expect(withFirstColumns([], [], 7)).toEqual({ hidden: [], columns: [] }); // the default order has it first already
-  expect(withFirstColumns(['fundamentals'], ['drip'], 8)).toEqual({ hidden: ['fundamentals'], columns: ['drip'] });
-  const old = load(JSON.stringify({ hidden: ['fundamentals'], columns: ['drip', 'symbol'], columnsV: 7 }));
-  expect([old.hidden.indexOf('fundamentals'), old.columns[0]]).toEqual([-1, 'fundamentals']);
+test('a saved view that still lists the removed F column loads without it (owner 2026-12-09)', () => {
+  const old = load(JSON.stringify({ hidden: ['fundamentals', 'sector'], columns: ['fundamentals', 'drip', 'symbol'], columnsV: 15, sort: { key: 'fundamentals', dir: 1 }, filters: { fundamentals: 'x', sector: 'y' }, types: { fundamentals: 'text' } }));
+  expect(old.hidden).toEqual(['sector']);
+  expect(old.columns).toEqual(['drip', 'symbol']);
+  expect(old.sort).toEqual(DEFAULT_PREFS.sort);
+  expect(old.filters).toEqual({ sector: 'y' });
+  expect(old.types).toEqual({});
+  // an old version no longer puts it first, and a view without it is left as it is
+  const v7 = load(JSON.stringify({ hidden: ['sector'], columns: ['drip', 'symbol'], columnsV: 7 }));
+  expect(v7.columns).not.toContain('fundamentals');
+  expect(load(JSON.stringify({ columns: ['drip'], columnsV: 15 })).columns).toEqual(['drip']);
+  expect(DEFAULT_HIDDEN).not.toContain('fundamentals');
 });
 
 test('the positions sort starts by Market cap, largest first; a sort saved before version 9 gets it once, a later one is kept', () => {
@@ -159,7 +165,7 @@ test('a view saved before version 11 gets the 52W range back right after Market 
 
 test('a view saved before version 12 gets the price ranges 1W to 10Y right after DRIP; hidden columns stay as they were', () => {
   RANGES_V12.forEach((k) => expect(NEW_COLUMN_KEYS).not.toContain(k));
-  expect(withMovedColumns(['fundamentals', 'dripAdjUsd', 'dripAdj', 'lastPrice', 'marketCap', 'high52'], 11)).toEqual(['fundamentals', 'dripAdjUsd', 'dripAdj', ...RANGES_V12, 'lastPrice', 'marketCap', 'range52Pct', 'high52']);
+  expect(withMovedColumns(['symbol', 'dripAdjUsd', 'dripAdj', 'lastPrice', 'marketCap', 'high52'], 11)).toEqual(['symbol', 'dripAdjUsd', 'dripAdj', ...RANGES_V12, 'lastPrice', 'marketCap', 'range52Pct', 'high52']);
   // seen version 12: an order with the ranges moved elsewhere by the owner is kept
   const later = ['dripAdj', 'lastPrice', ...RANGES_V12];
   expect(withMovedColumns(later, 12)).toEqual(later);
@@ -181,13 +187,13 @@ test('version 14 (owner 2026-12-07): 52W range % is the 1Y one of our ranges, 1W
   expect(DEFAULT_PREFS.hidden).not.toContain('range52Pct');
   expect(DEFAULT_PREFS.hidden).not.toContain('range1y');
   // v12 -> v14: the owner's view saved with version 12, the ranges shown after DRIP, the 52W range after Market cap
-  const v12 = { columns: ['fundamentals', 'dripAdjUsd', 'dripAdj', ...RANGES_V12, 'lastPrice', 'marketCap', 'high52', 'sector'], hidden: ['sector', 'dripMin'], columnsV: 12 };
+  const v12 = { columns: ['symbol', 'dripAdjUsd', 'dripAdj', ...RANGES_V12, 'lastPrice', 'marketCap', 'high52', 'sector'], hidden: ['sector', 'dripMin'], columnsV: 12 };
   const from12 = load(JSON.stringify(v12));
-  expect(from12.columns).toEqual(['fundamentals', 'dripAdjUsd', 'dripAdj', ...RANGES, 'lastPrice', 'marketCap', 'high52', 'sector']);
+  expect(from12.columns).toEqual(['symbol', 'dripAdjUsd', 'dripAdj', ...RANGES, 'lastPrice', 'marketCap', 'high52', 'sector']);
   expect(from12.hidden).toEqual(['sector', 'dripMin', ...CANDLES_15, ...HIDDEN_14]);
   expect(from12.columnsV).toBe(COLUMNS_V);
   // v13 -> v14: as version 13 left it, 52W range % after Market cap and 1Y range hidden
-  const v13 = { columns: ['fundamentals', 'dripAdjUsd', 'dripAdj', ...RANGES_V12, 'lastPrice', 'marketCap', 'range52Pct', 'high52', 'sector'], hidden: ['sector', 'dripMin', ...HIDDEN_13], columnsV: 13 };
+  const v13 = { columns: ['symbol', 'dripAdjUsd', 'dripAdj', ...RANGES_V12, 'lastPrice', 'marketCap', 'range52Pct', 'high52', 'sector'], hidden: ['sector', 'dripMin', ...HIDDEN_13], columnsV: 13 };
   const from13 = load(JSON.stringify(v13));
   expect(from13.columns).toEqual(from12.columns);
   expect(from13.hidden).toEqual(['sector', 'dripMin', ...HIDDEN_14, ...CANDLES_15]);
@@ -224,7 +230,7 @@ test('version 15 (owner 2026-12-07): the candle levels, ATH % and Sweep come hid
   expect(NEW_COLUMNS_BY_V[15]).toEqual(CANDLES_15);
   CANDLES_15.forEach((k) => expect(DEFAULT_PREFS.hidden).toContain(k));
   // the owner's view of version 14: the twelve hidden once, nothing else moves
-  const v14 = { columns: ['fundamentals', 'dripAdj', ...RANGES, 'lastPrice'], hidden: ['sector'], columnsV: 14 };
+  const v14 = { columns: ['symbol', 'dripAdj', ...RANGES, 'lastPrice'], hidden: ['sector'], columnsV: 14 };
   const from14 = load(JSON.stringify(v14));
   expect(from14.hidden).toEqual(['sector', ...CANDLES_15]);
   expect(from14.columns).toEqual(v14.columns);

@@ -8,6 +8,7 @@ import { FIDELITY_LEAF, LEAF_401K, ROOT, buildTree, leafNodes, scopeOf, scopeTit
 import { adpHistory, autoWatch, dataset, loginSaved, sheetPin, transactions, watchChosen, watching, workforce } from '../app/data';
 import { config, connectGoogle, sheets } from '../app/google';
 import { lang, t } from '../app/i18n';
+import { fundWindow, held, heldBySymbol, reopenFundamentals } from '../app/fund-window';
 import { prefs, setPrefs } from '../app/prefs';
 import { REFERENCE_PAGES, oldestRead, openPage, pageFacts, pageName, referenceName, referenceSource, referenceTabs, shownPages, type Page, type Read, type RefTab } from '../app/pages';
 import { userscriptVersion } from '../app/status';
@@ -48,7 +49,7 @@ import { useSweepNotice } from './useSweepNotice';
 import { Z } from './layers';
 import { FrameLoading } from './FrameLoading';
 import { firstReadWaits } from '../app/frame-loading';
-import { Activity, AdpActivity, Guide, NoticesMap, PayTaxes, Reports, SettingsPanel, SettingsTools, Taxes } from './lazyPages';
+import { Activity, AdpActivity, FundamentalsHost, Guide, NoticesMap, PayTaxes, Reports, SettingsPanel, SettingsTools, Taxes } from './lazyPages';
 
 const TAB_PANEL = 'main-tabpanel';
 
@@ -111,6 +112,11 @@ export function App() {
   const [guideAsked, setGuideAsked] = useState(false);
   useEffect(() => { if (guideOpen) setGuideAsked(true); }, [guideOpen]);
   const closeGuide = useCallback(() => setGuideOpen(false), []);
+  // the one Fundamentals window over whatever page is shown (app/fund-window.ts): the held securities tell every ticker on any
+  // page what it is, and a window saved open before a reload opens again once they are known
+  const fundamentals = useStore(fundWindow);
+  const positions = rawDs?.positions;
+  useEffect(() => { held.set(heldBySymbol(positions ?? [])); reopenFundamentals(held.get()); }, [positions]);
   const { flat, flow, past, clip, pageBox, tabsBox, setHeld, onAsk } = usePhoneFold(phone, open, view.kind, showSettings, have);
   const scrollBox = useRef<HTMLDivElement>(null);
   const autoOpened = useRef(false);
@@ -276,6 +282,7 @@ export function App() {
       </div></div>
       {/* ⚙️ Settings slide down OVER the page under the navbar (owner 2026-12-03: "do not move whole page content when we
           open settings"): the tabs and the cards stay put (ui/SlidePanel.tsx) */}
+      {fundamentals.p && <Suspense fallback={null}><FundamentalsHost /></Suspense>}
       {(guideOpen || guideAsked) && <Suspense fallback={null}><Guide open={guideOpen} onClose={closeGuide} /></Suspense>}
       <SlidePanel id="settings-wrap" open={showSettings} title={`⚙️ ${t('Settings')}`} onClose={closeSettings} tools={<Suspense fallback={null}><SettingsTools /></Suspense>}>
         <div onKeyDown={onSettingsKey}>

@@ -8,6 +8,7 @@ import type { HeadColumn } from './TypedHead';
 import { Zoom } from './Zoom';
 import { ZoomTable } from './ZoomTable';
 import { DASH, pct, siteDate, usd } from '../app/format';
+import { TickerButton } from './TickerButton';
 
 // Where an account's beta comes from (owner 2026-11-26: "check if we did good because I have a feeling that my beta
 // numbers are not so low", then "yes, do all three"): every position of the account with its value, its share, its beta
@@ -38,7 +39,7 @@ function BetaBreakdownTable({ breakdown }: { breakdown: BetaBreakdown }) {
       </p>
       <ZoomTable cols={COLS()} rows={breakdown.rows} name="beta-breakdown" className="w-full whitespace-nowrap text-sm" row={(r) => (
         <tr key={`${r.symbol}|${r.value}`} className="border-t border-slate-100 dark:border-slate-800 [&>td]:px-2 [&>td]:py-1.5" data-beta-row={r.beta ? r.beta.source : 'none'}>
-          <td className="font-semibold">{r.symbol}</td>
+          <td className="font-semibold"><TickerButton symbol={r.symbol} /></td>
           <td className="max-w-[18rem] truncate text-xs text-muted" title={r.description}>{r.description}</td>
           <td className="num text-right">{usd(r.value)}</td>
           <td className="num text-right">{r.weight === null ? DASH : pct(r.weight * 100)}</td>

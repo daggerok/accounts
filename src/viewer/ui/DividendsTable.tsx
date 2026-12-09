@@ -14,6 +14,7 @@ import { TaxSplitRow } from './TaxSplit';
 import type { HeadColumn } from './TypedHead';
 import { ZOOM_HEAD, ZoomTable } from './ZoomTable';
 import { maskAccount, qty, signedQty, signedUsd, siteDate, usd } from '../app/format';
+import { TickerButton } from './TickerButton';
 
 // the big ex-dividend table (owner 2026-11-24: every value on one line, wide, easy to read): the total on top, one row
 // per symbol, and when it sits in several accounts one line per account under it, named, in the Accounts card order;
@@ -61,7 +62,7 @@ export function DividendsTable({ rows, ps, accounts }: { rows: Upcoming[]; ps: P
             {shown.map(({ u: r, parts, drip, one, tax }) => (
               <tbody key={r.symbol} className="border-t border-slate-100 dark:border-slate-800">
                 <tr>
-                  <td><span className="font-semibold">{r.symbol}</span> <span className="inline-block max-w-[22rem] truncate align-bottom text-xs text-muted" title={r.description}>{r.description}</span></td>
+                  <td><span className="font-semibold"><TickerButton symbol={r.symbol} /></span> <span className="inline-block max-w-[22rem] truncate align-bottom text-xs text-muted" title={r.description}>{r.description}</span></td>
                   <td className="text-slate-600 dark:text-slate-300">{one ? one.name : t('{n} accounts', { n: parts.length })}</td>
                   <td className="num">{siteDate(r.exDate)}</td>
                   <td className="num">{siteDate(r.payDate)}</td>
