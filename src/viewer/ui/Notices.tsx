@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { clickCloses, type Notice, NOTICE_OK_MS, noticeAccent } from '../../shared/notice';
+import { clickCloses, itemDots, type Notice, NOTICE_OK_MS, noticeAccent } from '../../shared/notice';
 import { closeNotice, notices } from '../app/data';
 import { moved } from '../app/flip';
 import { t } from '../app/i18n';
@@ -56,14 +56,14 @@ function Popup({ n, leaving, onLeave }: { n: Notice; leaving: boolean; onLeave: 
   // one item a line (owner 2026-11-25: "toast should contain 1 line per item"): the operation first, in bold (owner: "make
   // operation in bold"), the numbers or the error details under it
   const rows = say(n.words, n);
+  const dots = itemDots(rows.length);
   return (
     // see-through, what is behind it blurred (owner 2026-12-06: "a little bit transparent and what we see in bg must be
     // blured"; 2026-12-07: "still not really transparent and blured"): the shared .glass surface of every popup
     <div ref={box} role={error ? 'alert' : 'status'} data-notice={n.level} data-leaving={leaving || undefined} data-held={held || undefined}
       onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}
-      className={`notice pointer-events-auto flex min-h-[3.375rem] items-start gap-3 glass rounded-2xl border px-6 py-2 text-sm text-slate-800 shadow-lg dark:text-slate-100 ${leaving ? 'out' : ''}`}
+      className={`notice pointer-events-auto flex min-h-[3.375rem] w-fit max-w-full items-start gap-3 glass rounded-2xl border px-6 py-2 text-sm text-slate-800 shadow-lg dark:text-slate-100 ${leaving ? 'out' : ''}`}
       style={{ borderColor: accent }}>
-      <NoticeDot level={n.level} />
       <span className="flex min-w-0 flex-1 flex-col break-words" data-notice-lines>
         {/* only the title is bright, the data under it a step quieter (owner 2026-11-26: "bright color only for title, for
             data it can be a little bit less bright"): slate-900 or white for the first line, slate-600 or slate-300 for the
@@ -71,7 +71,13 @@ function Popup({ n, leaving, onLeave }: { n: Notice; leaving: boolean; onLeave: 
         {/* whom it is about, above the title (owner 2026-11-30: "make sure that when we see any notifications we know
             what they are related to Fidelity or ADP"); the viewer's own notices name no site */}
         {n.site && <NoticeSiteLabel site={n.site} level={n.level} />}
-        {rows.map((row, i) => <span key={i} className={i === 0 ? `text-slate-900 dark:text-white ${n.words ? 'font-bold' : ''}` : 'text-slate-600 dark:text-slate-300'}>{row}</span>)}
+        {/* no dot before the title (owner 2026-12-08: "I dont want see this dot"); two or more items under it get one each,
+            indented under the title (shared/notice.ts itemDots) */}
+        {rows.map((row, i) => (i === 0
+          ? <span key={i} className={`text-slate-900 dark:text-white ${n.words ? 'font-bold' : ''}`}>{row}</span>
+          : dots
+            ? <span key={i} className="flex items-start gap-2 pl-2 text-slate-600 dark:text-slate-300" data-notice-item><NoticeDot level={n.level} /><span className="min-w-0">{row}</span></span>
+            : <span key={i} className="text-slate-600 dark:text-slate-300">{row}</span>))}
       </span>
       {/* the same ✕ as the ⤢ windows: the line icon and the corner button of ui/icons.tsx (owner 2026-11-25) */}
       <button type="button" className={CORNER_BUTTON} title={t('Close')} aria-label={t('Close')} onClick={onLeave}><CloseIcon /></button>
@@ -164,9 +170,11 @@ export function Notices() {
   if (!shown) return null;
   // the corner chosen in ⚙️ Settings (app/notice-corner.ts): at the top over that end of the navbar, at the bottom in the
   // window's corner one gutter from its edges, over the footer; above the ⤢ windows (z 50) and the Settings panel (45)
+  // the stack's width is only the most a popup may take: each popup is as wide as its lines, pushed to the corner's side
+  // (owner 2026-12-08: "lets do not use so large width if this is not gonna be used anyway")
   const topStyle = spot ? { top: spot.top, width: spot.width, ...(left ? { left: spot.side } : { right: spot.side }) } : undefined;
   const stack = (
-    <div className={`pointer-events-none fixed ${Z.notice} flex flex-col gap-2 ${bottom ? `bottom-4 w-[min(26rem,calc(100%-2rem))] lg:bottom-6 ${left ? 'left-4 lg:left-6' : 'right-4 lg:right-6'}` : spot ? '' : `top-4 w-[min(26rem,calc(100%-2rem))] ${left ? 'left-4' : 'right-4'}`}`} style={bottom ? undefined : topStyle} data-notices data-notices-at={at}>
+    <div className={`pointer-events-none fixed ${Z.notice} flex flex-col ${left ? 'items-start' : 'items-end'} gap-2 ${bottom ? `bottom-4 w-[min(26rem,calc(100%-2rem))] lg:bottom-6 ${left ? 'left-4 lg:left-6' : 'right-4 lg:right-6'}` : spot ? '' : `top-4 w-[min(26rem,calc(100%-2rem))] ${left ? 'left-4' : 'right-4'}`}`} style={bottom ? undefined : topStyle} data-notices data-notices-at={at}>
       {/* the newest nearest the corner: a popup that comes while another is still shown takes its place and moves it away
           from the corner (owner 2026-11-25: "next should move down previous toast"); the store keeps them oldest first */}
       {noticeOrder(list, at).map((n) => <NoticeItem key={keyOf(n)} n={n} leaving={gone.indexOf(keyOf(n)) >= 0} leave={leave} slot={slot} />)}
@@ -182,5 +190,5 @@ function NoticeItem({ n, leaving, leave, slot }: { n: Notice; leaving: boolean; 
   const onLeave = useCallback(() => leave(key), [leave, key]);
   const ref = useCallback((el: HTMLDivElement | null) => slot(key, el), [slot, key]);
   // the slot is what slides when the stack changes; the popup inside keeps its own fade in and out
-  return <div ref={ref} data-notice-slot><Popup n={n} leaving={leaving} onLeave={onLeave} /></div>;
+  return <div ref={ref} className="max-w-full" data-notice-slot><Popup n={n} leaving={leaving} onLeave={onLeave} /></div>;
 }

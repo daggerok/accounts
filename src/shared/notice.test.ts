@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { NOTICE_CLICK_AWAY_MS, clickCloses, NOTICE_MAX_AGE_MS, freshNotice, makeNotice, noticeAccent, pushNotice, type Notice } from './notice';
+import { NOTICE_CLICK_AWAY_MS, clickCloses, itemDots, NOTICE_MAX_AGE_MS, freshNotice, makeNotice, noticeAccent, pushNotice, type Notice } from './notice';
 
 test('a notice is shown only while fresh and well formed', () => {
   const now = 5_000_000;
@@ -50,4 +50,8 @@ test('a problem of the source is an orange warning, ours a red error, a success 
   expect(warn?.level).toBe('warning');
   expect(freshNotice(JSON.stringify({ at: now, level: 'info', text: 'x' }), now)).toBeNull();
   expect(['ok', 'warning', 'error'].map((l) => noticeAccent(l as Notice['level']))).toEqual(['var(--brand-ring)', 'var(--warn)', 'var(--loss)']);
+});
+
+test('itemDots: a dot per item only when two or more lines stand under the title', () => {
+  expect([1, 2, 3, 5].map(itemDots)).toEqual([false, false, true, true]);
 });
