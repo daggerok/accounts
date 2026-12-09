@@ -17,7 +17,8 @@ import { EARLIER_NAME, migrateStorage } from '../shared/rename';
 import { ADP_FILL_GAP_MS, DAY_TRIES, NoPriceDay, SessionEnded, SiteTrouble, missingDays, parseAdpStore, readAdpDays, readAdpHistory, seedDays, type AdpStore } from '../shared/adp/mykplan';
 import { LOGOFF_TRIPS, adpAsk, adpDue, authPage, logoffNext, logoffResume, mayLead, mayLeaveLogoff, mayReenter, shouldOpenTab, timeoutNext, type Lead, mykplanPost, nextResume, resumeTries } from './adp-sync';
 import { MYKPLAN_HOME, POSITIONS_URL, WORKFORCE_URL } from './header';
-import { MYKPLAN_ROOT, OPENED_MESSAGE, SUMMARY_URL, attemptGap } from '../shared/sites';
+import { MYKPLAN_ROOT, SUMMARY_URL, attemptGap } from '../shared/sites';
+import { postRawToViewer, postToViewer, readViewerMessage, type RunState } from '../shared/bridge';
 import { roleOf } from './role';
 import { DOWN_RETRY_MS, clearDown, downFor, downNoticeDue, downSite, downUntil, parseDown, probe, sorryNext, withDown, type Down } from './adp-down';
 import { lastBeat, withBeat, withoutBeat } from './tab-beat';
@@ -789,9 +790,9 @@ function onPortfolio(): void {
       if (store) {
         const merged = mergeDatasets(storedDataset(), ds);
         gmSet(DATASET_KEY, JSON.stringify(merged));
-        gmSet(RUN_KEY, JSON.stringify({ status: 'done', at: Date.now(), accounts: merged.accounts.length, positions: merged.positions.length, message: ds.asOf }));
+        gmSet(RUN_KEY, JSON.stringify({ status: 'done', at: Date.now(), accounts: merged.accounts.length, positions: merged.positions.length, message: ds.asOf } satisfies RunState));
       } else {
-        gmSet(RUN_KEY, JSON.stringify({ status: 'failed', at: Date.now(), message: `Fidelity changed: ${mine.filter((f) => f.level === 'error').map((f) => f.id).join(', ')}` }));
+        gmSet(RUN_KEY, JSON.stringify({ status: 'failed', at: Date.now(), message: `Fidelity changed: ${mine.filter((f) => f.level === 'error').map((f) => f.id).join(', ')}` } satisfies RunState));
       }
       const line = `read: ${ds.accounts.length} accounts, ${ds.positions.length} positions`;
       badge.status(`${line} · ${time()}${watching() ? ' · watching' : ''}${back}${ds.asOf ? `\n${ds.asOf}` : ''}`);
@@ -1025,38 +1026,41 @@ function onViewer(): void {
     const last = gmGet<{ id: string } | null>(VIEWER_SEEN_KEY, null);
     if (focusBackDue(raw as { at: number } | null, Date.now()) && last?.id === me) { try { window.focus(); } catch { /* no grant */ } }
   });
-  const post = (type: string, json: unknown) => { if (typeof json === 'string') window.postMessage({ type, json }, location.origin); };
+  // every message type and its shape: shared/bridge.ts
   // `chosen`: the owner switched 👀 on or off at least once (here, on the Fidelity badge or in the viewer); the viewer
   // then never switches it on by itself (owner 2026-11-24: "do not want if it was disabled previously")
-  const postWatch = () => post('accounts:watch', JSON.stringify({ on: gmGet<boolean>(WATCH_KEY, false) === true, chosen: gmGet<boolean | null>(WATCH_KEY, null) !== null }));
+  const postWatch = () => postToViewer('accounts:watch', { on: gmGet<boolean>(WATCH_KEY, false) === true, chosen: gmGet<boolean | null>(WATCH_KEY, null) !== null });
   // 🔔 on or off (shared/notice.ts), and each new notice of the Fidelity tab for the popup
-  const postNotify = () => post('accounts:notify', JSON.stringify({ on: gmGet<boolean>(NOTIFY_KEY, false) === true }));
+  const postNotify = () => postToViewer('accounts:notify', { on: gmGet<boolean>(NOTIFY_KEY, false) === true });
   // each saved login as the viewer may know it: saved or not, the user name masked, auto login on or off, refused or not
-  const postLogins = () => post('accounts:logins', JSON.stringify(Object.fromEntries((['fidelity', 'adp'] as const).map((s) => {
+  const postLogins = () => postToViewer('accounts:logins', Object.fromEntries((['fidelity', 'adp'] as const).map((s) => {
     const h = loginHooks(s);
     const u = h.saved();
     return [s, { saved: !!u, user: u ? maskUser(u) : null, auto: h.auto(), refused: !!gmGet<number>(KEYS[s].refused, 0) }];
-  }))));
+  })));
   // the last notice of each kind for the notifications map (shared/notice-log.ts): status of the jobs, no data; a log
   // dropped (Clear map, Full reset) goes over as an empty one
-  const postNoticeLog = () => post('accounts:notice-log', gmGet<string | null>(NOTICE_LOG_KEY, null) ?? '{}');
+  const postNoticeLog = () => postRawToViewer('accounts:notice-log', gmGet<string | null>(NOTICE_LOG_KEY, null) ?? '{}');
   // the audit of the script's actions (shared/action-log.ts) for ⚙️ Settings, again at every change (in real time)
-  const postActionLog = () => post('accounts:action-log', gmGet<string | null>(ACTION_LOG_KEY, null) ?? '{}');
+  const postActionLog = () => postRawToViewer('accounts:action-log', gmGet<string | null>(ACTION_LOG_KEY, null) ?? '{}');
   // a handed-over spreadsheet that waits for Allow (or was declined) on the Fidelity panel (pin.ts): status only, the tail
   // of the id, so the viewer can say where to confirm. A sheet the Fidelity tab will pin by itself (adopt) does not wait
   const postPin = () => {
     const id = handoffSheet(gmGet<string | null>(GOOGLE_KEY, null));
     const step = pinFor(id);
-    post('accounts:sheet-pin', JSON.stringify(step === 'ask' || step === 'declined' ? { waiting: step, tail: idTail(id) } : { waiting: null }));
+    postToViewer('accounts:sheet-pin', step === 'ask' || step === 'declined' ? { waiting: step, tail: idTail(id) } : { waiting: null });
   };
   window.addEventListener('message', (e) => {
     // a message the browser delivered (postMessage), never an event a page script built and dispatched itself
     if (!e.isTrusted) return;
-    if (e.origin !== location.origin || !e.data) return;
+    if (e.origin !== location.origin) return;
+    // every type and its check: shared/bridge.ts
+    const m = readViewerMessage(e.data);
+    if (!m) return;
     // the Google token after ☁️ and each silent renew: the Fidelity tab writes the fidelity_* tabs with it, to the pinned
     // spreadsheet only (a page of this origin may post another id: it waits for Allow on Fidelity, pin.ts)
-    if (e.data.type === 'accounts:google' && typeof e.data.json === 'string') { gmSet(GOOGLE_KEY, e.data.json); postPin(); }
-    if (e.data.type === 'accounts:command' && e.data.mode === 'sync') {
+    if (m.type === 'accounts:google') { gmSet(GOOGLE_KEY, m.json); postPin(); }
+    if (m.type === 'accounts:command') {
       gmSet(COMMAND_KEY, JSON.stringify({ mode: 'sync', at: Date.now() }));
       gmSet(ADP_COMMAND_KEY, JSON.stringify({ mode: 'sync', at: Date.now() }));
       // an open Workforce tab reads at the same time (owner 2026-12-03: "refresh will be done for all 3 sites
@@ -1067,50 +1071,46 @@ function onViewer(): void {
       if (fromThisPage(e) && gmGet<boolean>(WATCH_KEY, false) === true) { openAdpTab(); openFidelityTab(); }
     }
     // the viewer opens a site tab at its start page (entry.ts): the same mark as the script's own openings
-    if (e.data.type === OPENED_MESSAGE && fromThisPage(e)) {
-      if (e.data.site === 'fidelity') gmSet(FIDELITY_OPENED_KEY, Date.now());
-      if (e.data.site === 'adp') gmSet(ADP_OPENED_KEY, Date.now());
-    }
-    if (e.data.type === 'accounts:watch-set' && typeof e.data.on === 'boolean') {
-      gmSet(WATCH_KEY, e.data.on);
+    if (m.type === 'accounts:opened' && fromThisPage(e)) gmSet(m.site === 'fidelity' ? FIDELITY_OPENED_KEY : ADP_OPENED_KEY, Date.now());
+    if (m.type === 'accounts:watch-set') {
+      gmSet(WATCH_KEY, m.on);
       // 👀 on opens both sources (owner 2026-11-30: "by clicking on eyes I want to open both tabs"): the viewer opens
       // Fidelity, the script opens mykplan in the background when no mykplan tab is open
-      if (e.data.on && fromThisPage(e)) openAdpTab(true);
+      if (m.on && fromThisPage(e)) openAdpTab(true);
     }
-    if (e.data.type === 'accounts:notify-set' && typeof e.data.on === 'boolean') gmSet(NOTIFY_KEY, e.data.on);
-    if (e.data.type === 'accounts:request') { post('accounts:run', gmGet(RUN_KEY, null)); post('accounts:contract', gmGet(CONTRACT_KEY, null)); }
+    if (m.type === 'accounts:notify-set') gmSet(NOTIFY_KEY, m.on);
+    if (m.type === 'accounts:request') { postRawToViewer('accounts:run', gmGet(RUN_KEY, null)); postRawToViewer('accounts:contract', gmGet(CONTRACT_KEY, null)); }
     // Full reset in the viewer: the script forgets its copy of the data, the last read and the Google token (the
     // Fidelity login stays: 🔑 on Fidelity manages it). The spreadsheet pin (PIN_KEY) and the time of the last sync command
     // stay too: any page of this origin can post this message, so a reset must not open the way to another sheet. With
     // the prints gone the next handoff cannot be adopted either: the same sheet as the pin writes on, another one asks
-    if (e.data.type === 'accounts:forget') [DATASET_KEY, RUN_KEY, GOOGLE_KEY, COMMAND_KEY, RESUME_KEY, WATCH_KEY, CONTRACT_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, PRINTS_KEY, TRIP_KEY, SENT_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, ACTION_LOG_KEY, ADP_LIFE_KEY, WORKFORCE_LIFE_KEY, READS_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY].forEach(gmDelete);
-    if (e.data.type === 'accounts:hello') { post('accounts:login', JSON.stringify({ saved: !!gmGet<Login | null>(LOGIN_KEY, null) })); postLogins(); postWatch(); postNotify(); postPin(); postNoticeLog(); postActionLog(); }
+    if (m.type === 'accounts:forget') [DATASET_KEY, RUN_KEY, GOOGLE_KEY, COMMAND_KEY, RESUME_KEY, WATCH_KEY, CONTRACT_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, PRINTS_KEY, TRIP_KEY, SENT_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, ACTION_LOG_KEY, ADP_LIFE_KEY, WORKFORCE_LIFE_KEY, READS_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY].forEach(gmDelete);
+    if (m.type === 'accounts:hello') { postToViewer('accounts:login', { saved: !!gmGet<Login | null>(LOGIN_KEY, null) }); postLogins(); postWatch(); postNotify(); postPin(); postNoticeLog(); postActionLog(); }
     // Clear map on the notifications map: the log alone goes, from this page only (any page of this origin can post)
-    if (e.data.type === 'accounts:notice-log-clear' && fromThisPage(e)) gmDelete(NOTICE_LOG_KEY);
+    if (m.type === 'accounts:notice-log-clear' && fromThisPage(e)) gmDelete(NOTICE_LOG_KEY);
     // the logins are set up in the viewer (owner 2026-11-30: "setup everything inside our viewer and not spread different
     // settings between different sites") and kept here, in Tampermonkey storage: the viewer hands one over once and keeps
     // nothing; it gets back only "saved or not" and a masked user name. Only this page itself may hand one over: a page of
     // another app on this origin that frames the viewer posts from another window and is not listened to
-    const site: Site | null = e.data.site === 'fidelity' || e.data.site === 'adp' ? e.data.site : null;
-    if (site && fromThisPage(e)) {
-      const hooks = loginHooks(site);
-      if (e.data.type === 'accounts:login-set' && typeof e.data.user === 'string' && typeof e.data.pass === 'string' && e.data.user && e.data.pass) hooks.save(e.data.user, e.data.pass);
-      if (e.data.type === 'accounts:login-forget') hooks.forget();
-      if (e.data.type === 'accounts:login-auto' && typeof e.data.on === 'boolean') hooks.setAuto(e.data.on);
+    if ((m.type === 'accounts:login-set' || m.type === 'accounts:login-forget' || m.type === 'accounts:login-auto') && fromThisPage(e)) {
+      const hooks = loginHooks(m.site);
+      if (m.type === 'accounts:login-set' && m.user && m.pass) hooks.save(m.user, m.pass);
+      if (m.type === 'accounts:login-forget') hooks.forget();
+      if (m.type === 'accounts:login-auto') hooks.setAuto(m.on);
       // answer each change at once: a login saved again with the same values changes no stored value, so no watcher
       // fires, and the viewer would never see its Save confirmed
-      if (/^accounts:login-(set|forget|auto)$/.test(String(e.data.type))) postLogins();
+      postLogins();
     }
-    if (e.data.type === 'accounts:panel-set' && typeof e.data.on === 'boolean') gmSet(PANEL_KEY, e.data.on);
+    if (m.type === 'accounts:panel-set') gmSet(PANEL_KEY, m.on);
   });
   // no data crosses this bridge (one way data flow): only the signal that the sheet has new sets, the viewer reads them
   // from the sheet; the run state, the login yes or no, 👀 and the contract report are status, not data
-  gmWatch(SHEETS_KEY, (v) => post('accounts:sheets', v));
-  post('accounts:run', gmGet(RUN_KEY, null));
-  post('accounts:login', JSON.stringify({ saved: !!gmGet<Login | null>(LOGIN_KEY, null) }));
-  gmWatch(RUN_KEY, (v) => post('accounts:run', v));
-  gmWatch(LOGIN_KEY, (v) => post('accounts:login', JSON.stringify({ saved: !!v })));
-  const postPanel = () => post('accounts:panel', JSON.stringify({ open: gmGet<boolean>(PANEL_KEY, false) === true }));
+  gmWatch(SHEETS_KEY, (v) => postRawToViewer('accounts:sheets', v));
+  postRawToViewer('accounts:run', gmGet(RUN_KEY, null));
+  postToViewer('accounts:login', { saved: !!gmGet<Login | null>(LOGIN_KEY, null) });
+  gmWatch(RUN_KEY, (v) => postRawToViewer('accounts:run', v));
+  gmWatch(LOGIN_KEY, (v) => postToViewer('accounts:login', { saved: !!v }));
+  const postPanel = () => postToViewer('accounts:panel', { open: gmGet<boolean>(PANEL_KEY, false) === true });
   postPanel();
   gmWatch(PANEL_KEY, postPanel);
   postLogins();
@@ -1119,13 +1119,13 @@ function onViewer(): void {
   gmWatch(WATCH_KEY, postWatch);
   postNotify();
   gmWatch(NOTIFY_KEY, postNotify);
-  gmWatch(NOTICE_KEY, (v) => post('accounts:notice', v));
+  gmWatch(NOTICE_KEY, (v) => postRawToViewer('accounts:notice', v));
   postNoticeLog();
   gmWatch(NOTICE_LOG_KEY, postNoticeLog);
   postActionLog();
   gmWatch(ACTION_LOG_KEY, postActionLog);
-  post('accounts:contract', gmGet(CONTRACT_KEY, null));
-  gmWatch(CONTRACT_KEY, (v) => post('accounts:contract', v));
+  postRawToViewer('accounts:contract', gmGet(CONTRACT_KEY, null));
+  gmWatch(CONTRACT_KEY, (v) => postRawToViewer('accounts:contract', v));
   postPin();
   gmWatch(PIN_KEY, postPin);
   gmWatch(GOOGLE_KEY, postPin);

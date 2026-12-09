@@ -5,6 +5,7 @@
 import { NOTICE_LOG_KEY, type Notice } from '../../shared/notice';
 import { parseNoticeLog, recordNotice, type NoticeLog } from '../../shared/notice-log';
 import { createStore } from '../../shared/store';
+import { postToScript } from '../../shared/bridge';
 
 const storage = (): Storage | undefined => { try { return globalThis.localStorage; } catch { return undefined; } };
 const readOwn = (): NoticeLog => { try { return parseNoticeLog(storage()?.getItem(NOTICE_LOG_KEY) ?? null); } catch { return {}; } };
@@ -26,5 +27,5 @@ export function clearNoticeLogs(): void {
   ownNoticeLog.set({});
   scriptNoticeLog.set({});
   try { storage()?.removeItem(NOTICE_LOG_KEY); } catch { /* private window */ }
-  window.postMessage({ type: 'accounts:notice-log-clear' }, location.origin);
+  postToScript({ type: 'accounts:notice-log-clear' });
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { t } from '../app/i18n';
-import { forgetLogin, logins, saveLogin, setLoginAuto, type LoginSite } from '../app/logins';
+import { forgetLogin, logins, saveLogin, setLoginAuto } from '../app/logins';
+import type { LoginSite } from '../../shared/bridge';
 import { Switch } from './Switch';
 import { useStore } from './useStore';
 

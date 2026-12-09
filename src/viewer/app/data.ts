@@ -9,12 +9,11 @@ import { parseTxnStore, type TxnStore } from '../../shared/transactions';
 import { parseDataset, type Dataset } from '../../shared/model';
 import { createStore } from '../../shared/store';
 import type { Report } from '../../shared/contract';
-import { freshNotice, noticeOf, pushNotice, type Notice } from '../../shared/notice';
-import { parseNoticeLog } from '../../shared/notice-log';
-import { parseActionLog } from '../../shared/action-log';
+import { noticeFresh, noticeOf, pushNotice, type Notice } from '../../shared/notice';
+import { postToScript, readScriptMessage, type RunState } from '../../shared/bridge';
 import { actionLog } from './action-audit';
 import type { Word } from '../../shared/notice-words';
-import { FIDELITY_TAB_NAME, MYKPLAN_ROOT, OPENED_MESSAGE, SUMMARY_URL } from '../../shared/sites';
+import { FIDELITY_TAB_NAME, MYKPLAN_ROOT, SUMMARY_URL } from '../../shared/sites';
 import { cacheGet, cacheSet } from './cache';
 import { t } from './i18n';
 import { AWAIT_MS, awaitingNow } from './awaiting';
@@ -25,7 +24,6 @@ interface DataState { ds: Dataset | null; source: Source | null; error: string |
 export const dataset = createStore<DataState>({ ds: null, source: null, error: null });
 
 // the last read in the Fidelity tab: { status, at, accounts, positions, message }
-interface RunState { status: string; at: number; accounts?: number; positions?: number; message?: string | null }
 export const runState = createStore<RunState | null>(null);
 // true while the viewer waits for the fresh read its reload asked the script for (app/awaiting.ts): the 👀 blinks
 export const awaiting = createStore<boolean>(false);
@@ -53,7 +51,7 @@ const NOTIFY_MIRROR = 'accounts.notify';
 const PANEL_MIRROR = 'accounts.panel-open';
 const mirrorSet = (key: string, on: boolean) => { try { localStorage.setItem(key, on ? 'on' : 'off'); } catch { /* private window */ } };
 export function setPanelOpen(on: boolean): void {
-  window.postMessage({ type: 'accounts:panel-set', on }, location.origin);
+  postToScript({ type: 'accounts:panel-set', on });
   panelOpen.set(on);
   mirrorSet(PANEL_MIRROR, on);
 }
@@ -63,9 +61,9 @@ export function pushScriptSwitches(storage: Pick<Storage, 'getItem'> = localStor
   const w = read(WATCH_MIRROR);
   const n = read(NOTIFY_MIRROR);
   const p = read(PANEL_MIRROR);
-  if (w !== null) window.postMessage({ type: 'accounts:watch-set', on: w }, location.origin);
-  if (n !== null) window.postMessage({ type: 'accounts:notify-set', on: n }, location.origin);
-  if (p !== null) window.postMessage({ type: 'accounts:panel-set', on: p }, location.origin);
+  if (w !== null) postToScript({ type: 'accounts:watch-set', on: w });
+  if (n !== null) postToScript({ type: 'accounts:notify-set', on: n });
+  if (p !== null) postToScript({ type: 'accounts:panel-set', on: p });
 }
 // the spreadsheet this page hands over is not the one the script may write to (userscript/pin.ts): it waits for Allow
 // on the Fidelity panel, or was declined there; only the tail of its id crosses the bridge
@@ -73,7 +71,7 @@ interface SheetPin { waiting: 'ask' | 'declined'; tail: string }
 export const sheetPin = createStore<SheetPin | null>(null);
 export const notices = createStore<Notice[]>([]);
 export function setNotify(on: boolean): void {
-  window.postMessage({ type: 'accounts:notify-set', on }, location.origin);
+  postToScript({ type: 'accounts:notify-set', on });
   notifyOn.set(on);
   mirrorSet(NOTIFY_MIRROR, on);
   if (!on) notices.set([]);
@@ -140,7 +138,7 @@ export function accept(input: string | Dataset, source: Source): boolean {
 }
 
 /** ask an open Fidelity tab to read the positions now (a read; the command is used once and only for 2 minutes) */
-export const requestSync = (): void => { window.postMessage({ type: 'accounts:command', mode: 'sync' }, location.origin); };
+export const requestSync = (): void => { postToScript({ type: 'accounts:command', mode: 'sync' }); };
 
 // settles once the cached copies are restored, read or not (cacheGet answers null on any failure): app/google.ts waits
 // for it before choosing between the changed sets and a full read, else a reload with a saved Google sign-in saw no data
@@ -163,44 +161,31 @@ export function clearData(): void {
 
 export function startData(): void {
   window.addEventListener('message', (e) => {
-    if (e.origin !== location.origin || !e.data || typeof e.data.json !== 'string') return;
-    if (e.data.type === 'accounts:run') {
-      try { runState.set(JSON.parse(e.data.json) as RunState); } catch { /* ignore */ }
-    }
-    if (e.data.type === 'accounts:contract') {
-      try { contract.set(JSON.parse(e.data.json) as Report); } catch { /* ignore */ }
-    }
-    if (e.data.type === 'accounts:watch') {
-      try {
-        const w = JSON.parse(e.data.json) as { on?: boolean; chosen?: boolean };
-        watching.set(!!w.on);
-        if (w.chosen) { watchChosen.set(true); remember(!!w.on); }
-      } catch { /* ignore */ }
-    }
-    if (e.data.type === 'accounts:notify') {
-      try { const on = !!(JSON.parse(e.data.json) as { on?: boolean }).on; notifyOn.set(on); mirrorSet(NOTIFY_MIRROR, on); } catch { /* ignore */ }
-    }
-    if (e.data.type === 'accounts:panel') {
-      try { const on = !!(JSON.parse(e.data.json) as { open?: boolean }).open; panelOpen.set(on); mirrorSet(PANEL_MIRROR, on); } catch { /* ignore */ }
-    }
-    if (e.data.type === 'accounts:sheet-pin') {
-      try {
-        const p = JSON.parse(e.data.json) as { waiting?: unknown; tail?: unknown };
-        sheetPin.set((p.waiting === 'ask' || p.waiting === 'declined') && typeof p.tail === 'string' ? { waiting: p.waiting, tail: p.tail.slice(-7) } : null);
-      } catch { /* ignore */ }
-    }
-    // the viewer is the only place the site tabs' notices show (no browser notification, shared/notice.ts): they come
-    // here only while 🔔 is on (the script sends none otherwise), and notifyOn mirrors that same switch
-    if (e.data.type === 'accounts:notice') {
-      const n = freshNotice(e.data.json, Date.now());
-      if (n && notifyOn.get()) notices.set(pushNotice(notices.get(), n));
-    }
-    // the script's log of the last notice of each kind, for the notifications map (shared/notice-log.ts)
-    if (e.data.type === 'accounts:notice-log') scriptNoticeLog.set(parseNoticeLog(e.data.json));
-    // the audit of the script's actions for ⚙️ Settings (app/action-audit.ts), at every change
-    if (e.data.type === 'accounts:action-log') actionLog.set(parseActionLog(e.data.json));
-    if (e.data.type === 'accounts:login') {
-      try { loginSaved.set(!!(JSON.parse(e.data.json) as { saved?: boolean }).saved); } catch { /* ignore */ }
+    if (e.origin !== location.origin) return;
+    // every type and its check: shared/bridge.ts
+    const m = readScriptMessage(e.data);
+    if (!m) return;
+    switch (m.type) {
+      case 'accounts:run': runState.set(m.payload); break;
+      case 'accounts:contract': contract.set(m.payload); break;
+      case 'accounts:watch':
+        watching.set(m.payload.on);
+        if (m.payload.chosen) { watchChosen.set(true); remember(m.payload.on); }
+        break;
+      case 'accounts:notify': notifyOn.set(m.payload.on); mirrorSet(NOTIFY_MIRROR, m.payload.on); break;
+      case 'accounts:panel': panelOpen.set(m.payload.open); mirrorSet(PANEL_MIRROR, m.payload.open); break;
+      case 'accounts:sheet-pin': sheetPin.set(m.payload.waiting === null ? null : m.payload); break;
+      // the viewer is the only place the site tabs' notices show (no browser notification, shared/notice.ts): they come
+      // here only while 🔔 is on (the script sends none otherwise), and notifyOn mirrors that same switch
+      case 'accounts:notice':
+        if (noticeFresh(m.payload, Date.now()) && notifyOn.get()) notices.set(pushNotice(notices.get(), m.payload));
+        break;
+      // the script's log of the last notice of each kind, for the notifications map (shared/notice-log.ts)
+      case 'accounts:notice-log': scriptNoticeLog.set(m.payload); break;
+      // the audit of the script's actions for ⚙️ Settings (app/action-audit.ts), at every change
+      case 'accounts:action-log': actionLog.set(m.payload); break;
+      case 'accounts:login': loginSaved.set(m.payload.saved); break;
+      default: break; // logins (app/logins.ts) and the sheets signal (app/google.ts) have their own listeners
     }
   });
   const restore = Promise.all([
@@ -211,8 +196,8 @@ export function startData(): void {
   ]).then(() => undefined, () => undefined);
   // an IndexedDB that never answers must not hold the Google connection: after RESTORE_WAIT_MS it goes on without the cache
   restored = Promise.race([restore, new Promise<void>((resolve) => { setTimeout(resolve, RESTORE_WAIT_MS); })]);
-  window.postMessage({ type: 'accounts:request' }, location.origin);
-  window.postMessage({ type: 'accounts:hello' }, location.origin);
+  postToScript({ type: 'accounts:request' });
+  postToScript({ type: 'accounts:hello' });
   // a reload of the viewer asks for fresh positions (owner 2026-11-24: "cmd+r doest helped"): when the script is there,
   // an open Fidelity tab presses its own Refresh Positions (a read) and the new copy follows in a few seconds. No age
   // rule: the read time says nothing about Fidelity's numbers, and Fidelity's "As of" label keeps the page load time
@@ -231,13 +216,13 @@ function waitForRead(since: number): void {
 
 
 // the start page of each site first: it sends to the sign-in when needed, the script goes on after it (userscript/entry.ts)
-const opened = (site: 'fidelity' | 'adp'): void => { window.postMessage({ type: OPENED_MESSAGE, site }, location.origin); };
+const opened = (site: 'fidelity' | 'adp'): void => { postToScript({ type: 'accounts:opened', site }); };
 export const openFidelity = (): void => { opened('fidelity'); window.open(SUMMARY_URL, FIDELITY_TAB_NAME); };
 // the 401k in its own named tab (reused), where the script reads the history
 export const openMykplan = (): void => { opened('adp'); window.open(MYKPLAN_ROOT, 'accounts-adp'); };
 
 function applyWatch(on: boolean): void {
-  window.postMessage({ type: 'accounts:watch-set', on }, location.origin);
+  postToScript({ type: 'accounts:watch-set', on });
   watching.set(on);
   watchChosen.set(true);
   remember(on);

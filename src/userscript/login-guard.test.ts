@@ -23,9 +23,10 @@ test('the password is used only to type it into the login form', () => {
     ['userscript/signin.ts', /typeInto\(f\.pass, login\.pass\)/], // typed into Fidelity's login form
     ['userscript/main.ts', /save: \(user: string, pass: string\) => \{ gmSet\(k\.login, \{ user, pass \}\)/], // 🔑 Save into Tampermonkey storage (Fidelity's or ADP's key)
     // the viewer hands a login to the script once (⚙️ Settings), the script keeps it in Tampermonkey storage
-    ['userscript/main.ts', /typeof e\.data\.pass === 'string' && e\.data\.user && e\.data\.pass\) hooks\.save\(e\.data\.user, e\.data\.pass\)/],
+    ['userscript/main.ts', /if \(m\.type === 'accounts:login-set' && m\.user && m\.pass\) hooks\.save\(m\.user, m\.pass\)/],
     ['viewer/app/logins.ts', /export function saveLogin\(site: LoginSite, user: string, pass: string\): void \{/],
-    ['viewer/app/logins.ts', /window\.postMessage\(\{ type: 'accounts:login-set', site, user, pass \}, location\.origin\)/],
+    // the one message that carries it, viewer -> script on the page itself (shared/bridge.ts)
+    ['shared/bridge.ts', /\| \{ type: 'accounts:login-set'; site: LoginSite; user: string; pass: string \}/],
   ];
   const uses = files(SRC).flatMap((f) => readFileSync(f, 'utf8').split('\n').map((line) => ({ f: f.slice(SRC.length + 1), line }))
     .filter((x) => /\blogin\.pass\b|\.pass\)|\bpass:\s*string/.test(x.line)));

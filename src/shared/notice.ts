@@ -66,12 +66,15 @@ export function readNotice(raw: unknown): Notice | null {
   return words ? { at: n.at, level: n.level, text, words, ...site } : { at: n.at, level: n.level, text, ...site };
 }
 
+/** a notice young enough to show now */
+export const noticeFresh = (n: Notice, now: number): boolean => now - n.at >= 0 && now - n.at < NOTICE_MAX_AGE_MS;
+
 /** a notice worth showing now: well formed and fresh */
 export function freshNotice(raw: unknown, now: number): Notice | null {
   if (typeof raw !== 'string') return null;
   try {
     const n = readNotice(JSON.parse(raw));
-    return n && now - n.at >= 0 && now - n.at < NOTICE_MAX_AGE_MS ? n : null;
+    return n && noticeFresh(n, now) ? n : null;
   } catch {
     return null;
   }
