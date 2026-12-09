@@ -86,8 +86,8 @@ export interface Prefs {
   fundamentalsBefore: TvInterval[];
   // the share of each chart's width (on a phone height) per set of intervals shown, `D,M` (app/split.ts); none saved: equal
   fundamentalsSplit: Record<string, number[]>;
-  // the shield over the TradingView charts of the Fundamentals window (app/tv-shield.ts): on, a wheel over a chart goes
-  // down to the page until the chart is clicked; off, the wheel always zooms the chart (owner 2026-12-08), on by default
+  // the shield over the TradingView charts of the Fundamentals window (app/tv-shield.ts): on, a wheel over a chart
+  // scrolls the window until the chart is clicked; off, the wheel always zooms the chart (owner 2026-12-08), on by default
   tvShield: boolean;
   // the corner of the 🔔 popups (app/notice-corner.ts)
   noticesAt: NoticeCorner;

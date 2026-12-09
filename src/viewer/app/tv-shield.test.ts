@@ -1,15 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { shieldRearm, shieldUp, shieldWheel } from './tv-shield';
-
-test('a raised shield sends a wheel down to the page and eats a wheel up; a lowered one lets TradingView zoom', () => {
-  expect(shieldWheel(true, 30)).toBe('page');
-  expect(shieldWheel(true, -30)).toBe('stop');
-  expect(shieldWheel(true, 0)).toBe('stop');
-  expect(shieldWheel(false, 30)).toBe('pass');
-  expect(shieldWheel(false, -30)).toBe('pass');
-});
+import { shieldRearm, shieldUp } from './tv-shield';
 
 test('the shield stands only while switched on and not taken down by a click', () => {
   expect(shieldUp(true, true)).toBe(true);

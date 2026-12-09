@@ -26,7 +26,11 @@ export function readEmbedState(data: unknown, origin: string, ticker: string, al
   return STATES.find((s) => s === m.state) ?? null;
 }
 
-/** why the Stocks ticker page sends the window back to the chart: its Chart pill, a pull past its top, or past its end */
+/**
+ * why the Stocks ticker page sends the window back to the chart: its Chart pill, a pull past its top, or past its end.
+ * `from: 'top'` now comes only from a Stocks build that does not know `top: 'scroll'` (app/embed-tabs.ts hostHead): a newer
+ * one lets the scroll chain out of its top into the window
+ */
 export type EmbedGoFrom = 'tab' | 'top' | 'bottom';
 const GO_FROM: readonly EmbedGoFrom[] = ['tab', 'top', 'bottom'];
 
