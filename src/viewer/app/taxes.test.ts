@@ -200,3 +200,19 @@ test('NIIT only as a note, over 250,000 modified AGI', () => {
   close(t.nj.added, 63.7);
   expect(t.notes).toEqual(['niit']);
 });
+
+test('Section 199A: 20% of box 5 comes off the federal taxable income, never off New Jersey, at most 20% of the ordinary part', () => {
+  const reit = (amount: number, box5: number) => ytd({ '1099-DIV 1A': amount, '1099-DIV 1C': amount, '1099-DIV 5': box5 });
+  // the default household: 125,000 wages, federal taxable 92,800 (12%); 3,000 of REIT dividends = 360 without the
+  // deduction, 2,400 x 12% = 288 with 600 off
+  const d = tax(DEFAULT_HOUSEHOLD, reit(3_000, 3_000));
+  close(d.federal.added, 288);
+  close(d.nj.added, tax(DEFAULT_HOUSEHOLD, reit(3_000, 0)).nj.added);
+  close(tax(DEFAULT_HOUSEHOLD, reit(3_000, 0)).federal.added, 360);
+  // 200,000 wages, federal taxable 167,800 (22%): box 5 = 1,000 takes 200 off, the tax drops 44
+  const h22: Household = { ...DEFAULT_HOUSEHOLD, grossWages: 200_000 };
+  close(tax(h22, reit(1_000, 0)).federal.added - tax(h22, reit(1_000, 1_000)).federal.added, 44);
+  // the limit: 30,000 wages leave -2,200 after the deduction, so 3,000 of dividends make 800 of taxable income and the
+  // deduction is 20% of 800 = 160: 640 x 10% = 64
+  close(tax({ ...DEFAULT_HOUSEHOLD, grossWages: 30_000 }, reit(3_000, 3_000)).federal.added, 64);
+});
