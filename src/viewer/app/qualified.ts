@@ -6,7 +6,7 @@ import type { TaxSide } from './pair';
 import type { Position } from '../../shared/model';
 import type { Qualified, QualifiedOf, Shelter } from '../../shared/tax';
 import type { PayKind } from './activity';
-import { yieldRate } from './derive';
+import { yieldRate } from './dividends';
 
 type Say = (key: string, params?: Record<string, string | number>) => string;
 /**

@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
 import { paidDividends, paidTax, pastBy, sortPaid } from './paid-dividends';
-import { PAST_WINDOWS, windowStart } from './derive';
+import { PAST_WINDOWS, windowStart } from './dividends';
 import type { Account, Position } from '../../shared/model';
 import type { Txn } from '../../shared/transactions';
 

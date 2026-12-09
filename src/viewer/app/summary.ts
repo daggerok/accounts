@@ -7,7 +7,10 @@ import type { Account, Dataset, Position } from '../../shared/model';
 import type { TxnStore } from '../../shared/transactions';
 import { accountBreakdown, type BetaBreakdown } from '../../shared/beta';
 import { combine, type Point, withZeroStart } from '../../shared/history';
-import { allocation, incomeFacts, near52, ofKind, periodBounds, positionsIn, totalsOf, upcomingDividends, windowEnd, incomeMedian, type MedianSpan, type PeriodMedian, type DivWindow, type IncomeFacts, type Kind, type Slice, type Totals, type Upcoming } from './derive';
+import { allocation, ofKind, positionsIn, totalsOf, type Kind, type Slice, type Totals } from './derive';
+import { incomeFacts, incomeMedian, type MedianSpan, type PeriodMedian, type IncomeFacts } from './income';
+import { near52 } from './ranges-view';
+import { periodBounds, upcomingDividends, windowEnd, type DivWindow, type Upcoming } from './dividends';
 
 /** the most movers a list shows: the ⤢ window, and the most rows a card grows to (useFitRows) */
 export const MOVERS_MAX = 20;

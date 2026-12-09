@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 import type { TypedColumn } from '../../shared/typed-columns';
-import type { Holding } from '../app/derive';
+import type { Holding } from '../app/ranges-view';
 import { t } from '../app/i18n';
 import type { HeadColumn } from './TypedHead';
 import { qty, signedPct, signedUsd, tone, usd } from '../app/format';

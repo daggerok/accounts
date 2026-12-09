@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
 import { upcomingTax } from './upcoming-tax';
-import { upcomingDividends } from './derive';
+import { upcomingDividends } from './dividends';
 import type { Account, Position } from '../../shared/model';
 
 // made-up accounts and payouts

@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 import type { ReactNode, RefObject } from 'react';
-import { yieldNote, type Upcoming } from '../app/derive';
+import { yieldNote, type Upcoming } from '../app/dividends';
 import type { PaidRow } from '../app/paid-dividends';
 import type { UpcomingPart } from '../app/upcoming-tax';
 import { t } from '../app/i18n';

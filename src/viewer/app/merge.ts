@@ -15,7 +15,7 @@
 //   as one account shows it, when none has it on
 // - blank: no meaning across accounts (the account type)
 import type { Account, Position } from '../../shared/model';
-import { adjustedDrip, dripGap, symbolDrip, type Drip } from './derive';
+import { adjustedDrip, dripGap, symbolDrip, type Drip } from './drip';
 import { FIELD_COLUMNS } from './position-columns';
 
 export type MergeKind = 'sum' | 'static' | 'recomputed' | 'agree' | 'any' | 'blank';

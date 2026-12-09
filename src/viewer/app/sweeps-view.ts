@@ -6,7 +6,8 @@
 // sweepRank: the highest timeframe, then the count)
 import type { Position } from '../../shared/model';
 import { isSellChip, sweepRank, sweeps, type Sweep } from '../../shared/price-candles';
-import { bySymbol, holdingOf, type Holding } from './derive';
+import { bySymbol } from './derive';
+import { holdingOf, type Holding } from './ranges-view';
 
 /** one symbol of a list: its holding, its chips of that list (strongest first) and the level of the strongest one */
 export interface SweepLine extends Holding {
