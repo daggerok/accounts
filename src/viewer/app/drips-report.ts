@@ -3,8 +3,12 @@
 // scio-examples' BuildFidelityAccountsDRIPsScioApp), from the positions the viewer has. Per account, each position with
 // a distribution yield, a known frequency, a price and an ex-dividend date that does not reinvest yet: the Minimal DRIP
 // (the value at which one payment buys 0.001 share) and the Amount Needed to reach it, in dollars and in shares; the
-// most frequent payers first, then the smallest Minimal DRIP. Dates only when ahead of today
+// most frequent payers first, then the smallest Minimal DRIP. Dates only when ahead of today.
+// One DRIP minimum in the app (architect review 2026-12-08, FIN4, owner answer a): the Positions rule, dripMin and dripGap
+// of derive.ts: the real dividend of one payment, the cents that buy 0.001 share rounded up, 0.001 share of margin, the
+// shares rounded up to 0.001 and the dollars up to a cent. A position with no dividend amount has no line, as on Positions
 import type { Account, Position } from '../../shared/model';
+import { dripGap, dripMin } from './derive';
 import { capOf } from './dividends-report';
 
 const FREQUENCY: Record<string, [string, number]> = {
@@ -19,8 +23,6 @@ interface DripLine {
 }
 interface DripTable { account: Account; lines: DripLine[] }
 
-const cents = (x: number): number => Math.round(x * 100) / 100;
-const up3 = (x: number): number => Math.ceil(Math.round(x * 1e9) / 1e6) / 1000;
 const near3 = (x: number): number => Math.round(x * 1000) / 1000;
 
 /** the report of one account; `today`: ISO day, a date not ahead of it is left empty */
@@ -34,12 +36,12 @@ export function dripTable(account: Account, ps: readonly Position[], today: stri
     const price = p.lastPrice ?? 0;
     if (!symbol || symbol === 'SPAXX' || !(yieldPct > 0) || !freq || !(price > 0) || !p.exDate) return;
     const value = p.currentValue ?? 0;
-    const minimal = (price * 0.001 * freq[1]) / (yieldPct / 100);
-    const needed = Math.max(minimal - value, 0);
-    if (!(minimal > 0 && needed > 0)) return;
+    const minimal = dripMin(p);
+    const gap = dripGap(p);
+    if (!minimal || !gap || !(gap.shares > 0)) return;
     lines.push({
-      symbol, yieldPct, value, minimalDrip: cents(minimal), needed: cents(needed),
-      valueShares: near3(value / price), minimalShares: up3(minimal / price), neededShares: up3(needed / price),
+      symbol, yieldPct, value, minimalDrip: minimal.usd, needed: gap.usd,
+      valueShares: near3(p.quantity ?? value / price), minimalShares: minimal.shares, neededShares: gap.shares,
       frequency: freq[0], perYear: freq[1], exDate: p.exDate > today ? p.exDate : '', payDate: p.payDate && p.payDate > today ? p.payDate : '', marketCapText: capOf(p.marketCapText),
     });
   });

@@ -902,7 +902,7 @@ export const RU: Record<string, string> = {
   'Securities of the report': 'Бумаги отчёта',
   'Dividends of the report': 'Дивы отчёта',
   'Both on or both off: every security; Qualified and Ordinary include the estimates (likely)': 'Оба включены или оба выключены: все бумаги; Qualified и Ordinary включают оценки (вероятно)',
-  'The positions whose payment does not buy 0.001 share yet: Minimal DRIP is the value at which it does, Amount Needed what is missing, in dollars and in shares (rounded up); the most frequent payers first, then the smallest Minimal DRIP': 'Позиции, чья выплата пока не покупает 0.001 акции: Minimal DRIP - стоимость, с которой покупает, Amount Needed - сколько не хватает, в долларах и акциях (с округлением вверх); сначала платящие чаще, затем с меньшим Minimal DRIP',
+  'The positions whose payment does not buy 0.001 share yet: Minimal DRIP is the value at which it does, Amount Needed what is missing, in dollars and in shares (rounded up), by the rule of Positions (Min. DRIP, DRIP: the real dividend, whole cents, 0.001 share more); the most frequent payers first, then the smallest Minimal DRIP': 'Позиции, чья выплата пока не покупает 0.001 акции: Minimal DRIP - стоимость, с которой покупает, Amount Needed - сколько не хватает, в долларах и акциях (с округлением вверх), по правилу Positions (Min. DRIP, DRIP: настоящий дивиденд, целые центы, на 0.001 акции больше); сначала платящие чаще, затем с меньшим Minimal DRIP',
   'Every paying position of the shown accounts reinvests already': 'Все платящие позиции показанных счетов уже реинвестируют',
   'Investments': 'Вложения',
   'Current $': 'Стоимость $',
