@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { loadConfig, mask, maskSpreadsheetUrl, parseSpreadsheetId, saveConfig, spreadsheetUrl } from '../../shared/sheets/gis';
+import { mask, maskSpreadsheetUrl, parseSpreadsheetId, spreadsheetUrl, type GsConfig } from '../../shared/sheets/gis';
 import { contract, dataset, loginSaved, openFidelity, setWatch } from '../app/data';
 import { CLAUSES, describe } from '../../shared/contract';
 import { APP_VERSION, isOlder } from '../app/version';
-import { connectGoogle, createSpreadsheet, disconnectGoogle, loadFromSheets, sheets, switchSpreadsheet } from '../app/google';
+import { config, connectGoogle, createSpreadsheet, disconnectGoogle, loadFromSheets, setConfig, sheets, switchSpreadsheet } from '../app/google';
 import { TAB_NAMES } from '../../shared/sheets/tabs';
 import { lang, t } from '../app/i18n';
 import { readTime } from '../app/format';
@@ -14,19 +14,19 @@ import { useStore } from './useStore';
 // while something needs setup and show only those steps; once set up the section is squashed and lists every step)
 interface SetupState { clientId: boolean; connected: boolean; spreadsheet: boolean; script: boolean; login: boolean; data: boolean }
 
-export function setupState(userscript: string | null): SetupState {
-  const cfg = loadConfig();
-  const g = sheets.get();
-  const d = dataset.get();
+/** the steps from what the screen already has (review RE7: a pure function of its inputs, no store or storage read inside) */
+export function setupState(userscript: string | null, cfg: Pick<GsConfig, 'clientId' | 'spreadsheetId'>, g: { connected: boolean }, d: { ds: unknown }, login: boolean | null): SetupState {
   return {
     clientId: !!cfg.clientId,
     connected: g.connected,
     spreadsheet: !!cfg.spreadsheetId,
     script: !!userscript,
-    login: loginSaved.get() === true,
+    login: login === true,
     data: !!d.ds,
   };
 }
+/** the steps as they are right now, read from the stores: for timers and snapshots, never for a draw */
+export const setupNow = (userscript: string | null): SetupState => setupState(userscript, config.get(), sheets.get(), dataset.get(), loginSaved.get());
 
 // ✕ on settings that opened by themselves holds for this browser session: the next visit opens them again while a step is missing
 const LATER_KEY = 'accounts-setup-later';
@@ -66,15 +66,15 @@ export function GetStarted({ userscript, all = false }: { userscript: string | n
   const login = useStore(loginSaved);
   const rep = useStore(contract);
   const language = useStore(lang);
-  const [cfg, setCfg] = useState(loadConfig);
+  const [cfg, setCfg] = useState(() => config.get());
   // which steps show is taken from a snapshot, refreshed when something happens (connect, data, script, login) and when
   // a field is left or confirmed: a step must not vanish under the cursor at the first typed character
-  const [s, setS] = useState(() => setupState(userscript));
-  useEffect(() => { setS(setupState(userscript)); }, [g.connected, d.ds, d.source, login, userscript]);
-  const settle = () => setS(setupState(userscript));
+  const [s, setS] = useState(() => setupNow(userscript));
+  useEffect(() => { setS(setupNow(userscript)); }, [g.connected, d.ds, d.source, login, userscript]);
+  const settle = () => setS(setupNow(userscript));
   const [showUrl, setShowUrl] = useState(false);
   const sourceName: Record<string, string> = { sheets: t('Google Sheets'), cache: t('this browser') };
-  const change = (p: Partial<typeof cfg>) => { setCfg({ ...cfg, ...p }); saveConfig(p); };
+  const change = (p: Partial<typeof cfg>) => { setCfg({ ...cfg, ...p }); setConfig(p); };
   // the spreadsheet is taken only when its field is left or Enter is pressed, and only after typing in it: each typed
   // prefix used to be saved and handed to the userscript; a different sheet then drops the shown data and reads the new
   // one (switchSpreadsheet), the same id again changes nothing
@@ -112,7 +112,7 @@ export function GetStarted({ userscript, all = false }: { userscript: string | n
   if (all || !s.spreadsheet) steps.push({ key: 'sheet', done: s.spreadsheet, title: t('Google Sheet for your Fidelity data'), body: <>
     <span>{t('Create a new spreadsheet in your Google Drive, or paste the link of one you made (a sheet other apps use is fine: this app writes only its fidelity_* tabs).')}</span>
     <div className="flex flex-wrap items-center gap-2">
-      <button type="button" className="btn sm primary" disabled={!s.connected} onClick={() => void createSpreadsheet().then((id) => { if (id) setCfg(loadConfig()); })}>{t('Create a spreadsheet')}</button>
+      <button type="button" className="btn sm primary" disabled={!s.connected} onClick={() => void createSpreadsheet().then((id) => { if (id) setCfg(config.get()); })}>{t('Create a spreadsheet')}</button>
       <Needs when={!s.connected} text={t('needs Connect Google first, or paste a link below')} />
       {sheetId && <a className="masked text-xs underline" href={spreadsheetUrl(sheetId)} target="_blank" rel="noreferrer">{maskSpreadsheetUrl(spreadsheetUrl(sheetId))}</a>}
     </div>

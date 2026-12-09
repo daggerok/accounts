@@ -6,7 +6,7 @@ import { localToday } from '../../shared/dates';
 import { ADP_SOURCES } from '../app/adp-sources';
 import { FIDELITY_LEAF, LEAF_401K, ROOT, buildTree, leafNodes, scopeOf, scopeTitle, scopeWord, shownLeaves, tickedOf, toggleFolded, treeWords } from '../app/scope-tree';
 import { adpHistory, autoWatch, dataset, loginSaved, sheetPin, transactions, watchChosen, watching, workforce } from '../app/data';
-import { connectGoogle, sheets } from '../app/google';
+import { config, connectGoogle, sheets } from '../app/google';
 import { lang, t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
 import { REFERENCE_PAGES, oldestRead, openPage, pageFacts, pageName, referenceName, referenceSource, referenceTabs, shownPages, type Page, type Read, type RefTab } from '../app/pages';
@@ -17,12 +17,11 @@ import { taxYears } from '../app/taxes-page';
 import { hasPay } from '../app/pay-taxes';
 import { APP_VERSION } from '../app/version';
 import { ScriptUpdateBubble } from './ScriptUpdateBubble';
-import { loadConfig } from '../../shared/sheets/gis';
 import { AdpSummary } from './AdpSummary';
 import { GuideButton, LangButton, MergeButton, ThemeButton, WatchButton } from './IconButtons';
 import { Banner } from './Banner';
 import { ErrorBoundary } from './ErrorBoundary';
-import { laterThisSession, saidLater, setupDone, setupStarted, setupState } from './GetStarted';
+import { laterThisSession, saidLater, setupDone, setupNow, setupStarted, setupState } from './GetStarted';
 import { Logo } from './Logo';
 import { MenuToggle, Slot, Traveler } from './MobileMenu';
 import { Notices } from './Notices';
@@ -86,7 +85,8 @@ export function App() {
   const open: string | null = reference ?? page;
   const adpRef = !!reference && referenceSource(reference) === 'adp';
   const g = useStorePick(sheets, ['connected', 'busy', 'error', 'checked']);
-  useStore(loginSaved);
+  const login = useStore(loginSaved);
+  const cfg = useStore(config);
   const watch = useStore(watching);
   const chosen = useStore(watchChosen);
   const pin = useStore(sheetPin);
@@ -114,7 +114,8 @@ export function App() {
   const autoOpened = useRef(false);
   const [expandSetup, setExpandSetup] = useState(0); // 🚀: open settings with Get started expanded
   const rememberPanel = (open: boolean) => { try { localStorage.setItem(PANEL_KEY, open ? 'open' : 'closed'); } catch { /* private window */ } };
-  const done = setupDone(setupState(userscript));
+  const state = setupState(userscript, cfg, g, { ds: rawDs }, login);
+  const done = setupDone(state);
   // Google connected, the sheet read and still no data, the script installed: start watching by itself, so the first
   // data comes with no other click (owner 2026-11-23); once per page, and never after the owner switched 👀 on or off
   // (owner 2026-11-24: "do not want if it was disabled previously"). No click here: a blocked window changes nothing
@@ -133,7 +134,7 @@ export function App() {
       setSettled(true);
       // by themselves the settings slide down only where nothing is set up yet: a phone that shows the sheet has no script
       // and is never "done" (owner 2026-11-27: "we should not do expand if we have some settings at all")
-      if (!setupStarted(setupState(userscriptVersion(document.documentElement))) && !saidLater()) { autoOpened.current = true; setShowSettings(true); }
+      if (!setupStarted(setupNow(userscriptVersion(document.documentElement))) && !saidLater()) { autoOpened.current = true; setShowSettings(true); }
     }, 1500);
     return () => clearTimeout(timer);
   }, []);
@@ -180,7 +181,7 @@ export function App() {
     return out;
   }, [ds, language]);
   const year = new Date().getFullYear();
-  const googleTitle = loadConfig().clientId ? t('Connect Google Sheets') : t('Google Sheets: set the Client ID first (🚀 Get started)');
+  const googleTitle = cfg.clientId ? t('Connect Google Sheets') : t('Google Sheets: set the Client ID first (🚀 Get started)');
   // the tabs: the pages of the tree, or the reference copies while one of them is drawn (with their names of today)
   const tabList: readonly string[] = reference ? refTabs : tabs;
   const tabName = (tab: string): string => (reference ? referenceName(tab as RefTab) : pageName(tab as Page));
@@ -251,7 +252,7 @@ export function App() {
               {/* 👀, the language and the theme are the icon switches of ui/IconButtons.tsx, drawn in ⚙️ Settings too */}
               <WatchButton userscript={userscript} />
               {/* ☁️ only until Google is connected, like 🚀; disconnecting lives in ⚙️ Settings (owner 2026-11-23) */}
-              {settled && !g.connected && <button type="button" className="tb" data-google disabled={g.busy || !loadConfig().clientId}
+              {settled && !g.connected && <button type="button" className="tb" data-google disabled={g.busy || !cfg.clientId}
                 title={googleTitle} aria-label={googleTitle}
                 onClick={() => void connectGoogle()}>{g.busy ? '⏳' : '☁️'}</button>}
               {/* 🚀 only while something needs setup; afterwards Get started lives in ⚙️ Settings (owner 2026-11-23) */}
@@ -277,7 +278,7 @@ export function App() {
       <SlidePanel id="settings-wrap" open={showSettings} title={`⚙️ ${t('Settings')}`} onClose={closeSettings} tools={<Suspense fallback={null}><SettingsTools /></Suspense>}>
         <div onKeyDown={onSettingsKey}>
           <ErrorBoundary resetKey="settings">
-            <Suspense fallback={null}><SettingsPanel userscript={userscript} done={done} fresh={!setupStarted(setupState(userscript))} expand={expandSetup} theme={theme} scope={auditScope} /></Suspense>
+            <Suspense fallback={null}><SettingsPanel userscript={userscript} done={done} fresh={!setupStarted(state)} expand={expandSetup} theme={theme} scope={auditScope} /></Suspense>
           </ErrorBoundary>
         </div>
       </SlidePanel>

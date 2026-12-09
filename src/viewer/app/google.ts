@@ -5,7 +5,7 @@
 // fidelity_updates marks newer. The sheet is watched with a small read of fidelity_updates every 10 minutes while the page
 // is visible (Google sends no change events to a browser) and at once when the script signals a write
 import { SheetsClient } from '../../shared/sheets/client';
-import { GoogleAuth, accountEmail, authFailed, hintOf, loadConfig, parseSpreadsheetId, renewDue, saveConfig } from '../../shared/sheets/gis';
+import { GoogleAuth, accountEmail, authFailed, hintOf, loadConfig, parseSpreadsheetId, renewDue, saveConfig, type GsConfig } from '../../shared/sheets/gis';
 import { DATA_SETS, changedSets, datasetFromTabs, readMarks, readSets, txnStoreFromTabs, type DataSet, type Marks } from '../../shared/sheets/sync';
 import { createStore } from '../../shared/store';
 import { postToScript, readScriptMessage } from '../../shared/bridge';
@@ -17,6 +17,19 @@ import { autoSectorPe } from './sector-pe-sync';
 import { announceSectorPe } from './sector-pe-notice';
 
 export const auth = new GoogleAuth({ config: loadConfig });
+
+/**
+ * The saved Google setup (Client ID, spreadsheet, email) as a store, so a screen that shows it draws again when it
+ * changes instead of reading localStorage on every draw (review RE7). Written only through `setConfig`; the reset and the
+ * import of settings reload the page, which reads it again
+ */
+export const config = createStore<GsConfig>(loadConfig());
+/** saves a change of the setup and tells every screen that shows it; false when storage is unavailable */
+export function setConfig(p: Partial<GsConfig>): boolean {
+  const ok = saveConfig(p);
+  config.set(loadConfig());
+  return ok;
+}
 
 // The Google sign-in is kept per tab until the token expires (owner 2026-11-23: "google sso should be kept until its
 // expired then we will have to reconnect"): the access token (about 1 hour, scope spreadsheets) and its expiry live in
@@ -102,7 +115,7 @@ export async function connectGoogle(): Promise<void> {
   try {
     await auth.connect();
     // the "consented once" mark until the account's email is read (connected): the next connects ask Google silently
-    if (!loadConfig().email) saveConfig({ email: 'consented' });
+    if (!loadConfig().email) setConfig({ email: 'consented' });
     await connected(t('connected to Google'));
   } catch (err) {
     sheets.set((s) => ({ ...s, connected: false, error: err instanceof Error ? err.message : String(err) }));
@@ -115,7 +128,7 @@ async function rememberEmail(): Promise<void> {
   const tok = auth.peek();
   if (!tok || hintOf(loadConfig().email)) return;
   const email = await accountEmail(window.fetch.bind(window), tok.value);
-  if (email) saveConfig({ email });
+  if (email) setConfig({ email });
 }
 
 async function connected(line: string): Promise<void> {
@@ -164,7 +177,7 @@ function readFailed(err: unknown): string {
 export function switchSpreadsheet(value: string): boolean {
   const id = parseSpreadsheetId(value);
   if (id === loadConfig().spreadsheetId) return false;
-  saveConfig({ spreadsheetId: id });
+  setConfig({ spreadsheetId: id });
   generation += 1;
   seen = {};
   saveSeen();
@@ -183,7 +196,7 @@ export async function createSpreadsheet(): Promise<string | null> {
   try {
     const c = new SheetsClient({ fetch: window.fetch.bind(window), getToken: auth.getter(), spreadsheetId: '' });
     const { id } = await c.createSpreadsheet('accounts');
-    saveConfig({ spreadsheetId: id });
+    setConfig({ spreadsheetId: id });
     sheets.set((s) => ({ ...s, busy: false }));
     add(t('created a spreadsheet'));
     handOff();
