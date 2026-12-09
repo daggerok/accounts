@@ -6,7 +6,7 @@ import { fakeSheets, type FakeCall } from '../shared/sheets/fake-sheets';
 import { TRANSACTIONS } from '../shared/sheets/tabs';
 import type { Txn, TxnStore } from '../shared/transactions';
 import { seedDays, type AdpStore } from '../shared/adp/mykplan';
-import { setRetrySleep } from '../shared/sheets/client';
+import { setChunkChars, setRetrySleep } from '../shared/sheets/client';
 import { gmFetch, handoffSheet, readAdpDaily, setsAfterRead, usableHandoff, writeKept, writeSets, type KeptPrints } from './sheets-gm';
 
 test('gmFetch turns GM_xmlhttpRequest into a Response', async () => {
@@ -38,10 +38,12 @@ test('the spreadsheet of a handoff is known even when its token expired', () => 
 });
 
 describe('fidelity_transactions in parts, prints kept per spreadsheet (writeKept)', () => {
-  beforeAll(() => setRetrySleep(async () => {}));
-  afterAll(() => setRetrySleep());
-  // made-up rows only, sorted by date like the store; about 6,000 rows per part
-  const row = (i: number, tag = ''): Txn => ({ account: `X${i % 7}`, date: `2026-${String(1 + Math.floor(i / 2600)).padStart(2, '0')}-${String(1 + (Math.floor(i / 100) % 26)).padStart(2, '0')}`, mnemonic: 'DIV', cat: 'DV', sub: 'VP', dir: 'D', symbol: `SYM${i % 300}`, qty: i % 13, net: i / 100, desc: `MADE UP ROW ${i}${tag} DIVIDEND RECEIVED MADE UP SECURITY NAME CLASS A`, cancelled: false });
+  // parts of 9,000 characters: 180 rows go in 3 parts like 18,000 rows in parts of 900,000 (CHUNK_CHARS). The real
+  // size made each test move megabytes, about 0.6 s alone and past the 5 s test timeout on a loaded machine
+  beforeAll(() => { setRetrySleep(async () => {}); setChunkChars(9_000); });
+  afterAll(() => { setRetrySleep(); setChunkChars(); });
+  // made-up rows only, sorted by date like the store; about 60 rows per part
+  const row = (i: number, tag = ''): Txn => ({ account: `X${i % 7}`, date: `2026-${String(1 + Math.floor(i / 26)).padStart(2, '0')}-${String(1 + (i % 26)).padStart(2, '0')}`, mnemonic: 'DIV', cat: 'DV', sub: 'VP', dir: 'D', symbol: `SYM${i % 300}`, qty: i % 13, net: i / 100, desc: `MADE UP ROW ${i}${tag} DIVIDEND RECEIVED MADE UP SECURITY NAME CLASS A`, cancelled: false });
   const rows = (n: number, from = 0): Txn[] => Array.from({ length: n }, (_, i) => row(from + i));
   const storeOf = (r: Txn[], at = '2026-11-24T17:00:00.000Z'): TxnStore => ({ version: 1, at, synced: { X0: '2026-11-24', X1: '2026-11-24' }, rows: r });
   const g = { token: 't', expiresAt: Date.now() + 3600_000, spreadsheetId: 'book' };
@@ -52,12 +54,12 @@ describe('fidelity_transactions in parts, prints kept per spreadsheet (writeKept
   // the old way: every set written whole, prints only for whole sets
   const full = async (f: ReturnType<typeof fakeSheets>, store: TxnStore) => { await writeSets(['transactions'], { ds: null, store }, {}, g, f.fetch, () => {}); };
 
-  test('5 rows appended to 18,000: only the last part goes out, the sheet equals a full rewrite', async () => {
+  test('5 rows appended to 180: only the last part goes out, the sheet equals a full rewrite', async () => {
     const a = fakeSheets();
     const b = fakeSheets();
     const kept = memory();
-    const s1 = storeOf(rows(18_000));
-    const s2 = storeOf(rows(18_005), '2026-11-24T17:10:00.000Z');
+    const s1 = storeOf(rows(180));
+    const s2 = storeOf(rows(185), '2026-11-24T17:10:00.000Z');
     await writeKept(['transactions'], { ds: null, store: s1 }, g, a.fetch, kept);
     await full(b, s1);
     expect(a.calls.filter(isTxnRows).length).toBeGreaterThan(2);
@@ -73,18 +75,18 @@ describe('fidelity_transactions in parts, prints kept per spreadsheet (writeKept
   test('a different spreadsheet, or no prints kept: every part is written', async () => {
     const a = fakeSheets();
     const kept = memory();
-    await writeKept(['transactions'], { ds: null, store: storeOf(rows(18_000)) }, g, a.fetch, kept);
+    await writeKept(['transactions'], { ds: null, store: storeOf(rows(180)) }, g, a.fetch, kept);
     const parts = kept.get()!.chunks![TRANSACTIONS.name]!.length;
     // the prints were for another spreadsheet (this one is new to them)
     const other = memory({ ...kept.get()!, id: 'another-book' });
     a.calls.length = 0;
-    await writeKept(['transactions'], { ds: null, store: storeOf(rows(18_001)) }, g, a.fetch, other);
+    await writeKept(['transactions'], { ds: null, store: storeOf(rows(181)) }, g, a.fetch, other);
     expect(a.calls.filter(isTxnRows)).toHaveLength(parts);
     expect(other.get()!.id).toBe('book');
     // kept by a version before the chunk prints: the set print alone
     const old = memory({ id: 'book', prints: {} });
     a.calls.length = 0;
-    await writeKept(['transactions'], { ds: null, store: storeOf(rows(18_002)) }, g, a.fetch, old);
+    await writeKept(['transactions'], { ds: null, store: storeOf(rows(182)) }, g, a.fetch, old);
     expect(a.calls.filter(isTxnRows)).toHaveLength(parts);
   });
 
@@ -95,7 +97,7 @@ describe('fidelity_transactions in parts, prints kept per spreadsheet (writeKept
       const a = fakeSheets();
       const b = fakeSheets();
       const kept = memory();
-      const before = rows(18_000);
+      const before = rows(180);
       const s1 = storeOf(before);
       // a row in the first part: every part after it moves
       const s2 = storeOf(before.slice(0, 10).concat([{ ...row(10, ' late'), net: 999.99 }], before.slice(10)), '2026-11-24T17:10:00.000Z');

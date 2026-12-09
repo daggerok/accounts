@@ -54,6 +54,13 @@ export const statusOf = (e: unknown): number =>
 const quoteTab = (name: string): string => (/^[A-Za-z0-9_]+$/.test(name) ? name : "'" + name.replace(/'/g, "''") + "'");
 /** characters of row JSON per PUT (the Sheets API wants requests well under 2 MB) */
 export const CHUNK_CHARS = 900_000;
+let chunkChars = CHUNK_CHARS;
+/**
+ * tests that need several parts swap the size for a small one (and get the real one back by calling it with no
+ * argument): a few hundred short rows then make the parts that 18,000 rows make for real, without seconds of CPU that a
+ * loaded machine turns into a timeout
+ */
+export const setChunkChars = (n?: number): void => { chunkChars = n ?? CHUNK_CHARS; };
 
 const a1 = (tab: string, cells: string): string => quoteTab(tab) + '!' + cells;
 const enc = (tab: string, cells: string): string => encodeURIComponent(a1(tab, cells));
@@ -302,7 +309,7 @@ export class SheetsClient {
     for (let start = 0; start < edits.appends.length;) {
       let size = 0;
       let end = start;
-      while (end < edits.appends.length && (end === start || size < CHUNK_CHARS)) { size += JSON.stringify(edits.appends[end]).length; end += 1; }
+      while (end < edits.appends.length && (end === start || size < chunkChars)) { size += JSON.stringify(edits.appends[end]).length; end += 1; }
       const cells = 'A' + (edits.appendAt + start) + ':' + spec.lastCol + (edits.appendAt + end - 1);
       await this.call('PUT', this.base + '/values/' + enc(spec.name, cells) + '?valueInputOption=RAW', { range: a1(spec.name, cells), majorDimension: 'ROWS', values: edits.appends.slice(start, end) }, 'add rows to ' + spec.name);
       start = end;
@@ -334,7 +341,7 @@ export class SheetsClient {
     for (let start = 0; start < data.length;) {
       let size = 0;
       let end = start;
-      while (end < data.length && (end === start || size < CHUNK_CHARS)) { size += JSON.stringify(data[end]!.values).length; end += 1; }
+      while (end < data.length && (end === start || size < chunkChars)) { size += JSON.stringify(data[end]!.values).length; end += 1; }
       await this.call('POST', this.base + '/values:batchUpdate', { valueInputOption: 'RAW', data: data.slice(start, end) }, 'update rows of ' + spec.name);
       start = end;
     }
@@ -375,7 +382,7 @@ export class SheetsClient {
       let end = start;
       let size = 0;
       const json: string[] = [];
-      while (end < rows.length && (end === start || size < CHUNK_CHARS)) { const j = JSON.stringify(rows[end]); json.push(j); size += j.length; end += 1; }
+      while (end < rows.length && (end === start || size < chunkChars)) { const j = JSON.stringify(rows[end]); json.push(j); size += j.length; end += 1; }
       const cells = 'A' + (start + 2) + ':' + spec.lastCol + (end + 1);
       let send = true;
       if (chunks) {
