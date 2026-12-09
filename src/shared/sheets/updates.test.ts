@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { SheetsClient, setRetrySleep } from './client';
 import { fakeSheets, sheetState } from './fake-sheets';
-import { DATA_SETS, markUpdated, readUpdates, updateRow } from './sync';
+import { DATA_SETS, markUpdated, readMarks, readUpdates, updateRow } from './sync';
 import { UPDATES } from './tabs';
 
 beforeAll(() => setRetrySleep(async () => {}));
@@ -31,7 +31,8 @@ test('a tab in the old order is laid out once: every mark kept, each set on its 
   // the last of two rows of one set wins, as upsertById did
   expect(rows[updateRow('summary') - 1]).toEqual(['summary', 'T0b']);
   expect(rows[updateRow('positions') - 1]).toEqual(['positions', 'T1']);
-  expect(rows[updateRow('betas') - 1]).toEqual(['betas', 'T3']);
+  // a written set's checked_at is its updated_at (review FT3)
+  expect(rows[updateRow('betas') - 1]).toEqual(['betas', 'T3', 'T3']);
   expect(rows[updateRow('adp') - 1]).toEqual(['adp', 'T2']);
   expect(rows[updateRow('transactions') - 1]).toEqual([]);
   expect(rows[DATA_SETS.length + 1]).toEqual(['later_set', 'T8']);
@@ -56,7 +57,7 @@ test('two marks at once on a laid-out tab (Fidelity and mykplan): both times sta
 test('a laid-out flag with the tab deleted, or a grid shorter than a row: the tab is laid out again', async () => {
   const gone = fakeSheets();
   await markUpdated(clientOf(gone), ['taxes'], 'T4', true);
-  expect(sheetState(gone.tabs).fidelity_updates![updateRow('taxes') - 1]).toEqual(['taxes', 'T4']);
+  expect(sheetState(gone.tabs).fidelity_updates![updateRow('taxes') - 1]).toEqual(['taxes', 'T4', 'T4']);
   expect(await readUpdates(clientOf(gone))).toEqual({ taxes: 'T4' });
 
   const short = fakeSheets();
@@ -74,4 +75,38 @@ test('other errors of the fixed write surface and lay nothing out', async () => 
   await expect(markUpdated(clientOf(fake), ['positions'], 'T1', true)).rejects.toThrow('403');
   expect(reads(fake).length).toBe(before);
   expect(await readUpdates(clientOf(fake))).toEqual({ summary: 'T0' });
+});
+
+// review FT3: a heartbeat tells "checked, nothing new" from "script not running"
+test('a set found unchanged gets only checked_at, rows and the script version: its updated_at stays, the viewer reads nothing new', async () => {
+  const fake = fakeSheets();
+  await markUpdated(clientOf(fake), ['summary', 'positions'], 'T0', false, { rows: { summary: 3, positions: 40 }, script: '0.1.1' });
+  const before = fake.calls.length;
+  await markUpdated(clientOf(fake), [], 'T9', true, { checked: ['positions'], rows: { positions: 41 }, script: '0.1.2' });
+  // one request, nothing read first
+  expect(fake.calls.slice(before).map((c) => c.method + ' ' + c.url.split('/').pop())).toEqual(['POST values:batchUpdate']);
+  const rows = sheetState(fake.tabs).fidelity_updates!;
+  expect(rows[0]).toEqual(['data_set', 'updated_at', 'checked_at', 'rows', 'script_version']);
+  expect(rows[updateRow('summary') - 1]).toEqual(['summary', 'T0', 'T0', 3, '0.1.1']);
+  expect(rows[updateRow('positions') - 1]).toEqual(['positions', 'T0', 'T9', 41, '0.1.2']);
+  expect(await readMarks(clientOf(fake))).toEqual({ at: { summary: 'T0', positions: 'T0' }, checked: { summary: 'T0', positions: 'T9' } });
+});
+
+test('a tab of two columns (an older script) grows its header; a heartbeat of a set never marked writes nothing on lay-out', async () => {
+  const fake = fakeSheets();
+  fake.tabs.fidelity_updates = { sheetId: 4, rows: 1000, frozen: 1, values: [['data_set', 'updated_at'], ['summary', 'T0']] };
+  await markUpdated(clientOf(fake), [], 'T5', false, { checked: ['summary', 'betas'] });
+  const rows = sheetState(fake.tabs).fidelity_updates!;
+  expect(rows[0]).toEqual(header);
+  expect(rows[updateRow('summary') - 1]).toEqual(['summary', 'T0', 'T5']);
+  expect(rows[updateRow('betas') - 1] ?? []).toEqual([]);
+  // an older script marks later and leaves the old checked_at beside its newer updated_at: the newer counts
+  fake.tabs.fidelity_updates!.values[updateRow('summary') - 1] = ['summary', 'T7', 'T5'];
+  expect((await readMarks(clientOf(fake))).checked).toEqual({ summary: 'T7' });
+});
+
+test('nothing written and nothing checked: no request', async () => {
+  const fake = fakeSheets();
+  await markUpdated(clientOf(fake), [], 'T1', true, { checked: [] });
+  expect(fake.calls).toHaveLength(0);
 });

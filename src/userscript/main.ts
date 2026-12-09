@@ -433,7 +433,7 @@ function onPortfolio(): void {
       const at = txnsAt();
       const data = { ds: storedDataset(), store: store && at !== store.at ? { ...store, at } : store };
       // prints belong to one spreadsheet: a new one gets every set (writeKept)
-      const done = await writeKept(sets, data, g, gmFetch(GM_xmlhttpRequest), { get: () => gmGet<KeptPrints | null>(PRINTS_KEY, null), set: (k) => { gmSet(PRINTS_KEY, k); } });
+      const done = await writeKept(sets, data, g, gmFetch(GM_xmlhttpRequest), { get: () => gmGet<KeptPrints | null>(PRINTS_KEY, null), set: (k) => { gmSet(PRINTS_KEY, k); } }, VERSION);
       // the viewer is told only when something new is in the sheet
       if (done.length) gmSet(SHEETS_KEY, JSON.stringify({ at: Date.now(), sets: done }));
       sheetsSaved = done.length > 0;
@@ -1148,7 +1148,7 @@ function adpSheet(badge: Badge): { g: GoogleHandoff; fetcher: ReturnType<typeof 
 // sets; `tabs` names them on the panel; `sheet`: the one adpSheet gave the caller already. True when the sheet got something new
 async function writeAdpSet(set: DataSet, data: SetData, badge: Badge, tabs: string, sheet = adpSheet(badge)): Promise<boolean> {
   if (!sheet) return false;
-  const done = await writeKept([set], data, sheet.g, sheet.fetcher, { get: () => gmGet<KeptPrints | null>(PRINTS_KEY, null), set: (k) => { gmSet(PRINTS_KEY, k); } });
+  const done = await writeKept([set], data, sheet.g, sheet.fetcher, { get: () => gmGet<KeptPrints | null>(PRINTS_KEY, null), set: (k) => { gmSet(PRINTS_KEY, k); } }, VERSION);
   if (done.length) gmSet(SHEETS_KEY, JSON.stringify({ at: Date.now(), sets: done }));
   badge.sheets(`sheets: ${done.length ? `${tabs} written` : 'nothing new'} ${time()}`);
   return done.length > 0;

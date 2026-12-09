@@ -316,19 +316,24 @@ export class SheetsClient {
 
   /**
    * These rows (by sheet row number, inside the grid) in ONE values:batchUpdate per part under CHUNK_CHARS, rows next to each other in
-   * one range, with no read first and nothing else in the tab touched. A range past the grid or a missing tab is a 400
+   * one range, with no read first and nothing else in the tab touched. A range past the grid or a missing tab is a 400. `col`: the
+   * 0-based column the cells start at (default A), so a write can leave the cells left of it as they are (fidelity_updates
+   * checked_at, review FT3)
    */
-  async writeRowsAt<T>(spec: TabSpec<T>, rows: { row: number; cells: Cell[] }[]): Promise<void> {
+  async writeRowsAt<T>(spec: TabSpec<T>, rows: { row: number; cells: Cell[]; col?: number }[]): Promise<void> {
     const changed = rows.slice().sort((a, b) => a.row - b.row);
     const data: { range: string; majorDimension: string; values: Cell[][] }[] = [];
+    let lastCol = -1;
     changed.forEach((e) => {
+      const col = e.col ?? 0;
       const last = data[data.length - 1];
       const lastRow = last ? Number(/(\d+)$/.exec(last.range)![1]) : -1;
-      if (last && lastRow === e.row - 1) {
+      if (last && lastRow === e.row - 1 && lastCol === col && last.values[0]!.length === e.cells.length) {
         last.values.push(e.cells);
         last.range = last.range.replace(/\d+$/, String(e.row));
       } else {
-        data.push({ range: a1(spec.name, 'A' + e.row + ':' + spec.lastCol + e.row), majorDimension: 'ROWS', values: [e.cells] });
+        data.push({ range: a1(spec.name, columnLetter(col + 1) + e.row + ':' + columnLetter(col + e.cells.length) + e.row), majorDimension: 'ROWS', values: [e.cells] });
+        lastCol = col;
       }
     });
     for (let start = 0; start < data.length;) {

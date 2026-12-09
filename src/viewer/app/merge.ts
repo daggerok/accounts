@@ -41,6 +41,7 @@ export const PROPERTY_MERGE: { [K in Prop]-?: MergeKind } = {
   marketCapText: 'static', sector: 'static', industry: 'static', low52: 'static', high52: 'static',
   ranges: 'static', // the price ranges of the ticker, the same in every account (app/price-ranges.ts)
   candles: 'static', // the candles of the ticker, the same in every account (app/price-candles.ts)
+  asOf: 'agree', // the read time of the positions (review FT4): kept when every account was read at once
 };
 
 /** the raw grid fields behind the summed and recomputed properties (shared/parse.ts) */

@@ -65,7 +65,8 @@ export function dayOf(ds: Dataset): string {
   return nyDay(new Date(ds.builtAt));
 }
 
-export const positionRows = (ds: Dataset): PositionRow[] => ds.positions.map((p) => ({ ...p, asOf: ds.builtAt }));
+// each position with its own read time (review FT4): positions kept from an earlier read are not stamped with this one
+export const positionRows = (ds: Dataset): PositionRow[] => ds.positions.map((p) => ({ ...p, asOf: p.asOf ?? ds.builtAt }));
 
 // every day of BalanceHistory (value only) plus today's row of each account with its gains, cost basis and cash
 export const balanceRows = (ds: Dataset): BalanceRow[] => {
@@ -222,7 +223,8 @@ export function fingerprint(set: DataSet, data: SetData): string | null {
     json = JSON.stringify([data.ds.accounts.map(({ asOf: _asOf, ...a }) => a), data.ds.history ?? null]);
   } else if (set === 'positions') {
     if (!data.ds?.positions.length) return null;
-    json = JSON.stringify(data.ds.positions);
+    // the read time is left out (review FT4): the same positions read again an hour later are not written again
+    json = JSON.stringify(data.ds.positions.map(({ asOf: _asOf, ...p }) => p));
   } else if (set === 'betas') {
     const betas = data.ds?.betas;
     if (!betas || !Object.keys(betas).length) return null;
@@ -268,19 +270,30 @@ const NAMES = 'n2';
  */
 export const updateRow = (set: DataSet): number => DATA_SETS.indexOf(set) + 2;
 
+/** the heartbeat part of a mark (review FT3): the sets found unchanged, the rows of each set and the script's version */
+interface MarkMore { checked?: readonly DataSet[]; rows?: Partial<Record<DataSet, number>>; script?: string }
+
 /**
  * After the sets are written: their time in fidelity_updates (the viewer watches it). `laidOut`: this spreadsheet's tab is
  * already in DATA_SETS order (the script keeps that per spreadsheet), so each mark goes to its own row in one
  * values:batchUpdate with no read: two tabs marking at once (Fidelity and mykplan) never put back each other's old time
  * (review FT7: a read-modify-write of every row did). Otherwise, and when that write gets a 400 (the tab was deleted, or
  * the grid is shorter than a set's row), the tab is laid out once: the stored marks are read, every set goes to its own
- * row (a set never marked leaves its row blank), rows of sets this version does not know follow them, then these marks
+ * row (a set never marked leaves its row blank), rows of sets this version does not know follow them, then these marks.
+ * A written set's checked_at is its updated_at; a set in `more.checked` (found unchanged) gets only checked_at, rows and
+ * script_version, from column C on, so its updated_at stays and the viewer reads nothing new (review FT3). The header
+ * goes with the fast write, so a tab laid out before these columns gets their names without a read
  */
-export async function markUpdated(client: SheetsClient, sets: readonly DataSet[], at: string, laidOut = false): Promise<void> {
-  if (!sets.length) return;
+export async function markUpdated(client: SheetsClient, sets: readonly DataSet[], at: string, laidOut = false, more: MarkMore = {}): Promise<void> {
+  const checked = (more.checked ?? []).filter((set) => !sets.includes(set));
+  if (!sets.length && !checked.length) return;
+  const full = (set: DataSet): UpdateRow => ({ set, at, checkedAt: at, rows: more.rows?.[set], script: more.script });
+  const tail = (set: DataSet): Cell[] => UPDATES.toRow({ set, at: '', checkedAt: at, rows: more.rows?.[set], script: more.script }).slice(2);
   if (laidOut) {
     try {
-      await client.writeRowsAt(UPDATES, sets.map((set) => ({ row: updateRow(set), cells: UPDATES.toRow({ set, at }) })));
+      await client.writeRowsAt(UPDATES, [{ row: 1, cells: UPDATES.columns.slice() as Cell[] }]
+        .concat(sets.map((set) => ({ row: updateRow(set), cells: UPDATES.toRow(full(set)) })))
+        .concat(checked.map((set) => ({ row: updateRow(set), cells: tail(set), col: 2 }))));
       return;
     } catch (err) {
       if (statusOf(err) !== 400) throw err;
@@ -288,23 +301,54 @@ export async function markUpdated(client: SheetsClient, sets: readonly DataSet[]
   }
   const tab = await client.ensureTab(UPDATES);
   const { rows, last } = await client.readRowsAt(UPDATES);
-  const byId = new Map<string, string>();
-  rows.forEach(({ rec }) => byId.set(rec.set, rec.at));
-  sets.forEach((set) => byId.set(set, at));
+  const byId = new Map<string, UpdateRow>();
+  rows.forEach(({ rec }) => byId.set(rec.set, rec));
+  sets.forEach((set) => byId.set(set, full(set)));
+  // a set never marked has no updated_at to keep: its heartbeat waits for its first write
+  checked.forEach((set) => { const old = byId.get(set); if (old) byId.set(set, { ...old, checkedAt: at, rows: more.rows?.[set] ?? old.rows, script: more.script ?? old.script }); });
   const blank = UPDATES.columns.map(() => '');
-  const laid: Cell[][] = DATA_SETS.map((set) => (byId.has(set) ? UPDATES.toRow({ set, at: byId.get(set)! }) : blank));
-  byId.forEach((t, set) => { if (!(DATA_SETS as readonly string[]).includes(set)) laid.push(UPDATES.toRow({ set, at: t })); });
+  const laid: Cell[][] = DATA_SETS.map((set) => (byId.has(set) ? UPDATES.toRow(byId.get(set)!) : blank));
+  byId.forEach((r, set) => { if (!(DATA_SETS as readonly string[]).includes(set)) laid.push(UPDATES.toRow(r)); });
   const clears: number[] = [];
   for (let row = laid.length + 2; row <= last; row++) clears.push(row);
   await client.writeRowEdits(UPDATES, tab, { updates: [], clears, appendAt: 2, appends: laid });
 }
 
-/** the time of each set in fidelity_updates */
-export async function readUpdates(client: SheetsClient): Promise<Partial<Record<DataSet, string>>> {
+/** what fidelity_updates says of each set: `at` when it was last written, `checked` when the script last saw it (written or found unchanged) */
+export interface Marks { at: Partial<Record<DataSet, string>>; checked: Partial<Record<DataSet, string>> }
+export async function readMarks(client: Pick<SheetsClient, 'readRows'>): Promise<Marks> {
   const rows: UpdateRow[] = await readTab(client, UPDATES);
-  const out: Partial<Record<DataSet, string>> = {};
-  rows.forEach((r) => { if ((DATA_SETS as readonly string[]).includes(r.set)) out[r.set as DataSet] = r.at; });
+  const out: Marks = { at: {}, checked: {} };
+  rows.forEach((r) => {
+    if (!(DATA_SETS as readonly string[]).includes(r.set)) return;
+    const set = r.set as DataSet;
+    out.at[set] = r.at;
+    // an older script writes only updated_at and leaves an older checked_at beside it: the newer of the two counts
+    const c = [r.at, r.checkedAt ?? ''].reduce((m, x) => (x > m ? x : m), '');
+    if (c) out.checked[set] = c;
+  });
   return out;
+}
+
+/** the time of each set in fidelity_updates */
+export async function readUpdates(client: Pick<SheetsClient, 'readRows'>): Promise<Partial<Record<DataSet, string>>> {
+  return (await readMarks(client)).at;
+}
+
+/** how many rows a set holds in its main tab, for the rows column of fidelity_updates; undefined when it has nothing */
+export function setRows(set: DataSet, data: SetData): number | undefined {
+  const ds = data.ds;
+  switch (set) {
+    case 'summary': return ds?.accounts.length;
+    case 'positions': return ds?.positions.length;
+    case 'transactions': return data.store?.rows.length;
+    case 'betas': return ds?.betas ? Object.keys(ds.betas).length : undefined;
+    case 'ranges': return ds?.ranges ? rangeRows(ds.ranges).length : undefined;
+    case 'performance': return ds?.performance ? perfRows(ds.performance).length : undefined;
+    case 'taxes': return ds?.taxSummary ? taxSummaryRows(ds.taxSummary).length : undefined;
+    case 'adp': return data.adp?.rows.length;
+    case 'workforce': return data.workforce?.years.length;
+  }
 }
 
 /** the sets the sheet has newer than the ones the viewer loaded (a set never marked is not new) */
@@ -347,7 +391,8 @@ export async function readSets(client: Pick<SheetsClient, 'readRows'>, sets: rea
  */
 export function datasetFromTabs(prev: Dataset | null, tabs: SheetTabs): Dataset | null {
   const accounts = tabs.accounts ?? prev?.accounts ?? [];
-  const positions = tabs.positions ? tabs.positions.map(({ asOf: _asOf, ...p }) => p) : prev?.positions ?? [];
+  // each position keeps its own read time (review FT4); an empty one (a row written before) is left out
+  const positions = tabs.positions ? tabs.positions.map(({ asOf, ...p }) => (asOf ? { ...p, asOf } : p)) : prev?.positions ?? [];
   if (!accounts.length && !positions.length) return null;
   let history = prev?.history;
   if (tabs.days) {

@@ -32,11 +32,14 @@ const PART_HINT = (): Record<AdpSourceChip, string> => ({
 /** the tooltip of an account chip: its name and number (only there), and how to move it */
 const leafTitle = (n: ScopeNode): string => (n.id.startsWith(FIDELITY_LEAF) ? t('{name} {number}: drag to move', { name: n.name, number: n.id.slice(FIDELITY_LEAF.length) }) : t('{name}: click to show only it', { name: n.name }));
 
-// `parts`: the hidden money sources of the 401k and what a part chip (or the 401k chip itself) changes
-export function ScopeStrip({ root, shown, folded, className, onShown, onFold, onMove, parts }: {
+// `parts`: the hidden money sources of the 401k and what a part chip (or the 401k chip itself) changes; `behind`: account
+// number -> the shown read time of its positions, for the accounts read more than a day before the rest (review FT4):
+// their chips are in the warn colour and say so in the tooltip
+export function ScopeStrip({ root, shown, folded, className, onShown, onFold, onMove, parts, behind }: {
   root: ScopeNode; shown: ReadonlySet<string>; folded: (id: string) => boolean; className?: string;
   onShown: (next: Set<string>) => void; onFold: (id: string) => void; onMove: (moved: string, target: string) => void;
   parts?: { hidden: readonly AdpSourceChip[]; onChange: (next: PartChange) => void };
+  behind?: ReadonlyMap<string, string>;
 }) {
   // the chip dragged (an account onto another account of its parent; a group as a whole, with its accounts, onto another
   // group) and the one it is over
@@ -86,9 +89,11 @@ export function ScopeStrip({ root, shown, folded, className, onShown, onFold, on
   const leafChip = (n: ScopeNode, siblings: ScopeNode[], k401?: { open: boolean; fold: { label: string; onFold: () => void }; press: () => void }) => {
     if (n.id === LEAF_401K && parts && !k401) return k401Chip(n, siblings, parts);
     const mine = dragged && !dragged.group && dragged.parent === parentId(n.id) && dragged.id !== n.id;
+    const late = n.id.startsWith(FIDELITY_LEAF) ? behind?.get(n.id.slice(FIDELITY_LEAF.length)) : undefined;
     return (
-      <Chip key={n.id} kind="account" active={framed.has(n.id)} label={chipLabel(root, n.id)} check={box(n)} title={leafTitle(n)} {...(k401 ? { open: k401.open, fold: k401.fold } : {})}
-        extra={`${over === n.id ? 'outline-2 outline-dashed outline-[var(--brand)]' : ''} ${dragged?.id === n.id ? 'opacity-50' : ''}`}
+      <Chip key={n.id} kind="account" active={framed.has(n.id)} label={chipLabel(root, n.id)} check={box(n)} {...(k401 ? { open: k401.open, fold: k401.fold } : {})}
+        title={late ? `${leafTitle(n)}\n${t('Positions read {at}: more than a day before the newest read', { at: late })}` : leafTitle(n)} data-behind={late ? true : undefined}
+        extra={`${late ? '!text-[var(--warn)]' : ''} ${over === n.id ? 'outline-2 outline-dashed outline-[var(--brand)]' : ''} ${dragged?.id === n.id ? 'opacity-50' : ''}`}
         press={k401 ? k401.press : () => onShown(onlyNode(root, n.id))} move={stepper(siblings, n.id)} onBlur={() => keep(null)} data-scope={n.id}
         draggable onDragStart={draggedAs(n.id, false)} onDragEnd={drop}
         onDragOver={(e) => { if (mine) { e.preventDefault(); setOver(n.id); } }}

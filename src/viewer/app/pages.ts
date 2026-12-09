@@ -100,8 +100,8 @@ export function referenceTabs(have: { fidelity: boolean; adp: boolean; taxYears:
   return REFERENCE_PAGES.filter((r) => (r.source === 'adp' ? have.adp : have.fidelity && (r.tab !== 'taxes' || have.taxYears))).map((r) => r.tab);
 }
 
-/** a source's last read: its name and the ISO time */
-export interface Read { name: string; at: string }
+/** a source's last read: its name and the ISO time; `checked`: when the script last looked at it (review FT3), none from an older script */
+export interface Read { name: string; at: string; checked?: string }
 /**
  * The "As of" right of the tabs (the scope tree plan, 2026-12-03): the oldest read among the sources shown, so no number
  * on the page is newer than it says; null when nothing is shown

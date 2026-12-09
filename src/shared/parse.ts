@@ -171,7 +171,7 @@ export function buildDataset(input: { rows: GridRow[]; sidebar: SidebarAccount[]
       });
     } else {
       const p = positionOf(row);
-      if (p) positions.push(p);
+      if (p) positions.push({ ...p, asOf: input.builtAt });
     }
   });
   accounts.forEach((a, n) => {

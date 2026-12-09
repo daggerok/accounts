@@ -376,11 +376,16 @@ export const WORKFORCE_W2 = defineTab<W2>('adp_workforce_w2', [
 WORKFORCE_W2.repeats = true;
 
 // when each data set was last written (one row per set: summary, positions, transactions, betas, ranges, performance, taxes, adp): the viewer watches this
-// small tab and reads back only the sets that changed
-export interface UpdateRow { set: string; at: string }
+// small tab and reads back only the sets that changed. checked_at, rows and script_version (review FT3, 2026-12-08) were
+// added at the end: when the script last found the set's content unchanged (a heartbeat at most once an hour per set, so
+// "nothing new" and "script not running" read apart), how many rows the set holds and which script wrote it
+export interface UpdateRow { set: string; at: string; checkedAt?: string; rows?: number; script?: string }
 export const UPDATES = defineTab<UpdateRow>('fidelity_updates', [
   { key: 'set', as: 'data_set', kind: 'text' },
   { key: 'at', as: 'updated_at', kind: 'text' },
+  { key: 'checkedAt', as: 'checked_at', kind: 'text', optional: true },
+  { key: 'rows', kind: 'num', optional: true },
+  { key: 'script', as: 'script_version', kind: 'text', optional: true },
 ], (r) => r.set);
 
 export const TAB_NAMES = [ACCOUNTS.name, POSITIONS.name, BALANCES.name, TRANSACTIONS.name, TXN_SYNCED.name, BETAS.name, PRICE_RANGES.name, PERFORMANCE.name, TAX_SUMMARY.name, UPDATES.name, ADP_TRANSACTIONS.name, ADP_BALANCES.name, ADP_DAILY.name, WORKFORCE_PAY.name, WORKFORCE_W2.name];

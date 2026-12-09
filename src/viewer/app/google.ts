@@ -6,7 +6,7 @@
 // is visible (Google sends no change events to a browser) and at once when the script signals a write
 import { SheetsClient } from '../../shared/sheets/client';
 import { GoogleAuth, accountEmail, authFailed, hintOf, loadConfig, parseSpreadsheetId, renewDue, saveConfig } from '../../shared/sheets/gis';
-import { DATA_SETS, changedSets, datasetFromTabs, parseSignal, readSets, readUpdates, txnStoreFromTabs, type DataSet } from '../../shared/sheets/sync';
+import { DATA_SETS, changedSets, datasetFromTabs, parseSignal, readMarks, readSets, txnStoreFromTabs, type DataSet, type Marks } from '../../shared/sheets/sync';
 import { createStore } from '../../shared/store';
 import { accept, acceptAdp, acceptTxns, acceptWorkforce, cacheRestored, clearData, dataset, requestSync } from './data';
 import { adpStoreFromRows } from '../../shared/adp/mykplan';
@@ -50,8 +50,11 @@ export function forgetSharedToken(storage: TokenStorage | undefined = globalThis
   } catch { return false; }
 }
 
-interface SheetsState { connected: boolean; busy: boolean; log: string[]; lastWritten: string | null; error: string | null }
-export const sheets = createStore<SheetsState>({ connected: false, busy: false, log: [], lastWritten: null, error: null });
+// `checked`: when the script last looked at each set (fidelity_updates checked_at or updated_at, review FT3), from the last check
+interface SheetsState { connected: boolean; busy: boolean; log: string[]; lastWritten: string | null; error: string | null; checked: Partial<Record<DataSet, string>> }
+export const sheets = createStore<SheetsState>({ connected: false, busy: false, log: [], lastWritten: null, error: null, checked: {} });
+// the check times of the sets into the store, only when they changed (the As of line reads them)
+const keepChecked = (m: Marks): void => sheets.set((s) => (JSON.stringify(s.checked) === JSON.stringify(m.checked) ? s : { ...s, checked: m.checked }));
 
 const add = (line: string) => sheets.set((s) => ({ ...s, log: [...s.log.slice(-50), `${new Date().toLocaleTimeString()} ${line}`] }));
 const client = () => new SheetsClient({ fetch: window.fetch.bind(window), getToken: auth.getter(), spreadsheetId: loadConfig().spreadsheetId });
@@ -166,7 +169,7 @@ export function switchSpreadsheet(value: string): boolean {
   saveSeen();
   handOff();
   // a read of the old sheet still running ends dropped and no longer clears `busy`: this line does, the new read sets it
-  sheets.set((s) => ({ ...s, busy: false }));
+  sheets.set((s) => ({ ...s, busy: false, checked: {} }));
   if (id) { clearData(); void loadFromSheets(); }
   return true;
 }
@@ -240,7 +243,8 @@ export async function loadFromSheets(sets: readonly DataSet[] = DATA_SETS): Prom
   try {
     const c = client();
     // the marks first: a write that lands during this read is picked up by the next check
-    const marks = await readUpdates(c).catch(() => ({} as Partial<Record<DataSet, string>>));
+    const read = await readMarks(c).catch((): Marks => ({ at: {}, checked: {} }));
+    const marks = read.at;
     const tabs = await readSets(c, sets);
     if (gen !== generation) return;
     const ds = datasetFromTabs(dataset.get().ds, tabs);
@@ -251,6 +255,7 @@ export async function loadFromSheets(sets: readonly DataSet[] = DATA_SETS): Prom
     if (tabs.adp) { const adp = adpStoreFromRows(tabs.adp, marks.adp ?? new Date().toISOString(), tabs.adpBalances ?? [], tabs.adpDaily ?? []); if (adp) acceptAdp(adp); }
     sets.forEach((d) => { if (marks[d]) seen[d] = marks[d]; });
     saveSeen();
+    keepChecked(read);
     sheets.set((s) => ({ ...s, busy: false }));
     add(t('loaded from the sheet: {sets}', { sets: sets.join(', ') }));
   } catch (err) {
@@ -264,12 +269,13 @@ export async function loadFromSheets(sets: readonly DataSet[] = DATA_SETS): Prom
 async function checkSheet(): Promise<void> {
   if (!loadConfig().spreadsheetId || !sheets.get().connected) return;
   if (sheets.get().busy) { again = true; return; }
-  let marks: Partial<Record<DataSet, string>>;
+  let read: Marks;
   // a missing fidelity_updates (an older script) reads as empty in readTab, so whatever fails here is real: shown, and a
   // lost sign-in turns ☁️ back on
-  try { marks = await readUpdates(client()); } catch (err) { add(t('check failed: {error}', { error: readFailed(err) })); return; }
+  try { read = await readMarks(client()); } catch (err) { add(t('check failed: {error}', { error: readFailed(err) })); return; }
   sheets.set((s) => (s.error ? { ...s, error: null } : s));
-  const changed = changedSets(marks, seen);
+  keepChecked(read);
+  const changed = changedSets(read.at, seen);
   if (changed.length) await loadFromSheets(changed);
 }
 
