@@ -135,7 +135,7 @@ export async function writeSets(sets: readonly DataSet[], data: SetData, prints:
  */
 export const setsAfterRead = (job: boolean): DataSet[] => (job ? ['summary', 'positions', 'transactions', 'betas', 'ranges', 'performance', 'taxes'] : ['summary', 'positions']);
 
-/** what the script keeps in Tampermonkey storage about its writes (main.ts PRINTS_KEY), for one spreadsheet; `laidOut`: its fidelity_updates is in DATA_SETS order */
+/** what the script keeps in Tampermonkey storage about its writes (common.ts PRINTS_KEY), for one spreadsheet; `laidOut`: its fidelity_updates is in DATA_SETS order */
 // `checked`: when each set last got a checked_at in fidelity_updates (written or found unchanged), for the hourly heartbeat
 export interface KeptPrints { id?: string; prints?: Prints; chunks?: TabChunks; laidOut?: boolean; checked?: Partial<Record<DataSet, string>> }
 

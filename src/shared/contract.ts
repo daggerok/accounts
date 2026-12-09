@@ -16,7 +16,7 @@ interface Clause {
 export interface Finding { id: string; level: 'error' | 'warning'; problem: string }
 
 export const CLAUSES: Clause[] = [
-  { id: 'pages.urls', what: 'the positions, portfolio and login pages live at these paths', source: 'https://digital.fidelity.com/ftgw/digital/portfolio/positions, /portfolio/*, /prgw/digital/login/*', usedIn: ['src/userscript/header.ts', 'src/userscript/main.ts'] },
+  { id: 'pages.urls', what: 'the positions, portfolio and login pages live at these paths', source: 'https://digital.fidelity.com/ftgw/digital/portfolio/positions, /portfolio/*, /prgw/digital/login/*', usedIn: ['src/userscript/header.ts', 'src/userscript/portfolio.ts'] },
   { id: 'grid.api', what: 'the positions grid is an ag-grid whose rows keep their data: .ag-row -> __AG_* -> renderedRow.beans.gridApi.forEachNode', source: '/ftgw/digital/portfolio/positions', usedIn: ['src/userscript/inject.ts'] },
   { id: 'grid.rowTypes', what: 'row kinds ACCOUNT, POSITION, POSITION_CORE, PENDING, ACCOUNT_TOTAL, SPACER, GRAND_TOTAL', source: 'positions grid rows', usedIn: ['src/shared/parse.ts'] },
   { id: 'grid.fields', what: 'the fields we read on each row kind exist, cells as { val, disp }, names as text', source: 'positions grid rows', usedIn: ['src/shared/parse.ts', 'src/shared/sheets/tabs.ts'] },

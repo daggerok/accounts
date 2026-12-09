@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 // ADP's maintenance page (owner 2026-12-05, a screenshot: mykplan sent its tab to https://sorry.adp.com/ "Sorry, we're
 // down for maintenance. ... We expect to be available after December 5, 2026 6:00 AM Eastern", with a "- Refresh -" link
-// to mykplan). The script reads the time from the page, keeps it (main.ts ADP_DOWN_KEY), opens no new ADP tab until then,
+// to mykplan). The script reads the time from the page, keeps it (common.ts ADP_DOWN_KEY), opens no new ADP tab until then,
 // says it once per maintenance window and takes the tab back to the site's start page by itself after it (owner
 // 2026-12-05: "we must wait for the maintenance and check when it will be available by going to https://mykplan.adp.com/
 // ... check if time is passed ... and retry... but do not click on page u see in the text - its wrong:
@@ -100,7 +100,7 @@ export function downFor(mark: DownMark, site: 'mykplan' | 'workforce', now: numb
 
 /**
  * One notice per maintenance window (not one per reload of the page): `noticed` is the window told last, a new one is
- * told when it is about another site or names another time. The window ends when the site works again (main.ts clears
+ * told when it is about another site or names another time. The window ends when the site works again (common.ts siteWorks clears
  * the noticed mark then)
  */
 interface Noticed { site: DownSite; until: number | null }

@@ -23,7 +23,7 @@ const ADP_SIGNIN_URL = 'https://online.adp.com/signin/';
 // opens after the mykplan sign-in succeeded and lands signed in (the same ADP sign-in)
 export const WORKFORCE_URL = 'https://workforcenow.adp.com/';
 // ADP's maintenance page (owner 2026-12-05: mykplan sent its tab there, "Sorry, we're down for maintenance"): the script
-// reads the time it names and waits (adp-down.ts, main.ts onSorry); its own Refresh link (mykplan.origin.adp.com) is wrong
+// reads the time it names and waits (adp-down.ts, mykplan.ts onSorry); its own Refresh link (mykplan.origin.adp.com) is wrong
 const SORRY_URL = 'https://sorry.adp.com/';
 const DEV_PORT = 1237;
 const DEV_URL = `http://localhost:${DEV_PORT}/`;

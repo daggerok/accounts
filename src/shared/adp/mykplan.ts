@@ -200,7 +200,7 @@ export function errorText(html: string): string {
   return (said || text).slice(0, 140);
 }
 
-/** an error page that says the session is over: a sign-in on the way and the read goes on (main.ts onMykplan) */
+/** an error page that says the session is over: a sign-in on the way and the read goes on (userscript/mykplan.ts onMykplan) */
 const SESSION_WORDS = /session|expired|timed? ?out|log ?(in|on) again|sign ?in again|re-?authenticat/i;
 
 /** the last price day an error page names ("... last price date: 11/27/2026"), or '' */

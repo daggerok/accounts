@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-// Each open tab of a site says it is alive under that site's mark (main.ts beatTab), one entry per tab: { tab id: ms of
+// Each open tab of a site says it is alive under that site's mark (common.ts beatTab), one entry per tab: { tab id: ms of
 // its last beat }. A tab that goes removes only its own entry. Until 0.1.100 the mark was one number for all tabs of the
 // site, and a tab that navigated or closed deleted it, so for up to a minute a live tab of the same site looked closed
 // and a viewer reload could open another one

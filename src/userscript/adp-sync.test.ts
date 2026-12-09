@@ -210,8 +210,8 @@ test('an idle tab of a working session: every timeout goes to the start page, on
 });
 
 test('the Log Off page only navigates: no request to ADP, no login read, the start page right away', () => {
-  const main = readFileSync(join(__dirname, 'main.ts'), 'utf8');
-  const body = /\nfunction onAdpTimeout\(\): void \{[\s\S]*?\n\}\n/.exec(main)![0];
+  const main = readFileSync(join(__dirname, 'mykplan.ts'), 'utf8');
+  const body = /\nexport function onAdpTimeout\(\): void \{[\s\S]*?\n\}\n/.exec(main)![0];
   // the first look runs on load, not only on an ask or the hourly tick
   expect(body).toContain('leave(!!freshCommand(gmGet<string | null>(ADP_COMMAND_KEY, null), Date.now()));');
   expect(body).toContain('logoffNext({');
@@ -223,14 +223,14 @@ test('the Log Off page only navigates: no request to ADP, no login read, the sta
 });
 
 test('👀 keeps the ADP tabs alive: a GET of the same mykplan page, a reload of Workforce, a closed mykplan tab opened by one viewer', () => {
-  const main = readFileSync(join(__dirname, 'main.ts'), 'utf8');
-  const mykplan = /\nfunction onMykplan\(\): void \{[\s\S]*?\n\}\n/.exec(main)![0];
+  const read = (f: string) => readFileSync(join(__dirname, f), 'utf8');
+  const mykplan = /\nexport function onMykplan\(\): void \{[\s\S]*?\n\}\n/.exec(read('mykplan.ts'))![0];
   expect(mykplan).toContain('keepAliveDue({ watching: watching(), lead: adpLeads(), busy,');
   expect(mykplan).toContain('location.replace(keepAliveUrl(location.href));');
   expect(mykplan).toContain("act('mykplan', SCOPE_401K, 'keep-alive reload'");
-  const workforce = /\nfunction onWorkforce\(\): void \{[\s\S]*?\n\}\n/.exec(main)![0];
+  const workforce = /\nexport function onWorkforce\(\): void \{[\s\S]*?\n\}\n/.exec(read('workforce.ts'))![0];
   expect(workforce).toContain('keepAliveDue({ watching: watching(), lead: true, busy,');
-  const viewer = /\nfunction onViewer\(\): void \{[\s\S]*?\n\}\n/.exec(main)![0];
+  const viewer = /\nexport function onViewer\(\): void \{[\s\S]*?\n\}\n/.exec(read('viewer-bridge.ts'))![0];
   expect(viewer).toContain('viewerOpens(gmGet<unknown>(VIEWER_SEEN_KEY, null), me)');
   expect(viewer).toContain('if (!openAdpTab()) return;'); // shouldOpenTab and ADP_OPEN_GAP_MS hold, never asked=true
 });

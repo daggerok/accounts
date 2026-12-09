@@ -19,7 +19,7 @@ test('a login is taken only from the viewer page itself, not from a frame or a f
 });
 
 test('the viewer bridge drops a message nobody posted: isTrusted is the first check of its handler', () => {
-  const src = readFileSync(join(__dirname, 'main.ts'), 'utf8');
+  const src = readFileSync(join(__dirname, 'viewer-bridge.ts'), 'utf8');
   const at = src.indexOf("if (!e.isTrusted) return;");
   expect(at).toBeGreaterThan(0);
   // the line right before the origin check of the bridge handler, no code between them (the shape check follows: shared/bridge.ts)

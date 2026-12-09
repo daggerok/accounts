@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-// The userscript marks the viewer page with <html data-accounts-userscript="<version>"> (userscript/src/main.ts)
+// The userscript marks the viewer page with <html data-accounts-userscript="<version>"> (userscript/viewer-bridge.ts)
 const USERSCRIPT_MARK = 'accountsUserscript';
 export const USERSCRIPT_ATTR = 'data-accounts-userscript';
 
