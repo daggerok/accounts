@@ -50,6 +50,8 @@ const WORDS: Record<TvInterval, () => string> = { D: () => t('Daily'), W: () => 
 // the one window kept drawn while closed (ui/Zoom.tsx keep), the last one opened: its charts keep their zoom and position
 // for the next open until ↻; opening another symbol's window lets the old one go, so only one set of frames stays alive
 const keptWindow = createStore<string>('');
+// a closed window is let go this long after ✕, once Zoom's shrinking (280 ms) is over
+const CLOSE_MS = 400;
 
 // set once a link reopened the window kept from before the reload, so the other links of that symbol do not open theirs
 let reopened = false;
@@ -61,6 +63,7 @@ let reopened = false;
  */
 export function FundamentalsLink({ p, className, children }: { p: Position; className: string; children: React.ReactNode }) {
   const [open, setOpenState] = useState(false);
+  const from = useRef<HTMLButtonElement>(null);
   // the open window is kept in the prefs, so a reload opens it again (owner 2026-12-03)
   const me = useId();
   const kept = useStore(keptWindow) === me;
@@ -68,7 +71,7 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
   // reload opens it again on the view it had (the effect below)
   const setOpen = (on: boolean): void => {
     setOpenState(on);
-    if (on) { keptWindow.set(me); setWhy('pill'); }
+    if (on) keptWindow.set(me);
     setPrefs(on ? { fundamentalsOpen: p.symbol, fundamentalsView: 'chart' } : { fundamentalsOpen: '' });
   };
   useEffect(() => {
@@ -77,14 +80,37 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
     keptWindow.set(me);
     setOpenState(true);
   }, [p.symbol]);
+  const ticker = fundamentalsTicker(p);
+  const title = t('Fundamentals of {symbol}', { symbol: p.symbol });
+  // the window (its stores, widths and the controls drawn in every look) exists only while it is open, kept, or closing: a
+  // Positions row that was never opened pays for the button alone (review PERF10)
+  const [closing, setClosing] = useState(false);
+  useEffect(() => {
+    if (open) { setClosing(true); return undefined; }
+    if (!closing) return undefined;
+    const id = setTimeout(() => setClosing(false), CLOSE_MS);
+    return () => clearTimeout(id);
+  }, [open]);
+  if (!fundamentalsFrame(p, false) || !fundamentalsUrl(p) || !ticker) return <>{children}</>;
+  return (
+    <>
+      <button ref={from} type="button" className={className} title={title} aria-label={title} onClick={() => setOpen(true)} data-fundamentals>{children}</button>
+      {(open || kept || closing) && <FundamentalsWindow p={p} open={open} kept={kept} title={title} from={from} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+/** the window of one symbol: the charts or the ticker page in a Zoom, grown out of the button `from` */
+function FundamentalsWindow({ p, open, kept, title, from, onClose }: { p: Position; open: boolean; kept: boolean; title: string; from: React.RefObject<HTMLButtonElement | null>; onClose: () => void }) {
   const [drawn, setDrawn] = useState(0);
   // the charts and the ticker page are two views of one deck (ui/FundDeck.tsx, app/fund-deck.ts): what moved it last says
   // how the next view comes in; each view is drawn from its first visit on (the page also from a hover of the rail) and
   // stays drawn, so the charts keep their zoom and the page its scroll
   const [why, setWhy] = useState<DeckWhy>('pill');
+  // a window drawn already and opened again comes in with the pill, as a new one does
+  useEffect(() => { if (open) setWhy('pill'); }, [open]);
   const go = (to: FundView, w: DeckWhy): void => { setWhy(w); setPrefs({ fundamentalsView: to }); };
   const [seen, setSeen] = useState({ chart: false, page: false });
-  const from = useRef<HTMLButtonElement>(null);
   const language = useStore(lang);
   const pr = useStore(prefs);
   const [charts, chartsWidth] = useWidth<HTMLElement>();
@@ -108,8 +134,7 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
   // with its Chart pill, a pull past its top or past its end (app/frame-loading.ts readEmbedGo)
   const stocksFrame = useRef<HTMLIFrameElement>(null);
   const pageLoad = useEmbedLoading(stocksFrame, frame ?? '', ticker ?? '', STOCKS_ORIGIN, !!frame && !!ticker && seen.page, (from) => go('chart', from));
-  if (!frame || !page || !ticker) return <>{children}</>;
-  const title = t('Fundamentals of {symbol}', { symbol: p.symbol });
+  if (!frame || !page || !ticker) return null;
   // several intervals at once (owner 2026-12-03), the charts in the order the chips were clicked, none chosen shows all
   // three M W D; the letters when the words do not fit ("on mobile use D W and M instead of full words")
   const shown = shownPicked(pr.fundamentalsIntervals, TV_INTERVALS);
@@ -193,12 +218,9 @@ export function FundamentalsLink({ p, className, children }: { p: Position; clas
     </div>
   );
   return (
-    <>
-      <button ref={from} type="button" className={className} title={title} aria-label={title} onClick={() => setOpen(true)} data-fundamentals>{children}</button>
-      <Zoom open={open} keep={kept} title={title} heading={heading} oneLine origin={from} onClose={() => setOpen(false)} tools={tools}>
-        <FundDeck view={view} why={why} boxRef={charts} chart={seen.chart && chartView} page={seen.page && pageView} onRail={() => go('page', 'rail')}
-          onWarm={() => setSeen((s) => (s.page ? s : { ...s, page: true }))} railLabel={t('Fundamentals')} railTitle={t('Down to the fundamentals page')} />
-      </Zoom>
-    </>
+    <Zoom open={open} keep={kept} title={title} heading={heading} oneLine origin={from} onClose={onClose} tools={tools}>
+      <FundDeck view={view} why={why} boxRef={charts} chart={seen.chart && chartView} page={seen.page && pageView} onRail={() => go('page', 'rail')}
+        onWarm={() => setSeen((s) => (s.page ? s : { ...s, page: true }))} railLabel={t('Fundamentals')} railTitle={t('Down to the fundamentals page')} />
+    </Zoom>
   );
 }
