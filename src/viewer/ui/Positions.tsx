@@ -474,7 +474,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   // not make the columns jump. What is measured is what the cell SHOWS (a cell that draws plain text gives it; Market
   // cap shows "Mega cap ($857.63B)" while it sorts by the number), and the widest text, not the longest: "Dec-10-2026"
   // is wider than "Jul-11-2026" (owner 2026-11-28: Market cap and Pay date were cut, Pay date only for some accounts)
-  const needs = useMemo((): Needs => {
+  const widestAll = useMemo((): Record<string, number> => {
     const widest: Record<string, number> = {};
     const list = securities(rows);
     cols.forEach((c) => {
@@ -489,8 +489,10 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
       // digits and their comma
       widest[c.key] = c.total && best ? best + TOTAL_ROOM : best;
     });
-    return { widest, sorted: pr.sort.key };
-  }, [rows, cols, pr.sort.key]);
+    return widest;
+  }, [rows, cols]);
+  // a sort click changes only which head holds the arrow: the measured widths above are kept
+  const needs = useMemo((): Needs => ({ widest: widestAll, sorted: pr.sort.key }), [widestAll, pr.sort.key]);
   const tableWidth = useMemo(() => symbolWidth(phone) + cols.reduce((sum, _c, i) => sum + colWidth(cols, i, phone, needs), 0), [cols, phone, needs]);
 
   return (
