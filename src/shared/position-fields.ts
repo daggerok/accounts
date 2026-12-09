@@ -1,3 +1,4 @@
+/// <reference lib="esnext" />
 /** The raw position fields the viewer reads back from the sheet (owner 2026-12-08: "if we are not using it why we writing it?").
  * Every other key of `fields` stays in the script's own stored dataset and never goes into the fidelity_positions JSON cell. */
 export const SHEET_FIELDS: readonly string[] = [
