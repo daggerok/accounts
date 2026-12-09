@@ -29,7 +29,8 @@ test('the Accounts table: two accounts, then their Total; Daily and Total on eve
   const draw = (accounts: typeof ds.accounts) => act(async () => root.render(<Summary ds={ds} accounts={accounts} title="All" today="2026-12-02" />));
   const rows = () => Array.from(document.querySelectorAll('[data-card="accounts"] [data-account-row]'));
   await draw(ds.accounts);
-  expect(Array.from(document.querySelectorAll('[data-accounts-head] > div')).map((d) => d.textContent)).toEqual(['Account', 'Value', 'Daily', 'Total', 'β']);
+  // no column head row (owner 2026-12-09: "remove it, not needed, overwhelming"): the sort pills name the columns
+  expect(document.querySelector('[data-accounts-head]')).toBeNull();
   expect(rows().map((r) => r.getAttribute('data-account-row'))).toEqual(['account', 'account', 'total']);
   const total = rows()[2]!;
   const sums = totalsOf(ds.accounts);

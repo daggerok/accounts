@@ -6,7 +6,7 @@ import { GainLoss } from './GainLoss';
 type Num = number | undefined | null;
 
 // The Summary Accounts card as a table (owner 2026-12-08: "Account Value Daily Total", the accounts, then "Grand Total
-// (7 accounts)" at the bottom): AccountsTable holds the columns, AccountsHead names them, AccountRow is one account or the
+// (7 accounts)" at the bottom; the head row was dropped 2026-12-09, owner: "remove it, not needed, overwhelming", the sort pills name the columns): AccountsTable holds the columns, AccountRow is one account or the
 // grand total. The columns follow the card's width, not the screen's (two Summary columns make a narrow card on a wide
 // screen): from 36rem every row is a subgrid of one table, so the columns line up from row to row; narrower, the Daily and
 // Total lines go under the name and the value with their names in front, so the name keeps its room
@@ -21,18 +21,6 @@ export function AccountsTable({ children }: { children: ReactNode }) {
   return (
     <div className="@container">
       <div className="grid grid-cols-1 gap-x-3 @xl:gap-x-2 divide-y divide-slate-100 @xl:divide-y-0 @xl:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto] dark:divide-slate-800" data-accounts-table>{children}</div>
-    </div>
-  );
-}
-
-/** the names of the columns, only while they stand side by side */
-export function AccountsHead() {
-  const head = 'text-xs font-normal text-muted';
-  return (
-    <div className={`hidden pb-1.5 @xl:pb-4 @xl:col-span-full @xl:grid @xl:grid-cols-subgrid ${head}`} data-accounts-head>
-      <div>{t('Account')}</div><div className={cell}>{t('Value')}</div>
-      <div className={cell} title={t("Today's gain/loss")}>{t('Daily')}</div><div className={cell} title={t('Total gain/loss')}>{t('Total')}</div>
-      <div className={cell}>β</div>
     </div>
   );
 }
