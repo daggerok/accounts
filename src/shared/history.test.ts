@@ -2,6 +2,8 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
+import { BALANCE_HISTORY_ANSWER } from './fixtures/recorded';
+import { checkBalanceHistory } from './contract';
 import { ALL_PERIODS, coversPeriod, shortestFirst, columnsAt, nearestIndex, resampleAt, chartLevels, chartLevelsShown, periodAlias, withZeroStart, periodGain, periodLabel, periodsFor, shownPeriod, resample, valueRange, combine, mergeHistory, historyRange, parseBalanceHistory, periodSlice, type Period, type Point } from './history';
 
 // weekdays only, like market closes, from 2025-10-15 to 2026-11-20 (a Friday), value = day number
@@ -269,4 +271,15 @@ test('historyRange: long read without points or after a pause over 25 days, else
   expect(historyRange(at('2026-11-17'), '2026-11-20')).toBe('1M'); // 3 days old
   expect(historyRange(at('2026-10-26'), '2026-11-20')).toBe('1M'); // exactly 25 days old
   expect(historyRange(at('2026-10-25'), '2026-11-20')).toBe('3Y'); // 26 days old
+});
+
+// review FT13: the parser on a recorded answer (made-up values)
+test('a recorded BalanceHistory answer: oldest first, the point that is not a day and the one without a number left out and reported', () => {
+  expect(parseBalanceHistory(BALANCE_HISTORY_ANSWER)).toEqual([
+    { date: '2026-11-13', value: 1490.75 },
+    { date: '2026-11-18', value: 1498 },
+    { date: '2026-11-19', value: 1510.25 },
+    { date: '2026-11-20', value: 1525.5 },
+  ]);
+  expect(checkBalanceHistory(BALANCE_HISTORY_ANSWER).map((f) => f.problem)).toEqual(['2 of 6 points are not { value: number, date: MM/DD/YYYY }']);
 });

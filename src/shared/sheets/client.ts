@@ -242,18 +242,7 @@ export class SheetsClient {
     // the installed script would wipe the tab): writing stops with a clear error instead
     const head = await this.call<{ values?: unknown[][] }>('GET', this.base + '/values/' + enc(spec.name, '1:1') + '?valueRenderOption=UNFORMATTED_VALUE', undefined, 'read header of ' + spec.name);
     const stored = (head && head.values && head.values[0] ? head.values[0] : []).map((v) => String(v));
-    const current = stored.map((v) => v.trim());
-    const ours = current.slice(0, spec.columns.length);
-    const empty = ours.every((v) => v === '');
-    // a header this tab had before (the same columns in the same places, renamed since) is ours: it gets the new names below
-    // also ours: a header that only lacks the columns this version added at the end (the stored names are the first
-    // ones of this version's, or of an earlier header's, and nothing else follows them)
-    const filled = ours.filter((v) => v !== '').length;
-    const startOf = (h: string[]): boolean => filled > 0 && ours.every((v, i) => (i < filled ? v === h[i] : v === ''));
-    const earlier = (spec.earlier ?? []).some((h) => h.join('\u0001') === ours.join('\u0001') || startOf(h)) || startOf(spec.columns);
-    if (!empty && !earlier && ours.join('\u0001') !== spec.columns.join('\u0001')) {
-      throw new SheetsError(`${spec.name}: its header differs from this version (${ours.slice(0, 4).join(', ')}…): update the script and the page to the same version, or rename the tab to start it fresh`, 409);
-    }
+    const empty = checkHeader(spec, stored);
     // the PUT would write exactly what is there: skipped only when the stored cells equal this version's columns
     // character for character (a cell with spaces around a name still gets rewritten, as before)
     const same = spec.columns.length > 0 && spec.columns.every((c, i) => stored[i] === c);
@@ -268,11 +257,17 @@ export class SheetsClient {
     return { tab, fresh: fresh || empty };
   }
 
-  /** Every record of a tab (rows 2..), rows without an id skipped. */
+  /**
+   * Every record of a tab (rows 2..), rows without an id skipped. Row 1 comes in the same request and must pass the header
+   * rule of the writer (checkHeader): a column inserted by hand would shift every value, so the read stops with a 409
+   * instead (review FT12, 2026-12-08); an empty header reads the rows as they are
+   */
   async readRows<T>(spec: TabSpec<T>): Promise<T[]> {
-    const r = await this.call<{ values?: unknown[][] }>('GET', this.base + '/values/' + enc(spec.name, 'A2:' + spec.lastCol) + '?valueRenderOption=UNFORMATTED_VALUE&majorDimension=ROWS', undefined, 'read ' + spec.name);
+    const r = await this.call<{ values?: unknown[][] }>('GET', this.base + '/values/' + enc(spec.name, 'A1:' + spec.lastCol) + '?valueRenderOption=UNFORMATTED_VALUE&majorDimension=ROWS', undefined, 'read ' + spec.name);
+    const values = r && r.values ? r.values : [];
+    checkHeader(spec, (values[0] ?? []).map((v) => String(v)));
     const out: T[] = [];
-    (r && r.values ? r.values : []).forEach((row) => {
+    values.slice(1).forEach((row) => {
       const rec = spec.fromRow(row);
       if (rec) out.push(rec);
     });
@@ -443,6 +438,25 @@ export class SheetsClient {
     await this.writeRows(spec, tab, all);
     return { inserted, updated, total: all.length };
   }
+}
+
+/**
+ * The header rule of every tab, for the writer (ensure) and the reader (readRows): the stored row 1 must start with this
+ * version's columns; extra columns on the right (the owner's notes, formulas) are kept. Also ours: a header this tab had
+ * before (the same columns in the same places, renamed since), and one that only lacks the columns this version added at
+ * the end. A different layout throws a 409, never a wipe (review 2026-11-22: a hand-edited header or a viewer newer than
+ * the installed script would wipe the tab). True when the header is empty
+ */
+function checkHeader<T>(spec: Pick<TabSpec<T>, 'name' | 'columns' | 'earlier'>, stored: string[]): boolean {
+  const ours = stored.map((v) => v.trim()).slice(0, spec.columns.length);
+  const empty = ours.every((v) => v === '');
+  const filled = ours.filter((v) => v !== '').length;
+  const startOf = (h: string[]): boolean => filled > 0 && ours.every((v, i) => (i < filled ? v === h[i] : v === ''));
+  const earlier = (spec.earlier ?? []).some((h) => h.join('\u0001') === ours.join('\u0001') || startOf(h)) || startOf(spec.columns);
+  if (!empty && !earlier && ours.join('\u0001') !== spec.columns.join('\u0001')) {
+    throw new SheetsError(`${spec.name}: its header differs from this version (${ours.slice(0, 4).join(', ')}…): update the script and the page to the same version, or rename the tab to start it fresh`, 409);
+  }
+  return empty;
 }
 
 function dedupe<T>(spec: TabSpec<T>, records: T[]): T[] {

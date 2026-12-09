@@ -280,3 +280,14 @@ test('positions kept from an earlier read keep their time in the sheet; the prin
   expect(back.positions.find((p) => p.account === '200000002')!.asOf).toBe(T0);
   expect(back.builtAt).toBe(T1);
 });
+
+// review FT5: one symbol twice in an account reaches the sheet twice
+test('a symbol held twice in one account (cash and margin) is written and read back as two rows', async () => {
+  const twice = { ...ds, positions: ds.positions.concat(ds.positions.filter((p) => p.symbol === 'AAAA').map((p) => ({ ...p, quantity: 1, currentValue: 400 }))) };
+  const fake = fakeSheets();
+  const c = new SheetsClient({ fetch: fake.fetch, getToken: async () => 'tok', spreadsheetId: 'sheet' });
+  await pushPositions(c, twice, () => {});
+  const back = await c.readRows(POSITIONS);
+  expect(back.filter((p) => p.symbol === 'AAAA').map((p) => p.quantity)).toEqual([2.5, 1]);
+  expect(back).toHaveLength(twice.positions.length);
+});

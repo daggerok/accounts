@@ -41,6 +41,7 @@ import { QUALIFIED_TONE_FIELD, withQualified, type TaxTone } from '../app/qualif
 import { qualifiedBySymbol, shelterOf } from '../../shared/tax';
 import { rowWindow, sameWindow } from '../app/row-window';
 import { squashAsk } from '../app/squash';
+import { uniqueKeys } from '../app/unique-keys';
 import { GutterScrollbars } from './GutterScrollbars';
 import { DASH, bigUsd, maskAccount, pct, qty, signedPct, signedUsd, signedUsdPct, siteDate, tone, usd } from '../app/format';
 
@@ -401,7 +402,8 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
       out.push(foundTotal('found', t('Found: {n}', { n: shown.length }), picked ? all.filter((p) => picked.has(`${p.kind}|${p.symbol}`)) : shown, accounts));
     }
     if (several && !filtered) out.push({ key: 'grand', cls: 'total-row', cells: () => <><td>{t('Grand total')}</td>{cols.map((c) => <td key={c.key}>{c.total ? c.total(rows, accounts) : ''}</td>)}</> });
-    return out;
+    // one symbol twice in an account (review FT5) keeps two lines with two keys
+    return uniqueKeys(out);
     // cols follow colKeys; the rest are the inputs of the rows (no lint in this repo)
   }, [all, rows, shown, accounts, filtered, colKeys, several, merging, types, language]);
 

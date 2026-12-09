@@ -1,0 +1,180 @@
+{
+  "//": "The shape of POST /ftgw/digital/activityapi/api/v1/transactions/history (seen live 2026-11-24..12-05), every account, name, number and amount made up. window = one month read: a posted dividend and its same-day intraday copy, a pending payment dated ahead, a fee traded before the window and posted inside it, a buy and a cancelled buy; empty = an answer with no rows",
+  "window": {
+    "data": {
+      "transactions": [
+        {
+          "acctNum": "X10000001",
+          "dateDetail": {
+            "tradedDate": 1795539600,
+            "postedDate": 1795798800
+          },
+          "catDetail": {
+            "txnCatCode": "DV",
+            "txnSubCatCode": "VP"
+          },
+          "brokerageDetail": {
+            "isCancelled": false,
+            "additionalDetail": {
+              "mnemonic": "DIV",
+              "depositWithdrawalCode": "D"
+            }
+          },
+          "securityDetail": {
+            "symbol": "AAAA",
+            "cusip": "111111111"
+          },
+          "quantity": 0,
+          "amtDetail": {
+            "net": 1.25
+          },
+          "description": "DIVIDEND RECEIVED ALPHA DEMO CORP (AAAA) (Cash)"
+        },
+        {
+          "acctNum": "X10000001",
+          "dateDetail": {
+            "tradedDate": 1795539600,
+            "postedDate": 1795798800
+          },
+          "catDetail": {
+            "txnCatCode": "DV",
+            "txnSubCatCode": "VP"
+          },
+          "brokerageDetail": {
+            "isCancelled": false,
+            "additionalDetail": {
+              "mnemonic": "DIV",
+              "depositWithdrawalCode": "D",
+              "isIntraday": true
+            }
+          },
+          "securityDetail": {
+            "symbol": "AAAA",
+            "cusip": "111111111"
+          },
+          "quantity": 0,
+          "amtDetail": {
+            "net": 1.25
+          },
+          "description": "DIVIDEND RECEIVED ALPHA DEMO CORP (AAAA) (Cash)"
+        },
+        {
+          "acctNum": "X10000001",
+          "dateDetail": {
+            "tradedDate": 1795712400,
+            "postedDate": 1796230800
+          },
+          "catDetail": {
+            "txnCatCode": "DV",
+            "txnSubCatCode": "OC"
+          },
+          "brokerageDetail": {
+            "isCancelled": false,
+            "additionalDetail": {
+              "mnemonic": "FRN",
+              "depositWithdrawalCode": "D",
+              "isIntraday": true
+            }
+          },
+          "securityDetail": {
+            "symbol": "BBBB",
+            "cusip": "222222222"
+          },
+          "quantity": 0,
+          "amtDetail": {
+            "net": 0
+          },
+          "description": "DIV OF $0.08 PENDING REINVESTMENT as of 2026-11-26 BETA DEMO ETF (BBBB) (Cash)"
+        },
+        {
+          "acctNum": "X10000001",
+          "dateDetail": {
+            "tradedDate": 1793379600,
+            "postedDate": 1793725200
+          },
+          "catDetail": {
+            "txnCatCode": "FE",
+            "txnSubCatCode": "AF"
+          },
+          "brokerageDetail": {
+            "isCancelled": false,
+            "additionalDetail": {
+              "mnemonic": "FEE",
+              "depositWithdrawalCode": "W"
+            }
+          },
+          "securityDetail": {
+            "symbol": "AAAA",
+            "cusip": "111111111"
+          },
+          "quantity": 0,
+          "amtDetail": {
+            "net": -0.35
+          },
+          "description": "ADR FEE ALPHA DEMO CORP (AAAA) (Cash)"
+        },
+        {
+          "acctNum": "X10000001",
+          "dateDetail": {
+            "tradedDate": 1795021200,
+            "postedDate": 1795107600
+          },
+          "catDetail": {
+            "txnCatCode": "TR",
+            "txnSubCatCode": "BY"
+          },
+          "brokerageDetail": {
+            "isCancelled": false,
+            "additionalDetail": {
+              "mnemonic": "BOT",
+              "depositWithdrawalCode": "W"
+            }
+          },
+          "securityDetail": {
+            "symbol": "BBBB",
+            "cusip": "222222222"
+          },
+          "quantity": 2,
+          "amtDetail": {
+            "net": -160,
+            "price": 80
+          },
+          "description": "YOU BOUGHT BETA DEMO ETF (BBBB) (Cash)"
+        },
+        {
+          "acctNum": "X10000001",
+          "dateDetail": {
+            "tradedDate": 1794934800,
+            "postedDate": 1795021200
+          },
+          "catDetail": {
+            "txnCatCode": "TR",
+            "txnSubCatCode": "BY"
+          },
+          "brokerageDetail": {
+            "isCancelled": true,
+            "additionalDetail": {
+              "mnemonic": "BOT",
+              "depositWithdrawalCode": "W"
+            }
+          },
+          "securityDetail": {
+            "symbol": "BBBB",
+            "cusip": "222222222"
+          },
+          "quantity": 1,
+          "amtDetail": {
+            "net": -79.5,
+            "price": 79.5
+          },
+          "description": "YOU BOUGHT BETA DEMO ETF (BBBB) (Cash)"
+        }
+      ]
+    }
+  },
+  "empty": {
+    "data": {
+      "transactions": []
+    }
+  }
+}

@@ -2,6 +2,8 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
+import { TRANSACTIONS_ANSWERS } from './fixtures/recorded';
+import { checkTransactions } from './contract';
 import { incomeReceived, isIncome, isPaidIn, monthWindows, payKind, nyDate, nyEpoch, parseTransactions, parseTxnStore, replaceWindow, splitWindow, txnRequest, type Txn } from './transactions';
 
 // made-up rows in the shape of the answer seen on 2026-11-24
@@ -147,4 +149,20 @@ test('a capital gain distribution and a return of capital are paid in, but not d
   expect(rows.map(isPaidIn)).toEqual([true, true, true]);
   expect(rows.map(isIncome)).toEqual([true, false, false]);
   expect(incomeReceived(rows, new Set(['T1']), '2026-12-01', '2026-12-31')).toBe(40);
+});
+
+// review FT13: the parser on a recorded answer (made-up values)
+test('a recorded month: the intraday copy dropped, payments by their posted day, the fee by its trade day, the cancelled buy kept and marked', () => {
+  const rows = parseTransactions(TRANSACTIONS_ANSWERS.window, 'X10000001');
+  expect(rows.map((r) => [r.date, r.mnemonic, r.symbol, r.net, r.cancelled])).toEqual([
+    ['2026-11-27', 'DIV', 'AAAA', 1.25, false],
+    ['2026-12-02', 'FRN', 'BBBB', 0, false],
+    ['2026-10-30', 'FEE', 'AAAA', -0.35, false],
+    ['2026-11-18', 'BOT', 'BBBB', -160, false],
+    ['2026-11-17', 'BOT', 'BBBB', -79.5, true],
+  ]);
+  expect(rows[0]).toMatchObject({ traded: '2026-11-24', cusip: '111111111' });
+  expect(rows[3]!.price).toBe(80);
+  expect(checkTransactions(TRANSACTIONS_ANSWERS.window)).toEqual([]);
+  expect(parseTransactions(TRANSACTIONS_ANSWERS.empty, 'X10000001')).toEqual([]);
 });

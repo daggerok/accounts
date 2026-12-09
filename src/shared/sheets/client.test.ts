@@ -490,3 +490,25 @@ describe('SheetsClient retries (FT9)', () => {
     expect(fake.calls.length).toBe(1);
   });
 });
+
+// review FT12: the reader checks row 1 like the writer
+describe('readRows checks the header', () => {
+  const spec = defineTab<{ a: string; b: number }>('demo_tab', [{ key: 'a', kind: 'text' }, { key: 'b', kind: 'num', optional: true }], (r) => r.a);
+  const clientOf = (fake: ReturnType<typeof fakeSheets>) => new SheetsClient({ fetch: fake.fetch, getToken: async () => 't', spreadsheetId: 'book' });
+  test('a column inserted by hand stops the read with a 409 instead of shifted values', async () => {
+    const fake = fakeSheets();
+    fake.tabs.demo_tab = { sheetId: 1, rows: 10, frozen: 1, values: [['a', 'note', 'b'], ['x', 'mine', 5]] };
+    await expect(clientOf(fake).readRows(spec)).rejects.toMatchObject({ status: 409 });
+  });
+  test('this version\'s header, a shorter one of an older writer, extra columns on the right and an empty header read fine', async () => {
+    const fake = fakeSheets();
+    fake.tabs.demo_tab = { sheetId: 1, rows: 10, frozen: 1, values: [['a', 'b', 'owner notes'], ['x', 5, 'hi']] };
+    expect(await clientOf(fake).readRows(spec)).toEqual([{ a: 'x', b: 5 }]);
+    fake.tabs.demo_tab = { sheetId: 1, rows: 10, frozen: 1, values: [['a'], ['y']] };
+    expect(await clientOf(fake).readRows(spec)).toEqual([{ a: 'y' } as { a: string; b: number }]);
+    fake.tabs.demo_tab = { sheetId: 1, rows: 10, frozen: 1, values: [[], ['z', 1]] };
+    expect(await clientOf(fake).readRows(spec)).toEqual([{ a: 'z', b: 1 }]);
+    fake.tabs.demo_tab = { sheetId: 1, rows: 10, frozen: 1, values: [] };
+    expect(await clientOf(fake).readRows(spec)).toEqual([]);
+  });
+});

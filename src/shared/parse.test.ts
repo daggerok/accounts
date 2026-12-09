@@ -3,7 +3,7 @@
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
 import { ROWS, SIDEBAR } from './fixtures/grid';
-import { buildDataset, flatten, isoDate, money, positionOf } from './parse';
+import { buildDataset, flatten, isoDate, money, positionOf, reconcile, type GridRow } from './parse';
 
 test('dates and money as the site shows them', () => {
   expect(isoDate('Dec-12-2026')).toBe('2026-12-12');
@@ -58,4 +58,25 @@ test('a view with no dividend columns: the dividend event Fidelity attaches to t
   // the view's own columns win
   const a = positionOf(ROWS[2]!)!;
   expect([a.exDate, a.payDate]).toEqual(['2026-12-12', '2027-01-05']);
+});
+
+// review FT5: the rows of an account against its total
+test('positions that add up to the account total pass; a dropped row and a doubled row are one warning each', () => {
+  // the made-up fixture's Joint total is not its rows' sum: here it is set to securities + cash + pending
+  const rows: GridRow[] = ROWS.map((r) => (r.rowType === 'ACCOUNT_TOTAL' && r.actNum === 'X10000001' ? { ...r, curVal: { val: 1009.04, disp: '$1,009.04' } } : r));
+  const ok = buildDataset({ rows, sidebar: [], asOf: null, builtAt: '2026-12-08T15:00:00.000Z' });
+  expect(reconcile(ok)).toEqual([]);
+  // a total without the pending activity passes too (Fidelity's total may hold it or not)
+  const noPending = rows.map((r) => (r.rowType === 'ACCOUNT_TOTAL' && r.actNum === 'X10000001' ? { ...r, curVal: { val: 1025.5, disp: '$1,025.50' } } : r));
+  expect(reconcile(buildDataset({ rows: noPending, sidebar: [], asOf: null, builtAt: 't' }))).toEqual([]);
+  // within $1 is fine
+  expect(reconcile({ ...ok, accounts: ok.accounts.map((a) => (a.number === 'X10000001' ? { ...a, balance: 1009.9 } : a)) })).toEqual([]);
+  // a position gone from the read
+  const dropped = buildDataset({ rows: rows.filter((r) => !(r.rowType === 'POSITION' && r.actNum === 'X10000001')), sidebar: [], asOf: null, builtAt: 't' });
+  expect(reconcile(dropped)).toEqual(['account 0001: its positions add up to 25.50, its total is 1009.04']);
+  // a row counted twice in the other account
+  const doubled = buildDataset({ rows: rows.concat(rows.filter((r) => r.rowType === 'POSITION' && r.actNum === '200000002')), sidebar: [], asOf: null, builtAt: 't' });
+  expect(reconcile(doubled)).toEqual(['account 0002: its positions add up to 1600.00, its total is 800.00']);
+  // an account with no positions in this read is not judged
+  expect(reconcile({ accounts: ok.accounts, positions: ok.positions.filter((p) => p.account !== '200000002') })).toEqual([]);
 });
