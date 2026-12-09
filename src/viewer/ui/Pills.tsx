@@ -20,7 +20,9 @@ export const pillStyle = (on: boolean): React.CSSProperties | undefined => (on ?
  * raised thumb, the others plain text on the track. The same weight in both states, so the track never changes width;
  * the hit areas do not spill on the neighbour segment (`--hit-x: 0`)
  */
-export const TRACK = 'rounded-xl bg-slate-100 p-0.5 [--hit-x:0px] dark:bg-slate-800';
+/** the plate under a track, also under a lone control that stands next to tracks (the switch of the chart window head) */
+export const PLATE = 'rounded-xl bg-slate-100 dark:bg-slate-800';
+export const TRACK = `${PLATE} p-0.5 [--hit-x:0px]`;
 export const segmentClass = (on: boolean, dense = false): string => `hit whitespace-nowrap rounded-full ${dense ? 'px-1.5' : 'px-2.5'} py-0.5 text-xs font-medium transition-colors ${on ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-600 dark:text-white' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'}`;
 
 // A row of options, one chosen (the balance periods, the Accounts order, the Upcoming dividends window), drawn as a track
@@ -29,12 +31,13 @@ export const segmentClass = (on: boolean, dense = false): string => `hit whitesp
 // pills spread over the width with at least 2 px between them; a row wider than its box scrolls sideways
 // `edges`: a dense row too long for a phone (the 25 periods of the balance chart, on the card and in its ⤢ copy) scrolls in an EdgeScrollRow, whose
 // fading sides and ‹ › tell that more pills hide there
+// `wide`: an edge-scrolled row with the padding of a normal track, for a strip that stands next to a normal track (the sections in the Fundamentals window head)
 // `storeKey`: an edge-scrolled row keeps its scroll position across reloads (EdgeScrollRow)
 // `prevLabel`, `nextLabel`: what the ‹ › of an edge-scrolled row say (the periods by default; the ticker page sections in
 // the Fundamentals window head say sections)
 // `disabledOf`: the hint why a pill is off, null when it is on; an off pill is dimmed, a click on it changes nothing and
 // the hint is its tooltip (aria-disabled, so the hint still shows on hover and the keys still reach it)
-export function Pills<T extends string>({ items, value, label, labelOf, onChange, className = '', dense = false, edges = false, storeKey, disabledOf, prevLabel, nextLabel }: { items: readonly T[]; value: T; label: string; labelOf: (v: T) => string; onChange: (v: T) => void; className?: string; dense?: boolean; edges?: boolean; storeKey?: string; disabledOf?: (v: T) => string | null; prevLabel?: string; nextLabel?: string }) {
+export function Pills<T extends string>({ items, value, label, labelOf, onChange, className = '', dense = false, edges = false, wide = false, storeKey, disabledOf, prevLabel, nextLabel }: { items: readonly T[]; value: T; label: string; labelOf: (v: T) => string; onChange: (v: T) => void; className?: string; dense?: boolean; edges?: boolean; wide?: boolean; storeKey?: string; disabledOf?: (v: T) => string | null; prevLabel?: string; nextLabel?: string }) {
   const enabled = items.map((v) => (disabledOf?.(v) ?? null) === null);
   // one Tab stop for the row (the chosen pill, else the first one that is on); the arrows move and choose (WAI-ARIA radio group)
   const stop = items.includes(value) ? items.indexOf(value) : Math.max(0, enabled.indexOf(true));
@@ -51,7 +54,7 @@ export function Pills<T extends string>({ items, value, label, labelOf, onChange
     return (
       <button key={v} type="button" role="radio" aria-checked={v === value} tabIndex={i === stop ? 0 : -1} aria-disabled={hint === null ? undefined : true} title={hint ?? undefined}
         onClick={() => { if (hint === null) onChange(v); }}
-        className={`${dense ? 'flex-none ' : ''}${segmentClass(v === value, dense)}${hint === null ? '' : ' cursor-not-allowed opacity-50'}`}>{labelOf(v)}</button>
+        className={`${dense ? 'flex-none ' : ''}${segmentClass(v === value, dense && !wide)}${hint === null ? '' : ' cursor-not-allowed opacity-50'}`}>{labelOf(v)}</button>
     );
   });
   if (dense && edges) {

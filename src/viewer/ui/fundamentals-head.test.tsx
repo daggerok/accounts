@@ -44,11 +44,18 @@ test('the head: the Stocks name, then Chart | Fundamentals first, the switch for
   const done = await openWindow('ZZZQ', () => new Response('{"name":"Made Up, Inc."}'));
   try {
     expect(document.querySelector('[data-zoom-sub]')!.textContent).toBe('Made Up, Inc.');
-    const first = document.querySelector('[data-zoom-tools]')!.firstElementChild!;
-    expect(first.getAttribute('role')).toBe('radiogroup');
+    const tools = document.querySelector('[data-zoom-tools]')!;
+    const first = tools.firstElementChild!;
+    expect(first.hasAttribute('data-head-view')).toBe(true);
     expect(Array.from(first.querySelectorAll('[role=radio]')).map((r) => r.textContent)).toEqual(['Chart', 'Fundamentals']);
-    expect(Array.from(document.querySelectorAll('[role=switch]')).some((s) => s.textContent === 'Click for TradingView')).toBe(true);
-    expect(document.querySelector('[data-head-looks]')!.children).toHaveLength(CHART_HEAD_STEPS + 1);
+    const rest = tools.querySelector('[data-head-rest]')!;
+    expect(rest.getAttribute('data-head-rest')).toBe('chart');
+    expect(rest.querySelector('[data-tv-reset]')).not.toBeNull();
+    expect(Array.from(rest.querySelectorAll('[role=switch]')).some((s) => s.textContent === 'Click for TradingView')).toBe(true);
+    // the default is Daily alone
+    expect(Array.from(rest.querySelectorAll('[data-multi="intervals"] button')).map((b) => b.getAttribute('data-joint'))).toEqual(['off', 'off', 'one']);
+    expect(tools.querySelector('[data-strip]')).toBeNull();
+    expect(document.querySelector('[data-head-looks]')!.children).toHaveLength(2 * CHART_HEAD_STEPS + 1);
   } finally {
     await done();
   }

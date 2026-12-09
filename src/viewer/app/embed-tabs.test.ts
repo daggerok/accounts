@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { headTabs, hostHead, hostTab, MAX_TABS, readEmbedTabs, sameTabs, type EmbedTabs } from './embed-tabs';
+import { activeTab, headTabs, hostHead, hostTab, MAX_TABS, readEmbedTabs, sameTabs, type EmbedTabs } from './embed-tabs';
 
 const PAGES = 'https://daggerok.github.io';
 const TWO = [{ id: 'income', label: 'Income Statement' }, { id: 'dcf', label: 'DCF' }];
@@ -48,4 +48,12 @@ test('the host messages, the head pills only once hosted, the same tabs', () => 
   expect(sameTabs(shown, { ...shown, tabs: [...TWO] })).toBe(true);
   expect(sameTabs(shown, { ...shown, active: 'income' })).toBe(false);
   expect(sameTabs(null, null)).toBe(true);
+});
+
+test('the section shown as chosen: the one the page says, else the first, none without tabs', () => {
+  const shown: EmbedTabs = { name: 'Made Up, Inc.', tabs: TWO, active: 'dcf', hosted: true };
+  expect(activeTab(shown)).toBe('dcf');
+  expect(activeTab({ ...shown, active: '' })).toBe('income');
+  expect(activeTab({ ...shown, hosted: false })).toBe('');
+  expect(activeTab(null)).toBe('');
 });

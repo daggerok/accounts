@@ -1,31 +1,52 @@
 /// <reference lib="esnext" />
-// How a window head keeps its controls on the title's line (the chart window, owner 2026-12-03): the controls have several
-// looks from all words to all letters, each measured in an invisible copy, and the head takes the first look that fits.
-// Measured, not guessed from the screen width ("you started shortener too early" at about 1020 px where the words fit)
-
-/** what the head holds besides the title and the controls: the gap after the title, ✕ and the gap before it, a margin */
-const HEAD_REST = 48;
-
-/** the first look (0 = all words) whose controls fit next to the title; none fits: the last; nothing measured yet: 0 */
-export function fitStep(room: number, title: number, looks: number[], rest = HEAD_REST): number {
-  if (room <= 0 || !looks.length || looks.some((w) => w <= 0)) return 0;
-  const i = looks.findIndex((w) => title + w + rest <= room);
-  return i < 0 ? looks.length - 1 : i;
-}
+// How a window head keeps its controls in the centre of the title's line (the chart window, owner 2026-12-03, centred
+// 2026-12-09): the controls have several looks from all words to all letters, each measured in an invisible copy, and the
+// head takes the first look that fits between two equal sides. Measured, not guessed from the screen width
 
 /** below this head width the tools sit on their own line under the title: Tailwind sm 640 less the window gutters 2*16, the card padding 2*24 and its borders 2*1 (measured: a 558 px head at 640) */
 export const HEAD_OWN_LINE = 558;
 /** the least room the company name keeps before the controls get shorter */
 export const NAME_LEAST = 96;
 
+/** the gap between the three parts of the head line (Zoom gap-x-3) */
+const HEAD_GAP = 12;
+/** the least width of a side column: ✕ must fit in the right one */
+export const CLOSE_LEAST = 28;
+/** the gap between the view track and the controls after it (Zoom tools gap-2) */
+export const TOOLS_GAP = 8;
+/** the least room the sections strip keeps next to Chart | Fundamentals before that track gets shorter */
+export const STRIP_LEAST = 200;
+
+export interface HeadFit { step: number; side: number }
+
 /**
- * The room the title takes before the controls on one head line (owner 2026-12-08: the ticker, the company name, then the
- * controls): the ticker and at most NAME_LEAST of the name, which shrinks with an ellipsis before the controls get shorter;
- * 0 when the head is so narrow that the controls sit on their own line (the phone)
+ * The look of the controls and the least width of each side column of a head whose controls stand in the true centre
+ * (owner 2026-12-09: "whoole the panel must be located in the mid of the page ... this panel should be static"): the
+ * head is side | controls | side with equal sides, so the controls may take room - 2 * side - 2 * gap. The side holds
+ * the ticker and at least NAME_LEAST of the name; the first look that fits wins; when none fits the last look is taken
+ * and the name gives way down to nothing. `extra`: room kept besides the measured look (the sections strip).
+ * A phone (room < HEAD_OWN_LINE): the controls have their own line, side 0. Nothing measured yet: look 0
  */
-export function headTitle(room: number, ticker: number, name: number, gap = 12): number {
-  if (room > 0 && room < HEAD_OWN_LINE) return 0;
-  return ticker + (name > 0 ? gap + Math.min(name, NAME_LEAST) : 0);
+export function centredFit(room: number, ticker: number, name: number, looks: number[], extra = 0, gap = HEAD_GAP): HeadFit {
+  const last = Math.max(0, looks.length - 1);
+  if (room <= 0 || !looks.length || looks.some((w) => w <= 0)) return { step: 0, side: Math.max(CLOSE_LEAST, ticker) };
+  if (room < HEAD_OWN_LINE) {
+    const i = looks.findIndex((w) => w + extra <= room);
+    return { step: i < 0 ? last : i, side: 0 };
+  }
+  const withName = Math.max(CLOSE_LEAST, ticker + (name > 0 ? gap + Math.min(name, NAME_LEAST) : 0));
+  const i = looks.findIndex((w) => 2 * withName + 2 * gap + w + extra <= room);
+  return i < 0 ? { step: last, side: Math.max(CLOSE_LEAST, ticker) } : { step: i, side: withName };
+}
+
+/**
+ * How far the view track starts from its new place when the view switched, in px (FLIP): `prevLeft` its layout left
+ * before the switch, `drift` the translateX a still running slide had at that moment, `left` its layout left now.
+ * Less than 1 px is no slide
+ */
+export function slideDx(prevLeft: number, drift: number, left: number): number {
+  const dx = prevLeft + drift - left;
+  return Math.abs(dx) < 1 ? 0 : dx;
 }
 
 /** the looks of the chart window head, in the order they are tried */
