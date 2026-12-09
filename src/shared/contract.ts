@@ -24,6 +24,8 @@ export const CLAUSES: Clause[] = [
   { id: 'grid.percents', what: 'percents in percent units: val 4.06 is shown as 4.06%', source: 'todGLPct, totGLPct, actPer', usedIn: ['src/shared/parse.ts', 'src/viewer/app/format.ts'] },
   // owner 2026-12-04 ("what is wrong with dividends?"): the script copies the columns the Positions view shows
   { id: 'grid.view', what: 'the Positions view shows the Sector, Ex-date and Dist. yield columns (Sector allocation, Dividends, rates)', source: 'the view chosen on /ftgw/digital/portfolio/positions', usedIn: ['src/shared/parse.ts', 'src/shared/model.ts'] },
+  // review FT5 (2026-12-08): the positions of an account add up to its total, so a row dropped or doubled is seen
+  { id: 'grid.total', what: 'the rows of an account (securities, cash, with or without pending activity) add up to its Account total within $1 or 0.1%', source: 'positions grid: POSITION, POSITION_CORE, PENDING and ACCOUNT_TOTAL curVal', usedIn: ['src/shared/parse.ts'] },
   { id: 'sidebar', what: 'the account list: .acct-selector__group (-name), __acct-wrapper, __acct-name, __acct-num, __balance-wrapper', source: 'left column of the portfolio pages', usedIn: ['src/userscript/read.ts'] },
   { id: 'asOf', what: 'the line "As of Nov-23-2026 9:37 p.m. ET"', source: 'portfolio pages', usedIn: ['src/userscript/read.ts', 'src/shared/sheets/sync.ts'] },
   { id: 'refresh', what: 'a button named "Refresh Positions" (👀 Watch presses it)', source: 'positions grid toolbar', usedIn: ['src/userscript/watch.ts'] },

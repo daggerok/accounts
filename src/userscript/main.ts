@@ -2,7 +2,7 @@
 // One bundle, three roles picked by the address: the Fidelity portfolio pages (read the positions), the Fidelity
 // login page (optional automatic login) and the viewer (bridge to the page). READ ONLY on Fidelity: the script never
 // clicks or submits anything there except the login form with the owner's saved login
-import { buildDataset, type GridRow } from '../shared/parse';
+import { buildDataset, reconcile, type GridRow } from '../shared/parse';
 import { mergeDatasets, parseDataset, type Account } from '../shared/model';
 import { nyDay } from '../shared/dates';
 import { fromThisPage } from './bridge';
@@ -38,7 +38,7 @@ import { betaRequest, betasDue, readBetas } from './beta-sync';
 import { rangesDue, rangesRequest, readRanges } from './ranges-sync';
 import { brokenProblems, checkBalanceHistory, checkGridRows, checkPage, checkTransactions, findingsOf, mergeReport, shouldStore, type Finding, type Report } from '../shared/contract';
 // what a read of the positions grid checks (contract.ts ids)
-const GRID_CHECKS = ['grid.api', 'grid.rowTypes', 'grid.fields', 'grid.dates', 'grid.percents', 'grid.view', 'sidebar', 'asOf', 'refresh'];
+const GRID_CHECKS = ['grid.api', 'grid.rowTypes', 'grid.fields', 'grid.dates', 'grid.percents', 'grid.view', 'grid.total', 'sidebar', 'asOf', 'refresh'];
 import { FORCE_READ_MS, WATCH_KEY, WATCH_REFRESH_MS, acceptRead, findRefreshButton, sheetsDue } from './watch';
 import { DUE_TICK_MS, historyDue, taxDue, txnsPlan } from './schedule';
 import { READS_KEY, accountsHere, markRead, oldestRead, readsOf, type ReadKind } from './here';
@@ -772,7 +772,11 @@ function onPortfolio(): void {
     if (first) loginWorked('fidelity');
     try {
       const rows = JSON.parse(e.data.json) as GridRow[];
-      const r = report(GRID_CHECKS, checkGridRows(rows).concat(checkPage(document, onPositions())));
+      const ds = buildDataset({ rows, sidebar: readSidebar(document), asOf: readAsOf(document), builtAt: new Date().toISOString() });
+      // the rows of each account against its total (review FT5): a warning, the read is still stored
+      const gaps = reconcile(ds);
+      ds.warnings.push(...gaps);
+      const r = report(GRID_CHECKS, checkGridRows(rows).concat(checkPage(document, onPositions()), gaps.map((problem): Finding => ({ id: 'grid.total', level: 'warning', problem }))));
       // only what this read checked: a finding of another page (an old sign-in one) is not a change of the grid
       const mine = findingsOf(r.findings, GRID_CHECKS);
       // Fidelity's own outage banner on the page: a temporary problem of the source, never "Fidelity changed"
@@ -782,7 +786,6 @@ function onPortfolio(): void {
       const store = shouldStore(mine);
       if (outage) badge.sheets(`Fidelity: ${outage}`);
       if (broken.length) badge.sheets(`!Fidelity changed: ${broken.map((f) => f.id).join(', ')} (details in ⚙️ of the viewer)`);
-      const ds = buildDataset({ rows, sidebar: readSidebar(document), asOf: readAsOf(document), builtAt: new Date().toISOString() });
       if (store) {
         const merged = mergeDatasets(storedDataset(), ds);
         gmSet(DATASET_KEY, JSON.stringify(merged));

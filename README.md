@@ -96,7 +96,7 @@ Sheet tabs:
 | Tab | What | Written |
 |-----|------|---------|
 | `fidelity_accounts` | one row per account: group, type, balance, gains, cost basis, income, cash | rewritten when changed |
-| `fidelity_positions` | positions now, the main columns plus every field as JSON | rewritten |
+| `fidelity_positions` | positions now, the main columns plus every field as JSON; a symbol held twice in one account keeps both rows; the reader checks the header and stops on a column inserted by hand | rewritten |
 | `fidelity_balances_daily` | balance history, one row per day and account, since each account opened | added and updated |
 | `fidelity_positions_all` | every field of every position as its own column; nothing read it, so since 2026-12-08 it is no longer written (an existing tab stays as it was) | not written |
 | `fidelity_transactions` | the transactions history of every account | rewritten after its daily read |

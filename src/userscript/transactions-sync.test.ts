@@ -6,6 +6,7 @@ import { nyDate } from '../shared/transactions';
 import { pagePost } from './history-sync';
 import { EMPTY_STORE, FIELDS, PARSER, lastTxnsRead, needRefill, parserBehind, readTransactions, refill, refilled, sameTxns, startDay } from './transactions-sync';
 import { parseTxnStore, type Txn, type TxnStore } from '../shared/transactions';
+import { TRANSACTIONS_ANSWERS } from '../shared/fixtures/recorded';
 
 const accounts = [{ number: 'X1', name: 'A', group: 'G', asOf: 't' }, { number: 'X2', name: 'B', group: 'G', asOf: 't' }];
 type Body = { filter: { accounts: Array<{ acctNum: string }>; searchCriteriaDetail: { txnFromDate: number; txnToDate: number } } };
@@ -125,7 +126,8 @@ const answer = (rows: unknown[]) => async () => ({ data: { transactions: rows } 
 
 test('an empty answer where rows were stored keeps the rows and the synced day', async () => {
   const stored: TxnStore = { version: 1, at: 't', synced: { X1: '2026-11-20' }, rows: [row('2026-11-12'), row('2026-11-15'), row('2026-11-18')] };
-  const r = await readTransactions([accounts[0]!], stored, undefined, '2026-11-24', answer([]), undefined, 0);
+  // the recorded empty answer (review FT13)
+  const r = await readTransactions([accounts[0]!], stored, undefined, '2026-11-24', async () => TRANSACTIONS_ANSWERS.empty, undefined, 0);
   expect(r.failed).toEqual(['X1']);
   expect(r.reasons['X1']).toContain('empty answer where 3 rows were stored');
   expect(r.store.rows).toEqual(stored.rows);
@@ -149,4 +151,20 @@ test('five or more rows with no amount at all are a renamed field, not a quiet a
   expect(r.failed).toEqual(['X1']);
   expect(r.reasons['X1']).toContain('amounts are gone');
   expect(r.store.rows).toEqual([]);
+});
+
+test('a recorded month read over stored rows: the window is replaced, nothing doubled, the account is synced (review FT13)', async () => {
+  const acct = { number: 'X10000001', name: 'Joint', group: 'G', asOf: 't' };
+  const old = (date: string): Txn => ({ ...row(date), account: 'X10000001' });
+  const stored: TxnStore = { version: 1, at: 't', synced: { X10000001: '2026-11-20' }, rows: [old('2026-09-15'), old('2026-11-12'), old('2026-11-27')] };
+  // every window asks the same recorded answer; the read keeps the rows inside each window it asked
+  const r = await readTransactions([acct], stored, undefined, '2026-11-30', async () => TRANSACTIONS_ANSWERS.window, undefined, 0);
+  expect(r.failed).toEqual([]);
+  expect(r.store.synced.X10000001).toBe('2026-11-30');
+  const keys = r.store.rows.map((t) => `${t.date} ${t.mnemonic}`);
+  // the row before the window stays, the stored ones inside it are replaced by the answer, the intraday copy is not there
+  expect(keys).toContain('2026-09-15 DIV');
+  expect(keys.filter((k) => k === '2026-11-27 DIV')).toHaveLength(1);
+  expect(keys).not.toContain('2026-11-12 DIV');
+  expect(new Set(keys).size).toBe(keys.length);
 });

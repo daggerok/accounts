@@ -211,6 +211,9 @@ export const POSITIONS = defineTab<PositionRow>('fidelity_positions', [
   { key: 'asOf', kind: 'text' },
   { key: 'fields', kind: 'json', empty: '{}' },
 ], (r) => key(r.account, r.kind, r.symbol));
+// One symbol may stand twice in an account (cash and margin, two rows with an empty name): both are real and both are
+// written, the tab is rewritten whole every time (review FT5, 2026-12-08: the second row was dropped as "the same id")
+POSITIONS.repeats = true;
 
 // one row per day and account: the balance history the site does not keep for us (key date|account)
 export interface BalanceRow { date: string; account: string; name: string; balance?: number; todayGl?: number; totalGl?: number; costBasis?: number; cash?: number }

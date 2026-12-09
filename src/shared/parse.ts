@@ -184,3 +184,24 @@ export function buildDataset(input: { rows: GridRow[]; sidebar: SidebarAccount[]
   else if (!hasViewColumns(positions)) warnings.push('the positions view has no Sector, Ex-date or Dist. yield columns');
   return { version: DATASET_VERSION, builtAt: input.builtAt, asOf: input.asOf, accounts: Array.from(accounts.values()), positions, warnings };
 }
+
+/**
+ * Positions against the account totals (review FT5, 2026-12-08): for each account with positions in this read, the
+ * securities plus cash, with or without the pending activity (Fidelity's total may hold it or not), must be within
+ * max($1, 0.1% of the total) of the account's balance. One problem line per account that is off; an account without a
+ * balance or without positions here is not judged. A row dropped by the grid, or one counted twice, shows up here
+ */
+export function reconcile(ds: Pick<Dataset, 'accounts' | 'positions'>): string[] {
+  const out: string[] = [];
+  ds.accounts.forEach((a) => {
+    const own = ds.positions.filter((p) => p.account === a.number);
+    const balance = a.balance;
+    if (!own.length || typeof balance !== 'number') return;
+    const held = own.filter((p) => p.kind !== 'pending').reduce((s, p) => s + (p.currentValue ?? 0), 0);
+    const pending = own.filter((p) => p.kind === 'pending').reduce((s, p) => s + (p.currentValue ?? 0), 0);
+    const room = Math.max(1, Math.abs(balance) * 0.001);
+    const gap = [held, held + pending].map((sum) => sum - balance).reduce((m, g) => (Math.abs(g) < Math.abs(m) ? g : m));
+    if (Math.abs(gap) > room) out.push(`account ${a.number.slice(-4)}: its positions add up to ${(balance + gap).toFixed(2)}, its total is ${balance.toFixed(2)}`);
+  });
+  return out;
+}
