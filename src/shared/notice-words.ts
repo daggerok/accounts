@@ -38,6 +38,9 @@ const K = {
   adpNoPrice: 'It gives no last price day right now (its nightly update?)',
   adpTrouble: 'It shows its own error page: "An error occurred while processing this request"',
   adpLater: 'Nothing is wrong with the app: the 401k is read again on the next reload',
+  adpGap: 'The 401k history does not add up',
+  adpGapOf: '{fund}, {from} to {to}: {gap} not explained by its rows',
+  adpGapWhy: 'A row of a type the app does not know moved money: totals and returns may be off until the app learns it',
   maintenance: '{site} is down for maintenance until {until}',
   maintenanceNow: '{site} is down for maintenance for now',
   maintenanceWait: 'Nothing is wrong with the app: no new ADP tab opens meanwhile, the tab goes back to the site by itself after it',
@@ -172,6 +175,12 @@ export const workforceSigninFailed = (next: string | null): Word[] =>
 export const workforceTrouble = (side: boolean, next: string): Word[] => [line(side ? K.wfTrouble : K.wfNoAnswer), line(K.wfReloadLater, { time: next })];
 export const WORKFORCE_SSO_OWNER: Word[] = [line(K.wfSsoForm), line(K.wfSsoOwner)];
 /** the ADP 401k history read on mykplan: the rows that came (or went), or one line of nothing new */
+/**
+ * The 401k history read found funds whose balance lines do not add up (shared/adp/mykplan.ts balanceGaps, review FIN10):
+ * at most three of them, one a line, `gap` already in dollars as the panel writes it
+ */
+export const adpGaps = (gaps: ReadonlyArray<{ fund: string; from: string; to: string; gap: string }>): Word[] =>
+  [line(K.adpGap)].concat(gaps.slice(0, 3).map((g) => line(K.adpGapOf, { fund: g.fund, from: g.from, to: g.to, gap: g.gap })), [line(K.adpGapWhy)]);
 export const adpRead = (total: number, added: number): Word[] =>
   (added === 0 ? [line(K.adpChecked), line(K.rowsSame, { n: total })] : [line(K.adp), added > 0 ? line(K.newRows, { n: added }) : line(K.goneRows, { n: -added })]);
 /**

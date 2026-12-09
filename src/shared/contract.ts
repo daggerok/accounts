@@ -36,6 +36,8 @@ export const CLAUSES: Clause[] = [
   // owner 2026-12-02 ("add that check"): a payment is dated by the day it posts, as Fidelity lists it; without postedDate
   // it would fall back to its "as of" day and leave the day Fidelity shows it on, as before script 0.1.85
   { id: 'transactions.posted', what: 'every dividend, interest or reinvestment row (catDetail.txnCatCode DV) of the transactions answer has dateDetail.postedDate besides tradedDate', source: 'POST /ftgw/digital/activityapi/api/v1/transactions/history, data.transactions', usedIn: ['src/shared/transactions.ts', 'src/userscript/transactions-sync.ts'] },
+  // review FIN10: a row type the app does not know (it reads as "other") would move money unseen
+  { id: 'adp.balance', what: 'each fund of a mykplan history window adds up: Beginning Balance + the rows of the types we know + Market Value Change = Ending Balance, to the cent', source: 'mykplan TransactionHistory, the Activity by Investment Fund table', usedIn: ['src/shared/adp/mykplan.ts'] },
   { id: 'login', what: 'the login page has a username field, a password field and a "Log In" button; a one-time code page has a code field', source: '/prgw/digital/login/full-page', usedIn: ['src/userscript/signin.ts'] },
 ];
 

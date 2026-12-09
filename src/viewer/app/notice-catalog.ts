@@ -8,7 +8,7 @@
 import { noticeOf, type Notice, type NoticeLevel, type NoticeSite } from '../../shared/notice';
 import { groupOfKind, noticeKind, type NoticeGroup, type NoticeLog } from '../../shared/notice-log';
 import {
-  NO_POSITIONS, NO_READER, SHEETS_WAITING, VIEW_MISSING, adpDaysDone, adpDaysStart, adpLogoffLoop, adpMaintenance, adpRead, adpSiteDown, balancesRead, betasFailed, betasRead, rangesFailed, rangesRead, codeAsked, sweepSell, fidelityChanged, jobFailed,
+  NO_POSITIONS, NO_READER, SHEETS_WAITING, VIEW_MISSING, adpDaysDone, adpGaps, adpDaysStart, adpLogoffLoop, adpMaintenance, adpRead, adpSiteDown, balancesRead, betasFailed, betasRead, rangesFailed, rangesRead, codeAsked, sweepSell, fidelityChanged, jobFailed,
   WORKFORCE_SSO_OWNER, jobTrouble, loginNotForm, loginRefused, loginTooSoon, perfRead, positionsRead, sheetWaitsAllow, sheetsFailed, siteOutage, taxRead, taxSummaryRead,
   transactionsFailed, transactionsRead, workforceRead, workforceSigninFailed, workforceTrouble, type Word,
 } from '../../shared/notice-words';
@@ -77,6 +77,8 @@ export const NOTICE_CATALOG: readonly CatalogEntry[] = [
   of('adp', 'warning', adpMaintenance('mykplan', 'Dec 5, 6:00 AM')),
   of('adp', 'warning', adpMaintenance('ADP', null)),
   of('adp', 'warning', adpLogoffLoop('12:10 PM')),
+  // a fund of the 401k history whose balance lines do not add up: a row type the app does not know (review FIN10)
+  of('adp', 'warning', adpGaps([{ fund: 'DEMO INDEX FUND', from: '2026-10-01', to: '2026-10-31', gap: '$500.00' }])),
   of('adp', 'warning', workforceSigninFailed(null), workforceSigninFailed('12:10 PM')),
   // ADP's sign-in of Workforce still asked for the form after the mykplan sign-in: the owner signs in there (orange)
   of('adp', 'warning', WORKFORCE_SSO_OWNER),

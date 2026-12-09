@@ -48,7 +48,7 @@ import { parseNoticeLog, recordNotice } from '../shared/notice-log';
 import { outageText, sourceSide } from '../shared/site-trouble';
 import { readAsOf, readSidebar } from './read';
 import { GOOGLE_KEY, gmFetch, handoffSheet, readAdpDaily, usableHandoff, setsAfterRead, writeKept, type GoogleHandoff, type KeptPrints } from './sheets-gm';
-import { NO_POSITIONS, NO_READER, OUTAGE_NOTICE_GAP_MS, VIEW_MISSING, VIEW_NOTICE_GAP_MS, jobTrouble, siteOutage, SHEETS_WAITING, balancesRead, betasFailed, betasRead, rangesFailed, rangesRead, fidelityChanged, adpDaysDone, adpDaysStart, adpLogoffLoop, adpMaintenance, adpRead, adpSiteDown, workforceSigninFailed, workforceTrouble, WORKFORCE_SSO_OWNER, perfRead, taxSummaryRead, workforceRead, codeAsked, loginNotForm, loginRefused, loginTooSoon, jobFailed, positionsRead, say, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
+import { adpGaps, NO_POSITIONS, NO_READER, OUTAGE_NOTICE_GAP_MS, VIEW_MISSING, VIEW_NOTICE_GAP_MS, jobTrouble, siteOutage, SHEETS_WAITING, balancesRead, betasFailed, betasRead, rangesFailed, rangesRead, fidelityChanged, adpDaysDone, adpDaysStart, adpLogoffLoop, adpMaintenance, adpRead, adpSiteDown, workforceSigninFailed, workforceTrouble, WORKFORCE_SSO_OWNER, perfRead, taxSummaryRead, workforceRead, codeAsked, loginNotForm, loginRefused, loginTooSoon, jobFailed, positionsRead, say, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
 import { PIN_KEY, allowPin, declinePin, idTail, pinStep, readPin, type PinStep } from './pin';
 import { DATA_SETS, type DataSet, type SetData } from '../shared/sheets/sync';
 import { memoByRaw } from './memo';
@@ -225,6 +225,10 @@ function openWorkforceTab(s: { lead: boolean; watching: boolean; asked: boolean 
 }
 // the live check of the contract with Fidelity (src/shared/contract.ts): the newest result per entry, for the panel and the viewer
 const CONTRACT_KEY = 'accounts.contract';
+/** the problem the stored contract report holds for this check, '' when none (a finding told once, when it changes) */
+function lastProblem(id: string): string {
+  try { return (JSON.parse(gmGet<string>(CONTRACT_KEY, '')) as Report).findings.find((f) => f.id === id)?.problem ?? ''; } catch { return ''; }
+}
 function report(checked: string[], findings: Finding[]): Report {
   const prev = (() => { try { return JSON.parse(gmGet<string>(CONTRACT_KEY, '')) as Report; } catch { return null; } })();
   const next = mergeReport(prev, { at: new Date().toISOString(), checked, findings });
@@ -1248,7 +1252,13 @@ function onMykplan(): void {
       gmSet(ADP_KEY, JSON.stringify(store));
       markAlive(ADP_LIFE_KEY);
       gmSet(MYKPLAN_SIGNED_KEY, Date.now()); // the read went through: the session is alive (a queued ask reloads nothing)
-      badge.status(`401k history: ${store.rows.length} rows through ${store.through} (${months} months read) · ${time()}`);
+      // the check line of each fund and window (review FIN10, contract adp.balance): a gap is told once, when it is new
+      const gaps = read.gaps.map((g) => ({ fund: g.fund, from: g.from, to: g.to, gap: `${g.gap < 0 ? '-' : ''}$${Math.abs(g.gap).toFixed(2)}` }));
+      const gapProblem = gaps.length ? `${gaps.length} fund windows do not add up: ${gaps.slice(0, 3).map((g) => `${g.fund} ${g.from}..${g.to} ${g.gap}`).join('; ')}` : '';
+      const gapBefore = lastProblem('adp.balance');
+      report(['adp.balance'], gapProblem ? [{ id: 'adp.balance', level: 'warning', problem: gapProblem }] : []);
+      if (gapProblem && gapProblem !== gapBefore) announceNotice('warning', adpGaps(gaps), 'adp');
+      badge.status(`401k history: ${store.rows.length} rows through ${store.through} (${months} months read) · ${time()}${gapProblem ? `\n!${gapProblem}` : ''}`);
       store = (await write(store)).store;
       const added = store.rows.length - (kept?.rows.length ?? 0);
       if (!kept || added !== 0 || asked) announceNotice('ok', adpRead(store.rows.length, added), 'adp');

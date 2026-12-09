@@ -73,6 +73,9 @@ export function mergeDays(kept: readonly AdpBalance[], fresh: readonly AdpBalanc
 const SOURCES: Array<[RegExp, AdpSource]> = [[/Roth/i, 'roth'], [/Before-Tax|Pre-Tax/i, 'pretax'], [/Match/i, 'match'], [/Non-?Elective|NEC\b/i, 'nec']];
 export function kindOf(type: string): { kind: AdpKind; source: AdpSource } | null {
   if (/^(Beginning|Ending) Balance|^Market Value Change/i.test(type)) return null;
+  // money rolled over from another plan or an IRA comes from outside, as a transfer in: never the employer's, never a
+  // gain (review FIN10: "Contribution - Rollover" counted as the employer's, "Rollover Contribution" as other)
+  if (/Rollover/i.test(type)) return { kind: 'transferIn', source: '' };
   if (/^Contribution/i.test(type)) return { kind: 'contribution', source: SOURCES.find(([re]) => re.test(type))?.[1] ?? '' };
   if (/^Dividend/i.test(type)) return { kind: 'dividend', source: '' };
   if (/^Transfer In/i.test(type)) return { kind: 'transferIn', source: '' };
@@ -126,13 +129,35 @@ export function historyFields(from: string, to: string): Record<string, string> 
  * `ends`: the priced ending balance of each fund; `unpriced`: the funds whose ending balance has units and no price (a
  * day mykplan has not priced, see `priced`), left out of `ends`
  */
-export function parseWindow(html: string): { rows: AdpTxn[]; ends: Array<{ fund: string; quantity: number; price: number; value: number }>; unpriced: string[] } | null {
+/** a fund of a window whose balance lines do not add up (balanceGaps) */
+export interface AdpGap { fund: string; gap: number }
+
+/**
+ * The check line of one window (review FIN10): for each fund that has both balance lines and a priced ending one,
+ * Beginning Balance + every row of a kind we know (contributions, dividends, transfers, fees, withdrawals) + Market Value
+ * Change = Ending Balance, to the cent. A fund that misses it holds a row of a type we do not know (kind `other`) or a
+ * table that changed: its gap is what is unexplained
+ */
+export function balanceGaps(funds: ReadonlyArray<{ fund: string; begin?: number; moved: number; market: number; end?: number }>): AdpGap[] {
+  const out: AdpGap[] = [];
+  funds.forEach((f) => {
+    if (f.begin === undefined || f.end === undefined) return;
+    const gap = Math.round((f.end - f.begin - f.moved - f.market) * 100) / 100;
+    if (Math.abs(gap) >= 0.01) out.push({ fund: f.fund, gap });
+  });
+  return out;
+}
+
+export function parseWindow(html: string): { rows: AdpTxn[]; ends: Array<{ fund: string; quantity: number; price: number; value: number }>; unpriced: string[]; gaps: AdpGap[] } | null {
   const rows = html.split(/<tr[\s>]/i);
   const head = rows.findIndex((r) => /Investment Fund/.test(r) && /Unit\/Share Balance/.test(r));
   if (head < 0) return null;
   const out: AdpTxn[] = [];
   const ends: Array<{ fund: string; quantity: number; price: number; value: number }> = [];
   const unpriced: string[] = [];
+  // the balance lines and the amounts of each fund block, for the check line (balanceGaps)
+  const sums = new Map<string, { fund: string; begin?: number; moved: number; market: number; end?: number }>();
+  const sumOf = (f: string) => { let x = sums.get(f); if (!x) { x = { fund: f, moved: 0, market: 0 }; sums.set(f, x); } return x; };
   let fund = '';
   rows.slice(head + 1).forEach((r) => {
     const c = cellsOf(r);
@@ -144,18 +169,24 @@ export function parseWindow(html: string): { rows: AdpTxn[]; ends: Array<{ fund:
       const pr = num(c[9] ?? '');
       const end = { fund, quantity: Number.isFinite(q) ? q : 0, price: Number.isFinite(pr) ? pr : 0, value: v };
       if (!priced(end)) unpriced.push(fund);
-      else if (Number.isFinite(v)) ends.push(end);
+      else if (Number.isFinite(v)) { ends.push(end); sumOf(fund).end = v; }
       return;
+    }
+    const amount = num(c[10] ?? '');
+    if (fund && Number.isFinite(amount)) {
+      if (/^Beginning Balance/i.test(c[7] ?? '')) sumOf(fund).begin = amount;
+      else if (/^Market Value Change/i.test(c[7] ?? '')) sumOf(fund).market += amount;
     }
     const k = kindOf(c[7] ?? '');
     const date = isoDay(c[3] ?? '');
     const net = num(c[10] ?? '');
     if (!k || !fund || !date || !Number.isFinite(net)) return;
+    if (k.kind !== 'other') sumOf(fund).moved += net;
     const q = num(c[8] ?? '');
     const price = num(c[9] ?? '');
     out.push({ date, payDate: isoDay(c[5] ?? ''), fund, type: c[7]!, ...k, quantity: Number.isFinite(q) ? q : 0, price: Number.isFinite(price) ? price : 0, net });
   });
-  return { rows: out, ends, unpriced };
+  return { rows: out, ends, unpriced, gaps: balanceGaps(Array.from(sums.values())) };
 }
 
 /**
@@ -226,7 +257,7 @@ export const signedOut = (url: string, html: string): boolean => /ISITimeout|ISI
  * Reads month windows from `startOf(store)` to `today`. A window that ends after the last price day is asked again up
  * to that day. Returns the new store; a window that fails stops the read and keeps what came before it
  */
-export async function readAdpHistory(store: AdpStore | null, today: string, post: PostWindow, now: () => string = () => new Date().toISOString()): Promise<{ store: AdpStore; months: number }> {
+export async function readAdpHistory(store: AdpStore | null, today: string, post: PostWindow, now: () => string = () => new Date().toISOString()): Promise<{ store: AdpStore; months: number; gaps: Array<AdpGap & { from: string; to: string }> }> {
   const from = startOf(store);
   const fresh: AdpTxn[] = [];
   let through = '';
@@ -235,6 +266,8 @@ export async function readAdpHistory(store: AdpStore | null, today: string, post
   const ends: AdpBalance[] = [];
   // the ending balances of the newest window read: its end is the last price day (or today when today is priced)
   let lastEnds: AdpBalance[] = [];
+  // the funds whose balance lines did not add up, by window (parseWindow gaps)
+  const gaps: Array<AdpGap & { from: string; to: string }> = [];
   for (const w of monthWindows(from, today)) {
     let [a, b] = w;
     let page = await post(a, b);
@@ -267,6 +300,7 @@ export async function readAdpHistory(store: AdpStore | null, today: string, post
     // not a quiet month; the stored rows stay
     if (win && !win.rows.length && !win.ends.length && !win.unpriced.length) throw new Error('mykplan changed its history table');
     const rows = win ? win.rows : null;
+    if (win) win.gaps.forEach((x) => gaps.push({ ...x, from: a, to: b }));
     const winEnds: AdpBalance[] = win ? win.ends.map((e) => ({ date: b, ...e })) : [];
     ends.push(...winEnds);
     lastEnds = winEnds;
@@ -289,14 +323,21 @@ export async function readAdpHistory(store: AdpStore | null, today: string, post
   // prices; month ends before it may be weekends and stay monthly only
   const day = through && lastEnds.length && weekday(through) ? lastEnds : [];
   const daily = mergeDays(store?.daily ?? [], day);
-  return { store: { version: 1, at: now(), through: through || store?.through || addDays(from, -1), rows, balances, daily, closed: store?.closed ?? [], ...(store?.fill ? { fill: store.fill } : {}) }, months };
+  return { store: { version: 1, at: now(), through: through || store?.through || addDays(from, -1), rows, balances, daily, closed: store?.closed ?? [], ...(store?.fill ? { fill: store.fill } : {}) }, months, gaps };
 }
 
 /**
  * the history as the viewer reads it back from adp_mykplan_transactions: `at` is when the sheet marked the set. An
  * empty cell comes back missing (no pay date, no source): every field gets its plain empty value, as the script wrote it
  */
-const cleanRow = (r: Partial<AdpTxn>): AdpTxn => ({ date: r.date!, payDate: r.payDate ?? '', fund: r.fund ?? '', type: r.type ?? '', kind: r.kind ?? 'other', source: r.source ?? '', quantity: r.quantity ?? 0, price: r.price ?? 0, net: r.net ?? 0 });
+const cleanRow = (r: Partial<AdpTxn>): AdpTxn => {
+  // the kind and source follow the type by today's rules (kindOf), so rows stored before a rule changed (a rollover read
+  // as the employer's before FIN10) are right without a new read; a row with no type, or one today's rules do not
+  // know, keeps what it carries
+  const known = r.type ? kindOf(r.type) : null;
+  const k = known && known.kind !== 'other' ? known : null;
+  return { date: r.date!, payDate: r.payDate ?? '', fund: r.fund ?? '', type: r.type ?? '', kind: k ? k.kind : r.kind ?? 'other', source: k ? k.source : r.source ?? '', quantity: r.quantity ?? 0, price: r.price ?? 0, net: r.net ?? 0 };
+};
 /** balances read back from a tab: a row needs its day and dollars, an empty cell reads as 0 or '', an unpriced day is left out */
 const cleanBalances = (read: Array<Partial<AdpBalance>>): AdpBalance[] =>
   read.filter((b) => !!b.date && typeof b.value === 'number').map((b) => ({ date: b.date!, fund: b.fund ?? '', quantity: b.quantity ?? 0, price: b.price ?? 0, value: b.value! })).filter(priced).sort(byDayFund);
