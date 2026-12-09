@@ -10,6 +10,7 @@ import { asSplit, paneDir } from '../app/split';
 import { CHART_HEAD_STEPS, chartHeadLook, fitStep, headTitle } from '../app/head-fit';
 import { pickCompanyName } from '../app/company-name';
 import { headTabs } from '../app/embed-tabs';
+import { preloadPage } from '../app/page-preload';
 import { FUND_VIEWS, TV_INTERVALS, focusChart, tvChartUrl, unfocusChart, type FundView, type TvInterval } from '../app/tv-chart';
 import type { DeckWhy } from '../app/fund-deck';
 import { MultiPills } from './MultiPills';
@@ -137,6 +138,16 @@ function FundamentalsWindow({ p, open, kept, title, from, onClose }: { p: Positi
   const view = pr.fundamentalsView;
   const chart = view === 'chart';
   useEffect(() => { if (open) setSeen((s) => (s[view] ? s : { ...s, [view]: true })); }, [open, view]);
+  // the ticker page starts loading right after the charts have (owner 2026-12-08: "right after we loadded trading view chart
+  // we must start preload othrs ... to have it already smooth view when its needed", "it would be nice to preload before we
+  // get into the point when we need this data already"): it stays hidden behind the charts (ui/FundDeck.tsx) and is
+  // mounted once every chart on screen has shown, so the later switch to Fundamentals finds it drawn
+  const shown = shownPicked(pr.fundamentalsIntervals, TV_INTERVALS);
+  const [shownCharts, setShownCharts] = useState<ReadonlySet<string>>(new Set());
+  const chartShown = (iv: string): void => setShownCharts((d) => (d.has(iv) ? d : new Set(d).add(iv)));
+  useEffect(() => {
+    if (open && seen.chart && preloadPage(shown, shownCharts)) setSeen((s) => (s.page ? s : { ...s, page: true }));
+  }, [open, seen.chart, shown.join(','), shownCharts]);
   // a spinner over the ticker page until Stocks says it has drawn its data, a note when it has none or failed (owner
   // 2026-12-08: "we dont know if it was loading or there are no data", app/frame-loading.ts); the page asks for the chart
   // with its Chart pill, a pull past its top or past its end (app/frame-loading.ts readEmbedGo)
@@ -153,7 +164,6 @@ function FundamentalsWindow({ p, open, kept, title, from, onClose }: { p: Positi
   if (!frame || !page || !ticker) return null;
   // several intervals at once (owner 2026-12-03), the charts in the order the chips were clicked, none chosen shows all
   // three M W D; the letters when the words do not fit ("on mobile use D W and M instead of full words")
-  const shown = shownPicked(pr.fundamentalsIntervals, TV_INTERVALS);
   // side by side while each chart gets its least width (narrower, TradingView cuts its price scale off), else one under
   // another; each set of charts keeps its own widths or heights, dragged on the borders between them
   const set = shown.join(',');
@@ -229,7 +239,7 @@ function FundamentalsWindow({ p, open, kept, title, from, onClose }: { p: Positi
           // chart that came from several, ⤡ brings them back. The chart keeps its key, so its zoom stays. Over the
           // chart a shield takes the wheel down to the page until the chart is clicked (ui/TvShield.tsx)
           <div key={`${iv}-${drawn}`} className="relative h-full w-full" data-tv-pane={iv}>
-            <TvChart ticker={ticker} interval={iv} dark={dark} language={language} className="h-full w-full overflow-hidden rounded-lg" loading={t('Loading {symbol} chart…', { symbol: p.symbol })} failed={t('Could not load the {symbol} chart', { symbol: p.symbol })} />
+            <TvChart ticker={ticker} interval={iv} onShown={() => chartShown(iv)} dark={dark} language={language} className="h-full w-full overflow-hidden rounded-lg" loading={t('Loading {symbol} chart…', { symbol: p.symbol })} failed={t('Could not load the {symbol} chart', { symbol: p.symbol })} />
             <TvShield on={pr.tvShield} onPage={() => go('page', 'rail')} hint={t('Click the chart to zoom with the wheel')} resetOn={view} />
             {shown.length > 1
               ? <button type="button" className={PANE_BUTTON} title={t('Only this chart')} aria-label={t('Only this chart')} onClick={() => focus(iv)} data-tv-focus={iv}><ExpandIcon /></button>

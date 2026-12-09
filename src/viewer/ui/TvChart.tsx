@@ -9,9 +9,14 @@ import { FrameLoading } from './FrameLoading';
 // scratch. Loaded only while it is on screen. `loading` and `failed`: the words of the overlay over the box until the
 // chart's frame shows (ui/FrameLoading.tsx, owner 2026-12-08: "it would be nice to show a spinner"); without them nothing
 // is drawn over the box. `failed` stays for a frame that could not be made
-export function TvChart({ ticker, interval, dark, language, className, loading, failed }: { ticker: string; interval: TvInterval; dark: boolean; language: 'en' | 'ru'; className: string; loading?: string; failed?: string }) {
+export function TvChart({ ticker, interval, dark, language, className, loading, failed, onShown }: { ticker: string; interval: TvInterval; dark: boolean; language: 'en' | 'ru'; className: string; loading?: string; failed?: string; onShown?: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<FrameState>('loading');
+  // told once per draw when the chart leaves loading (ready or error); in a ref so a new function never draws it again
+  const shownRef = useRef(onShown);
+  shownRef.current = onShown;
+  const told = useRef(false);
+  useEffect(() => { if (state === 'loading') told.current = false; else if (!told.current) { told.current = true; shownRef.current?.(); } }, [state]);
   // the palette accent paints the rising candles; read on every draw, a new palette or theme draws the chart again
   const brand = brandColor(undefined, dark);
   useEffect(() => {
