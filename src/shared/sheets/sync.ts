@@ -368,19 +368,32 @@ export async function readTab<T>(client: Pick<SheetsClient, 'readRows'>, spec: T
   }
 }
 
-export async function readSets(client: Pick<SheetsClient, 'readRows'>, sets: readonly DataSet[]): Promise<SheetTabs> {
+export async function readSets(client: Pick<SheetsClient, 'readMany'>, sets: readonly DataSet[]): Promise<SheetTabs> {
+  // every tab of every wanted set in ONE batch (a first load of all sets was 15 calls), then each set takes its own tabs
+  const wanted: Array<TabSpec<any>> = [];
+  const take = (...specs: Array<TabSpec<any>>): number => { const at = wanted.length; wanted.push(...specs); return at; };
+  const at = {
+    summary: sets.includes('summary') ? take(ACCOUNTS, BALANCES) : -1,
+    positions: sets.includes('positions') ? take(POSITIONS) : -1,
+    transactions: sets.includes('transactions') ? take(TRANSACTIONS, TXN_SYNCED) : -1,
+    betas: sets.includes('betas') ? take(BETAS) : -1,
+    ranges: sets.includes('ranges') ? take(PRICE_RANGES) : -1,
+    performance: sets.includes('performance') ? take(PERFORMANCE) : -1,
+    taxes: sets.includes('taxes') ? take(TAX_SUMMARY) : -1,
+    workforce: sets.includes('workforce') ? take(WORKFORCE_PAY, WORKFORCE_W2) : -1,
+    adp: sets.includes('adp') ? take(ADP_TRANSACTIONS, ADP_BALANCES, ADP_DAILY) : -1,
+  };
+  const got = await client.readMany(wanted);
   const out: SheetTabs = {};
-  await Promise.all([
-    sets.includes('summary') ? Promise.all([readTab(client, ACCOUNTS), readTab(client, BALANCES)]).then(([a, d]) => { out.accounts = a; out.days = d; }) : null,
-    sets.includes('positions') ? readTab(client, POSITIONS).then((p) => { out.positions = p; }) : null,
-    sets.includes('transactions') ? Promise.all([readTab(client, TRANSACTIONS), readTab(client, TXN_SYNCED)]).then(([t, s]) => { out.txns = t; out.synced = s; }) : null,
-    sets.includes('betas') ? readTab(client, BETAS).then((b) => { out.betas = b; }) : null,
-    sets.includes('ranges') ? readTab(client, PRICE_RANGES).then((r) => { out.ranges = r; }) : null,
-    sets.includes('performance') ? readTab(client, PERFORMANCE).then((p) => { out.performance = p; }) : null,
-    sets.includes('taxes') ? readTab(client, TAX_SUMMARY).then((t) => { out.taxes = t; }) : null,
-    sets.includes('workforce') ? Promise.all([readTab(client, WORKFORCE_PAY), readTab(client, WORKFORCE_W2)]).then(([p, w]) => { out.workforcePay = p; out.workforceW2 = w; }) : null,
-    sets.includes('adp') ? Promise.all([readTab(client, ADP_TRANSACTIONS), readTab(client, ADP_BALANCES), readTab(client, ADP_DAILY)]).then(([a, b, d]) => { out.adp = a; out.adpBalances = b; out.adpDaily = d; }) : null,
-  ]);
+  if (at.summary >= 0) { out.accounts = got[at.summary] as Account[]; out.days = got[at.summary + 1] as BalanceRow[]; }
+  if (at.positions >= 0) out.positions = got[at.positions] as PositionRow[];
+  if (at.transactions >= 0) { out.txns = got[at.transactions] as Txn[]; out.synced = got[at.transactions + 1] as TxnSyncedRow[]; }
+  if (at.betas >= 0) out.betas = got[at.betas] as BetaRow[];
+  if (at.ranges >= 0) out.ranges = got[at.ranges] as PriceRangeRow[];
+  if (at.performance >= 0) out.performance = got[at.performance] as PerfRow[];
+  if (at.taxes >= 0) out.taxes = got[at.taxes] as TaxSummaryRow[];
+  if (at.workforce >= 0) { out.workforcePay = got[at.workforce] as PayYear[]; out.workforceW2 = got[at.workforce + 1] as W2[]; }
+  if (at.adp >= 0) { out.adp = got[at.adp] as AdpTxn[]; out.adpBalances = got[at.adp + 1] as AdpBalance[]; out.adpDaily = got[at.adp + 2] as AdpBalance[]; }
   return out;
 }
 

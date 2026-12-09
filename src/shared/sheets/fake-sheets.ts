@@ -86,6 +86,17 @@ export function fakeSheets(opts: { expiredTokens?: string[]; gridRows?: number }
         return json(200, { replies: [{}] });
       }
     }
+    // values:batchGet: the ranges in the order asked; one tab that does not exist fails the whole batch, like the real API
+    if (method === 'GET' && url.indexOf('/values:batchGet?') !== -1) {
+      const asked = new URL(url).searchParams.getAll('ranges').map((a) => parseA1(a));
+      const missing = asked.find((r) => !tabs[r.tab]);
+      if (missing) return json(400, { error: { message: 'Unable to parse range: ' + missing.tab } });
+      return json(200, { valueRanges: asked.map((r) => {
+        const rows = tabs[r.tab]!.values.slice(r.r1 - 1);
+        while (rows.length && !(rows[rows.length - 1] || []).length) rows.pop();
+        return rows.length ? { values: rows.map((x) => x || []) } : {};
+      }) });
+    }
     if (url.indexOf('/values/') !== -1) {
       const r = rangeOf(url);
       const tab = tabs[r.tab];

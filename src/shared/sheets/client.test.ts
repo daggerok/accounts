@@ -221,6 +221,61 @@ describe('SheetsClient', () => {
   });
 });
 
+describe('readMany: several tabs in one values:batchGet', () => {
+  const batches = (fake: ReturnType<typeof fakeSheets>) => fake.calls.filter((x) => x.url.indexOf('/values:batchGet?') !== -1);
+  const reads = (fake: ReturnType<typeof fakeSheets>) => fake.calls.filter((x) => x.method === 'GET' && x.url.indexOf('/values/') !== -1);
+
+  test('three tabs are one call, in the order asked, each with the header rule of readRows', async () => {
+    const fake = fakeSheets();
+    const { c } = client(fake);
+    await c.writeAll(TABS.tx, [tx(1), tx(2)]);
+    await c.writeAll(TABS.fund, [{ name: 'A' }]);
+    await c.writeAll(RATE, [{ date: '2026-01-01', rothPct: 4, preTaxPct: 0 }]);
+    fake.calls.length = 0;
+    const [a, b, r] = await c.readMany([TABS.fund, RATE, TABS.tx]);
+    expect(a).toEqual([{ name: 'A' }]);
+    expect(b).toEqual([{ date: '2026-01-01', rothPct: 4, preTaxPct: 0 }]);
+    expect(r).toEqual([tx(1), tx(2)]);
+    expect(fake.calls).toHaveLength(1);
+    expect(batches(fake)).toHaveLength(1);
+    expect(decodeURIComponent(batches(fake)[0]!.url)).toContain("ranges=fidelity_fund!A1:A&ranges=fidelity_rate!A1:C");
+  });
+
+  test('a tab not created yet fails the batch with a 400: the tabs are read alone and the missing one is empty', async () => {
+    const fake = fakeSheets();
+    const { c } = client(fake);
+    await c.writeAll(TABS.fund, [{ name: 'A' }]);
+    fake.calls.length = 0;
+    expect(await c.readMany([TABS.fund, RATE])).toEqual([[{ name: 'A' }], []]);
+    expect(batches(fake)).toHaveLength(1);
+    expect(reads(fake)).toHaveLength(2);
+  });
+
+  test('other errors surface, a hand-edited header stops the read with a 409, nothing asked is nothing read', async () => {
+    const fake = fakeSheets();
+    const { c } = client(fake);
+    await c.writeAll(TABS.fund, [{ name: 'A' }]);
+    await c.writeAll(RATE, [{ date: '2026-01-01', rothPct: 4, preTaxPct: 0 }]);
+    fake.failures.push({ when: (x) => x.url.indexOf('/values:batchGet?') !== -1, status: 403 });
+    await expect(c.readMany([TABS.fund, RATE])).rejects.toThrow('403');
+    fake.tabs.fidelity_rate!.values[0] = ['x', 'date', 'rothPct', 'preTaxPct'];
+    await expect(c.readMany([TABS.fund, RATE])).rejects.toThrow('header differs');
+    fake.calls.length = 0;
+    expect(await c.readMany([])).toEqual([]);
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  test('one tab is a plain read', async () => {
+    const fake = fakeSheets();
+    const { c } = client(fake);
+    await c.writeAll(TABS.fund, [{ name: 'A' }]);
+    fake.calls.length = 0;
+    expect(await c.readMany([TABS.fund])).toEqual([[{ name: 'A' }]]);
+    expect(batches(fake)).toHaveLength(0);
+    expect(reads(fake)).toHaveLength(1);
+  });
+});
+
 test('fidelity_transactions keeps transactions that are the same in every column (live 2026-11-26: 1,500 were dropped)', async () => {
   const fake = fakeSheets();
   const { c } = client(fake);
