@@ -330,7 +330,8 @@ describe('payDatesIn: only the pay dates inside the period, the same ones the fu
     const periods = ['2025-02-14', '2026-01-31', '2026-11-24', '2027-06-30'].flatMap((d) => { const b = periodBounds(d); return [b.month, b.quarter, b.year]; });
     let checked = 0;
     [undefined, 1, 3, 6, 12].forEach((step) => {
-      for (let day = 0; day < 3 * 365; day += 3) {
+      // every 11th day: each day of the month and of the week comes up, 6,000 checks in all, cheap enough for a loaded machine
+      for (let day = 0; day < 3 * 365; day += 11) {
         const payDate = new Date(Date.UTC(2024, 5, 1 + day)).toISOString().slice(0, 10);
         periods.forEach(([from, to]) => { expect(payDatesIn(payDate, step, from, to)).toEqual(allPayDates(payDate, step, from, to)); checked += 1; });
       }

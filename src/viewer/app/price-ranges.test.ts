@@ -8,7 +8,7 @@ import { RANGE_WINDOWS, type SymbolRanges } from '../../shared/price-ranges';
 import { BRANDS_URL, INDEX_URL, FEED_GAP_MS, FEED_RETRY_MS, feedDue, feedFromJson, feedToJson, feedUrls, loadFeed, parseBrands, type Fetcher } from './feeds';
 import { RANGES_FILE, RANGES_KIND, STOCKS_RANGES_URL, feedEnd, withRanges, type RangesState } from './price-ranges';
 import { rangeTitle } from '../ui/RangeHints';
-import { lang } from './i18n';
+import { lang, loadRu } from './i18n';
 
 const NOW = Date.UTC(2026, 11, 6, 12);
 const nine = (x: number) => RANGE_WINDOWS.map(() => x);
@@ -114,7 +114,7 @@ test('the positions get their ranges: own feeds before Fidelity, a wrong match s
 });
 
 // review FIN5: every feed of a symbol late -> no ranges, and the tooltip says where the newest one ends
-test('a symbol whose every feed is late gets no ranges and the day its newest feed ends, in the tooltip in both languages', () => {
+test('a symbol whose every feed is late gets no ranges and the day its newest feed ends, in the tooltip in both languages', async () => {
   const r = (close: number, source: SymbolRanges['source'], asOf: string): SymbolRanges => ({ ...entry(close), asOf, source });
   // 2026-12-10 (Thu): the session date is 12-10, a feed of 12-09 is fresh, one of 12-04 or 12-03 is late
   const state: RangesState = { bySource: { stocks: { AAAA: r(10, 'stocks', '2026-12-03'), BBBB: r(10, 'stocks', '2026-12-03') }, etfs: { AAAA: r(10, 'etfs', '2026-12-04'), WRNG: r(500, 'etfs', '2026-12-04') } }, loadedAt: NOW, failed: [], brands: [], asked: [] };
@@ -134,6 +134,8 @@ test('a symbol whose every feed is late gets no ranges and the day its newest fe
   // the tooltip
   expect(rangeTitle(out[0]!, '1Y')).toBe('the feed ends Dec-04-2026: its closing prices are late, so no range is shown');
   expect(rangeTitle(out[3]!, '1Y')).toBe('no price history for this symbol yet');
+  // the Russian lines are a chunk of their own: this file must not count on another test file having loaded them
+  await loadRu();
   lang.set('ru');
   try {
     expect(rangeTitle(out[0]!, '1Y')).toContain('данные заканчиваются');

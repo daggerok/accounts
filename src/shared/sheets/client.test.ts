@@ -2,7 +2,7 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { CHUNK_CHARS, SheetsClient, chunkPrintsOf, setRetrySleep, type ChunkPrint, type FetchLike } from './client';
+import { CHUNK_CHARS, SheetsClient, chunkPrintsOf, setChunkChars, setRetrySleep, type ChunkPrint, type FetchLike } from './client';
 import { fakeSheets, type FakeCall } from './fake-sheets';
 import { TRANSACTIONS as FIDELITY_TRANSACTIONS, columnLetter, defineTab } from './tabs';
 import type { Txn } from '../transactions';
@@ -330,8 +330,11 @@ describe('one run lists the tabs once (review 2026-11-25)', () => {
 });
 
 describe('chunk prints: unchanged parts of a big tab are not sent again (fidelity_transactions)', () => {
-  // 40,000 characters per row: 23 rows per part, so 60 rows are parts of 23, 23 and 14 rows
-  const big = (i: number, tag = ''): { name: string } => ({ name: `${i}${tag}-${'x'.repeat(40_000)}` });
+  // parts of 90,000 characters and 4,000 per row: 23 rows per part, so 60 rows are parts of 23, 23 and 14 rows (the
+  // real 900,000 and 40,000 made every test move megabytes and time out on a loaded machine)
+  beforeAll(() => setChunkChars(90_000));
+  afterAll(() => setChunkChars());
+  const big = (i: number, tag = ''): { name: string } => ({ name: `${i}${tag}-${'x'.repeat(4_000)}` });
   const many = (n: number, from = 0): Array<{ name: string }> => Array.from({ length: n }, (_, i) => big(from + i));
   const rowRanges = (calls: FakeCall[]): string[] => calls.filter((x) => x.method === 'PUT' && !/!A1:/.test(decodeURIComponent(x.url))).map((x) => decodeURIComponent(x.url.split('/values/')[1]!.split('?')[0]!));
 

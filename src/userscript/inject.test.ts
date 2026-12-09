@@ -26,13 +26,24 @@ test('of several grids on the page the one whose rows say their kind is read, wh
   expect((JSON.parse(await got) as Array<{ rowType?: string }>).map((r) => r.rowType)).toEqual(['ACCOUNT', 'POSITION']);
 });
 
-// what the page reader posts within a moment after it is asked: the kinds of the rows, or null when it stays silent
+// what the page reader answers when it is asked: the kinds of the rows, or null when it stays silent. No clock: the
+// readers hear the ask before this listener (they were added first) and post their answer at once; happy-dom delivers
+// each postMessage by its own setTimeout 0, in order, so a fence posted when this listener hears the ask arrives after
+// any answer. (A fixed 60 ms wait failed under load: a stalled event loop ran the 60 ms timer before the answer's)
+const FENCE = `${PAGE_TAG}-test-fence`;
 async function asked(): Promise<Array<string | undefined> | null> {
   let json: string | null = null;
-  const on = (e: MessageEvent) => { if (e.data && e.data.source === PAGE_TAG && e.data.type === 'grid') json = e.data.json as string; };
+  let done: () => void = () => {};
+  const fenced = new Promise<void>((r) => { done = r; });
+  const on = (e: MessageEvent) => {
+    if (!e.data) return;
+    if (e.data.source === PAGE_TAG && e.data.type === 'grid') json = e.data.json as string;
+    else if (e.data.source === `${PAGE_TAG}-ask`) window.postMessage({ source: FENCE }, location.origin);
+    else if (e.data.source === FENCE) done();
+  };
   window.addEventListener('message', on);
   askGrid();
-  await new Promise((r) => setTimeout(r, 60));
+  await fenced;
   window.removeEventListener('message', on);
   return json === null ? null : (JSON.parse(json) as Array<{ rowType?: string }>).map((r) => r.rowType);
 }
