@@ -30,12 +30,13 @@ import { ScopeStrip } from './ScopeStrip';
 import { EdgeScrollRow } from './EdgeScrollRow';
 import { SlidePanel } from './SlidePanel';
 import { TabLine } from './TabLine';
-import { Summary } from './Summary';
 import { animate } from './animate';
 import { readTime } from '../app/format';
 import { CHECK_SETS, behindAccounts, checkedOf, isLate } from '../app/read-age';
 import { GutterScrollbars } from './GutterScrollbars';
-import { ScopeSummary } from './ScopeSummary';
+import { PageSwitch } from './PageSwitch';
+import { useScopeModel } from './useScopeModel';
+import { usePhoneFold } from './usePhoneFold';
 import { SummaryViewSwitch } from './SummaryViewSwitch';
 import { useUserscriptVersion } from './useUserscriptVersion';
 import { ReferenceNote, SiteMap } from './SiteMap';
@@ -52,10 +53,6 @@ const TAB_PANEL = 'main-tabpanel';
 // open or closed panels are remembered per browser (twitter: `${PREFIX}-panel-setup`)
 const PANEL_KEY = 'accounts-panel-settings';
 const panelOpen = (): boolean => { try { return localStorage.getItem(PANEL_KEY) === 'open'; } catch { return false; } };
-// one empty list for no data, so the screens below see the same accounts from draw to draw
-const NO_ACCOUNTS: Account[] = [];
-/** the Fidelity accounts among some leaves, in the owner's order (no leaf of Fidelity: none) */
-const accountsOf = (accounts: Account[], leaves: ReadonlySet<string>): Account[] => accounts.filter((a) => leaves.has(`${FIDELITY_LEAF}${a.number}`));
 
 export function App() {
   const theme = useTheme();
@@ -76,20 +73,7 @@ export function App() {
   useSweepNotice(rawDs);
   // a browser with only the 401k (or only the Workforce pay) read shows it too (the scope tree plan: "a 401k-only browser works")
   const have = !!ds || !!adp || pay;
-  // the scope tree of what is read (owner 2026-12-03: "All group ... two other sub groups: Fidelity and ADP"), the strip's
-  // words in the chosen language; the kept scope as ticked leaves (app/scope-tree.ts)
-  const words = useMemo(() => treeWords(), [language]);
-  const k401 = !!adp;
-  // All -> ADP -> 401k, Work once the Workforce pay is read (the plan: "with Workforce pay it becomes ADP -> 401k, Pay")
-  const tree = useMemo(() => buildTree({ fidelity: ds?.accounts ?? NO_ACCOUNTS, k401, pay }, words), [ds, k401, pay, words]);
-  const ticked = useMemo(() => tickedOf(tree, pr.scope), [tree, pr.scope]);
-  // the audit in ⚙️ Settings follows the same boxes (ui/ActionAudit.tsx)
-  const auditScope = useMemo(() => ({ tree, ticked: Array.from(ticked) }), [tree, ticked]);
-  const leaves = useMemo(() => shownLeaves(tree, ticked), [tree, ticked]);
-  const leafKey = leaves.join(',');
-  // the pages with data under the scope, in the table's order (app/pages.ts; owner 2026-12-03: "we will show only
-  // available pages for certain acc"); the saved page is the wanted one, drawn while it has data, else the first one
-  const facts = useMemo(() => pageFacts(leafNodes(tree, leaves)), [tree, leafKey]);
+  const { words, k401, tree, ticked, auditScope, leaves, facts, accounts, fidTree, fidTicked, refAccounts, adpTree, adpTicked } = useScopeModel(ds, adp, pay, pr, language);
   const tabs = useMemo(() => shownPages(facts, { taxYears: taxYearsRead }), [facts, taxYearsRead]);
   // the page in the address (app/route.ts): a hash wins on load, a page click writes it, so Back works; a reference copy of
   // a page of before the tree and the site map are drawn by their address only, never saved
@@ -124,13 +108,8 @@ export function App() {
   const [guideAsked, setGuideAsked] = useState(false);
   useEffect(() => { if (guideOpen) setGuideAsked(true); }, [guideOpen]);
   const closeGuide = useCallback(() => setGuideOpen(false), []);
-  // a phone on Positions (owner 2026-11-27, after Fidelity's own app): once the rows are scrolled the navbar folds away
-  // and the tabs panel is squashed into one line cut in pieces (ui/TabLine.tsx), so the table has the screen; the lit
-  // piece is the open page. A tap on the other piece opens Summary, a tap on the lit one (or the rows back at their
-  // top) brings everything back. Summary has no fold: its whole page scrolls (`flow` below)
-  const [asked, setAsked] = useState(false);
-  const [held, setHeld] = useState(false);
-  const onAsk = useCallback((ask: 'squash' | 'open') => { setAsked(ask === 'squash'); if (ask === 'squash') setHeld(false); }, []);
+  const { flat, flow, past, clip, pageBox, tabsBox, setHeld, onAsk } = usePhoneFold(phone, open, view.kind, showSettings, have);
+  const scrollBox = useRef<HTMLDivElement>(null);
   const autoOpened = useRef(false);
   const [expandSetup, setExpandSetup] = useState(0); // 🚀: open settings with Get started expanded
   const rememberPanel = (open: boolean) => { try { localStorage.setItem(PANEL_KEY, open ? 'open' : 'closed'); } catch { /* private window */ } };
@@ -166,51 +145,12 @@ export function App() {
     if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT' && (e.target as HTMLElement).closest('[data-get-started]')) closeSettings();
   };
 
-  // another page starts open
-  useEffect(() => { setAsked(false); setHeld(false); }, [open, view.kind]);
   // the notifications map opened from ⚙️ Settings (or the phone menu) is seen at once: the panel and the menu make way
   useEffect(() => { if (view.kind === 'notices') { if (showSettings) closeSettings(); setMenuOpen(false); } }, [view.kind]);
-  const flat = squashed({ phone, settings: showSettings, asked, held });
-  // The phone's Summary (owner 2026-11-27: "content is clashing ... should push it upper as I scroll", "squash should
-  // happen smoothly and ... next panel below must be absolutely visible in full"): the whole page scrolls there, so the
-  // navbar and the tabs panel go up with the cards, pushed by them, and nothing slides under anything. The line of the
-  // pages lies over the top of the page once the tabs panel has gone under it: at that moment the first card stands one
-  // gutter below the line, whole. Positions and the Activity tables scroll in their own box instead, so their head stays
-  // on top (app/squash.ts pageFlows)
-  const flow = pageFlows(phone, open, have);
-  const pageBox = useRef<HTMLDivElement>(null);
-  const scrollBox = useRef<HTMLDivElement>(null);
-  const tabsBox = useRef<HTMLDivElement>(null);
-  const [past, setPast] = useState(false);
-  useEffect(() => {
-    const el = tabsBox.current;
-    if (!flow || !el || typeof IntersectionObserver === 'undefined') { setPast(false); return undefined; }
-    // the line's strip is 30 px tall: the tabs panel is "gone" when its bottom is above the strip's bottom
-    const io = new IntersectionObserver((seen) => setPast(!seen[seen.length - 1]!.isIntersecting), { root: pageBox.current, rootMargin: '-30px 0px 0px 0px' });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [flow]);
-  // the navbar is clipped while it is folded and while it grows back (350 ms), never when it is open: its popups hang out
-  const [clip, setClip] = useState(false);
-  useEffect(() => {
-    if (flat) { setClip(true); return undefined; }
-    const timer = setTimeout(() => setClip(false), 380);
-    return () => clearTimeout(timer);
-  }, [flat]);
   // nothing ticked shows the same as everything ticked (owner 2026-11-24): the boxes stay clear, the numbers are all.
   // Kept from draw to draw: App still draws again on a status message of the script or a change of the saved choices it
   // reads (since review RE2 it no longer follows every Sheets log line or pill click), and a new list made Summary and
   // Positions work every number out again
-  const shownSet = useMemo(() => new Set(leaves), [leafKey]);
-  const accounts = useMemo(() => (ds ? accountsOf(ds.accounts, shownSet) : NO_ACCOUNTS), [ds, shownSet]);
-  // a reference copy of a Fidelity page has its own strip of today: the Fidelity accounts only, the Fidelity part of the
-  // same scope (the rest of the scope stays as it is)
-  const fidTree = useMemo(() => buildTree({ fidelity: ds?.accounts ?? NO_ACCOUNTS }, { ...words, allShort: undefined }), [ds, words]);
-  const fidTicked = useMemo(() => new Set(scopeOf(fidTree, ticked)), [fidTree, ticked]);
-  const refAccounts = useMemo(() => (ds ? (fidTicked.size ? accountsOf(ds.accounts, fidTicked) : ds.accounts) : NO_ACCOUNTS), [ds, fidTicked]);
-  // the reference copies of the ADP pages keep their strip of today: All sources and the money sources of the 401k
-  const adpTree = useMemo(() => buildTree({ fidelity: NO_ACCOUNTS, k401: true }, { ...words, all: t('All sources'), allShort: undefined }), [words]);
-  const adpTicked = useMemo(() => new Set(pr.adpHidden.length < ADP_SOURCES.length ? [LEAF_401K] : []), [pr.adpHidden]);
   const shownAccounts = reference ? refAccounts : accounts;
   const one = shownAccounts.length === 1 ? shownAccounts[0] : null;
   // the name of what is shown titles the Balance card (owner 2026-11-24), the right of the tabs keeps only the time
@@ -403,36 +343,8 @@ export function App() {
             {/* the cards start one gutter below the tabs panel */}
             <main id={TAB_PANEL} role="tabpanel" aria-labelledby={open ? `tab-${open}` : undefined} aria-label={open ? undefined : view.kind === 'notices' ? t('Notifications map') : t('Site map')} className="flex flex-col pt-4 lg:pt-6" data-tab={open ?? view.kind} data-view={view.kind}>
               <ErrorBoundary resetKey={`${ds?.builtAt ?? ''}|${adp?.at ?? ''}|${view.kind}|${open ?? ''}`}>
-                {/* a page whose chunk is still coming shows nothing for that moment (the tabs and the footer stay) */}
-                <Suspense fallback={null}>
-                {view.kind === 'notices' ? <NoticesMap />
-                  : view.kind === 'sitemap' ? <SiteMap root={tree} have={{ fidelity: !!ds?.accounts.length, adp: k401, taxYears: taxYearsRead }} />
-                  : reference ? (
-                    // a reference copy: the page exactly as it was before the tree, on the same data and settings
-                    reference === 'adpSummary' ? (adp ? <AdpSummary store={adp} hidden={pr.adpHidden} today={today} /> : null)
-                      : reference === 'adpActivity' ? (adp ? <AdpActivity store={adp} hidden={pr.adpHidden} today={today} /> : null)
-                        : !ds || !refAccounts.length ? null
-                          : reference === 'summary' ? <Summary ds={ds} accounts={refAccounts} title={refTitle} titleHint={hintOf(one)} today={today} />
-                            : reference === 'activity' ? <Activity ds={ds} accounts={refAccounts} store={txns} today={today} />
-                              : reference === 'reports' ? <Reports ds={ds} accounts={refAccounts} title={refTitle} today={today} />
-                                : reference === 'taxes' ? <Taxes ds={ds} accounts={refAccounts} />
-                                  : <Positions ds={ds} accounts={refAccounts} onAsk={onAsk} layout={flat} />
-                  )
-                  : page === 'summary' ? <ScopeSummary ds={ds} accounts={accounts} adp={facts.k401 ? adp : null} hidden={pr.adpHidden} title={title} fidelityTitle={fidelityTitle} titleHint={hintOf(one)} today={today} />
-                    : page === 'activity' ? (
-                      // under a mix the two tables one under the other, Fidelity first (the merged table is a later step)
-                      <div className="flex flex-col gap-4 lg:gap-6" data-activity-stack>
-                        {ds && accounts.length > 0 && <Activity ds={ds} accounts={accounts} store={txns} today={today} />}
-                        {facts.k401 && adp && <AdpActivity store={adp} hidden={pr.adpHidden} today={today} />}
-                      </div>
-                    )
-                      // Taxes: the Fidelity Taxes cards for the taxable accounts shown (with the pay as a fourth card under
-                      // the Work leaf), or only the pay when the Work leaf is shown without them (app/pages.ts shownPages)
-                      : page === 'taxes' ? (ds && accounts.length && facts.taxable && taxYearsRead ? <Taxes ds={ds} accounts={accounts} pay={facts.pay} /> : facts.pay ? <PayTaxes ds={ds} accounts={accounts} /> : null)
-                        : !ds || !accounts.length ? null
-                          : page === 'reports' ? <Reports ds={ds} accounts={accounts} title={fidelityTitle} today={today} />
-                            : page === 'positions' ? <Positions ds={ds} accounts={accounts} onAsk={onAsk} layout={flat} /> : null}
-                </Suspense>
+              <PageSwitch kind={view.kind} page={page} reference={reference} ds={ds} adp={adp} txns={txns} tree={tree} accounts={accounts} refAccounts={refAccounts} facts={facts}
+                taxYearsRead={taxYearsRead} adpHidden={pr.adpHidden} title={title} fidelityTitle={fidelityTitle} refTitle={refTitle} one={one} today={today} flat={flat} onAsk={onAsk} />
               </ErrorBoundary>
             </main>
           </div>

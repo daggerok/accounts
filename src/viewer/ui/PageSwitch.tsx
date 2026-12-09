@@ -1,0 +1,79 @@
+/// <reference lib="esnext" />
+import { Suspense } from 'react';
+import type { Account, Dataset } from '../../shared/model';
+import type { AdpStore } from '../../shared/adp/mykplan';
+import type { TxnStore } from '../../shared/transactions';
+import type { Page, RefTab } from '../app/pages';
+import type { Prefs } from '../app/prefs';
+import type { ScopeNode } from '../app/scope-tree';
+import { AdpSummary } from './AdpSummary';
+import { Positions } from './Positions';
+import { ScopeSummary } from './ScopeSummary';
+import { SiteMap } from './SiteMap';
+import { Summary } from './Summary';
+import { Activity, AdpActivity, NoticesMap, PayTaxes, Reports, Taxes } from './lazyPages';
+
+export interface PageSwitchProps {
+  kind: 'page' | 'reference' | 'sitemap' | 'notices';
+  page: Page | null;
+  reference: RefTab | null;
+  ds: Dataset | null;
+  adp: AdpStore | null;
+  txns: TxnStore | null;
+  tree: ScopeNode;
+  accounts: Account[];
+  refAccounts: Account[];
+  facts: { fidelity: boolean; taxable: boolean; roth: boolean; k401: boolean; pay: boolean };
+  taxYearsRead: boolean;
+  adpHidden: Prefs['adpHidden'];
+  title: string;
+  fidelityTitle: string;
+  refTitle: string;
+  /** the one account shown, if any (its hint titles the Summary) */
+  one: Account | null;
+  today: string;
+  flat: boolean;
+  onAsk: (ask: 'squash' | 'open') => void;
+}
+
+const hintOf = (a: Account | null | undefined): string | undefined => (a ? [a.type, a.number].filter(Boolean).join(': ') : undefined);
+
+/** the page that is open: the notifications map, the site map, a reference copy or a page of the tree (was a seven-level ternary in App; review RE5) */
+export function PageSwitch(p: PageSwitchProps) {
+  const { kind, page, reference, ds, adp, txns, accounts, refAccounts, facts, adpHidden, today } = p;
+  // a page whose chunk is still coming shows nothing for that moment (the tabs and the footer stay)
+  return <Suspense fallback={null}>{body()}</Suspense>;
+
+  function body() {
+    if (kind === 'notices') return <NoticesMap />;
+    if (kind === 'sitemap') return <SiteMap root={p.tree} have={{ fidelity: !!ds?.accounts.length, adp: !!adp, taxYears: p.taxYearsRead }} />;
+    if (reference) {
+      // a reference copy: the page exactly as it was before the tree, on the same data and settings
+      if (reference === 'adpSummary') return adp ? <AdpSummary store={adp} hidden={adpHidden} today={today} /> : null;
+      if (reference === 'adpActivity') return adp ? <AdpActivity store={adp} hidden={adpHidden} today={today} /> : null;
+      if (!ds || !refAccounts.length) return null;
+      if (reference === 'summary') return <Summary ds={ds} accounts={refAccounts} title={p.refTitle} titleHint={hintOf(p.one)} today={today} />;
+      if (reference === 'activity') return <Activity ds={ds} accounts={refAccounts} store={txns} today={today} />;
+      if (reference === 'reports') return <Reports ds={ds} accounts={refAccounts} title={p.refTitle} today={today} />;
+      if (reference === 'taxes') return <Taxes ds={ds} accounts={refAccounts} />;
+      return <Positions ds={ds} accounts={refAccounts} onAsk={p.onAsk} layout={p.flat} />;
+    }
+    if (page === 'summary') return <ScopeSummary ds={ds} accounts={accounts} adp={facts.k401 ? adp : null} hidden={adpHidden} title={p.title} fidelityTitle={p.fidelityTitle} titleHint={hintOf(p.one)} today={today} />;
+    if (page === 'activity') {
+      // under a mix the two tables one under the other, Fidelity first (the merged table is a later step)
+      return (
+        <div className="flex flex-col gap-4 lg:gap-6" data-activity-stack>
+          {ds && accounts.length > 0 && <Activity ds={ds} accounts={accounts} store={txns} today={today} />}
+          {facts.k401 && adp && <AdpActivity store={adp} hidden={adpHidden} today={today} />}
+        </div>
+      );
+    }
+    // Taxes: the Fidelity Taxes cards for the taxable accounts shown (with the pay as a fourth card under the Work leaf),
+    // or only the pay when the Work leaf is shown without them (app/pages.ts shownPages)
+    if (page === 'taxes') return ds && accounts.length && facts.taxable && p.taxYearsRead ? <Taxes ds={ds} accounts={accounts} pay={facts.pay} /> : facts.pay ? <PayTaxes ds={ds} accounts={accounts} /> : null;
+    if (!ds || !accounts.length) return null;
+    if (page === 'reports') return <Reports ds={ds} accounts={accounts} title={p.fidelityTitle} today={today} />;
+    if (page === 'positions') return <Positions ds={ds} accounts={accounts} onAsk={p.onAsk} layout={p.flat} />;
+    return null;
+  }
+}
