@@ -324,9 +324,11 @@ export function onPortfolio(): void {
       let tax: TaxStore = storedTax() ?? { version: 2, at: '', years: {}, marks: {} };
       const years = yearsToRead(firstRow ? Number(firstRow.date.slice(0, 4)) : Number(today.slice(0, 4)), today, mine, tax.years);
       let listed = 0;
+      let both = 0;
       for (const year of years) {
-        const fresh = parseTaxDetail(await pagePost(TAX_DETAIL_URL, taxRequest(mine, year)));
+        const { marks: fresh, conflicts } = parseTaxDetail(await pagePost(TAX_DETAIL_URL, taxRequest(mine, year)));
         listed += Object.keys(fresh).length;
+        both += conflicts;
         tax = { version: 2, at: new Date().toISOString(), years: withYear(tax.years, mine, year), marks: mergeMarks(tax.marks, fresh, mine, year) };
       }
       const raw = JSON.stringify(tax);
@@ -341,7 +343,8 @@ export function onPortfolio(): void {
         gmSet(TXNS_KEY, rawTxns);
         txnsMemo.prime(rawTxns, marked);
       }
-      badge.status(`qualified dividends: ${listed} payments of ${years.join(', ')} · ${time()}`);
+      // a payment in both 1B and 1C carries the mark of the bigger part (shared/tax.ts); the viewer checks box 1B
+      badge.status(`qualified dividends: ${listed} payments of ${years.join(', ')}${both ? `, ${both} in both 1B and 1C` : ''} · ${time()}`);
       // it speaks only when a mark changed, so the daily read does not ring for nothing
       if (changed) announce('ok', taxRead(listed, await saveSets(['transactions'])));
     } catch (err) {

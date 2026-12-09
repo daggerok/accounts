@@ -4,7 +4,8 @@
 import { expect, test } from 'bun:test';
 import { emptyDataset, type Account, type Dataset } from '../../shared/model';
 import type { TaxYtd } from '../../shared/tax-summary';
-import { INCOME_LINES, roomRows, shownYear, taxPage, taxYears } from './taxes-page';
+import type { Txn } from '../../shared/transactions';
+import { INCOME_LINES, qualifiedCheck, roomRows, shownYear, taxPage, taxYears } from './taxes-page';
 import { DEFAULT_HOUSEHOLD } from './taxes';
 
 // made-up accounts and amounts only; the expected numbers are worked out by hand in the comments
@@ -99,4 +100,27 @@ test('the room at a line and past the top NJ row', () => {
   expect(pref!.left).toBe(0);
   expect(nj).toEqual({ key: 'nj', left: null, line: null, used: 1, rate: null });
   expect(roomRows(null, '2026')[0]!.rate).toBe(0.22);
+});
+
+test('review FIN11: the payments marked qualified in the year against box 1B of the same accounts', () => {
+  // A has 600 in 1B for 2026 (ds above); B none; the Roth is not on the page
+  const view = taxPage(ds, [A, B, ROTH], '2026', DEFAULT_HOUSEHOLD);
+  const pay = (over: Partial<Txn>): Txn => ({ account: 'X10000001', date: '2026-03-02', mnemonic: 'DIV', cat: 'DV', sub: 'VP', dir: 'D', symbol: 'AAA', qty: 0, net: 100, desc: 'DIVIDEND RECEIVED', cancelled: false, qualified: 'yes', ...over });
+  const rows: Txn[] = [
+    pay({ net: 250 }), pay({ net: 350.004 }),
+    pay({ net: 40, qualified: 'no' }), // ordinary
+    pay({ net: 70, account: 'X10000003' }), // the Roth: not a column
+    pay({ net: 80, date: '2025-12-30' }), // last year
+    pay({ net: 90, date: '2026-01-02', traded: '2025-12-31' }), // posted in 2026, taxed as of 2025
+    pay({ net: 30, cancelled: true }),
+  ];
+  // 250 + 350.004 = 600.00 to the cent: it holds
+  expect(qualifiedCheck(rows, view)).toEqual({ marked: 600, box1b: 600, holds: true });
+  // a payment listed $8 in 1B and $2 in 1C carries one mark, yes: 10 more marked than 1B says
+  expect(qualifiedCheck(rows.concat(pay({ net: 10 })), view)).toEqual({ marked: 610, box1b: 600, holds: false });
+  // no transactions of the page's accounts, or none read yet: no line
+  expect(qualifiedCheck(rows.filter((r) => r.account === 'X10000003'), view)).toBeNull();
+  expect(qualifiedCheck(undefined, view)).toBeNull();
+  // nothing qualified on either side: no line
+  expect(qualifiedCheck([pay({ account: 'X10000002', qualified: 'no' })], taxPage(ds, [B], '2026', DEFAULT_HOUSEHOLD))).toBeNull();
 });

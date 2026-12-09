@@ -7,9 +7,9 @@ import { t } from '../app/i18n';
 import { setPrefs } from '../app/prefs';
 import { pulseKey, type PulseMark } from '../app/pulse';
 import { payOfYear } from '../../shared/adp/workforce';
-import { workforce } from '../app/data';
+import { transactions, workforce } from '../app/data';
 import { household, householdFor } from '../app/tax-household';
-import { shownYear, taxPage, taxYears, type IncomeKey, type IncomeRow, type RoomRow, type TaxPageView } from '../app/taxes-page';
+import { qualifiedCheck, shownYear, taxPage, taxYears, type IncomeKey, type IncomeRow, type QualifiedCheck, type RoomRow, type TaxPageView } from '../app/taxes-page';
 import { animate } from './animate';
 import { BalanceHead, FactRow } from './BalanceHead';
 import { Card } from './Card';
@@ -44,6 +44,9 @@ export const Taxes = memo(function Taxes({ ds, accounts, pay }: { ds: Dataset; a
   const wf = useStore(workforce);
   const hh = useMemo(() => householdFor(h, payOfYear(wf, year)).household, [h, wf, year]);
   const view = useMemo(() => taxPage(ds, accounts, year, hh), [ds, accounts, year, hh]);
+  // the qualified marks of the transactions against box 1B (review FIN11)
+  const txns = useStore(transactions);
+  const check = useMemo(() => qualifiedCheck(txns?.rows, view), [txns, view]);
   // a card glows when a new read changed its numbers (app/pulse.ts)
   const mark = (...parts: unknown[]): PulseMark => ({ key: pulseKey(year, ...parts), version: `${ds.builtAt}|${ds.taxSummaryAt ?? ''}`, site: 'fidelity' });
   // the cards say why they are empty: no taxable account shown; the year read for other accounts only (an account opened
@@ -70,6 +73,7 @@ export const Taxes = memo(function Taxes({ ds, accounts, pay }: { ds: Dataset; a
       <Card id="tax-income" pulse={mark(view.rows.map((r) => r.total))} title={t('Income')} expand={<IncomeTable view={view} />}>
         {empty && <Empty text={empty} name="tax-income" />}
         <IncomeList view={view} />
+        {check && <QualifiedLine check={check} />}
       </Card>
       {pay && <PayCard year={year} />}
     </div>
@@ -137,6 +141,19 @@ function Room({ rows }: { rows: RoomRow[] }) {
         );
       })}
     </div>
+  );
+}
+
+/** under the Income lines: the qualified payments the transactions are marked with, quiet when they equal box 1b */
+function QualifiedLine({ check }: { check: QualifiedCheck }) {
+  const words = { marked: usd(check.marked), box: usd(check.box1b) };
+  return (
+    <p className={`mt-1 text-xs ${check.holds ? 'text-slate-500 dark:text-slate-400' : 'text-[var(--warn)]'}`} data-qualified-check={check.holds ? 'ok' : 'off'}
+      title={t('The payments of the year Fidelity\'s tax info marks qualified, summed from the transactions, against box 1b of its summary')}>
+      {check.holds
+        ? t('Payments marked qualified: {marked}, as in box 1b', words)
+        : t('Payments marked qualified: {marked}, box 1b: {box}. A payment may be split between 1b and 1c, or a read is behind', words)}
+    </p>
   );
 }
 

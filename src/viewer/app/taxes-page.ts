@@ -3,6 +3,7 @@ import type { Account, Dataset } from '../../shared/model';
 import { taxable } from '../../shared/tax';
 import { rulesFor } from '../../shared/tax-rules-2026';
 import type { TaxSummary, TaxYtd } from '../../shared/tax-summary';
+import type { Txn } from '../../shared/transactions';
 import { investmentIncome, investmentTax, type Household, type InvestmentIncome, type InvestmentTax } from './taxes';
 
 // What the Fidelity Taxes page shows (owner 2026-12-03: "I have a buffer about [amount] but this is exactly
@@ -101,4 +102,30 @@ export function taxPage(ds: Dataset, accounts: readonly Account[], year: string,
   const { rules, fallback } = rulesFor(year);
   const tax = columns.length ? investmentTax(rules, household, income) : null;
   return { year, taxableShown: shown.length, yearRead: Object.keys(of).length > 0, columns, income, rows, tax, room: roomRows(tax, year), rulesYear: rules.year, fallback };
+}
+
+/** the marked qualified payments against box 1B (qualifiedCheck) */
+export interface QualifiedCheck { marked: number; box1b: number; holds: boolean }
+const cents = (x: number): number => Math.round(x * 100) / 100;
+/**
+ * Review FIN11: the payments of the year the transactions mark qualified (Fidelity's tax info detail, one mark per
+ * payment: shared/tax.ts) in the accounts of the page, against box 1B of Fidelity's Tax Info YTD summary of the same
+ * accounts. They agree to the cent unless a payment sits in both 1B and 1C or one read is behind the other. null without
+ * transactions of those accounts, or when both are zero
+ */
+export function qualifiedCheck(rows: readonly Txn[] | undefined, view: Pick<TaxPageView, 'year' | 'columns' | 'income'>): QualifiedCheck | null {
+  if (!rows || !view.columns.length) return null;
+  const mine = new Set(view.columns.map((c) => c.account.number));
+  let seen = false;
+  let sum = 0;
+  rows.forEach((r) => {
+    if (!mine.has(r.account)) return;
+    seen = true;
+    // the tax info names a payment by its "as of" day when it has one (markQualified)
+    if (!r.cancelled && r.qualified === 'yes' && (r.traded ?? r.date).slice(0, 4) === view.year) sum += r.net;
+  });
+  const marked = cents(sum);
+  const box1b = cents(view.income.qualified);
+  if (!seen || (marked === 0 && box1b === 0)) return null;
+  return { marked, box1b, holds: Math.abs(marked - box1b) < 0.005 };
 }
