@@ -58,14 +58,18 @@ export function taxRequest(accounts: ReadonlyArray<{ number: string }>, year: nu
 }
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
+const amountOf = (v: unknown): number => { const n = typeof v === 'number' ? v : Number(str(v).replace(/[$,]/g, '')); return Number.isFinite(n) ? Math.abs(n) : 0; };
 /**
  * The marks of one answer: its dated payment lines (recordType C) of box 1B or 1C. Totals and per-security sums (A, B)
- * and other boxes are left out. Throws when the answer has no accounts list (Fidelity changed it)
+ * and other boxes are left out. Throws when the answer has no accounts list (Fidelity changed it). `conflicts`: the
+ * payments listed in both boxes (review FIN11: after the 1099 a $10 payment may be $8 in 1B and $2 in 1C); one mark per
+ * payment, so the box with more dollars wins, and the Taxes page checks the marked sum against box 1B
  */
-export function parseTaxDetail(json: unknown): TaxMarks {
+export function parseTaxDetail(json: unknown): { marks: TaxMarks; conflicts: number } {
   const list = (json as { data?: { getTaxInfoDetail?: { taxActivityDetails?: { acctDetails?: unknown } } } } | null)?.data?.getTaxInfoDetail?.taxActivityDetails?.acctDetails;
   if (!Array.isArray(list)) throw new Error('tax info: no acctDetails in the answer');
-  const marks: TaxMarks = {};
+  // dollars per payment and box, then one mark each
+  const dollars: Record<string, Partial<Record<Qualified, number>>> = {};
   list.forEach((a) => {
     const account = str((a as { acctNum?: unknown } | null)?.acctNum);
     const items = (a as { taxIncomeDetails?: unknown } | null)?.taxIncomeDetails;
@@ -75,10 +79,20 @@ export function parseTaxDetail(json: unknown): TaxMarks {
       const mark = BOX[str(it.boxNumber)];
       const day = str(it.entryDate).slice(0, 10);
       const cusip = str(it.cusip);
-      if (it.recordType === 'C' && mark && cusip && /^\d{4}-\d\d-\d\d$/.test(day)) marks[taxKey(account, day, cusip)] = mark;
+      if (it.recordType !== 'C' || !mark || !cusip || !/^\d{4}-\d\d-\d\d$/.test(day)) return;
+      const key = taxKey(account, day, cusip);
+      const d = dollars[key] ?? (dollars[key] = {});
+      d[mark] = (d[mark] ?? 0) + amountOf(it.transactionAmount);
     });
   });
-  return marks;
+  const marks: TaxMarks = {};
+  let conflicts = 0;
+  Object.keys(dollars).forEach((k) => {
+    const { yes, no } = dollars[k]!;
+    if (yes !== undefined && no !== undefined) conflicts += 1;
+    marks[k] = no === undefined || (yes !== undefined && yes >= no) ? 'yes' : 'no';
+  });
+  return { marks, conflicts };
 }
 
 /**

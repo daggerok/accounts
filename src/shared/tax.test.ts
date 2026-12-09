@@ -25,8 +25,16 @@ test('the marks: dated payment lines of box 1B and 1C, sums and other boxes left
     ] },
     { acctNum: 'T2', taxIncomeDetails: [{ ...item('1C', 'C', null, '2026-04-01'), cusip: 123456789 }] },
   ]));
-  expect(marks).toEqual({ 'T1|2026-03-02|C0000AAA1': 'yes', 'T1|2026-03-02|C0000BBB2': 'no', 'T2|2026-04-01|123456789': 'no' });
+  expect(marks).toEqual({ marks: { 'T1|2026-03-02|C0000AAA1': 'yes', 'T1|2026-03-02|C0000BBB2': 'no', 'T2|2026-04-01|123456789': 'no' }, conflicts: 0 });
   expect(() => parseTaxDetail({ data: {} })).toThrow('no acctDetails');
+  // review FIN11: a payment listed in both boxes (after the 1099: $8.00 in 1B, $2.00 in 1C) is one conflict, the bigger part
+  // gives the mark; a second line of the same box adds up ($1.50 + $1.50 in 1C beat $2.00 in 1B)
+  const split = parseTaxDetail(answer([{ acctNum: 'T1', taxIncomeDetails: [
+    item('1B', 'C', 'C0000AAA1', '2026-03-02', '8.00'), item('1C', 'C', 'C0000AAA1', '2026-03-02', '2.00'),
+    item('1C', 'C', 'C0000BBB2', '2026-03-02', '1.50'), item('1B', 'C', 'C0000BBB2', '2026-03-02', '2.00'), item('1C', 'C', 'C0000BBB2', '2026-03-02', '1.50'),
+    item('1C', 'C', 'C0000CCC3', '2026-03-02', '5.00'),
+  ] }]));
+  expect(split).toEqual({ marks: { 'T1|2026-03-02|C0000AAA1': 'yes', 'T1|2026-03-02|C0000BBB2': 'no', 'T1|2026-03-02|C0000CCC3': 'no' }, conflicts: 2 });
   expect(() => parseTaxDetail(null)).toThrow();
 });
 
