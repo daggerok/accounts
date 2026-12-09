@@ -73,6 +73,10 @@ test('the 50% guard and the spellings of the ranges pick the candles too', () =>
   expect(pickCandles('BRK/B', 40, [undefined, src])).toBe(entry('CCCC'));
   expect(pickCandles('BRK/B', 400, [src])).toBeNull();
   expect(pickCandles('BRK/B', undefined, [src])).toBe(entry('CCCC'));
+  // the split guard of the ranges (review FIN9): CCCC closed at 39 on Tue Jun 30; on Wed a 2:1 split (last price and
+  // Fidelity's adjusted previous close 19.50) skips it, a -9% day (35.49 after a previous close of 39) keeps it
+  expect(pickCandles('BRK/B', 19.5, [src], '2026-07-01', 19.5)).toBeNull();
+  expect(pickCandles('BRK/B', 35.49, [src], '2026-07-01', 39)).toBe(entry('CCCC'));
 });
 
 test('the New York date and the session: a weekend reads the next Monday, a late evening in UTC is still the day before', () => {

@@ -5,7 +5,7 @@
 // the feed parser and the pure rules (sessionDate, candleView, candleSignals, athView) the Positions columns PDL % ... PYH %,
 // ATH % and Sweep are drawn from. Framework free; every date is a `YYYY-MM-DD` string, its math in UTC (shared/dates.ts)
 import { addDays, addMonths } from './dates';
-import { pickEntry, type RangeSource } from './price-ranges';
+import { pickEntry, splitGuard, type RangeSource } from './price-ranges';
 
 export type Timeframe = 'D' | 'W' | 'M' | 'Q' | 'Y';
 const TIMEFRAMES: readonly Timeframe[] = ['D', 'W', 'M', 'Q', 'Y'];
@@ -231,5 +231,9 @@ export function parseCandlesFeed(json: unknown, source: RangeSource): Record<str
 /** an entry back in the feed's shape (no source), for the cache */
 export const feedEntry = (e: SymbolCandles): Omit<SymbolCandles, 'source'> => ({ asOf: e.asOf, close: e.close, since: e.since, D: e.D, W: e.W, M: e.M, Q: e.Q, Y: e.Y, ath: e.ath });
 
-/** the candles of one symbol from the first source that has it, with the 50% guard of the ranges (shared/price-ranges.ts pickEntry) */
-export const pickCandles = (symbol: string, lastPrice: number | undefined, sources: ReadonlyArray<Record<string, SymbolCandles> | undefined>): SymbolCandles | null => pickEntry(symbol, lastPrice, sources);
+/**
+ * the candles of one symbol from the first source that has it, with the 50% guard of the ranges and, given `today` and
+ * Fidelity's previous close, their split guard (shared/price-ranges.ts pickEntry, splitGuard)
+ */
+export const pickCandles = (symbol: string, lastPrice: number | undefined, sources: ReadonlyArray<Record<string, SymbolCandles> | undefined>, today?: string, prevClose?: number): SymbolCandles | null =>
+  pickEntry(symbol, lastPrice, sources, splitGuard(lastPrice, prevClose, today));

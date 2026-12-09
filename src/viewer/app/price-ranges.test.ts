@@ -111,6 +111,11 @@ test('the positions get their ranges: own feeds before Fidelity, a wrong match s
   const gone = withRanges(out, { ...state, bySource: { stocks: {}, etfs: state.bySource.etfs } }, fidelity, '2026-12-07');
   expect(gone[0]!.ranges).toBeUndefined();
   expect('ranges' in gone[0]!).toBe(false);
+  // review FIN9: AAAA split 2:1 overnight, Fidelity's last price and previous close are 5.25, the feed still says 10
+  const split = withRanges([{ ...pos('AAAA', 5.25), lastPriceChange: 0 }], state, fidelity, '2026-12-07');
+  expect(split[0]!.ranges).toBeUndefined();
+  // a -9% day keeps it: last price 9.10, change -0.90, previous close 10
+  expect(withRanges([{ ...pos('AAAA', 9.1), lastPriceChange: -0.9 }], state, fidelity, '2026-12-07')[0]!.ranges!.source).toBe('stocks');
 });
 
 // review FIN5: every feed of a symbol late -> no ranges, and the tooltip says where the newest one ends
