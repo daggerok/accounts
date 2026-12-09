@@ -7,7 +7,7 @@ import { mergeOn, toggleMerge } from '../app/merge';
 import { prefs, setPrefs } from '../app/prefs';
 import { clockTime } from '../app/format';
 import { MergeIcon } from './icons';
-import { useStore } from './useStore';
+import { usePrefs, useStore } from './useStore';
 
 // The icon switches: one round button whose icon is its state, a click moves to the next one (owner 2026-11-25, about
 // the two-sided 🔕 🔔 slider in ⚙️: "I want to have a toggle which changing icon, like light/dark/auto theme"). The
@@ -88,7 +88,7 @@ export function NotifyButton({ userscript }: { userscript: string | null }) {
  */
 // `here`: Positions is the page drawn (the page of the tree or its reference copy); `open`: opens it where the tabs are
 export function MergeButton({ accounts, here, open, className = '' }: { accounts: number; here: boolean; open: () => void; className?: string }) {
-  const pr = useStore(prefs);
+  const pr = usePrefs('merge');
   useStore(lang);
   const several = accounts > 1;
   const on = mergeOn(pr.merge, accounts);

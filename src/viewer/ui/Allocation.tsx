@@ -10,7 +10,7 @@ import { pct, usd } from '../app/format';
 import { BarsIcon, PieIcon } from './icons';
 import { Toggle } from './Toggle';
 import type { HeadColumn } from './TypedHead';
-import { useStore } from './useStore';
+import { usePrefs } from './useStore';
 import { ZoomTable } from './ZoomTable';
 import { TONE_CLASS } from './taxTone';
 
@@ -21,7 +21,7 @@ const noteClass = (s: Slice): string => (s.noteTone ? TONE_CLASS[s.noteTone] : '
 // bars or a donut, each card its own choice (remembered by card id), switched with the morph animation
 const viewOf = (views: Record<string, 'bars' | 'pie'>, id: string): 'bars' | 'pie' => views[id] ?? 'pie';
 export function ViewSwitch({ id }: { id: string }) {
-  const pr = useStore(prefs);
+  const pr = usePrefs('views');
   return (
     <Toggle value={viewOf(pr.views, id)} label={t('Chart view')} a={{ value: 'pie', text: <PieIcon />, title: t('Show as donut') }} b={{ value: 'bars', text: <BarsIcon />, title: t('Show as bars') }}
       onChange={(v) => animate(() => setPrefs({ views: { ...prefs.get().views, [id]: v } }))} />
@@ -32,7 +32,7 @@ export function ViewSwitch({ id }: { id: string }) {
 const named = (slices: Slice[]): Slice[] => slices.map((s) => (s.outside ? { ...s, name: t('Other') } : s));
 
 export function Allocation({ id, slices }: { id: string; slices: Slice[] }) {
-  const pr = useStore(prefs);
+  const pr = usePrefs('views');
   return viewOf(pr.views, id) === 'pie' ? <Donut slices={named(slices)} otherName={t('Other')} /> : <Bars slices={named(slices)} />;
 }
 
@@ -67,7 +67,7 @@ function AllocationTable({ slices }: { slices: Slice[] }) {
 }
 
 export function AllocationBig({ id, slices }: { id: string; slices: Slice[] }) {
-  const pr = useStore(prefs);
+  const pr = usePrefs('views');
   if (viewOf(pr.views, id) !== 'pie') return <Bars slices={named(slices)} all />;
   return (
     <div className="grid items-start gap-6 md:grid-cols-2">

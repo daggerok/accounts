@@ -6,13 +6,13 @@ import { filterRows, mapCounts, mapRows, mergeLogs, type MapRow } from '../app/n
 import { NOTICE_FILTERS, type NoticeFilter } from '../app/notice-filter';
 import { clearNoticeLogs, ownNoticeLog, scriptNoticeLog } from '../app/notice-logs';
 import { closeNotices } from '../app/notices-page';
-import { prefs, setPrefs } from '../app/prefs';
+import { setPrefs } from '../app/prefs';
 import { Card } from './Card';
 import { readTime } from '../app/format';
 import { CORNER_BUTTON, CloseIcon } from './icons';
 import { NoticeDot, NoticeSiteLabel, useNoticeLines } from './NoticeParts';
 import { Pills } from './Pills';
-import { useStore } from './useStore';
+import { usePref, useStore } from './useStore';
 
 // The notifications map at #notices (owner 2026-12-05: "collect all out possible different kinds of notifications and
 // create a little audit page for them as a map, so each time new notification will arrive it will override previous and
@@ -50,7 +50,7 @@ function Row({ row }: { row: MapRow }) {
 
 export function NoticesMap() {
   useStore(lang);
-  const filter = useStore(prefs).noticesFilter;
+  const filter = usePref('noticesFilter');
   const script = useStore(scriptNoticeLog);
   const own = useStore(ownNoticeLog);
   const rows = useMemo(() => mapRows(mergeLogs(script, own)), [script, own]);

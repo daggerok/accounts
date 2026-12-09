@@ -4,7 +4,7 @@ import type { Account, Dataset } from '../../shared/model';
 import { rulesFor } from '../../shared/tax-rules-2026';
 import type { TypedColumn } from '../../shared/typed-columns';
 import { t } from '../app/i18n';
-import { prefs, setPrefs } from '../app/prefs';
+import { setPrefs } from '../app/prefs';
 import { pulseKey, type PulseMark } from '../app/pulse';
 import { payOfYear } from '../../shared/adp/workforce';
 import { workforce } from '../app/data';
@@ -21,7 +21,7 @@ import { noteText } from './taxNotes';
 import { TotalTaxCard } from './TotalTax';
 import { Pills } from './Pills';
 import type { HeadColumn } from './TypedHead';
-import { useStore } from './useStore';
+import { usePrefs, useStore } from './useStore';
 import { ZoomTable } from './ZoomTable';
 
 // Fidelity Taxes (owner 2026-12-03: "I have a buffer about [amount] but this is exactly info what I want to
@@ -36,7 +36,7 @@ const SCRIPT_WITH_SUMMARY = '0.1.89';
 // `pay`: while the scope tree shows the Work leaf, the Total Tax Summary first (ui/TotalTax.tsx) and the ADP Workforce pay
 // of the same year as the last card (ui/PayTaxes.tsx); the reference copy of Fidelity Taxes never passes it
 export const Taxes = memo(function Taxes({ ds, accounts, pay }: { ds: Dataset; accounts: Account[]; pay?: boolean }) {
-  const pr = useStore(prefs);
+  const pr = usePrefs('taxYear');
   const h = useStore(household);
   const years = useMemo(() => taxYears(ds.taxSummary), [ds.taxSummary]);
   const year = shownYear(years, pr.taxYear);

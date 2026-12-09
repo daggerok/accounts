@@ -48,7 +48,7 @@ import { SummaryViewSwitch } from './SummaryViewSwitch';
 import { useUserscriptVersion } from './useUserscriptVersion';
 import { ReferenceNote, SiteMap } from './SiteMap';
 import { goPage, goReference, useRoute } from './useRoute';
-import { useStore } from './useStore';
+import { usePrefs, useStore, useStorePick } from './useStore';
 import { useTheme } from './useTheme';
 import { PHONE_QUERY, useMedia } from './useMedia';
 import { useSweepNotice } from './useSweepNotice';
@@ -67,7 +67,7 @@ const accountsOf = (accounts: Account[], leaves: ReadonlySet<string>): Account[]
 export function App() {
   const theme = useTheme();
   const language = useStore(lang);
-  const pr = useStore(prefs);
+  const pr = usePrefs('accountOrder', 'adpHidden', 'collapsed', 'groupOrder', 'scope', 'tab');
   const { ds: rawDs, error } = useStore(dataset);
   const txns = useStore(transactions);
   const adp = useStore(adpHistory);
@@ -107,7 +107,7 @@ export function App() {
   // what the tabs and the phone's line of pages show: the reference copies on a reference copy, else the pages of the tree
   const open: string | null = reference ?? page;
   const adpRef = !!reference && referenceSource(reference) === 'adp';
-  const g = useStore(sheets);
+  const g = useStorePick(sheets, ['connected', 'busy', 'error', 'checked']);
   useStore(loginSaved);
   const watch = useStore(watching);
   const chosen = useStore(watchChosen);
@@ -202,8 +202,9 @@ export function App() {
     return () => clearTimeout(timer);
   }, [flat]);
   // nothing ticked shows the same as everything ticked (owner 2026-11-24): the boxes stay clear, the numbers are all.
-  // Kept from draw to draw: App draws again on every status message of the script and every Sheets log line, and a new
-  // list made Summary and Positions work every number out again
+  // Kept from draw to draw: App still draws again on a status message of the script or a change of the saved choices it
+  // reads (since review RE2 it no longer follows every Sheets log line or pill click), and a new list made Summary and
+  // Positions work every number out again
   const shownSet = useMemo(() => new Set(leaves), [leafKey]);
   const accounts = useMemo(() => (ds ? accountsOf(ds.accounts, shownSet) : NO_ACCOUNTS), [ds, shownSet]);
   // a reference copy of a Fidelity page has its own strip of today: the Fidelity accounts only, the Fidelity part of the

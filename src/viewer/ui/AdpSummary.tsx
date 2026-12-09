@@ -7,7 +7,7 @@ import { adpSlices, fundInfo } from '../app/adp-fund';
 import { adpRows, adpShown, sourceTone, taxSlices, type AdpRow, type AdpSourceChip, type SourceKey } from '../app/adp-sources';
 import { TONE_CLASS } from './taxTone';
 import { lang, t } from '../app/i18n';
-import { prefs, setPrefs } from '../app/prefs';
+import { setPrefs } from '../app/prefs';
 import { shownSpans, spanBounds, type Span } from '../app/spans';
 import { CARD_CHART_HEIGHT, PnlRows } from './BalanceChart';
 import { BalanceCard } from './BalanceCard';
@@ -19,7 +19,7 @@ import { pulseKey, type PulseMark } from '../app/pulse';
 import { qty, usd } from '../app/format';
 import { SpanPills, spanName } from './SpanPills';
 import { animate } from './animate';
-import { useStore } from './useStore';
+import { usePrefs, useStore } from './useStore';
 import { fitHeight, useFill, useFitColumn } from './useFill';
 import { useMedia } from './useMedia';
 
@@ -54,7 +54,7 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today, rest:
   const rows = useMemo(() => adpShown(store.rows, hidden), [store, hidden]);
   // each span's sums once (owner 2026-12-01: MTD QTD YTD 1Y All, each card shows the spans chosen on it)
   const sums = useMemo(() => new Map((['MTD', 'QTD', 'YTD', '1Y', 'All'] as const).map((s) => { const [from, to] = spanBounds(s, today); return [s, adpIn(rows, from, to)] as const; })), [rows, today]);
-  const pr = useStore(prefs);
+  const pr = usePrefs('adpContribSpans', 'adpIncomeSpans');
   const language = useStore(lang);
   const taxes = useMemo(() => taxSlices(sums.get('All')!, { roth: t('Roth'), pretax: t('Pre-tax'), employer: t('Employer') }, { free: t('Tax-free'), deferred: t('Tax-deferred') }), [sums, language]);
   const contribSpans = shownSpans(pr.adpContribSpans);

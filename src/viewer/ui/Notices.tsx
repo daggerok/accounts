@@ -6,10 +6,9 @@ import { closeNotice, notices } from '../app/data';
 import { moved } from '../app/flip';
 import { t } from '../app/i18n';
 import { noticeOrder, sameSpot, topNoticeSpot, type TopSpot } from '../app/notice-corner';
-import { prefs } from '../app/prefs';
 import { CORNER_BUTTON, CloseIcon } from './icons';
 import { NoticeDot, NoticeSiteLabel, useNoticeLines } from './NoticeParts';
-import { useStore } from './useStore';
+import { usePref, useStore } from './useStore';
 import { Z } from './layers';
 
 // The popups of 🔔 (shared/notice.ts; owner 2026-11-25: "success color - our theme, red color - error"): a success closes
@@ -84,7 +83,7 @@ const keyOf = (n: Notice): string => `${n.at}:${n.text}`;
 
 export function Notices() {
   const list = useStore(notices);
-  const at = useStore(prefs).noticesAt;
+  const at = usePref('noticesAt');
   // the popups on their way out, by key
   const [gone, setGone] = useState<readonly string[]>([]);
   const leave = useCallback((key: string) => setGone((g) => (g.indexOf(key) >= 0 ? g : g.concat(key))), []);

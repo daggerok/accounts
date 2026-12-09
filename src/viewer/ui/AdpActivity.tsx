@@ -7,12 +7,12 @@ import { adpTotals, type AdpStore } from '../../shared/adp/mykplan';
 import { adpRows, adpShown, type AdpSourceChip } from '../app/adp-sources';
 import { activityPeriods, earliestDay, inPeriod, shownActivityPeriod } from '../app/activity';
 import { t } from '../app/i18n';
-import { prefs, setPrefs } from '../app/prefs';
+import { setPrefs } from '../app/prefs';
 import { ActivityPeriods } from './ActivityPeriods';
 import { AdpHistoryTable } from './AdpHistoryTable';
 import { siteDate, usd } from '../app/format';
 import { useFill } from './useFill';
-import { useStore } from './useStore';
+import { usePrefs } from './useStore';
 
 // The ADP 401k history (owner 2026-11-30: "ADP Activity", every transaction since the beginning), from the sheet's
 // adp_mykplan_transactions: the same table as Fidelity Activity (ui/AdpHistoryTable.tsx: sort, filters, pick lists,
@@ -20,7 +20,7 @@ import { useStore } from './useStore';
 const CARD_PAD = 22;
 
 export const AdpActivity = memo(function AdpActivity({ store, hidden, today }: { store: AdpStore; hidden: readonly AdpSourceChip[]; today: string }) {
-  const pr = useStore(prefs);
+  const pr = usePrefs('adpActivityPeriod');
   const box = useRef<HTMLDivElement>(null);
   const { fill } = useFill(box, undefined, 240, true);
   // the rows of the money sources chosen in the navbar (app/adp-sources.ts), the newest first as on Fidelity Activity

@@ -19,7 +19,7 @@ import { spread } from './spread';
 import { pulseKey } from '../app/pulse';
 import { GROUP_GAP } from './Pills';
 import { QualifiedTag } from './QualifiedTag';
-import { useStore } from './useStore';
+import { usePrefs } from './useStore';
 import { useSymbolTax, useTaxSide } from './useSymbolTax';
 
 // Fidelity Reports (owner 2026-12-01: the reports of fidelity-reports, built from the positions this viewer already has,
@@ -30,7 +30,7 @@ const KIND_WORD = (): Record<string, string> => ({ fund: t('Funds'), stock: t('S
 const REPORT_NAME = (): Record<Report, string> => ({ watchlist: t('Watchlist'), investments: t('Investments'), dividends: t('Dividends'), drips: 'DRIPs' });
 
 export const Reports = memo(function Reports({ ds, accounts, title, today }: { ds: Dataset; accounts: Account[]; title: string; today: string }) {
-  const pr = useStore(prefs);
+  const pr = usePrefs('report', 'reportOf', 'reportTax');
   const report = pr.report;
   const kind = pr.reportOf[report] ?? 'all';
   const tax = pr.reportTax[report] ?? 'all';

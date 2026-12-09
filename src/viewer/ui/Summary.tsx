@@ -22,7 +22,7 @@ import { Allocation, AllocationBig, ViewSwitch } from './Allocation';
 import { DividendsTable } from './DividendsTable';
 import { RangeTable } from './RangeTable';
 import { prefs, setPrefs } from '../app/prefs';
-import { useStore } from './useStore';
+import { usePrefs, useStore } from './useStore';
 import { transactions } from '../app/data';
 import { taxLines, type IncomeTax } from '../app/income-tax';
 import { IncomeTaxBar, IncomeTaxRow } from './IncomeTaxSplit';
@@ -57,14 +57,14 @@ const INCOME_TILE = (): Record<MedianSpan, IncomeWords> => ({
 // Summary: cards of information like the Fidelity summary page, for the chosen scope, each card a Card (Card.tsx)
 // `title`: the name of what is shown (All accounts, a group, the accounts chosen), the Balance card's title; `today`: the
 // owner's date (localToday) from App, so the numbers move to the next day on App's first draw after midnight, as before
-// Memoised with stable props from App (the accounts under useMemo, the rest strings), so a status message of the script
-// or a line of the Sheets log, which draw App again, do not draw the cards again; each part of the numbers is worked out
+// Memoised with stable props from App (the accounts under useMemo, the rest strings), so a status message of the script,
+// which draws App again, does not draw the cards again; the saved choices are read field by field (usePrefs, review RE2); each part of the numbers is worked out
 // again only when its own inputs change (app/summary.ts)
 // `rest`: only the cards the Combined Summary cannot combine (Movers, Dividends, Income, Near a 52-week high or low, Sweeps), under it
 export const Summary = memo(function Summary({ ds, accounts, title, titleHint, today, rest }: { ds: Dataset; accounts: Account[]; title: string; titleHint?: string; today: string; rest?: boolean }) {
   // the words follow the language on their own: App drawing again no longer draws this
   useStore(lang);
-  const pr = useStore(prefs);
+  const pr = usePrefs('accountSort', 'dividendsOf', 'dividendsPastWindow', 'dividendsSize', 'dividendsSort', 'dividendsWhen', 'dividendsWindow', 'incomeOf', 'incomeSpans', 'moversBy', 'moversOf');
   const txns = useStore(transactions);
   const { tot, ps, n52, sectors, types, balance } = useMemo(() => summaryBase(ds, accounts), [ds, accounts]);
   // the money put in or taken out of the shown accounts, and the head's facts: Total return = the all-time P&L,

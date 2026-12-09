@@ -4,7 +4,7 @@ import type { Account, Dataset } from '../../shared/model';
 import { workforce } from '../app/data';
 import { t } from '../app/i18n';
 import { payView, payYears, type DeductionKey, type TaxKey, type WageKey } from '../app/pay-taxes';
-import { prefs, setPrefs } from '../app/prefs';
+import { setPrefs } from '../app/prefs';
 import { shownYear } from '../app/taxes-page';
 import { animate } from './animate';
 import { Card } from './Card';
@@ -14,7 +14,7 @@ import { sameUsd } from '../app/combined';
 import { siteDate, usd } from '../app/format';
 import { Pills } from './Pills';
 import { TotalTaxCard } from './TotalTax';
-import { useStore } from './useStore';
+import { usePref, useStore } from './useStore';
 
 // The ADP Workforce pay on the Taxes page (the scope tree plan: "All -> ADP -> ADP Workforce: salary, taxes, statements,
 // tax forms"; Taxes "ADP pay -> wages, deductions, withholding"): drawn while the Work leaf is shown, the year of the
@@ -109,7 +109,7 @@ export function PayCard({ year, pills }: { year: string; pills?: readonly string
  */
 export const PayTaxes = memo(function PayTaxes({ ds, accounts }: { ds: Dataset | null; accounts: readonly Account[] }) {
   const wf = useStore(workforce);
-  const chosen = useStore(prefs).taxYear;
+  const chosen = usePref('taxYear');
   const years = useMemo(() => payYears(wf), [wf]);
   const year = shownYear(years, chosen);
   return (
