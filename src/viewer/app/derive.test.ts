@@ -7,7 +7,7 @@ import type { Account } from '../../shared/model';
 import { buildDataset } from '../../shared/parse';
 import { kindOf } from '../../shared/security-kind';
 import { sortAccounts } from './account-order';
-import { asKind, movers, ofKind, positionsIn, securityKind, totalsOf } from './derive';
+import { accountsTotal, asKind, movers, ofKind, positionsIn, securityKind, totalsOf } from './derive';
 
 const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: 't' });
 
@@ -71,4 +71,15 @@ test('totalsOf: a zero balance or a missing cost basis gives no percent', () => 
   const b = totalsOf([acct('B', { balance: 110, todayGl: 10, totalGl: 20, costBasis: 100 })]);
   expect(b.todayGlPct).toBeCloseTo(10);
   expect(b.totalGlPct).toBeCloseTo(20);
+});
+
+test('accountsTotal: the Accounts card total line only for two or more accounts, its percents from the sums', () => {
+  expect(accountsTotal([])).toBeNull();
+  expect(accountsTotal([acct('A', { balance: 110, todayGl: 10, totalGl: 20, costBasis: 100 })])).toBeNull();
+  const two = accountsTotal([acct('A', { balance: 110, todayGl: 10, totalGl: 20, costBasis: 100 }), acct('B', { balance: 90, todayGl: -5, totalGl: -30, costBasis: 120 })])!;
+  expect(two.balance).toBe(200);
+  expect(two.todayGl).toBe(5);
+  expect(two.todayGlPct).toBeCloseTo((5 / 195) * 100); // of the value before today: 200 - 5
+  expect(two.totalGl).toBe(-10);
+  expect(two.totalGlPct).toBeCloseTo((-10 / 220) * 100); // of the summed cost basis
 });
