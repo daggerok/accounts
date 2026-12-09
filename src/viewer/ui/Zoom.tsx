@@ -28,7 +28,9 @@ const CARD_TOOLS = 'order-3 w-full flex-wrap justify-end sm:order-2 sm:ml-auto s
 // A phone: the title, `sub` and ✕ on the first line, the tools centred on the second, one line that never wraps
 const FLOW_HEAD = 'sm:grid sm:grid-cols-[minmax(var(--zoom-side,0px),1fr)_minmax(0,auto)_minmax(var(--zoom-side,0px),1fr)]';
 const FLOW_TITLE = 'contents sm:flex sm:min-w-0 sm:items-center sm:gap-x-3';
-const FLOW_TOOLS = 'order-3 w-full min-w-0 flex-nowrap justify-center sm:order-2 sm:w-auto';
+// min-h-7: the sections strip is 28 px (its scroll row keeps 2 px of room for the focus ring), the chart controls 24 px
+// on a phone (no switch there): the line keeps 28 px on both views, so the head never changes height (measured 52 vs 56)
+const FLOW_TOOLS = 'order-3 min-h-7 w-full min-w-0 flex-nowrap justify-center sm:order-2 sm:w-auto';
 /** the look of the smaller line after a window's title (`sub`), also for measuring it in an invisible copy */
 export const ZOOM_SUB = 'text-sm text-muted';
 
