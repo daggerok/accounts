@@ -258,7 +258,7 @@ export function onWorkforceSignin(): void {
       gmSet(WORKFORCE_SSO_KEY, nextRound(round, step, now));
       if (asked) gmDelete(WORKFORCE_COMMAND_KEY); // taken here: the read follows once the tab is on Workforce
       gmSet(ADP_COMMAND_KEY, JSON.stringify({ mode: 'sync', at: now }));
-      openAdpTab(true);
+      void openAdpTab(true);
       badge.status('~ADP Workforce asks to sign in: mykplan signs in first (the saved login is typed there), then this tab goes on to Workforce');
       shown = 'wait';
       return;

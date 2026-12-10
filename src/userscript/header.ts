@@ -67,6 +67,11 @@ export function userscriptHeader(version: string, dev = false): string {
     // 👀 opens the 401k tab beside the Fidelity one (a page may open only one window per click)
     '// @grant        GM_openInTab',
     '// @grant        window.focus',
+    // one tab per site (tab-registry.ts): each tab's object lives until the tab closes, a superseded tab closes itself
+    '// @grant        GM_getTab',
+    '// @grant        GM_saveTab',
+    '// @grant        GM_getTabs',
+    '// @grant        window.close',
     // the worker id of ADP Workforce lives in the page's own window (workforce-sync.ts workerIdOf), read only
     '// @grant        unsafeWindow',
     '// @connect      sheets.googleapis.com',

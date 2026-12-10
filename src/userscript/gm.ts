@@ -7,6 +7,9 @@ declare const GM_getValue: ((key: string, def?: unknown) => unknown) | undefined
 declare const GM_setValue: ((key: string, value: unknown) => void) | undefined;
 declare const GM_deleteValue: ((key: string) => void) | undefined;
 declare const GM_openInTab: ((url: string, options?: { active?: boolean; insert?: boolean; setParent?: boolean }) => unknown) | undefined;
+declare const GM_getTab: ((fn: (tab: unknown) => void) => void) | undefined;
+declare const GM_saveTab: ((tab: unknown) => void) | undefined;
+declare const GM_getTabs: ((fn: (tabs: Record<string, unknown>) => void) => void) | undefined;
 declare const GM_addValueChangeListener: ((key: string, fn: (name: string, oldValue: unknown, newValue: unknown, remote: boolean) => void) => number) | undefined;
 
 // the script's own copy of the last read (written to the sheet from it); the viewer never gets it directly
@@ -65,6 +68,27 @@ export function gmWatch(key: string, fn: (value: unknown) => void): void {
 export function gmOpenTab(url: string): boolean {
   try { if (typeof GM_openInTab === 'function') { GM_openInTab(url, { active: false, insert: true, setParent: true }); return true; } } catch { /* not available */ }
   return false;
+}
+
+/** this tab's own object (tab-registry.ts), {} when the manager has none; never waits more than a second */
+export const gmGetTab = (): Promise<unknown> => new Promise((done) => {
+  try { if (typeof GM_getTab === 'function') { const t = setTimeout(() => done({}), 1000); GM_getTab((tab) => { clearTimeout(t); done(tab ?? {}); }); return; } } catch { /* not available */ }
+  done({});
+});
+
+export function gmSaveTab(tab: unknown): void {
+  try { if (typeof GM_saveTab === 'function') GM_saveTab(tab); } catch { /* not available */ }
+}
+
+/** the objects of every open tab of the script ({ tab id: object }), {} when the manager has none */
+export const gmGetTabs = (): Promise<Record<string, unknown>> => new Promise((done) => {
+  try { if (typeof GM_getTabs === 'function') { const t = setTimeout(() => done({}), 1000); GM_getTabs((tabs) => { clearTimeout(t); done(tabs ?? {}); }); return; } } catch { /* not available */ }
+  done({});
+});
+
+/** closes this tab (@grant window.close lets a userscript close a tab it did not open with window.open) */
+export function closeThisTab(): void {
+  try { window.close(); } catch { /* not allowed */ }
 }
 
 export function gmDelete(key: string): void {

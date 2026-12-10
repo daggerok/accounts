@@ -4,13 +4,15 @@
 import { clock } from '../shared/dates';
 import { type Badge, type PanelHooks } from './badge';
 import { act } from './audit';
+import { SCOPE_401K, SCOPE_ADP, SCOPE_FIDELITY, SCOPE_PAY } from '../shared/action-log';
 import { livesText, parseSessionLives, sessionAlive, sessionEnded } from './session-life';
-import { SHEETS_KEY, gmDelete, gmGet, gmOpenTab, gmSet, gmWatch } from './gm';
+import { SHEETS_KEY, closeThisTab, gmDelete, gmGet, gmGetTab, gmGetTabs, gmOpenTab, gmSaveTab, gmSet, gmWatch } from './gm';
 import { mayLead, shouldOpenTab, type Lead } from './adp-sync';
 import { WORKFORCE_URL } from './header';
 import { MYKPLAN_ROOT, SUMMARY_URL } from '../shared/sites';
 import { clearDown, downFor, parseDown, type Down } from './adp-down';
-import { lastBeat, withBeat, withoutBeat } from './tab-beat';
+import { beatsOf, lastBeat, withBeat, withoutBeat } from './tab-beat';
+import { markOf, openedByScript, otherBeats, superseded, tabHeld } from './tab-registry';
 import { openWorkforceNow } from './workforce-sync';
 import { mergeReport, type Finding, type Report } from '../shared/contract';
 import { NOTICE_KEY, NOTICE_LOG_KEY, NOTIFY_KEY, noticeOf, type NoticeLevel, type NoticeSite } from '../shared/notice';
@@ -129,10 +131,60 @@ export const ADP_ME = PAGE_ID;
  * goes, so another live tab of the site still counts (tab-beat.ts)
  */
 export function beatTab(key: string): void {
-  const beat = () => gmSet(key, withBeat(gmGet<unknown>(key, null), PAGE_ID, Date.now()));
+  let mine = 0; // this page's last beat of the mark
+  const beat = () => {
+    const now = Date.now();
+    const before = mine;
+    mine = now;
+    gmSet(key, withBeat(gmGet<unknown>(key, null), PAGE_ID, now));
+    pageBeats[key] = now;
+    void tabState(key).then((t) => {
+      gmSaveTab({ page: PAGE_ID, beats: { ...pageBeats }, byScript: t.byScript });
+      // the gap since this page's last beat, on its first beat since the tab's previous page (a discarded tab reloads)
+      const last = before || t.prev[key] || 0;
+      const others = Object.entries(beatsOf(gmGet<unknown>(key, null))).filter(([id]) => id !== PAGE_ID).map(([, at]) => at);
+      if (closing || !superseded({ byScript: t.byScript, mine: last, others, now, fresh: ADP_TAB_FRESH_MS })) return;
+      closing = true;
+      act(SITE_OF[key] ?? key, SCOPE_OF[key] ?? SCOPE_ADP, 'extra tab closed', 'ok', `${SITE_OF[key] ?? key}: this tab woke after ${Math.round((now - last) / 60_000)} min (Chrome froze or discarded it) while another tab of the site works`);
+      closeThisTab();
+    });
+  };
   beat();
   setInterval(beat, 60_000);
+  // a tab Chrome froze gets 'resume' before its timers run again: the check comes before the site's own idle timer
+  document.addEventListener('resume', beat);
   window.addEventListener('pagehide', () => gmSet(key, withoutBeat(gmGet<unknown>(key, null), PAGE_ID)));
+}
+// One tab per site (tab-registry.ts): the marks this page beats, kept in its tab's Tampermonkey object, and whether the
+// script opened the tab (decided on its first page from the opener's time of that site)
+const pageBeats: Record<string, number> = {};
+let closing = false;
+let tabReady: Promise<{ byScript: boolean; prev: Record<string, number> }> | null = null;
+const SITE_OF: Record<string, string> = { [ADP_TAB_KEY]: 'mykplan', [WORKFORCE_TAB_KEY]: 'ADP Workforce', [FIDELITY_TAB_KEY]: 'Fidelity' };
+const OPENED_OF: Record<string, string> = { [ADP_TAB_KEY]: ADP_OPENED_KEY, [WORKFORCE_TAB_KEY]: WORKFORCE_OPENED_KEY, [FIDELITY_TAB_KEY]: FIDELITY_OPENED_KEY };
+const SCOPE_OF: Record<string, string> = { [ADP_TAB_KEY]: SCOPE_401K, [WORKFORCE_TAB_KEY]: SCOPE_PAY, [FIDELITY_TAB_KEY]: SCOPE_FIDELITY };
+function tabState(key: string): Promise<{ byScript: boolean; prev: Record<string, number> }> {
+  tabReady ??= gmGetTab().then((raw) => {
+    const mark = markOf(raw);
+    const opened = OPENED_OF[key];
+    const byScript = openedByScript({ mark, historyLength: history.length, openedAt: opened ? gmGet<number>(opened, 0) : 0, now: Date.now() });
+    return { byScript, prev: mark.page === PAGE_ID ? {} : mark.beats ?? {} };
+  });
+  return tabReady;
+}
+/** a tab of the site is open, also one Chrome froze (it does not beat but Tampermonkey still lists it) */
+const siteHeld = async (key: string): Promise<boolean> => tabHeld(otherBeats(await gmGetTabs(), key, PAGE_ID), Date.now());
+/**
+ * a mykplan tab the script opened that is not the lead while the lead works: it stays out of the way (closes) instead of
+ * signing in again, which would end the lead's session too (owner 2026-12-10: a Log Off after a few good sign-ins)
+ */
+export async function spareAdpTab(): Promise<boolean> {
+  const t = await tabState(ADP_TAB_KEY);
+  if (!t.byScript || adpLeads() || mayLead(gmGet<unknown>(ADP_LEAD_KEY, null), ADP_ME, Date.now())) return false;
+  closing = true;
+  act('mykplan', SCOPE_401K, 'extra tab closed', 'ok', 'mykplan: a second mykplan tab ended its session while the lead tab works');
+  closeThisTab();
+  return true;
 }
 /** the newest beat of any live tab of a site */
 export const tabSeen = (key: string): number => lastBeat(gmGet<unknown>(key, null));
@@ -163,30 +215,31 @@ export function siteWorks(site: 'mykplan' | 'workforce'): void {
   const told = gmGet<{ site?: unknown } | null>(ADP_DOWN_NOTICED_KEY, null);
   if (told && (told.site === site || told.site === 'both')) gmDelete(ADP_DOWN_NOTICED_KEY);
 }
-export function openFidelityTab(): void {
-  const now = Date.now();
-  if (!shouldOpenTab({ seen: tabSeen(FIDELITY_TAB_KEY), openedAt: gmGet<number>(FIDELITY_OPENED_KEY, 0), now, fresh: ADP_TAB_FRESH_MS })) return;
-  gmSet(FIDELITY_OPENED_KEY, now);
+export async function openFidelityTab(): Promise<void> {
+  const may = () => shouldOpenTab({ seen: tabSeen(FIDELITY_TAB_KEY), openedAt: gmGet<number>(FIDELITY_OPENED_KEY, 0), now: Date.now(), fresh: ADP_TAB_FRESH_MS });
+  if (!may() || await siteHeld(FIDELITY_TAB_KEY) || !may()) return;
+  gmSet(FIDELITY_OPENED_KEY, Date.now());
   gmOpenTab(SUMMARY_URL); // the start page first, Positions after the sign-in (entry.ts)
 }
-export function openAdpTab(asked = false): boolean {
-  const now = Date.now();
+export async function openAdpTab(asked = false): Promise<boolean> {
   if (downNow('mykplan')) return false; // ADP is down for maintenance (onSorry): no new tab until then
-  if (!shouldOpenTab({ seen: tabSeen(ADP_TAB_KEY), openedAt: gmGet<number>(ADP_OPENED_KEY, 0), now, fresh: ADP_TAB_FRESH_MS, asked })) return false;
-  gmSet(ADP_OPENED_KEY, now);
+  const may = () => shouldOpenTab({ seen: tabSeen(ADP_TAB_KEY), openedAt: gmGet<number>(ADP_OPENED_KEY, 0), now: Date.now(), fresh: ADP_TAB_FRESH_MS, asked });
+  // checked again after the tab list: another call may have opened one meanwhile
+  if (!may() || await siteHeld(ADP_TAB_KEY) || !may()) return false;
+  gmSet(ADP_OPENED_KEY, Date.now());
   gmOpenTab(MYKPLAN_ROOT); // the start page first (entry.ts)
   return true;
 }
 // the Workforce tab in the background, third, from a signed-in mykplan page (onMykplan): never while one beats or one was
 // opened in the last 5 minutes
-export function openWorkforceTab(s: { lead: boolean; watching: boolean; asked: boolean }): void {
-  const now = Date.now();
+export async function openWorkforceTab(s: { lead: boolean; watching: boolean; asked: boolean }): Promise<void> {
   if (downNow('workforce')) return; // ADP is down for maintenance (onSorry): no new tab until then
   // every Workforce page beats, its ADP sign-in too (role.ts workforceSignin; until 0.1.100 that page beat nothing, so
-  // each signed-in mykplan page that loaded 5 minutes later opened one more: the owner's three "Sign in | WF..." tabs)
-  const shouldOpen = shouldOpenTab({ seen: tabSeen(WORKFORCE_TAB_KEY), openedAt: gmGet<number>(WORKFORCE_OPENED_KEY, 0), now, fresh: ADP_TAB_FRESH_MS });
-  if (!openWorkforceNow({ ...s, shouldOpen })) return;
-  gmSet(WORKFORCE_OPENED_KEY, now);
+  // each signed-in mykplan page that loaded 5 minutes later opened one more: the owner's three "Sign in | WF..." tabs);
+  // a Workforce tab Chrome froze beats nothing but is still listed (siteHeld)
+  const may = () => openWorkforceNow({ ...s, shouldOpen: shouldOpenTab({ seen: tabSeen(WORKFORCE_TAB_KEY), openedAt: gmGet<number>(WORKFORCE_OPENED_KEY, 0), now: Date.now(), fresh: ADP_TAB_FRESH_MS }) });
+  if (!may() || await siteHeld(WORKFORCE_TAB_KEY) || !may()) return;
+  gmSet(WORKFORCE_OPENED_KEY, Date.now());
   gmOpenTab(WORKFORCE_URL); // the start page first, Pay & Tax Statements after the sign-in (goToPayPage)
 }
 // the live check of the contract with Fidelity (src/shared/contract.ts): the newest result per entry, for the panel and the viewer

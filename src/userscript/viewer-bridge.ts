@@ -32,10 +32,10 @@ export function onViewer(): void {
   // 👀 on keeps a mykplan tab open (owner 2026-12-07: "you must always do refreshes and keep it open active"): a tab
   // closed meanwhile opens again in the background once no ADP tab beat for ADP_TAB_FRESH_MS and none was opened in the
   // last ADP_OPEN_GAP_MS (openAdpTab, adp-sync.ts shouldOpenTab); until then only the viewer's 👀 or reload opened it
-  setInterval(() => {
+  setInterval(async () => {
     if (gmGet<boolean>(WATCH_KEY, false) !== true || !viewerOpens(gmGet<unknown>(VIEWER_SEEN_KEY, null), me)) return;
     const seenAt = tabSeen(ADP_TAB_KEY);
-    if (!openAdpTab()) return;
+    if (!(await openAdpTab())) return;
     const ago = seenAt ? `the last mykplan tab beat ${Math.round((Date.now() - seenAt) / 60_000)} min ago` : 'no mykplan tab was open';
     act('viewer', SCOPE_401K, 'mykplan tab opened again', 'ok', `${ago}: opened in the background (👀 on)`);
   }, 60_000);
@@ -85,7 +85,7 @@ export function onViewer(): void {
       gmSet(WORKFORCE_COMMAND_KEY, JSON.stringify({ mode: 'sync', at: Date.now() }));
       // a reload while 👀 is on and no mykplan tab is open opens one in the background: it takes the command on load
       // (owner 2026-11-30: "why we dont do a refresh for adp site on viewer refresh?")
-      if (fromThisPage(e) && gmGet<boolean>(WATCH_KEY, false) === true) { openAdpTab(); openFidelityTab(); }
+      if (fromThisPage(e) && gmGet<boolean>(WATCH_KEY, false) === true) { void openAdpTab(); void openFidelityTab(); }
     }
     // the viewer opens a site tab at its start page (entry.ts): the same mark as the script's own openings
     if (m.type === 'accounts:opened' && fromThisPage(e)) gmSet(m.site === 'fidelity' ? FIDELITY_OPENED_KEY : ADP_OPENED_KEY, Date.now());
@@ -93,7 +93,7 @@ export function onViewer(): void {
       gmSet(WATCH_KEY, m.on);
       // 👀 on opens both sources (owner 2026-11-30: "by clicking on eyes I want to open both tabs"): the viewer opens
       // Fidelity, the script opens mykplan in the background when no mykplan tab is open
-      if (m.on && fromThisPage(e)) openAdpTab(true);
+      if (m.on && fromThisPage(e)) void openAdpTab(true);
     }
     if (m.type === 'accounts:notify-set') gmSet(NOTIFY_KEY, m.on);
     if (m.type === 'accounts:request') { postRawToViewer('accounts:run', gmGet(RUN_KEY, null)); postRawToViewer('accounts:contract', gmGet(CONTRACT_KEY, null)); }

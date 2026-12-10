@@ -232,5 +232,5 @@ test('👀 keeps the ADP tabs alive: a GET of the same mykplan page, a reload of
   expect(workforce).toContain('keepAliveDue({ watching: watching(), lead: true, busy,');
   const viewer = /\nexport function onViewer\(\): void \{[\s\S]*?\n\}\n/.exec(read('viewer-bridge.ts'))![0];
   expect(viewer).toContain('viewerOpens(gmGet<unknown>(VIEWER_SEEN_KEY, null), me)');
-  expect(viewer).toContain('if (!openAdpTab()) return;'); // shouldOpenTab and ADP_OPEN_GAP_MS hold, never asked=true
+  expect(viewer).toContain('if (!(await openAdpTab())) return;'); // shouldOpenTab and ADP_OPEN_GAP_MS hold, never asked=true
 });
