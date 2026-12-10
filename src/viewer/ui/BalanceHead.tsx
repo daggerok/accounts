@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { t } from '../app/i18n';
 import type { returnFacts } from '../app/pnl';
 import { GainLoss } from './GainLoss';
-import { signedUsd, usd } from '../app/format';
+import { signedUsd, tone, usd } from '../app/format';
 
 // The head of a balance card, one look for Fidelity Summary and ADP Summary (owner 2026-11-30: "why we have so different
 // balance headers? fix it"): the balance big on the left with its change lines under it as a table with no borders
@@ -53,13 +53,14 @@ export function ChangeRow({ usd, pct, text, period, hint }: { usd: number | unde
  * dividends and losses, the money put in set aside), then its two parts, Growth and Dividends; `--` until known
  */
 // `afterTotal`: a row of the card's own right under Total return (Fidelity's Total G/L, owner 2026-12-08: "Below Total
-// return")
-export function ReturnFacts({ facts, afterTotal }: { facts: ReturnType<typeof returnFacts>; afterTotal?: ReactNode }) {
+// return"); `beforeGrowth`: Fidelity's Cost basis under Total G/L, then Growth in the gain or loss colour (owner 2026-12-10)
+export function ReturnFacts({ facts, afterTotal, beforeGrowth }: { facts: ReturnType<typeof returnFacts>; afterTotal?: ReactNode; beforeGrowth?: ReactNode }) {
   return (
     <>
       <FactRow name={t('Total return')} hint={t('Everything earned or lost: the balance minus the money put in')}>{facts.total === null ? '--' : <GainLoss usd={facts.total} pct={facts.pct} />}</FactRow>
       {afterTotal}
-      <FactRow name={t('Growth')} hint={t('Total return without the dividends: what the prices added')}>{facts.growth === null ? '--' : signedUsd(facts.growth)}</FactRow>
+      {beforeGrowth}
+      <FactRow name={t('Growth')} hint={t('Total return without the dividends: what the prices added')}>{facts.growth === null ? '--' : <span className={`num ${tone(facts.growth)}`}>{signedUsd(facts.growth)}</span>}</FactRow>
       <FactRow name={t('Dividends')} hint={t('Dividends and interest paid in')}>{facts.dividends === null ? '--' : usd(facts.dividends)}</FactRow>
     </>
   );
