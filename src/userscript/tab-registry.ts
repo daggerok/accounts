@@ -8,7 +8,10 @@
 // Tampermonkey keeps a small object per tab (GM_saveTab) until the tab closes, also while Chrome holds it frozen, and
 // lists them all (GM_getTabs). Each page of the script keeps there the beats of its site marks; a new tab of a site is
 // opened only when no tab holds that site's mark (a frozen one too, within TAB_STUCK_MS), and a tab the script opened
-// that wakes up after a pause while another tab of its site is alive closes itself
+// that wakes up after a pause while another tab of its site is alive closes itself.
+// A pause of the whole browser (the Mac slept: owner 2026-12-10, one more mykplan and Workforce tab after the laptop was
+// shut on the way to the library) stops every tab at once, the opener too: each tab keeps the pauses it saw in its
+// object (notePause), and a tab silent during them is not counted as silent (watchedSince), so it still holds its site
 export interface TabMark {
   /** the page that wrote the mark (common.ts PAGE_ID): a page skips its own mark */
   page?: string;
@@ -16,7 +19,13 @@ export interface TabMark {
   beats?: Record<string, number>;
   /** the script or the viewer opened this tab (decided on its first page, kept for every later page of the tab) */
   byScript?: boolean;
+  /** the pauses this tab saw (notePause), over all its pages */
+  pauses?: Pause[];
+  /** ms of the last tick of this tab's page: the next page of the tab counts the time from it as a pause when long */
+  tick?: number;
 }
+/** a stretch of time in which a page's timers did not run (the Mac slept, Chrome froze the page) */
+export interface Pause { from: number; to: number }
 
 /** a tab whose last beat is older than this is no longer counted, frozen or not (it stops holding its site) */
 export const TAB_STUCK_MS = 30 * 60 * 1000;
@@ -35,6 +44,12 @@ export function markOf(raw: unknown): TabMark {
     Object.entries(r.beats as Record<string, unknown>).forEach(([k, v]) => { if (typeof v === 'number' && Number.isFinite(v)) beats[k] = v; });
     out.beats = beats;
   }
+  if (Array.isArray(r.pauses)) {
+    out.pauses = (r.pauses as unknown[]).filter((p): p is Pause => !!p && typeof p === 'object'
+      && Number.isFinite((p as Pause).from) && Number.isFinite((p as Pause).to) && (p as Pause).from <= (p as Pause).to)
+      .map((p) => ({ from: p.from, to: p.to }));
+  }
+  if (typeof r.tick === 'number' && Number.isFinite(r.tick)) out.tick = r.tick;
   return out;
 }
 
@@ -46,9 +61,27 @@ export function otherBeats(tabs: unknown, key: string, page: string): number[] {
     .map((m) => m.beats![key]!);
 }
 
-/** a tab of the site is there: it beat within TAB_STUCK_MS (one Chrome froze stays counted that long) */
-export const tabHeld = (beats: readonly number[], now: number, stuck = TAB_STUCK_MS): boolean =>
-  beats.some((b) => now - b < stuck && b <= now + stuck);
+/** a gap between two ticks of a page longer than this is a pause (a hidden tab's timers run at least once a minute) */
+export const PAUSE_MS = 2 * 60 * 1000;
+/** pauses kept: those that ended within a day, the newest 20 */
+const PAUSE_KEEP_MS = 24 * 60 * 60 * 1000;
+const PAUSE_KEEP = 20;
+
+/** the pauses of a tab after a tick at `now` that came `now - last` after the one before */
+export const notePause = (pauses: readonly Pause[], last: number, now: number): Pause[] =>
+  (last > 0 && now - last > PAUSE_MS ? [...pauses, { from: last, to: now }] : [...pauses])
+    .filter((p) => now - p.to < PAUSE_KEEP_MS).slice(-PAUSE_KEEP);
+
+/** the time the opener's tab ran between a beat and now: its pauses left out */
+export const watchedSince = (beat: number, now: number, pauses: readonly Pause[]): number =>
+  pauses.reduce((ms, p) => ms - Math.max(0, Math.min(p.to, now) - Math.max(p.from, beat)), now - beat);
+
+/**
+ * a tab of the site is there: it beat within TAB_STUCK_MS of the time the opener's tab ran (one Chrome froze stays
+ * counted that long; the time the Mac slept is not counted, every tab slept with it)
+ */
+export const tabHeld = (beats: readonly number[], now: number, stuck = TAB_STUCK_MS, pauses: readonly Pause[] = []): boolean =>
+  beats.some((b) => watchedSince(b, now, pauses) < stuck && b <= now + stuck);
 
 /**
  * The first page of a tab tells whether the script opened it: no mark yet in the tab, a short history, and the opener
