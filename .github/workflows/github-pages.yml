@@ -34,9 +34,8 @@ jobs:
           bun-version-file: .bun-version
       # exactly what bun.lock says: a changed lockfile fails the build
       - run: bun install --frozen-lockfile
-      - run: bun test
-      # no tsconfig: src/build/typecheck.ts checks every file of src with inline options (review OPS6)
-      - run: bun run typecheck
+      # no tests, typecheck or version guard after a merge (owner 2026-12-10: "tests needed only for pull request to be
+      # merged"): pull-request.yml runs them on the PR, main only builds and deploys
       # postbuild also bundles the userscript here: its sha is what the assemble job compares the clean copy with
       - run: bun run build-github-pages
       - id: sha
@@ -58,8 +57,6 @@ jobs:
           bun-version-file: .bun-version
       # NO `bun install` here: src/userscript and src/shared import no npm package, only bun itself runs
       - run: bun src/build/build-userscript.ts
-      # a changed userscript must carry a newer version than the live one (a fetch failure is only a warning)
-      - run: bun src/build/version-guard.ts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: userscript
