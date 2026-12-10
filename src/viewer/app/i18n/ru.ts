@@ -153,6 +153,7 @@ export const RU: Record<string, string> = {
   '52-week high': 'Макс. 52 нед.',
   Value: 'Стоимость',
   'My order': 'Мой порядок',
+  'My': 'Мой',
   '{name}: click to fold or unfold, drag to move the group': '{name}: клик сворачивает или разворачивает, перетащи, чтобы переставить группу',
   'Click to fold or unfold all groups': 'Клик сворачивает или разворачивает все группы',
   '{name} {number}: drag to move': '{name} {number}: перетащи, чтобы переставить',

@@ -101,10 +101,13 @@ test('the column heads: one choice of one, one Tab stop, the arrows walk them; e
   expect(head.getAttribute('role')).toBe('radiogroup');
   const radios = () => Array.from(head.querySelectorAll<HTMLButtonElement>('[role=radio]'));
   // each option in its column head, in the order of the old pill row
-  expect(Array.from(head.querySelectorAll('[data-head-column]')).map((c) => [c.getAttribute('data-head-column'), Array.from(c.querySelectorAll('[role=radio]')).map((b) => b.textContent)])).toEqual([
+  expect(Array.from(head.querySelectorAll('[data-head-column]')).map((c) => [c.getAttribute('data-head-column'), Array.from(c.querySelectorAll('[role=radio]')).map((b) => b.getAttribute('aria-label'))])).toEqual([
     ['name', ['My order']], ['value', ['Value']], ['daily', ["Today's $", "Today's %"]], ['total', ['Total $', 'Total %']], ['beta', ['β']],
   ]);
   const names = () => Array.from(document.querySelectorAll('[data-card="accounts"] [data-account-row="account"] [data-account-name] .truncate')).map((x) => x.textContent);
+  // My order says My on a narrow card, its full name from 38rem of the card's width (owner 2026-12-10: "My if there are no space")
+  const mine = head.querySelector('[data-head-column="name"] [role=radio]')!;
+  expect(Array.from(mine.querySelectorAll('span')).map((x) => [x.textContent, x.className])).toEqual([['My', '@min-[38rem]:hidden'], ['My order', 'hidden @min-[38rem]:inline']]);
   // the orders main gives for these accounts (sortAccounts untouched); the name of each option as its head says it
   const expected: Record<string, string[]> = {
     'My order': ['Joint', 'ROTH IRA', 'Demo Three'],
@@ -119,8 +122,8 @@ test('the column heads: one choice of one, one Tab stop, the arrows walk them; e
   for (const b of radios()) {
     await act(async () => b.click());
     const key = prefs.get().accountSort;
-    expect(radios().filter((r) => r.getAttribute('aria-checked') === 'true').map((r) => r.textContent)).toEqual([b.textContent]);
-    expect(names()).toEqual(expected[b.textContent!]!);
+    expect(radios().filter((r) => r.getAttribute('aria-checked') === 'true').map((r) => r.getAttribute('aria-label'))).toEqual([b.getAttribute('aria-label')]);
+    expect(names()).toEqual(expected[b.getAttribute('aria-label')!]!);
     expect(names()).toEqual(sortAccounts(accounts, key, (n) => betas.get(n)?.beta ?? undefined).map((a) => a.name));
     // one Tab stop: the chosen option
     expect(radios().filter((r) => r.tabIndex === 0)).toEqual([b]);
