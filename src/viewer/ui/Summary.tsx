@@ -156,8 +156,8 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
         facts={<>
           {/* Fidelity's Total gain/loss of the shown accounts: their value over the cost basis, right under Total return
               (owner 2026-12-08: "Total G/L must be moved to the right side", "Below Total return") */}
-          <ReturnFacts facts={facts} afterTotal={<FactRow name={t('Total G/L')} hint={t('Total gain/loss')}><GainLoss usd={tot.totalGl} pct={tot.totalGlPct} /></FactRow>} />
-          <FactRow name={t('Cost basis')}>{usd(tot.costBasis)}</FactRow>
+          <ReturnFacts facts={facts} afterTotal={<FactRow name={t('Total G/L')} hint={t('Total gain/loss')}><GainLoss usd={tot.totalGl} pct={tot.totalGlPct} /></FactRow>}
+            beforeGrowth={<FactRow name={t('Cost basis')}>{usd(tot.costBasis)}</FactRow>} />
           <FactRow name={t('Cash (core)')}>{usd(tot.cash)}</FactRow>
           {tot.pending !== 0 && <FactRow name={t('Pending activity')} hint={t('Not settled yet: buys, sells and transfers in progress')}>{signedUsd(tot.pending)}</FactRow>}
         </>} />}
