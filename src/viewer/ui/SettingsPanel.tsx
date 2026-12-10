@@ -10,6 +10,7 @@ import { Section } from './Section';
 import { SettingsResets } from './SettingsResets';
 import { SettingsTransfer } from './SettingsTransfer';
 import { TaxSettings } from './TaxSettings';
+import { TextSizeSetting } from './TextSizeSetting';
 import { LoginForm } from './Logins';
 import { openFidelity, openMykplan } from '../app/data';
 import { loginConfirmed, logins } from '../app/logins';
@@ -62,6 +63,7 @@ export function SettingsPanel({ userscript, done, fresh, expand, theme, scope }:
       <div className="flex flex-col gap-4">
         <ThemeLanguageSetting theme={theme} />
         <PalettePicker />
+        <TextSizeSetting />
         <ScrollbarsSetting />
         <WatchSetting userscript={userscript} />
         <NotifySetting userscript={userscript} />
