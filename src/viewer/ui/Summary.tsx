@@ -177,7 +177,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
           2026-12-09: "lets implement our options as table headers"; until then one row of pills right of the title) */}
       {!rest && <Card id="accounts" ownHead pulse={mark(allAccounts && [allAccounts.balance, allAccounts.todayGl, allAccounts.totalGl], shownAccounts.map((a) => [a.number, a.balance, a.todayGl, a.totalGl]))} title={t('Accounts')}>
         <AccountsTable>
-          <AccountsHead title={t('Accounts')} items={ACCOUNT_SORTS} value={pr.accountSort} label={t('Sort accounts by')} labelOf={(k) => sortName[k]}
+          <AccountsHead title={t('Accounts')} items={ACCOUNT_SORTS} value={pr.accountSort} label={t('Sort accounts by')} labelOf={(k) => sortName[k]} shortOf={(k) => (k === 'mine' ? t('My') : undefined)}
             onChange={(k) => animate(() => setPrefs({ accountSort: k }))} />
           {/* the account's beta from its positions' sizes, the right-most column (owner 2026-11-25); 1.17β with the covered
               share under it instead of the word Beta (owner 2026-11-26), a click opens where it comes from */}

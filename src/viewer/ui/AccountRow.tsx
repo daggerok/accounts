@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { t } from '../app/i18n';
 import { usd } from '../app/format';
 import type { AccountSort } from '../app/account-order';
@@ -70,42 +70,39 @@ export function headColumns(items: readonly AccountSort[]): { column: AccountCol
   return ACCOUNT_COLUMNS.map((column) => ({ column, items: items.filter((k) => COLUMN_OF[k] === column) })).filter((c) => c.column === 'name' || c.items.length > 0);
 }
 
-// where each head sits: the same grid places as the cells of AccountRow, so a head stands over its column at every width.
-// Narrow: the title, My order, Value and β on the first line; the Daily options on the second and the Total ones on the
-// third, at the right like the Daily and Total lines of every account. Wide, the value columns take what their cells
-// need and the name column the rest: when that is too little for the title and My order, My order goes under the title
-const HEAD_PLACE: Record<AccountColumn, string> = {
-  name: 'col-start-1 row-start-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1',
-  value: 'col-start-2 row-start-1 justify-self-end',
-  daily: 'col-span-2 col-start-1 row-start-2 justify-self-end @xl:col-span-1 @xl:col-start-3 @xl:row-start-1',
-  total: 'col-span-2 col-start-1 row-start-3 justify-self-end @xl:col-span-1 @xl:col-start-4 @xl:row-start-1',
-  beta: 'col-start-3 row-start-1 justify-self-end @xl:col-start-5',
-};
-
 /**
  * The head row of the Accounts table (owner 2026-12-09: "lets implement our options as table headers"): the card's title
- * at the left, then the sort options, each over the column it sorts (My order in the room between the title and Value,
- * Today's $ and % over Daily, Total $ and % over Total, β over β). Still one choice of one: one track look per column,
+ * at the left, My order in the middle, then the other sort options at the right in the order of the columns they sort
+ * (Value, Today's $ and %, Total $ and %, β), all on the title's line as the Dividends and Income heads (owner 2026-12-10: "my order
+ * should be on the same line ... and all this with My Order should be in a same line with Accounts"); they spread over
+ * the width and wrap only when the card is too narrow (a phone). Still one choice of one: one track look per column,
  * the chosen option is the raised thumb, one Tab stop and the arrows walk all the options left to right (radioKeys)
  */
-export function AccountsHead({ title, items, value, label, labelOf, onChange }: { title: string; items: readonly AccountSort[]; value: AccountSort; label: string; labelOf: (v: AccountSort) => string; onChange: (v: AccountSort) => void }) {
+// `shortOf`: a shorter name of an option for a narrow card (owner 2026-12-10: "My if there are no space"); the full name
+// from 38rem of the card's width, where the whole head fits on the title's line
+export function AccountsHead({ title, items, value, label, labelOf, shortOf, onChange }: { title: string; items: readonly AccountSort[]; value: AccountSort; label: string; labelOf: (v: AccountSort) => string; shortOf?: (v: AccountSort) => string | undefined; onChange: (v: AccountSort) => void }) {
   const columns = headColumns(items);
   const order = columns.flatMap((c) => c.items); // the radios stand in this order in the DOM
   const { stop, onKeyDown } = radioKeys(order, value, onChange);
+  const nameOf = (k: AccountSort) => {
+    const short = shortOf?.(k);
+    return short ? <><span className="@min-[38rem]:hidden">{short}</span><span className="hidden @min-[38rem]:inline">{labelOf(k)}</span></> : labelOf(k);
+  };
   const track = (column: AccountColumn, keys: AccountSort[]) => keys.length > 0 && (
     <div className={`flex w-fit ${TRACK}`} data-head-column={column}>
       {keys.map((k) => (
-        <button key={k} type="button" role="radio" aria-checked={k === value} tabIndex={order.indexOf(k) === stop ? 0 : -1} onClick={() => onChange(k)} className={segmentClass(k === value)}>{labelOf(k)}</button>
+        <button key={k} type="button" role="radio" aria-checked={k === value} tabIndex={order.indexOf(k) === stop ? 0 : -1} onClick={() => onChange(k)} aria-label={labelOf(k)} className={segmentClass(k === value)}>{nameOf(k)}</button>
       ))}
     </div>
   );
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto_2.75rem] items-center gap-x-3 gap-y-1 pb-3 @xl:col-span-full @xl:grid-cols-subgrid @xl:gap-x-2" role="radiogroup" aria-label={label} onKeyDown={onKeyDown} data-accounts-head>
-      {columns.map(({ column, items: keys }) => (
-        <div key={column} className={HEAD_PLACE[column]}>
-          {column === 'name' ? <><CardTitle title={title} className="shrink-0" /><div className="flex flex-1 justify-center">{track(column, keys)}</div></> : track(column, keys)}
-        </div>
-      ))}
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-3 @xl:col-span-full" role="radiogroup" aria-label={label} onKeyDown={onKeyDown} data-accounts-head>
+      <CardTitle title={title} className="shrink-0" />
+      {/* My order in the middle between the title and Value (owner 2026-12-10: "like in a middle and it would be fine") */}
+      <div className="flex flex-1 justify-center">{track('name', columns.find((c) => c.column === 'name')?.items ?? [])}</div>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {columns.filter((c) => c.column !== 'name').map(({ column, items: keys }) => <Fragment key={column}>{track(column, keys)}</Fragment>)}
+      </div>
     </div>
   );
 }
