@@ -19,7 +19,7 @@ import { DUE_TICK_MS } from './schedule';
 import { NOTIFY_KEY } from '../shared/notice';
 import { readAdpDaily } from './sheets-gm';
 import { adpGaps, adpDaysDone, adpDaysStart, adpLogoffLoop, adpMaintenance, adpRead, adpSiteDown, jobFailed } from '../shared/notice-words';
-import { VERSION, ADP_RESUME_KEY, ADP_COMMAND_KEY, ADP_RELOAD_KEY, ADP_TAB_KEY, ADP_REENTER_KEY, ADP_LOGOFF_KEY, WORKFORCE_TAB_KEY, WORKFORCE_OPENED_KEY, ADP_LIFE_KEY, MYKPLAN_SIGNED_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, ADP_SORRY_LEFT_KEY, panelHooks, followPanel, RESUME_MAX_AGE_MS, loginWorked, beatTab, adpLeads, beatAdpTab, downNow, siteWorks, openWorkforceTab, lastProblem, report, time, download, loginHooks, announceNotice, failedJob, adpSheet, writeAdpSet, markAlive, countLife } from './common';
+import { VERSION, ADP_RESUME_KEY, ADP_COMMAND_KEY, ADP_RELOAD_KEY, ADP_TAB_KEY, ADP_REENTER_KEY, ADP_LOGOFF_KEY, WORKFORCE_TAB_KEY, WORKFORCE_OPENED_KEY, ADP_LIFE_KEY, MYKPLAN_SIGNED_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, ADP_SORRY_LEFT_KEY, panelHooks, followPanel, RESUME_MAX_AGE_MS, loginWorked, beatTab, adpLeads, beatAdpTab, spareAdpTab, downNow, siteWorks, openWorkforceTab, lastProblem, report, time, download, loginHooks, announceNotice, failedJob, adpSheet, writeAdpSet, markAlive, countLife } from './common';
 
 
 // the ADP 401k history on mykplan (owner 2026-11-30): read month by month, kept here, written to adp_mykplan_* tabs.
@@ -165,7 +165,7 @@ export function onMykplan(): void {
   // is wanted (owner 2026-12-03: "workforce needs to be opened only after mykplan login success"); same ADP sign-in, so
   // it lands signed in. Never in parallel with the sign-in: the tabs that wait on it never get here
   const askedAtLoad = tries > 0 || reloaded || !!freshCommand(gmGet<string | null>(ADP_COMMAND_KEY, null), Date.now());
-  setTimeout(() => openWorkforceTab({ lead: adpLeads(), watching: watching(), asked: askedAtLoad }), 2000);
+  setTimeout(() => void openWorkforceTab({ lead: adpLeads(), watching: watching(), asked: askedAtLoad }), 2000);
   // a reload of the viewer asks this tab to read too (owner 2026-11-30: "will we login if logouted on my viewer refresh
   // to read the data"): an open tab reloads first, like Fidelity, and reads after the load; a session that ended opens
   // mykplan again, which signs in with the saved login and reads on
@@ -239,9 +239,13 @@ export function onAdpTimeout(): void {
     // the start page, not the entry: after a Log Off it is the way that gives a fresh session (owner 2026-12-05)
     location.href = MYKPLAN_ROOT;
   };
-  leave(!!freshCommand(gmGet<string | null>(ADP_COMMAND_KEY, null), Date.now()));
-  gmWatch(ADP_COMMAND_KEY, (raw) => leave(!!freshCommand(raw, Date.now())));
-  setInterval(() => leave(false), DUE_TICK_MS);
+  // a second mykplan tab the script opened closes here instead of signing in again over the lead's session (spareAdpTab)
+  void spareAdpTab().then((spare) => {
+    if (spare) return;
+    leave(!!freshCommand(gmGet<string | null>(ADP_COMMAND_KEY, null), Date.now()));
+    gmWatch(ADP_COMMAND_KEY, (raw) => leave(!!freshCommand(raw, Date.now())));
+    setInterval(() => leave(false), DUE_TICK_MS);
+  });
 }
 
 // ADP's maintenance page (owner 2026-12-05: mykplan sent its tab to sorry.adp.com, "We expect to be available after
