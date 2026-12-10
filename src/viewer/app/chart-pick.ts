@@ -22,13 +22,14 @@ export interface ChartPick { view: ChartView; interval: CandleInterval; mode: Ca
 export type BalanceCharts = Partial<Record<PeriodPref, ChartPick>>;
 
 /**
- * Line by default and Return for the candles; W for Fidelity (a close every day), Q for the 401k and the Combined page
- * (the 401k has month ends until its daily table is filled, so W and M are not honest there yet)
+ * Line by default and Return for the candles, W everywhere: the interval is one choice for all three pages (owner
+ * 2026-12-10: "we should have same interval selected no matter what we use combined or separate"), so a page never
+ * opens on another interval than the page before it
  */
 export const PICK_DEFAULTS: Readonly<Record<PeriodPref, ChartPick>> = {
   period: { view: 'line', interval: 'W', mode: 'return' },
-  adpPeriod: { view: 'line', interval: 'Q', mode: 'return' },
-  mixPeriod: { view: 'line', interval: 'Q', mode: 'return' },
+  adpPeriod: { view: 'line', interval: 'W', mode: 'return' },
+  mixPeriod: { view: 'line', interval: 'W', mode: 'return' },
 };
 
 /** a saved pick, each part checked on its own: a broken part takes the page's default, the rest is kept */
@@ -50,8 +51,16 @@ export function asBalanceCharts(v: unknown): BalanceCharts {
   return out;
 }
 
-/** the pick of a page: saved, else its defaults */
-export const pickOf = (saved: BalanceCharts, of: PeriodPref): ChartPick => saved[of] ?? PICK_DEFAULTS[of];
+/** the one interval of every page: the first saved one (Fidelity, Combined, ADP), else W */
+const sharedInterval = (saved: BalanceCharts): CandleInterval => PERIOD_PREFS.map((of) => saved[of]?.interval).find((x) => x !== undefined) ?? 'W';
 
-/** the picks with one page's pick changed; the other pages keep theirs */
-export const withPick = (saved: BalanceCharts, of: PeriodPref, change: Partial<ChartPick>): BalanceCharts => ({ ...saved, [of]: { ...pickOf(saved, of), ...change } });
+/** the pick of a page: saved, else its defaults; the interval is the shared one */
+export const pickOf = (saved: BalanceCharts, of: PeriodPref): ChartPick => ({ ...(saved[of] ?? PICK_DEFAULTS[of]), interval: sharedInterval(saved) });
+
+/** the picks with one page's pick changed; a new interval goes to every page, the rest stays with the page */
+export const withPick = (saved: BalanceCharts, of: PeriodPref, change: Partial<ChartPick>): BalanceCharts => {
+  const next: BalanceCharts = { ...saved, [of]: { ...pickOf(saved, of), ...change } };
+  const interval = change.interval;
+  if (interval) PERIOD_PREFS.forEach((o) => { next[o] = { ...pickOf(next, o), interval }; });
+  return next;
+};

@@ -54,7 +54,7 @@ test('Fidelity: Line first, a W click shows W candles, M, % | $; no D; the 401k 
   expect(mode(fid).getAttribute('aria-disabled')).toBeNull();
   // a W click in the Line view: the candles of the year (1Y) in W
   await act(async () => pill(fid, 'W').click());
-  expect(prefs.get().balanceChart).toEqual({ period: { view: 'candles', interval: 'W', mode: 'return' } });
+  expect(prefs.get().balanceChart.period).toEqual({ view: 'candles', interval: 'W', mode: 'return' });
   // 49 weeks of the year do not fit the 200 px of a box the test cannot measure: the newest that fit at 4 px a candle,
   // the floor's hint names M (phase 4: zoom and pan)
   const candles = fid.querySelectorAll('[data-candle]');
@@ -103,8 +103,8 @@ test('Fidelity: Line first, a W click shows W candles, M, % | $; no D; the 401k 
   await act(async () => mode(fid).click());
   expect(prefs.get().balanceChart.period).toEqual({ view: 'line', interval: 'M', mode: 'balance' });
   expect(levels().every((l) => l.startsWith('$'))).toBe(true);
-  // the 401k page: its own pick untouched; two month ends give two M candles of one close each, drawn with the hint
-  expect(prefs.get().balanceChart.adpPeriod).toBeUndefined();
+  // the 401k page: its own view and mode untouched, the interval is the shared M; two month ends give two M candles of one close each, drawn with the hint
+  expect(prefs.get().balanceChart.adpPeriod).toEqual({ view: 'line', interval: 'M', mode: 'return' });
   expect(view(adp).getAttribute('aria-disabled')).toBeNull();
   await act(async () => view(adp).click());
   expect(prefs.get().balanceChart.adpPeriod!.view).toBe('candles');
