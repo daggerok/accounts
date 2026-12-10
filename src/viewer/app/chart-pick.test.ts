@@ -6,10 +6,10 @@ import { expect, test } from 'bun:test';
 import { PICK_DEFAULTS, asBalanceCharts, asChartPick, pickOf, withPick } from './chart-pick';
 import { DEFAULT_PREFS, loadPrefs } from './prefs';
 
-test('defaults: Line and Return everywhere, W on Fidelity, Q on the 401k and the Combined page', () => {
+test('defaults: Line, Return and W on every page', () => {
   expect(PICK_DEFAULTS.period).toEqual({ view: 'line', interval: 'W', mode: 'return' });
-  expect(PICK_DEFAULTS.adpPeriod).toEqual({ view: 'line', interval: 'Q', mode: 'return' });
-  expect(PICK_DEFAULTS.mixPeriod).toEqual({ view: 'line', interval: 'Q', mode: 'return' });
+  expect(PICK_DEFAULTS.adpPeriod).toEqual({ view: 'line', interval: 'W', mode: 'return' });
+  expect(PICK_DEFAULTS.mixPeriod).toEqual({ view: 'line', interval: 'W', mode: 'return' });
   expect(pickOf({}, 'adpPeriod')).toEqual(PICK_DEFAULTS.adpPeriod);
   expect(DEFAULT_PREFS.balanceChart).toEqual({});
 });
@@ -22,10 +22,16 @@ test('a saved pick is cleaned part by part: D, a broken view or mode take the pa
   expect(asBalanceCharts([1])).toEqual({});
 });
 
-test('a change of one page keeps the picks of the others', () => {
+test('a change of one page keeps the view and mode of the others, the interval is shared', () => {
   const saved = withPick({ adpPeriod: { view: 'candles', interval: 'Y', mode: 'balance' } }, 'period', { view: 'candles' });
-  expect(saved).toEqual({ adpPeriod: { view: 'candles', interval: 'Y', mode: 'balance' }, period: { view: 'candles', interval: 'W', mode: 'return' } });
-  expect(withPick(saved, 'period', { interval: 'M' }).period).toEqual({ view: 'candles', interval: 'M', mode: 'return' });
+  expect(saved.adpPeriod).toEqual({ view: 'candles', interval: 'Y', mode: 'balance' });
+  expect(saved.period).toEqual({ view: 'candles', interval: 'Y', mode: 'return' });
+  const m = withPick(saved, 'mixPeriod', { interval: 'M' });
+  expect(m.period).toEqual({ view: 'candles', interval: 'M', mode: 'return' });
+  expect(m.adpPeriod).toEqual({ view: 'candles', interval: 'M', mode: 'balance' });
+  expect(m.mixPeriod).toEqual({ view: 'line', interval: 'M', mode: 'return' });
+  expect(pickOf(m, 'period').interval).toBe('M');
+  expect(pickOf({}, 'mixPeriod').interval).toBe('W');
 });
 
 test('loadPrefs reads balanceChart through the cleaner', () => {
