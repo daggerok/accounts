@@ -12,7 +12,7 @@ import { WORKFORCE_URL } from './header';
 import { MYKPLAN_ROOT, SUMMARY_URL } from '../shared/sites';
 import { clearDown, downFor, parseDown, type Down } from './adp-down';
 import { beatsOf, lastBeat, withBeat, withoutBeat } from './tab-beat';
-import { markOf, openedByScript, otherBeats, superseded, tabHeld } from './tab-registry';
+import { TAB_STUCK_MS, markOf, notePause, openedByScript, otherBeats, superseded, tabHeld, type Pause, type TabMark } from './tab-registry';
 import { openWorkforceNow } from './workforce-sync';
 import { mergeReport, type Finding, type Report } from '../shared/contract';
 import { NOTICE_KEY, NOTICE_LOG_KEY, NOTIFY_KEY, noticeOf, type NoticeLevel, type NoticeSite } from '../shared/notice';
@@ -131,6 +131,7 @@ export const ADP_ME = PAGE_ID;
  * goes, so another live tab of the site still counts (tab-beat.ts)
  */
 export function beatTab(key: string): void {
+  void watchPauses();
   let mine = 0; // this page's last beat of the mark
   const beat = () => {
     const now = Date.now();
@@ -139,7 +140,8 @@ export function beatTab(key: string): void {
     gmSet(key, withBeat(gmGet<unknown>(key, null), PAGE_ID, now));
     pageBeats[key] = now;
     void tabState(key).then((t) => {
-      gmSaveTab({ page: PAGE_ID, beats: { ...pageBeats }, byScript: t.byScript });
+      byScriptNow = t.byScript;
+      saveMark();
       // the gap since this page's last beat, on its first beat since the tab's previous page (a discarded tab reloads)
       const last = before || t.prev[key] || 0;
       const others = Object.entries(beatsOf(gmGet<unknown>(key, null))).filter(([id]) => id !== PAGE_ID).map(([, at]) => at);
@@ -160,20 +162,69 @@ export function beatTab(key: string): void {
 const pageBeats: Record<string, number> = {};
 let closing = false;
 let tabReady: Promise<{ byScript: boolean; prev: Record<string, number> }> | null = null;
+// the tab's object as its previous page left it, read once: whether the script opened the tab, its beats, its pauses
+let firstMarkP: Promise<TabMark> | null = null;
+let marked = false;
+const firstMark = (): Promise<TabMark> => (firstMarkP ??= gmGetTab().then((raw) => { marked = true; return markOf(raw); }));
+let byScriptNow: boolean | undefined;
+// the pauses of this tab (tab-registry.ts notePause): the Mac slept or Chrome froze it. Kept in the tab's object with the
+// last tick, so a page that loads after a wake (a keep-alive reload, a new sign-in) still knows the tab slept
+let pauses: Pause[] = [];
+let lastTick = 0;
+let pausesReady: Promise<void> | null = null;
+/** this tab's object in Tampermonkey: its site marks, who opened it, its pauses (never before the first read of it) */
+function saveMark(): void {
+  if (marked) gmSaveTab({ page: PAGE_ID, beats: { ...pageBeats }, byScript: byScriptNow, pauses, tick: lastTick });
+}
+function tickPause(): void {
+  if (!pausesReady) return;
+  const now = Date.now();
+  pauses = notePause(pauses, lastTick, now);
+  lastTick = now;
+  saveMark();
+}
+/** every page of the script that beats a site or opens a tab (beatTab, the viewer) watches its tab's pauses */
+export function watchPauses(): Promise<void> {
+  pausesReady ??= firstMark().then((mark) => {
+    byScriptNow ??= mark.byScript;
+    pauses = mark.pauses ?? [];
+    lastTick = mark.tick ?? Date.now(); // the time since the previous page's last tick is a pause too when long
+    tickPause();
+    setInterval(tickPause, 15_000);
+    // a tab Chrome froze or the Mac's wake gets 'resume' before its timers run again
+    document.addEventListener('resume', tickPause);
+  });
+  return pausesReady;
+}
 const SITE_OF: Record<string, string> = { [ADP_TAB_KEY]: 'mykplan', [WORKFORCE_TAB_KEY]: 'ADP Workforce', [FIDELITY_TAB_KEY]: 'Fidelity' };
 const OPENED_OF: Record<string, string> = { [ADP_TAB_KEY]: ADP_OPENED_KEY, [WORKFORCE_TAB_KEY]: WORKFORCE_OPENED_KEY, [FIDELITY_TAB_KEY]: FIDELITY_OPENED_KEY };
 const SCOPE_OF: Record<string, string> = { [ADP_TAB_KEY]: SCOPE_401K, [WORKFORCE_TAB_KEY]: SCOPE_PAY, [FIDELITY_TAB_KEY]: SCOPE_FIDELITY };
 function tabState(key: string): Promise<{ byScript: boolean; prev: Record<string, number> }> {
-  tabReady ??= gmGetTab().then((raw) => {
-    const mark = markOf(raw);
+  tabReady ??= firstMark().then((mark) => {
     const opened = OPENED_OF[key];
     const byScript = openedByScript({ mark, historyLength: history.length, openedAt: opened ? gmGet<number>(opened, 0) : 0, now: Date.now() });
     return { byScript, prev: mark.page === PAGE_ID ? {} : mark.beats ?? {} };
   });
   return tabReady;
 }
-/** a tab of the site is open, also one Chrome froze (it does not beat but Tampermonkey still lists it) */
-const siteHeld = async (key: string): Promise<boolean> => tabHeld(otherBeats(await gmGetTabs(), key, PAGE_ID), Date.now());
+/**
+ * a tab of the site is open, also one Chrome froze (it does not beat but Tampermonkey still lists it) or one that slept
+ * with the Mac (the opener's timer may run before the tab wakes: owner 2026-12-10, one more mykplan and Workforce tab
+ * after the laptop was opened in the library)
+ */
+async function siteHeld(key: string): Promise<boolean> {
+  await watchPauses();
+  tickPause(); // a wake shows here first: the opener's timer may run before the 15 s tick
+  const beats = otherBeats(await gmGetTabs(), key, PAGE_ID);
+  const now = Date.now();
+  const held = tabHeld(beats, now, TAB_STUCK_MS, pauses);
+  if (held && !tabHeld(beats, now)) {
+    const site = SITE_OF[key] ?? key;
+    const ago = Math.round((now - Math.max(...beats)) / 60_000);
+    act(site, SCOPE_OF[key] ?? SCOPE_ADP, 'tab kept after sleep', 'ok', `${site}: its tab was silent ${ago} min while this tab was paused too (the Mac slept or Chrome froze it), no new tab`);
+  }
+  return held;
+}
 /**
  * a mykplan tab the script opened that is not the lead while the lead works: it stays out of the way (closes) instead of
  * signing in again, which would end the lead's session too (owner 2026-12-10: a Log Off after a few good sign-ins)

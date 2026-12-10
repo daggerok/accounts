@@ -15,7 +15,7 @@ import { NOTICE_KEY, NOTICE_LOG_KEY, NOTIFY_KEY } from '../shared/notice';
 import { GOOGLE_KEY, handoffSheet } from './sheets-gm';
 import { PIN_KEY, idTail } from './pin';
 import { focusBackDue, type Login } from './signin';
-import { VERSION, LOGIN_KEY, AUTO_KEY, PRINTS_KEY, RESUME_KEY, REFUSED_KEY, ADP_LOGIN_KEY, ADP_AUTO_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, ADP_OPENED_KEY, PANEL_KEY, ADP_TAB_KEY, FIDELITY_OPENED_KEY, VIEWER_SEEN_KEY, FOCUS_BACK_KEY, WORKFORCE_COMMAND_KEY, ADP_LIFE_KEY, WORKFORCE_LIFE_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, KEYS, tabSeen, openFidelityTab, openAdpTab, CONTRACT_KEY, pinFor, loginHooks } from './common';
+import { VERSION, LOGIN_KEY, AUTO_KEY, PRINTS_KEY, RESUME_KEY, REFUSED_KEY, ADP_LOGIN_KEY, ADP_AUTO_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, ADP_OPENED_KEY, PANEL_KEY, ADP_TAB_KEY, FIDELITY_OPENED_KEY, VIEWER_SEEN_KEY, FOCUS_BACK_KEY, WORKFORCE_COMMAND_KEY, ADP_LIFE_KEY, WORKFORCE_LIFE_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, KEYS, tabSeen, openFidelityTab, openAdpTab, watchPauses, CONTRACT_KEY, pinFor, loginHooks } from './common';
 
 
 // Viewer page (GitHub Pages or the dev server): mark the page and hand over the data, now and on every change
@@ -23,6 +23,8 @@ export function onViewer(): void {
   document.documentElement.dataset.accountsUserscript = VERSION;
   // the viewer tab seen last takes the focus back after a sign-in that came to the front by itself (onLogin, loginWorked)
   const me = Math.random().toString(36).slice(2);
+  // the viewer opens the mykplan tab again: it knows when the Mac slept, so a tab that slept too is not taken for closed
+  void watchPauses();
   const seen = () => { if (!document.hidden) gmSet(VIEWER_SEEN_KEY, { id: me, at: Date.now() }); };
   seen();
   document.addEventListener('visibilitychange', seen);
