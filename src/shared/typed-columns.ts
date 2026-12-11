@@ -153,6 +153,9 @@ export interface TypedColumn<T> {
   value?: (row: T) => number | null | undefined;
   /** the type when the text cannot tell it (a duration "12:40" reads as a time of day); a picked type still wins */
   type?: ColumnType;
+  /** the types a word column may have (Frequency: string and frequency; Type, Sector: string): a number, percent,
+   * money or date type, picked with the badge or saved earlier, is ignored for it, so its pick list always stays */
+  allowed?: readonly ColumnType[];
   /** a text column's own order (the Sweep chips by strength): the number its cells sort by as text, smaller first in A
    * to Z; an empty cell stays last */
   rank?: (row: T) => number;
@@ -218,8 +221,10 @@ export function columnTypes<T>(cols: TypedColumn<T>[], sample: T[], overrides: R
       const text = c.text(sample[i]!);
       if (!isEmptyCell(text)) texts.push(text);
     }
-    out.detected[c.key] = c.type ?? detectType(texts);
-    out.types[c.key] = overrides[c.key] ?? out.detected[c.key]!;
+    const found = c.type ?? detectType(texts);
+    out.detected[c.key] = c.allowed && c.allowed.indexOf(found) < 0 ? c.allowed[0]! : found;
+    const picked = overrides[c.key];
+    out.types[c.key] = picked && (!c.allowed || c.allowed.indexOf(picked) >= 0) ? picked : out.detected[c.key]!;
   });
   return out;
 }
@@ -314,8 +319,9 @@ export function withFilter(filters: Record<string, string>, key: string, value: 
 }
 
 /** a click on the type badge: the next type in the cycle, Shift+click (`reset`) back to the detected one; a type equal to the detected one is no override */
-export function withType(overrides: Record<string, ColumnType>, key: string, current: ColumnType, detected: ColumnType, reset: boolean): Record<string, ColumnType> {
-  const type = reset ? detected : ALL_TYPES[(ALL_TYPES.indexOf(current) + 1) % ALL_TYPES.length]!;
+export function withType(overrides: Record<string, ColumnType>, key: string, current: ColumnType, detected: ColumnType, reset: boolean, allowed?: readonly ColumnType[]): Record<string, ColumnType> {
+  const cycle = allowed && allowed.length ? allowed : ALL_TYPES;
+  const type = reset ? detected : cycle[(cycle.indexOf(current) + 1) % cycle.length]!;
   const next = { ...overrides };
   if (type === detected) delete next[key]; else next[key] = type;
   return next;

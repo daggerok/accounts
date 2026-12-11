@@ -188,3 +188,16 @@ test('a level column sorts and filters by the last price against the previous ca
   expect(syms(filterRows(ps, [sweep], { sweep: 'string' }, { sweep: 'PWH, PMH' }))).toBe('TOP BOTH');
   setCandleClock(null);
 });
+
+test('word columns of Positions stay text with a saved numeric type; numeric columns keep theirs', () => {
+  const rows = [pos('Demo', { paymentFrequency: 'Monthly', sector: 'Energy', fields: { meta_security_type: 'ETF', headline_time_text: '1h ago' } }), pos('1111', { paymentFrequency: 'Quarterly', sector: 'Utilities', fields: { meta_security_type: 'Equity' } })];
+  const keys = ['paymentFrequency', 'securityType', 'sector', 'industry', 'cusip', 'marketCap'];
+  const { types } = columnTypes(keys.map(positionColumn), rows, { paymentFrequency: 'currency', securityType: 'percent', sector: 'number', industry: 'date', cusip: 'currency', marketCap: 'percent' });
+  expect(types).toEqual({ paymentFrequency: 'frequency', securityType: 'string', sector: 'string', industry: 'string', cusip: 'string', marketCap: 'percent' });
+  // the word columns of the table: text format fields (but the news) and these two
+  const words = FIELD_COLUMNS.filter((c) => c.format === 'text' && c.key !== 'news').map((c) => c.key).concat('sector', 'paymentFrequency');
+  words.forEach((k) => expect(positionColumn(k).allowed).toBeDefined());
+  expect(positionColumn('paymentFrequency').allowed).toEqual(['string', 'frequency']);
+  expect(positionColumn('news').allowed).toBeUndefined();
+  expect(positionColumn('marketCap').allowed).toBeUndefined();
+});

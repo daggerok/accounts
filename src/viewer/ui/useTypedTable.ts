@@ -22,7 +22,7 @@ export function useTypedTable<T>(cols: TypedColumn<T>[], rows: T[], initial: Sor
       sort, filters, types, detected, enums,
       onSort: (key) => setSort((s) => nextSort(s, key, types[key] ?? 'string')),
       onFilter: (key, value) => setFilters((f) => withFilter(f, key, value)),
-      onType: (key, reset) => setOverrides((o) => withType(o, key, types[key] ?? 'string', detected[key] ?? 'string', reset)),
+      onType: (key, reset) => setOverrides((o) => withType(o, key, types[key] ?? 'string', detected[key] ?? 'string', reset, cols.find((c) => c.key === key)?.allowed)),
     },
   };
 }

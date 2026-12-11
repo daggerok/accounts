@@ -1,4 +1,5 @@
 /// <reference lib="esnext" />
+import { isEmptyCell } from './filter-engine';
 // A column's filter picked from a list (owner 2026-11-28: a filter icon by the Account and Type headers, "we can still
 // do complex filters by typing"). The picks live IN the filter text, as parts the filter engine already understands:
 // ="value" is an exact match and a comma is OR, so `="Stocks …1234", ="ETFs …5678"` shows those two accounts.
@@ -9,8 +10,14 @@
  * others: the Sweep chips "PWH PWL", owner 2026-12-07; no chip is a piece of another, so a bare chip finds only itself)
  */
 export type ChoiceMatch = 'exact' | 'contains';
+/**
+ * The list's entry for the cells that hold nothing (owner 2026-12-11: ETFs and funds have no Sector, "--"): last in a
+ * list, it picks the engine's own empty filter `?`, which a comma combines with the other picks (OR). The sentinel is
+ * never a cell text; ui/ChoiceFilter draws it as the cell shows an empty one
+ */
+export const EMPTY_CHOICE = '\u0000empty';
 /** the part of a filter text that picks this value */
-export const choicePart = (value: string, match: ChoiceMatch = 'exact'): string => (match === 'contains' ? value.replace(/[",]/g, '') : `="${value.replace(/"/g, '')}"`);
+export const choicePart = (value: string, match: ChoiceMatch = 'exact'): string => (value === EMPTY_CHOICE ? '?' : match === 'contains' ? value.replace(/[",]/g, '') : `="${value.replace(/"/g, '')}"`);
 
 /** a filter text cut at its commas (those outside quotes), trimmed, empty parts dropped */
 export function filterParts(text: string): string[] {
@@ -72,9 +79,14 @@ export const ENUM_MAX = 24;
  * (fewer different values than filled cells), 2 to ENUM_MAX of them; else none. Only text columns ask it (ui/TypedHead)
  */
 export function enumChoices(texts: readonly string[], max = ENUM_MAX): string[] {
-  const filled = texts.map((x) => x.trim()).filter(Boolean);
+  const trimmed = texts.map((x) => x.trim());
+  const filled = trimmed.filter((x) => !isEmptyCell(x));
+  const gaps = trimmed.length > filled.length;
   const seen = new Set(filled);
-  return seen.size >= 2 && seen.size <= max && seen.size < filled.length ? Array.from(seen).sort((a, b) => a.localeCompare(b)) : [];
+  // an empty cell is a value of its own, last: one word and some empty cells (a flag) is a list of two
+  if (seen.size < (gaps ? 1 : 2) || seen.size > max || seen.size >= filled.length) return [];
+  const values = Array.from(seen).sort((a, b) => a.localeCompare(b));
+  return gaps ? values.concat(EMPTY_CHOICE) : values;
 }
 /** the list of every enum-like column of a table, by its key, from all its rows (before the filters, so a pick stays) */
 export function enumColumns<T>(cols: ReadonlyArray<{ key: string; text: (row: T) => string }>, rows: readonly T[], max = ENUM_MAX): Record<string, string[]> {
