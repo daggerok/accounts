@@ -35,6 +35,9 @@ import { uniqueKeys } from '../app/unique-keys';
 import { GutterScrollbars } from './GutterScrollbars';
 import { maskAccount, signedUsd, usd } from '../app/format';
 import { COLUMNS, type Col } from './position-cols';
+import { CRITERIA, withBuy } from '../app/criteria-feed';
+import { criteriaCols } from './criteria-cols';
+import { hideNewKeys, isBuyKey } from '../../shared/criteria-columns';
 import { TickerButton } from './TickerButton';
 
 // Positions: the columns of Fidelity's "My View", sortable, one block per account with its cash and its total, and a
@@ -54,6 +57,9 @@ const OVERSCAN = 12;
 // only the columns that draw a bar keep a design width; a column of text is as wide as its widest value (owner
 // 2026-11-28: Frequency was 160 px for the word Quarterly)
 const WIDE: Record<string, number> = { high52: 150, dayRange: 160 };
+// a criterion column carries the level buttons under its filter (ui/LevelButtons.tsx): wide enough for Any OK Good Great in two lines
+const BUY_W = 116;
+const BUY_PHONE_W = 104;
 // on a phone the Sweep chips stand in one line, three of them in view (a fourth scrolls inside the cell): the plain phone
 // column (60 to 84 px) wrapped them one under another and made the row taller than the others
 const PHONE_WIDE: Record<string, number> = { sweep: 112 };
@@ -95,9 +101,9 @@ const measureValue = (text: string): number => {
 // its share
 // elsewhere a column is as wide as what it holds (app/fit.ts columnWidth, owner 2026-11-28): `widest` is the width of
 // its widest value among the positions, `sorted` says the sort arrow stands in its head
-const width = (c: { key: string; label: string; noFilter?: boolean }, phone = 0, widest = 0, sorted = false): number => (phone
-  ? (PHONE_WIDE[c.key] ?? (WIDE[c.key] ? Math.round(WIDE[c.key]! * 0.62) : phone))
-  : columnWidth({ head: nameRoom(c.label, nameWidth, sorted ? ARROW : 0) + HEAD_PAD, value: c.noFilter ? 0 : widest, fixed: WIDE[c.key], min: c.noFilter ? 0 : undefined }));
+const width = (c: { key: string; label: string; noFilter?: boolean; levels?: boolean }, phone = 0, widest = 0, sorted = false): number => (phone
+  ? (PHONE_WIDE[c.key] ?? (c.levels ? BUY_PHONE_W : WIDE[c.key] ? Math.round(WIDE[c.key]! * 0.62) : phone))
+  : columnWidth({ head: nameRoom(c.label, nameWidth, sorted ? ARROW : 0) + HEAD_PAD, value: c.noFilter ? 0 : widest, fixed: WIDE[c.key] ?? (c.levels ? BUY_W : undefined), min: c.noFilter ? 0 : undefined }));
 const SYMBOL = 'symbol';
 // what a total of found rows shows: the columns that add up or are worked out from sums, when they hold money or percents
 const TOTALLED: MergeKind[] = ['sum', 'recomputed'];
@@ -109,14 +115,14 @@ const EDGE = 16;
 type Needs = { widest: Record<string, number>; sorted: string };
 const NO_NEEDS: Needs = { widest: {}, sorted: '' };
 const TOTAL_ROOM = 22; // two more digits and a comma at 14 px
-const colWidth = (cols: { key: string; label: string; noFilter?: boolean }[], i: number, phone = 0, needs: Needs = NO_NEEDS): number =>
+const colWidth = (cols: { key: string; label: string; noFilter?: boolean; levels?: boolean }[], i: number, phone = 0, needs: Needs = NO_NEEDS): number =>
   width(cols[i]!, phone, needs.widest[cols[i]!.key], needs.sorted === cols[i]!.key) + (i === cols.length - 1 ? (phone ? PHONE_EDGE : EDGE) : 0);
 /** the line on the left of each shown column that starts the other side (ours / Fidelity), in the head and the rows; +2: Symbol is the first cell, nth-child counts from 1 */
 const dividerCss = (starts: number[]): string =>
   (starts.length ? `${starts.map((i) => `[data-positions-box] .pos-table tr>:nth-child(${i + 2})`).join(',')}{box-shadow:inset 1px 0 0 var(--pos-divide)}` : '');
 const symbolWidth = (phone: number): number => (phone ? PHONE_SYMBOL_W + PHONE_EDGE : SYMBOL_W + EDGE);
 /** the column widths both tables share: Symbol, then every chosen column (memo: the widths measure the names in a canvas) */
-const Cols = memo(function Cols({ cols, phone, needs }: { cols: { key: string; label: string }[]; phone: number; needs: Needs }) {
+const Cols = memo(function Cols({ cols, phone, needs }: { cols: { key: string; label: string; levels?: boolean }[]; phone: number; needs: Needs }) {
   return <colgroup><col style={{ width: symbolWidth(phone) }} />{cols.map((c, i) => <col key={c.key} style={{ width: colWidth(cols, i, phone, needs) }} />)}</colgroup>;
 });
 
@@ -124,7 +130,7 @@ const Cols = memo(function Cols({ cols, phone, needs }: { cols: { key: string; l
 // columns (new with the language too), the sort, the filters or the counts change
 const PositionsHead = memo(function PositionsHead({ cols, control, tableWidth, phone, needs, shown, total, on, showCols, colsButton, onCols }: { cols: Col[]; control: TableControl; tableWidth: number; phone: number; needs: Needs; shown: number; total: number; on: number; showCols: boolean; colsButton: React.RefObject<HTMLButtonElement | null>; onCols: (open: boolean) => void }) {
   const head: HeadColumn[] = [{ key: SYMBOL, label: t('Symbol'), wrap: true }];
-  cols.forEach((c) => head.push({ key: c.key, label: c.label, hint: c.hint, full: c.full, noFilter: c.noFilter, center: c.center, choices: c.choices, match: c.match }));
+  cols.forEach((c) => head.push({ key: c.key, label: c.label, hint: c.hint, full: c.full, noFilter: c.noFilter, center: c.center, choices: c.choices, match: c.match, levels: c.levels, examples: c.examples }));
   return (
     <table className={`pos-table border-separate border-spacing-0 text-sm ${phone ? 'compact' : ''}`} style={{ tableLayout: 'fixed', width: tableWidth, minWidth: '100%' }}>
       <Cols cols={cols} phone={phone} needs={needs} />
@@ -154,18 +160,29 @@ interface Line { key: string; cls: string; cells: () => React.ReactNode }
 // `onAsk`: what a scroll of the rows asks of the page on a phone (app/squash.ts); `layout` changes when the page around
 // the table changed its height, so the table measures its room again
 export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }: { ds: Dataset; accounts: Account[]; onAsk?: (ask: 'squash' | 'open') => void; layout?: unknown }) {
-  const pr = usePrefs('columns', 'filters', 'hidden', 'merge', 'search', 'sort', 'types');
+  const pr = usePrefs('buySeen', 'columns', 'filters', 'hidden', 'merge', 'search', 'sort', 'types');
   // the column names are words: built again on a switch of the language only, not on every draw (~93 columns, ~250 t())
   const language = useStore(lang);
   const [showCols, setShowCols] = useState(false);
   const colsButton = useRef<HTMLButtonElement>(null);
-  const every = useMemo(() => COLUMNS(), [language]);
+  // the buy criteria columns come from the definitions of the published files (app/criteria-feed.ts), restored from the cache
+  // on the first draw: the columns window lists them once a file was read, and a new one starts hidden (hideNewKeys)
+  const buyState = useStore(CRITERIA.store);
+  useEffect(() => { void CRITERIA.restore(); }, []);
+  const every = useMemo(() => COLUMNS().concat(criteriaCols(buyState, language)), [language, buyState]);
+  const buyKeys = useMemo(() => every.filter((c) => isBuyKey(c.key)).map((c) => c.key), [every]);
+  const hiddenNow = useMemo(() => hideNewKeys(pr.hidden, pr.buySeen, buyKeys).hidden, [pr.hidden, pr.buySeen, buyKeys]);
+  useEffect(() => {
+    const cur = prefs.get();
+    const next = hideNewKeys(cur.hidden, cur.buySeen, buyKeys);
+    if (next.seen !== cur.buySeen) setPrefs({ hidden: next.hidden, buySeen: next.seen });
+  }, [buyKeys]);
   // the app's own columns: switched on, they go to the front of the table (ui/ColumnPicker.tsx)
   const ownKeys = useMemo(() => every.filter((c) => c.ours).map((c) => c.key), [every]);
   const cols = useMemo(() => {
     const byKey = new Map(every.map((c) => [c.key, c]));
-    return shownKeys(every.map((c) => c.key), pr.columns, pr.hidden).map((k) => byKey.get(k)!);
-  }, [every, pr.columns, pr.hidden]);
+    return shownKeys(every.map((c) => c.key), pr.columns, hiddenNow).map((k) => byKey.get(k)!);
+  }, [every, pr.columns, hiddenNow]);
   const colKeys = cols.map((c) => c.key).join(',');
   // each position also says how its ticker's dividends were taxed this year, from the transactions history
   const txns = useStore(transactions);
@@ -179,10 +196,14 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   const rangesState = useFeed(RANGES, inUse(isRangeKey), held);
   // the candles (app/price-candles.ts): read the same way, only while a candle column is shown, sorted by or filtered
   const candlesState = useFeed(CANDLES, inUse(isCandleKey), held);
+  // the buy criteria: read while a buy column is shown, sorted by or filtered, or while the columns window is open to turn one on
+  useFeed(CRITERIA, showCols || inUse(isBuyKey), held);
   // the third source: Fidelity's own price history of held funds, read once a day by the userscript (fidelity_price_ranges)
   const ranged = useMemo(() => withRanges(base, rangesState, ds.ranges), [base, rangesState, ds.ranges]);
   // the candles of what no feed has: built by the userscript from the same Fidelity history (fidelity_price_candles)
-  const all = useMemo(() => withCandles(ranged, candlesState, ds.candles), [ranged, candlesState, ds.candles]);
+  const candled = useMemo(() => withCandles(ranged, candlesState, ds.candles), [ranged, candlesState, ds.candles]);
+  // the buy criteria of the held symbols, with the texts in the language of the page
+  const all = useMemo(() => withBuy(candled, buyState, language), [candled, buyState, language]);
   useFeedless(held, rangesState, candlesState);
   const several = accounts.length > 1;
   // the table glows when a new read changed the shown positions (app/pulse.ts)
@@ -193,7 +214,8 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   const rows = useMemo((): Position[] => (merging ? mergePositions(all, accounts) : all), [all, accounts, merging]);
   // the Symbol column and every column of the table, also the hidden ones: a filter keeps working when its column is
   // switched off, as in the investments apps (Clear filters and its number tell that one is on)
-  const typed = useMemo(() => [SYMBOL].concat(every.map((c) => c.key)).map(positionColumn), [every.length]);
+  const everyKeys = every.map((c) => c.key).join(',');
+  const typed = useMemo(() => [SYMBOL].concat(everyKeys.split(',')).map(positionColumn), [everyKeys]);
   // types come from all the securities shown, before any filter, so a filter never changes the type of its own column
   const { types, detected } = useMemo(() => columnTypes(typed, securities(rows), pr.types), [typed, rows, pr.types]);
   const filters = useMemo(() => withFilter(pr.filters, SYMBOL, pr.search), [pr.filters, pr.search]);
@@ -367,7 +389,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
           title={t('Clear all {n} filters', { n: on })} onClick={() => setPrefs({ search: '', filters: {} })} data-clear-filters data-over-bars>{t('Clear Filters')}</button>
       )}
       <Zoom open={showCols} title={t('Columns')} origin={colsButton} size="narrow" onClose={() => setShowCols(false)}>
-        <ColumnPicker cols={every} order={pr.columns} hidden={pr.hidden} defaultHidden={DEFAULT_PREFS.hidden} onChange={setPrefs} first={ownKeys} />
+        <ColumnPicker cols={every} order={pr.columns} hidden={hiddenNow} defaultHidden={DEFAULT_PREFS.hidden.concat(buyKeys)} onChange={setPrefs} first={ownKeys} />
       </Zoom>
       {/* one rounded box: the header table on top, the rows below it in their own scroll box; both tables share the column
           widths and neither has a scrollbar of its own (they line up), the rows' bars lie in the gutters (GutterScrollbars) */}

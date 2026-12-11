@@ -24,7 +24,7 @@ import { QUALIFIED_TONE_FIELD, type TaxTone } from '../app/qualified';
 import { DASH, bigUsd, pct, qty, signedPct, signedUsd, signedUsdPct, siteDate, tone, usd } from '../app/format';
 const toneOf = (v: unknown): TaxTone => (v === 'free' || v === 'qualified' || v === 'ordinary' ? v : 'plain');
 // `merge`: how the column joins a ticker's rows of several accounts when merge is on (app/merge.ts), chosen with the column
-export interface Col { key: string; label: string; group: string; ours?: true; merge: MergeKind; hint?: string; noFilter?: boolean; center?: boolean; full?: string; choices?: readonly string[]; match?: ChoiceMatch; cell: (p: Position) => React.ReactNode; total?: (ps: Position[], a: Account[]) => React.ReactNode; weighed?: boolean }
+export interface Col { key: string; label: string; group: string; ours?: true; merge: MergeKind; hint?: string; noFilter?: boolean; levels?: boolean; examples?: readonly string[]; center?: boolean; full?: string; choices?: readonly string[]; match?: ChoiceMatch; cell: (p: Position) => React.ReactNode; total?: (ps: Position[], a: Account[]) => React.ReactNode; weighed?: boolean }
 
 const sum = (ps: Position[], f: (p: Position) => number | undefined) => ps.reduce((s, p) => s + (f(p) ?? 0), 0);
 // a total with nothing to weigh stays empty, not "--": the row is a total, not a position

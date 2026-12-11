@@ -5,6 +5,7 @@ import { TYPE_HELP, TYPE_LABELS, TYPE_NAMES, TYPE_PLACEHOLDERS, compile, isNumer
 import { t } from '../app/i18n';
 import { ChoiceFilter } from './ChoiceFilter';
 import { Tip } from './Tip';
+import { LevelButtons } from './LevelButtons';
 import { ColumnHelp } from './ColumnHelp';
 import { guideAsk, type GuidePage } from '../app/guide';
 import type { ChoiceMatch } from '../../shared/choice-filter';
@@ -20,8 +21,10 @@ import { rangeHint, rangeRules, type RangeList } from '../../shared/named-ranges
 // `match`: how a pick of its list matches a cell, the whole cell or one word in it (shared/choice-filter.ts ChoiceMatch)
 // `noFilter`: a column with nothing to filter by (an action like Fund.'s ↗): no input under its name
 // `center`: the name and the values in the middle of the column (a one-letter column such as F)
+// `levels`: a criterion column (ui/LevelButtons.tsx): the one-click levels and the keep N/A switch under its filter; `examples`: the
+// filter examples of its tooltip, one a line, in place of the column type's own
 // `full`: the column's full name where the head shows a short one (F -> F (Fundamentals)), what a jump into the Guide searches
-export interface HeadColumn { key: string; label: string; hint?: string; full?: string; wrap?: boolean; choices?: readonly string[]; match?: ChoiceMatch; noFilter?: boolean; center?: boolean }
+export interface HeadColumn { key: string; label: string; hint?: string; full?: string; wrap?: boolean; choices?: readonly string[]; match?: ChoiceMatch; noFilter?: boolean; center?: boolean; levels?: boolean; examples?: readonly string[] }
 
 /** what a table hands its head: the state and what a click or typing does to it (useTypedTable, or Positions from prefs) */
 export interface TableControl {
@@ -70,7 +73,7 @@ const INVALID = 'border-rose-400 bg-rose-50 text-rose-800 dark:border-rose-500 d
  * has the focus a tip under or over it (ui/Tip.tsx) says why a red filter cannot apply, anywhere, and on a touch screen
  * it also gives the column's `hint` and the filter examples; the input points at it with aria-describedby
  */
-function FilterInput({ name, label, value, type, onChange, placeholder, note, noteTitle, badge, hint }: { name: string; label: string; value: string; type: ColumnType; onChange: (value: string) => void; placeholder?: string; note?: string; noteTitle?: string; badge?: React.ReactNode; hint?: string }) {
+function FilterInput({ name, label, value, type, onChange, placeholder, note, noteTitle, badge, hint, examples: own }: { examples?: readonly string[]; name: string; label: string; value: string; type: ColumnType; onChange: (value: string) => void; placeholder?: string; note?: string; noteTitle?: string; badge?: React.ReactNode; hint?: string }) {
   const [text, setText] = useState(value);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = useRef<string | null>(null);
@@ -97,7 +100,7 @@ function FilterInput({ name, label, value, type, onChange, placeholder, note, no
   const error = compiled && !compiled.ok ? compiled.error : '';
   // one example a line (shared/typed-columns.ts TYPE_HELP), a filter that cannot apply says why on the first line
   const why = error ? `${t('Cannot apply this filter: {error}', { error })}.` : '';
-  const examples = TYPE_HELP[type].map(word);
+  const examples = own ? own.slice() : TYPE_HELP[type].map(word);
   const help = (why ? [why] : []).concat(examples).join('\n');
   const [focused, setFocused] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -189,8 +192,9 @@ export function TypedHead({ cols, control, className, th = '', filterTh = '', ex
       <tr data-filter-row>
         {cols.map((c) => (
           <th key={c.key} className={filterTh} data-col={c.key}>
-            {!c.noFilter && <FilterInput name={c.key} label={c.label} hint={c.hint} value={control.filters[c.key] ?? ''} type={control.types[c.key] ?? 'string'} onChange={(v) => control.onFilter(c.key, v)} {...inputs[c.key]}
+            {!c.noFilter && <FilterInput name={c.key} label={c.label} hint={c.hint} examples={c.examples} value={control.filters[c.key] ?? ''} type={control.types[c.key] ?? 'string'} onChange={(v) => control.onFilter(c.key, v)} {...inputs[c.key]}
               badge={<TypeBadge type={control.types[c.key] ?? 'string'} detected={control.detected[c.key] ?? 'string'} onClick={(reset) => control.onType(c.key, reset)} />} />}
+            {!c.noFilter && c.levels && <LevelButtons name={c.key} value={control.filters[c.key] ?? ''} onChange={(v) => control.onFilter(c.key, v)} />}
           </th>
         ))}
       </tr>

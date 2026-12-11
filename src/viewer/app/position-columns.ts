@@ -13,6 +13,7 @@ import { RANGE_WINDOWS, type RangeWindow } from '../../shared/price-ranges';
 import { athPct, levelPct, sweepRank, sweeps, sweepText, type Timeframe } from '../../shared/price-candles';
 import { candleToday } from './price-candles';
 import type { MergeKind } from './merge';
+import { buyField, isBuyKey, FLAGS_FIELD, STOPS_FIELD, TAGS_FIELD } from '../../shared/criteria-columns';
 
 type Cell = Omit<TypedColumn<Position>, 'key'>;
 
@@ -269,8 +270,22 @@ FIELD_COLUMNS.forEach((c) => { CELLS[c.key] = { text: (p) => fieldText(p, c), va
 
 const fieldOf = (p: Position, key: string): string | number | boolean | undefined => (p as unknown as Record<string, string | number | undefined>)[key] ?? p.fields[key];
 
+/**
+ * A buy criteria column (shared/criteria-columns.ts): the integer, group sum, rank or red flag count of the position's row in
+ * the published file as a number, the stops, tags and red flags as the text the cell shows; an N/A or no row is an empty cell
+ * (a filter fails it unless it ends with `,?`)
+ */
+function buyColumn(key: string): TypedColumn<Position> {
+  const field = buyField(key);
+  const asText = field === FLAGS_FIELD || field === STOPS_FIELD || field === TAGS_FIELD;
+  if (asText) return { key, text: (p) => (field === FLAGS_FIELD ? p.buy?.flags : field === STOPS_FIELD ? p.buy?.stops : p.buy?.tags) ?? '', type: 'string' };
+  const value = (p: Position): number | undefined => { const v = p.buy?.fields[field]; return typeof v === 'number' && Number.isFinite(v) ? v : undefined; };
+  return { key, text: (p) => { const v = value(p); return v === undefined ? '' : String(v); }, value, type: 'number' };
+}
+
 /** the typed column of a Positions key */
 export function positionColumn(key: string): TypedColumn<Position> {
+  if (isBuyKey(key)) return buyColumn(key);
   const cell = CELLS[key];
   if (cell) return { key, ...cell };
   return { key, text: (p) => { const v = fieldOf(p, key); return v === undefined || v === DASH ? '' : String(v); }, value: (p) => { const v = fieldOf(p, key); return typeof v === 'number' ? v : undefined; } };
