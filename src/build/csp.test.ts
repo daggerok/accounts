@@ -50,6 +50,13 @@ test("the price range feeds of the Stocks app and the ETF brands come from this 
   expect(CONNECT).toContain("'self'");
 });
 
+test("the buy criteria files of the Stocks app and the ETFs hub are on this origin too: connect-src 'self' covers them", async () => {
+  const { ETFS_CRITERIA_URL, STOCKS_CRITERIA_URL } = await import('../viewer/app/criteria-feed');
+  expect(new URL(STOCKS_CRITERIA_URL).origin).toBe('https://daggerok.github.io');
+  expect(new URL(ETFS_CRITERIA_URL).origin).toBe('https://daggerok.github.io');
+  expect(CONNECT).toContain("'self'");
+});
+
 test('the Pages build allows scripts only from this app folder, a local build keeps self', () => {
   const pages = html.replace(/<\/head>/, '<script type="module" src="/accounts/index.abc.js"></script></head>');
   const part = (csp: string) => csp.split('; ').find((d) => d.startsWith('script-src '))!;

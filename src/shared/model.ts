@@ -10,6 +10,7 @@ import { cleanTaxSummary, type TaxSummary } from './tax-summary';
 import { mergeHistory, type History } from './history';
 import { cleanEntry, type SymbolCandles } from './price-candles';
 import { cleanRanges, type SymbolRanges } from './price-ranges';
+import type { BuyEntry } from './criteria';
 
 export const DATASET_VERSION = 1;
 
@@ -75,6 +76,9 @@ export interface Position {
   // the candles D W M Q Y and the old ATH of the symbol by daily closes (shared/price-candles.ts): put on by the viewer
   // from the published feeds (app/price-candles.ts withCandles), never stored or written to the sheet
   candles?: SymbolCandles;
+  // the buy criteria of the symbol (shared/criteria.ts, app/criteria-feed.ts withBuy): put on by the viewer from the published
+  // files of Stocks and the ETFs hub, never stored or written to the sheet
+  buy?: BuyEntry;
   // every field of the grid row, flattened (key -> value as shown, or the raw value): the "all columns" part
   fields: Record<string, string | number | boolean>;
   // ISO time this position was read (review FT4, 2026-12-08): positions of an account not on the page read (another

@@ -101,7 +101,7 @@ export function indexedBrands(index: FeedIndex, symbols: string[]): Brand[] {
 
 export type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
 /** a JSON file, or undefined when it is missing, broken, slow or the network fails */
-async function getJson(url: string, fetcher: Fetcher): Promise<unknown> {
+export async function getJson(url: string, fetcher: Fetcher): Promise<unknown> {
   try {
     const res = await fetcher(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
     return res.ok ? await res.json() : undefined;
