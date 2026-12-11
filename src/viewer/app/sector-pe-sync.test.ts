@@ -8,6 +8,8 @@ import { SECTORS_URL, SECTOR_PE_SEEN_KEY, autoSectorPe, resetSectorPeThrottle, s
 import { announceSectorPe } from './sector-pe-notice';
 import { notices, notifyOn } from './data';
 
+// the feed of these tests is as of 2026-12-07; a fixed New York day keeps them independent of the real clock
+const TODAY = '2026-12-07';
 const point = (date: string, pe: number) => ({ date, pe, earningsYield: 100 / pe, forwardPe: null, coverage: 0.9, basis: 'quarter', membership: 'then', method: 1, members: 10, cap: 1000, netIncome: 50 });
 const feed = (extra: Record<string, unknown> = {}, nowDate = '2026-12-07') => ({
   asOf: nowDate, ...extra,
@@ -24,7 +26,7 @@ const setup = () => {
 describe('syncSectorPe', () => {
   test('first run: the tab, its header and every row in few requests, never one a row', async () => {
     const { fake, client, store } = setup();
-    const r = await syncSectorPe(client, answer(feed()), store);
+    const r = await syncSectorPe(client, answer(feed()), store, TODAY);
     expect(r).toEqual({ kind: 'done', added: 4, updated: 0, unchanged: 0, total: 4 });
     const state = sheetState(fake.tabs)['stocks_sector_pe']!;
     expect(state[0]).toEqual(SECTOR_PE_TAB.columns);
@@ -34,19 +36,19 @@ describe('syncSectorPe', () => {
   });
   test('an unchanged document is skipped with no Sheets call', async () => {
     const { fake, client, store } = setup();
-    await syncSectorPe(client, answer(feed()), store);
+    await syncSectorPe(client, answer(feed()), store, TODAY);
     const before = fake.calls.length;
-    expect(await syncSectorPe(client, answer(feed()), store)).toEqual({ kind: 'skipped' });
+    expect(await syncSectorPe(client, answer(feed()), store, TODAY)).toEqual({ kind: 'skipped' });
     expect(fake.calls.length).toBe(before);
     expect(JSON.parse(store.m.get(SECTOR_PE_SEEN_KEY)!).sheet).toBe('book');
   });
   test('a new document: now moves to its date, a new month is appended, frozen rows stay, in one batch update plus one append', async () => {
     const { fake, client, store } = setup();
-    await syncSectorPe(client, answer(feed()), store);
+    await syncSectorPe(client, answer(feed()), store, TODAY);
     const next = feed({}, '2026-12-08');
     next.sectors.tech.monthly.push(point('2026-12-31', 31));
     const before = fake.calls.length;
-    const r = await syncSectorPe(client, answer(next), store);
+    const r = await syncSectorPe(client, answer(next), store, TODAY);
     expect(r).toEqual({ kind: 'done', added: 1, updated: 1, unchanged: 3, total: 5 });
     const ids = sheetState(fake.tabs)['stocks_sector_pe']!.map((row) => row[0]);
     expect(ids).toEqual(['id', '2026-10-31|tech|month', '2026-11-30|tech|month', '2026-12-04|tech|week', '2026-12-08|tech|now', '2026-12-31|tech|month']);
@@ -55,24 +57,24 @@ describe('syncSectorPe', () => {
   });
   test('a sheet that already has everything gets no write, but the print is kept', async () => {
     const { fake, client, store } = setup();
-    await syncSectorPe(client, answer(feed()), store);
+    await syncSectorPe(client, answer(feed()), store, TODAY);
     store.m.clear();
     const before = fake.calls.length;
-    expect(await syncSectorPe(client, answer(feed()), store)).toEqual({ kind: 'done', added: 0, updated: 0, unchanged: 4, total: 4 });
+    expect(await syncSectorPe(client, answer(feed()), store, TODAY)).toEqual({ kind: 'done', added: 0, updated: 0, unchanged: 4, total: 4 });
     expect(fake.calls.slice(before).every((c) => c.method === 'GET')).toBe(true);
     expect(store.m.has(SECTOR_PE_SEEN_KEY)).toBe(true);
   });
   test('a feed that is not there (404) or unreachable does nothing and says nothing', async () => {
     const { fake, client, store } = setup();
-    expect(await syncSectorPe(client, answer({}, 404), store)).toEqual({ kind: 'unavailable' });
-    expect(await syncSectorPe(client, async () => { throw new Error('offline'); }, store)).toEqual({ kind: 'unavailable' });
+    expect(await syncSectorPe(client, answer({}, 404), store, TODAY)).toEqual({ kind: 'unavailable' });
+    expect(await syncSectorPe(client, async () => { throw new Error('offline'); }, store, TODAY)).toEqual({ kind: 'unavailable' });
     expect(fake.calls.length).toBe(0);
   });
   test('a feed that is there but unreadable is told: broken JSON and an unknown shape', async () => {
     const { fake, client, store } = setup();
-    expect(await syncSectorPe(client, async () => new Response('<html>not json', { status: 200 }), store)).toEqual({ kind: 'unreadable', problem: 'json' });
-    expect(await syncSectorPe(client, answer({ hello: 1 }), store)).toEqual({ kind: 'unreadable', problem: 'shape' });
-    expect(await syncSectorPe(client, answer({ sectors: {} }), store)).toEqual({ kind: 'unreadable', problem: 'shape' });
+    expect(await syncSectorPe(client, async () => new Response('<html>not json', { status: 200 }), store, TODAY)).toEqual({ kind: 'unreadable', problem: 'json' });
+    expect(await syncSectorPe(client, answer({ hello: 1 }), store, TODAY)).toEqual({ kind: 'unreadable', problem: 'shape' });
+    expect(await syncSectorPe(client, answer({ sectors: {} }), store, TODAY)).toEqual({ kind: 'unreadable', problem: 'shape' });
     expect(fake.calls.length).toBe(0);
   });
   test('a feed the Stocks app stopped updating is still mirrored and says so (FUND2)', async () => {
@@ -88,10 +90,10 @@ describe('syncSectorPe', () => {
   test('a failed write reports it, keeps no print, and the next run tries again', async () => {
     const { fake, client, store } = setup();
     fake.failures.push({ when: (c) => c.method === 'PUT' && c.url.includes('/values/') && c.url.includes('A2'), status: 403 }); // not a retried status
-    const r = await syncSectorPe(client, answer(feed()), store);
+    const r = await syncSectorPe(client, answer(feed()), store, TODAY);
     expect(r.kind).toBe('failed');
     expect(store.m.has(SECTOR_PE_SEEN_KEY)).toBe(false);
-    expect((await syncSectorPe(client, answer(feed()), store)).kind).toBe('done');
+    expect((await syncSectorPe(client, answer(feed()), store, TODAY)).kind).toBe('done');
   });
 });
 
