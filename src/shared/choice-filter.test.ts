@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { ENUM_MAX, EMPTY_CHOICE, choicePart, choicesOf, clearChoices, enumChoices, enumColumns, filterParts, listButtons, pickAll, pickedChoices, toggleChoice } from './choice-filter';
+import { ENUM_MAX, choiceRules, EMPTY_CHOICE, choicePart, choicesOf, clearChoices, enumChoices, enumColumns, filterParts, listButtons, pickAll, pickedChoices, toggleChoice } from './choice-filter';
 import { compile, filterRows } from './typed-columns';
 
 const ROWS = ['Demo …1111', 'Demo ROTH …2222', 'Other ROTH …3333', 'Stocks …1234'].map((account) => ({ account }));
@@ -102,4 +102,12 @@ test('empty cells are the last entry of a list; it picks ?, which a comma combin
   const test = (f: string, cell: string) => { const c = compile(f, 'string')!; return c.ok && c.test(NaN, cell.toLowerCase()); };
   expect(['Energy', '', '--'].map((x) => test('?', x))).toEqual([false, true, true]);
   expect(['Energy', 'Utilities', '', '--'].map((x) => test('="Energy", ?', x))).toEqual([true, false, true, true]);
+});
+
+test('choiceRules is the exact-match list the ChoiceFilter used before: toggle, picked, all and none', () => {
+  const r = choiceRules(['A', 'B']);
+  expect(r.toggle('', 'A')).toBe('="A"');
+  expect(r.picked('="A", ="B"')).toEqual(['A', 'B']);
+  expect(r.all('x')).toBe('x, ="A", ="B"');
+  expect(r.none('x, ="A"')).toBe('x');
 });

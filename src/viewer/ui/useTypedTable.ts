@@ -1,6 +1,7 @@
 /// <reference lib="esnext" />
 import { useMemo, useState } from 'react';
 import { enumColumns } from '../../shared/choice-filter';
+import { rangeColumns } from '../../shared/named-ranges';
 import { columnTypes, filterRows, nextSort, sortRows, withFilter, withType, type ColumnType, type Sort, type TypedColumn } from '../../shared/typed-columns';
 import type { TableControl } from './TypedHead';
 
@@ -16,10 +17,11 @@ export function useTypedTable<T>(cols: TypedColumn<T>[], rows: T[], initial: Sor
   const kept = filterRows(rows, cols, types, filters);
   // the quick lists of the enum-like columns come from every row, so a pick never takes its own values away
   const enums = useMemo(() => enumColumns(cols, rows), [cols, rows]);
+  const ranges = useMemo(() => rangeColumns(cols, rows), [cols, rows]);
   return {
     rows: col && sort ? sortRows(kept, col, types[col.key] ?? 'string', sort.dir) : kept,
     control: {
-      sort, filters, types, detected, enums,
+      sort, filters, types, detected, enums, ranges,
       onSort: (key) => setSort((s) => nextSort(s, key, types[key] ?? 'string')),
       onFilter: (key, value) => setFilters((f) => withFilter(f, key, value)),
       onType: (key, reset) => setOverrides((o) => withType(o, key, types[key] ?? 'string', detected[key] ?? 'string', reset, cols.find((c) => c.key === key)?.allowed)),

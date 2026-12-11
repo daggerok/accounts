@@ -1,13 +1,14 @@
 /// <reference lib="esnext" />
 import { useEffect, useId, useRef, useState } from 'react';
 import { COL_TYPE_CLASSES } from '../../shared/filter-engine';
-import { TYPE_HELP, TYPE_LABELS, TYPE_NAMES, TYPE_PLACEHOLDERS, compile, type ColumnType, type Sort } from '../../shared/typed-columns';
+import { TYPE_HELP, TYPE_LABELS, TYPE_NAMES, TYPE_PLACEHOLDERS, compile, isNumeric, type ColumnType, type Sort } from '../../shared/typed-columns';
 import { t } from '../app/i18n';
 import { ChoiceFilter } from './ChoiceFilter';
 import { Tip } from './Tip';
 import { ColumnHelp } from './ColumnHelp';
 import { guideAsk, type GuidePage } from '../app/guide';
 import type { ChoiceMatch } from '../../shared/choice-filter';
+import { rangeHint, rangeRules, type RangeList } from '../../shared/named-ranges';
 
 // The head of every table (owner 2026-11-24: type autodetection, sort and a filter for every column, in Positions and in
 // the ⤢ tables, like the investments apps): a row of column names, each a sort button with its ▲ ▼ and the badge of the
@@ -34,6 +35,8 @@ export interface TableControl {
   /** the enum-like columns' values from all the rows (shared/choice-filter.ts enumColumns): a text column without its
    * own `choices` gets the quick list from here */
   enums?: Record<string, readonly string[]>;
+  /** the named classes of the numeric columns that have them (shared/named-ranges.ts rangeColumns): Market cap's sizes */
+  ranges?: Record<string, RangeList>;
 }
 
 export const FILTER_DEBOUNCE_MS = 250;
@@ -165,6 +168,8 @@ export function TypedHead({ cols, control, className, th = '', filterTh = '', ex
                     choices, or found in the rows when its type is text or payment frequency */}
                 {(() => {
                   const type = control.types[c.key] ?? 'string';
+                  const named = isNumeric(type) ? control.ranges?.[c.key] : undefined;
+                  if (named) return <ChoiceFilter label={c.label} choices={named.choices} rules={rangeRules(named)} name={(x) => t(x)} hint={(x) => rangeHint(named.ranges, x)} value={control.filters[c.key] ?? ''} onChange={(v) => control.onFilter(c.key, v)} />;
                   const choices = c.choices ?? (type === 'string' || type === 'frequency' ? control.enums?.[c.key] : undefined);
                   return choices && choices.length > 0 ? <ChoiceFilter label={c.label} choices={choices} match={c.match} value={control.filters[c.key] ?? ''} onChange={(v) => control.onFilter(c.key, v)} /> : null;
                 })()}

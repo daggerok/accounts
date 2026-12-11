@@ -6,6 +6,7 @@
 // block later. It also holds the typed sort and the small state rules of a table header. Pure, no DOM
 import { fromLegacyMask } from './account-mask';
 import { ALL_COL_TYPES, COL_TYPE_LABELS, COL_TYPE_NAMES, compileFilter, detectColType, isEmptyCell, parseCellValue, type ColType, type CompiledFilter } from './filter-engine';
+import type { NamedRange } from './named-ranges';
 
 export type ColumnType = ColType | 'frequency';
 export const ALL_TYPES: ColumnType[] = (ALL_COL_TYPES as ColumnType[]).concat('frequency');
@@ -159,6 +160,8 @@ export interface TypedColumn<T> {
   /** a text column's own order (the Sweep chips by strength): the number its cells sort by as text, smaller first in A
    * to Z; an empty cell stays last */
   rank?: (row: T) => number;
+  /** the named classes a numeric column offers in its list (Market cap: Mega to Micro); a pick writes the range into its filter */
+  namedRanges?: readonly NamedRange[];
 }
 
 // ---- payment frequency: an ordinal, compared by payments a year ----------------------------------------------------
@@ -231,7 +234,7 @@ export function columnTypes<T>(cols: TypedColumn<T>[], sample: T[], overrides: R
 
 // ---- values, sort --------------------------------------------------------------------------------------------------
 
-const isNumeric = (type: ColumnType): boolean => type === 'number' || type === 'percent' || type === 'currency';
+export const isNumeric = (type: ColumnType): boolean => type === 'number' || type === 'percent' || type === 'currency';
 
 /** the number a cell is compared by for its column type; NaN when it has none (text columns always) */
 function cellNumber<T>(col: TypedColumn<T>, row: T, type: ColumnType): number {
