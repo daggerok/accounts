@@ -214,3 +214,25 @@ test('a text column with its own rank sorts by it, smaller first in A to Z; empt
   // without a rank: the letters
   expect(sortRows(rows, { key: 'x', text: (row) => row.t }, 'string', 1).map((row) => row.t)).toEqual(['ATH PWL', 'PMH', 'PWL', '']);
 });
+
+// word columns: an allowed list keeps a numeric override out (owner 2026-12-11, Positions Frequency and Type)
+test('allowed types: a saved or picked numeric type is ignored, the badge cycles inside the set', () => {
+  type R = { f: string; t: string; q: string };
+  const rows: R[] = [{ f: 'Monthly', t: 'ETF', q: 'Qualified' }, { f: 'Quarterly', t: 'Equity', q: 'Ordinary' }, { f: 'Monthly', t: 'ETF', q: 'Qualified' }];
+  const cols: TypedColumn<R>[] = [
+    { key: 'f', text: (r) => r.f, allowed: ['string', 'frequency'] },
+    { key: 't', text: (r) => r.t, allowed: ['string'] },
+    { key: 'q', text: (r) => r.q },
+  ];
+  const bad = { f: 'currency', t: 'percent', q: 'currency' } as const;
+  const { types, detected } = columnTypes(cols, rows, bad);
+  expect(types).toEqual({ f: 'frequency', t: 'string', q: 'currency' }); // the column without a list still takes its override
+  expect(detected).toEqual({ f: 'frequency', t: 'string', q: 'string' });
+  // an allowed override still works
+  expect(columnTypes(cols, rows, { f: 'string' }).types.f).toBe('string');
+  // the badge: frequency -> string -> frequency; a one-type column stays; no list = the whole cycle
+  expect(withType({}, 'f', 'frequency', 'frequency', false, ['string', 'frequency'])).toEqual({ f: 'string' });
+  expect(withType({ f: 'string' }, 'f', 'string', 'frequency', false, ['string', 'frequency'])).toEqual({});
+  expect(withType({}, 't', 'string', 'string', false, ['string'])).toEqual({});
+  expect(withType({}, 'q', 'string', 'string', false)).toEqual({ q: 'number' });
+});

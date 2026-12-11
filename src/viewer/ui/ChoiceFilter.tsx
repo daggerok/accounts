@@ -2,8 +2,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check } from './Check';
-import { clearChoices, listButtons, pickAll, pickedChoices, toggleChoice, type ChoiceMatch } from '../../shared/choice-filter';
+import { EMPTY_CHOICE, clearChoices, listButtons, pickAll, pickedChoices, toggleChoice, type ChoiceMatch } from '../../shared/choice-filter';
 import { t } from '../app/i18n';
+import { DASH } from '../app/format';
 import { SlidersIcon } from './icons';
 import { listSpot } from '../app/list-spot';
 import { Z } from './layers';
@@ -57,9 +58,10 @@ export function ChoiceFilter({ label, choices, value, onChange, match = 'exact' 
           className={`fixed ${Z.tip} min-w-48 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 text-left text-xs font-normal text-slate-800 shadow-lg dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100`} data-choice-list>
           {choices.map((c) => {
             const on = picked.indexOf(c) >= 0;
+            const name = c === EMPTY_CHOICE ? DASH : c; // the empty cells, as a cell shows one
             return (
               <label key={c} role="option" aria-selected={on} className="flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-md px-2 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-700" data-choice={c}>
-                <Check bare checked={on} label={c} onChange={() => onChange(toggleChoice(value, c, match))} />{c}
+                <Check bare checked={on} label={name} onChange={() => onChange(toggleChoice(value, c, match))} />{name}
               </label>
             );
           })}

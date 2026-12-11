@@ -210,8 +210,8 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
     sort: pr.sort, filters, types, detected, enums,
     onSort: (key) => setPrefs({ sort: nextSort(pr.sort, key, types[key] ?? 'string') }),
     onFilter: (key, value) => setPrefs(key === SYMBOL ? { search: value } : { filters: withFilter(prefs.get().filters, key, value) }),
-    onType: (key, reset) => setPrefs({ types: withType(prefs.get().types, key, types[key] ?? 'string', detected[key] ?? 'string', reset) }),
-  }), [pr.sort, filters, types, detected, enums]);
+    onType: (key, reset) => setPrefs({ types: withType(prefs.get().types, key, types[key] ?? 'string', detected[key] ?? 'string', reset, typed.find((c) => c.key === key)?.allowed) }),
+  }), [pr.sort, filters, types, detected, enums, typed]);
 
   const lines = useMemo(() => {
     const out: Line[] = [];

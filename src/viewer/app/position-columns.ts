@@ -214,6 +214,12 @@ const capMoney = (text: string | undefined): string => /\$\s*[\d,.]+\s*[KMBT]?/i
 const inRange = (p: Position): number | undefined => { const r = rangePos(p); return r === null ? undefined : r * 100; };
 const inWindow = (w: RangeWindow) => (p: Position): number | undefined => windowPct(p, w) ?? undefined;
 
+// Word columns (the text, flag and stars fields, Type, Sector, Industry, Frequency, ...) are text whatever the cells look like: a number, percent, money or
+// date type, saved earlier or picked with the badge, is ignored, so the pick list of their few values stays (ui/TypedHead).
+// `news` holds Fidelity's time words ("3h ago"), which may read as dates: it keeps the detection
+const WORD_TYPES: readonly ColumnType[] = ['string'];
+const FREQUENCY_TYPES: readonly ColumnType[] = ['string', 'frequency'];
+const DATED_WORDS = ['news'];
 const CELLS: Record<string, Cell> = {
   // the ticker first, so the order is by ticker; the name is in it for the search (owner 2026-11-24: symbol or name)
   symbol: { text: (p) => `${p.symbol} ${p.description}`.trim() },
@@ -237,14 +243,14 @@ const CELLS: Record<string, Cell> = {
   distRate: none0((p) => p.distRate, pct),
   secYield: none0((p) => p.secYield, pct),
   estAnnualIncome: none0((p) => p.estAnnualIncome, usd),
-  paymentFrequency: { text: (p) => p.paymentFrequency ?? '' },
+  paymentFrequency: { text: (p) => p.paymentFrequency ?? '', allowed: FREQUENCY_TYPES },
   // money, also when Fidelity gave only its words ("Large cap ($234.93B)"): the number in them counts
   marketCap: { text: (p) => (p.marketCap !== undefined ? bigUsd(p.marketCap) : capMoney(p.marketCapText)), value: (p) => p.marketCap ?? parseCellValue(capMoney(p.marketCapText), 'currency') },
   // the 52-week range is where the last price sits in it, 0% = at the low, 100% = at the high
   high52: num(inRange, pct),
   exDate: { text: (p) => siteDate(p.exDate) },
   payDate: { text: (p) => siteDate(p.payDate) },
-  sector: { text: (p) => p.sector ?? '' },
+  sector: { text: (p) => p.sector ?? '', allowed: WORD_TYPES },
   // the ($ and %) pairs of Fidelity, sorted by the dollars
   todayGlBoth: { text: (p) => (p.todayGl === undefined ? '' : signedUsdPct(p.todayGl, p.todayGlPct)), value: (p) => p.todayGl },
   totalGlBoth: { text: (p) => (p.totalGl === undefined ? '' : signedUsdPct(p.totalGl, p.totalGlPct)), value: (p) => p.totalGl },
@@ -258,7 +264,7 @@ LEVEL_COLUMNS.forEach((c) => { CELLS[c.key] = num((p) => levelPct(p.candles, c.t
 CELLS[ATH_COL] = num((p) => athPct(p.candles, p.lastPrice, candleToday()).value ?? undefined, signedPct);
 // the Sweep chips, the text exactly as the cell shows them (the widths are measured from it); A to Z = the strongest first
 CELLS[SWEEP_COL] = { text: (p) => sweepText(sweeps(p.candles, candleToday())), rank: (p) => -sweepRank(sweeps(p.candles, candleToday())), type: 'string' };
-FIELD_COLUMNS.forEach((c) => { CELLS[c.key] = { text: (p) => fieldText(p, c), value: (p) => fieldValue(p, c) }; });
+FIELD_COLUMNS.forEach((c) => { CELLS[c.key] = { text: (p) => fieldText(p, c), value: (p) => fieldValue(p, c), ...((c.format === 'text' || c.format === 'flag' || c.format === 'stars') && !DATED_WORDS.includes(c.key) ? { allowed: WORD_TYPES } : {}) }; });
 
 const fieldOf = (p: Position, key: string): string | number | boolean | undefined => (p as unknown as Record<string, string | number | undefined>)[key] ?? p.fields[key];
 
