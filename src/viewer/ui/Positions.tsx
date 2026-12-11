@@ -11,6 +11,7 @@ import { useFeed } from './useFeed';
 import { useFeedless } from './useFeedless';
 import { mergeOn, mergePositions, totalPosition, type MergeKind } from '../app/merge';
 import { enumColumns } from '../../shared/choice-filter';
+import { rangeColumns } from '../../shared/named-ranges';
 import { activeFilters, columnTypes, nextSort, rowTest, withFilter, withType } from '../../shared/typed-columns';
 import { NoMatch, TypedHead, type HeadColumn, type TableControl } from './TypedHead';
 import { lang, t } from '../app/i18n';
@@ -206,12 +207,13 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   // the quick lists of the enum-like columns (Freq, Qualified, Sector, ...), from every security shown, before the filters;
   // Symbol is the search by symbol or name, never a list
   const enums = useMemo(() => enumColumns(typed.filter((c) => c.key !== SYMBOL), securities(rows)), [typed, rows]);
+  const ranges = useMemo(() => rangeColumns(typed, securities(rows)), [typed, rows]);
   const control = useMemo((): TableControl => ({
-    sort: pr.sort, filters, types, detected, enums,
+    sort: pr.sort, filters, types, detected, enums, ranges,
     onSort: (key) => setPrefs({ sort: nextSort(pr.sort, key, types[key] ?? 'string') }),
     onFilter: (key, value) => setPrefs(key === SYMBOL ? { search: value } : { filters: withFilter(prefs.get().filters, key, value) }),
     onType: (key, reset) => setPrefs({ types: withType(prefs.get().types, key, types[key] ?? 'string', detected[key] ?? 'string', reset, typed.find((c) => c.key === key)?.allowed) }),
-  }), [pr.sort, filters, types, detected, enums, typed]);
+  }), [pr.sort, filters, types, detected, enums, ranges, typed]);
 
   const lines = useMemo(() => {
     const out: Line[] = [];

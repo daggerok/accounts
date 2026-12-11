@@ -64,6 +64,10 @@ export function clearChoices(text: string, choices: readonly string[], match: Ch
   return filterParts(text).filter((p) => !picks.some((c) => same(c, p))).join(', ');
 }
 
+/** what a list does with the filter text: which choices it ticks and what each click writes (ChoiceFilter draws it) */
+export interface ListRules { picked: (text: string) => string[]; toggle: (text: string, choice: string) => string; all: (text: string) => string; none: (text: string) => string }
+export const choiceRules = (choices: readonly string[], match: ChoiceMatch = 'exact'): ListRules => ({ picked: (t) => pickedChoices(t, choices, match), toggle: (t, c) => toggleChoice(t, c, match), all: (t) => pickAll(t, choices, match), none: (t) => clearChoices(t, choices, match) });
+
 /** the values a column offers: every text it shows, once each, in order */
 export function choicesOf<T>(rows: readonly T[], text: (row: T) => string): string[] {
   const seen = new Set<string>();

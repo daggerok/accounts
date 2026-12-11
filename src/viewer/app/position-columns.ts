@@ -3,6 +3,7 @@
 // sort and the column filters (src/shared/typed-columns.ts). The table draws its cells itself (colours, the range bar);
 // a column with no entry here reads its own field of the position, so a new column sorts and filters with no extra code
 import type { Position } from '../../shared/model';
+import { MARKET_CAP_RANGES } from '../../shared/named-ranges';
 import { parseCellValue } from '../../shared/filter-engine';
 import { columnTypes, sortRows, type ColumnType, type TypedColumn } from '../../shared/typed-columns';
 import { DASH, bigNum, bigUsd, pct, qty, signedPct, signedQty, signedUsd, signedUsdPct, siteDate, usd } from './format';
@@ -245,7 +246,7 @@ const CELLS: Record<string, Cell> = {
   estAnnualIncome: none0((p) => p.estAnnualIncome, usd),
   paymentFrequency: { text: (p) => p.paymentFrequency ?? '', allowed: FREQUENCY_TYPES },
   // money, also when Fidelity gave only its words ("Large cap ($234.93B)"): the number in them counts
-  marketCap: { text: (p) => (p.marketCap !== undefined ? bigUsd(p.marketCap) : capMoney(p.marketCapText)), value: (p) => p.marketCap ?? parseCellValue(capMoney(p.marketCapText), 'currency') },
+  marketCap: { text: (p) => (p.marketCap !== undefined ? bigUsd(p.marketCap) : capMoney(p.marketCapText)), value: (p) => p.marketCap ?? parseCellValue(capMoney(p.marketCapText), 'currency'), namedRanges: MARKET_CAP_RANGES },
   // the 52-week range is where the last price sits in it, 0% = at the low, 100% = at the high
   high52: num(inRange, pct),
   exDate: { text: (p) => siteDate(p.exDate) },

@@ -870,6 +870,7 @@ export const RU: Record<string, string> = {
   'Scrollbars of the page and the tables, in the margins around the cards, and the seconds they stay after a scroll; no side: scroll with the wheel or a finger': 'Полосы прокрутки страницы и таблиц, в отступах вокруг карточек, и сколько секунд они видны после прокрутки; без сторон листай колесом или пальцем',
   'Seconds the scrollbars stay after a scroll': 'Сколько секунд полосы видны после прокрутки',
   '{n} s': '{n} с',
+  'Mega': 'Мега', 'Large': 'Крупная', 'Mid': 'Средняя', 'Small': 'Малая', 'Micro': 'Микро',
   'Text size': 'Размер текста',
   'Smaller text': 'Меньше текст',
   'Larger text': 'Больше текст',
