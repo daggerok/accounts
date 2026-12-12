@@ -14,6 +14,7 @@ import { athPct, levelPct, sweepRank, sweeps, sweepText, type Timeframe } from '
 import { candleToday } from './price-candles';
 import type { MergeKind } from './merge';
 import { buyField, isBuyKey, FLAGS_FIELD, STOPS_FIELD, TAGS_FIELD } from '../../shared/criteria-columns';
+import { csField, isCsKey, measureOf } from '../../shared/compounders';
 
 type Cell = Omit<TypedColumn<Position>, 'key'>;
 
@@ -283,9 +284,17 @@ function buyColumn(key: string): TypedColumn<Position> {
   return { key, text: (p) => { const v = value(p); return v === undefined ? '' : String(v); }, value, type: 'number' };
 }
 
+/** A compounder column (shared/compounders.ts): the level or the value of the position's row as a number; no data or no row is an empty cell */
+function compounderColumn(key: string): TypedColumn<Position> {
+  const field = csField(key);
+  const value = (p: Position): number | undefined => measureOf(p.compounder?.fields, field);
+  return { key, text: (p) => { const v = value(p); return v === undefined ? '' : String(v); }, value, type: 'number' };
+}
+
 /** the typed column of a Positions key */
 export function positionColumn(key: string): TypedColumn<Position> {
   if (isBuyKey(key)) return buyColumn(key);
+  if (isCsKey(key)) return compounderColumn(key);
   const cell = CELLS[key];
   if (cell) return { key, ...cell };
   return { key, text: (p) => { const v = fieldOf(p, key); return v === undefined || v === DASH ? '' : String(v); }, value: (p) => { const v = fieldOf(p, key); return typeof v === 'number' ? v : undefined; } };

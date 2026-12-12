@@ -1,0 +1,78 @@
+/// <reference types="bun" />
+/// <reference types="node" />
+/// <reference lib="esnext" />
+// The compounder columns of Positions (plan compounder-tools A-C1): hidden by default, the level cells coloured like the buy
+// criteria, the value cells, no row and no dataset. Made-up tickers (DEMO, AAAA, 1111) and a made-up dataset, never real holdings
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import type { Account, Dataset, Position } from '../../shared/model';
+import { BASE, files } from '../../shared/fixtures/compounders';
+
+const fetched: string[] = [];
+beforeAll(() => {
+  GlobalRegistrator.register({ url: 'http://localhost:1244/' });
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  globalThis.fetch = (async (url: string) => { fetched.push(String(url)); return new Response('', { status: 404 }); }) as unknown as typeof fetch;
+});
+afterAll(() => GlobalRegistrator.unregister());
+
+const acct: Account = { number: 'T0000001', name: 'Main', group: 'G', balance: 1000, asOf: '' };
+const pos = (symbol: string): Position => ({ account: acct.number, kind: 'position', symbol, description: `${symbol} DEMO`, quantity: 1, lastPrice: 10, currentValue: 10, fields: {} }) as Position;
+const ds = (symbols: string[]): Dataset => ({ version: 1, builtAt: '2026-12-11T15:00:00Z', asOf: null, warnings: [], accounts: [acct], positions: symbols.map(pos) });
+const json = (body: unknown, ok = true): Response => ({ ok, json: async () => body }) as unknown as Response;
+
+test('Positions: compounder columns hidden by default; levels green and red, values as numbers, no row "--"; none without the dataset', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { Positions } = await import('./Positions');
+  const { COMPOUNDERS, loadCompounders } = await import('../app/compounders-feed');
+  const { setPrefs, prefs, DEFAULT_PREFS } = await import('../app/prefs');
+  const { lang, loadRu } = await import('../app/i18n');
+  await loadRu();
+  setPrefs({ columns: [], hidden: DEFAULT_PREFS.hidden.slice(), buySeen: [], search: '', filters: {}, merge: false });
+  const symbols = ['DEMO', 'AAAA', '1111'];
+  const answers = files();
+  COMPOUNDERS.store.set(await loadCompounders(symbols, async (u) => (u in answers ? json(answers[u]) : json({}, false)), Date.now(), null, [BASE]));
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  await act(async () => root.render(<Positions ds={ds(symbols)} accounts={[acct]} />));
+  const headKeys = () => Array.from(document.querySelectorAll('[data-positions-head] tr:first-child th')).map((th) => th.getAttribute('data-col')!);
+  const rowOf = (symbol: string) => Array.from(document.querySelectorAll('[data-positions-box] tbody tr')).find((tr) => tr.querySelector('td')?.textContent?.startsWith(symbol))!;
+  // hidden by default, and remembered as offered
+  expect(headKeys().filter((k) => k.startsWith('cs:'))).toEqual([]);
+  expect(prefs.get().buySeen).toEqual(['cs:cDemoA', 'cs:cDemoB', 'cs:demoRatio10y', 'cs:demoShare5y']);
+  expect(prefs.get().hidden).toContain('cs:demoRatio10y');
+  // the owner turns two on
+  await act(async () => { setPrefs({ hidden: prefs.get().hidden.filter((k) => k !== 'cs:cDemoA' && k !== 'cs:demoRatio10y') }); });
+  const keys = headKeys();
+  expect(keys.filter((k) => k.startsWith('cs:'))).toEqual(['cs:cDemoA', 'cs:demoRatio10y']);
+  const cell = (symbol: string, key: string) => rowOf(symbol).querySelectorAll('td')[keys.indexOf(key)]!;
+  const green = cell('DEMO', 'cs:cDemoA').querySelector<HTMLElement>('[data-score]')!;
+  expect(green.textContent).toBe('🅰 +2');
+  expect(green.className).toContain('gain');
+  expect(green.title).toBe('Demo A 0.5: up to 1, great (+2)');
+  const red = cell('AAAA', 'cs:cDemoA').querySelector<HTMLElement>('[data-score]')!;
+  expect(red.textContent).toBe('🅰 -2');
+  expect(red.className).toContain('loss');
+  expect(cell('1111', 'cs:cDemoA').textContent).toBe('--');
+  expect(cell('DEMO', 'cs:demoRatio10y').textContent).toBe('0.5');
+  expect(cell('AAAA', 'cs:demoRatio10y').textContent).toBe('12.35');
+  expect(cell('1111', 'cs:demoRatio10y').textContent).toBe('--');
+  // the header: names from the dataset, the hint holds the formula
+  const { compounderCols } = await import('./compounder-cols');
+  const cols = compounderCols(COMPOUNDERS.store.get(), 'en');
+  expect(cols.find((c) => c.key === 'cs:demoRatio10y')!.hint!.split('\n')).toEqual(['made-up ratio over 10 years', 'Prices of 2026-01-01']);
+  expect(cols.find((c) => c.key === 'cs:cDemoA')!.group).toBe('Our columns: Compounder criteria');
+  expect(cols.find((c) => c.key === 'cs:demoShare5y')!.group).toBe('Our columns: Compounder measures');
+  // Russian names
+  await act(async () => { lang.set('ru'); });
+  expect(document.querySelector<HTMLElement>('[data-positions-head] th[data-col="cs:demoRatio10y"]')!.textContent).toContain('Демо отношение 10 лет');
+  await act(async () => { lang.set('en'); });
+  // the dataset gone (never published, not answering): its columns leave, the table stays
+  await act(async () => { COMPOUNDERS.store.set({ loadedAt: Date.now(), asked: symbols, source: null }); });
+  expect(headKeys().filter((k) => k.startsWith('cs:'))).toEqual([]);
+  expect(rowOf('DEMO')).toBeTruthy();
+  await act(async () => root.unmount());
+  COMPOUNDERS.store.set(null);
+  setPrefs({ buySeen: [], hidden: DEFAULT_PREFS.hidden.slice(), filters: {} });
+});

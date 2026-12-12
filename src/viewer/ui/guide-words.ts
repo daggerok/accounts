@@ -68,6 +68,7 @@ export function guideTopics(): GuideTopic[] {
       body: [
         t('One block per account with its cash and its total, and a grand total over several accounts. Our columns come first (the DRIP columns), then the columns of Fidelity. Every column is in the reference below'),
         t('The sliders icon in the Symbol header opens the columns window: turn columns on and off by group, move them by ≡, Default brings the default set back. The merge icon before the word Positions shows one line per ticker over the shown accounts'),
+        t('Two groups of the columns window come from the public data repo compounders-scores: Our columns: Compounder criteria, the integer level of each criterion (green good, red bad, the tooltip says why), and Our columns: Compounder measures, the values behind them with the formula in the hint. All hidden until turned on; read only while one is shown, sorted by or filtered, at most every 6 hours. A ticker with no row there shows --; while the dataset does not answer, the groups are not listed'),
       ],
     },
     {

@@ -14,7 +14,13 @@
     "postbuild": "bun src/build/postbuild.ts",
     "userscript": "bun src/build/build-userscript.ts",
     "test": "bun test",
-    "typecheck": "bun src/build/typecheck.ts"
+    "typecheck": "bun src/build/typecheck.ts",
+    "bump-core": "bun add scores-core@github:daggerok/scores-core#$(git ls-remote git@github.com:daggerok/scores-core.git refs/heads/main | cut -f1)"
+  },
+  "dataDeps": {
+    "reads": [
+      "compounders-scores"
+    ]
   },
   "keywords": [
     "tailwind",
@@ -31,7 +37,8 @@
   "license": "MIT",
   "dependencies": {
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "scores-core": "github:daggerok/scores-core#7bbb35767f1606c4bfd0ab01af08e3d8bcab52b6"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "21.0.4",

@@ -1544,6 +1544,14 @@ export const RU: Record<string, string> = {
   'Capital gain distribution': 'Распределение прироста капитала',
   'Return of capital': 'Возврат капитала',
 
+  // compounder columns (plan compounder-tools A-C1)
+  'Our columns: Compounder criteria': 'Наши колонки: Критерии компаундера',
+  'Our columns: Compounder measures': 'Наши колонки: Показатели компаундера',
+  'no row for this symbol in compounders-scores': 'в compounders-scores нет строки этого тикера',
+  'no data': 'нет данных',
+  'Prices of {date}': 'Цены на {date}',
+  'Two groups of the columns window come from the public data repo compounders-scores: Our columns: Compounder criteria, the integer level of each criterion (green good, red bad, the tooltip says why), and Our columns: Compounder measures, the values behind them with the formula in the hint. All hidden until turned on; read only while one is shown, sorted by or filtered, at most every 6 hours. A ticker with no row there shows --; while the dataset does not answer, the groups are not listed': 'Две группы окна колонок приходят из публичного репозитория данных compounders-scores: Наши колонки: Критерии компаундера - целый уровень каждого критерия (зелёный хорошо, красный плохо, подсказка объясняет почему), и Наши колонки: Показатели компаундера - значения за ними с формулой в подсказке. Все скрыты, пока их не включить; читаются, только пока одна из них показана, по ней сортируют или фильтруют, не чаще раза в 6 часов. У тикера без строки там стоит --; пока набор не отвечает, групп в списке нет',
+
   // buy criteria columns (plan buy-scorecards A1)
   'Our columns: Buy criteria': 'Наши колонки: Критерии покупки',
   '>0 - good or better': '>0 - хорошо или лучше',

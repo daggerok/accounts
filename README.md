@@ -15,6 +15,7 @@ Script: https://daggerok.github.io/accounts/accounts-sync.user.js
 5. Над графиком баланса на Сводке переключатель Линия | Свечи: свечи по неделям, месяцам, кварталам или годам (W M Q Y), % - доходность без внесённых и снятых денег, $ - сам баланс; D остаётся линией (в дне одно значение), недоступное затемнено с подсказкой, почему
 6. График баланса масштабируется и двигается, линия и свечи: Ctrl или Cmd + колесо или щипок на тачпаде (в ⤢ и просто колесо), перетаскивание двигает, двойной клик или ↺ возвращают период; на телефоне один палец двигает, касание показывает значения, два пальца меняют масштаб. Свеча не тоньше 4 px: дальше двигай график или выбери интервал длиннее
 7. Пока 👀 включён, вкладки ADP 401k (mykplan) и ADP Workforce держат сессию сами: перезагружают свою страницу раньше, чем сессия истечёт (по самой короткой измеренной сессии минус 5 минут, от 5 до 30 минут, 10 минут, пока ничего не измерено), но не во время чтения и не в первые 2 минуты после твоего клика на странице. Закрытая вкладка mykplan открывается снова в фоне, а если сессия всё же кончилась, вкладка входит заново сохранённым логином и дочитывает дневную таблицу 401k сама. Каждая перезагрузка и каждый вход видны в ⚙️ Настройки -> Script audit
+8. Позиции -> окно колонок (значок ползунков в заголовке Symbol): группы «Наши колонки: Критерии компаундера» (уровни девяти критериев, зелёный = хорошо, красный = плохо, подсказка объясняет число) и «Наши колонки: Показатели компаундера» (сами значения с формулой в подсказке). Включи нужные, по ним работают сортировка и фильтры; у тикера без строки в данных стоит --. Данные приходят из репозитория compounders-scores (раздел Data this app reads ниже); пока там нет части с уровнями, видны только значения
 
 ## Get started
 
@@ -26,8 +27,21 @@ Script: https://daggerok.github.io/accounts/accounts-sync.user.js
 4. Install [Tampermonkey](https://www.tampermonkey.net/). In Chrome open its extension details, turn on Allow User Scripts and allow the sites `digital.fidelity.com` and `daggerok.github.io` (and for the ADP pages `mykplan.adp.com`, `online.adp.com`, `workforcenow.adp.com`, `sorry.adp.com`). Open the script link above, press Install, reload the viewer
 5. Optional: in ⚙️ Settings, sections Fidelity and ADP 401k, save each login. The script then logs in by itself when a site asks; a one-time code you type yourself
 6. Press 👀 in the navbar: Fidelity opens on Positions, the script reads it and writes the sheet, the viewer reads it from there. While 👀 is on, every 10 minutes at any hour the Fidelity tab reads Positions and the numbers in the viewer follow the market; opening or reloading a Fidelity page never jumps or refreshes by itself; press 👀 again to stop. For fresh numbers right now reload the viewer (Cmd+R): the Fidelity tab reads Positions, writes what changed to the sheet, and the viewer reads it in a few seconds. When the Fidelity tab shows another page (Summary, Activity), the script opens Positions, reads it and goes back to that page; when it already shows Positions, it presses the page's Refresh Positions and reads
+7. Optional, for development: clone the data repos this app reads into this folder, see [Data this app reads](#data-this-app-reads)
 
 Once Google is connected the data comes by itself: from the sheet, or with 👀 started for you when the sheet is empty and you never switched 👀 yourself. 👀 stays as you set it (in the viewer or on the script panel on Fidelity, whose dot is green while watching and grey when not); nothing pauses it by the clock. The Google sign-in is kept in this tab until it expires (about an hour), so a reload needs no click; a new tab asks Google again, by itself when Google allows it, else at your first click; ☁️ shows in the navbar only while Google is not connected, Disconnect is in ⚙️. On another computer: Connect Google and the data loads from the sheet, no script needed.
+
+## Data this app reads
+
+| Data | Local clone (found first) | Published (found second) |
+|---|---|---|
+| compounder measures of stocks: today's values and the levels of the nine criteria | `compounders-scores/` in this folder | https://daggerok.github.io/compounders-scores/api/index.json |
+
+Clone it once, from this folder (the folder is in `.gitignore`):
+
+    git clone git@github.com:daggerok/compounders-scores.git compounders-scores
+
+Without the clone the app reads the published address. `?api=local` or `?api=remote` in the page address forces one side. `bun run serve` serves the clone as `/compounders-scores/api/` (`.proxyrc.js`). The columns come in two groups of the Positions columns window, Our columns: Compounder criteria and Our columns: Compounder measures, all hidden until you turn them on; their names, hints and levels come from the dataset itself. Read only while one of them is shown, sorted by or filtered, or the columns window is open, at most every 6 hours; a dataset that does not answer leaves the table as it was
 
 ## How it works
 

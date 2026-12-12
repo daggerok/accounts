@@ -43,7 +43,7 @@ export interface Prefs {
   filters: Record<string, string>; // the filters of the other positions columns, by column key (src/shared/typed-columns.ts)
   types: Record<string, ColumnType>; // column types the owner set with the header badge; the rest are detected
   hidden: string[]; // positions columns switched off
-  buySeen: string[]; // the buy criteria columns the table already offered: a new one starts hidden once (shared/criteria-columns.ts hideNewKeys)
+  buySeen: string[]; // the buy criteria and compounder columns the table already offered: a new one starts hidden once (shared/criteria-columns.ts hideNewKeys)
   columnsV: number; // the columns list version seen: the columns added after it start hidden once (COLUMNS_V)
   columns: string[]; // the owner's order of the positions columns (src/viewer/app/columns.ts)
   period: Period; // the balance chart's period of Fidelity Summary
