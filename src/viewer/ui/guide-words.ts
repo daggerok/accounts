@@ -69,6 +69,11 @@ export function guideTopics(): GuideTopic[] {
         t('One block per account with its cash and its total, and a grand total over several accounts. Our columns come first (the DRIP columns), then the columns of Fidelity. Every column is in the reference below'),
         t('The sliders icon in the Symbol header opens the columns window: turn columns on and off by group, move them by ≡, Default brings the default set back. The merge icon before the word Positions shows one line per ticker over the shown accounts'),
         t('Two groups of the columns window come from the public data repo compounders-scores: Our columns: Compounder criteria, the integer level of each criterion (green good, red bad, the tooltip says why), and Our columns: Compounder measures, the values behind them with the formula in the hint. All hidden until turned on; read only while one is shown, sorted by or filtered, or the columns window is open. The app asks the small index of the dataset on every page open, then 12 times an hour and when you come back to the tab, and reads the data again only when a newer version is published; ↻ Compounder data in the columns window reads it at once. A ticker with no row there shows --; while the dataset does not answer, the groups are not listed'),
+        t('Our columns: Compounder score has four columns: Compounder score (the sum), Compounder average, Compounder median and Compounder available. Each of the nine criteria gets 0 to 3 (below 0 is 0, 0 is 1, +1 is 2, +2 and up is 3), so the sum is at most 27'),
+        t('How to read them: an average near 3 means strong on the criteria that are known; available near 9 means more criteria were counted, so trust the numbers more; the sum mixes quality with how complete the data is; the median is not moved by one odd criterion'),
+        t('The N/A switch under the filter of these columns: on counts only the known criteria, off counts all nine and an empty one is 0. It works only while the filter has text; with an empty filter the mode is always all nine'),
+        t('To pick strong and well covered stocks, type 2.5+ under Compounder average and 7..9 under Compounder available'),
+        t('The search in the columns window takes several words in any order, each a part of a word: comp aver finds Compounder average'),
       ],
     },
     {
