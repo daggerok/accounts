@@ -18,7 +18,8 @@ export interface MeasureDef { id: string; name: Text2; formula: string }
 /** what was read for the held symbols: the level definitions, the value definitions and the row of each symbol */
 export interface CompoundersSource { generatedAt: string; asOf: string; defs: CriteriaDef[]; measures: MeasureDef[]; entries: Record<string, CriteriaEntry> }
 /** what a Position carries: the values of its row by field name and the day of the prices they were computed at */
-export interface CompounderEntry { fields: CriteriaEntry; asOf: string }
+/** `levelIds`: the criteria of the dataset, whose levels the computed columns (shared/compounder-score.ts) count */
+export interface CompounderEntry { fields: CriteriaEntry; asOf: string; levelIds: string[] }
 
 /** every compounder column key starts with it; the rest is a field of the dataset */
 export const CS_PREFIX = 'cs:';

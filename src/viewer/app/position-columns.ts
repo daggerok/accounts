@@ -15,6 +15,7 @@ import { candleToday } from './price-candles';
 import type { MergeKind } from './merge';
 import { buyField, isBuyKey, FLAGS_FIELD, STOPS_FIELD, TAGS_FIELD } from '../../shared/criteria-columns';
 import { csField, isCsKey, measureOf } from '../../shared/compounders';
+import { computedKind, computedValue } from '../../shared/compounder-score';
 
 type Cell = Omit<TypedColumn<Position>, 'key'>;
 
@@ -285,23 +286,29 @@ function buyColumn(key: string): TypedColumn<Position> {
 }
 
 /** A compounder column (shared/compounders.ts): the level or the value of the position's row as a number; no data or no row is an empty cell */
-function compounderColumn(key: string): TypedColumn<Position> {
+function compounderColumn(key: string, keepNa: boolean): TypedColumn<Position> {
+  const kind = computedKind(key);
+  if (kind) {
+    // the computed columns (shared/compounder-score.ts): the mode is the keep N/A switch of this column's own filter
+    const calc = (p: Position): number | undefined => computedValue(kind, p.compounder?.fields, (p.compounder?.levelIds ?? []).map((id) => ({ id })), keepNa);
+    return { key, text: (p) => { const v = calc(p); return v === undefined ? '' : String(Math.round(v * 100) / 100); }, value: calc, type: 'number' };
+  }
   const field = csField(key);
   const value = (p: Position): number | undefined => measureOf(p.compounder?.fields, field);
   return { key, text: (p) => { const v = value(p); return v === undefined ? '' : String(v); }, value, type: 'number' };
 }
 
 /** the typed column of a Positions key */
-export function positionColumn(key: string): TypedColumn<Position> {
+export function positionColumn(key: string, keepNa = false): TypedColumn<Position> {
   if (isBuyKey(key)) return buyColumn(key);
-  if (isCsKey(key)) return compounderColumn(key);
+  if (isCsKey(key)) return compounderColumn(key, keepNa);
   const cell = CELLS[key];
   if (cell) return { key, ...cell };
   return { key, text: (p) => { const v = fieldOf(p, key); return v === undefined || v === DASH ? '' : String(v); }, value: (p) => { const v = fieldOf(p, key); return typeof v === 'number' ? v : undefined; } };
 }
 
 /** the positions in the order of one column, by its detected type unless `type` says otherwise; empty cells last */
-export function sortPositions(ps: Position[], key: string, dir: 1 | -1, type?: ColumnType): Position[] {
-  const col = positionColumn(key);
+export function sortPositions(ps: Position[], key: string, dir: 1 | -1, type?: ColumnType, keepNa = false): Position[] {
+  const col = positionColumn(key, keepNa);
   return sortRows(ps, col, type ?? columnTypes([col], ps).types[key]!, dir);
 }

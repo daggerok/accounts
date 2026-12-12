@@ -19,7 +19,7 @@ const PS = [
   pos('NN'),
 ];
 const KEYS = ['symbol', 'drip', 'dripUsd', 'currentValue', 'quantity', 'paymentFrequency', 'marketCap', 'high52', 'exDate', 'payDate', 'sector'];
-const COLS = KEYS.map(positionColumn);
+const COLS = KEYS.map((k) => positionColumn(k));
 const TYPES = columnTypes(COLS, PS).types;
 
 test('every Positions column gets its type from what it shows', () => {
@@ -192,7 +192,7 @@ test('a level column sorts and filters by the last price against the previous ca
 test('word columns of Positions stay text with a saved numeric type; numeric columns keep theirs', () => {
   const rows = [pos('Demo', { paymentFrequency: 'Monthly', sector: 'Energy', fields: { meta_security_type: 'ETF', headline_time_text: '1h ago' } }), pos('1111', { paymentFrequency: 'Quarterly', sector: 'Utilities', fields: { meta_security_type: 'Equity' } })];
   const keys = ['paymentFrequency', 'securityType', 'sector', 'industry', 'cusip', 'marketCap'];
-  const { types } = columnTypes(keys.map(positionColumn), rows, { paymentFrequency: 'currency', securityType: 'percent', sector: 'number', industry: 'date', cusip: 'currency', marketCap: 'percent' });
+  const { types } = columnTypes(keys.map((k) => positionColumn(k)), rows, { paymentFrequency: 'currency', securityType: 'percent', sector: 'number', industry: 'date', cusip: 'currency', marketCap: 'percent' });
   expect(types).toEqual({ paymentFrequency: 'frequency', securityType: 'string', sector: 'string', industry: 'string', cusip: 'string', marketCap: 'percent' });
   // the word columns of the table: text format fields (but the news) and these two
   const words = FIELD_COLUMNS.filter((c) => c.format === 'text' && c.key !== 'news').map((c) => c.key).concat('sector', 'paymentFrequency');
