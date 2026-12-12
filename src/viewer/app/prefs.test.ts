@@ -79,8 +79,9 @@ test('the columns added later start hidden once: by default and for a choice sav
   expect(NEW_COLUMN_KEYS.length).toBeGreaterThan(40);
   // a new browser: every later column is hidden but the regular DRIP pair (the adjusted order), and so are the two
   // plain DRIP calculations
-  expect(DEFAULT_PREFS.hidden).toEqual(NEW_COLUMN_KEYS.filter((k) => k !== 'dripAdj' && k !== 'dripAdjUsd').concat(['drip', 'dripUsd'], HIDDEN_14));
-  expect(DEFAULT_PREFS.hidden).not.toContain('dripAdj');
+  expect(DEFAULT_PREFS.hidden).toEqual(NEW_COLUMN_KEYS.concat(['drip', 'dripUsd'], HIDDEN_14));
+  for (const k of ['drip', 'dripUsd', 'dripAdj', 'dripAdjUsd']) expect(DEFAULT_PREFS.hidden).toContain(k);
+  expect(DEFAULT_PREFS.hidden).not.toContain('range52Pct');
   expect(DEFAULT_PREFS.hidden).toContain('dripMinAdj');
   const old = load(JSON.stringify({ hidden: ['sector'] }));
   expect(old.hidden).toEqual(['sector'].concat(NEW_COLUMN_KEYS, HIDDEN_14));
