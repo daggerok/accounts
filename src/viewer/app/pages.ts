@@ -13,7 +13,7 @@ export const PAGES = ['summary', 'positions', 'activity', 'reports', 'taxes', 's
 export type Page = (typeof PAGES)[number];
 
 /** the name of a page in the tabs (no source in it: the strip says which accounts are shown) */
-export const pageName = (page: Page): string => ({ summary: t('Summary'), positions: t('Positions'), activity: t('Activity'), reports: t('Reports'), taxes: t('Taxes'), salary: t('Salary') })[page];
+export const pageName = (page: Page): string => ({ summary: t('Summary'), positions: t('Positions'), activity: t('Activity'), reports: t('Watchlists'), taxes: t('Taxes'), salary: t('Salary') })[page];
 
 // leaf ids of the scope tree: a Fidelity account by its number, the ADP 401k, the ADP Workforce pay (later)
 export const LEAF_401K = 'adp:401k';

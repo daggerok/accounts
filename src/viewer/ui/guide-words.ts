@@ -45,7 +45,7 @@ export function guideTopics(): GuideTopic[] {
       id: 'pages',
       title: t('Pages'),
       body: [
-        t('The panel under the navbar holds the pages Summary, Positions, Activity, Reports and Taxes, only those with data under what the strip shows: Positions and Reports for Fidelity, Activity for Fidelity or the 401k, Taxes for a taxable Fidelity account once Fidelity has a tax summary of a year, and for the ADP Workforce pay'),
+        t('The panel under the navbar holds the pages Summary, Positions, Activity, Watchlists and Taxes, only those with data under what the strip shows: Positions and Watchlists for Fidelity, Activity for Fidelity or the 401k, Taxes for a taxable Fidelity account once Fidelity has a tax summary of a year, and for the ADP Workforce pay'),
         t('The address keeps the page and the scope (#summary/all, #activity/adp), so Back works; the logo goes back to the Summary of All. On a phone the buttons of the navbar fold under ☰'),
         t('Click a ticker, on any page, to open its charts in a window over the page; Esc or ✕ closes it and you stay where you were. A stock also has its Stocks ticker page under the charts. Cash is plain text'),
         t('The site map, next to the copyright at the bottom, lists every page, the notifications map and the reference copies of the pages of before (Fidelity Summary, Fidelity Positions, Fidelity Activity, Fidelity Reports, Fidelity Taxes, ADP Summary, ADP Activity), kept as they were to compare the numbers of the new pages with them'),
@@ -87,7 +87,7 @@ export function guideTopics(): GuideTopic[] {
     },
     {
       id: 'reports',
-      title: t('Reports'),
+      title: t('Watchlists'),
       body: [
         t('The report is picked in the menu before ⬇ Export. Watchlist: every ticker of the shown accounts once, for a watchlist or a TradingView list. Investments: how much more to put in so a position costs $2, $3 and up to $100. Dividends: how much more so one payment buys 0.001 share, 2x, 3x and more. DRIPs: the positions whose next dividend does not buy 0.001 share yet'),
         t('Funds and Stocks chips and Qualified and Ordinary chips filter each report, and each report keeps its own'),
