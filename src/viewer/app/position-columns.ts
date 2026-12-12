@@ -176,11 +176,11 @@ const HIDDEN_ONCE_KEYS: string[] = Object.keys(HIDDEN_COLUMNS_BY_V).map(Number).
 export const NEW_COLUMN_KEYS: string[] = Object.keys(NEW_COLUMNS_BY_V).map(Number).sort((a, b) => a - b).reduce<string[]>((all, v) => all.concat(NEW_COLUMNS_BY_V[v]!), []);
 /**
  * What a new browser hides (owner 2026-11-27: "Adj will be used for regular columns ... Non-adj ... which we won't be
- * adding by default"): every later column but the regular DRIP pair (the adjusted order), and the two plain DRIP
- * calculations that used to show; and the columns hidden since a version (HIDDEN_COLUMNS_BY_V: Fidelity's 52W range, the
+ * adding by default"; owner 2026-12-12: "by default DRIP should not be enabled"): every later column, the adjusted DRIP
+ * pair included, and the two plain DRIP calculations; and the columns hidden since a version (HIDDEN_COLUMNS_BY_V: Fidelity's 52W range, the
  * range columns but 52W range %)
  */
-export const DEFAULT_HIDDEN: string[] = NEW_COLUMN_KEYS.filter((k) => k !== 'dripAdj' && k !== 'dripAdjUsd').concat(['drip', 'dripUsd'], HIDDEN_ONCE_KEYS);
+export const DEFAULT_HIDDEN: string[] = NEW_COLUMN_KEYS.concat(['drip', 'dripUsd'], HIDDEN_ONCE_KEYS);
 
 const num0 = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 /** the number behind a field column (its own field, or the one it sorts by) */

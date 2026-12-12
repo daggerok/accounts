@@ -63,7 +63,9 @@ test('Positions: our range % columns right after the DRIPs in ascending order, 5
   const rowOf = (symbol: string) => Array.from(document.querySelectorAll('[data-positions-box] tbody tr')).find((tr) => tr.querySelector('td')?.textContent?.startsWith(symbol))!;
   // the defaults (owner 2026-12-07): 52W range % right after the DRIPs, Fidelity's 52W range and the other eight hidden
   const first = headKeys();
-  expect(first.slice(first.indexOf('dripAdj'), first.indexOf('dripAdj') + 3)).toEqual(['dripAdj', 'range52Pct', 'todayGlPct']);
+  // owner 2026-12-12: no DRIP by default, so 52W range % follows Symbol
+  expect(first.slice(first.indexOf('symbol'), first.indexOf('symbol') + 3)).toEqual(['symbol', 'range52Pct', 'todayGlPct']);
+  expect(first).not.toContain('dripAdj');
   expect(first).not.toContain('high52');
   RANGE_WINDOWS.filter((w) => w !== '1Y').forEach((w) => expect(first).not.toContain(`range${w.toLowerCase()}`));
   // read from the ranges loaded although no range column is shown: BBBB 24.05 in 19.75..24.80, EEEE 55 in 40..60, NNNN none
@@ -79,7 +81,7 @@ test('Positions: our range % columns right after the DRIPs in ascending order, 5
   expect(hint('range52Pct').split('\n').slice(-3)).toEqual(['Filter examples:', '>50 - in the upper half of the range', '<=50 - at a discount: in the lower half of the range']);
   expect(hint('range52Pct')).toContain("Fidelity's own 52W range");
   // the nine turned on in the columns window
-  await act(async () => { setPrefs({ hidden: DEFAULT_PREFS.hidden.filter((k) => !k.startsWith('range')) }); });
+  await act(async () => { setPrefs({ hidden: DEFAULT_PREFS.hidden.filter((k) => !k.startsWith('range') && k !== 'dripAdj') }); });
   const keys = headKeys();
   const at = (key: string) => keys.indexOf(key);
   expect(keys.slice(at('dripAdj'), at('dripAdj') + 11)).toEqual(['dripAdj', 'range1w', 'range1m', 'range1q', 'range6m', 'range52Pct', 'range2y', 'range3y', 'range5y', 'range10y', 'todayGlPct']);
