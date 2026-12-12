@@ -36,6 +36,23 @@ test('the filter matches the column name in any case', () => {
   expect(filterColumns([{ label: "Today's %", hint: "Today's gain/loss %" }, { label: 'Value', hint: 'Current value' }], 'current').map((c) => c.label)).toEqual(['Value']);
 });
 
+test('the filter matches the name of a group: every column of it, the other groups as before', () => {
+  const cols = [
+    { label: 'P/E on SEC 12 months', group: 'Our columns: Compounder measures' },
+    { label: '📜 P/E by own 10Y rule', group: 'Our columns: Compounder criteria' },
+    { label: '🛒 Buy sum', hint: 'The sum of the buy criteria', group: 'Our columns: Buy criteria' },
+    { label: 'Tags', group: 'Our columns: Buy criteria' },
+    { label: 'DRIP $', hint: 'Dollars to buy for one more share', group: 'Our columns: DRIP' },
+    { label: 'Value', group: 'Positions' },
+  ];
+  expect(filterColumns(cols, 'compounder').map((c) => c.label)).toEqual(['P/E on SEC 12 months', '📜 P/E by own 10Y rule']);
+  // "buy": what a name or a hint held before stays found, the rest of the Buy criteria group joins it
+  expect(filterColumns(cols, 'BUY').map((c) => c.label)).toEqual(['🛒 Buy sum', 'Tags', 'DRIP $']);
+  expect(filterColumns(cols, 'value').map((c) => c.label)).toEqual(['Value']);
+  // the long name the list shows counts too
+  expect(filterColumns([{ label: 'F', full: 'F (Fundamentals)' }], 'fundamentals')).toHaveLength(1);
+});
+
 test('an own column switched on goes to the front, in its default place among the own ones already there', () => {
   const all = ['o1', 'o2', 'o3', 'o4', 'a', 'b', 'c'];
   const own = ['o1', 'o2', 'o3', 'o4'];
