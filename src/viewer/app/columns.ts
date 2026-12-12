@@ -29,11 +29,16 @@ export const toggleKeys = (hidden: string[], keys: string[], on: boolean): strin
 
 /**
  * the columns whose short name, full name, hint or group name holds the filter text, any case: the name of a group finds
- * every column of it (owner 2026-12-12: "compounder" found nothing, the word stands only in the names of its two groups)
+ * every column of it (owner 2026-12-12: "compounder" found nothing, the word stands only in the names of its two groups).
+ * The text is split by spaces: every word must stand in the names, any order (owner 2026-12-12: "comp d" found nothing)
  */
 export function filterColumns<T extends { label: string; hint?: string; full?: string; group?: string }>(cols: T[], q: string): T[] {
-  const s = q.trim().toLowerCase();
-  return s ? cols.filter((c) => [c.label, c.full, c.hint, c.group].filter(Boolean).join(' ').toLowerCase().includes(s)) : cols;
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return cols;
+  return cols.filter((c) => {
+    const text = [c.label, c.full, c.hint, c.group].filter(Boolean).join(' ').toLowerCase();
+    return words.every((w) => text.includes(w));
+  });
 }
 
 /**

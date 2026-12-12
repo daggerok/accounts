@@ -53,6 +53,17 @@ test('the filter matches the name of a group: every column of it, the other grou
   expect(filterColumns([{ label: 'F', full: 'F (Fundamentals)' }], 'fundamentals')).toHaveLength(1);
 });
 
+test('a text of several words finds a column when every word stands in its names, any order and case', () => {
+  const cols = [
+    { label: 'Compounder data', group: 'Our columns: Compounder measures' },
+    { label: 'Value', group: 'Positions' },
+  ];
+  expect(filterColumns(cols, 'comp d').map((c) => c.label)).toEqual(['Compounder data']);
+  expect(filterColumns(cols, 'DATA  Comp').map((c) => c.label)).toEqual(['Compounder data']);
+  expect(filterColumns(cols, 'comp z')).toEqual([]);
+  expect(filterColumns(cols, 'positions val').map((c) => c.label)).toEqual(['Value']);
+});
+
 test('an own column switched on goes to the front, in its default place among the own ones already there', () => {
   const all = ['o1', 'o2', 'o3', 'o4', 'a', 'b', 'c'];
   const own = ['o1', 'o2', 'o3', 'o4'];
