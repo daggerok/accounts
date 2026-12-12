@@ -10,6 +10,7 @@ import type { CompoundersState } from '../app/compounders-feed';
 import { t } from '../app/i18n';
 import { DASH } from '../app/format';
 import { ScoreCell } from './ScoreCell';
+import { ScoreValue } from './ScoreBreakdown';
 import { FILTER_EXAMPLES } from './criteria-cols';
 import { COMPUTED_KINDS, computedKey, computedValue, type ComputedKind } from '../../shared/compounder-score';
 import type { Col } from './position-cols';
@@ -36,7 +37,7 @@ export function compounderCols(state: CompoundersState | null, locale: Locale, k
       const text = measureText(measureOf(p.compounder.fields, m.id));
       return text ? <span data-measure={m.id}>{text}</span> : <span className="text-muted" title={t('no data')}>{t('n/a')}</span>;
     } }));
-  return levels.concat(computedCols(src, keep), values);
+  return levels.concat(computedCols(src, keep, locale), values);
 }
 
 const NAMES: Record<ComputedKind, () => string> = {
@@ -49,21 +50,26 @@ const HINTS: Record<ComputedKind, (n: number) => string> = {
   known: (n) => t('How many of the {n} criteria have data for this stock. The rest are N/A: not enough data to set a level', { n }),
 };
 
+/** the one tip every computed column ends with (owner 2026-12-12): the scale, the criteria the numbers are made of, and where the click leads */
+export const scaleHint = (src: CompoundersSource, locale: Locale): string =>
+  t('Each criterion is put on a scale of 0 to 3 (0 not ok, 1 OK, 2 good, 3 great). The {n} criteria: {names}. Click a number to see how it was calculated', { n: src.defs.length, names: src.defs.map((d) => d.name[locale]).join('; ') });
+
 /**
  * The computed columns (shared/compounder-score.ts) of the dataset's criteria: the number is drawn by the rule of the column's
  * own N/A switch (`keep` = the keys whose filter ends with `,?`), so the cell, the sort and the filter see the same number
  */
-export function computedCols(src: CompoundersSource, keep: ReadonlySet<string>): Col[] {
+export function computedCols(src: CompoundersSource, keep: ReadonlySet<string>, locale: Locale = 'en'): Col[] {
   if (!src.defs.length) return [];
   const n = src.defs.length;
   return COMPUTED_KINDS.map((kind): Col => {
     const key = computedKey(kind);
     return { merge: 'static', ours: true, key, group: COMPOUNDER_SCORE_GROUP(), label: NAMES[kind](), full: NAMES[kind](), levels: true, computed: true, examples: FILTER_EXAMPLES(),
-      hint: [HINTS[kind](n), ...FILTER_EXAMPLES()].join('\n'),
+      hint: [HINTS[kind](n), scaleHint(src, locale), ...FILTER_EXAMPLES()].join('\n'),
       cell: (p: Position) => {
         if (!p.compounder) return <span className="text-muted" title={noRow()}>{DASH}</span>;
         const text = measureText(computedValue(kind, p.compounder.fields, p.compounder.levelIds.map((id) => ({ id })), keep.has(key)));
-        return text ? <span data-computed={kind}>{text}</span> : <span className="text-muted" title={t('no data')}>{t('n/a')}</span>;
+        // a number opens its breakdown; N/A has nothing to break down (the window still names the criteria and says why)
+        return <ScoreValue text={text || t('n/a')} kind={kind} symbol={p.symbol} entry={p.compounder.fields} src={src} levelIds={p.compounder.levelIds} keepNa={keep.has(key)} locale={locale} />;
       } };
   });
 }

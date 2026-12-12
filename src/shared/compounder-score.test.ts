@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 // The computed compounder columns on made-up levels (Demo, AAAA, DEMO), nine criteria with made-up ids
 import { expect, test } from 'bun:test';
-import { computedKey, computedKind, computedValue, isComputedKey, levelsOf, scale03, statsOf } from './compounder-score';
+import { breakdownOf, computedKey, computedKind, computedValue, isComputedKey, levelsOf, scale03, statsOf } from './compounder-score';
 import { isCsKey } from './compounders';
 
 const ids = ['d1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7', 'd8', 'd9'].map((id) => ({ id }));
@@ -53,4 +53,26 @@ test('no row or no criteria: no number; the keys are compounder keys of their ow
   expect(isComputedKey(computedKey('median')) && isCsKey(computedKey('median'))).toBe(true);
   expect(computedKind('cs:~average')).toBe('average');
   expect(computedKind('cs:demo')).toBeNull();
+});
+
+// made-up criteria and measures: d1 reads two measures, d2 one, d3 none given for this row
+const defs = ['d1', 'd2', 'd3'].map((id, i) => ({ id, icon: '*', group: 'g', reads: i === 0 ? ['m1', 'm2'] : i === 1 ? ['m3'] : ['m9'], range: [-3, 3] as [number, number], name: { en: `Name ${id}`, ru: `Имя ${id}` }, tip: { en: 'tip', ru: 'подсказка' }, levels: 'high: 1, 2 (+2..-1), else -2', substitute: false }));
+const measures = [{ id: 'm1', name: { en: 'M1', ru: 'М1' }, formula: 'f1' }, { id: 'm2', name: { en: 'M2', ru: 'М2' }, formula: 'f2' }, { id: 'm3', name: { en: 'M3', ru: 'М3' }, formula: 'f3' }];
+
+test('breakdown: a row per criterion with its level, scaled level and the raw values it reads; N/A rows have no level', () => {
+  const entry = { d1: 2, d2: null, d3: -1, m1: 12.345, m2: 'x', m3: 7 };
+  const b = breakdownOf(entry, defs, measures, true);
+  expect(b.rows.map((r) => [r.id, r.level, r.scaled])).toEqual([['d1', 2, 3], ['d2', null, null], ['d3', -1, 0]]);
+  expect(b.rows[0]!.values.map((v) => [v.id, v.value, v.formula])).toEqual([['m1', 12.345, 'f1']]);
+  expect(b.rows[1]!.values.map((v) => v.id)).toEqual(['m3']);
+  expect(b.rows[2]!.values).toEqual([]);
+  expect(b.stats).toEqual({ score: 3, average: 1.5, median: 1.5, known: 2 });
+});
+
+test('breakdown: N/A off counts all criteria with N/A as 0, and equals the column numbers', () => {
+  const entry = { d1: 2, d2: null, d3: -1 };
+  const off = breakdownOf(entry, defs, measures, false);
+  expect(off.stats).toEqual({ score: 3, average: 1, median: 0, known: 2 });
+  (['score', 'average', 'median', 'known'] as const).forEach((k) => expect(computedValue(k, entry, defs, false)).toBe(off.stats![k]));
+  expect(breakdownOf(undefined, defs, measures, true).stats).toBeUndefined();
 });
