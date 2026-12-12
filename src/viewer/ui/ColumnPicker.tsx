@@ -5,6 +5,7 @@ import { t } from '../app/i18n';
 import { Check } from './Check';
 import { LIST_ROW, SortableList } from './SortableList';
 import { ColumnHelp } from './ColumnHelp';
+import { ListBox } from './ListBox';
 import { guideAsk } from '../app/guide';
 
 // The positions columns, chosen in the ⤢ window (owner 2026-11-24, like Fidelity's "Create My View"): all columns by
@@ -13,13 +14,15 @@ import { guideAsk } from '../app/guide';
 // start hidden, prefs DEFAULT_PREFS), every column in its place.
 // One grid for both halves (owner 2026-11-24: "geometrically in sync"): the same header row, boxes of the same height
 // starting on the same line, every row LIST_ROW (SortableList, the list on the right uses it too) tall with the same
-// padding, every checkbox on one vertical line; the explanations of the columns are tooltips, so no row grows, and the ⓘ
+// padding, every checkbox on one vertical line; the filter and Symbol stay on top of their boxes while the rows under them
+// scroll (ui/ListBox.tsx); the window takes the whole screen but the gutter and both boxes all of its height (owner
+// 2026-12-12: about 14 rows shown and the rest of the window empty), on a phone one above the other, half each; the explanations of the columns are tooltips, so no row grows, and the ⓘ
 // at the end of a row opens the Guide at the column (ui/ColumnHelp.tsx, owner 2026-12-09)
 // `full`: the name in this list when the table's head shows a short one (F -> F (Fundamentals))
 interface PickColumn { key: string; label: string; group: string; hint?: string; full?: string }
 
-const HEAD = 'flex h-8 items-center justify-between gap-2';
-const BOX = 'flex h-[min(60vh,32rem)] flex-col gap-1 overflow-auto rounded-xl border border-slate-200 p-2 text-sm dark:border-slate-700';
+const HEAD = 'flex h-8 shrink-0 items-center justify-between gap-2';
+const HALF = 'flex min-h-0 min-w-0 flex-col gap-2';
 
 function GroupCheck({ keys, hidden, onHidden, label }: { keys: string[]; hidden: string[]; onHidden: (h: string[]) => void; label: string }) {
   const on = keys.filter((k) => hidden.indexOf(k) < 0).length;
@@ -47,18 +50,17 @@ export function ColumnPicker({ cols, order, hidden, defaultHidden, onChange, fir
   };
 
   return (
-    <div className="grid gap-4 md:grid-cols-2" data-column-picker>
-      <section className="flex min-w-0 flex-col gap-2">
+    <div className="grid min-h-0 flex-1 grid-rows-2 gap-4 md:grid-cols-2 md:grid-rows-1" data-column-picker>
+      <section className={HALF}>
         <div className={HEAD}>
           <h3 className="font-semibold">{t('All columns')} <span className="text-sm font-normal text-muted">{all.length + 1}</span></h3>
         </div>
-        <div className={BOX}>
-          {/* as wide as the rows and their highlights under it (owner 2026-11-29): a row's own side padding is for its
-              text, the input has its border there */}
-          <div className="flex h-8 shrink-0 items-center">
-            <input className="tap-text h-7 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 text-sm focus:border-brand-strong focus:outline-none dark:border-slate-600 dark:bg-slate-900"
-              placeholder={t('Filter by column name')} aria-label={t('Filter by column name')} value={q} onChange={(e) => setQ(e.target.value)} data-column-filter />
-          </div>
+        {/* the filter as wide as the rows and their highlights under it (owner 2026-11-29): a row's own side padding is
+            for its text, the input has its border there */}
+        <ListBox head={<div className="flex h-8 items-center">
+          <input className="tap-text h-7 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 text-sm focus:border-brand-strong focus:outline-none dark:border-slate-600 dark:bg-slate-900"
+            placeholder={t('Filter by column name')} aria-label={t('Filter by column name')} value={q} onChange={(e) => setQ(e.target.value)} data-column-filter />
+        </div>}>
           {groups.map((g) => {
             const keys = g.cols.map((c) => c.key);
             return (
@@ -82,16 +84,15 @@ export function ColumnPicker({ cols, order, hidden, defaultHidden, onChange, fir
             );
           })}
           {!groups.length && <p className={`${LIST_ROW} text-muted`}>{t('No column matches')}</p>}
-        </div>
+        </ListBox>
       </section>
-      <section className="flex min-w-0 flex-col gap-2">
+      <section className={HALF}>
         <div className={HEAD}>
           <h3 className="font-semibold">{t('Selected columns')} <span className="text-sm font-normal text-muted">{shown.length + 1}</span></h3>
           <button type="button" className="btn sm" title={t('The default columns back, each in its default place')} onClick={() => onChange({ columns: [], hidden: defaultHidden.slice() })}>{t('Default')}</button>
         </div>
-        <div className={BOX}>
-          {/* Symbol always comes first, as on Fidelity */}
-          <div className={`${LIST_ROW} text-muted`}><Check bare checked disabled label={t('Symbol')} onChange={() => undefined} /><span className="flex-1">{t('Symbol')}</span></div>
+        {/* Symbol always comes first, as on Fidelity */}
+        <ListBox head={<div className={`${LIST_ROW} text-muted`}><Check bare checked disabled label={t('Symbol')} onChange={() => undefined} /><span className="flex-1">{t('Symbol')}</span></div>}>
           <SortableList keys={shown} label={(k) => byKey.get(k)?.full ?? byKey.get(k)?.label ?? k}
             onMove={(keys) => onChange({ columns: orderAfterDrag(all, order, hidden, keys) })}
             row={(k) => {
@@ -108,7 +109,7 @@ export function ColumnPicker({ cols, order, hidden, defaultHidden, onChange, fir
                 </ColumnHelp>
               );
             }} />
-        </div>
+        </ListBox>
       </section>
     </div>
   );

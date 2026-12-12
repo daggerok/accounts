@@ -398,7 +398,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
         <button type="button" className="hit absolute left-1/2 top-0 -translate-x-1/2 -translate-y-[calc(50%+0.5rem)] rounded-md border border-brand-ring bg-white px-2 text-xs font-medium leading-5 text-brand-strong hover:bg-brand-soft dark:bg-slate-900 lg:-translate-y-[calc(50%+0.75rem)]"
           title={t('Clear all {n} filters', { n: on })} onClick={() => setPrefs({ search: '', filters: {} })} data-clear-filters data-over-bars>{t('Clear Filters')}</button>
       )}
-      <Zoom open={showCols} title={t('Columns')} origin={colsButton} size="narrow" onClose={() => setShowCols(false)}>
+      <Zoom open={showCols} title={t('Columns')} origin={colsButton} onClose={() => setShowCols(false)}>
         <ColumnPicker cols={every} order={pr.columns} hidden={hiddenNow} defaultHidden={DEFAULT_PREFS.hidden.concat(buyKeys)} onChange={setPrefs} first={ownKeys} />
       </Zoom>
       {/* one rounded box: the header table on top, the rows below it in their own scroll box; both tables share the column
