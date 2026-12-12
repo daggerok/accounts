@@ -98,5 +98,21 @@ test('four lists: our groups split in two whole parts, Fidelity groups apart; a 
   });
   expect(rows(0)).toBe(1 + 1);
   expect((await import('../app/prefs')).prefs.get().columnGroupsClosed).toEqual(['Our columns: Buy criteria']);
+  // a click during the search folds the group, a second opens it; the saved list stays; new text resets it
+  const search = async (text: string) => act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(filter, text);
+    filter.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const head = () => document.querySelector<HTMLButtonElement>('[data-column-group-toggle]')!;
+  await act(async () => head().click());
+  expect(rows(0)).toBe(1);
+  expect(head().getAttribute('aria-expanded')).toBe('false');
+  await act(async () => head().click());
+  expect(rows(0)).toBe(1 + 1);
+  await act(async () => head().click());
+  expect(rows(0)).toBe(1);
+  await search('tag');
+  expect(rows(0)).toBe(1 + 1);
+  expect((await import('../app/prefs')).prefs.get().columnGroupsClosed).toEqual(['Our columns: Buy criteria']);
   await act(async () => root.unmount());
 });

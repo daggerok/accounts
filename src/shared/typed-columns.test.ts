@@ -237,7 +237,7 @@ test('allowed types: a saved or picked numeric type is ignored, the badge cycles
   expect(withType({}, 'q', 'string', 'string', false)).toEqual({ q: 'number' });
 });
 
-// buy criteria (plan buy-scorecards A1): the strict N/A rule of the "keep N/A" switch rests on these three
+// buy criteria (plan buy-scorecards A1): the strict N/A rule of the "N/A" switch rests on these three
 test('number filter on an empty cell: >0 drops it, >0,? keeps it, ">0, ?" with a space is recorded', () => {
   type R = { n: string; v: number | undefined };
   const rows: R[] = [{ n: 'a', v: 1 }, { n: 'b', v: undefined }, { n: 'c', v: -1 }, { n: 'd', v: 0 }];

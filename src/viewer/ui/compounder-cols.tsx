@@ -43,15 +43,15 @@ const NAMES: Record<ComputedKind, () => string> = {
   score: () => t('Compounder score'), average: () => t('Compounder average'), median: () => t('Compounder median'), known: () => t('Compounder available'),
 };
 const HINTS: Record<ComputedKind, (n: number) => string> = {
-  score: (n) => t('The sum of the levels of the {n} criteria, each on a scale of 0 to 3: 0 not ok, 1 OK, 2 good, 3 great. With keep N/A on, only the criteria that have a level are added (3 known: the sum of those 3, a row with none is N/A); off, N/A counts as 0', { n }),
-  average: (n) => t('The sum of the levels divided by the number of criteria counted, 0 to 3. With keep N/A on, only the criteria that have a level count (3 known: the mean of those 3, a row with none is N/A); off, all {n} count and N/A is 0, so the sum is divided by {n}', { n }),
-  median: (n) => t('The middle level of the {n} criteria, 0 to 3; with an even count, the mean of the two middle ones (1.5). With keep N/A on, only the criteria that have a level count (a row with none is N/A); off, all {n} count and N/A is 0', { n }),
+  score: (n) => t('The sum of the levels of the {n} criteria, each on a scale of 0 to 3: 0 not ok, 1 OK, 2 good, 3 great. With N/A on, only the criteria that have a level are added (3 known: the sum of those 3, a row with none is N/A); off, N/A counts as 0', { n }),
+  average: (n) => t('The sum of the levels divided by the number of criteria counted, 0 to 3. With N/A on, only the criteria that have a level count (3 known: the mean of those 3, a row with none is N/A); off, all {n} count and N/A is 0, so the sum is divided by {n}', { n }),
+  median: (n) => t('The middle level of the {n} criteria, 0 to 3; with an even count, the mean of the two middle ones (1.5). With N/A on, only the criteria that have a level count (a row with none is N/A); off, all {n} count and N/A is 0', { n }),
   known: (n) => t('How many of the {n} criteria have data for this stock. The rest are N/A: not enough data to set a level', { n }),
 };
 
 /**
  * The computed columns (shared/compounder-score.ts) of the dataset's criteria: the number is drawn by the rule of the column's
- * own keep N/A switch (`keep` = the keys whose filter ends with `,?`), so the cell, the sort and the filter see the same number
+ * own N/A switch (`keep` = the keys whose filter ends with `,?`), so the cell, the sort and the filter see the same number
  */
 export function computedCols(src: CompoundersSource, keep: ReadonlySet<string>): Col[] {
   if (!src.defs.length) return [];

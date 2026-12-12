@@ -5,7 +5,7 @@ import type { Position } from '../../shared/model';
 import { BASE, files } from '../../shared/fixtures/compounders';
 import { compoundersSourceOf, csField, csKey, isCsKey, measureOf, measureText, sourceFromJson } from '../../shared/compounders';
 import type { DatasetIndex } from 'scores-core/loader';
-import { COMPOUNDERS_CACHE_KEY, COMPOUNDERS_CHECK_MS, COMPOUNDERS_QUIET_MS, compoundersBases, compoundersFromJson, compoundersToJson, createCompoundersFeed, loadCompounders, needsLoad, publishedVersion, versionOf, withCompounders, type CompoundersState, type CompoundersVersion } from './compounders-feed';
+import { COMPOUNDERS_CACHE_KEY, COMPOUNDERS_CHECK_MS, COMPOUNDERS_QUIET_MS, compoundersBases, compoundersFromJson, compoundersToJson, createCompoundersFeed, loadCompounders, needsLoad, readKind, publishedVersion, versionOf, withCompounders, type CompoundersState, type CompoundersVersion } from './compounders-feed';
 import { positionColumn } from './position-columns';
 
 const json = (body: unknown, ok = true): Response => ({ ok, json: async () => body }) as unknown as Response;
@@ -223,4 +223,32 @@ test('the feed: ↻ reads without a check, a failed check keeps the copy, and on
   expect(n).toEqual({ checks: 3, loads: 3 });
   expect(feed.busy.get()).toBe(false);
   expect(feed.store.get()!.version).toEqual(V2);
+});
+
+test('readKind: the same version, a newer one, nothing reached', () => {
+  expect(readKind(V1, { ...V1 }, true)).toBe('same');
+  expect(readKind(V1, V2, true)).toBe('newer');
+  expect(readKind(null, V1, true)).toBe('newer');
+  expect(readKind(V1, V1, false)).toBe('failed');
+  expect(readKind(null, null, false)).toBe('failed');
+});
+
+test('the feed: a forced read leaves its result, same, newer or failed; an ordinary check leaves none; the next force clears it first', async () => {
+  const { feed, publish } = feedOf(V1);
+  await feed.ensure(['DEMO'], fake({}).fetcher, 1000);
+  expect(feed.result.get()).toBeNull();
+  await feed.ensure(['DEMO'], fake({}).fetcher, 2000, true);
+  expect(feed.result.get()).toEqual({ kind: 'same', generatedAt: V1.generatedAt });
+  publish(V2);
+  await feed.ensure(['DEMO'], fake({}).fetcher, 3000, true);
+  expect(feed.result.get()).toEqual({ kind: 'newer', generatedAt: V2.generatedAt });
+  // nothing answers: load hands back the copy untouched
+  const down = createCompoundersFeed({ published: async () => null, load: async (_s, _f, _n, prev) => ({ loadedAt: prev?.loadedAt ?? 0, asked: prev?.asked ?? [], source: prev?.source ?? null, version: prev?.version ?? null }) });
+  down.store.set(feed.store.get());
+  await down.ensure(['DEMO'], fake({}).fetcher, 4000, true);
+  expect(down.result.get()).toEqual({ kind: 'failed', generatedAt: V2.generatedAt });
+  // a load that throws is a failure too
+  const boom = createCompoundersFeed({ published: async () => null, load: async () => { throw new Error('down'); } });
+  await boom.ensure(['DEMO'], fake({}).fetcher, 5000, true);
+  expect(boom.result.get()).toEqual({ kind: 'failed', generatedAt: null });
 });

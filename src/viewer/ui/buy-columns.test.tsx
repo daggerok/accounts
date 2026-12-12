@@ -77,7 +77,7 @@ test('Positions: buy columns hidden by default, a cell with its why line, an N/A
   expect(fetched.filter((u) => u.includes('criteria'))).toEqual([]);
 });
 
-test('Positions: Good in three criterion columns lists only the rows green in all three; keep N/A brings the rows with no data back', async () => {
+test('Positions: Good in three criterion columns lists only the rows green in all three; N/A brings the rows with no data back', async () => {
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { Positions } = await import('./Positions');
@@ -98,7 +98,7 @@ test('Positions: Good in three criterion columns lists only the rows green in al
   for (const k of keys3) await act(async () => { level(k, 'good').click(); });
   expect(prefs.get().filters).toEqual({ 'buy:cDivCover': '>0', 'buy:cStreak': '>0', 'buy:cChowder': '>0' });
   expect(rows()).toEqual(['Demo']);
-  // keep N/A on the first column: the bank (no data in all three) still fails the other two, Half fails cStreak
+  // N/A on the first column: the bank (no data in all three) still fails the other two, Half fails cStreak
   const keep = (key: string) => document.querySelector<HTMLButtonElement>(`[data-levels="${key}"] [data-keep-na]`)!;
   for (const k of keys3) await act(async () => { keep(k).click(); });
   expect(prefs.get().filters['buy:cStreak']).toBe('>0,?');
@@ -108,6 +108,15 @@ test('Positions: Good in three criterion columns lists only the rows green in al
   // Any clears one filter
   await act(async () => { level('buy:cStreak', 'any').click(); });
   expect(prefs.get().filters['buy:cStreak']).toBeUndefined();
+  // Bad (<0, to find what to sell): only Half (-2) in cStreak; N/A on brings the row with no data back
+  await act(async () => { level('buy:cStreak', 'bad').click(); });
+  expect(prefs.get().filters['buy:cStreak']).toBe('<0');
+  expect(rows()).toEqual(['Half']);
+  expect(level('buy:cStreak', 'bad').getAttribute('aria-pressed')).toBe('true');
+  expect(keep('buy:cStreak').textContent).toBe('N/A');
+  await act(async () => { keep('buy:cStreak').click(); });
+  expect(prefs.get().filters['buy:cStreak']).toBe('<0,?');
+  expect(rows().sort()).toEqual(['1111', 'Half']);
   await act(async () => { setPrefs({ filters: {} }); });
   await act(async () => root.unmount());
   CRITERIA.store.set(null);

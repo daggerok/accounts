@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 import { useState } from 'react';
-import { groupOpen, splitAt, toggleGroup } from '../app/column-groups';
+import { clickGroup, groupOpen, splitAt, type SearchOverride } from '../app/column-groups';
 import { filterColumns, orderAfterDrag, shownKeys, toggleKeys, turnOnFirst } from '../app/columns';
 import { t } from '../app/i18n';
 import { setPrefs } from '../app/prefs';
@@ -32,6 +32,7 @@ const HALF = 'flex min-h-0 min-w-0 flex-col gap-2';
 export function ColumnPicker({ cols, order, hidden, defaultHidden, onChange, first = [] }: { cols: PickColumn[]; order: string[]; hidden: string[]; defaultHidden: readonly string[]; onChange: (p: { columns?: string[]; hidden?: string[] }) => void; first?: readonly string[] }) {
   const [q, setQ] = useState('');
   const closed = usePref('columnGroupsClosed');
+  const [over, setOver] = useState<SearchOverride>({});
   const all = cols.map((c) => c.key);
   const byKey = new Map(cols.map((c) => [c.key, c]));
   const shown = shownKeys(all, order, hidden);
@@ -62,11 +63,11 @@ export function ColumnPicker({ cols, order, hidden, defaultHidden, onChange, fir
       <ListBox head={<div className={HEAD}><h3 className="font-semibold">{title} <span className="text-sm font-normal text-muted">{count}</span></h3></div>}>
         {gs.map((g) => {
           const keys = g.cols.map((c) => c.key);
-          const open = groupOpen(closed, g.name, q);
+          const open = groupOpen(closed, g.name, q, over);
           return (
             <div key={g.name} className="flex flex-col gap-1" data-column-group>
               <ColumnGroupHead name={g.name} on={keys.filter((k) => hidden.indexOf(k) < 0).length} total={keys.length} open={open}
-                onToggleAll={() => setHidden(toggleKeys(hidden, keys, keys.some((k) => hidden.indexOf(k) >= 0)))} onToggleOpen={() => setPrefs({ columnGroupsClosed: toggleGroup(closed, g.name) })} />
+                onToggleAll={() => setHidden(toggleKeys(hidden, keys, keys.some((k) => hidden.indexOf(k) >= 0)))} onToggleOpen={() => { const r = clickGroup(closed, over, g.name, q); if (q.trim() === '') setPrefs({ columnGroupsClosed: r.closed }); else setOver(r.override); }} />
               {open && g.cols.map((c) => (
                 <ColumnHelp key={c.key} hint={c.hint} ask={guideAsk('positions', c)} name={c.full ?? c.label} className={LIST_ROW}>
                   {(describedBy) => (
@@ -90,7 +91,7 @@ export function ColumnPicker({ cols, order, hidden, defaultHidden, onChange, fir
       {/* one filter above the three lists on the left (owner 2026-11-29: as wide as the rows under it) */}
       <div className="flex h-8 items-center md:col-span-3 md:col-start-1 md:row-start-1">
         <input className="tap-text h-7 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 text-sm focus:border-brand-strong focus:outline-none dark:border-slate-600 dark:bg-slate-900"
-          placeholder={t('Filter by column name')} aria-label={t('Filter by column name')} value={q} onChange={(e) => setQ(e.target.value)} data-column-filter />
+          placeholder={t('Filter by column name')} aria-label={t('Filter by column name')} value={q} onChange={(e) => { setQ(e.target.value); setOver({}); }} data-column-filter />
       </div>
       {list(t('Our columns'), sideA.size, sideA.groups, 'md:col-start-1 md:row-start-2', true)}
       {list(t('Our columns'), sideB.size, sideB.groups, 'md:col-start-2 md:row-start-2')}

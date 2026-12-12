@@ -21,8 +21,8 @@ import { rangeHint, rangeRules, type RangeList } from '../../shared/named-ranges
 // `match`: how a pick of its list matches a cell, the whole cell or one word in it (shared/choice-filter.ts ChoiceMatch)
 // `noFilter`: a column with nothing to filter by (an action like Fund.'s ↗): no input under its name
 // `center`: the name and the values in the middle of the column (a one-letter column such as F)
-// `computed`: a computed column (shared/compounder-score.ts): only Any and the keep N/A switch, no level buttons, the filter is typed
-// `levels`: a criterion column (ui/LevelButtons.tsx): the one-click levels and the keep N/A switch under its filter; `examples`: the
+// `computed`: a computed column (shared/compounder-score.ts): only Any and the N/A switch, no level buttons, the filter is typed
+// `levels`: a criterion column (ui/LevelButtons.tsx): the one-click levels and the N/A switch under its filter; `examples`: the
 // filter examples of its tooltip, one a line, in place of the column type's own
 // `full`: the column's full name where the head shows a short one (F -> F (Fundamentals)), what a jump into the Guide searches
 export interface HeadColumn { key: string; label: string; hint?: string; full?: string; wrap?: boolean; choices?: readonly string[]; match?: ChoiceMatch; noFilter?: boolean; center?: boolean; levels?: boolean; computed?: boolean; examples?: readonly string[] }

@@ -111,6 +111,15 @@ export function compoundersFromJson(text: string | null): CompoundersState | nul
   }
 }
 
+/** what a forced read (↻) ended with: the published data is the same as the copy, newer than it, or could not be reached */
+export type ReadKind = 'same' | 'newer' | 'failed';
+/** The result of a forced read: `reached` false when no source answered (the copy stays); the same print means the same data */
+export function readKind(before: CompoundersVersion | null, after: CompoundersVersion | null, reached: boolean): ReadKind {
+  if (!reached) return 'failed';
+  return before && after && before.print === after.print && before.generatedAt === after.generatedAt ? 'same' : 'newer';
+}
+export interface ReadResult { kind: ReadKind; generatedAt: string | null }
+
 export interface CompoundersDeps { load: typeof loadCompounders; published: (fetcher: Fetcher) => Promise<CompoundersVersion | null> }
 /**
  * The live state, the shape the hook of the other feeds uses (ui/useFeed.ts): a store, filled from the cache once a page,
@@ -119,12 +128,13 @@ export interface CompoundersDeps { load: typeof loadCompounders; published: (fet
  * One check or read at a time: a call while one runs waits for it. `busy` is true while one runs
  */
 export interface CompoundersFeed {
-  store: Store<CompoundersState | null>; busy: Store<boolean>; restore: () => Promise<void>;
+  store: Store<CompoundersState | null>; busy: Store<boolean>; result: Store<ReadResult | null>; restore: () => Promise<void>;
   ensure: (symbols: string[], fetcher?: Fetcher, now?: number, force?: boolean) => Promise<void>;
 }
 export function createCompoundersFeed(deps: CompoundersDeps = { load: loadCompounders, published: (f) => publishedVersion(f) }): CompoundersFeed {
   const store = createStore<CompoundersState | null>(null);
   const busy = createStore(false);
+  const result = createStore<ReadResult | null>(null);
   let restoring: Promise<void> | null = null;
   const restore = (): Promise<void> => {
     if (!restoring) restoring = cacheGet(COMPOUNDERS_CACHE_KEY).then((raw) => { const s = compoundersFromJson(raw); if (s && !store.get()) store.set(s); }, () => undefined);
@@ -139,17 +149,21 @@ export function createCompoundersFeed(deps: CompoundersDeps = { load: loadCompou
     if (!force && !newSymbol && askedAt !== null && now >= askedAt && now - askedAt < COMPOUNDERS_QUIET_MS) return undefined;
     askedAt = now;
     busy.set(true);
+    if (force) result.set(null);
     loading = (async () => {
       if (!force && !needsLoad(store.get(), await deps.published(fetcher), symbols)) return;
-      const s = await deps.load(symbols, fetcher, now, store.get());
-      if (s.source === store.get()?.source && s.version === store.get()?.version) return;
+      const before = store.get();
+      const s = await deps.load(symbols, fetcher, now, before);
+      const reached = !(s.source === before?.source && s.version === before?.version);
+      if (force) result.set({ kind: readKind(before?.version ?? null, s.version, reached), generatedAt: s.version?.generatedAt ?? before?.version?.generatedAt ?? null });
+      if (!reached) return;
       console.info(`accounts feeds: compounder measures of ${s.source ? Object.keys(s.source.entries).length : 0} symbols, data of ${s.version?.generatedAt ?? '-'}`);
       store.set(s);
       void cacheSet(COMPOUNDERS_CACHE_KEY, compoundersToJson(s));
-    })().catch(() => undefined).finally(() => { loading = null; busy.set(false); });
+    })().catch(() => { if (force) result.set({ kind: 'failed', generatedAt: store.get()?.version?.generatedAt ?? null }); }).finally(() => { loading = null; busy.set(false); });
     return loading;
   };
-  return { store, busy, restore, ensure };
+  return { store, busy, result, restore, ensure };
 }
 export const COMPOUNDERS = createCompoundersFeed();
 

@@ -2,7 +2,7 @@
 // The computed compounder columns of Positions: the score, the average, the median and the count of known criteria over
 // the levels of the criteria the dataset gives (never a criterion id: the definitions come from `meta.defs`). Pure, no DOM.
 // A criterion's integer level is put on the scale 0 to 3 (owner 2026-12-12): 0 not ok (below 0), 1 OK (0, so-so), 2 Good
-// (+1), 3 Great (+2 and up); N/A (no integer) is not a level. The mode follows the keep N/A switch of the column's own filter
+// (+1), 3 Great (+2 and up); N/A (no integer) is not a level. The mode follows the N/A switch of the column's own filter
 // (shared/criteria-columns.ts): on = only the known levels count, off = every criterion counts and N/A counts as 0
 import type { CriteriaDef, CriteriaEntry } from './criteria';
 import { scoreOf } from './criteria';

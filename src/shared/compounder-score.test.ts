@@ -13,13 +13,13 @@ test('the scale: below 0 is 0, so-so 1, good 2, great 3', () => {
   expect(levelsOf(row(-2, 0, 1, 2), ids)).toEqual([0, 1, 2, 3, null, null, null, null, null]);
 });
 
-test('3 known of 9: keep N/A on uses those 3, off counts N/A as 0 over all nine', () => {
+test('3 known of 9: N/A on uses those 3, off counts N/A as 0 over all nine', () => {
   const lv = levelsOf(row(2, 1, 0), ids); // 3, 2, 1
   expect(statsOf(lv, true)).toEqual({ score: 6, average: 2, median: 2, known: 3 });
   expect(statsOf(lv, false)).toEqual({ score: 6, average: 6 / 9, median: 0, known: 3 });
 });
 
-test('0 known: N/A with keep N/A on, zeros with it off; the count is 0 either way', () => {
+test('0 known: N/A with N/A on, zeros with it off; the count is 0 either way', () => {
   const none = levelsOf(row(), ids);
   expect(statsOf(none, true)).toBeUndefined();
   expect(computedValue('score', row(), ids, true)).toBeUndefined();
