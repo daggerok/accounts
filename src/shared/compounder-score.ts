@@ -4,9 +4,9 @@
 // A criterion's integer level is put on the scale 0 to 3 (owner 2026-12-12): 0 not ok (below 0), 1 OK (0, so-so), 2 Good
 // (+1), 3 Great (+2 and up); N/A (no integer) is not a level. The mode follows the N/A switch of the column's own filter
 // (shared/criteria-columns.ts): on = only the known levels count, off = every criterion counts and N/A counts as 0
-import type { CriteriaDef, CriteriaEntry } from './criteria';
+import type { CriteriaDef, CriteriaEntry, Text2 } from './criteria';
 import { scoreOf } from './criteria';
-import { CS_PREFIX } from './compounders';
+import { CS_PREFIX, measureOf, type MeasureDef } from './compounders';
 
 /** the computed columns, their key is `cs:~<kind>`: still a compounder key (feeds, hidden at first), never a dataset field */
 export const COMPUTED_KINDS = ['score', 'average', 'median', 'known'] as const;
@@ -50,4 +50,28 @@ export function computedValue(kind: ComputedKind, entry: CriteriaEntry | undefin
   const s = statsOf(levelsOf(entry, defs), keepNa);
   if (!s) return kind === 'known' ? 0 : undefined;
   return s[kind];
+}
+
+/** a raw value a criterion reads: the measure (name and formula from `meta.fields`) and its number, undefined for none */
+export interface BreakdownValue { id: string; name: Text2; formula: string; value: number | undefined }
+/** one criterion of a row: `level` the integer of the dataset (-3..+2), `scaled` the same on the scale 0 to 3 the score counts, null = N/A */
+export interface BreakdownRow { id: string; icon: string; name: Text2; tip: Text2; levels: string; level: number | null; scaled: number | null; values: BreakdownValue[] }
+export interface Breakdown { rows: BreakdownRow[]; stats: Stats | undefined; keepNa: boolean }
+
+/**
+ * What stands behind the computed columns of one row (the window of a click on the score): a row per criterion of `defs`, in
+ * their order, with the level, its place on the scale 0 to 3, the raw values it reads (the measures named by `reads`, only those
+ * the dataset gave a number for) and the sums by the same rule as the columns (`statsOf`). Names, tips and formulas are the
+ * dataset's own, no id is written here
+ */
+export function breakdownOf(entry: CriteriaEntry | undefined, defs: readonly CriteriaDef[], measures: readonly MeasureDef[], keepNa: boolean): Breakdown {
+  const rows = defs.map((d): BreakdownRow => {
+    const n = scoreOf(entry, d.id);
+    const values = d.reads.map((id) => {
+      const m = measures.find((x) => x.id === id);
+      return { id, name: m?.name ?? { en: id, ru: id }, formula: m?.formula ?? '', value: measureOf(entry, id) };
+    }).filter((v) => v.value !== undefined);
+    return { id: d.id, icon: d.icon, name: d.name, tip: d.tip, levels: d.levels, level: n, scaled: n === null ? null : scale03(n), values };
+  });
+  return { rows, stats: statsOf(rows.map((r) => r.scaled), keepNa), keepNa };
 }

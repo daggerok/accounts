@@ -127,3 +127,78 @@ test('Positions: computed compounder columns follow the N/A switch of their own 
   COMPOUNDERS.store.set(null);
   setPrefs({ buySeen: [], hidden: DEFAULT_PREFS.hidden.slice(), filters: {} });
 });
+
+test('Positions: a click on a computed number opens the breakdown of that row; Esc, ✕ and a click outside close it and the focus returns', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { Positions } = await import('./Positions');
+  const { COMPOUNDERS, loadCompounders } = await import('../app/compounders-feed');
+  const { setPrefs, prefs, DEFAULT_PREFS } = await import('../app/prefs');
+  const { lang } = await import('../app/i18n');
+  lang.set('en');
+  const keys = ['cs:~score', 'cs:~average', 'cs:~median', 'cs:~known'];
+  setPrefs({ columns: [], hidden: DEFAULT_PREFS.hidden.slice(), buySeen: [], search: '', filters: {}, merge: false });
+  const symbols = ['DEMO', 'AAAA'];
+  const answers = files();
+  // DEMO: levels 2 and 0 (3 and 1 on the scale); AAAA: level 2 and N/A
+  (answers[`${BASE}levels.json`] as { rows: unknown[][] }).rows = [['AAAA', 2, null], ['DEMO', 2, 0]];
+  COMPOUNDERS.store.set(await loadCompounders(symbols, async (u) => (u in answers ? json(answers[u]) : json({}, false)), Date.now(), null, [BASE]));
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  await act(async () => root.render(<Positions ds={ds(symbols)} accounts={[acct]} />));
+  await act(async () => { setPrefs({ hidden: prefs.get().hidden.filter((k) => keys.indexOf(k) < 0) }); });
+  const headKeys = () => Array.from(document.querySelectorAll('[data-positions-head] tr:first-child th')).map((th) => th.getAttribute('data-col')!);
+  const opener = (symbol: string) => {
+    const tr = Array.from(document.querySelectorAll('[data-positions-box] tbody tr')).find((r) => r.querySelector('td')?.textContent?.startsWith(symbol))!;
+    return tr.querySelectorAll('td')[headKeys().indexOf('cs:~average')]!.querySelector<HTMLButtonElement>('button[data-computed]')!;
+  };
+  const dialog = () => document.querySelector<HTMLElement>('[data-score-breakdown]');
+  expect(dialog()).toBeNull();
+  const button = opener('AAAA');
+  button.focus();
+  await act(async () => { button.click(); });
+  const d = dialog()!;
+  expect(d.getAttribute('aria-label') ?? d.querySelector('h2')!.textContent).toContain('AAAA');
+  // two criteria: the first has a level and its raw value, the second is N/A; N/A is off here, so the average is over both
+  const rows = Array.from(d.querySelectorAll<HTMLElement>('[data-breakdown-row]'));
+  expect(rows.map((r) => r.getAttribute('data-breakdown-row'))).toEqual(['cDemoA', 'cDemoB']);
+  expect(rows[0]!.querySelector('[data-level]')!.getAttribute('data-level')).toBe('2');
+  expect(rows[0]!.querySelector('[data-breakdown-value="demoRatio10y"] b')!.textContent).toBe('12.35');
+  expect(rows[1]!.hasAttribute('data-na')).toBe(true);
+  expect(rows[1]!.querySelector('[data-level]')!.textContent).toBe('n/a');
+  expect(Array.from(d.querySelectorAll('[data-stat]')).map((e) => e.querySelector('.font-semibold')!.textContent)).toEqual(['3', '1.5', '1.5', '1 / 2']);
+  expect(d.querySelector('[data-breakdown-mode]')!.getAttribute('data-breakdown-mode')).toBe('off');
+  // Esc closes and the focus goes back to the number
+  await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+  expect(dialog()).toBeNull();
+  expect(document.activeElement).toBe(button);
+  // ✕ closes
+  await act(async () => { opener('DEMO').click(); });
+  await act(async () => { dialog()!.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click(); });
+  expect(dialog()).toBeNull();
+  // a click outside the panel closes
+  await act(async () => { opener('DEMO').click(); });
+  await act(async () => { (dialog()!.firstElementChild as HTMLElement).click(); });
+  expect(dialog()).toBeNull();
+  // Russian: own words in Russian, the dataset's names too
+  await act(async () => { lang.set('ru'); });
+  await act(async () => { opener('DEMO').click(); });
+  expect(dialog()!.textContent).toContain('Демо А');
+  expect(dialog()!.textContent).toContain('шкала 3 из 3');
+  await act(async () => { dialog()!.querySelector<HTMLButtonElement>('button[aria-label]')!.click(); });
+  await act(async () => { lang.set('en'); });
+  await act(async () => root.unmount());
+  COMPOUNDERS.store.set(null);
+  setPrefs({ buySeen: [], hidden: DEFAULT_PREFS.hidden.slice(), filters: {} });
+});
+
+test('computed columns: every header hint ends with the scale, the criteria names and the click', async () => {
+  const { COMPOUNDERS, loadCompounders } = await import('../app/compounders-feed');
+  const { compounderCols } = await import('./compounder-cols');
+  const answers = files();
+  COMPOUNDERS.store.set(await loadCompounders(['DEMO'], async (u) => (u in answers ? json(answers[u]) : json({}, false)), Date.now(), null, [BASE]));
+  const cols = compounderCols(COMPOUNDERS.store.get(), 'en').filter((c) => c.computed);
+  expect(cols.length).toBe(4);
+  cols.forEach((c) => expect(c.hint).toContain('The 2 criteria: Demo A; Demo B. Click a number to see how it was calculated'));
+  COMPOUNDERS.store.set(null);
+});
