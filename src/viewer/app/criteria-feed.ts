@@ -46,7 +46,7 @@ export async function loadCriteria(symbols: string[], fetcher: Fetcher, now: num
   return { loadedAt, asked: symbols.slice(), failed, stocks: keep(stocks, prev?.stocks), etfs: keep(etfs, prev?.etfs) };
 }
 
-/** a load is due: never loaded, 6 hours old, or 10 minutes old while a held symbol was not looked for yet (also the rule of app/compounders-feed.ts) */
+/** a load is due: never loaded, 6 hours old, or 10 minutes old while a held symbol was not looked for yet */
 export function criteriaDue(state: Pick<CriteriaState, 'loadedAt' | 'asked'> | null, symbols: string[], now: number): boolean {
   if (!state) return true;
   const age = now - state.loadedAt;
