@@ -51,7 +51,7 @@ test('every page has a name without a source', () => {
 
 test('today\'s seven pages, in today\'s order, each with its source and its new page', () => {
   expect(REFERENCE_PAGES.map((r) => r.tab)).toEqual(MAIN_TABS.slice());
-  expect(MAIN_TABS.map(referenceName)).toEqual(['Fidelity Summary', 'Fidelity Positions', 'Fidelity Activity', 'Fidelity Reports', 'Fidelity Taxes', 'ADP Summary', 'ADP Activity']);
+  expect(MAIN_TABS.map(referenceName)).toEqual(['Fidelity Summary', 'Fidelity Positions', 'Fidelity Activity', 'Fidelity Watchlists', 'Fidelity Taxes', 'ADP Summary', 'ADP Activity']);
   expect(MAIN_TABS.map(referenceSource)).toEqual(['fidelity', 'fidelity', 'fidelity', 'fidelity', 'fidelity', 'adp', 'adp']);
   expect(REFERENCE_PAGES.map((r) => r.page)).toEqual(['summary', 'positions', 'activity', 'reports', 'taxes', 'summary', 'activity']);
 });
