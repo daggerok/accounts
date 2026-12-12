@@ -21,10 +21,11 @@ import { rangeHint, rangeRules, type RangeList } from '../../shared/named-ranges
 // `match`: how a pick of its list matches a cell, the whole cell or one word in it (shared/choice-filter.ts ChoiceMatch)
 // `noFilter`: a column with nothing to filter by (an action like Fund.'s ↗): no input under its name
 // `center`: the name and the values in the middle of the column (a one-letter column such as F)
+// `computed`: a computed column (shared/compounder-score.ts): only Any and the keep N/A switch, no level buttons, the filter is typed
 // `levels`: a criterion column (ui/LevelButtons.tsx): the one-click levels and the keep N/A switch under its filter; `examples`: the
 // filter examples of its tooltip, one a line, in place of the column type's own
 // `full`: the column's full name where the head shows a short one (F -> F (Fundamentals)), what a jump into the Guide searches
-export interface HeadColumn { key: string; label: string; hint?: string; full?: string; wrap?: boolean; choices?: readonly string[]; match?: ChoiceMatch; noFilter?: boolean; center?: boolean; levels?: boolean; examples?: readonly string[] }
+export interface HeadColumn { key: string; label: string; hint?: string; full?: string; wrap?: boolean; choices?: readonly string[]; match?: ChoiceMatch; noFilter?: boolean; center?: boolean; levels?: boolean; computed?: boolean; examples?: readonly string[] }
 
 /** what a table hands its head: the state and what a click or typing does to it (useTypedTable, or Positions from prefs) */
 export interface TableControl {
@@ -194,7 +195,7 @@ export function TypedHead({ cols, control, className, th = '', filterTh = '', ex
           <th key={c.key} className={filterTh} data-col={c.key}>
             {!c.noFilter && <FilterInput name={c.key} label={c.label} hint={c.hint} examples={c.examples} value={control.filters[c.key] ?? ''} type={control.types[c.key] ?? 'string'} onChange={(v) => control.onFilter(c.key, v)} {...inputs[c.key]}
               badge={<TypeBadge type={control.types[c.key] ?? 'string'} detected={control.detected[c.key] ?? 'string'} onClick={(reset) => control.onType(c.key, reset)} />} />}
-            {!c.noFilter && c.levels && <LevelButtons name={c.key} value={control.filters[c.key] ?? ''} onChange={(v) => control.onFilter(c.key, v)} />}
+            {!c.noFilter && c.levels && <LevelButtons name={c.key} only={c.computed} value={control.filters[c.key] ?? ''} onChange={(v) => control.onFilter(c.key, v)} />}
           </th>
         ))}
       </tr>

@@ -129,7 +129,7 @@ test('a symbol is found under the spelling of the feed (BRK.B as BRK-B), and the
   const s = await loadCompounders(['DEMO.B', 'DEMO', 'AAAA'], fake(answers).fetcher, 1000, null, [BASE]);
   expect(s.source!.entries['DEMO.B']!.demoRatio10y).toBe(3);
   const out = withCompounders([pos('DEMO'), pos('AAAA'), pos('1111')], s);
-  expect(out[0]!.compounder).toEqual({ fields: s.source!.entries.DEMO!, asOf: '2026-01-01' });
+  expect(out[0]!.compounder).toEqual({ fields: s.source!.entries.DEMO!, asOf: '2026-01-01', levelIds: s.source!.defs.map((d) => d.id) });
   expect(out[2]!.compounder).toBeUndefined();
   // sort and filter read the number of the row; no number is an empty cell
   const col = positionColumn(csKey('demoShare5y'));

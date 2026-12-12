@@ -38,7 +38,8 @@ import { maskAccount, readTime, signedUsd, usd } from '../app/format';
 import { COLUMNS, type Col } from './position-cols';
 import { CRITERIA, withBuy } from '../app/criteria-feed';
 import { criteriaCols } from './criteria-cols';
-import { hideNewKeys, isBuyKey } from '../../shared/criteria-columns';
+import { isComputedKey } from '../../shared/compounder-score';
+import { hasKeepNa, hideNewKeys, isBuyKey } from '../../shared/criteria-columns';
 import { COMPOUNDERS, COMPOUNDERS_CHECK_MS, withCompounders } from '../app/compounders-feed';
 import { compounderCols } from './compounder-cols';
 import { isCsKey } from '../../shared/compounders';
@@ -134,7 +135,7 @@ const Cols = memo(function Cols({ cols, phone, needs }: { cols: { key: string; l
 // columns (new with the language too), the sort, the filters or the counts change
 const PositionsHead = memo(function PositionsHead({ cols, control, tableWidth, phone, needs, shown, total, on, showCols, colsButton, onCols }: { cols: Col[]; control: TableControl; tableWidth: number; phone: number; needs: Needs; shown: number; total: number; on: number; showCols: boolean; colsButton: React.RefObject<HTMLButtonElement | null>; onCols: (open: boolean) => void }) {
   const head: HeadColumn[] = [{ key: SYMBOL, label: t('Symbol'), wrap: true }];
-  cols.forEach((c) => head.push({ key: c.key, label: c.label, hint: c.hint, full: c.full, noFilter: c.noFilter, center: c.center, choices: c.choices, match: c.match, levels: c.levels, examples: c.examples }));
+  cols.forEach((c) => head.push({ key: c.key, label: c.label, hint: c.hint, full: c.full, noFilter: c.noFilter, center: c.center, choices: c.choices, match: c.match, levels: c.levels, computed: c.computed, examples: c.examples }));
   return (
     <table className={`pos-table border-separate border-spacing-0 text-sm ${phone ? 'compact' : ''}`} style={{ tableLayout: 'fixed', width: tableWidth, minWidth: '100%' }}>
       <Cols cols={cols} phone={phone} needs={needs} />
@@ -176,7 +177,10 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   // the compounder columns the same way, from the data repo compounders-scores (app/compounders-feed.ts)
   const csState = useStore(COMPOUNDERS.store);
   useEffect(() => { void COMPOUNDERS.restore(); }, []);
-  const every = useMemo(() => COLUMNS().concat(criteriaCols(buyState, language), compounderCols(csState, language)), [language, buyState, csState]);
+  // the computed compounder columns follow the keep N/A switch of their own filter (shared/compounder-score.ts)
+  const keepSig = Object.keys(pr.filters).filter((k) => isComputedKey(k) && hasKeepNa(pr.filters[k]!)).sort().join(',');
+  const keepNa = useMemo(() => new Set(keepSig ? keepSig.split(',') : []), [keepSig]);
+  const every = useMemo(() => COLUMNS().concat(criteriaCols(buyState, language), compounderCols(csState, language, keepNa)), [language, buyState, csState, keepNa]);
   const buyKeys = useMemo(() => every.filter((c) => isBuyKey(c.key) || isCsKey(c.key)).map((c) => c.key), [every]);
   const hiddenNow = useMemo(() => hideNewKeys(pr.hidden, pr.buySeen, buyKeys).hidden, [pr.hidden, pr.buySeen, buyKeys]);
   useEffect(() => {
@@ -230,7 +234,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   // the Symbol column and every column of the table, also the hidden ones: a filter keeps working when its column is
   // switched off, as in the investments apps (Clear filters and its number tell that one is on)
   const everyKeys = every.map((c) => c.key).join(',');
-  const typed = useMemo(() => [SYMBOL].concat(everyKeys.split(',')).map(positionColumn), [everyKeys]);
+  const typed = useMemo(() => [SYMBOL].concat(everyKeys.split(',')).map((k) => positionColumn(k, keepNa.has(k))), [everyKeys, keepNa]);
   // types come from all the securities shown, before any filter, so a filter never changes the type of its own column
   const { types, detected } = useMemo(() => columnTypes(typed, securities(rows), pr.types), [typed, rows, pr.types]);
   const filters = useMemo(() => withFilter(pr.filters, SYMBOL, pr.search), [pr.filters, pr.search]);
@@ -239,8 +243,8 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   const shown = useMemo(() => {
     const test = rowTest(typed, types, filters);
     const kept = test ? securities(rows).filter(test) : securities(rows);
-    return sortPositions(kept, pr.sort.key, pr.sort.dir, types[pr.sort.key]);
-  }, [rows, typed, types, filters, pr.sort.key, pr.sort.dir]);
+    return sortPositions(kept, pr.sort.key, pr.sort.dir, types[pr.sort.key], keepNa.has(pr.sort.key));
+  }, [rows, typed, types, filters, pr.sort.key, pr.sort.dir, keepNa]);
   // the quick lists of the enum-like columns (Freq, Qualified, Sector, ...), from every security shown, before the filters;
   // Symbol is the search by symbol or name, never a list
   const enums = useMemo(() => enumColumns(typed.filter((c) => c.key !== SYMBOL), securities(rows)), [typed, rows]);
@@ -374,7 +378,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
     const widest: Record<string, number> = {};
     const list = securities(rows);
     cols.forEach((c) => {
-      const col = positionColumn(c.key);
+      const col = positionColumn(c.key, keepNa.has(c.key));
       let best = 0;
       for (let i = 0; i < list.length; i++) {
         const shownCell = c.cell(list[i]!);
@@ -386,7 +390,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
       widest[c.key] = c.total && best ? best + TOTAL_ROOM : best;
     });
     return widest;
-  }, [rows, cols]);
+  }, [rows, cols, keepNa]);
   // a sort click changes only which head holds the arrow: the measured widths above are kept
   const needs = useMemo((): Needs => ({ widest: widestAll, sorted: pr.sort.key }), [widestAll, pr.sort.key]);
   const tableWidth = useMemo(() => symbolWidth(phone) + cols.reduce((sum, _c, i) => sum + colWidth(cols, i, phone, needs), 0), [cols, phone, needs]);

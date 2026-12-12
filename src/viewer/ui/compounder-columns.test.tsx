@@ -40,7 +40,7 @@ test('Positions: compounder columns hidden by default; levels green and red, val
   const rowOf = (symbol: string) => Array.from(document.querySelectorAll('[data-positions-box] tbody tr')).find((tr) => tr.querySelector('td')?.textContent?.startsWith(symbol))!;
   // hidden by default, and remembered as offered
   expect(headKeys().filter((k) => k.startsWith('cs:'))).toEqual([]);
-  expect(prefs.get().buySeen).toEqual(['cs:cDemoA', 'cs:cDemoB', 'cs:demoRatio10y', 'cs:demoShare5y']);
+  expect(prefs.get().buySeen).toEqual(['cs:cDemoA', 'cs:cDemoB', 'cs:~score', 'cs:~average', 'cs:~median', 'cs:~known', 'cs:demoRatio10y', 'cs:demoShare5y']);
   expect(prefs.get().hidden).toContain('cs:demoRatio10y');
   // the owner turns two on
   await act(async () => { setPrefs({ hidden: prefs.get().hidden.filter((k) => k !== 'cs:cDemoA' && k !== 'cs:demoRatio10y') }); });
@@ -72,6 +72,57 @@ test('Positions: compounder columns hidden by default; levels green and red, val
   await act(async () => { COMPOUNDERS.store.set({ loadedAt: Date.now(), asked: symbols, source: null, version: null }); });
   expect(headKeys().filter((k) => k.startsWith('cs:'))).toEqual([]);
   expect(rowOf('DEMO')).toBeTruthy();
+  await act(async () => root.unmount());
+  COMPOUNDERS.store.set(null);
+  setPrefs({ buySeen: [], hidden: DEFAULT_PREFS.hidden.slice(), filters: {} });
+});
+
+test('Positions: computed compounder columns follow the keep N/A switch of their own filter, in the cell, the sort and the filter', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { Positions } = await import('./Positions');
+  const { COMPOUNDERS, loadCompounders } = await import('../app/compounders-feed');
+  const { setPrefs, prefs, DEFAULT_PREFS } = await import('../app/prefs');
+  const { lang } = await import('../app/i18n');
+  lang.set('en');
+  const keys = ['cs:~score', 'cs:~average', 'cs:~median', 'cs:~known'];
+  setPrefs({ columns: [], hidden: DEFAULT_PREFS.hidden.slice(), buySeen: [], search: '', filters: {}, merge: false });
+  const symbols = ['DEMO', 'AAAA', '1111'];
+  const answers = files();
+  // DEMO: both criteria known (levels 3 and 1); AAAA: one known (level 3), one N/A; 1111 has no row
+  (answers[`${BASE}levels.json`] as { rows: unknown[][] }).rows = [['AAAA', 2, null], ['DEMO', 2, 0], ['ZZZZ', 1, 1]];
+  COMPOUNDERS.store.set(await loadCompounders(symbols, async (u) => (u in answers ? json(answers[u]) : json({}, false)), Date.now(), null, [BASE]));
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  await act(async () => root.render(<Positions ds={ds(symbols)} accounts={[acct]} />));
+  await act(async () => { setPrefs({ hidden: prefs.get().hidden.filter((k) => keys.indexOf(k) < 0) }); });
+  const headKeys = () => Array.from(document.querySelectorAll('[data-positions-head] tr:first-child th')).map((th) => th.getAttribute('data-col')!);
+  const text = (symbol: string, key: string) => {
+    const tr = Array.from(document.querySelectorAll('[data-positions-box] tbody tr')).find((r) => r.querySelector('td')?.textContent?.startsWith(symbol))!;
+    return tr.querySelectorAll('td')[headKeys().indexOf(key)]!.textContent;
+  };
+  // off (no filter): all criteria count, N/A as 0
+  expect([text('DEMO', 'cs:~score'), text('DEMO', 'cs:~average'), text('DEMO', 'cs:~median'), text('DEMO', 'cs:~known')]).toEqual(['4', '2', '2', '2']);
+  expect([text('AAAA', 'cs:~score'), text('AAAA', 'cs:~average'), text('AAAA', 'cs:~median'), text('AAAA', 'cs:~known')]).toEqual(['3', '1.5', '1.5', '1']);
+  expect(text('1111', 'cs:~score')).toBe('--');
+  // the head has Any and the switch only, no level buttons
+  const head = (key: string) => document.querySelector<HTMLElement>(`[data-levels="${key}"]`)!;
+  expect(head('cs:~average').querySelector('[data-level="good"]')).toBeNull();
+  expect(head('cs:~average').querySelector('[data-keep-na]')).not.toBeNull();
+  // a filter, then keep N/A on: AAAA's average is the mean of its one known level
+  await act(async () => { setPrefs({ filters: { 'cs:~average': '>-1' } }); });
+  await act(async () => { head('cs:~average').querySelector<HTMLButtonElement>('[data-keep-na]')!.click(); });
+  expect(prefs.get().filters['cs:~average']).toBe('>-1,?');
+  expect(text('AAAA', 'cs:~average')).toBe('3');
+  expect(text('AAAA', 'cs:~score')).toBe('3');
+  expect(text('AAAA', 'cs:~median')).toBe('1.5'); // its own switch is still off
+  expect(text('AAAA', 'cs:~known')).toBe('1');
+  // and the filter sees the same number: >2 keeps AAAA (3) with the switch on, drops it (1.5) with it off
+  await act(async () => { setPrefs({ filters: { 'cs:~average': '>2,?' } }); });
+  expect(text('AAAA', 'cs:~average')).toBe('3');
+  await act(async () => { setPrefs({ filters: { 'cs:~average': '>2' } }); });
+  const left = Array.from(document.querySelectorAll('[data-positions-box] tbody tr')).map((r) => r.querySelector('td')?.textContent?.slice(0, 4));
+  expect(left).not.toContain('AAAA');
   await act(async () => root.unmount());
   COMPOUNDERS.store.set(null);
   setPrefs({ buySeen: [], hidden: DEFAULT_PREFS.hidden.slice(), filters: {} });

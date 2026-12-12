@@ -163,7 +163,7 @@ export function withCompounders(ps: Position[], state: CompoundersState | null):
     const e = src.entries[p.symbol];
     if (!e && !p.compounder) return p;
     changed = true;
-    const next: Position = { ...p, compounder: e ? { fields: e, asOf: src.asOf } : undefined };
+    const next: Position = { ...p, compounder: e ? { fields: e, asOf: src.asOf, levelIds: src.defs.map((d) => d.id) } : undefined };
     if (!e) delete next.compounder;
     return next;
   });
