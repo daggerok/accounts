@@ -44,7 +44,7 @@ test('columns window: the filter is fixed above the scrolling rows, a group name
   expect(document.querySelectorAll('[data-list-box]')).toHaveLength(4);
   const picker = document.querySelector<HTMLElement>('[data-column-picker]')!;
   expect(picker.parentElement!.hasAttribute('data-zoom-body')).toBe(true);
-  expect(picker.className.split(' ')).toEqual(expect.arrayContaining(['min-h-0', 'flex-1', 'md:grid-cols-4']));
+  expect(picker.className.split(' ')).toEqual(expect.arrayContaining(['min-h-0', 'flex-1', 'md:grid-rows-[2rem_minmax(0,1fr)]']));
   expect(document.querySelector<HTMLElement>('[data-chart-zoom] > .card')!.className.split(' ')).toEqual(expect.arrayContaining(['h-full', 'w-full', 'overflow-hidden']));
   // typing: the word of a group name lists every column of it
   const type = async (text: string) => act(async () => {
@@ -57,7 +57,15 @@ test('columns window: the filter is fixed above the scrolling rows, a group name
   await type('buy');
   expect(listed()).toEqual(['Our columns: Buy criteria']);
   await type('no such column');
-  expect(document.body.textContent).toContain('No column matches');
+  expect(document.body.textContent).toContain('Nothing found');
+  expect(document.querySelectorAll('[data-column-list]')).toHaveLength(0);
+  // lists without a match leave, the rest widen: `tags` is only in Buy criteria (ours, first list)
+  await type('tags');
+  expect(document.querySelectorAll('[data-column-list]')).toHaveLength(1);
+  expect(document.querySelector<HTMLElement>('[data-column-picker]')!.style.getPropertyValue('--cols')).toBe('2');
+  await type('');
+  expect(document.querySelectorAll('[data-column-list]')).toHaveLength(3);
+  expect(document.querySelector<HTMLElement>('[data-column-picker]')!.style.getPropertyValue('--cols')).toBe('4');
   await act(async () => root.unmount());
 });
 

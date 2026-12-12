@@ -41,3 +41,14 @@ export function splitAt(sizes: readonly number[]): number {
   }
   return best;
 }
+
+/**
+ * Which of the lists the filter is for stay on screen (owner 2026-12-12): with an empty filter all of them; while it has
+ * text only the lists that hold a match, the others give their room to the rest. `matches`: the number of found columns of
+ * each list. `none`: no list has one, the window then says so instead of showing empty boxes
+ */
+export function listsShown(filter: string, matches: readonly number[]): { show: boolean[]; none: boolean } {
+  if (filter.trim() === '') return { show: matches.map(() => true), none: false };
+  const show = matches.map((n) => n > 0);
+  return { show, none: !show.some(Boolean) };
+}

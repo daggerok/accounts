@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { clickGroup, groupOpen, splitAt, toggleGroup } from './column-groups';
+import { clickGroup, groupOpen, listsShown, splitAt, toggleGroup } from './column-groups';
 
 test('a click folds an open group and opens a folded one, the others stay', () => {
   expect(toggleGroup([], 'Demo group A')).toEqual(['Demo group A']);
@@ -50,4 +50,12 @@ test('a click during a search folds and opens the group for that search only; th
   // without a search the click saves as before and ignores the override
   expect(clickGroup(saved, {}, 'Demo group A', '').closed).toEqual(['Demo group B', 'Demo group A']);
   expect(groupOpen(saved, 'Demo group B', '', { 'Demo group B': true })).toBe(false);
+});
+
+test('an empty filter shows every list, a filter only the lists with a match, none found says so', () => {
+  expect(listsShown('', [2, 0, 1])).toEqual({ show: [true, true, true], none: false });
+  expect(listsShown('  ', [0, 0, 0])).toEqual({ show: [true, true, true], none: false });
+  expect(listsShown('tag', [2, 0, 1])).toEqual({ show: [true, false, true], none: false });
+  expect(listsShown('tag', [0, 0, 1])).toEqual({ show: [false, false, true], none: false });
+  expect(listsShown('zzz', [0, 0, 0])).toEqual({ show: [false, false, false], none: true });
 });

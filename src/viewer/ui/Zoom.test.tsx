@@ -82,3 +82,23 @@ test('zoomOpen: a parked ticker window is not an open window, a shown one is (re
   document.body.innerHTML = '<div role="dialog" data-chart-zoom data-parked="on"></div><div role="dialog" data-chart-zoom></div>';
   expect(zoomOpen(document)).toBe(true);
 });
+
+test('focusOn: a mouse puts the cursor into the search field when the window opens, a touch screen keeps it on ✕', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { Zoom } = await import('./Zoom');
+  const mm = window.matchMedia;
+  const fine = async (on: boolean) => {
+    window.matchMedia = ((q: string) => ({ matches: on && q === '(pointer: fine)' })) as unknown as typeof window.matchMedia;
+    document.body.innerHTML = '<div id="root"></div>';
+    const root = createRoot(document.getElementById('root')!);
+    await act(async () => root.render(<Zoom open title="PG" onClose={() => undefined} focusOn="[data-q]"><input data-q /></Zoom>));
+    const at = document.activeElement as HTMLElement;
+    const found = at.hasAttribute('data-q');
+    await act(async () => root.unmount());
+    return found;
+  };
+  expect(await fine(true)).toBe(true);
+  expect(await fine(false)).toBe(false);
+  window.matchMedia = mm;
+});
