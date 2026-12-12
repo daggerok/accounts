@@ -33,8 +33,8 @@ test('both parts: the rows of the held symbols only, the levels from meta.defs, 
   expect(Object.keys(src.entries).sort()).toEqual(['AAAA', 'DEMO']);
   expect(src.defs.map((d) => d.id)).toEqual(['cDemoA', 'cDemoB']);
   expect(src.measures).toEqual([
-    { id: 'demoRatio10y', name: { en: 'Demo ratio 10Y', ru: 'Демо отношение 10 лет' }, formula: 'made-up ratio over 10 years' },
-    { id: 'demoShare5y', name: { en: 'Demo share 5Y', ru: 'Демо доля 5 лет' }, formula: 'made-up share over 5 years' },
+    { id: 'demoRatio10y', name: { en: 'Demo ratio 10Y', ru: 'Демо отношение 10 лет' }, formula: { en: 'made-up ratio over 10 years', ru: 'made-up ratio over 10 years' } },
+    { id: 'demoShare5y', name: { en: 'Demo share 5Y', ru: 'Демо доля 5 лет' }, formula: { en: 'made-up share over 5 years', ru: 'made-up share over 5 years' } },
   ]);
   expect(src.entries.DEMO).toEqual({ ticker: 'DEMO', cDemoA: 2, cDemoB: 0, demoRatio10y: 0.5, demoShare5y: 61 });
   expect(src.asOf).toBe('2026-01-01');

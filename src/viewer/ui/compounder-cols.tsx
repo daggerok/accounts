@@ -4,7 +4,7 @@
 // then one per field of the part `values` (the number, named and explained by `meta.fields`). No id is written in this
 // repo (shared/compounders.ts). All hidden until turned on, in two groups of the columns window; no dataset read, no columns
 import type { Position } from '../../shared/model';
-import type { Locale } from '../../shared/criteria';
+import { levelsText, type Locale } from '../../shared/criteria';
 import { csKey, measureOf, measureText, type CompoundersSource } from '../../shared/compounders';
 import type { CompoundersState } from '../app/compounders-feed';
 import { t } from '../app/i18n';
@@ -28,10 +28,10 @@ export function compounderCols(state: CompoundersState | null, locale: Locale, k
   if (!src) return [];
   const base = { merge: 'static' as const, ours: true as const };
   const levels: Col[] = src.defs.map((d) => ({ ...base, key: csKey(d.id), group: COMPOUNDER_LEVELS_GROUP(), label: `${d.icon} ${d.name[locale]}`.trim(), full: d.name[locale],
-    hint: [d.tip[locale], d.levels, ...FILTER_EXAMPLES()].filter(Boolean).join('\n'), levels: true, examples: FILTER_EXAMPLES(),
+    hint: [d.tip[locale], levelsText(d.levels, locale), ...FILTER_EXAMPLES()].filter(Boolean).join('\n'), levels: true, examples: FILTER_EXAMPLES(),
     cell: (p: Position) => <ScoreCell def={d} buy={p.compounder} locale={locale} noRow={noRow()} /> }));
   const values: Col[] = src.measures.map((m) => ({ ...base, key: csKey(m.id), group: COMPOUNDER_VALUES_GROUP(), label: m.name[locale], full: m.name[locale],
-    hint: [m.formula, t('Prices of {date}', { date: src.asOf })].filter(Boolean).join('\n'),
+    hint: [m.formula[locale], t('Prices of {date}', { date: src.asOf })].filter(Boolean).join('\n'),
     cell: (p: Position) => {
       if (!p.compounder) return <span className="text-muted" title={noRow()}>{DASH}</span>;
       const text = measureText(measureOf(p.compounder.fields, m.id));
