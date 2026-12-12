@@ -25,6 +25,7 @@ import { CellScroll } from './CellScroll';
 import { usePulse } from './usePulse';
 import { pulseKey } from '../app/pulse';
 import { ColumnPicker } from './ColumnPicker';
+import { ReloadButton } from './ReloadButton';
 import { ourBorders, shownKeys } from '../app/columns';
 import { transactions } from '../app/data';
 import { withQualified } from '../app/qualified';
@@ -33,12 +34,12 @@ import { rowWindow, sameWindow } from '../app/row-window';
 import { squashAsk } from '../app/squash';
 import { uniqueKeys } from '../app/unique-keys';
 import { GutterScrollbars } from './GutterScrollbars';
-import { maskAccount, signedUsd, usd } from '../app/format';
+import { maskAccount, readTime, signedUsd, usd } from '../app/format';
 import { COLUMNS, type Col } from './position-cols';
 import { CRITERIA, withBuy } from '../app/criteria-feed';
 import { criteriaCols } from './criteria-cols';
 import { hideNewKeys, isBuyKey } from '../../shared/criteria-columns';
-import { COMPOUNDERS, withCompounders } from '../app/compounders-feed';
+import { COMPOUNDERS, COMPOUNDERS_CHECK_MS, withCompounders } from '../app/compounders-feed';
 import { compounderCols } from './compounder-cols';
 import { isCsKey } from '../../shared/compounders';
 import { TickerButton } from './TickerButton';
@@ -207,7 +208,11 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   // the compounder measures: the same rule, for the compounder columns; a column turned on earlier counts too, so the
   // columns come back after the cache is gone (the window lists them only once the dataset was read)
   const csTurnedOn = pr.buySeen.some((k) => isCsKey(k) && pr.hidden.indexOf(k) < 0);
-  useFeed(COMPOUNDERS, showCols || csTurnedOn || inUse(isCsKey), held);
+  useFeed(COMPOUNDERS, showCols || csTurnedOn || inUse(isCsKey), held, COMPOUNDERS_CHECK_MS, true);
+  // ↻ in the columns window reads the compounder data again at once, whatever the version says (owner 2026-12-12)
+  const csBusy = useStore(COMPOUNDERS.busy);
+  const csReload = <ReloadButton name="compounders" label={t('Compounder data')} disabled={csBusy} onClick={() => void COMPOUNDERS.ensure(held, undefined, undefined, true)}
+    title={csState?.version ? t('Read the compounder data of compounders-scores again now. Data of {date}', { date: readTime(csState.version.generatedAt, language) }) : t('Read the compounder data of compounders-scores again now')} />;
   // the third source: Fidelity's own price history of held funds, read once a day by the userscript (fidelity_price_ranges)
   const ranged = useMemo(() => withRanges(base, rangesState, ds.ranges), [base, rangesState, ds.ranges]);
   // the candles of what no feed has: built by the userscript from the same Fidelity history (fidelity_price_candles)
@@ -398,7 +403,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
         <button type="button" className="hit absolute left-1/2 top-0 -translate-x-1/2 -translate-y-[calc(50%+0.5rem)] rounded-md border border-brand-ring bg-white px-2 text-xs font-medium leading-5 text-brand-strong hover:bg-brand-soft dark:bg-slate-900 lg:-translate-y-[calc(50%+0.75rem)]"
           title={t('Clear all {n} filters', { n: on })} onClick={() => setPrefs({ search: '', filters: {} })} data-clear-filters data-over-bars>{t('Clear Filters')}</button>
       )}
-      <Zoom open={showCols} title={t('Columns')} origin={colsButton} onClose={() => setShowCols(false)}>
+      <Zoom open={showCols} title={t('Columns')} origin={colsButton} onClose={() => setShowCols(false)} tools={csReload}>
         <ColumnPicker cols={every} order={pr.columns} hidden={hiddenNow} defaultHidden={DEFAULT_PREFS.hidden.concat(buyKeys)} onChange={setPrefs} first={ownKeys} />
       </Zoom>
       {/* one rounded box: the header table on top, the rows below it in their own scroll box; both tables share the column

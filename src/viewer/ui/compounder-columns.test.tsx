@@ -69,7 +69,7 @@ test('Positions: compounder columns hidden by default; levels green and red, val
   expect(document.querySelector<HTMLElement>('[data-positions-head] th[data-col="cs:demoRatio10y"]')!.textContent).toContain('Демо отношение 10 лет');
   await act(async () => { lang.set('en'); });
   // the dataset gone (never published, not answering): its columns leave, the table stays
-  await act(async () => { COMPOUNDERS.store.set({ loadedAt: Date.now(), asked: symbols, source: null }); });
+  await act(async () => { COMPOUNDERS.store.set({ loadedAt: Date.now(), asked: symbols, source: null, version: null }); });
   expect(headKeys().filter((k) => k.startsWith('cs:'))).toEqual([]);
   expect(rowOf('DEMO')).toBeTruthy();
   await act(async () => root.unmount());

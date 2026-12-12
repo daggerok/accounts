@@ -8,6 +8,7 @@ import { TAB_NAMES } from '../../shared/sheets/tabs';
 import { lang, t } from '../app/i18n';
 import { readTime } from '../app/format';
 import { MaskedField, RevealCopy } from './MaskedField';
+import { ReloadButton } from './ReloadButton';
 import { useStore } from './useStore';
 
 // Get started, the first section of ⚙️ Settings (owner 2026-11-23: no modal windows; settings slide down by themselves
@@ -155,7 +156,7 @@ export function GetStarted({ userscript, all = false }: { userscript: string | n
           {g.connected
             ? <button type="button" className="btn sm danger" disabled={g.busy} onClick={disconnectGoogle}>{t('Disconnect')}</button>
             : <button type="button" className="btn sm primary" disabled={g.busy || !cfg.clientId} onClick={() => void connectGoogle()}>{t('Connect Google')}</button>}
-          <button type="button" className="btn sm" disabled={!g.connected || g.busy || !cfg.spreadsheetId} onClick={() => void loadFromSheets()}>↻ {t('Load from the sheet')}</button>
+          <ReloadButton label={t('Load from the sheet')} disabled={!g.connected || g.busy || !cfg.spreadsheetId} onClick={() => void loadFromSheets()} />
         </div>
       </div>
       {g.error && <p className="mt-2 text-xs text-rose-600 dark:text-rose-400">{t('Last error: {error}', { error: g.error })}</p>}
