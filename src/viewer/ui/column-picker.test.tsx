@@ -31,33 +31,72 @@ test('columns window: the filter is fixed above the scrolling rows, a group name
   const root = createRoot(document.getElementById('root')!);
   await act(async () => root.render(
     <Zoom open title="Columns" onClose={() => undefined}>
-      <ColumnPicker cols={cols} order={[]} hidden={['buy:sum', 'buy:tags', 'cs:cDemoA', 'cs:demoRatio10y']} defaultHidden={[]} onChange={() => undefined} />
+      <ColumnPicker cols={cols} order={[]} hidden={['buy:sum', 'buy:tags', 'cs:cDemoA', 'cs:demoRatio10y']} defaultHidden={[]} onChange={() => undefined} first={['buy:sum', 'buy:tags', 'cs:cDemoA', 'cs:demoRatio10y']} />
     </Zoom>,
   ));
   const filter = document.querySelector<HTMLInputElement>('[data-column-filter]')!;
-  // the filter sits in the fixed head of its box, the groups in the part that scrolls
-  expect(filter.closest('[data-list-head]')).toBeTruthy();
+  // the one filter sits above the three left lists, the groups in the part of each box that scrolls
   expect(filter.closest('[data-list-scroll]')).toBeNull();
-  const box = filter.closest('[data-list-box]')!;
+  const box = document.querySelector('[data-list-box]')!;
   expect(box.querySelector('[data-list-scroll] [data-column-group]')).toBeTruthy();
   expect(box.querySelector('[data-list-scroll]')!.className.split(' ')).toEqual(expect.arrayContaining(['min-h-0', 'flex-1', 'overflow-auto']));
   // both boxes, the halves and the picker take the room of the full screen window
-  expect(document.querySelectorAll('[data-list-box]')).toHaveLength(2);
+  expect(document.querySelectorAll('[data-list-box]')).toHaveLength(4);
   const picker = document.querySelector<HTMLElement>('[data-column-picker]')!;
   expect(picker.parentElement!.hasAttribute('data-zoom-body')).toBe(true);
-  expect(picker.className.split(' ')).toEqual(expect.arrayContaining(['min-h-0', 'flex-1', 'grid-rows-2', 'md:grid-cols-2', 'md:grid-rows-1']));
+  expect(picker.className.split(' ')).toEqual(expect.arrayContaining(['min-h-0', 'flex-1', 'md:grid-cols-4']));
   expect(document.querySelector<HTMLElement>('[data-chart-zoom] > .card')!.className.split(' ')).toEqual(expect.arrayContaining(['h-full', 'w-full', 'overflow-hidden']));
   // typing: the word of a group name lists every column of it
   const type = async (text: string) => act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(filter, text);
     filter.dispatchEvent(new Event('input', { bubbles: true }));
   });
-  const listed = () => Array.from(document.querySelectorAll('[data-column-group]')).map((g) => g.querySelector('span.flex-1')!.textContent);
+  const listed = () => Array.from(document.querySelectorAll('[data-column-group]')).map((g) => g.querySelector('[data-column-group-toggle] span.flex-1')!.textContent);
   await type('compounder');
   expect(listed()).toEqual(['Our columns: Compounder criteria', 'Our columns: Compounder measures']);
   await type('buy');
   expect(listed()).toEqual(['Our columns: Buy criteria']);
   await type('no such column');
   expect(document.body.textContent).toContain('No column matches');
+  await act(async () => root.unmount());
+});
+
+const lists = () => Array.from(document.querySelectorAll('[data-column-list]')).map((l) => Array.from(l.querySelectorAll('[data-column-group-toggle] span.flex-1')).map((x) => x.textContent));
+
+test('four lists: our groups split in two whole parts, Fidelity groups apart; a group folds without touching its checkbox, a filter opens it', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { ColumnPicker } = await import('./ColumnPicker');
+  const { setPrefs } = await import('../app/prefs');
+  setPrefs({ columnGroupsClosed: [] });
+  let hiddenNow = ['buy:sum', 'buy:tags', 'cs:cDemoA', 'cs:demoRatio10y'];
+  const root = createRoot((document.body.innerHTML = '<div id="root"></div>', document.getElementById('root')!));
+  const draw = () => act(async () => root.render(
+    <ColumnPicker cols={cols} order={[]} hidden={hiddenNow} defaultHidden={[]} onChange={(p) => { if (p.hidden) hiddenNow = p.hidden; void draw(); }} first={['buy:sum', 'buy:tags', 'cs:cDemoA', 'cs:demoRatio10y']} />,
+  ));
+  await draw();
+  // ours weigh 3, 2 and 2 rows with their heads: Buy criteria alone (3) against the two compounder groups (app/column-groups.ts splitAt)
+  expect(lists()).toEqual([['Our columns: Buy criteria'], ['Our columns: Compounder criteria', 'Our columns: Compounder measures'], ['Positions']]);
+  const rows = (i: number) => document.querySelectorAll('[data-column-list]')[i]!.querySelectorAll('input[type=checkbox]').length;
+  expect(rows(0)).toBe(1 + 2);
+  // the name folds the group: its columns go, the checkbox and the counter stay, the folded name is saved
+  const toggle = document.querySelector<HTMLButtonElement>('[data-column-group-toggle]')!;
+  await act(async () => toggle.click());
+  expect(rows(0)).toBe(1);
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  expect(toggle.textContent).toContain('0/2');
+  expect((await import('../app/prefs')).prefs.get().columnGroupsClosed).toEqual(['Our columns: Buy criteria']);
+  // the checkbox of a folded group still selects all its columns
+  await act(async () => document.querySelector<HTMLInputElement>('[data-column-group-head] input')!.click());
+  expect(hiddenNow).toEqual(['cs:cDemoA', 'cs:demoRatio10y']);
+  expect(document.querySelector('[data-column-group-toggle]')!.textContent).toContain('2/2');
+  // a filter with text opens the group and the saved choice stays
+  const filter = document.querySelector<HTMLInputElement>('[data-column-filter]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(filter, 'tags');
+    filter.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  expect(rows(0)).toBe(1 + 1);
+  expect((await import('../app/prefs')).prefs.get().columnGroupsClosed).toEqual(['Our columns: Buy criteria']);
   await act(async () => root.unmount());
 });

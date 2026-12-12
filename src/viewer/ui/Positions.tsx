@@ -59,7 +59,8 @@ const ROW = 50;
 // a long name scrolls inside its cell (CellScroll)
 const SYMBOL_W = 150;
 const OVERSCAN = 12;
-// only the columns that draw a bar keep a design width; a column of text is as wide as its widest value (owner
+// our own columns (owner 2026-12-12) have no least width and no design width: as wide as the longer of their name and
+// their widest value; only the columns that draw a bar keep a design width; a column of text is as wide as its widest value (owner
 // 2026-11-28: Frequency was 160 px for the word Quarterly)
 const WIDE: Record<string, number> = { high52: 150, dayRange: 160 };
 // a criterion column carries the level buttons under its filter (ui/LevelButtons.tsx): wide enough for Any OK Good Great in two lines
@@ -106,9 +107,9 @@ const measureValue = (text: string): number => {
 // its share
 // elsewhere a column is as wide as what it holds (app/fit.ts columnWidth, owner 2026-11-28): `widest` is the width of
 // its widest value among the positions, `sorted` says the sort arrow stands in its head
-const width = (c: { key: string; label: string; noFilter?: boolean; levels?: boolean }, phone = 0, widest = 0, sorted = false): number => (phone
+const width = (c: { key: string; label: string; noFilter?: boolean; levels?: boolean; ours?: boolean }, phone = 0, widest = 0, sorted = false): number => (phone
   ? (PHONE_WIDE[c.key] ?? (c.levels ? BUY_PHONE_W : WIDE[c.key] ? Math.round(WIDE[c.key]! * 0.62) : phone))
-  : columnWidth({ head: nameRoom(c.label, nameWidth, sorted ? ARROW : 0) + HEAD_PAD, value: c.noFilter ? 0 : widest, fixed: WIDE[c.key] ?? (c.levels ? BUY_W : undefined), min: c.noFilter ? 0 : undefined }));
+  : columnWidth({ head: nameRoom(c.label, nameWidth, sorted ? ARROW : 0) + HEAD_PAD, value: c.noFilter ? 0 : widest, fixed: WIDE[c.key] ?? (c.levels && !c.ours ? BUY_W : undefined), min: c.noFilter || c.ours ? 0 : undefined }));
 const SYMBOL = 'symbol';
 // what a total of found rows shows: the columns that add up or are worked out from sums, when they hold money or percents
 const TOTALLED: MergeKind[] = ['sum', 'recomputed'];
@@ -120,7 +121,7 @@ const EDGE = 16;
 type Needs = { widest: Record<string, number>; sorted: string };
 const NO_NEEDS: Needs = { widest: {}, sorted: '' };
 const TOTAL_ROOM = 22; // two more digits and a comma at 14 px
-const colWidth = (cols: { key: string; label: string; noFilter?: boolean; levels?: boolean }[], i: number, phone = 0, needs: Needs = NO_NEEDS): number =>
+const colWidth = (cols: { key: string; label: string; noFilter?: boolean; levels?: boolean; ours?: boolean }[], i: number, phone = 0, needs: Needs = NO_NEEDS): number =>
   width(cols[i]!, phone, needs.widest[cols[i]!.key], needs.sorted === cols[i]!.key) + (i === cols.length - 1 ? (phone ? PHONE_EDGE : EDGE) : 0);
 /** the line on the left of each shown column that starts the other side (ours / Fidelity), in the head and the rows; +2: Symbol is the first cell, nth-child counts from 1 */
 const dividerCss = (starts: number[]): string =>
