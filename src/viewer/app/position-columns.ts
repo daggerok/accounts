@@ -289,7 +289,7 @@ function buyColumn(key: string): TypedColumn<Position> {
 function compounderColumn(key: string, keepNa: boolean): TypedColumn<Position> {
   const kind = computedKind(key);
   if (kind) {
-    // the computed columns (shared/compounder-score.ts): the mode is the keep N/A switch of this column's own filter
+    // the computed columns (shared/compounder-score.ts): the mode is the N/A switch of this column's own filter
     const calc = (p: Position): number | undefined => computedValue(kind, p.compounder?.fields, (p.compounder?.levelIds ?? []).map((id) => ({ id })), keepNa);
     return { key, text: (p) => { const v = calc(p); return v === undefined ? '' : String(Math.round(v * 100) / 100); }, value: calc, type: 'number' };
   }

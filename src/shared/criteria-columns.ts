@@ -51,14 +51,14 @@ export function hideNewKeys(hidden: string[], seen: string[], keys: readonly str
   return { hidden: hidden.concat(fresh.filter((k) => hidden.indexOf(k) < 0)), seen: seen.concat(fresh) };
 }
 
-// ---- level buttons: Any, OK or better, Good, Great, keep N/A -------------------------------------------------------
-/** the filter text of each level button: `>-1` so-so or better, `>0` good or better, `>1` great */
-export const LEVELS = [{ id: 'ok', filter: '>-1' }, { id: 'good', filter: '>0' }, { id: 'great', filter: '>1' }] as const;
+// ---- level buttons: Any, Bad, OK or better, Good, Great, N/A switch -------------------------------------------------------
+/** the filter text of each level button: `<0` bad (below so-so), `>-1` so-so or better, `>0` good or better, `>1` great */
+export const LEVELS = [{ id: 'bad', filter: '<0' }, { id: 'ok', filter: '>-1' }, { id: 'good', filter: '>0' }, { id: 'great', filter: '>1' }] as const;
 export type LevelId = (typeof LEVELS)[number]['id'];
-/** the "keep N/A" suffix: `,?` (comma = OR, ? = no data), no space after the comma */
+/** the N/A switch suffix: `,?` (comma = OR, ? = no data), no space after the comma */
 export const KEEP_NA = ',?';
 
-/** the filter text without the keep N/A suffix (a space after the comma is read too) */
+/** the filter text without the N/A suffix (a space after the comma is read too) */
 export function withoutKeepNa(filter: string): string {
   return filter.trim().replace(/\s*,\s*\?$/, '').trim();
 }
@@ -68,12 +68,12 @@ export function levelOf(filter: string): LevelId | null {
   const base = withoutKeepNa(filter);
   return LEVELS.find((l) => l.filter === base)?.id ?? null;
 }
-/** the filter text of a level with keep N/A on or off; Any is empty: with nothing to pass, no N/A to keep */
+/** the filter text of a level with the N/A switch on or off; Any is empty: with nothing to pass, no N/A to keep */
 export function levelFilter(level: LevelId | null, keepNa: boolean): string {
   const base = level === null ? '' : LEVELS.find((l) => l.id === level)!.filter;
   return base && keepNa ? `${base}${KEEP_NA}` : base;
 }
-/** the keep N/A switch on a filter text that is already there (a typed one stays as typed, `,?` appended or taken off) */
+/** the N/A switch on a filter text that is already there (a typed one stays as typed, `,?` appended or taken off) */
 export function toggleKeepNa(filter: string, on: boolean): string {
   const base = withoutKeepNa(filter);
   return base && on ? `${base}${KEEP_NA}` : base;

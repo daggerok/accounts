@@ -25,7 +25,7 @@ import { CellScroll } from './CellScroll';
 import { usePulse } from './usePulse';
 import { pulseKey } from '../app/pulse';
 import { ColumnPicker } from './ColumnPicker';
-import { ReloadButton } from './ReloadButton';
+import { ReloadButton, useReadNote } from './ReloadButton';
 import { ourBorders, shownKeys } from '../app/columns';
 import { transactions } from '../app/data';
 import { withQualified } from '../app/qualified';
@@ -178,7 +178,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   // the compounder columns the same way, from the data repo compounders-scores (app/compounders-feed.ts)
   const csState = useStore(COMPOUNDERS.store);
   useEffect(() => { void COMPOUNDERS.restore(); }, []);
-  // the computed compounder columns follow the keep N/A switch of their own filter (shared/compounder-score.ts)
+  // the computed compounder columns follow the N/A switch of their own filter (shared/compounder-score.ts)
   const keepSig = Object.keys(pr.filters).filter((k) => isComputedKey(k) && hasKeepNa(pr.filters[k]!)).sort().join(',');
   const keepNa = useMemo(() => new Set(keepSig ? keepSig.split(',') : []), [keepSig]);
   const every = useMemo(() => COLUMNS().concat(criteriaCols(buyState, language), compounderCols(csState, language, keepNa)), [language, buyState, csState, keepNa]);
@@ -216,7 +216,8 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   useFeed(COMPOUNDERS, showCols || csTurnedOn || inUse(isCsKey), held, COMPOUNDERS_CHECK_MS, true);
   // ↻ in the columns window reads the compounder data again at once, whatever the version says (owner 2026-12-12)
   const csBusy = useStore(COMPOUNDERS.busy);
-  const csReload = <ReloadButton name="compounders" label={t('Compounder data')} disabled={csBusy} onClick={() => void COMPOUNDERS.ensure(held, undefined, undefined, true)}
+  const csNote = useReadNote(COMPOUNDERS.result);
+  const csReload = <ReloadButton name="compounders" label={t('Compounder data')} reading={csBusy} note={csNote} onClick={() => void COMPOUNDERS.ensure(held, undefined, undefined, true)}
     title={csState?.version ? t('Read the compounder data of compounders-scores again now. Data of {date}', { date: readTime(csState.version.generatedAt, language) }) : t('Read the compounder data of compounders-scores again now')} />;
   // the third source: Fidelity's own price history of held funds, read once a day by the userscript (fidelity_price_ranges)
   const ranged = useMemo(() => withRanges(base, rangesState, ds.ranges), [base, rangesState, ds.ranges]);

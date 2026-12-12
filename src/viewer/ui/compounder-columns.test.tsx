@@ -77,7 +77,7 @@ test('Positions: compounder columns hidden by default; levels green and red, val
   setPrefs({ buySeen: [], hidden: DEFAULT_PREFS.hidden.slice(), filters: {} });
 });
 
-test('Positions: computed compounder columns follow the keep N/A switch of their own filter, in the cell, the sort and the filter', async () => {
+test('Positions: computed compounder columns follow the N/A switch of their own filter, in the cell, the sort and the filter', async () => {
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { Positions } = await import('./Positions');
@@ -109,7 +109,7 @@ test('Positions: computed compounder columns follow the keep N/A switch of their
   const head = (key: string) => document.querySelector<HTMLElement>(`[data-levels="${key}"]`)!;
   expect(head('cs:~average').querySelector('[data-level="good"]')).toBeNull();
   expect(head('cs:~average').querySelector('[data-keep-na]')).not.toBeNull();
-  // a filter, then keep N/A on: AAAA's average is the mean of its one known level
+  // a filter, then N/A on: AAAA's average is the mean of its one known level
   await act(async () => { setPrefs({ filters: { 'cs:~average': '>-1' } }); });
   await act(async () => { head('cs:~average').querySelector<HTMLButtonElement>('[data-keep-na]')!.click(); });
   expect(prefs.get().filters['cs:~average']).toBe('>-1,?');
