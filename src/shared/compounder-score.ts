@@ -53,7 +53,7 @@ export function computedValue(kind: ComputedKind, entry: CriteriaEntry | undefin
 }
 
 /** a raw value a criterion reads: the measure (name and formula from `meta.fields`) and its number, undefined for none */
-export interface BreakdownValue { id: string; name: Text2; formula: string; value: number | undefined }
+export interface BreakdownValue { id: string; name: Text2; formula: Text2; value: number | undefined }
 /** one criterion of a row: `level` the integer of the dataset (-3..+2), `scaled` the same on the scale 0 to 3 the score counts, null = N/A */
 export interface BreakdownRow { id: string; icon: string; name: Text2; tip: Text2; levels: string; level: number | null; scaled: number | null; values: BreakdownValue[] }
 export interface Breakdown { rows: BreakdownRow[]; stats: Stats | undefined; keepNa: boolean }
@@ -69,7 +69,7 @@ export function breakdownOf(entry: CriteriaEntry | undefined, defs: readonly Cri
     const n = scoreOf(entry, d.id);
     const values = d.reads.map((id) => {
       const m = measures.find((x) => x.id === id);
-      return { id, name: m?.name ?? { en: id, ru: id }, formula: m?.formula ?? '', value: measureOf(entry, id) };
+      return { id, name: m?.name ?? { en: id, ru: id }, formula: m?.formula ?? { en: '', ru: '' }, value: measureOf(entry, id) };
     }).filter((v) => v.value !== undefined);
     return { id: d.id, icon: d.icon, name: d.name, tip: d.tip, levels: d.levels, level: n, scaled: n === null ? null : scale03(n), values };
   });

@@ -57,13 +57,13 @@ test('no row or no criteria: no number; the keys are compounder keys of their ow
 
 // made-up criteria and measures: d1 reads two measures, d2 one, d3 none given for this row
 const defs = ['d1', 'd2', 'd3'].map((id, i) => ({ id, icon: '*', group: 'g', reads: i === 0 ? ['m1', 'm2'] : i === 1 ? ['m3'] : ['m9'], range: [-3, 3] as [number, number], name: { en: `Name ${id}`, ru: `Имя ${id}` }, tip: { en: 'tip', ru: 'подсказка' }, levels: 'high: 1, 2 (+2..-1), else -2', substitute: false }));
-const measures = [{ id: 'm1', name: { en: 'M1', ru: 'М1' }, formula: 'f1' }, { id: 'm2', name: { en: 'M2', ru: 'М2' }, formula: 'f2' }, { id: 'm3', name: { en: 'M3', ru: 'М3' }, formula: 'f3' }];
+const measures = [{ id: 'm1', name: { en: 'M1', ru: 'М1' }, formula: { en: 'f1', ru: 'ф1' } }, { id: 'm2', name: { en: 'M2', ru: 'М2' }, formula: { en: 'f2', ru: 'ф2' } }, { id: 'm3', name: { en: 'M3', ru: 'М3' }, formula: { en: 'f3', ru: 'ф3' } }];
 
 test('breakdown: a row per criterion with its level, scaled level and the raw values it reads; N/A rows have no level', () => {
   const entry = { d1: 2, d2: null, d3: -1, m1: 12.345, m2: 'x', m3: 7 };
   const b = breakdownOf(entry, defs, measures, true);
   expect(b.rows.map((r) => [r.id, r.level, r.scaled])).toEqual([['d1', 2, 3], ['d2', null, null], ['d3', -1, 0]]);
-  expect(b.rows[0]!.values.map((v) => [v.id, v.value, v.formula])).toEqual([['m1', 12.345, 'f1']]);
+  expect(b.rows[0]!.values.map((v) => [v.id, v.value, v.formula.en])).toEqual([['m1', 12.345, 'f1']]);
   expect(b.rows[1]!.values.map((v) => v.id)).toEqual(['m3']);
   expect(b.rows[2]!.values).toEqual([]);
   expect(b.stats).toEqual({ score: 3, average: 1.5, median: 1.5, known: 2 });

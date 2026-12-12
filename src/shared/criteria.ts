@@ -107,6 +107,15 @@ export function parseLevels(text: string): Levels | null {
   if (!bounds.length || bounds.some((b) => !Number.isFinite(b))) return null;
   return { dir: m[1] as 'low' | 'high', bounds, first: Number(m[3]), rest: Number(m[4]) };
 }
+/**
+ * The level text of a definition ("high: 25, 18, 0 (+3..-2), else -3") for the language of the page: the dataset writes it in
+ * English only, the numbers stay and its words are translated ("выше - лучше: 25, 18, 0 (+3..-2), иначе -3"); a text of another
+ * shape is shown as it is
+ */
+export function levelsText(text: string, locale: Locale): string {
+  if (locale === 'en' || !parseLevels(text)) return text;
+  return text.trim().replace(/^high:/, 'выше - лучше:').replace(/^low:/, 'ниже - лучше:').replace(/,\s*else\b/, ', иначе');
+}
 /** the bound a value crossed, in words: "up to 35" / "above 50", "50 or more" / "below 10" */
 function crossed(l: Levels, v: number, locale: Locale): string {
   const i = l.bounds.findIndex((b) => (l.dir === 'low' ? v <= b : v >= b));

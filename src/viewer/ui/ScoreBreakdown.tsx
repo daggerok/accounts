@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { scoreClass, type CriteriaEntry, type Locale } from '../../shared/criteria';
+import { levelsText, scoreClass, type CriteriaEntry, type Locale } from '../../shared/criteria';
 import { breakdownOf, type Breakdown, type ComputedKind } from '../../shared/compounder-score';
 import { measureText, type CompoundersSource } from '../../shared/compounders';
 import { t } from '../app/i18n';
@@ -13,7 +13,7 @@ import { Z } from './layers';
 // average, the median or the available count of a row opens a small window of that ticker with the nine criteria, their raw
 // values, their levels and the sums. The rules (which rows, which numbers) are breakdownOf in shared/compounder-score.ts, this
 // only draws. Esc, ✕ or a click outside closes it and the focus goes back to the number that opened it (no ring: app/focus.ts
-// trackKeys). The names, tips and formulas are the dataset's own (`meta.defs`, `meta.fields`); the formulas are in English only
+// trackKeys). The names, tips and formulas are the dataset's own (`meta.defs`, `meta.fields`); a formula given as a plain string (older data) shows the same in both languages
 
 const FOCUSABLE = 'button:not([disabled]),[tabindex]';
 const signed = (n: number): string => (n > 0 ? `+${n}` : String(n));
@@ -33,12 +33,12 @@ function Rows({ b, locale }: { b: Breakdown; locale: Locale }) {
                 </span>}
           </div>
           {r.values.map((v) => (
-            <div key={v.id} className="mt-1 text-xs" title={v.formula} data-breakdown-value={v.id}>
+            <div key={v.id} className="mt-1 text-xs" title={v.formula[locale]} data-breakdown-value={v.id}>
               <span className="text-muted">{v.name[locale]}: </span><b>{measureText(v.value)}</b>
             </div>
           ))}
-          <div className="mt-1 text-xs text-muted">{[r.tip[locale], r.levels].filter(Boolean).join('. ')}</div>
-          {r.values.some((v) => v.formula) && <div className="mt-1 text-[11px] text-muted">{r.values.filter((v) => v.formula).map((v) => `${v.id}: ${v.formula}`).join('; ')}</div>}
+          <div className="mt-1 text-xs text-muted">{[r.tip[locale], levelsText(r.levels, locale)].filter(Boolean).join('. ')}</div>
+          {r.values.some((v) => v.formula[locale]) && <div className="mt-1 text-[11px] text-muted">{r.values.filter((v) => v.formula[locale]).map((v) => `${v.id}: ${v.formula[locale]}`).join('; ')}</div>}
         </li>
       ))}
     </ul>
