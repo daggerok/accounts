@@ -174,7 +174,7 @@ test('the Guide speaks Russian with the page', async () => {
 test('the topics speak of the pages of the scope tree; the pages of before only as the reference copies of the site map', async () => {
   const { guideTopics } = await import('./guide-words');
   const all = guideTopics();
-  expect(all.map((x) => x.title)).toEqual(['What this app is', 'Get started', 'Fresh numbers: 👀 and a reload', 'Accounts in the navbar', 'Pages', 'Summary and the big view', 'Positions', 'Sort and filter any table', 'Activity', 'Reports', 'Taxes', 'ADP 401k', 'Settings, language, theme', 'Not investment advice']);
+  expect(all.map((x) => x.title)).toEqual(['What this app is', 'Get started', 'Fresh numbers: 👀 and a reload', 'Accounts in the navbar', 'Pages', 'Summary and the big view', 'Positions', 'Sort and filter any table', 'Activity', 'Watchlists', 'Taxes', 'ADP 401k', 'Settings, language, theme', 'Not investment advice']);
   // the old page names (Fidelity Summary ... ADP Activity) only in the one line about the reference copies
   const old = /\b(Fidelity (Summary|Positions|Activity|Reports|Taxes)|ADP (Summary|Activity))\b/;
   const lines = all.flatMap((x) => [x.title, ...x.body]).filter((l) => old.test(l));
