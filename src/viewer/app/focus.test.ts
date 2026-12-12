@@ -3,7 +3,7 @@
 /// <reference lib="esnext" />
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
-import { KEYS_ATTR, chipActivates, chipStep, keysAfter, rovingEnabled, rovingIndex, trackKeys, trapIndex } from './focus';
+import { KEYS_ATTR, chipActivates, finePointer, openingFocus, chipStep, keysAfter, rovingEnabled, rovingIndex, trackKeys, trapIndex } from './focus';
 
 beforeAll(() => GlobalRegistrator.register());
 afterAll(() => GlobalRegistrator.unregister());
@@ -90,4 +90,20 @@ test('rovingEnabled steps over pills that are off, wraps, Home and End land on o
   expect(rovingEnabled([false, false], 0, 'ArrowRight')).toBeNull();
   expect(rovingEnabled(on, 0, 'a')).toBeNull();
   expect(rovingEnabled([], 0, 'ArrowRight')).toBeNull();
+});
+
+test('a window puts the cursor into its search field only on a fine pointer, else on the fallback', () => {
+  document.body.innerHTML = '<div id="w"><input id="s" data-s><button id="x"></button></div>';
+  const w = document.getElementById('w')!;
+  const x = document.getElementById('x')!;
+  expect(openingFocus(w, '[data-s]', true, x)?.id).toBe('s');
+  expect(openingFocus(w, '[data-s]', false, x)?.id).toBe('x');
+  expect(openingFocus(w, undefined, true, x)?.id).toBe('x');
+  expect(openingFocus(w, '[data-none]', true, x)?.id).toBe('x');
+  const mm = window.matchMedia;
+  window.matchMedia = ((q: string) => ({ matches: q === '(pointer: fine)' })) as typeof window.matchMedia;
+  expect(finePointer()).toBe(true);
+  window.matchMedia = (() => ({ matches: false })) as unknown as typeof window.matchMedia;
+  expect(finePointer()).toBe(false);
+  window.matchMedia = mm;
 });

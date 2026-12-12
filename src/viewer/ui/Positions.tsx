@@ -109,7 +109,9 @@ const measureValue = (text: string): number => {
 // its widest value among the positions, `sorted` says the sort arrow stands in its head
 const width = (c: { key: string; label: string; noFilter?: boolean; levels?: boolean; ours?: boolean }, phone = 0, widest = 0, sorted = false): number => (phone
   ? (PHONE_WIDE[c.key] ?? (c.levels ? BUY_PHONE_W : WIDE[c.key] ? Math.round(WIDE[c.key]! * 0.62) : phone))
-  : columnWidth({ head: nameRoom(c.label, nameWidth, sorted ? ARROW : 0) + HEAD_PAD, value: c.noFilter ? 0 : widest, fixed: WIDE[c.key] ?? (c.levels && !c.ours ? BUY_W : undefined), min: c.noFilter || c.ours ? 0 : undefined }));
+  : columnWidth({ head: nameRoom(c.label, nameWidth, sorted ? ARROW : 0) + HEAD_PAD, value: c.noFilter ? 0 : widest, fixed: WIDE[c.key] ?? (c.levels && !c.ours ? BUY_W : undefined), min: c.noFilter ? 0 : c.ours ? OWN_FILTER_MIN : undefined }));
+// an own column is as narrow as its name, but its filter input still shows `>-1,?` (six characters: 27 px of text at 12 px, 56 px of the input's own padding, 16 px of the cell; measured in the browser)
+const OWN_FILTER_MIN = 100;
 const SYMBOL = 'symbol';
 // what a total of found rows shows: the columns that add up or are worked out from sums, when they hold money or percents
 const TOTALLED: MergeKind[] = ['sum', 'recomputed'];
@@ -409,7 +411,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
         <button type="button" className="hit absolute left-1/2 top-0 -translate-x-1/2 -translate-y-[calc(50%+0.5rem)] rounded-md border border-brand-ring bg-white px-2 text-xs font-medium leading-5 text-brand-strong hover:bg-brand-soft dark:bg-slate-900 lg:-translate-y-[calc(50%+0.75rem)]"
           title={t('Clear all {n} filters', { n: on })} onClick={() => setPrefs({ search: '', filters: {} })} data-clear-filters data-over-bars>{t('Clear Filters')}</button>
       )}
-      <Zoom open={showCols} title={t('Columns')} origin={colsButton} onClose={() => setShowCols(false)} tools={csReload}>
+      <Zoom open={showCols} title={t('Columns')} origin={colsButton} onClose={() => setShowCols(false)} tools={csReload} focusOn="[data-column-filter]">
         <ColumnPicker cols={every} order={pr.columns} hidden={hiddenNow} defaultHidden={DEFAULT_PREFS.hidden.concat(buyKeys)} onChange={setPrefs} first={ownKeys} />
       </Zoom>
       {/* one rounded box: the header table on top, the rows below it in their own scroll box; both tables share the column

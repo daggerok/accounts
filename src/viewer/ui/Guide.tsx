@@ -122,7 +122,7 @@ export const Guide = memo(function Guide({ open, onClose }: { open: boolean; onC
       className="tap-text h-8 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 text-sm focus:border-brand-strong focus:outline-none sm:w-72 dark:border-slate-600 dark:bg-slate-900" />
   );
   return (
-    <Zoom open={open} title={t('Guide')} onClose={onClose} tools={search}>
+    <Zoom open={open} title={t('Guide')} onClose={onClose} tools={search} focusOn="[data-guide-search]">
       <div ref={body} className="flex flex-col gap-8 text-sm leading-6" data-guide>
         {topics.length > 0 && (
           <section className="flex flex-col gap-4" aria-labelledby="guide-how">

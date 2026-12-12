@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { trapIndex } from '../app/focus';
+import { finePointer, openingFocus, trapIndex } from '../app/focus';
 import { t } from '../app/i18n';
 import { frameKeys } from './frameKeys';
 import { CORNER_BUTTON, CloseIcon } from './icons';
@@ -57,7 +57,7 @@ const onTop = (el: HTMLElement | null): boolean => {
 // keeps its state for the next open (the TradingView charts' zoom and position, owner 2026-12-03: "next time I open (if not
 // pressed on ↻) the config for these charts should stay the same as it was before I closed"); a frame cannot be moved or
 // read, only kept
-export function Zoom({ open, title, onClose, children, tools, origin, heading, flow, sub, keep, side = 0, end }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode; tools?: React.ReactNode; origin?: React.RefObject<HTMLElement | null>; heading?: React.ReactNode; flow?: boolean; sub?: string; keep?: boolean; side?: number; end?: React.ReactNode }) {
+export function Zoom({ open, title, onClose, children, tools, origin, heading, flow, sub, keep, side = 0, end, focusOn }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode; tools?: React.ReactNode; origin?: React.RefObject<HTMLElement | null>; heading?: React.ReactNode; flow?: boolean; sub?: string; keep?: boolean; side?: number; end?: React.ReactNode; focusOn?: string }) {
   const [mounted, setMounted] = useState(open);
   // opened at least once: before that nothing is drawn, a kept window loads its frames only when first opened
   const [opened, setOpened] = useState(open);
@@ -103,12 +103,14 @@ export function Zoom({ open, title, onClose, children, tools, origin, heading, f
   // a moment after `open` (mounted), so the focus moves on that draw
   const closeButton = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLElement | null>(null);
+  // `focusOn`: a selector of a search field inside the window, where the focus goes instead of ✕ when a mouse or a trackpad
+  // is in use (finePointer; a phone keeps ✕, so no keyboard pops up); the ring stays off until Tab (trackKeys)
   // opened with a pointer the focus moves without its ring, on ✕ and back on what opened the window (app/focus.ts trackKeys)
   useEffect(() => {
     if (open) {
       const active = document.activeElement;
       if (active instanceof HTMLElement && !panel.current?.contains(active)) opener.current = active;
-      closeButton.current?.focus({ preventScroll: true });
+      openingFocus(panel.current, focusOn, finePointer(), closeButton.current)?.focus({ preventScroll: true });
       return;
     }
     const back = opener.current;

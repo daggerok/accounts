@@ -15,6 +15,15 @@ export function trapIndex(count: number, current: number, back: boolean): number
   return null;
 }
 
+/** a mouse or a trackpad is the main pointer (not a touch screen): only there a window may put the cursor into its search field at once, a phone would pop its keyboard up */
+export const finePointer = (): boolean => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: fine)').matches;
+
+/** where the focus goes when a window opens: the element of `selector` inside `root` on a fine pointer, else (or when there is none) `fallback` */
+export function openingFocus<T extends HTMLElement>(root: ParentNode | null, selector: string | undefined, fine: boolean, fallback: T | null): HTMLElement | null {
+  const wanted = fine && selector ? root?.querySelector<HTMLElement>(selector) : null;
+  return wanted ?? fallback;
+}
+
 /** the arrow keys of a row of tabs (WAI-ARIA tabs): Left and Right step and wrap around, Home and End jump; null = not ours */
 export function rovingIndex(count: number, current: number, key: string): number | null {
   if (count <= 0) return null;

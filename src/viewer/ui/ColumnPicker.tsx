@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
-import { useState } from 'react';
-import { clickGroup, groupOpen, splitAt, type SearchOverride } from '../app/column-groups';
+import { Fragment, useState, type CSSProperties } from 'react';
+import { clickGroup, groupOpen, listsShown, splitAt, type SearchOverride } from '../app/column-groups';
 import { filterColumns, orderAfterDrag, shownKeys, toggleKeys, turnOnFirst } from '../app/columns';
 import { t } from '../app/i18n';
 import { setPrefs } from '../app/prefs';
@@ -48,6 +48,10 @@ export function ColumnPicker({ cols, order, hidden, defaultHidden, onChange, fir
   const sideA = side(ours.slice(0, cut));
   const sideB = side(ours.slice(cut));
   const fid = side(names.filter((g) => !isOurs(g)));
+  // while the filter has text the lists with no match are left out and the others widen (app/column-groups.ts listsShown)
+  const sides = [sideA, sideB, fid];
+  const { show, none } = listsShown(q, sides.map((x) => x.groups.length));
+  const nShown = Math.max(1, show.filter(Boolean).length);
   const setHidden = (h: string[]) => {
     // the own columns this change switches on, in their default order, each to the front
     const on = all.filter((k) => first.indexOf(k) >= 0 && hidden.indexOf(k) >= 0 && h.indexOf(k) < 0);
@@ -58,8 +62,8 @@ export function ColumnPicker({ cols, order, hidden, defaultHidden, onChange, fir
     onChange({ hidden: h, columns: next });
   };
 
-  const list = (title: string, count: number, gs: typeof groups, place: string, empty = false) => (
-    <section className={`${HALF} min-h-64 md:min-h-0 ${place}`} data-column-list>
+  const list = (title: string, count: number, gs: typeof groups, at: number) => (
+    <section className={`${HALF} min-h-64 md:min-h-0 md:row-start-2 md:[grid-column:var(--at)]`} style={{ '--at': at } as CSSProperties} data-column-list>
       <ListBox head={<div className={HEAD}><h3 className="font-semibold">{title} <span className="text-sm font-normal text-muted">{count}</span></h3></div>}>
         {gs.map((g) => {
           const keys = g.cols.map((c) => c.key);
@@ -81,22 +85,23 @@ export function ColumnPicker({ cols, order, hidden, defaultHidden, onChange, fir
             </div>
           );
         })}
-        {empty && !groups.length && <p className={`${LIST_ROW} text-muted`}>{t('No column matches')}</p>}
       </ListBox>
     </section>
   );
 
   return (
-    <div className="grid min-h-0 flex-1 gap-x-4 gap-y-2 overflow-auto md:grid-cols-4 md:grid-rows-[2rem_minmax(0,1fr)] md:overflow-visible" data-column-picker>
+    <div className="grid min-h-0 flex-1 gap-x-4 gap-y-2 overflow-auto md:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))] md:grid-rows-[2rem_minmax(0,1fr)] md:overflow-visible" style={{ '--cols': nShown + 1 } as CSSProperties} data-column-picker>
       {/* one filter above the three lists on the left (owner 2026-11-29: as wide as the rows under it) */}
-      <div className="flex h-8 items-center md:col-span-3 md:col-start-1 md:row-start-1">
+      <div className="flex h-8 items-center md:row-start-1 md:[grid-column:1/var(--at)]" style={{ '--at': nShown + 1 } as CSSProperties}>
         <input className="tap-text h-7 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 text-sm focus:border-brand-strong focus:outline-none dark:border-slate-600 dark:bg-slate-900"
           placeholder={t('Filter by column name')} aria-label={t('Filter by column name')} value={q} onChange={(e) => { setQ(e.target.value); setOver({}); }} data-column-filter />
       </div>
-      {list(t('Our columns'), sideA.size, sideA.groups, 'md:col-start-1 md:row-start-2', true)}
-      {list(t('Our columns'), sideB.size, sideB.groups, 'md:col-start-2 md:row-start-2')}
-      {list(t('Fidelity columns'), fid.size, fid.groups, 'md:col-start-3 md:row-start-2')}
-      <section className={`${HALF} min-h-64 md:col-start-4 md:row-span-2 md:row-start-1 md:min-h-0`}>
+      {none && <p className={`${LIST_ROW} text-muted md:row-start-2 md:[grid-column:1]`} data-column-none>{t('Nothing found')}</p>}
+      {[t('Our columns'), t('Our columns'), t('Fidelity columns')].map((title, i) => {
+        if (!show[i]) return null;
+        return <Fragment key={i}>{list(title, sides[i]!.size, sides[i]!.groups, show.slice(0, i).filter(Boolean).length + 1)}</Fragment>;
+      })}
+      <section className="flex min-h-64 min-w-0 flex-col gap-2 md:row-span-2 md:row-start-1 md:min-h-0 md:[grid-column:var(--at)]" style={{ '--at': nShown + 1 } as CSSProperties}>
         <div className={HEAD}>
           <h3 className="font-semibold">{t('Selected columns')} <span className="text-sm font-normal text-muted">{shown.length + 1}</span></h3>
           <button type="button" className="btn sm" title={t('The default columns back, each in its default place')} onClick={() => onChange({ columns: [], hidden: defaultHidden.slice() })}>{t('Default')}</button>

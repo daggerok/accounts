@@ -400,7 +400,6 @@ export const RU: Record<string, string> = {
   'Green accents, the default': 'Зелёные акценты, по умолчанию',
   'Deep indigo accents': 'Глубокие акценты индиго',
   'Bright blue accents': 'Яркие синие акценты',
-  'No column matches': 'Нет таких столбцов',
   'The default columns back, each in its default place': 'Вернуть столбцы по умолчанию, каждый на своё место',
   'Move {name}: drag, or the arrow keys': 'Переместить {name}: перетащи или стрелками',
   // what each column shows: the header tooltip, the columns window and the Guide (owner 2026-12-09, ui/ColumnHelp.tsx)
