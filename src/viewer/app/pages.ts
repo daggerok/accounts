@@ -87,7 +87,7 @@ export const REFERENCE_PAGES: readonly ReferencePage[] = [
 ];
 
 /** the name of a page of today, its source first (owner 2026-11-29: "Fidelity Summary, Fidelity Positions and Fidelity Activity") */
-export const referenceName = (tab: RefTab): string => ({ summary: t('Fidelity Summary'), positions: t('Fidelity Positions'), activity: t('Fidelity Activity'), reports: t('Fidelity Reports'), taxes: t('Fidelity Taxes'), adpSummary: t('ADP Summary'), adpActivity: t('ADP Activity') })[tab];
+export const referenceName = (tab: RefTab): string => ({ summary: t('Fidelity Summary'), positions: t('Fidelity Positions'), activity: t('Fidelity Activity'), reports: t('Fidelity Watchlists'), taxes: t('Fidelity Taxes'), adpSummary: t('ADP Summary'), adpActivity: t('ADP Activity') })[tab];
 
 /** the source of a page of today: the ADP pages show the 401k's money sources in the strip, the rest the Fidelity accounts */
 export const referenceSource = (tab: RefTab): 'fidelity' | 'adp' => REFERENCE_PAGES.find((r) => r.tab === tab)?.source ?? 'fidelity';
