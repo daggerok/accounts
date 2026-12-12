@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { groupOpen, splitAt, toggleGroup } from './column-groups';
+import { clickGroup, groupOpen, splitAt, toggleGroup } from './column-groups';
 
 test('a click folds an open group and opens a folded one, the others stay', () => {
   expect(toggleGroup([], 'Demo group A')).toEqual(['Demo group A']);
@@ -33,4 +33,21 @@ test('split: whole groups, their order, the two lists about as high', () => {
   // a tie keeps the earlier place
   expect(splitAt([3, 3, 3])).toBe(1);
   expect(splitAt([1, 1, 1, 1, 8])).toBe(4);
+});
+
+test('a click during a search folds and opens the group for that search only; the saved list stays; new text resets it', () => {
+  const saved = ['Demo group B'];
+  expect(groupOpen(saved, 'Demo group A', 'demo', {})).toBe(true);
+  const c1 = clickGroup(saved, {}, 'Demo group A', 'demo');
+  expect(c1.closed).toEqual(saved);
+  expect(groupOpen(saved, 'Demo group A', 'demo', c1.override)).toBe(false);
+  expect(groupOpen(saved, 'Demo group B', 'demo', c1.override)).toBe(true);
+  const c2 = clickGroup(saved, c1.override, 'Demo group A', 'demo');
+  expect(groupOpen(saved, 'Demo group A', 'demo', c2.override)).toBe(true);
+  expect(c2.closed).toEqual(saved);
+  // text changed: the component passes an empty override again
+  expect(groupOpen(saved, 'Demo group A', 'demox', {})).toBe(true);
+  // without a search the click saves as before and ignores the override
+  expect(clickGroup(saved, {}, 'Demo group A', '').closed).toEqual(['Demo group B', 'Demo group A']);
+  expect(groupOpen(saved, 'Demo group B', '', { 'Demo group B': true })).toBe(false);
 });
