@@ -1,8 +1,12 @@
 /// <reference lib="esnext" />
 import { useState } from 'react';
+import { groupOpen, splitAt, toggleGroup } from '../app/column-groups';
 import { filterColumns, orderAfterDrag, shownKeys, toggleKeys, turnOnFirst } from '../app/columns';
 import { t } from '../app/i18n';
+import { setPrefs } from '../app/prefs';
 import { Check } from './Check';
+import { ColumnGroupHead } from './ColumnGroupHead';
+import { usePref } from './useStore';
 import { LIST_ROW, SortableList } from './SortableList';
 import { ColumnHelp } from './ColumnHelp';
 import { ListBox } from './ListBox';
@@ -24,21 +28,25 @@ interface PickColumn { key: string; label: string; group: string; hint?: string;
 const HEAD = 'flex h-8 shrink-0 items-center justify-between gap-2';
 const HALF = 'flex min-h-0 min-w-0 flex-col gap-2';
 
-function GroupCheck({ keys, hidden, onHidden, label }: { keys: string[]; hidden: string[]; onHidden: (h: string[]) => void; label: string }) {
-  const on = keys.filter((k) => hidden.indexOf(k) < 0).length;
-  return (
-    <Check bare label={label} checked={on === keys.length} mixed={on > 0 && on < keys.length} onChange={() => onHidden(toggleKeys(hidden, keys, on !== keys.length))} />
-  );
-}
-
 // `first`: the keys of the app's own columns; one of them switched on goes to the front of the table (app/columns.ts turnOnFirst)
 export function ColumnPicker({ cols, order, hidden, defaultHidden, onChange, first = [] }: { cols: PickColumn[]; order: string[]; hidden: string[]; defaultHidden: readonly string[]; onChange: (p: { columns?: string[]; hidden?: string[] }) => void; first?: readonly string[] }) {
   const [q, setQ] = useState('');
+  const closed = usePref('columnGroupsClosed');
   const all = cols.map((c) => c.key);
   const byKey = new Map(cols.map((c) => [c.key, c]));
   const shown = shownKeys(all, order, hidden);
   const found = filterColumns(cols, q);
   const groups = Array.from(new Set(cols.map((c) => c.group))).map((g) => ({ name: g, cols: found.filter((c) => c.group === g) })).filter((g) => g.cols.length);
+  // our groups in two lists of about the same height, the Fidelity groups in the third (app/column-groups.ts splitAt); the
+  // split follows all the columns, not the found ones, so the lists do not jump while typing
+  const names = Array.from(new Set(cols.map((c) => c.group)));
+  const isOurs = (g: string) => cols.some((c) => c.group === g && first.indexOf(c.key) >= 0);
+  const ours = names.filter(isOurs);
+  const cut = splitAt(ours.map((g) => cols.filter((c) => c.group === g).length));
+  const side = (gs: string[]) => ({ size: cols.filter((c) => gs.indexOf(c.group) >= 0).length, groups: groups.filter((g) => gs.indexOf(g.name) >= 0) });
+  const sideA = side(ours.slice(0, cut));
+  const sideB = side(ours.slice(cut));
+  const fid = side(names.filter((g) => !isOurs(g)));
   const setHidden = (h: string[]) => {
     // the own columns this change switches on, in their default order, each to the front
     const on = all.filter((k) => first.indexOf(k) >= 0 && hidden.indexOf(k) >= 0 && h.indexOf(k) < 0);
@@ -49,44 +57,45 @@ export function ColumnPicker({ cols, order, hidden, defaultHidden, onChange, fir
     onChange({ hidden: h, columns: next });
   };
 
+  const list = (title: string, count: number, gs: typeof groups, place: string, empty = false) => (
+    <section className={`${HALF} min-h-64 md:min-h-0 ${place}`} data-column-list>
+      <ListBox head={<div className={HEAD}><h3 className="font-semibold">{title} <span className="text-sm font-normal text-muted">{count}</span></h3></div>}>
+        {gs.map((g) => {
+          const keys = g.cols.map((c) => c.key);
+          const open = groupOpen(closed, g.name, q);
+          return (
+            <div key={g.name} className="flex flex-col gap-1" data-column-group>
+              <ColumnGroupHead name={g.name} on={keys.filter((k) => hidden.indexOf(k) < 0).length} total={keys.length} open={open}
+                onToggleAll={() => setHidden(toggleKeys(hidden, keys, keys.some((k) => hidden.indexOf(k) >= 0)))} onToggleOpen={() => setPrefs({ columnGroupsClosed: toggleGroup(closed, g.name) })} />
+              {open && g.cols.map((c) => (
+                <ColumnHelp key={c.key} hint={c.hint} ask={guideAsk('positions', c)} name={c.full ?? c.label} className={LIST_ROW}>
+                  {(describedBy) => (
+                    <label className="flex min-w-0 flex-1 items-center gap-2" aria-describedby={describedBy}>
+                      <Check bare label={c.full ?? c.label} checked={hidden.indexOf(c.key) < 0} onChange={() => setHidden(toggleKeys(hidden, [c.key], hidden.indexOf(c.key) >= 0))} />
+                      <span className="truncate">{c.full ?? c.label}</span>
+                    </label>
+                  )}
+                </ColumnHelp>
+              ))}
+            </div>
+          );
+        })}
+        {empty && !groups.length && <p className={`${LIST_ROW} text-muted`}>{t('No column matches')}</p>}
+      </ListBox>
+    </section>
+  );
+
   return (
-    <div className="grid min-h-0 flex-1 grid-rows-2 gap-4 md:grid-cols-2 md:grid-rows-1" data-column-picker>
-      <section className={HALF}>
-        <div className={HEAD}>
-          <h3 className="font-semibold">{t('All columns')} <span className="text-sm font-normal text-muted">{all.length + 1}</span></h3>
-        </div>
-        {/* the filter as wide as the rows and their highlights under it (owner 2026-11-29): a row's own side padding is
-            for its text, the input has its border there */}
-        <ListBox head={<div className="flex h-8 items-center">
-          <input className="tap-text h-7 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 text-sm focus:border-brand-strong focus:outline-none dark:border-slate-600 dark:bg-slate-900"
-            placeholder={t('Filter by column name')} aria-label={t('Filter by column name')} value={q} onChange={(e) => setQ(e.target.value)} data-column-filter />
-        </div>}>
-          {groups.map((g) => {
-            const keys = g.cols.map((c) => c.key);
-            return (
-              <div key={g.name} className="flex flex-col gap-1" data-column-group>
-                <label className={`${LIST_ROW} rounded-md bg-slate-100 font-medium dark:bg-slate-800`}>
-                  <GroupCheck keys={keys} hidden={hidden} onHidden={setHidden} label={t('Select all')} />
-                  <span className="flex-1 truncate">{g.name}</span>
-                  <span className="text-xs font-normal text-muted">{keys.filter((k) => hidden.indexOf(k) < 0).length}/{keys.length}</span>
-                </label>
-                {g.cols.map((c) => (
-                  <ColumnHelp key={c.key} hint={c.hint} ask={guideAsk('positions', c)} name={c.full ?? c.label} className={LIST_ROW}>
-                    {(describedBy) => (
-                      <label className="flex min-w-0 flex-1 items-center gap-2" aria-describedby={describedBy}>
-                        <Check bare label={c.full ?? c.label} checked={hidden.indexOf(c.key) < 0} onChange={() => setHidden(toggleKeys(hidden, [c.key], hidden.indexOf(c.key) >= 0))} />
-                        <span className="truncate">{c.full ?? c.label}</span>
-                      </label>
-                    )}
-                  </ColumnHelp>
-                ))}
-              </div>
-            );
-          })}
-          {!groups.length && <p className={`${LIST_ROW} text-muted`}>{t('No column matches')}</p>}
-        </ListBox>
-      </section>
-      <section className={HALF}>
+    <div className="grid min-h-0 flex-1 gap-x-4 gap-y-2 overflow-auto md:grid-cols-4 md:grid-rows-[2rem_minmax(0,1fr)] md:overflow-visible" data-column-picker>
+      {/* one filter above the three lists on the left (owner 2026-11-29: as wide as the rows under it) */}
+      <div className="flex h-8 items-center md:col-span-3 md:col-start-1 md:row-start-1">
+        <input className="tap-text h-7 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 text-sm focus:border-brand-strong focus:outline-none dark:border-slate-600 dark:bg-slate-900"
+          placeholder={t('Filter by column name')} aria-label={t('Filter by column name')} value={q} onChange={(e) => setQ(e.target.value)} data-column-filter />
+      </div>
+      {list(t('Our columns'), sideA.size, sideA.groups, 'md:col-start-1 md:row-start-2', true)}
+      {list(t('Our columns'), sideB.size, sideB.groups, 'md:col-start-2 md:row-start-2')}
+      {list(t('Fidelity columns'), fid.size, fid.groups, 'md:col-start-3 md:row-start-2')}
+      <section className={`${HALF} min-h-64 md:col-start-4 md:row-span-2 md:row-start-1 md:min-h-0`}>
         <div className={HEAD}>
           <h3 className="font-semibold">{t('Selected columns')} <span className="text-sm font-normal text-muted">{shown.length + 1}</span></h3>
           <button type="button" className="btn sm" title={t('The default columns back, each in its default place')} onClick={() => onChange({ columns: [], hidden: defaultHidden.slice() })}>{t('Default')}</button>
