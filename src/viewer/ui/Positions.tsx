@@ -38,6 +38,9 @@ import { COLUMNS, type Col } from './position-cols';
 import { CRITERIA, withBuy } from '../app/criteria-feed';
 import { criteriaCols } from './criteria-cols';
 import { hideNewKeys, isBuyKey } from '../../shared/criteria-columns';
+import { COMPOUNDERS, withCompounders } from '../app/compounders-feed';
+import { compounderCols } from './compounder-cols';
+import { isCsKey } from '../../shared/compounders';
 import { TickerButton } from './TickerButton';
 
 // Positions: the columns of Fidelity's "My View", sortable, one block per account with its cash and its total, and a
@@ -169,8 +172,11 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   // on the first draw: the columns window lists them once a file was read, and a new one starts hidden (hideNewKeys)
   const buyState = useStore(CRITERIA.store);
   useEffect(() => { void CRITERIA.restore(); }, []);
-  const every = useMemo(() => COLUMNS().concat(criteriaCols(buyState, language)), [language, buyState]);
-  const buyKeys = useMemo(() => every.filter((c) => isBuyKey(c.key)).map((c) => c.key), [every]);
+  // the compounder columns the same way, from the data repo compounders-scores (app/compounders-feed.ts)
+  const csState = useStore(COMPOUNDERS.store);
+  useEffect(() => { void COMPOUNDERS.restore(); }, []);
+  const every = useMemo(() => COLUMNS().concat(criteriaCols(buyState, language), compounderCols(csState, language)), [language, buyState, csState]);
+  const buyKeys = useMemo(() => every.filter((c) => isBuyKey(c.key) || isCsKey(c.key)).map((c) => c.key), [every]);
   const hiddenNow = useMemo(() => hideNewKeys(pr.hidden, pr.buySeen, buyKeys).hidden, [pr.hidden, pr.buySeen, buyKeys]);
   useEffect(() => {
     const cur = prefs.get();
@@ -198,12 +204,16 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   const candlesState = useFeed(CANDLES, inUse(isCandleKey), held);
   // the buy criteria: read while a buy column is shown, sorted by or filtered, or while the columns window is open to turn one on
   useFeed(CRITERIA, showCols || inUse(isBuyKey), held);
+  // the compounder measures: the same rule, for the compounder columns; a column turned on earlier counts too, so the
+  // columns come back after the cache is gone (the window lists them only once the dataset was read)
+  const csTurnedOn = pr.buySeen.some((k) => isCsKey(k) && pr.hidden.indexOf(k) < 0);
+  useFeed(COMPOUNDERS, showCols || csTurnedOn || inUse(isCsKey), held);
   // the third source: Fidelity's own price history of held funds, read once a day by the userscript (fidelity_price_ranges)
   const ranged = useMemo(() => withRanges(base, rangesState, ds.ranges), [base, rangesState, ds.ranges]);
   // the candles of what no feed has: built by the userscript from the same Fidelity history (fidelity_price_candles)
   const candled = useMemo(() => withCandles(ranged, candlesState, ds.candles), [ranged, candlesState, ds.candles]);
   // the buy criteria of the held symbols, with the texts in the language of the page
-  const all = useMemo(() => withBuy(candled, buyState, language), [candled, buyState, language]);
+  const all = useMemo(() => withCompounders(withBuy(candled, buyState, language), csState), [candled, buyState, language, csState]);
   useFeedless(held, rangesState, candlesState);
   const several = accounts.length > 1;
   // the table glows when a new read changed the shown positions (app/pulse.ts)

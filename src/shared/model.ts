@@ -11,6 +11,7 @@ import { mergeHistory, type History } from './history';
 import { cleanEntry, type SymbolCandles } from './price-candles';
 import { cleanRanges, type SymbolRanges } from './price-ranges';
 import type { BuyEntry } from './criteria';
+import type { CompounderEntry } from './compounders';
 
 export const DATASET_VERSION = 1;
 
@@ -79,6 +80,9 @@ export interface Position {
   // the buy criteria of the symbol (shared/criteria.ts, app/criteria-feed.ts withBuy): put on by the viewer from the published
   // files of Stocks and the ETFs hub, never stored or written to the sheet
   buy?: BuyEntry;
+  // the compounder measures of the symbol (shared/compounders.ts, app/compounders-feed.ts withCompounders): put on by the
+  // viewer from the data repo compounders-scores, never stored or written to the sheet
+  compounder?: CompounderEntry;
   // every field of the grid row, flattened (key -> value as shown, or the raw value): the "all columns" part
   fields: Record<string, string | number | boolean>;
   // ISO time this position was read (review FT4, 2026-12-08): positions of an account not on the page read (another

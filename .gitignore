@@ -8,3 +8,4 @@ google.json
 .check/
 .claude/
 .parcel-cache/
+/compounders-scores/
