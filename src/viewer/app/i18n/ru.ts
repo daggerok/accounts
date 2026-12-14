@@ -951,6 +951,11 @@ export const RU: Record<string, string> = {
   // ☰ of the phone navbar (ui/MobileMenu.tsx)
   'Show the buttons': 'Показать кнопки',
   'Hide the buttons': 'Скрыть кнопки',
+  // 🔍 Screens (ui/ScreensPanel.tsx)
+  'Screens': 'Скринеры',
+  'Screens of': 'Скринеры по',
+  'Hide screens': 'Скрыть скринеры',
+  'Screens: filters and screeners': 'Скринеры: готовые фильтры и отборы бумаг',
   'Yield a year / payments a year': 'Доходность в год / выплат в год',
   'Open Positions merged: one line per ticker over the shown accounts': 'Открыть «Позиции» объединёнными: одна строка на тикер по показанным счетам',
   // the order of Upcoming dividends (ui/Summary.tsx)

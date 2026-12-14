@@ -13,13 +13,14 @@ import { prefs, setPrefs } from '../app/prefs';
 import { REFERENCE_PAGES, oldestRead, openPage, pageFacts, pageName, referenceName, referenceSource, referenceTabs, shownPages, type Page, type Read, type RefTab } from '../app/pages';
 import { userscriptVersion } from '../app/status';
 import { rovingIndex } from '../app/focus';
+import { SCREENS_ORDER, mergeOrder, tabOrder } from '../app/tab-order';
 import { pageFlows, squashed } from '../app/squash';
 import { taxYears } from '../app/taxes-page';
 import { hasPay } from '../app/pay-taxes';
 import { APP_VERSION } from '../app/version';
 import { ScriptUpdateBubble } from './ScriptUpdateBubble';
 import { AdpSummary } from './AdpSummary';
-import { GuideButton, LangButton, MergeButton, ThemeButton, WatchButton } from './IconButtons';
+import { GuideButton, LangButton, MergeButton, ScreensButton, ThemeButton, WatchButton } from './IconButtons';
 import { Banner } from './Banner';
 import { ErrorBoundary } from './ErrorBoundary';
 import { laterThisSession, saidLater, setupDone, setupNow, setupStarted, setupState } from './GetStarted';
@@ -29,6 +30,7 @@ import { Notices } from './Notices';
 import { Positions } from './Positions';
 import { ScopeStrip } from './ScopeStrip';
 import { EdgeScrollRow } from './EdgeScrollRow';
+import { ScreensPanel } from './ScreensPanel';
 import { SlidePanel } from './SlidePanel';
 import { TabLine } from './TabLine';
 import { animate } from './animate';
@@ -110,6 +112,8 @@ export function App() {
   const themeHome = useRef<HTMLSpanElement>(null);
   const themeAway = useRef<HTMLSpanElement>(null);
   const [showSettings, setShowSettings] = useState(panelOpen);
+  // 🔍 Screens: one slide-down panel at a time, so opening it closes ⚙️ Settings and the other way round
+  const [showScreens, setShowScreens] = useState(false);
   // 📖 the Guide: a modal window over everything (ui/Guide.tsx), not a slide-down panel; session UI, closed after a reload
   // its state is app/guide.ts guideState: 📖 opens it as it was left, a column's ⓘ (ui/ColumnHelp.tsx) at its entry
   const guideOpen = useStoreField(guideState, 'open');
@@ -152,7 +156,8 @@ export function App() {
   }, []);
   useEffect(() => { if (done && autoOpened.current) { autoOpened.current = false; setShowSettings(false); } }, [done]);
   const closeSettings = () => { if (autoOpened.current && !done) laterThisSession(); autoOpened.current = false; rememberPanel(false); setShowSettings(false); };
-  const toggleSettings = () => (showSettings ? closeSettings() : (rememberPanel(true), setShowSettings(true)));
+  const toggleSettings = () => (showSettings ? closeSettings() : (rememberPanel(true), setShowScreens(false), setShowSettings(true)));
+  const toggleScreens = () => { if (!showScreens && showSettings) closeSettings(); setShowScreens(!showScreens); };
   const openSetup = () => { setShowSettings(true); setExpandSetup((n) => n + 1); };
   // Enter in a setup field (owner 2026-11-23): the panel slides up and the app shows
   const onSettingsKey = (e: React.KeyboardEvent) => {
@@ -312,28 +317,29 @@ export function App() {
             {/* squashed above the scrolled Positions rows: the line of the pages in place of the panel */}
             {flat && <TabLine tabs={tabList} open={open} name={tabName} onPick={(tab) => (tab === open ? setHeld(true) : pick(tab))} />}
             <div className={`flex-wrap items-center justify-between gap-x-6 gap-y-1 rounded-2xl border border-slate-200 bg-white px-6 py-2 dark:border-slate-700 dark:bg-slate-900 ${flat ? 'hidden' : 'flex'}`} data-tabs-panel>
-              {/* the merge switch stands before the word Positions (owner 2026-11-27; it followed the tab since 2026-11-25),
-                  outside the tablist in the code: a tablist holds only tabs and its arrow keys move between them (the tablist
-                  leaves no box, so the three lie in one row and `order` places them); it is always drawn (dimmed with one
-                  account or on another tab), so the panel never moves */}
+              {/* 🔍 Screens stands after Summary and the merge switch after the word Positions (owner 2026-12-14; merge stood
+                  before it since 2026-11-27), both outside the tablist in the code: a tablist holds only tabs and its arrow keys
+                  move between them (the tablist leaves no box, so all lie in one row and `order` places them, app/tab-order.ts);
+                  merge is always drawn (dimmed with one account or on another tab), so the panel never moves */}
               {/* the pages carry their source's name since 2026-11-29 and more sources come: on a narrow screen the row
                   scrolls sideways in the strip the accounts use (fading side, ‹ ›) and keeps the open page in view */}
               <EdgeScrollRow label={t('Pages')} items="[data-main-tab]" prevLabel={t('Previous pages')} nextLabel={t('Next pages')} reveal="[aria-selected=true]" revealKey={open ?? ''} className="-my-0.5 flex-auto">
               <div className="flex flex-none items-center gap-x-4 whitespace-nowrap lg:gap-x-6">
                 {/* WAI-ARIA tabs: only the chosen tab is in the Tab order, Left and Right (Home, End) choose the next one */}
                 <div className="contents text-sm leading-none lg:text-base" role="tablist" aria-label={t('Pages')} onKeyDown={onTabKey}>
-                  {/* the tabs keep the table's order (app/pages.ts); the merge switch takes place 2, right after Summary */}
+                  {/* the tabs keep the table's order (app/pages.ts); 🔍 follows the first tab, merge follows Positions */}
                   {tabList.map((tab, i) => (
                     <button key={tab} id={`tab-${tab}`} type="button" role="tab" aria-selected={open === tab} aria-controls={TAB_PANEL} tabIndex={open === tab || (open === null && i === 0) ? 0 : -1}
-                      className={`main-tab flex h-9 items-center ${open === tab ? 'on' : ''}`} style={{ order: i === 0 ? 1 : i + 2 }} onClick={() => pick(tab)} data-main-tab={tab}>{tabName(tab)}</button>
+                      className={`main-tab flex h-9 items-center ${open === tab ? 'on' : ''}`} style={{ order: tabOrder(i) }} onClick={() => pick(tab)} data-main-tab={tab}>{tabName(tab)}</button>
                   ))}
                 </div>
-                {/* drawn between Summary and Positions (owner 2026-11-27): the gap from Summary to the icon is the page
-                    gutter (16 px, 24 px from lg), as between the tabs; the icon sits 4 px before the word it belongs to.
-                    Its box is slim (26 px around the 18 px icon), so the margins place the icon itself; the diamond touches its box only
-                    with its tip, so it sits 3 px closer to Summary than the gap to look as far as the other tabs (owner
-                    2026-12-06: "inconsistent spacing") */}
-                {tabList.indexOf('positions') >= 0 && <MergeButton accounts={shownAccounts.length} here={open === 'positions'} open={() => pick('positions')} className="order-2 !w-[26px] -ml-[7px] -mr-4 lg:-mr-6" />}
+                {/* 🔍 between Summary and Positions (owner 2026-12-14), in the slim box merge had there (26 px around the 18 px
+                    icon): 4 px off each side keep the gutter from the words on both sides, as between the tabs */}
+                <ScreensButton open={showScreens} onToggle={toggleScreens} className="!w-[26px] -mx-1" style={{ order: SCREENS_ORDER }} />
+                {/* right after the word Positions (owner 2026-12-14): the icon sits 4 px after the word it belongs to, and the
+                    diamond, which touches its box only with its tip, 3 px closer to the next tab than the gutter, to look as far
+                    as the other tabs (owner 2026-12-06: "inconsistent spacing") */}
+                {tabList.indexOf('positions') >= 0 && <MergeButton accounts={shownAccounts.length} here={open === 'positions'} open={() => pick('positions')} className="!w-[26px] -ml-4 -mr-[7px] lg:-ml-6" style={{ order: mergeOrder(tabList.indexOf('positions')) }} />}
               </div>
               </EdgeScrollRow>
               {/* on a phone it stands on its own line under the pages, in the middle (owner 2026-11-29) */}
@@ -342,6 +348,9 @@ export function App() {
               {/* Combined | Separate of the Summary with both sources, right after As of (owner 2026-12-06: As of, the pills, then the words) */}
               {page === 'summary' && <SummaryViewSwitch have={{ fidelity: !!ds && accounts.length > 0, k401: facts.k401 && !!adp }} />}
             </div>
+            {/* 🔍 Screens slide down under the tabs panel and over the cards, so 🔍 stays in sight to close them again; the
+                negative margins undo the page gutter, the panel brings its own */}
+            <div className="-mx-4 lg:-mx-6"><ScreensPanel open={showScreens && !flat} onClose={() => setShowScreens(false)} /></div>
             </div>
           )}
 

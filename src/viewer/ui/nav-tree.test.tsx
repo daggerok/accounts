@@ -151,7 +151,9 @@ test('the app: Work in the tree once Workforce is read; Work alone shows only Ta
   // a reference copy (from the site map): its note in the footer, nothing between the tabs panel and the cards
   await act(async () => routeView.set({ kind: 'reference', tab: 'adpSummary' }));
   expect(document.querySelector('footer [data-reference-note]')!.textContent).toBe('Reference copy · Summary · ADP');
-  expect(document.querySelector('[data-tabs-wrap]')!.lastElementChild!.hasAttribute('data-tabs-panel')).toBe(true);
+  // (the 🔍 Screens overlay after it takes no room: a sticky box of no height)
+  const wrap = Array.from(document.querySelector('[data-tabs-wrap]')!.children).filter((c) => !c.querySelector('[data-overlay="screens-wrap"]'));
+  expect(wrap[wrap.length - 1]!.hasAttribute('data-tabs-panel')).toBe(true);
   expect(document.querySelectorAll('a[href="#sitemap"]').length).toBe(1);
   await act(async () => routeView.set({ kind: 'page' }));
   await act(async () => (document.querySelector('[data-open-notices]') as HTMLElement).click());

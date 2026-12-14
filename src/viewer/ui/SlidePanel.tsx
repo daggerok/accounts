@@ -12,7 +12,7 @@ import { useOutsidePress } from './useOutsidePress';
 // again. It takes no room (a sticky box of no height under the navbar), is as tall as its content up to the footer strip
 // and scrolls inside past that. ⚙️, ✕, Esc and a press on the page under it close it. `tools` sit right after the title
 // (the Settings resets, owner 2026-11-24). Above the gutter scrollbars (z 15), under the ⤢ windows (z 50) and the 🔔 popups (z 60), the ladder is ui/layers.ts
-export function SlidePanel({ open, title, onClose, id, children, tools }: { open: boolean; title: string; onClose: () => void; id: string; children: React.ReactNode; tools?: React.ReactNode }) {
+export function SlidePanel({ open, title, onClose, id, children, tools }: { open: boolean; title: string; onClose: () => void; id: string; children?: React.ReactNode; tools?: React.ReactNode }) {
   const box = useRef<HTMLElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState<number | undefined>(undefined);
@@ -38,6 +38,8 @@ export function SlidePanel({ open, title, onClose, id, children, tools }: { open
   // window is open above (its Esc is its own). Focus inside goes back to the button that opened it
   useOutsidePress([box], (e) => {
     const at = e.target instanceof Element ? e.target : null;
+    // its own button may stand on the page (🔍 in the tabs panel): that press is the button's toggle, not a press away
+    if (at?.closest(`[aria-controls="${id}"]`)) return;
     if (pressCloses({ panel: false, page: !!at?.closest('[data-scroll], footer') })) close.current();
   }, open);
   useEffect(() => {
@@ -81,8 +83,9 @@ export function SlidePanel({ open, title, onClose, id, children, tools }: { open
             </div>
             {/* its scrollbar runs in the gutter right of the panel, like the page's and the tables' (owner 2026-12-03: "our
                 configuration should be applied to the whole site"), drawn in this layer so the halo does not cover it */}
-            <div ref={body} className="scrollbar-hidden min-h-0 overflow-y-auto px-6 py-4" data-panel-body>{children}</div>
-            {open && <GutterScrollbars box={body} frame={box} />}
+            {/* a panel with only its head (🔍 Screens for now) draws no empty body */}
+            {children != null && <div ref={body} className="scrollbar-hidden min-h-0 overflow-y-auto px-6 py-4" data-panel-body>{children}</div>}
+            {open && children != null && <GutterScrollbars box={body} frame={box} />}
           </section>
           </div>
           </div>

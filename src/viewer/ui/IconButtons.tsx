@@ -6,7 +6,7 @@ import { LANG_FLAGS, lang, setLang, t } from '../app/i18n';
 import { mergeOn, toggleMerge } from '../app/merge';
 import { prefs, setPrefs } from '../app/prefs';
 import { clockTime } from '../app/format';
-import { MergeIcon } from './icons';
+import { MergeIcon, SearchIcon } from './icons';
 import { usePrefs, useStore } from './useStore';
 
 // The icon switches: one round button whose icon is its state, a click moves to the next one (owner 2026-11-25, about
@@ -81,13 +81,14 @@ export function NotifyButton({ userscript }: { userscript: string | null }) {
 }
 
 /**
- * Merge before the word Positions (owner 2026-11-25: "near [Positions tab] we need to add a logo/ icon for merge";
- * 2026-11-27: "merge logo before Positions word"): the Positions of several accounts as one line per ticker
+ * Merge right after the word Positions (owner 2026-11-25: "near [Positions tab] we need to add a logo/ icon for merge";
+ * 2026-11-27 before the word, 2026-12-14: "move merge button from before Positions to after Positions", 🔍 Screens took
+ * its old place, app/tab-order.ts): the Positions of several accounts as one line per ticker
  * (app/merge.ts). Always there, so the tabs panel never moves; off and dimmed while one account is shown; dimmed on
  * another tab, where a click opens Positions merged
  */
 // `here`: Positions is the page drawn (the page of the tree or its reference copy); `open`: opens it where the tabs are
-export function MergeButton({ accounts, here, open, className = '' }: { accounts: number; here: boolean; open: () => void; className?: string }) {
+export function MergeButton({ accounts, here, open, className = '', style }: { accounts: number; here: boolean; open: () => void; className?: string; style?: React.CSSProperties }) {
   const pr = usePrefs('merge');
   useStore(lang);
   const several = accounts > 1;
@@ -98,11 +99,28 @@ export function MergeButton({ accounts, here, open, className = '' }: { accounts
     ? t('Merged: one line per ticker over the shown accounts. Click to show each account apart')
     : t('Merge positions: one line per ticker over the shown accounts');
   return (
-    <button type="button" className={`tb ${className} ${on && here ? 'accent' : ''} ${several && !here ? 'opacity-40' : ''}`} data-merge={on ? 'on' : 'off'} data-merge-here={here ? 'yes' : 'no'} disabled={!several} title={text} aria-label={text} aria-pressed={on && here} onClick={() => { setPrefs({ merge: toggleMerge({ merge: prefs.get().merge, tab: here ? 'positions' : '' }).merge }); if (!here) open(); }}>
+    <button type="button" className={`tb ${className} ${on && here ? 'accent' : ''} ${several && !here ? 'opacity-40' : ''}`} style={style} data-merge={on ? 'on' : 'off'} data-merge-here={here ? 'yes' : 'no'} disabled={!several} title={text} aria-label={text} aria-pressed={on && here} onClick={() => { setPrefs({ merge: toggleMerge({ merge: prefs.get().merge, tab: here ? 'positions' : '' }).merge }); if (!here) open(); }}>
       <MergeIcon />
     </button>
   );
 }
+
+/**
+ * 🔍 Screens (owner 2026-12-14): between Summary and Positions, it slides the Screens panel down and up again
+ * (ui/ScreensPanel.tsx), the home of the preconfigured filters and screeners to come
+ */
+export function ScreensButton({ open, onToggle, className = '', style }: { open: boolean; onToggle: () => void; className?: string; style?: React.CSSProperties }) {
+  useStore(lang);
+  const text = open ? t('Hide screens') : t('Screens: filters and screeners');
+  return (
+    <button type="button" className={`tb ${className} ${open ? 'on' : ''}`} style={style} title={text} aria-label={text} aria-expanded={open} aria-controls={SCREENS_PANEL} data-panel-button="screens" onClick={onToggle}>
+      <SearchIcon />
+    </button>
+  );
+}
+
+/** the id of the Screens panel, named by its button's aria-controls */
+export const SCREENS_PANEL = 'screens-wrap';
 
 /** 📖 the Guide (ui/Guide.tsx): how the app works and the column reference, pattern in-app-guide */
 export function GuideButton({ open, onOpen }: { open: boolean; onOpen: () => void }) {
