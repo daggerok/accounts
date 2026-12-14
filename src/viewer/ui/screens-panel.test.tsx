@@ -56,8 +56,14 @@ test('🔍 opens and closes the Screens panel; Funds and Stocks both on by defau
   expect(panel().classList.contains('open')).toBe(false);
   // the choice stays after closing
   expect(prefs.get().screensOf).toBe('stock');
-  // a panel with only its head draws no empty body
-  expect(panel().querySelector('[data-panel-body]')).toBeNull();
-  setPrefs({ screensOf: 'all' });
+  // DRIPs (owner 2026-12-14): one press sets the Positions view and closes the panel
+  setPrefs({ tab: 'summary', search: 'x', filters: { beta: '>1' }, sort: { key: 'marketCap', dir: -1 }, hidden: ['drip', 'dripUsd', 'dividendAmount', 'beta'] });
+  await press(button());
+  expect(panel().classList.contains('open')).toBe(true);
+  await press(document.querySelector('[data-apply="drips"]')!);
+  expect(panel().classList.contains('open')).toBe(false);
+  const p = prefs.get();
+  expect([p.tab, p.search, p.filters, p.sort, p.hidden]).toEqual(['positions', '', { dividendAmount: '>0', dripUsd: '>0' }, { key: 'dripUsd', dir: 1 }, ['beta']]);
+  setPrefs({ screensOf: 'all', tab: 'summary', search: '', filters: {}, hidden: [] });
   await act(async () => root.unmount());
 });
