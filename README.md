@@ -4,14 +4,36 @@ Your own viewer of your accounts and your own Google Sheet: Fidelity pages (Summ
 
 Live: https://daggerok.github.io/accounts/
 
+<!-- toc -->
+<a id="toc"></a>
+
+**Оглавление**
+
+- [Как пользоваться](#kak-polzovatsya)
+- [Features](#features)
+- [Возможности](#vozmozhnosti)
+- [Getting started (developers)](#getting-started-developers)
+- [License](#license)
+<!-- /toc -->
+
+<a id="kak-polzovatsya"></a>
 ## Как пользоваться
 
-1. Открой https://daggerok.github.io/accounts/ - ⚙️ Настройки сами покажут шаги «Начало работы»: Google Client ID, подключение Google, таблица, скрипт в Tampermonkey (подробно: [docs/get-started.md](docs/get-started.md))
+1. Открой https://daggerok.github.io/accounts/ - ⚙️ Настройки сами покажут шаги «Начало работы», пока что-то не настроено:
+   - Google Client ID: в Google Cloud Console включи Google Sheets API, экран согласия External с твоим email в Test users, создай OAuth client ID типа Web application с разрешённым origin `https://daggerok.github.io`
+   - Подключи Google: выбери аккаунт один раз; если Google пишет «не проверено», Advanced -> Go to -> разреши доступ к Sheets
+   - Таблица: «Create a spreadsheet» или вставь ссылку на свою; скрипт пишет только в разрешённую на его панели таблицу
+   - Установи Tampermonkey, в Chrome включи Allow User Scripts, разреши сайты `digital.fidelity.com` и `daggerok.github.io` (для ADP ещё `mykplan.adp.com`, `online.adp.com`, `workforcenow.adp.com`, `sorry.adp.com`), поставь скрипт из шага «Начало работы»
+   - Необязательно: сохранённые логины Fidelity и ADP в настройках; одноразовый код вводишь сам
 2. Нажми 👀 - откроется Fidelity, скрипт прочитает позиции в твою таблицу, а страница покажет их
 3. Выбирай счета в полосе навбара и страницы под ними: Сводка, Позиции, Операции, Списки наблюдения, Налоги, ADP
 4. 📖 в навбаре открывает Гайд: как всё работает и справочник всех столбцов таблиц, с поиском
 5. Пока 👀 включён, вкладки ADP сами держат сессию и входят заново сохранённым логином; всё, что сделал скрипт, видно в ⚙️ Настройки -> Script audit
+6. Безопасность: скрипт только читает, ничего не покупает и не переводит; данные идут из твоего браузера в твою таблицу и больше никуда. Если Fidelity меняет страницу, скрипт сверяет данные с `src/shared/contract.ts` и показывает поломку в панели
 
+[к оглавлению](#toc)
+
+<a id="features"></a>
 ## Features
 
 **Setup and sync**
@@ -67,6 +89,9 @@ Live: https://daggerok.github.io/accounts/
 - Reset and Full reset
 - Guide with the column reference and search
 
+[к оглавлению](#toc)
+
+<a id="vozmozhnosti"></a>
 ## Возможности
 
 **Настройка и синхронизация**
@@ -122,24 +147,31 @@ Live: https://daggerok.github.io/accounts/
 - Сброс и полный сброс
 - Гайд со справочником колонок и поиском
 
-## Quick start
+[к оглавлению](#toc)
+
+<a id="getting-started-developers"></a>
+## Getting started (developers)
+
+Bun, Parcel, React 19, TypeScript, Tailwind 4. Code in `src/`: `viewer` (React app), `shared` (framework-free: data model, parser, Sheets client), `userscript` (Tampermonkey script: page reader, panel, login, Sheets writes), `build` (script bundle, CSP)
 
 ```bash
 bun install
-bun run serve        # http://localhost:1237, with a dev userscript
+bun run serve        # http://localhost:1237, with a dev userscript at /accounts-sync.user.js
 bun test
-bun run build        # dist/
+bun run typecheck
+bun run build        # dist/: the viewer and the userscript
 ```
 
-## More docs
+- Data flow: Fidelity -> userscript -> your Google Sheet -> viewer; only the Fidelity tab writes the sheet, tabs are named `fidelity_*`, `adp_mykplan_*`, `adp_workforce_*` (header names in snake_case, defined in `src/shared`)
+- Compounder measures come from the `compounders-scores` clone in this folder (`git clone git@github.com:daggerok/compounders-scores.git compounders-scores`, gitignored) or else from https://daggerok.github.io/compounders-scores/api/index.json; `?api=local` or `?api=remote` forces one side
+- Pull requests run tests, typecheck, build and the version guard; main deploys GitHub Pages. Bump `version` in `package.json` on every script change, Tampermonkey updates by it
+- Rollback goes through a revert pull request (`gh pr revert <number>`); if it touched the script, bump `version` above the live one, the build refuses otherwise
 
-- [Get started](docs/get-started.md): Google client, sheet, Tampermonkey, first read
-- [How it works](docs/how-it-works.md): the script, the viewer and every page in detail
-- [Sheet tabs](docs/sheet-tabs.md): what is written to the Google Sheet
-- [Data this app reads](docs/data-sources.md): the compounders-scores clone
-- [Safety and Fidelity changes](docs/safety.md)
-- [Development](docs/development.md): layout, pull requests, rollback
+[к оглавлению](#toc)
 
+<a id="license"></a>
 ## License
 
 See [LICENSE](LICENSE)
+
+[к оглавлению](#toc)
