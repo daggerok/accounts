@@ -46,7 +46,7 @@ test('Positions: the twelve candle columns after our ranges, hidden by default; 
   await act(async () => { setPrefs({ hidden: DEFAULT_PREFS.hidden.filter((k) => LEVELS.indexOf(k) < 0) }); });
   const keys = headKeys();
   const at = (key: string) => keys.indexOf(key);
-  expect(keys.slice(at('range52Pct'), at('range52Pct') + 14)).toEqual(['range52Pct', ...LEVELS, 'todayGlPct']);
+  expect(keys.slice(at('range52Pct'), at('range52Pct') + 14)).toEqual(['range52Pct', ...LEVELS, 'trAllPct']);
   const head = (key: string) => document.querySelector<HTMLElement>(`[data-positions-head] th[data-col="${key}"]`)!;
   // what the head's tooltip says (ui/ColumnHelp.tsx draws it on hover; column-help.test.tsx checks that it does)
   const { COLUMNS } = await import('./position-cols');

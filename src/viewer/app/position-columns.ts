@@ -16,6 +16,7 @@ import type { MergeKind } from './merge';
 import { buyField, isBuyKey, FLAGS_FIELD, STOPS_FIELD, TAGS_FIELD } from '../../shared/criteria-columns';
 import { csField, isCsKey, measureOf } from '../../shared/compounders';
 import { computedKind, computedValue } from '../../shared/compounder-score';
+import { TR_PERIODS, type TrPeriod } from './total-return';
 
 type Cell = Omit<TypedColumn<Position>, 'key'>;
 
@@ -137,6 +138,19 @@ export const LEVEL_COLUMNS: ReadonlyArray<{ key: string; tf: LevelTf; side: 'L' 
   (all, tf) => all.concat([{ key: `p${tf.toLowerCase()}lPct`, tf, side: 'L' }, { key: `p${tf.toLowerCase()}hPct`, tf, side: 'H' }]), []);
 export const ATH_COL = 'athPct';
 export const SWEEP_COL = 'sweep';
+/**
+ * The TR columns (plan personal-perf-columns section 7.3): for each period of TR_PERIODS in order its percent and its
+ * dollars, `tr<P>Pct` and `tr<P>Usd`, <P> Summary's id of the period in lower case with a first letter in upper case
+ * (trWtdPct, tr1wPct, tr6mtdPct, tr3qPct for 9M/3Q, trAllPct)
+ */
+export const TR_KEYS: ReadonlyArray<{ key: string; period: TrPeriod; unit: 'pct' | 'usd' }> = TR_PERIODS.reduce<Array<{ key: string; period: TrPeriod; unit: 'pct' | 'usd' }>>((all, period) => {
+  const id = /^[A-Za-z]/.test(period) ? period.charAt(0).toUpperCase() + period.slice(1).toLowerCase() : period.toLowerCase();
+  return all.concat([{ key: `tr${id}Pct`, period, unit: 'pct' }, { key: `tr${id}Usd`, period, unit: 'usd' }]);
+}, []);
+/** the period of a TR column, null for any other key */
+export const trPeriodOf = (key: string): TrPeriod | null => TR_KEYS.find((c) => c.key === key)?.period ?? null;
+/** the TR columns of the table: the two All ones until the daily closes are read (plan section 9) */
+export const TR_SHOWN_KEYS: readonly string[] = ['trAllPct', 'trAllUsd'];
 const CANDLE_KEY_LIST: string[] = LEVEL_COLUMNS.map((c) => c.key).concat(ATH_COL, SWEEP_COL);
 /** a candle column (the levels, ATH %, Sweep): its data is read only while one is shown, sorted by or filtered (ui/useFeed.ts) */
 export const isCandleKey = (key: string): boolean => CANDLE_KEY_LIST.indexOf(key) >= 0;
@@ -155,6 +169,8 @@ export const MOVED_COLUMNS_BY_V: Record<number, { keys: string[]; after?: string
   12: { keys: RANGES_V12, after: 'dripAdj' },
   // owner 2026-12-07: "implement 52W range % and that must be enabled by default", where the 52W range stands, shown
   13: { keys: [RANGE52_PCT], before: 'high52' },
+  // owner 2026-12-14 (plan personal-perf-columns): All TR % and All TR $ shown, right after Sweep
+  16: { keys: ['trAllPct', 'trAllUsd'], after: 'sweep' },
 };
 /**
  * A column that takes the place of another one in a view saved before that version (owner 2026-12-07): 52W range % goes
@@ -268,6 +284,10 @@ LEVEL_COLUMNS.forEach((c) => { CELLS[c.key] = num((p) => levelPct(p.candles, c.t
 CELLS[ATH_COL] = num((p) => athPct(p.candles, p.lastPrice, candleToday()).value ?? undefined, signedPct);
 // the Sweep chips, the text exactly as the cell shows them (the widths are measured from it); A to Z = the strongest first
 CELLS[SWEEP_COL] = { text: (p) => sweepText(sweeps(p.candles, candleToday())), rank: (p) => -sweepRank(sweeps(p.candles, candleToday())), type: 'string' };
+// the TR columns: the cell of the period, put on by the viewer (app/total-return.ts withTr); "--" and empty cells last
+TR_KEYS.filter((c) => TR_SHOWN_KEYS.indexOf(c.key) >= 0).forEach((c) => {
+  CELLS[c.key] = c.unit === 'pct' ? num((p) => p.tr?.[c.period]?.pct ?? undefined, signedPct) : num((p) => p.tr?.[c.period]?.usd ?? undefined, signedUsd);
+});
 FIELD_COLUMNS.forEach((c) => { CELLS[c.key] = { text: (p) => fieldText(p, c), value: (p) => fieldValue(p, c), ...((c.format === 'text' || c.format === 'flag' || c.format === 'stars') && !DATED_WORDS.includes(c.key) ? { allowed: WORD_TYPES } : {}) }; });
 
 const fieldOf = (p: Position, key: string): string | number | boolean | undefined => (p as unknown as Record<string, string | number | undefined>)[key] ?? p.fields[key];

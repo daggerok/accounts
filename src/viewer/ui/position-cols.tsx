@@ -5,7 +5,10 @@ import type { Account, Position } from '../../shared/model';
 import { dripMin, dripMinAdj, dripMinAdjUsd, rowDrip, rowDripAdj, rowDripAdjUsd } from '../app/drip';
 import { weightedRate } from '../app/dividends';
 import { totalsOf } from '../app/derive';
-import { ATH_COL, FIELD_COLUMNS, LEVEL_COLUMNS, RANGE_KEYS, SWEEP_COL, fieldText, fieldValue, type FieldGroup } from '../app/position-columns';
+import { ATH_COL, FIELD_COLUMNS, LEVEL_COLUMNS, RANGE_KEYS, SWEEP_COL, TR_KEYS, TR_SHOWN_KEYS, fieldText, fieldValue, type FieldGroup } from '../app/position-columns';
+import { trTotal } from '../app/total-return';
+import { TrCell } from './TrCell';
+import { TR_HINT, trLabel } from './TrHints';
 import { RANGE_WINDOWS } from '../../shared/price-ranges';
 import { candleToday } from '../app/price-candles';
 import { SWEEP_CHIPS, sweeps } from '../../shared/price-candles';
@@ -42,6 +45,7 @@ const DRIPS = () => t('Our columns: DRIP');
 const RANGES_GROUP = () => t('Our columns: Ranges');
 const LEVELS = () => t('Our columns: Candle levels');
 const SIGNALS = () => t('Our columns: Signals');
+const TR_GROUP = () => t('Our columns: Total return (TR)');
 const own = (group: () => string) => ({ group: group(), ours: true as const });
 const GL = () => t('Gain/loss');
 const ACCT = () => t('Account specifics');
@@ -144,6 +148,19 @@ const levelCols = (): Col[] => [
   { key: ATH_COL, merge: 'static', ...own(LEVELS), label: ATH_LABEL, hint: ATH_HINT(), cell: (p: Position) => <AthCell p={p} /> },
   { key: SWEEP_COL, merge: 'static', ...own(SIGNALS), label: SWEEP_LABEL, hint: SWEEP_HINT(), choices: SWEEP_CHIPS, match: 'contains', cell: (p: Position) => <SweepChips p={p} list={sweeps(p.candles, candleToday())} /> },
 ];
+// The TR columns (owner 2026-12-14, plan personal-perf-columns section 7.3): the owner's own total return per ticker
+// from his transactions, in percent and in dollars, right after Sweep; worked out again for a merged line over its
+// accounts (app/total-return.ts withTr), so blank in the merge. A total row adds the dollars up and puts them over the
+// summed bases, never an average of percents
+const trCols = (): Col[] => TR_KEYS.filter((c) => TR_SHOWN_KEYS.indexOf(c.key) >= 0).map((c) => ({
+  key: c.key, merge: 'blank' as MergeKind, ...own(TR_GROUP), label: trLabel(c.period, c.unit), hint: TR_HINT(c.period, c.unit),
+  cell: (p: Position) => <TrCell p={p} period={c.period} unit={c.unit} />, weighed: true,
+  total: (ps: Position[]) => {
+    const x = trTotal(ps.map((p) => p.tr?.[c.period]));
+    const v = c.unit === 'pct' ? x.pct : x.usd;
+    return glCell(v ?? undefined, v === null ? '' : c.unit === 'pct' ? signedPct(v) : signedUsd(v));
+  },
+}));
 const lowHigh = (p: Position): string => { const lo = p.fields.day_range_low; const hi = p.fields.day_range_high; return typeof lo === 'number' && typeof hi === 'number' ? `${usd(lo)} - ${usd(hi)}` : DASH; };
 
 // The merge kind of each column (owner 2026-11-25, merge): "Today's $ should have sum of all Today's $ for all accounts.
@@ -169,6 +186,7 @@ export const COLUMNS = (): Col[] => [
   { key: 'dripAdj', merge: 'sum', label: 'DRIP', ...own(DRIPS), hint: DRIP_ADJ_HINT(), cell: (p) => { const d = rowDripAdj(p); return d === null ? DASH : <DripValue value={d.shares} as="shares" />; } },
   ...rangeCols(),
   ...levelCols(),
+  ...trCols(),
   { key: 'todayGlPct', merge: 'recomputed', group: GL(), label: t("Today's %"), hint: t("Today's gain/loss %: how much the position's value moved today, as a percent of its value at the previous close. From Fidelity"), cell: (p) => glCell(p.todayGlPct, signedPct(p.todayGlPct)), total: (_ps, a) => { const x = totalsOf(a); return glCell(x.todayGlPct ?? undefined, signedPct(x.todayGlPct)); } },
   { key: 'todayGl', merge: 'sum', group: GL(), label: t("Today's $"), hint: t("Today's gain/loss $: the dollars the position gained or lost today, the shares times the price move since the previous close. From Fidelity"), cell: (p) => glCell(p.todayGl, signedUsd(p.todayGl)), total: (_ps, a) => { const x = totalsOf(a); return glCell(x.todayGl, signedUsd(x.todayGl)); } },
   { key: 'totalGlPct', merge: 'recomputed', group: GL(), label: t('Total %'), hint: t('Total gain/loss %: Total $ as a percent of the cost basis, how far the position is up or down since it was bought. From Fidelity'), cell: (p) => glCell(p.totalGlPct, signedPct(p.totalGlPct)), total: (_ps, a) => { const x = totalsOf(a); return glCell(x.totalGlPct ?? undefined, signedPct(x.totalGlPct)); } },

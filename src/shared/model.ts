@@ -35,6 +35,9 @@ export interface Account {
 // row kinds of the grid: a security, the cash core position, pending activity
 export type PositionKind = 'position' | 'core' | 'pending';
 
+/** one TR cell as the viewer puts it on a position (app/total-return.ts TrCell) */
+export interface TrCellLike { usd: number | null; pct: number | null; base: number | null; from: string | null; clamped: boolean; why: string; day?: string; parts?: Record<string, number> }
+
 export interface Position {
   account: string; // account number
   kind: PositionKind;
@@ -83,6 +86,9 @@ export interface Position {
   // the compounder measures of the symbol (shared/compounders.ts, app/compounders-feed.ts withCompounders): put on by the
   // viewer from the data repo compounders-scores, never stored or written to the sheet
   compounder?: CompounderEntry;
+  // the TR cells of the position by period (plan personal-perf-columns): put on by the viewer (app/total-return.ts
+  // withTr), never stored or written to the sheet
+  tr?: Partial<Record<string, TrCellLike>>;
   // every field of the grid row, flattened (key -> value as shown, or the raw value): the "all columns" part
   fields: Record<string, string | number | boolean>;
   // ISO time this position was read (review FT4, 2026-12-08): positions of an account not on the page read (another

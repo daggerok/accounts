@@ -4,7 +4,7 @@
 // at its last known value until its next one; the combined line starts on the first day every series has a value; a
 // period's change is worked out per series (its own start, its own deposits and withdrawals) and only then summed, the
 // percents from the summed dollars, never an average of percents. Dollars are added as whole cents
-import type { Point } from '../../shared/history';
+import { dietzWeight, type Point } from '../../shared/history';
 import type { Flow } from './pnl';
 
 /** one source's balance: its points (oldest first) and the money put in (plus) or taken out (minus) by day */
@@ -13,8 +13,6 @@ export interface Series { id: string; points: readonly Point[]; flows: readonly 
 const cents = (x: number): number => Math.round(x * 100);
 /** dollars summed as cents, so the parts always add up to the cent */
 export const sumUsd = (xs: readonly number[]): number => xs.reduce((s, x) => s + cents(x), 0) / 100;
-const dayMs = (iso: string): number => Date.parse(`${iso}T00:00:00Z`);
-const daysBetween = (a: string, b: string): number => Math.round((dayMs(b) - dayMs(a)) / 86_400_000);
 
 /** the last known point at or before a day (the value carried until the next one); null before the first */
 export function pointAt(points: readonly Point[], date: string): Point | null {
@@ -57,8 +55,7 @@ export function periodChange(list: readonly Series[], from: string): PeriodChang
     const a = pointAt(s.points, from) ?? s.points[0]!;
     const b = s.points[s.points.length - 1]!;
     const inside = s.flows.filter((f) => f.date > a.date && f.date <= b.date);
-    const span = Math.max(1, daysBetween(a.date, b.date));
-    return { id: s.id, from: a.date, to: b.date, start: a.value, end: b.value, flows: sumUsd(inside.map((f) => f.net)), weighted: inside.reduce((x, f) => x + f.net * (daysBetween(f.date, b.date) / span), 0) };
+    return { id: s.id, from: a.date, to: b.date, start: a.value, end: b.value, flows: sumUsd(inside.map((f) => f.net)), weighted: inside.reduce((x, f) => x + f.net * dietzWeight(f.date, a.date, b.date), 0) };
   });
   const start = sumUsd(rows.map((r) => r.start));
   const end = sumUsd(rows.map((r) => r.end));

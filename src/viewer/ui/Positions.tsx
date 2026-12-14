@@ -4,10 +4,11 @@ import { SlidersIcon } from './icons';
 import type { Account, Dataset, Position } from '../../shared/model';
 import { positionsIn, securities } from '../app/derive';
 import { cashFound } from '../app/cash-search';
-import { isCandleKey, isRangeKey, positionColumn, sortPositions } from '../app/position-columns';
+import { isCandleKey, isRangeKey, positionColumn, sortPositions, trPeriodOf } from '../app/position-columns';
+import { TR_PERIODS, trIndex, withTr, type CloseOn } from '../app/total-return';
 import { RANGES, withRanges } from '../app/price-ranges';
 import { heldSymbols } from '../app/feeds';
-import { CANDLES, withCandles } from '../app/price-candles';
+import { CANDLES, candleToday, withCandles } from '../app/price-candles';
 import { useFeed } from './useFeed';
 import { useFeedless } from './useFeedless';
 import { mergeOn, mergePositions, totalPosition, type MergeKind } from '../app/merge';
@@ -114,6 +115,8 @@ const width = (c: { key: string; label: string; noFilter?: boolean; levels?: boo
 // an own column is as narrow as its name, but its filter input still shows `>-1,?` (six characters: 27 px of text at 12 px, 56 px of the input's own padding, 16 px of the cell; measured in the browser)
 const OWN_FILTER_MIN = 100;
 const SYMBOL = 'symbol';
+// no daily closes are read yet (plan personal-perf-columns section 8): a TR cell that needs one shows "--" with its reason
+const noClose: CloseOn = () => null;
 // what a total of found rows shows: the columns that add up or are worked out from sums, when they hold money or percents
 const TOTALLED: MergeKind[] = ['sum', 'recomputed'];
 const MONEY: string[] = ['currency', 'percent'];
@@ -227,7 +230,11 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   // the candles of what no feed has: built by the userscript from the same Fidelity history (fidelity_price_candles)
   const candled = useMemo(() => withCandles(ranged, candlesState, ds.candles), [ranged, candlesState, ds.candles]);
   // the buy criteria of the held symbols, with the texts in the language of the page
-  const all = useMemo(() => withCompounders(withBuy(candled, buyState, language), csState), [candled, buyState, language, csState]);
+  // the TR cells (app/total-return.ts): each account's row from the transactions of that account, worked out only for
+  // the periods of a TR column shown, sorted by or filtered
+  const trIndexed = useMemo(() => trIndex(txns?.rows ?? []), [txns]);
+  const trPeriods = useMemo(() => TR_PERIODS.filter((p) => inUse((k) => trPeriodOf(k) === p)), [colKeys, pr.sort.key, pr.filters]);
+  const all = useMemo(() => withTr(withCompounders(withBuy(candled, buyState, language), csState), trIndexed, (p) => new Set([p.account]), trPeriods, candleToday(), noClose), [candled, buyState, language, csState, trIndexed, trPeriods]);
   useFeedless(held, rangesState, candlesState);
   const several = accounts.length > 1;
   // the table glows when a new read changed the shown positions (app/pulse.ts)
@@ -235,7 +242,9 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   // merge (owner 2026-11-25): with several accounts shown and the switch next to the Positions tab on, one line per
   // ticker; everything below (types, filters, sort, the count, the row window) works on these lines
   const merging = mergeOn(pr.merge, accounts.length);
-  const rows = useMemo((): Position[] => (merging ? mergePositions(all, accounts) : all), [all, accounts, merging]);
+  // a merged line counts from the first buy in any shown account; a move between two of them changes nothing
+  const shownSet = useMemo(() => new Set(accounts.map((a) => a.number)), [accounts]);
+  const rows = useMemo((): Position[] => (merging ? withTr(mergePositions(all, accounts), trIndexed, () => shownSet, trPeriods, candleToday(), noClose) : all), [all, accounts, merging, trIndexed, shownSet, trPeriods]);
   // the Symbol column and every column of the table, also the hidden ones: a filter keeps working when its column is
   // switched off, as in the investments apps (Clear filters and its number tell that one is on)
   const everyKeys = every.map((c) => c.key).join(',');
