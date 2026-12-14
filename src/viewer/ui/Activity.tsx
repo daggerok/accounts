@@ -146,7 +146,7 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
                       </>
                     ) : (
                       // no DRIP: said once across the three cells, quietly
-                      <td colSpan={3} className="px-2 py-1.5 text-right text-xs font-normal text-muted" data-no-drip>{r.pending ? t('pending: not paid yet') : <PayNotes line={r} tone={taxTone(r.tax)} />}</td>
+                      <td colSpan={3} className="px-2 py-1.5 text-right text-xs font-normal text-muted" data-no-drip>{r.pending ? t('pending') : <PayNotes line={r} tone={taxTone(r.tax)} />}</td>
                     )}
                   </tr>
                 ))}

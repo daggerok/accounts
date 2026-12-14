@@ -1093,7 +1093,7 @@ export const RU: Record<string, string> = {
   '{name}: choose from a list': '{name}: выбрать из списка',
   '{n} of {total} shown, more as you scroll': 'показано {n} из {total}, остальные при прокрутке',
   'Pending dividend': 'Ожидается дивиденд',
-  'pending: not paid yet': 'ожидается: ещё не выплачен',
+  'pending': 'ожидается',
   'Found: {n}': 'Найдено: {n}',
   'Found in the account: {n}': 'Найдено в счёте: {n}',
   // Fidelity Taxes (ui/Taxes.tsx) and Settings -> Taxes (ui/TaxSettings.tsx)
