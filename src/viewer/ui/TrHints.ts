@@ -26,7 +26,9 @@ export function trTitle(p: Position, period: TrPeriod): string {
       const x = c.parts ?? {};
       return [
         t('since {date}, the first buy of this holding', { date: siteDate(c.from ?? undefined) }),
-        t('worth now {value} − bought {bought} + sold {sold} + dividends and other payments {income} (of them reinvested {reinvested}) = {usd}', { value: usd(x.value), bought: usd(x.bought), sold: usd(x.sold), income: signedUsd(x.income), reinvested: usd(x.reinvested), usd: signedUsd(c.usd) }),
+        x.moved
+          ? t('worth now {value} − bought {bought} + sold {sold} + dividends and other payments {income} − reinvested {reinvested} {sign} shares moved in or out at their price {moved} = {usd}', { value: usd(x.value), bought: usd(x.bought), sold: usd(x.sold), income: signedUsd(x.income), reinvested: usd(x.reinvested), sign: x.moved < 0 ? '−' : '+', moved: usd(Math.abs(x.moved)), usd: signedUsd(c.usd) })
+          : t('worth now {value} − bought {bought} + sold {sold} + dividends and other payments {income} − reinvested {reinvested} = {usd}', { value: usd(x.value), bought: usd(x.bought), sold: usd(x.sold), income: signedUsd(x.income), reinvested: usd(x.reinvested), usd: signedUsd(c.usd) }),
         ...(c.pct === null ? [] : [t('over {base} of your money at work = {pct}', { base: usd(c.base), pct: signedPct(c.pct) })]),
       ].join('\n');
     }
