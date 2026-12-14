@@ -157,7 +157,8 @@ export function App() {
   useEffect(() => { if (done && autoOpened.current) { autoOpened.current = false; setShowSettings(false); } }, [done]);
   const closeSettings = () => { if (autoOpened.current && !done) laterThisSession(); autoOpened.current = false; rememberPanel(false); setShowSettings(false); };
   const toggleSettings = () => (showSettings ? closeSettings() : (rememberPanel(true), setShowScreens(false), setShowSettings(true)));
-  const toggleScreens = () => { if (!showScreens && showSettings) closeSettings(); setShowScreens(!showScreens); };
+  // opening the screens on another page opens Positions with them (owner 2026-12-14: the 🔍 is part of Positions, like merge)
+  const toggleScreens = () => { if (!showScreens && showSettings) closeSettings(); if (!showScreens && open !== 'positions' && tabList.indexOf('positions') >= 0) pick('positions'); setShowScreens(!showScreens); };
   const openSetup = () => { setShowSettings(true); setExpandSetup((n) => n + 1); };
   // Enter in a setup field (owner 2026-11-23): the panel slides up and the app shows
   const onSettingsKey = (e: React.KeyboardEvent) => {
@@ -333,9 +334,10 @@ export function App() {
                       className={`main-tab flex h-9 items-center ${open === tab ? 'on' : ''}`} style={{ order: tabOrder(i) }} onClick={() => pick(tab)} data-main-tab={tab}>{tabName(tab)}</button>
                   ))}
                 </div>
-                {/* 🔍 between Summary and Positions (owner 2026-12-14), in the slim box merge had there (26 px around the 18 px
-                    icon): 4 px off each side keep the gutter from the words on both sides, as between the tabs */}
-                <ScreensButton open={showScreens} onToggle={toggleScreens} className="!w-[26px] -mx-1" style={{ order: SCREENS_ORDER }} />
+                {/* 🔍 right before the word Positions, as far from it as merge is after it (owner 2026-12-14: "its related to
+                    positions", "its not something separate"): -mr-4 (-mr-6 on lg) cancels the gap to Positions, so the 18 px
+                    icon in its 26 px box sits 4 px from the word, the mirror of merge; -ml-1 keeps the gutter from Summary */}
+                <ScreensButton open={showScreens} onToggle={toggleScreens} className="!w-[26px] -ml-1 -mr-4 lg:-mr-6" style={{ order: SCREENS_ORDER }} />
                 {/* right after the word Positions (owner 2026-12-14): the icon sits 4 px after the word it belongs to, and the
                     diamond, which touches its box only with its tip, 3 px closer to the next tab than the gutter, to look as far
                     as the other tabs (owner 2026-12-06: "inconsistent spacing") */}
