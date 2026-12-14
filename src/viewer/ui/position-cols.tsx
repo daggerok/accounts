@@ -169,6 +169,9 @@ const lowHigh = (p: Position): string => { const lo = p.fields.day_range_low; co
 // same", "Dist rate, sec yield are static. est income aggregated. frequency, marketcap, 52-week, ex-date, pay day, sector -
 // static"; DRIP and DRIP $: each account's own number added up, "when we have merge, we want to aggregate drips similarly
 // like we do for gains". The ($ and %) pairs sum the dollars, their % is worked out as Today's % and Total %
+/** a column's name by its key, for texts that name a column (the Screens details); the key itself when nothing names it */
+export const columnLabel = (key: string): string => COLUMNS().find((c) => c.key === key)?.label ?? FIELD_LABEL()[key]?.[0] ?? key;
+
 export const COLUMNS = (): Col[] => [
   // The eight DRIP columns in the owner's order (2026-11-28): four pairs, Min. DRIP $, Min. DRIP, DRIP $, DRIP, and in each
   // pair the plain calculation first (named Non-adj., off unless turned on), then the regular one. The regular column is the
