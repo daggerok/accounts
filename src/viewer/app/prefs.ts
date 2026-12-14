@@ -59,6 +59,7 @@ export interface Prefs {
   incomeOf: Kind; // the income of every security, only ETFs or only stocks
   incomeSpans: Span[]; // the Income card's MTD QTD YTD shown (owner 2026-12-01, app/spans.ts)
   dividendsOf: Kind; // the upcoming ex-dividend dates of every security, ETFs or stocks
+  screensOf: Kind; // the 🔍 Screens panel: Funds, Stocks or both (owner 2026-12-14: both on by default)
   dividendsWindow: DivWindow; // how far the upcoming dividends look ahead
   dividendsWhen: DivWhen; // the dividends card: upcoming or paid
   dividendsPastWindow: PastWindow; // how far back the paid dividends go
@@ -104,7 +105,7 @@ export interface Prefs {
   sweepNotices: boolean; // the take profit notice of the Sweeps (app/sweep-notice.ts), off by default
 }
 
-export const DEFAULT_PREFS: Prefs = { scope: [ROOT], tab: 'summary', navV: 2, sort: { key: 'marketCap', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), buySeen: [], columnsV: 16, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'MTD', dividendsWhen: 'upcoming', dividendsPastWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', mixPeriod: '1Y', balanceChart: {}, summaryView: 'combined', adpActivityPeriod: asActivityPeriod(undefined), fundamentalsView: 'page', fundamentalsIntervals: ['D'], fundamentalsBefore: [], fundamentalsSplit: {}, tvShield: true, noticesAt: 'top-right', fundamentalsOpen: '', fundamentalsStock: false, taxYear: '', noticesFilter: 'all', columnGroupsClosed: [], sweepNotices: false };
+export const DEFAULT_PREFS: Prefs = { scope: [ROOT], tab: 'summary', navV: 2, sort: { key: 'marketCap', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), buySeen: [], columnsV: 16, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', screensOf: 'all', activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'MTD', dividendsWhen: 'upcoming', dividendsPastWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', mixPeriod: '1Y', balanceChart: {}, summaryView: 'combined', adpActivityPeriod: asActivityPeriod(undefined), fundamentalsView: 'page', fundamentalsIntervals: ['D'], fundamentalsBefore: [], fundamentalsSplit: {}, tvShield: true, noticesAt: 'top-right', fundamentalsOpen: '', fundamentalsStock: false, taxYear: '', noticesFilter: 'all', columnGroupsClosed: [], sweepNotices: false };
 const KEY = 'accounts.prefs';
 
 /** the navigation of the scope tree (owner 2026-12-03); prefs kept before it are moved over once */
@@ -159,6 +160,7 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
       moversOf: asKind(p.moversOf),
       incomeOf: asKind(p.incomeOf),
       dividendsOf: asKind(p.dividendsOf),
+      screensOf: asKind(p.screensOf),
       reportOf: Object.fromEntries(REPORTS.map((r) => [r, asKind((p.reportOf as Record<string, unknown> | undefined)?.[r])])),
       reportTax: Object.fromEntries(REPORTS.map((r) => [r, asPair((p.reportTax as Record<string, unknown> | undefined)?.[r], 'qualified', 'ordinary')])),
       report: oneOf(REPORTS, String(p.report), 'watchlist'),

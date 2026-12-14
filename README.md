@@ -47,6 +47,7 @@ Live: https://daggerok.github.io/accounts/
 - One scope tree: All -> Fidelity -> groups -> accounts, All -> ADP -> 401k (money-source chips) and Work (pay)
 - Pages shown only when there is data under what is ticked
 - 👀 asks the script for a read, 📖 opens the Guide
+- 🔍 after Summary in the tabs panel opens the Screens panel (🔍, ✕ or Esc closes it): Funds and Stocks, both on by default
 
 **Summary**
 - Cards: movers by % or $, accounts by value or P&L, upcoming dividends with DRIP to buy, tickers near a 52-week high or low, income
@@ -60,7 +61,7 @@ Live: https://daggerok.github.io/accounts/
 - Price ranges (1W to 10Y) and candle levels and sweeps (previous day, week, month, quarter, year, all-time high)
 - All TR % and All TR $: your own total return per ticker since the first buy of the shares you hold, from your transactions: buys, sales, dividends, DRIP, fees
 - Compounder criteria, measures and scores per ticker with a breakdown window and a Bad filter
-- One line per ticker over several accounts (merge icon)
+- One line per ticker over several accounts (merge icon right after the Positions tab)
 - Sort and filter every column: AND, OR, NOT, empty, column types
 - Take profit notice when a held position closes back below a swept high
 - Qualified column and market cap size pick list
@@ -106,6 +107,7 @@ Live: https://daggerok.github.io/accounts/
 - Одно дерево охвата: All -> Fidelity -> группы -> счета, All -> ADP -> 401k (чипы источников денег) и Work (зарплата)
 - Страницы видны, только когда под отмеченным есть данные
 - 👀 просит скрипт прочитать, 📖 открывает Гайд
+- 🔍 после Сводки в панели вкладок открывает панель «Скринеры» (🔍, ✕ или Esc закрывают её): Funds и Stocks, по умолчанию включены обе
 
 **Сводка**
 - Карточки: лидеры роста и падения в % или $, счета по стоимости или P&L, ближайшие дивиденды с DRIP к докупке, тикеры у 52-недельного максимума или минимума, доход
@@ -119,7 +121,7 @@ Live: https://daggerok.github.io/accounts/
 - Диапазоны цены (1W - 10Y), уровни свечей и сметания (предыдущий день, неделя, месяц, квартал, год, исторический максимум)
 - Все TR % и Все TR $: твой собственный итоговый доход по тикеру с первой покупки бумаг, которые ты держишь, по твоим операциям: покупки, продажи, дивиденды, DRIP, комиссии
 - Критерии, показатели и оценка компаундера по тикеру, окно разбора и фильтр «Плохо»
-- Одна строка на тикер по нескольким счетам (значок слияния)
+- Одна строка на тикер по нескольким счетам (значок слияния сразу после вкладки «Позиции»)
 - Сортировка и фильтр каждой колонки: И, ИЛИ, НЕ, пусто, типы колонок
 - Уведомление о фиксации прибыли, когда позиция закрылась ниже смахнутого максимума
 - Колонка Qualified и список размеров капитализации
