@@ -1,0 +1,44 @@
+/// <reference types="bun" />
+/// <reference types="node" />
+/// <reference lib="esnext" />
+// A TR cell of Positions (plan personal-perf-columns section 11, UI tests): a number in its colour with the start day in
+// the tooltip, "--" with the reason when there is none. Made-up data only (ticker DEMO, account A)
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import type { Position } from '../../shared/model';
+import type { Txn } from '../../shared/transactions';
+
+beforeAll(() => {
+  GlobalRegistrator.register({ url: 'http://localhost:1237/' });
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+});
+afterAll(() => GlobalRegistrator.unregister());
+
+const tx = (p: Partial<Txn>): Txn => ({ account: 'A', date: '', mnemonic: '', cat: '', sub: '', dir: '', symbol: 'DEMO', qty: 0, net: 0, desc: '', cancelled: false, ...p });
+const rows = [tx({ date: '2026-04-14', cat: 'TR', sub: 'BY', mnemonic: 'BOT', qty: 10, net: -1000, price: 100 }), tx({ date: '2026-09-15', cat: 'DV', sub: 'VP', mnemonic: 'DIV', net: 12 })];
+const position = (quantity: number): Position => ({ account: 'A', kind: 'position', symbol: 'DEMO', description: 'DEMO FUND', quantity, currentValue: 1100, fields: {} });
+
+test('an ok cell shows the percent in its colour with the start day; a cell without a number shows -- and why', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { TrCell } = await import('./TrCell');
+  const { trIndex, withTr } = await import('../app/total-return');
+  const [ok, short] = withTr([position(10), position(11)], trIndex(rows), () => new Set(['A']), ['All'], '2026-12-14', () => null);
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  await act(async () => root.render(<div>
+    <span data-cell="pct"><TrCell p={ok!} period="All" unit="pct" /></span>
+    <span data-cell="usd"><TrCell p={ok!} period="All" unit="usd" /></span>
+    <span data-cell="qty"><TrCell p={short!} period="All" unit="pct" /></span>
+  </div>));
+  const pct = document.querySelector('[data-cell="pct"] span')!;
+  expect(pct.textContent).toBe('+11.20%');
+  expect(pct.className).toBe('gain');
+  expect(pct.getAttribute('title')).toContain('Apr-14-2026');
+  expect(pct.getAttribute('title')).toContain('+$112.00');
+  expect(document.querySelector('[data-cell="usd"] span')!.textContent).toBe('+$112.00');
+  const qty = document.querySelector('[data-cell="qty"] span')!;
+  expect(qty.textContent).toBe('--');
+  expect(qty.getAttribute('title')).toBe('the transactions do not add up to the shares held: the next transactions read usually fixes it');
+  await act(async () => root.unmount());
+});

@@ -4,7 +4,7 @@
 import { expect, test } from 'bun:test';
 import { BALANCE_HISTORY_ANSWER } from './fixtures/recorded';
 import { checkBalanceHistory } from './contract';
-import { ALL_PERIODS, coversPeriod, shortestFirst, columnsAt, nearestIndex, resampleAt, chartLevels, chartLevelsShown, periodAlias, withZeroStart, periodGain, periodLabel, periodsFor, shownPeriod, resample, valueRange, combine, mergeHistory, historyRange, parseBalanceHistory, periodSlice, type Period, type Point } from './history';
+import { ALL_PERIODS, CHART_PERIODS, coversPeriod, dietzWeight, periodBefore, shortestFirst, columnsAt, nearestIndex, resampleAt, chartLevels, chartLevelsShown, periodAlias, withZeroStart, periodGain, periodLabel, periodsFor, shownPeriod, resample, valueRange, combine, mergeHistory, historyRange, parseBalanceHistory, periodSlice, type Period, type Point } from './history';
 
 // weekdays only, like market closes, from 2025-10-15 to 2026-11-20 (a Friday), value = day number
 function closes(from: string, to: string): Point[] {
@@ -44,7 +44,7 @@ test('only the year periods the series covers, then All; a chosen period it lack
   const months = ['2023-07-31', '2024-07-31', '2025-07-31', '2026-10-31', '2026-11-27'].map((date, i) => ({ date, value: i }));
   expect(years(months)).toEqual(['1Y', '2Y', '3Y', 'All']);
   // too short to judge: every period
-  expect(periodsFor([])).toHaveLength(ALL_PERIODS.length);
+  expect(periodsFor([])).toHaveLength(CHART_PERIODS.length);
 });
 
 test('periods start at the right close', () => {
@@ -282,4 +282,30 @@ test('a recorded BalanceHistory answer: oldest first, the point that is not a da
     { date: '2026-11-20', value: 1525.5 },
   ]);
   expect(checkBalanceHistory(BALANCE_HISTORY_ANSWER).map((f) => f.problem)).toEqual(['2 of 6 points are not { value: number, date: MM/DD/YYYY }']);
+});
+
+test('6MTD/2QTD and 9MTD/3QTD (owner 2026-12-14): in the list right before their interval, not on the balance charts yet', () => {
+  expect(periodLabel('6MTD')).toBe('6MTD/2QTD');
+  expect(periodLabel('9MTD')).toBe('9MTD/3QTD');
+  expect(periodLabel('9MTD', true)).toBe('9MTD');
+  expect(periodAlias('2QTD')).toBe('6MTD');
+  expect(periodAlias('3QTD')).toBe('9MTD');
+  expect(ALL_PERIODS.indexOf('6MTD') + 1).toBe(ALL_PERIODS.indexOf('6M'));
+  expect(ALL_PERIODS.indexOf('9MTD') + 1).toBe(ALL_PERIODS.indexOf('3Q'));
+  expect(periodsFor([])).not.toContain('6MTD');
+  expect(periodsFor([])).not.toContain('9MTD');
+  expect(periodsFor(closes('2015-01-02', '2026-11-20'))).not.toContain('6MTD');
+});
+
+test('periodBefore: the day a period begins, one rule for the charts and the TR columns', () => {
+  const ps: Period[] = ['WTD', '1W', 'MTD', '1M', 'QTD', '1Q', '6MTD', '6M', '9MTD', '3Q', 'YTD', '1Y', 'All'];
+  expect(ps.map((p) => periodBefore(p, '2026-12-14'))).toEqual(['2026-12-14', '2026-12-08', '2026-12-01', '2026-11-15', '2026-10-01', '2026-09-15', '2026-07-01', '2026-06-15', '2026-04-01', '2026-03-15', '2026-01-01', '2025-12-15', '']);
+  expect(['2026-10-15', '2026-11-16'].map((d) => [periodBefore('6MTD', d), periodBefore('9MTD', d)])).toEqual([['2026-07-01', '2026-04-01'], ['2026-07-01', '2026-04-01']]);
+  expect([periodBefore('6MTD', '2027-01-20'), periodBefore('9MTD', '2027-01-20')]).toEqual(['2026-10-01', '2026-07-01']);
+  expect(periodBefore('3D', '2026-12-14')).toBe('');
+});
+
+test('dietzWeight: the share of the period a flow was in', () => {
+  expect(dietzWeight('2026-06-14', '2025-12-14', '2026-12-14')).toBeCloseTo(183 / 365, 10);
+  expect(dietzWeight('2025-12-01', '2025-12-14', '2026-12-14')).toBe(1);
 });

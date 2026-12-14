@@ -1,0 +1,41 @@
+/// <reference lib="esnext" />
+// The words of the TR columns (plan personal-perf-columns section 7.4): the names, the header hints and the cell
+// tooltips, functions so a switch of the language takes effect (like RANGE_HINT() in ui/RangeHints.ts). Every t() key is
+// a plain literal (i18n.test.ts)
+import type { Position } from '../../shared/model';
+import { periodLabel } from '../../shared/history';
+import type { TrPeriod } from '../app/total-return';
+import { t } from '../app/i18n';
+import { signedPct, signedUsd, siteDate, usd } from '../app/format';
+
+/** the column name: Summary's chip text of the period plus the suffix (as the chip of the balance chart, ui/BalanceChart.tsx) */
+export const trLabel = (period: TrPeriod, unit: 'pct' | 'usd'): string => `${period === 'All' ? t('All') : periodLabel(period)} TR ${unit === 'pct' ? '%' : '$'}`;
+
+/** the header hint: what the number is, in plain words */
+export const TR_HINT = (period: TrPeriod, unit: 'pct' | 'usd'): string => (unit === 'usd'
+  ? t("{name}: your own total return in this ticker since the first buy of the shares you still hold, in dollars: what they are worth now, minus what you paid for buys, plus what sales brought and the dividends you got, fees taken off. A reinvested dividend counts once: as a dividend and as a buy. Sold out and bought again starts at the new buy. Facts from your transactions, no forecast. Fidelity's Total $ has no sales already made and no dividends; in retirement accounts a reinvested dividend is in it as growth", { name: trLabel(period, unit) })
+  : t('{name}: the same result as a percent of your own money at work in the ticker: each buy counts for the part of the time it was in, each sale takes its money out the same way (Modified Dietz); dividends are a result, also when reinvested. Not annualized. No percent when almost all the money left early: then only the dollars tell', { name: trLabel(period, unit) }));
+
+/** the cell tooltip: the start day, the dollars and the base of a number, else why there is none */
+export function trTitle(p: Position, period: TrPeriod): string {
+  const c = p.tr?.[period];
+  if (!c) return '';
+  const date = siteDate(c.day);
+  switch (c.why) {
+    case 'ok': {
+      const x = c.parts ?? {};
+      return [
+        t('since {date}, the first buy of this holding', { date: siteDate(c.from ?? undefined) }),
+        t('worth now {value} − bought {bought} + sold {sold} + dividends and other payments {income} (of them reinvested {reinvested}) = {usd}', { value: usd(x.value), bought: usd(x.bought), sold: usd(x.sold), income: signedUsd(x.income), reinvested: usd(x.reinvested), usd: signedUsd(c.usd) }),
+        ...(c.pct === null ? [] : [t('over {base} of your money at work = {pct}', { base: usd(c.base), pct: signedPct(c.pct) })]),
+      ].join('\n');
+    }
+    case 'noRows': return t('no transactions of this ticker were read');
+    case 'qty': return t('the transactions do not add up to the shares held: the next transactions read usually fixes it');
+    case 'uncovered': return t('bought before the transactions history begins');
+    case 'corporate': return t('a split or another corporate action on {date}: no number until its kind is known', { date });
+    case 'inkind': return t('shares moved in or out on {date} with no price', { date });
+    case 'noValue': return t('no current value');
+    default: return ''; // noClose: its words come with the periods that need a start price (plan section 9)
+  }
+}

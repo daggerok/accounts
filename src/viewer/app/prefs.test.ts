@@ -226,8 +226,8 @@ test('version 14 without 1Y range in the saved order: 52W range % after the near
 });
 
 test('version 15 (owner 2026-12-07): the candle levels, ATH % and Sweep come hidden once, after our ranges; a later choice is kept', () => {
-  expect(COLUMNS_V).toBe(15);
-  expect(DEFAULT_PREFS.columnsV).toBe(15);
+  expect(COLUMNS_V).toBe(16);
+  expect(DEFAULT_PREFS.columnsV).toBe(16);
   expect(NEW_COLUMNS_BY_V[15]).toEqual(CANDLES_15);
   CANDLES_15.forEach((k) => expect(DEFAULT_PREFS.hidden).toContain(k));
   // the owner's view of version 14: the twelve hidden once, nothing else moves
@@ -237,4 +237,19 @@ test('version 15 (owner 2026-12-07): the candle levels, ATH % and Sweep come hid
   expect(from14.columns).toEqual(v14.columns);
   // turned on after version 15: stays on
   expect(load(JSON.stringify({ ...from14, hidden: ['sector'] })).hidden).toEqual(['sector']);
+});
+
+test('version 16 (owner 2026-12-14): All TR % and All TR $ come shown, right after Sweep; a later choice is kept', () => {
+  expect(DEFAULT_PREFS.hidden).not.toContain('trAllPct');
+  expect(DEFAULT_PREFS.hidden).not.toContain('trAllUsd');
+  // a view saved at version 15 with Sweep in its order: the two right after it, shown
+  const v15 = { columns: ['symbol', 'dripAdj', 'athPct', 'sweep', 'todayGlPct', 'trAllUsd', 'lastPrice'], hidden: ['sector'], columnsV: 15 };
+  const from15 = load(JSON.stringify(v15));
+  expect(from15.columns).toEqual(['symbol', 'dripAdj', 'athPct', 'sweep', 'trAllPct', 'trAllUsd', 'todayGlPct', 'lastPrice']);
+  expect(from15.hidden).toEqual(['sector']);
+  expect(from15.columnsV).toBe(16);
+  // moved or hidden by the owner after version 16: stays so
+  const mine = { ...from15, hidden: ['sector', 'trAllPct'], columns: ['trAllUsd', ...from15.columns.filter((k) => k !== 'trAllUsd')] };
+  expect(load(JSON.stringify(mine)).hidden).toEqual(['sector', 'trAllPct']);
+  expect(load(JSON.stringify(mine)).columns).toEqual(mine.columns);
 });

@@ -80,14 +80,20 @@ export function combine(history: History | undefined, accounts: string[]): Point
 /** every step, shortest first (in a typical moment: periodsFor orders them by the series' own last day), on the card and in its ⤢ copy alike (owner 2026-11-28: the card shows the whole list too
  * and scrolls sideways for what does not fit) */
 // 2Q is 6M and 3Q is 9M: one chip each, 6M/2Q and 9M/3Q (owner 2026-11-24)
-export const ALL_PERIODS = ['1D', '2D', '3D', 'WTD', '1W', '2W', '3W', 'MTD', '1M', '2M', '3M', 'QTD', '1Q', '4M', '5M', '6M', '7M', '8M', '3Q', '10M', '11M', 'YTD', '1Y', '2Y', '3Y', '5Y', '10Y', 'All'] as const;
+// 6MTD and 9MTD (owner 2026-12-14, plan personal-perf-columns): this quarter so far plus one (2QTD) or two (3QTD) full
+// quarters before it, each right before its interval
+export const ALL_PERIODS = ['1D', '2D', '3D', 'WTD', '1W', '2W', '3W', 'MTD', '1M', '2M', '3M', 'QTD', '1Q', '4M', '5M', '6MTD', '6M', '7M', '8M', '9MTD', '3Q', '10M', '11M', 'YTD', '1Y', '2Y', '3Y', '5Y', '10Y', 'All'] as const;
 // 5Y, 10Y and All (owner 2026-11-30: "In addition to 3Y add 5Y 10Y and All", on both Summary pages); All = the whole series
-const LABELS: Partial<Record<string, string>> = { '6M': '6M/2Q', '3Q': '9M/3Q' };
+const LABELS: Partial<Record<string, string>> = { '6MTD': '6MTD/2QTD', '6M': '6M/2Q', '9MTD': '9MTD/3QTD', '3Q': '9M/3Q' };
 /** the chip text of a period names both (6M/2Q, 9M/3Q); `short` is for a sentence (9M balance change) */
 export const periodLabel = (p: string, short = false): string => (short ? (p === '3Q' ? '9M' : p) : LABELS[p] ?? p);
 /** a period saved before the merge */
-export const periodAlias = (p: string): string => (p === '2Q' ? '6M' : p === '9M' ? '3Q' : p);
+export const periodAlias = (p: string): string => (p === '2Q' ? '6M' : p === '9M' ? '3Q' : p === '2QTD' ? '6MTD' : p === '3QTD' ? '9MTD' : p);
 export type Period = (typeof ALL_PERIODS)[number];
+// on the TR columns of Positions only; the balance charts get them in a PR of their own (owner 2026-12-14): delete this list then
+const CHART_LATER: readonly string[] = ['6MTD', '9MTD'];
+/** the periods of the balance charts: ALL_PERIODS without CHART_LATER */
+export const CHART_PERIODS: readonly Period[] = ALL_PERIODS.filter((p) => CHART_LATER.indexOf(p) < 0);
 
 // a year period counts as covered when the series starts no later than a week after its start: a series that begins on
 // the Monday after a weekend start still covers it
@@ -117,10 +123,10 @@ export function shortestFirst<P extends string>(periods: readonly P[], startOf: 
  * point of its change on this series (periodSlice)
  */
 export function periodsFor(series: Point[]): Period[] {
-  if (series.length < 2) return ALL_PERIODS.slice();
+  if (series.length < 2) return CHART_PERIODS.slice();
   const first = series[0]!.date;
   const last = series[series.length - 1]!.date;
-  return shortestFirst(ALL_PERIODS.filter((p) => coversPeriod(first, last, p)), (p) => (p === 'All' ? '' : periodSlice(series, p)[0]!.date));
+  return shortestFirst(CHART_PERIODS.filter((p) => coversPeriod(first, last, p)), (p) => (p === 'All' ? '' : periodSlice(series, p)[0]!.date));
 }
 /** the period drawn: the chosen one when the series has it, else All (the choice stays saved for a longer series) */
 export const shownPeriod = (series: Point[], chosen: Period): Period => oneOf(periodsFor(series), chosen, 'All');
@@ -134,6 +140,27 @@ const utc = (s: string) => new Date(`${s}T00:00:00Z`);
  */
 // the days a daily series may lack between two closes and still count n closes as n days (a weekend and a holiday)
 const DAYS_SLACK = 5;
+/**
+ * The day a period that ends on `last` begins: its base is the last close BEFORE this day. WTD, MTD, QTD, YTD: the Monday
+ * of the week, the first day of the month, quarter or year; 6MTD and 9MTD: the first day of the quarter one or two back;
+ * the rolling ones: the day after that many weeks, months, quarters or years back. '' for All and for the nD periods.
+ * ONE rule for the balance charts (periodSlice) and the TR columns (app/total-return.ts)
+ */
+export function periodBefore(period: Period, last: string): string {
+  if (period === 'All' || /^\d+D$/.test(period)) return '';
+  const d = utc(last);
+  const quarter = `${last.slice(0, 5)}${String(Math.floor(d.getUTCMonth() / 3) * 3 + 1).padStart(2, '0')}-01`;
+  if (period === 'WTD') return addDays(last, -((d.getUTCDay() + 6) % 7));
+  if (period === 'MTD') return `${last.slice(0, 8)}01`;
+  if (period === 'QTD') return quarter;
+  if (period === 'YTD') return `${last.slice(0, 4)}-01-01`;
+  if (period === '6MTD') return addMonths(quarter, -3);
+  if (period === '9MTD') return addMonths(quarter, -6);
+  const n = Number(period.slice(0, -1));
+  const unit = period.slice(-1);
+  const back = unit === 'W' ? addDays(last, -7 * n) : unit === 'M' ? addMonths(last, -n) : unit === 'Q' ? addMonths(last, -3 * n) : addMonths(last, -12 * n);
+  return addDays(back, 1); // on or before `back`
+}
 export function periodSlice(series: Point[], period: Period): Point[] {
   if (series.length < 2 || period === 'All') return series.slice();
   const lastDate = series[series.length - 1]!.date;
@@ -149,18 +176,7 @@ export function periodSlice(series: Point[], period: Period): Point[] {
     for (let i = series.length - 2; i >= 0; i--) { if (series[i]!.date <= floor) { byDate = i; break; } }
     return series.slice(Math.max(byCount, Math.min(byDate, series.length - 2)));
   }
-  let before: string; // base = the last point with date < before
-  const d = utc(lastDate);
-  if (period === 'WTD') before = addDays(lastDate, -((d.getUTCDay() + 6) % 7));
-  else if (period === 'MTD') before = `${lastDate.slice(0, 8)}01`;
-  else if (period === 'QTD') before = `${lastDate.slice(0, 5)}${String(Math.floor(d.getUTCMonth() / 3) * 3 + 1).padStart(2, '0')}-01`;
-  else if (period === 'YTD') before = `${lastDate.slice(0, 4)}-01-01`;
-  else {
-    const n = Number(period.slice(0, -1));
-    const unit = period.slice(-1);
-    const back = unit === 'W' ? addDays(lastDate, -7 * n) : unit === 'M' ? addMonths(lastDate, -n) : unit === 'Q' ? addMonths(lastDate, -3 * n) : addMonths(lastDate, -12 * n);
-    before = addDays(back, 1); // on or before `back`
-  }
+  const before = periodBefore(period, lastDate); // base = the last point with date < before
   let base = 0;
   for (let i = series.length - 1; i >= 0; i--) { if (series[i]!.date < before) { base = i; break; } }
   return series.slice(base);
@@ -186,11 +202,13 @@ export function periodGain(series: Point[], flows: readonly { date: string; net:
   const put = inside.reduce((s, f) => s + f.net, 0);
   const change = Math.round((to.value - from.value - put) * 100) / 100;
   const start = period === 'All' ? inside.reduce((d, f) => (f.date < d ? f.date : d), slice[0]!.date) : from.date;
-  const span = Math.max(1, dayGap(start, to.date));
-  const base = from.value + inside.reduce((s, f) => s + f.net * Math.min(1, dayGap(f.date, to.date) / span), 0);
+  const base = from.value + inside.reduce((s, f) => s + f.net * dietzWeight(f.date, start, to.date), 0);
   return { from, to, change, pct: base > 0 ? (change / base) * 100 : null };
 }
-const dayGap = (a: string, b: string): number => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+/** the days from `a` to `b` (minus when `b` is earlier) */
+export const dayGap = (a: string, b: string): number => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+// the share of a period a flow was in (Modified Dietz); a flow on or before the start weighs 1
+export const dietzWeight = (day: string, start: string, end: string): number => Math.min(1, dayGap(day, end) / Math.max(1, dayGap(start, end)));
 
 /** the balance change of a period of a series; null when the series is too short */
 

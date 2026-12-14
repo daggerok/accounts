@@ -64,7 +64,7 @@ test('Positions: our range % columns right after the DRIPs in ascending order, 5
   // the defaults (owner 2026-12-07): 52W range % right after the DRIPs, Fidelity's 52W range and the other eight hidden
   const first = headKeys();
   // owner 2026-12-12: no DRIP by default, so 52W range % follows Symbol
-  expect(first.slice(first.indexOf('symbol'), first.indexOf('symbol') + 3)).toEqual(['symbol', 'range52Pct', 'todayGlPct']);
+  expect(first.slice(first.indexOf('symbol'), first.indexOf('symbol') + 3)).toEqual(['symbol', 'range52Pct', 'trAllPct']);
   expect(first).not.toContain('dripAdj');
   expect(first).not.toContain('high52');
   RANGE_WINDOWS.filter((w) => w !== '1Y').forEach((w) => expect(first).not.toContain(`range${w.toLowerCase()}`));
@@ -84,7 +84,7 @@ test('Positions: our range % columns right after the DRIPs in ascending order, 5
   await act(async () => { setPrefs({ hidden: DEFAULT_PREFS.hidden.filter((k) => !k.startsWith('range') && k !== 'dripAdj') }); });
   const keys = headKeys();
   const at = (key: string) => keys.indexOf(key);
-  expect(keys.slice(at('dripAdj'), at('dripAdj') + 11)).toEqual(['dripAdj', 'range1w', 'range1m', 'range1q', 'range6m', 'range52Pct', 'range2y', 'range3y', 'range5y', 'range10y', 'todayGlPct']);
+  expect(keys.slice(at('dripAdj'), at('dripAdj') + 11)).toEqual(['dripAdj', 'range1w', 'range1m', 'range1q', 'range6m', 'range52Pct', 'range2y', 'range3y', 'range5y', 'range10y', 'trAllPct']);
   expect(document.querySelector('[data-positions-head] th[data-col="range1m"]')!.textContent).toStartWith('1M range %');
   // only 1W tells how to find a new weekly low by closes
   expect(hint('range1w').split('\n').pop()).toBe('=0 - at or under every daily close of the last 7 days: a new 1-week low by closes');
@@ -98,11 +98,12 @@ test('Positions: our range % columns right after the DRIPs in ascending order, 5
   expect(titles).toContain('prices since Mar-05-2025: under 2 years');
   expect(titles).toContain('no price history for this symbol yet');
   // the dividers follow the sections of the columns window: none between the DRIPs and the ranges (two different topic sections, both ours),
-  // one where Gain/loss starts after 10Y range
+  // none between 10Y range and the TR columns (ours too), one where Gain/loss starts after All TR $
   const dividers = document.querySelector('style[data-dividers]')!.textContent!;
   expect(dividers).not.toContain(`nth-child(${at('range1w') + 1})`);
   expect(dividers).not.toContain(`nth-child(${at('range10y') + 1})`);
-  expect(dividers).toContain(`nth-child(${at('range10y') + 2})`);
+  expect(dividers).not.toContain(`nth-child(${at('range10y') + 2})`);
+  expect(dividers).toContain(`nth-child(${at('trAllUsd') + 2})`);
   await act(async () => { lang.set('ru'); });
   expect(document.querySelector('[data-positions-head] th[data-col="range1m"]')!.textContent).toStartWith('Диапазон 1М %');
   expect(document.querySelector('[data-positions-head] th[data-col="range52Pct"]')!.textContent).toStartWith('Диапазон 52 нед. %');
