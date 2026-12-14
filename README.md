@@ -24,7 +24,7 @@ Live: https://daggerok.github.io/accounts/
 **Navbar**
 - One scope tree: All -> Fidelity -> groups -> accounts, All -> ADP -> 401k (money-source chips) and Work (pay)
 - Pages shown only when there is data under what is ticked
-- Cmd+R or 👀 asks the script for a read, 📖 opens the Guide
+- 👀 asks the script for a read, 📖 opens the Guide
 
 **Summary**
 - Cards: movers by % or $, accounts by value or P&L, upcoming dividends with DRIP to buy, tickers near a 52-week high or low, income
@@ -51,7 +51,7 @@ Live: https://daggerok.github.io/accounts/
 - ⬇ Export of the watchlist as text, TradingView list, CSV or clipboard
 
 **Taxes**
-- Fidelity tax summary per taxable account, tax split of income, tax settings
+- Fidelity tax summary per taxable account; the income tax split shows on Summary, tax settings are in Settings
 
 **ADP 401k**
 - Summary: balance and chart, gain against contributions, contributions by source, earnings, fund held, tax and fund allocation, contribution rates
@@ -79,7 +79,7 @@ Live: https://daggerok.github.io/accounts/
 **Навбар**
 - Одно дерево охвата: All -> Fidelity -> группы -> счета, All -> ADP -> 401k (чипы источников денег) и Work (зарплата)
 - Страницы видны, только когда под отмеченным есть данные
-- Cmd+R или 👀 просит скрипт прочитать, 📖 открывает Гайд
+- 👀 просит скрипт прочитать, 📖 открывает Гайд
 
 **Сводка**
 - Карточки: лидеры роста и падения в % или $, счета по стоимости или P&L, ближайшие дивиденды с DRIP к докупке, тикеры у 52-недельного максимума или минимума, доход
@@ -106,7 +106,7 @@ Live: https://daggerok.github.io/accounts/
 - ⬇ Экспорт списка: текст, список TradingView, CSV или буфер обмена
 
 **Налоги**
-- Налоговая сводка Fidelity по налогооблагаемым счетам, разбор дохода по налогам, налоговые настройки
+- Налоговая сводка Fidelity по налогооблагаемым счетам; разбор дохода по налогам виден на Сводке, налоговые настройки - в настройках
 
 **ADP 401k**
 - Сводка: баланс и график, прибыль относительно взносов, взносы по источникам, доходы, фонд, распределение по налогам и фондам, ставки взносов
