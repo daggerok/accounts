@@ -2,12 +2,12 @@
 /// <reference lib="esnext" />
 // Made-up rows only (ticker DEMO, accounts A and B), the worked examples of plan personal-perf-columns section 4 and the
 // tests T0 to T17 of its section 11; the mergers of plan tr-mergers-link (old security DEMOOLD, cusips 000000000 and
-// 111111111), its tests M1 to M10
+// 111111111), its tests M1 to M10; its splits (DST rows), tests S1 to S9
 import { expect, test } from 'bun:test';
 import type { Txn } from '../../shared/transactions';
 import type { Position } from '../../shared/model';
 import { ALL_PERIODS } from '../../shared/history';
-import { TR_PERIODS, trBaseDay, trDq, trIndex, trIsMove, trKey, trLedger, trMergerFrom, trRowKind, trTotal, totalReturn, withTr, type TrCell, type TrPeriod } from './total-return';
+import { TR_PERIODS, trBaseDay, trDq, trIndex, trIsMove, trKey, trLedger, trMergerFrom, trRowKind, trSplitFactor, trSplits, trTotal, totalReturn, withTr, type TrCell, type TrPeriod } from './total-return';
 
 const today = '2026-12-14';
 const tx = (p: Partial<Txn>): Txn => ({ account: 'A', date: '', mnemonic: '', cat: '', sub: '', dir: '', symbol: 'DEMO', qty: 0, net: 0, desc: '', cancelled: false, ...p });
@@ -21,9 +21,10 @@ const xout = (date: string, qty: number, account = 'A'): Txn => tx({ account, da
 const split = (date: string, qty: number): Txn => tx({ date, cat: 'CA', sub: 'SP', mnemonic: 'SPL', qty });
 type Closes = Record<string, number>;
 const cell = (rows: Txn[], qty: number | undefined, value: number | undefined, period: TrPeriod, closes: Closes = {}, scope: string[] = ['A'], day = today): TrCell =>
-  totalReturn({ symbol: 'DEMO', rows: trLedger(rows, new Set(scope), day), qty, value, period, today: day, closeOn: (_s, d) => closes[d] ?? null });
+  totalReturn({ symbol: 'DEMO', rows: trLedger(rows, new Set(scope), day), qty, value, period, today: day, closeOn: (_s, d) => closes[d] ?? null, splits: trSplits(rows, 'DEMO', day) });
 const run = (rows: Txn[], qty: number | undefined, value: number | undefined, period: TrPeriod, closes: Closes = {}): TrCell => cell(rows, qty, value, period, closes);
 const T4 = [buy('2026-04-14', 10, -1000, 100), div('2026-09-15', 12)];
+const dst = (date: string, qty: number, account = 'A'): Txn => tx({ account, date, cat: 'IA', sub: 'DS', mnemonic: 'DST', qty, desc: 'DISTRIBUTION DEMO INC (DEMO) (Cash)' });
 const OLD = '000000000';
 const old = (p: Partial<Txn>): Txn => tx({ symbol: '', cusip: OLD, ...p });
 const oldBuy = (date: string, qty: number, net: number, account = 'A'): Txn => old({ account, date, cat: 'IA', sub: 'BY', qty, net });
@@ -329,4 +330,59 @@ test('M10: periods: a merger before the base day is in the start value, one insi
   expect([m9.why, m9.day]).toEqual(['mergerPeriod', '2026-06-01']);
   const ytd = cell(rows, 8, 1200, 'YTD');
   expect([ytd.usd, ytd.from]).toEqual([320, '2026-01-05']);
+});
+
+test('S1: a DST row is a split, the old CA SP SPL row stays corporate', () => {
+  expect([trRowKind(dst('2026-06-01', 30)), trRowKind(split('2026-06-01', 10))]).toEqual(['split', 'corporate']);
+});
+
+test('S2: the splits of a ticker and the factor of a day', () => {
+  const b = buy('2026-02-02', 10, -1000);
+  expect(trSplits([b, dst('2026-06-01', 30)], 'DEMO', today)).toEqual([{ day: '2026-06-01', ratio: 4 }]);
+  const two = trSplits([b, tx({ account: 'B', date: '2026-02-03', cat: 'TR', sub: 'BY', mnemonic: 'BOT', qty: 0.003, net: -1 }), dst('2026-06-01', 30), dst('2026-06-01', 0.008, 'B')], 'DEMO', today);
+  expect(two.length).toBe(1);
+  expect(two[0]!.ratio).toBeCloseTo(4, 3);
+  const sp = [{ day: '2026-06-01', ratio: 4 }, { day: '2026-09-01', ratio: 2 }];
+  expect(['2026-01-01', '2026-06-01', '2026-07-01', '2026-09-01'].map((d) => trSplitFactor(sp, d))).toEqual([8, 2, 2, 1]);
+});
+
+test('S3 (example 3): a move before a split is priced at the adjusted close', () => {
+  const c = cell([xin('2026-03-02', 10, 'B'), dst('2026-06-01', 30, 'B')], 40, 1300, 'All', { '2026-03-02': 30 }, ['B']);
+  expect([c.usd, c.base, c.from, c.parts?.moved]).toEqual([100, 1200, '2026-03-02', -1200]);
+  expect(c.pct).toBeCloseTo(8.3333, 3);
+});
+
+test('S4: a move with its own price takes no factor', () => {
+  const c = cell([{ ...xin('2026-03-02', 10, 'B'), price: 120 }, dst('2026-06-01', 30, 'B')], 40, 1300, 'All', {}, ['B']);
+  expect([c.usd, c.base]).toEqual([100, 1200]);
+});
+
+test('S5: the start value of a period takes the split factor', () => {
+  const c = cell([buy('2026-02-02', 10, -1000), dst('2026-07-01', 10)], 20, 1200, '6M', { '2026-06-14': 55 });
+  expect([c.usd, c.base, c.clamped]).toEqual([100, 1100, false]);
+  expect(c.pct).toBeCloseTo(9.0909, 3);
+});
+
+test('S6: a split as the first row of a holding: no number', () => {
+  const c = cell([dst('2026-06-01', 10)], 10, 1200, 'All');
+  expect([c.why, c.day]).toEqual(['corporate', '2026-06-01']);
+});
+
+test('S7: a split later in a holding changes nothing', () => {
+  const c = cell([buy('2026-02-02', 10, -1000), dst('2026-06-01', 10)], 20, 1200, 'All');
+  expect(c.usd).toBe(200);
+  expect(c.pct).toBe(20);
+});
+
+test('S8: a split whose ratio cannot be worked out: no number', () => {
+  const c = cell([xin('2026-03-02', 10, 'B'), dst('2026-06-01', 30, 'C')], 10, 1300, 'All', { '2026-03-02': 30 }, ['B']);
+  expect([c.why, c.day]).toEqual(['corporate', '2026-06-01']);
+});
+
+test('S9: a split of the old security inside a carried merger', () => {
+  const rows = [oldBuy('2026-01-05', 5, -1000), old({ date: '2026-03-02', cat: 'IA', sub: 'DS', mnemonic: 'DST', qty: 5 }), merOut('2026-06-01', -10, 100), merIn('2026-06-01', 8)];
+  const c = cell(chained(rows), 8, 1200, 'All');
+  expect([c.usd, c.merger?.carried]).toEqual([300, true]);
+  expect(c.base).toBeCloseTo(942.8571, 3);
+  expect(c.pct).toBeCloseTo(31.8182, 3);
 });
