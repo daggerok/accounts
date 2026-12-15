@@ -8,7 +8,9 @@ import { pillStyle, roundClass } from './Pills';
 import { RemoveButton } from './RemoveButton';
 import { ArrowDownIcon, ArrowUpIcon } from './icons';
 
-const BTN = 'hit rounded-md px-2 py-0.5 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800';
+const BTN = 'hit rounded-full bg-slate-100 px-3.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200 disabled:opacity-40 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700';
+const PRIMARY = 'hit rounded-full px-3.5 py-1 text-xs font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40 dark:text-slate-900';
+const LABEL = 'text-[11px] font-semibold uppercase tracking-wider text-slate-400';
 const KEYS = (): string[] => COLUMNS().map((c) => c.key);
 const FILTER_KEYS = (): string[] => COLUMNS().filter((c) => !c.noFilter).map((c) => c.key);
 
@@ -21,19 +23,20 @@ export function ScreenEditor({ id, def, changed, own, onChange, onReset, onSave,
 }) {
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState('');
-  const row = 'grid grid-cols-[max-content_1fr] items-center gap-x-4 gap-y-1';
+  const row = 'grid grid-cols-[5.5rem_1fr] items-center gap-x-4 gap-y-1';
   const filters = Object.keys(def.filters);
   const free = FILTER_KEYS().filter((k) => filters.indexOf(k) < 0);
   const left = KEYS().filter((k) => def.show.indexOf(k) < 0);
   return (
-    <div id={`screen-${id}-details`} className="flex flex-col gap-2 px-[var(--panel-pad-x)] pb-3 pl-[calc(var(--panel-pad-x)+2.25rem)] text-xs">
+    <div id={`screen-${id}-details`} className="px-[var(--panel-pad-x)] pb-3 pl-[calc(var(--panel-pad-x)+2.25rem)] text-xs">
+    <div className="flex flex-col gap-4 rounded-2xl bg-slate-50 p-4 ring-1 ring-inset ring-slate-200/80 dark:bg-slate-800/30 dark:ring-slate-700/60">
       <div className={row}>
-        <span className="self-start pt-1 text-muted">{t('Filters')}</span>
-        <div className="flex flex-col gap-1">
+        <span className={`${LABEL} self-start pt-2`}>{t('Filters')}</span>
+        <div className="flex flex-col gap-2">
           {filters.map((k) => (
             <div key={k} className="flex items-center gap-2" data-filter={k}>
               <RemoveButton label={`${t('Remove')} ${columnLabel(k)}`} onClick={() => onChange(dropFilter(def, k))} />
-              <span className="w-28 flex-none truncate">{columnLabel(k)}</span>
+              <span className="w-28 flex-none truncate font-medium text-slate-700 dark:text-slate-200">{columnLabel(k)}</span>
               <input className={`${FIELD_CLASS} min-w-0 flex-1`} aria-label={`${t('Filter of')} ${columnLabel(k)}`} value={def.filters[k]} onChange={(e) => onChange(setFilter(def, k, e.target.value))} />
             </div>
           ))}
@@ -41,7 +44,7 @@ export function ScreenEditor({ id, def, changed, own, onChange, onReset, onSave,
         </div>
       </div>
       <div className={row}>
-        <span className="text-muted">{t('Sort')}</span>
+        <span className={LABEL}>{t('Sort')}</span>
         <div className="flex items-center gap-2">
           {def.sort === null ? (
             <ColumnSelect plus label={t('Add sort')} keys={KEYS()} onPick={(k) => onChange({ ...def, sort: { key: k, dir: 1 } })} />
@@ -64,11 +67,11 @@ export function ScreenEditor({ id, def, changed, own, onChange, onReset, onSave,
         </div>
       </div>
       <div className={row}>
-        <span className="self-start pt-1 text-muted">{t('Columns shown')}</span>
-        <div className="flex flex-wrap items-center gap-1" data-shown>
+        <span className={`${LABEL} self-start pt-1.5`}>{t('Columns shown')}</span>
+        <div className="flex flex-wrap items-center gap-2" data-shown>
           <ColumnSelect plus label={t('Add column')} keys={left} onPick={(k) => onChange(addShown(def, k))} />
           {def.show.map((k) => (
-            <span key={k} className="inline-flex items-center gap-1 rounded-full bg-slate-100 py-0.5 pl-1 pr-2.5 dark:bg-slate-800">
+            <span key={k} className="inline-flex items-center gap-1.5 rounded-full bg-white py-1 pl-1.5 pr-3 font-medium text-slate-700 shadow-sm ring-1 ring-inset ring-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-700">
               <RemoveButton small label={`${t('Remove')} ${columnLabel(k)}`} onClick={() => onChange(dropShown(def, k))} />
               {columnLabel(k)}
             </span>
@@ -76,23 +79,24 @@ export function ScreenEditor({ id, def, changed, own, onChange, onReset, onSave,
         </div>
       </div>
       {(changed || own) && (
-        <div className="flex flex-wrap items-center gap-1" data-screen-actions>
+        <div className="flex flex-wrap items-center gap-2 border-t border-slate-200/80 pt-3 dark:border-slate-700/60" data-screen-actions>
           {naming ? (
             <>
               <input className={`${FIELD_CLASS} min-w-0 flex-1`} aria-label={t('Screen name')} placeholder={t('Screen name')} value={name} maxLength={40} autoFocus onChange={(e) => setName(e.target.value)} />
-              <button type="button" className={BTN} disabled={name.trim() === ''} onClick={() => { onSaveAs(name); setNaming(false); setName(''); }}>{t('Save')}</button>
+              <button type="button" className={PRIMARY} style={pillStyle(true)} disabled={name.trim() === ''} onClick={() => { onSaveAs(name); setNaming(false); setName(''); }}>{t('Save')}</button>
               <button type="button" className={BTN} onClick={() => setNaming(false)}>{t('Cancel')}</button>
             </>
           ) : (
             <>
-              {changed && <button type="button" className={BTN} data-save-as onClick={() => setNaming(true)}>{t('Save as')}</button>}
-              {changed && own && <button type="button" className={BTN} data-save onClick={onSave}>{t('Save')}</button>}
+              {changed && <button type="button" className={PRIMARY} style={pillStyle(true)} data-save-as onClick={() => setNaming(true)}>{t('Save as')}</button>}
+              {changed && own && <button type="button" className={PRIMARY} style={pillStyle(true)} data-save onClick={onSave}>{t('Save')}</button>}
               {changed && <button type="button" className={BTN} data-reset onClick={onReset}>{t('Reset')}</button>}
               {own && <button type="button" className={BTN} data-delete onClick={onDelete}>{t('Delete')}</button>}
             </>
           )}
         </div>
       )}
+    </div>
     </div>
   );
 }
