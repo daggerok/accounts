@@ -1,5 +1,7 @@
 /// <reference lib="esnext" />
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { animate } from './animate';
+import { ClearFilters } from './ClearFilters';
 import { SlidersIcon } from './icons';
 import type { Account, Dataset, Position } from '../../shared/model';
 import { positionsIn, securities } from '../app/derive';
@@ -420,10 +422,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
           the tabs panel and the table (16 px, 24 px on a big screen: main's top padding), taking no room; the filters of
           hidden columns count too. The top gutter bar (Above) runs through the same strip: data-over-bars draws the button over
           it, so it stays whole and takes its own press while the bar shows, is hovered or dragged (index.css .gutter-bar) */}
-      {on > 0 && (
-        <button type="button" className="hit absolute left-1/2 top-0 -translate-x-1/2 -translate-y-[calc(50%+0.5rem)] rounded-md border border-brand-ring bg-white px-2 text-xs font-medium leading-5 text-brand-strong hover:bg-brand-soft dark:bg-slate-900 lg:-translate-y-[calc(50%+0.75rem)]"
-          title={t('Clear all {n} filters', { n: on })} onClick={() => setPrefs({ search: '', filters: {} })} data-clear-filters data-over-bars>{t('Clear Filters')}</button>
-      )}
+      <ClearFilters on={on} onClear={() => animate(() => setPrefs({ search: '', filters: {} }))} />
       <Zoom open={showCols} title={t('Columns')} origin={colsButton} onClose={() => setShowCols(false)} tools={csReload} focusOn="[data-column-filter]">
         <ColumnPicker cols={every} order={pr.columns} hidden={hiddenNow} defaultHidden={DEFAULT_PREFS.hidden.concat(buyKeys)} onChange={setPrefs} first={ownKeys} />
       </Zoom>

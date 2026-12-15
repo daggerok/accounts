@@ -28,6 +28,8 @@ import { Logo } from './Logo';
 import { MenuToggle, Slot, Traveler } from './MobileMenu';
 import { Notices } from './Notices';
 import { Positions } from './Positions';
+import { TabText } from './TabText';
+import { appliedScreen, tabAlias } from '../app/screens';
 import { ScopeStrip } from './ScopeStrip';
 import { EdgeScrollRow } from './EdgeScrollRow';
 import { ScreensPanel } from './ScreensPanel';
@@ -66,7 +68,8 @@ const panelOpen = (): boolean => { try { return localStorage.getItem(PANEL_KEY) 
 export function App() {
   const theme = useTheme();
   const language = useStore(lang);
-  const pr = usePrefs('accountOrder', 'adpHidden', 'collapsed', 'groupOrder', 'scope', 'tab');
+  const pr = usePrefs('accountOrder', 'adpHidden', 'collapsed', 'groupOrder', 'scope', 'tab', 'search', 'filters', 'sort', 'hidden', 'screensOwn', 'screenDrafts');
+  const shown = appliedScreen(pr.screensOwn, pr.screenDrafts, pr);
   const { ds: rawDs, error } = useStore(dataset);
   const txns = useStore(transactions);
   const adp = useStore(adpHistory);
@@ -331,7 +334,9 @@ export function App() {
                   {/* the tabs keep the table's order (app/pages.ts); 🔍 follows the first tab, merge follows Positions */}
                   {tabList.map((tab, i) => (
                     <button key={tab} id={`tab-${tab}`} type="button" role="tab" aria-selected={open === tab} aria-controls={TAB_PANEL} tabIndex={open === tab || (open === null && i === 0) ? 0 : -1}
-                      className={`main-tab flex h-9 items-center ${open === tab ? 'on' : ''}`} style={{ order: tabOrder(i) }} onClick={() => pick(tab)} data-main-tab={tab}>{tabName(tab)}</button>
+                      className={`main-tab flex h-9 items-center ${open === tab ? 'on' : ''}`} style={{ order: tabOrder(i) }} onClick={() => pick(tab)} data-main-tab={tab}>
+                      {tab === 'positions' && shown && !reference ? <TabText name={tabName(tab)} shown={tabAlias(shown, t)} /> : tabName(tab)}
+                    </button>
                   ))}
                 </div>
                 {/* 🔍 right before the word Positions, as far from it as merge is after it (owner 2026-12-14: "its related to

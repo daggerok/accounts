@@ -2,7 +2,8 @@
 // The screens of the 🔍 panel (owner 2026-12-14): the DRIPs screen, and the edit rules: a change by hand is a draft that
 // differs from the saved values, Save as makes an own screen, Reset drops the draft
 import { expect, test } from 'bun:test';
-import { addShown, allScreens, asDrafts, asOwn, cleanName, defOf, DRIPS_DEF, dropFilter, dropShown, liveFilters, newOwnId, READY_SCREENS, sameDef, screenApplied, setFilter, viewOf, withDraft } from './screens';
+import { RU } from './i18n/ru';
+import { addShown, allScreens, appliedScreen, asDrafts, asOwn, cleanName, defOf, DRIPS_DEF, dropFilter, dropShown, liveFilters, newOwnId, READY_SCREENS, sameDef, screenApplied, setFilter, tabAlias, ALIAS_MAX, viewOf, withDraft } from './screens';
 
 const drips = READY_SCREENS()[0]!;
 
@@ -68,4 +69,32 @@ test('saved screens and drafts from the browser are cleaned: bad shapes are drop
   expect(asOwn([ok, ok, { ...ok, id: 'x' }, { ...ok, id: 'own-5', name: '' }, { ...ok, id: 'own-6', def: { sort: {} } }]))
     .toEqual([{ id: 'own-2', name: 'Mine', def: { filters: { beta: '>1' }, sort: { key: 'beta', dir: -1 }, show: ['beta'] } }]);
   expect(asOwn('nope')).toEqual([]);
+});
+
+test('the Positions tab takes the name of the applied screen: the ready one, an own one by its saved or edited values, else none', () => {
+  const view = viewOf(DRIPS_DEF, []);
+  expect(appliedScreen([], {}, view)?.name).toBe('DRIPs');
+  expect(appliedScreen([], {}, { ...view, search: 'x' })).toBeNull();
+  expect(appliedScreen([], {}, { ...view, tab: 'summary' })).toBeNull();
+  const own = [{ id: 'own-1', name: 'Big DRIPs', def: { ...DRIPS_DEF, filters: { dripUsd: '>5' } } }];
+  expect(appliedScreen(own, {}, viewOf(own[0]!.def, []))?.name).toBe('Big DRIPs');
+  // an edit kept as a draft is what Apply puts on Positions, so that is the one named
+  const drafts = { drips: { ...DRIPS_DEF, filters: { dripUsd: '>9' } } };
+  expect(appliedScreen([], drafts, viewOf(drafts.drips, []))?.name).toBe('DRIPs');
+  expect(appliedScreen([], drafts, view)).toBeNull();
+  // Clear Filters empties the filters: no screen is applied, the tab says Positions again
+  expect(appliedScreen([], {}, { ...view, filters: {} })).toBeNull();
+});
+
+test('the tab text of a screen is short in both languages: a ready alias, an own name cut with an ellipsis', () => {
+  const ru = (text: string): string => RU[text] ?? text;
+  READY_SCREENS().forEach((s) => {
+    expect(Array.from(tabAlias(s, (x) => x)).length).toBeLessThanOrEqual(ALIAS_MAX);
+    expect(Array.from(tabAlias(s, ru)).length).toBeLessThanOrEqual(ALIAS_MAX);
+  });
+  const own = (name: string) => ({ id: 'own-1', name, own: true, def: DRIPS_DEF });
+  expect(tabAlias(own('Big'), ru)).toBe('Big');
+  expect(tabAlias(own('Eight888'), ru)).toBe('Eight888');
+  expect(tabAlias(own('Big dividend payers'), ru)).toBe('Big div…');
+  expect(Array.from(tabAlias(own('Очень длинное имя'), ru)).length).toBe(ALIAS_MAX);
 });

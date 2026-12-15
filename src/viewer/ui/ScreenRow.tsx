@@ -1,25 +1,29 @@
 /// <reference lib="esnext" />
 import { useState } from 'react';
 import { t } from '../app/i18n';
-import { pillClass, pillStyle } from './Pills';
+import { pillStyle } from './Pills';
 
 // A ready screen in the 🔍 list (owner 2026-12-14: "a list of filters/screeners, then expand it to see details/configs"):
-// the name and a one line hint, a pill that applies it (on while Positions shows it), and a chevron that opens its
-// details under it (`children`, the editor of ui/ScreenEditor.tsx): what it sets on Positions, so a screen is never a black box
+// the name and a one line hint, a round run icon before the name that applies it (filled while Positions shows it) and a chevron v after
+// the name that slides its details open under it (`children`, the editor of ui/ScreenEditor.tsx): what it sets on Positions, so a screen is never a black box
 export function ScreenRow({ id, name, hint, applied, onApply, children }: { id: string; name: string; hint: string; applied: boolean; onApply: () => void; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const body = `screen-${id}-details`; // the id the editor gives its box
   return (
     <li data-screen={id} className="border-b border-slate-200 last:border-b-0 dark:border-slate-700/50">
       <div className="flex items-center gap-2 px-6 py-2">
+        <button type="button" data-apply={id} aria-pressed={applied} aria-label={applied ? t('Applied') : t('Apply')} title={applied ? t('Applied') : t('Apply')}
+          className={`hit flex h-7 w-7 flex-none items-center justify-center rounded-full transition-colors ${applied ? 'text-white dark:text-slate-900' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'}`}
+          style={pillStyle(applied)} onClick={onApply}>
+          <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 1.5v9l7-4.5z" fill="currentColor" /></svg>
+        </button>
         <button type="button" className="hit flex min-w-0 flex-1 items-center gap-2 text-left" aria-expanded={open} aria-controls={body}
           title={open ? t('Hide details') : t('Show details')} onClick={() => setOpen(!open)}>
-          <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" className={`flex-none text-muted transition-transform ${open ? 'rotate-90' : ''}`}>
-            <path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{name}</span><span className="block truncate text-xs text-muted">{hint}</span></span>
+          <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" className={`flex-none text-muted transition-transform ${open ? 'rotate-180' : ''}`}>
+            <path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          <span className="min-w-0"><span className="block truncate text-sm font-semibold">{name}</span><span className="block truncate text-xs text-muted">{hint}</span></span>
         </button>
-        <button type="button" data-apply={id} aria-pressed={applied} className={pillClass(applied)} style={pillStyle(applied)} onClick={onApply}>{applied ? t('Applied') : t('Apply')}</button>
       </div>
       {open && children}
     </li>
