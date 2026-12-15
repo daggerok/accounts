@@ -3,7 +3,7 @@
 // differs from the saved values, Save as makes an own screen, Reset drops the draft
 import { expect, test } from 'bun:test';
 import { RU } from './i18n/ru';
-import { addShown, allScreens, appliedScreen, asDrafts, asOwn, cleanName, defOf, DRIPS_DEF, dropFilter, dropShown, liveFilters, newOwnId, READY_SCREENS, sameDef, screenApplied, setFilter, tabAlias, ALIAS_MAX, viewOf, withDraft } from './screens';
+import { addShown, allScreens, clearedView, appliedScreen, asDrafts, asOwn, cleanName, defOf, DRIPS_DEF, dropFilter, dropShown, liveFilters, newOwnId, READY_SCREENS, sameDef, screenApplied, setFilter, tabAlias, ALIAS_MAX, viewOf, withDraft } from './screens';
 
 const drips = READY_SCREENS()[0]!;
 
@@ -98,4 +98,17 @@ test('the tab text of a screen is short in both languages: a ready alias, an own
   expect(tabAlias(own('Eight888'), ru)).toBe('Eight888');
   expect(tabAlias(own('Big dividend payers'), ru)).toBe('Big div…');
   expect(Array.from(tabAlias(own('Очень длинное имя'), ru)).length).toBe(ALIAS_MAX);
+});
+
+test('Clear Filters with a screen applied resets to the standard view, the DRIP columns and the sort of the screen go', () => {
+  const std = { hidden: ['dripAdjUsd', 'dripAdj', 'beta'], sort: { key: 'marketCap', dir: -1 as const } };
+  const applied = { ...viewOf(DRIPS_DEF, std.hidden), screensOwn: [], screenDrafts: {} };
+  expect(applied.hidden).toEqual(['beta']);
+  const out = clearedView(applied, std);
+  expect(out).toEqual({ search: '', filters: {}, hidden: std.hidden, sort: std.sort });
+});
+
+test('Clear Filters with no screen applied only clears the search and the filters', () => {
+  const plain = { tab: 'positions' as const, search: '', filters: { symbol: 'a' }, sort: { key: 'symbol', dir: 1 as const }, hidden: ['beta'], screensOwn: [], screenDrafts: {} };
+  expect(clearedView(plain, { hidden: [], sort: { key: 'marketCap', dir: -1 } })).toEqual({ search: '', filters: {} });
 });

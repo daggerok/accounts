@@ -20,6 +20,7 @@ import { activeFilters, columnTypes, nextSort, rowTest, withFilter, withType } f
 import { NoMatch, TypedHead, type HeadColumn, type TableControl } from './TypedHead';
 import { lang, t } from '../app/i18n';
 import { DEFAULT_PREFS, prefs, setPrefs } from '../app/prefs';
+import { clearedView } from '../app/screens';
 import { usePrefs, useStore } from './useStore';
 import { PHONE_QUERY, useMedia } from './useMedia';
 import { useFill } from './useFill';
@@ -424,7 +425,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
           the tabs panel and the table (16 px, 24 px on a big screen: main's top padding), taking no room; the filters of
           hidden columns count too. The top gutter bar (Above) runs through the same strip: data-over-bars draws the button over
           it, so it stays whole and takes its own press while the bar shows, is hovered or dragged (index.css .gutter-bar) */}
-      <ClearFilters on={on} onClear={() => animate(() => setPrefs({ search: '', filters: {} }))} />
+      <ClearFilters on={on} onClear={() => animate(() => setPrefs(clearedView(prefs.get(), DEFAULT_PREFS)))} />
       <Zoom open={showCols} title={t('Columns')} origin={colsButton} onClose={() => setShowCols(false)} tools={csReload} focusOn="[data-column-filter]">
         <ColumnPicker cols={every} order={pr.columns} hidden={hiddenNow} defaultHidden={DEFAULT_PREFS.hidden.concat(buyKeys)} onChange={setPrefs} first={ownKeys} />
       </Zoom>

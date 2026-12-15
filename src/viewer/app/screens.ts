@@ -78,6 +78,13 @@ export function tabAlias(s: Screen, tr: (text: string) => string): string {
   return letters.length <= ALIAS_MAX ? s.name : `${letters.slice(0, ALIAS_MAX - 1).join('').trimEnd()}…`;
 }
 
+/** the keys Clear Filters sets: no search, no filters; with a screen applied also the standard columns and sort, so the columns the
+ * screen turned on go again (owner 2026-12-15: "on reset do a reset to defaults and that's it") */
+export function clearedView(p: Pick<Prefs, 'screensOwn' | 'screenDrafts' | 'tab' | 'search' | 'filters' | 'sort' | 'hidden'>, standard: Pick<Prefs, 'hidden' | 'sort'>): Partial<Prefs> {
+  if (!appliedScreen(p.screensOwn, p.screenDrafts, p)) return { search: '', filters: {} };
+  return { search: '', filters: {}, hidden: standard.hidden.slice(), sort: { key: standard.sort.key, dir: standard.sort.dir } };
+}
+
 /** the name of the screen Positions shows now (the first that is applied, by the values the list shows), else null:
  * the Positions tab takes it as its text (owner 2026-12-14: "instead of Positions txt we should see text DRIPs when filter is applied") */
 export function appliedScreen(own: readonly OwnScreen[], drafts: Record<string, ScreenDef>, now: ScreenView): Screen | null {
