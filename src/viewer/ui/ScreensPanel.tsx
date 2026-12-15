@@ -16,7 +16,11 @@ import { usePrefs } from './useStore';
 // `screensOf`; under them the list of screens (ready ones in code, own ones from Save as), each opening its editable
 // details (ui/ScreenRow.tsx, ui/ScreenEditor.tsx). Edits are kept in the browser as drafts (`screenDrafts`) until Save,
 // Save as or Reset
-const HINTS: Record<string, string> = { drips: 'DRIPs: shares with a dividend and DRIP $ above 0, smallest DRIP $ first' };
+const HINTS: Record<string, string> = {
+  drips: 'DRIPs: shares with a dividend and DRIP $ above 0, smallest DRIP $ first',
+  trap: 'Dividends Trap: Dist. rate above 8 and Total % below -10, the worst loss first: candidates to sell',
+  'no-trap': 'No Dividends Trap: a dividend, Dist. rate up to 8 and Total % from -10, the highest rate first',
+};
 
 /** the drafts without one screen's edit */
 const without = (id: string): Record<string, ScreenDef> => {

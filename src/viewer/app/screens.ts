@@ -32,8 +32,22 @@ export const DRIPS_COLUMNS: readonly string[] = ['dripAdjUsd', 'dripAdj'];
  */
 export const DRIPS_DEF: ScreenDef = { filters: { dividendAmount: '>0', dripAdjUsd: '>0' }, sort: { key: 'dripAdjUsd', dir: 1 }, show: DRIPS_COLUMNS.slice() };
 
+/**
+ * Dividends Trap (owner 2026-12-15: "to find bad stocks in our portfolio which we must sell asap"): a high payout rate on a
+ * holding that has lost value, the classic trap; starting thresholds the owner edits in the panel: Dist. rate above 8 and
+ * Total % below -10, the worst loss first, with those two columns on
+ */
+export const TRAP_DEF: ScreenDef = { filters: { distRate: '>8', totalGlPct: '<-10' }, sort: { key: 'totalGlPct', dir: 1 }, show: ['distRate', 'totalGlPct'] };
+
+/** No Dividends Trap (owner 2026-12-15): the payers that are not a trap, a dividend with Dist. rate up to 8 and Total % from -10, the highest rate first; the opposite of Dividends Trap */
+export const NO_TRAP_DEF: ScreenDef = { filters: { dividendAmount: '>0', distRate: '..8', totalGlPct: '-10..' }, sort: { key: 'distRate', dir: -1 }, show: ['distRate', 'totalGlPct'] };
+
 /** the ready screens in code, in the order of the list */
-export const READY_SCREENS = (): Screen[] => [{ id: 'drips', name: 'DRIPs', alias: 'DRIPs', own: false, def: DRIPS_DEF }];
+export const READY_SCREENS = (): Screen[] => [
+  { id: 'drips', name: 'DRIPs', alias: 'DRIPs', own: false, def: DRIPS_DEF },
+  { id: 'trap', name: 'Dividends Trap', alias: 'DivTrap', own: false, def: TRAP_DEF },
+  { id: 'no-trap', name: 'No Dividends Trap', alias: 'NoTrap', own: false, def: NO_TRAP_DEF },
+];
 
 /** the filters that filter: an empty one (a row just added) filters nothing and is not part of the view */
 export const liveFilters = (filters: Record<string, string>): Record<string, string> => {
