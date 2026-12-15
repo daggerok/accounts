@@ -35,7 +35,7 @@ test('columns window: the filter is fixed above the scrolling rows, a group name
   const root = createRoot(document.getElementById('root')!);
   await act(async () => root.render(
     <Zoom open title="Columns" onClose={() => undefined}>
-      <ColumnPicker cols={cols} order={[]} hidden={['buy:sum', 'buy:tags', 'cs:cDemoA', 'cs:demoRatio10y']} defaultHidden={[]} onChange={() => undefined} first={['buy:sum', 'buy:tags', 'cs:cDemoA', 'cs:demoRatio10y']} />
+      <ColumnPicker cols={cols} order={[]} hidden={['buy:sum', 'buy:tags', 'cs:cDemoA', 'cs:demoRatio10y']} onChange={() => undefined} first={['buy:sum', 'buy:tags', 'cs:cDemoA', 'cs:demoRatio10y']} />
     </Zoom>,
   ));
   const filter = document.querySelector<HTMLInputElement>('[data-column-filter]')!;
@@ -88,7 +88,7 @@ test('four lists of whole groups in their order; a group folds without touching 
   let hiddenNow = ['buy:sum', 'buy:tags', 'cs:cDemoA', 'cs:demoRatio10y'];
   const root = createRoot((document.body.innerHTML = '<div id="root"></div>', document.getElementById('root')!));
   const draw = () => act(async () => root.render(
-    <ColumnPicker cols={cols} order={[]} hidden={hiddenNow} defaultHidden={[]} onChange={(p) => { if (p.hidden) hiddenNow = p.hidden; void draw(); }} first={['buy:sum', 'buy:tags', 'cs:cDemoA', 'cs:demoRatio10y']} />,
+    <ColumnPicker cols={cols} order={[]} hidden={hiddenNow} onChange={(p) => { if (p.hidden) hiddenNow = p.hidden; void draw(); }} first={['buy:sum', 'buy:tags', 'cs:cDemoA', 'cs:demoRatio10y']} />,
   ));
   await draw();
   // the four groups weigh 3, 3, 3 and 2 rows with their heads: one list each, in the order of the groups (app/column-groups.ts splitGroups)
@@ -138,7 +138,7 @@ test('a medium window draws three lists of groups, a narrow one two, whole group
   const { createRoot } = await import('react-dom/client');
   const { ColumnPicker } = await import('./ColumnPicker');
   const root = createRoot((document.body.innerHTML = '<div id="root"></div>', document.getElementById('root')!));
-  const draw = () => act(async () => root.render(<ColumnPicker cols={cols} order={[]} hidden={[]} defaultHidden={[]} onChange={() => undefined} first={[]} />));
+  const draw = () => act(async () => root.render(<ColumnPicker cols={cols} order={[]} hidden={[]} onChange={() => undefined} first={[]} />));
   wide(1100);
   await draw();
   expect(lists()).toEqual([['Our columns: Buy criteria'], ['Our columns: Compounder criteria'], ['Our columns: Compounder measures', 'Positions']]);

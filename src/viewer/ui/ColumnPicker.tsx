@@ -15,8 +15,8 @@ import { useListCount } from './useListCount';
 
 // The positions columns, chosen in the ⤢ window (owner 2026-11-24, like Fidelity's "Create My View"): all columns by
 // group on the left with a filter, the chosen ones on the right in the table's order, moved by their ≡ handle. Every
-// change shows in the table at once, no Save; Default brings back the shipped view (`defaultHidden`: the columns that
-// start hidden, prefs DEFAULT_PREFS), every column in its place.
+// change shows in the table at once, no Save; the shipped view comes back with the ↺ icon in the window's head (Positions.tsx, owner
+// 2026-12-15), every column in its place.
 // One grid for both halves (owner 2026-11-24: "geometrically in sync"): the same header row, boxes of the same height
 // starting on the same line, every row LIST_ROW (SortableList, the list on the right uses it too) tall with the same
 // padding, every checkbox on one vertical line; the filter and Symbol stay on top of their boxes while the rows under them
@@ -30,7 +30,7 @@ const HEAD = 'flex h-8 shrink-0 items-center justify-between gap-2';
 const HALF = 'flex min-h-0 min-w-0 flex-col gap-2';
 
 // `first`: the keys of the app's own columns; one of them switched on goes to the front of the table (app/columns.ts turnOnFirst)
-export function ColumnPicker({ cols, order, hidden, defaultHidden, onChange, first = [] }: { cols: PickColumn[]; order: string[]; hidden: string[]; defaultHidden: readonly string[]; onChange: (p: { columns?: string[]; hidden?: string[] }) => void; first?: readonly string[] }) {
+export function ColumnPicker({ cols, order, hidden, onChange, first = [] }: { cols: PickColumn[]; order: string[]; hidden: string[]; onChange: (p: { columns?: string[]; hidden?: string[] }) => void; first?: readonly string[] }) {
   const [q, setQ] = useState('');
   const closed = usePref('columnGroupsClosed');
   const [over, setOver] = useState<SearchOverride>({});
@@ -97,7 +97,6 @@ export function ColumnPicker({ cols, order, hidden, defaultHidden, onChange, fir
       <section className="flex min-h-64 min-w-0 flex-col gap-2 md:row-span-2 md:row-start-1 md:min-h-0 md:[grid-column:var(--at)]" style={{ '--at': nShown + 1 } as CSSProperties}>
         <div className={HEAD}>
           <h3 className="font-semibold">{t('Selected columns')} <span className="text-sm font-normal text-muted">{shown.length + 1}</span></h3>
-          <button type="button" className="btn sm" title={t('The default columns back, each in its default place')} onClick={() => onChange({ columns: [], hidden: defaultHidden.slice() })}>{t('Default')}</button>
         </div>
         {/* Symbol always comes first, as on Fidelity */}
         <ListBox head={<div className={`${LIST_ROW} text-muted`}><Check bare checked disabled label={t('Symbol')} onChange={() => undefined} /><span className="flex-1">{t('Symbol')}</span></div>}>
