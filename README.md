@@ -47,7 +47,7 @@ Live: https://daggerok.github.io/accounts/
 - One scope tree: All -> Fidelity -> groups -> accounts, All -> ADP -> 401k (money-source chips) and Work (pay)
 - Pages shown only when there is data under what is ticked
 - 👀 asks the script for a read, 📖 opens the Guide
-- 🔍 after Summary in the tabs panel opens the Screens panel (🔍, ✕ or Esc closes it): Funds and Stocks, both on by default, and the list of ready screens; a chevron opens a screen's details (filters, sort, columns) and Apply sets them on Positions, turning on the columns they need. DRIPs: a dividend and DRIP $ above 0, the smallest DRIP $ first
+- 🔍 after Summary in the tabs panel opens the Screens panel (🔍, ✕ or Esc closes it): Funds and Stocks, both on by default, and the list of ready screens; a chevron opens a screen's details, which you can edit (a filter per column, the sort, the columns to show; the edit stays in the browser), then Save as an own screen with a name, Save (own screens), Reset to the saved values or Delete (own screens); Apply sets them on Positions, turning on the columns they need. DRIPs: a dividend and DRIP $ above 0, the smallest DRIP $ first
 
 **Summary**
 - Cards: movers by % or $, accounts by value or P&L, upcoming dividends with DRIP to buy, tickers near a 52-week high or low, income
@@ -107,7 +107,7 @@ Live: https://daggerok.github.io/accounts/
 - Одно дерево охвата: All -> Fidelity -> группы -> счета, All -> ADP -> 401k (чипы источников денег) и Work (зарплата)
 - Страницы видны, только когда под отмеченным есть данные
 - 👀 просит скрипт прочитать, 📖 открывает Гайд
-- 🔍 после Сводки в панели вкладок открывает панель «Скринеры» (🔍, ✕ или Esc закрывают её): Funds и Stocks, по умолчанию включены обе, и список готовых скринеров; стрелка раскрывает детали скринера (фильтры, сортировка, колонки), «Применить» ставит их на Positions и включает нужные колонки. DRIPs: дивиденд и DRIP $ больше 0, сначала меньший DRIP $
+- 🔍 после Сводки в панели вкладок открывает панель «Скринеры» (🔍, ✕ или Esc закрывают её): Funds и Stocks, по умолчанию включены обе, и список готовых скринеров; стрелка раскрывает детали скринера, их можно править (фильтр по колонке, сортировка, показанные колонки; правка остаётся в браузере), затем «Сохранить как» свой скринер с названием, «Сохранить» (свои), «Сброс» к сохранённым значениям или «Удалить» (свои); «Применить» ставит их на Positions и включает нужные колонки. DRIPs: дивиденд и DRIP $ больше 0, сначала меньший DRIP $
 
 **Сводка**
 - Карточки: лидеры роста и падения в % или $, счета по стоимости или P&L, ближайшие дивиденды с DRIP к докупке, тикеры у 52-недельного максимума или минимума, доход

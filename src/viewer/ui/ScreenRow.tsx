@@ -3,15 +3,12 @@ import { useState } from 'react';
 import { t } from '../app/i18n';
 import { pillClass, pillStyle } from './Pills';
 
-/** one line of a screen's details: what it sets, in words (Filters, Sort, Columns) */
-export type ScreenDetail = { label: string; value: string };
-
 // A ready screen in the 🔍 list (owner 2026-12-14: "a list of filters/screeners, then expand it to see details/configs"):
 // the name and a one line hint, a pill that applies it (on while Positions shows it), and a chevron that opens its
-// details under it. The details are what it sets on Positions, so a screen is never a black box
-export function ScreenRow({ id, name, hint, details, applied, onApply }: { id: string; name: string; hint: string; details: ScreenDetail[]; applied: boolean; onApply: () => void }) {
+// details under it (`children`, the editor of ui/ScreenEditor.tsx): what it sets on Positions, so a screen is never a black box
+export function ScreenRow({ id, name, hint, applied, onApply, children }: { id: string; name: string; hint: string; applied: boolean; onApply: () => void; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
-  const body = `screen-${id}-details`;
+  const body = `screen-${id}-details`; // the id the editor gives its box
   return (
     <li data-screen={id} className="border-b border-slate-200 last:border-b-0 dark:border-slate-700/50">
       <div className="flex items-center gap-2 px-6 py-2">
@@ -24,11 +21,7 @@ export function ScreenRow({ id, name, hint, details, applied, onApply }: { id: s
         </button>
         <button type="button" data-apply={id} aria-pressed={applied} className={pillClass(applied)} style={pillStyle(applied)} onClick={onApply}>{applied ? t('Applied') : t('Apply')}</button>
       </div>
-      {open && (
-        <dl id={body} className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 px-6 pb-3 pl-11 text-xs">
-          {details.map((d) => <div key={d.label} className="contents"><dt className="text-muted">{d.label}</dt><dd>{d.value}</dd></div>)}
-        </dl>
-      )}
+      {open && children}
     </li>
   );
 }

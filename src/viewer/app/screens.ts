@@ -10,19 +10,41 @@ export type ScreenView = Pick<Prefs, 'tab' | 'search' | 'filters' | 'sort' | 'hi
 /** the columns a screen needs shown: they leave the hidden list, every other hidden column stays hidden */
 const shown = (hidden: readonly string[], keys: readonly string[]): string[] => hidden.filter((k) => keys.indexOf(k) < 0);
 
+/** what a screen sets and the owner can edit (owner 2026-12-14: "we should be able to change it"): the filters by column
+ * key, the sort and the columns it turns on; the page is always Positions and the search is empty */
+export interface ScreenDef { filters: Record<string, string>; sort: { key: string; dir: 1 | -1 }; show: string[] }
+
+/** a screen of the list: a ready one lives in code, an own one (Save as) in the browser */
+export interface Screen { id: string; name: string; own: boolean; def: ScreenDef }
+
+/** the saved own screens and the edits kept for each screen id (pref `screensOwn` and `screenDrafts`) */
+export type OwnScreen = { id: string; name: string; def: ScreenDef };
+
+/** the columns the DRIPs screen turns on in the column config (owner 2026-12-14: a filter that needs columns enables them): the
+ * two it asks for and the one it filters by, so no filter works on a column the owner cannot see */
+export const DRIPS_COLUMNS: readonly string[] = ['dividendAmount', 'dripUsd', 'drip'];
+
 /**
  * DRIPs (owner 2026-12-14: "all shares with dividends >0 and DRIP $ >0 sort by DRIP $ asc, columns DRIP $ and DRIP must be
  * show"): the securities that pay a dividend and have DRIP money, the smallest DRIP $ first, with the DRIP and DRIP $
- * columns and the Dividend column it filters by turned on. It replaces the filters and the search of Positions (a screen is the whole view), the other columns stay as they are
+ * columns and the Dividend column it filters by turned on
  */
-export function dripsScreen(hidden: readonly string[]): ScreenView {
-  return {
-    tab: 'positions',
-    search: '',
-    filters: { dividendAmount: '>0', dripUsd: '>0' },
-    sort: { key: 'dripUsd', dir: 1 },
-    hidden: shown(hidden, DRIPS_COLUMNS),
-  };
+export const DRIPS_DEF: ScreenDef = { filters: { dividendAmount: '>0', dripUsd: '>0' }, sort: { key: 'dripUsd', dir: 1 }, show: DRIPS_COLUMNS.slice() };
+
+/** the ready screens in code, in the order of the list */
+export const READY_SCREENS = (): Screen[] => [{ id: 'drips', name: 'DRIPs', own: false, def: DRIPS_DEF }];
+
+/** the filters that filter: an empty one (a row just added) filters nothing and is not part of the view */
+export const liveFilters = (filters: Record<string, string>): Record<string, string> => {
+  const out: Record<string, string> = {};
+  Object.keys(filters).forEach((k) => { if ((filters[k] ?? '').trim() !== '') out[k] = filters[k]!; });
+  return out;
+};
+
+/** a screen as the keys of Positions it sets: it replaces the filters and the search (a screen is the whole view), the
+ * other hidden columns stay as they are */
+export function viewOf(def: ScreenDef, hidden: readonly string[]): ScreenView {
+  return { tab: 'positions', search: '', filters: liveFilters(def.filters), sort: { key: def.sort.key, dir: def.sort.dir }, hidden: shown(hidden, def.show) };
 }
 
 const sameFilters = (a: Record<string, string>, b: Record<string, string>): boolean => {
@@ -30,16 +52,82 @@ const sameFilters = (a: Record<string, string>, b: Record<string, string>): bool
   return ka.join('\n') === Object.keys(b).sort().join('\n') && ka.every((k) => a[k] === b[k]);
 };
 
-/** the view of Positions is the screen as it was applied: the same page, search, filters and sort, and its columns shown
- * (another hidden column changes nothing); a change by hand turns it off, so the panel can offer Save as and Reset */
-export function screenApplied(screen: ScreenView, now: ScreenView, columns: readonly string[]): boolean {
-  return now.tab === screen.tab && now.search === screen.search && sameFilters(now.filters, screen.filters)
-    && now.sort.key === screen.sort.key && now.sort.dir === screen.sort.dir && columns.every((k) => now.hidden.indexOf(k) < 0);
+/** two definitions are the same screen: the same filters (empty rows count for nothing), sort and columns, in any order of the columns */
+export function sameDef(a: ScreenDef, b: ScreenDef): boolean {
+  return sameFilters(liveFilters(a.filters), liveFilters(b.filters)) && a.sort.key === b.sort.key && a.sort.dir === b.sort.dir
+    && a.show.length === b.show.length && a.show.every((k) => b.show.indexOf(k) >= 0);
 }
 
-/** the columns the DRIPs screen turns on in the column config (owner 2026-12-14: a filter that needs columns enables them): the
- * two it asks for and the one it filters by, so no filter works on a column the owner cannot see */
-export const DRIPS_COLUMNS: readonly string[] = ['dividendAmount', 'dripUsd', 'drip'];
+/** the view of Positions is the screen as it was applied: the same page, search, filters and sort, and its columns shown
+ * (another hidden column changes nothing); a change by hand turns it off */
+export function screenApplied(def: ScreenDef, now: ScreenView): boolean {
+  return now.tab === 'positions' && now.search === '' && sameFilters(now.filters, liveFilters(def.filters))
+    && now.sort.key === def.sort.key && now.sort.dir === def.sort.dir && def.show.every((k) => now.hidden.indexOf(k) < 0);
+}
+
+/** what the list shows for a screen: the edit kept in the browser, else the saved or ready one */
+export const defOf = (screen: Screen, drafts: Record<string, ScreenDef>): ScreenDef => drafts[screen.id] ?? screen.def;
+
+/** the ready screens, then the own ones, as one list */
+export const allScreens = (own: readonly OwnScreen[]): Screen[] => READY_SCREENS().concat(own.map((o) => ({ id: o.id, name: o.name, own: true, def: o.def })));
+
+/** the edits of a screen, kept only while they differ from its saved values: an edit changed back disappears */
+export function withDraft(drafts: Record<string, ScreenDef>, screen: Screen, def: ScreenDef): Record<string, ScreenDef> {
+  const next = { ...drafts };
+  if (sameDef(def, screen.def)) delete next[screen.id]; else next[screen.id] = def;
+  return next;
+}
+
+/** a filter row set (empty text keeps the row while it is typed) */
+export const setFilter = (def: ScreenDef, key: string, value: string): ScreenDef => ({ ...def, filters: { ...def.filters, [key]: value } });
+export const dropFilter = (def: ScreenDef, key: string): ScreenDef => {
+  const filters = { ...def.filters };
+  delete filters[key];
+  return { ...def, filters };
+};
+/** a column turned on for the screen or taken off it again */
+export const addShown = (def: ScreenDef, key: string): ScreenDef => (def.show.indexOf(key) < 0 ? { ...def, show: def.show.concat(key) } : def);
+export const dropShown = (def: ScreenDef, key: string): ScreenDef => ({ ...def, show: def.show.filter((k) => k !== key) });
+
+/** the next free id of an own screen: `own-1`, `own-2`... never one in use (also not after one was deleted) */
+export function newOwnId(own: readonly OwnScreen[]): string {
+  const used = own.map((o) => Number(o.id.replace(/^own-/, ''))).filter((n) => Number.isFinite(n));
+  return `own-${(used.length ? Math.max(...used) : 0) + 1}`;
+}
+
+/** a name the owner typed for Save as: trimmed, empty when nothing is left, cut at 40 characters */
+export const cleanName = (name: string): string => name.trim().slice(0, 40);
+
+/** a saved definition from the browser, cleaned: unknown shapes give null */
+export function asDef(v: unknown): ScreenDef | null {
+  if (!v || typeof v !== 'object') return null;
+  const d = v as Partial<ScreenDef>;
+  if (!d.filters || typeof d.filters !== 'object' || Array.isArray(d.filters)) return null;
+  const filters: Record<string, string> = {};
+  Object.keys(d.filters).forEach((k) => { const x = (d.filters as Record<string, unknown>)[k]; if (typeof x === 'string') filters[k] = x; });
+  const s = d.sort as ScreenDef['sort'] | undefined;
+  if (!s || typeof s.key !== 'string' || (s.dir !== 1 && s.dir !== -1)) return null;
+  const show = Array.isArray(d.show) ? d.show.filter((x): x is string => typeof x === 'string') : [];
+  return { filters, sort: { key: s.key, dir: s.dir }, show };
+}
+
+export function asDrafts(v: unknown): Record<string, ScreenDef> {
+  const out: Record<string, ScreenDef> = {};
+  if (v && typeof v === 'object' && !Array.isArray(v)) Object.keys(v).forEach((k) => { const d = asDef((v as Record<string, unknown>)[k]); if (d) out[k] = d; });
+  return out;
+}
+
+export function asOwn(v: unknown): OwnScreen[] {
+  if (!Array.isArray(v)) return [];
+  const out: OwnScreen[] = [];
+  v.forEach((x) => {
+    const o = x as Partial<OwnScreen> | null;
+    const def = o ? asDef(o.def) : null;
+    const name = o && typeof o.name === 'string' ? cleanName(o.name) : '';
+    if (o && typeof o.id === 'string' && /^own-\d+$/.test(o.id) && name && def && !out.some((y) => y.id === o.id)) out.push({ id: o.id, name, def });
+  });
+  return out;
+}
 
 /** the direction of a sort in words for the details of a screen */
 export const sortWord = (dir: 1 | -1): string => (dir === 1 ? '↑' : '↓');
