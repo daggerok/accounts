@@ -157,7 +157,7 @@ test('the trap screens: Dividends Trap and No Dividends Trap are opposites on Di
   expect(TRAP_DEF.sort).toEqual({ key: 'totalGlPct', dir: 1 });
   expect(NO_TRAP_DEF.filters).toEqual({ dividendAmount: '>0', distRate: '..8', totalGlPct: '-10..' });
   expect(NO_TRAP_DEF.sort).toEqual({ key: 'distRate', dir: -1 });
-  for (const s of READY_SCREENS()) expect(s.alias.length).toBeLessThanOrEqual(ALIAS_MAX);
+  for (const s of READY_SCREENS()) expect((s.alias ?? '').length).toBeLessThanOrEqual(ALIAS_MAX);
   expect(RU['Dividends Trap']).toBeTruthy();
   expect(RU['No Dividends Trap']).toBeTruthy();
 });
