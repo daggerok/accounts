@@ -136,8 +136,8 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
                   // the announced, not paid yet lines are the quiet group (muted, a slate bar on the left); the paid ones keep
                   // full contrast. The paid lines of today or of the newest day with data are bold on a light tint, so new lines stand out from old ones, with no header lines
                   <tr key={r.id} className={r.pending ? 'text-muted' : !r.pending && isFresh(r.date) ? 'bg-[color-mix(in_srgb,var(--brand)_10%,transparent)] font-semibold' : ''} data-today={r.date === today ? 'yes' : undefined} data-pending={r.pending ? 'yes' : undefined}>
-                    {/* the ticker on its own line, the name under it scrolling inside the cell: as on Positions (CellScroll) */}
-                    <td className={`${cell('symbol')} max-sm:whitespace-nowrap${r.pending ? ' border-l-2 border-slate-300 dark:border-slate-600' : ''}`}><div className="font-semibold"><TickerButton symbol={r.symbol} /></div><CellScroll className="text-xs font-normal text-muted">{r.name}</CellScroll></td>
+                    {/* the ticker on its own line, the name under it scrolling inside the cell: as on Positions (CellScroll), as wide as its symbol column there: 150px, 76px on a phone */}
+                    <td className={`${cell('symbol')} max-sm:whitespace-nowrap${r.pending ? ' border-l-2 border-slate-300 dark:border-slate-600' : ''}`}><div className="font-semibold"><TickerButton symbol={r.symbol} /></div><CellScroll className="max-w-[150px] text-xs font-normal text-muted max-sm:max-w-[76px]">{r.name}</CellScroll></td>
                     <td className={`${cell('account')} whitespace-nowrap`}>{r.accountName} <span className="text-xs font-normal text-muted" title={r.account}>{maskAccount(r.account)}</span></td>
                     <td className={`${cell('date')} whitespace-nowrap`}>{siteDate(r.date)}</td>
                     <td className={cell('kind')}>{kindText(r)}</td>

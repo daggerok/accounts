@@ -42,6 +42,7 @@ test('no header lines: only rows; pending are muted with the bar, the newest pai
   const sym = rows[2]!.querySelector('td')!;
   expect(sym.children[0]!.className).toContain('font-semibold');
   expect(sym.children[1]!.className).toContain('cell-scroll');
+  expect(sym.children[1]!.className).toContain('max-w-[150px]');
   expect(document.querySelector('[data-activity-pending]')!.textContent).toContain('$1.33');
   await act(async () => { root.unmount(); });
 });
