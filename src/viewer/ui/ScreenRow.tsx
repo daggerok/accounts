@@ -8,6 +8,7 @@ import { pillStyle } from './Pills';
 // the name that slides its details open under it (`children`, the editor of ui/ScreenEditor.tsx): what it sets on Positions, so a screen is never a black box
 export function ScreenRow({ id, name, hint, applied, onApply, children }: { id: string; name: string; hint: string; applied: boolean; onApply: () => void; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [seen, setSeen] = useState(false); // the details mount on the first open and stay, so closing can slide them up
   const body = `screen-${id}-details`; // the id the editor gives its box
   return (
     <li data-screen={id} className="border-b border-slate-200 last:border-b-0 dark:border-slate-700/50">
@@ -18,14 +19,20 @@ export function ScreenRow({ id, name, hint, applied, onApply, children }: { id: 
           <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 1.5v9l7-4.5z" fill="currentColor" /></svg>
         </button>
         <button type="button" className="hit flex min-w-0 flex-1 items-center gap-2 text-left" aria-expanded={open} aria-controls={body}
-          title={open ? t('Hide details') : t('Show details')} onClick={() => setOpen(!open)}>
+          title={open ? t('Hide details') : t('Show details')} onClick={() => { setSeen(true); setOpen(!open); }}>
           <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{name}</span><span className="block truncate text-xs text-muted">{hint}</span></span>
-          <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" className={`flex-none text-muted transition-transform ${open ? 'rotate-180' : ''}`}>
-            <path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          {/* a round button like the run icon, so the chevron is seen at once (owner 2026-12-15: "i cannot see any arrow down"); it turns up while open */}
+          <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300" aria-hidden="true">
+            <svg viewBox="0 0 12 12" width="14" height="14" className={`transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}>
+              <path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </span>
         </button>
       </div>
-      {open && children}
+      {/* 0fr -> 1fr slides the details down and up; closed, they are inert so Tab skips them */}
+      <div className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`} inert={!open}>
+        <div className="min-h-0 overflow-hidden">{seen && children}</div>
+      </div>
     </li>
   );
 }
