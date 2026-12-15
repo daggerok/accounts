@@ -17,7 +17,7 @@ test('3Y for an account without points, 1M for one with points, a failure skips 
     { number: 'X1', name: 'A', group: 'G', asOf: 't' },
     { number: 'X2', name: 'B', group: 'G', type: 'ROTH IRA', asOf: 't' },
     { number: 'X3', name: 'C', group: 'G', asOf: 't' },
-  ], { X2: [{ date: '2026-11-19', value: 1 }] }, post);
+  ], { X2: [{ date: '2026-11-19', value: 1 }] }, post, '2026-11-25');
   expect(asked.map((a) => [a.body.acctList[0]!.acctNum, a.body.range, a.body.acctList[0]!.acctType])).toEqual([['X1', '3Y', 'Brokerage'], ['X2', '1M', 'ROTH IRA'], ['X3', '3Y', 'Brokerage']]);
   expect(asked.every((a) => a.url === '/ftgw/digital/portfolio/api/BalanceHistory')).toBe(true);
   expect(h).toEqual({ X1: [{ date: '2026-11-20', value: 100 }], X2: [{ date: '2026-11-20', value: 200 }] });
