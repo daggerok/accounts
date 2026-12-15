@@ -19,6 +19,9 @@ test('each set has its own row: DATA_SETS order from row 2', () => {
   expect(updateRow('summary')).toBe(2);
   expect(updateRow('positions')).toBe(3);
   expect(updateRow('adp')).toBe(2 + DATA_SETS.indexOf('adp'));
+  // a new set goes last, so the rows of the sets before it never move
+  expect(DATA_SETS[DATA_SETS.length - 1]).toBe('closes');
+  expect(updateRow('closes')).toBe(DATA_SETS.length + 1);
   expect(new Set(DATA_SETS.map(updateRow)).size).toBe(DATA_SETS.length);
 });
 

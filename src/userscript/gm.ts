@@ -29,6 +29,10 @@ export const TXNS_CHECKED_KEY = 'accounts.transactionsCheckedAt';
 // FIELDS): { account number: FIELDS }
 export const TXNS_FIELDS_KEY = 'accounts.transactionsFields';
 export const TXNS_PARSER_KEY = 'accounts.transactionsParser'; // the PARSER of transactions-sync.ts the stored rows were read with
+// the daily closes of every ticker of the transactions (shared/closes.ts ClosesStore): read once a day, written to the sheet
+// from here; the time of a run that changed nothing goes to CLOSES_CHECKED_KEY, not the whole store again
+export const CLOSES_KEY = 'accounts.closes';
+export const CLOSES_CHECKED_KEY = 'accounts.closesCheckedAt';
 // Fidelity's tax info of this year (shared/tax.ts TaxStore): which dividends are qualified, read once a day
 export const TAX_KEY = 'accounts.tax';
 // the ADP 401k history read on mykplan (shared/adp/mykplan.ts AdpStore)

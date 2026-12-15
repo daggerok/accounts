@@ -39,8 +39,8 @@ export function sameTxns(a: TxnStore, b: TxnStore): boolean {
   return true;
 }
 
-/** the time of the last transactions read: the store's own `at` or the later check of a read that changed nothing */
-export function lastTxnsRead(store: TxnStore | null, checked: unknown): string {
+/** the time of the last transactions read (or of the closes, portfolio.ts): the store's own `at` or the later check of a read that changed nothing */
+export function lastTxnsRead(store: Pick<TxnStore, 'at'> | null, checked: unknown): string {
   const at = store?.at ?? '';
   if (typeof checked !== 'string' || Number.isNaN(Date.parse(checked))) return at;
   return !at || Number.isNaN(Date.parse(at)) || Date.parse(checked) > Date.parse(at) ? checked : at;

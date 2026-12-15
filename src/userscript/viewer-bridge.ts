@@ -6,7 +6,7 @@ import { act } from './audit';
 import { viewerOpens } from './keep-alive';
 import { SCOPE_401K } from '../shared/action-log';
 import { COMMAND_KEY } from './command';
-import { ACTION_LOG_KEY, DATASET_KEY, FEEDLESS_KEY, RUN_KEY, SHEETS_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, TXNS_PARSER_KEY, gmDelete, gmGet, gmSet, gmWatch } from './gm';
+import { ACTION_LOG_KEY, DATASET_KEY, FEEDLESS_KEY, RUN_KEY, SHEETS_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, TXNS_PARSER_KEY, CLOSES_CHECKED_KEY, CLOSES_KEY, gmDelete, gmGet, gmSet, gmWatch } from './gm';
 import { postRawToViewer, postToViewer, readViewerMessage } from '../shared/bridge';
 import { WATCH_KEY } from './watch';
 import { READS_KEY } from './here';
@@ -103,7 +103,7 @@ export function onViewer(): void {
     // Fidelity login stays: 🔑 on Fidelity manages it). The spreadsheet pin (PIN_KEY) and the time of the last sync command
     // stay too: any page of this origin can post this message, so a reset must not open the way to another sheet. With
     // the prints gone the next handoff cannot be adopted either: the same sheet as the pin writes on, another one asks
-    if (m.type === 'accounts:forget') [DATASET_KEY, RUN_KEY, GOOGLE_KEY, COMMAND_KEY, RESUME_KEY, WATCH_KEY, CONTRACT_KEY, TXNS_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, PRINTS_KEY, TRIP_KEY, SENT_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, ACTION_LOG_KEY, ADP_LIFE_KEY, WORKFORCE_LIFE_KEY, READS_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY, FEEDLESS_KEY].forEach(gmDelete);
+    if (m.type === 'accounts:forget') [DATASET_KEY, RUN_KEY, GOOGLE_KEY, COMMAND_KEY, RESUME_KEY, WATCH_KEY, CONTRACT_KEY, TXNS_KEY, CLOSES_KEY, CLOSES_CHECKED_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, PRINTS_KEY, TRIP_KEY, SENT_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, ACTION_LOG_KEY, ADP_LIFE_KEY, WORKFORCE_LIFE_KEY, READS_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY, FEEDLESS_KEY].forEach(gmDelete);
     if (m.type === 'accounts:hello') { postToViewer('accounts:login', { saved: !!gmGet<Login | null>(LOGIN_KEY, null) }); postLogins(); postWatch(); postNotify(); postPin(); postNoticeLog(); postActionLog(); }
     // Clear map on the notifications map: the log alone goes, from this page only (any page of this origin can post)
     if (m.type === 'accounts:notice-log-clear' && fromThisPage(e)) gmDelete(NOTICE_LOG_KEY);

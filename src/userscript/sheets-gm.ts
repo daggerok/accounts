@@ -3,7 +3,7 @@
 // sync.ts): the viewer hands over its Google token and the spreadsheet id through Tampermonkey storage after ☁️ and on
 // every silent renew; requests to sheets.googleapis.com go through GM_xmlhttpRequest (page CSP and CORS do not apply)
 import { SheetsClient, chunkPrintsOf, type ChunkPrint, type FetchLike, type TrimResult } from '../shared/sheets/client';
-import { SET_TABS, fingerprint, markUpdated, readTab, pushAdp, pushBetas, pushPerformance, pushRanges, pushPositions, pushSummary, pushTaxSummary, pushTransactions, pushWorkforce, type DataSet, type SetData } from '../shared/sheets/sync';
+import { SET_TABS, fingerprint, markUpdated, readTab, pushAdp, pushBetas, pushCloses, pushPerformance, pushRanges, pushPositions, pushSummary, pushTaxSummary, pushTransactions, pushWorkforce, type DataSet, type SetData } from '../shared/sheets/sync';
 import { ADP_DAILY, TRANSACTIONS, UPDATES } from '../shared/sheets/tabs';
 import type { AdpBalance } from '../shared/adp/mykplan';
 
@@ -140,6 +140,7 @@ export async function writeSets(sets: readonly DataSet[], data: SetData, prints:
     if (set === 'taxes') await pushTaxSummary(client, data.ds!, log);
     if (set === 'adp') await pushAdp(client, data.adp!, log);
     if (set === 'workforce') await pushWorkforce(client, data.workforce!, log);
+    if (set === 'closes') await pushCloses(client, data.closes!, log);
     next[set] = print;
     done.push(set);
     tabs = null; // the write may have added tabs
@@ -157,7 +158,7 @@ export async function writeSets(sets: readonly DataSet[], data: SetData, prints:
  * own copy. The quiet reads of 👀 between them offer only what they read. Seen live 2026-11-27: the round trip was not
  * counted as a job, so the transactions tab was never offered
  */
-export const setsAfterRead = (job: boolean): DataSet[] => (job ? ['summary', 'positions', 'transactions', 'betas', 'ranges', 'performance', 'taxes'] : ['summary', 'positions']);
+export const setsAfterRead = (job: boolean): DataSet[] => (job ? ['summary', 'positions', 'transactions', 'betas', 'ranges', 'performance', 'taxes', 'closes'] : ['summary', 'positions']);
 
 /**
  * what the script keeps in Tampermonkey storage about its writes (common.ts PRINTS_KEY), for one spreadsheet; `laidOut`: its

@@ -6,6 +6,7 @@ import { parseAdpStore, type AdpStore } from '../../shared/adp/mykplan';
 import { parseWorkforceStore, type WorkforceStore } from '../../shared/adp/workforce';
 import { mergeHistory } from '../../shared/history';
 import { parseTxnStore, type TxnStore } from '../../shared/transactions';
+import { parseClosesStore, type ClosesStore } from '../../shared/closes';
 import { parseDataset, type Dataset } from '../../shared/model';
 import { createStore } from '../../shared/store';
 import type { Report } from '../../shared/contract';
@@ -93,6 +94,7 @@ const CACHE_KEY = 'dataset';
 const TXNS_CACHE_KEY = 'transactions';
 const ADP_CACHE_KEY = 'adp';
 const WORKFORCE_CACHE_KEY = 'workforce';
+const CLOSES_CACHE_KEY = 'closes';
 
 // the ADP Workforce pay statements and W-2 list (shared/adp/workforce.ts), from the sheet's adp_workforce_* tabs, kept
 // in IndexedDB too: Settings -> Taxes and the Taxes page take the wages and the pre-tax money of the year from it
@@ -127,6 +129,18 @@ export function acceptTxns(input: string | TxnStore, fromCache = false): void {
   if (cur && cur.at > store.at) return;
   transactions.set(store);
   if (!fromCache) void cacheSet(TXNS_CACHE_KEY, typeof input === 'string' ? input : JSON.stringify(store));
+}
+
+// the daily closes of every ticker of the transactions (shared/closes.ts), from the sheet's fidelity_price_closes, kept
+// in IndexedDB too: the total return columns of the periods after All take the close of a period's base day from it
+export const closes = createStore<ClosesStore | null>(null);
+export function acceptCloses(input: string | ClosesStore, fromCache = false): void {
+  const store = parseClosesStore(input);
+  if (!store) return;
+  const cur = closes.get();
+  if (cur && cur.at > store.at) return;
+  closes.set(store);
+  if (!fromCache) void cacheSet(CLOSES_CACHE_KEY, typeof input === 'string' ? input : JSON.stringify(store));
 }
 
 /**
@@ -164,7 +178,9 @@ export function clearData(): void {
   transactions.set(null);
   adpHistory.set(null);
   workforce.set(null);
+  closes.set(null);
   void cacheSet(WORKFORCE_CACHE_KEY, null);
+  void cacheSet(CLOSES_CACHE_KEY, null);
   void cacheSet(CACHE_KEY, null);
   void cacheSet(TXNS_CACHE_KEY, null);
   void cacheSet(ADP_CACHE_KEY, null);
@@ -204,6 +220,7 @@ export function startData(): void {
     cacheGet(TXNS_CACHE_KEY).then((json) => { if (json && !transactions.get()) acceptTxns(json, true); }),
     cacheGet(ADP_CACHE_KEY).then((json) => { if (json && !adpHistory.get()) acceptAdp(json, true); }),
     cacheGet(WORKFORCE_CACHE_KEY).then((json) => { if (json && !workforce.get()) acceptWorkforce(json, true); }),
+    cacheGet(CLOSES_CACHE_KEY).then((json) => { if (json && !closes.get()) acceptCloses(json, true); }),
   ]).then(() => undefined, () => undefined);
   // an IndexedDB that never answers must not hold the Google connection: after RESTORE_WAIT_MS it goes on without the cache
   restored = Promise.race([restore, new Promise<void>((resolve) => { setTimeout(resolve, RESTORE_WAIT_MS); })]);

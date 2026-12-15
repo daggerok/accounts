@@ -9,6 +9,7 @@
 // that came from a merger keep the rows of the security they replaced (plan tr-mergers-link)
 import type { Txn } from '../../shared/transactions';
 import type { Position } from '../../shared/model';
+import { closeSymbol } from '../../shared/closes';
 import { addDays } from '../../shared/dates';
 import { ALL_PERIODS, dayGap, dietzWeight, periodBefore } from '../../shared/history';
 import { isFlow, isShareTransfer } from './pnl';
@@ -61,8 +62,8 @@ export function trRowKind(t: Txn): TrRowKind {
 /** the change of the shares: -|qty| for a ZZ SL TFR row, else qty */
 export const trDq = (t: Txn): number => (t.cat === 'ZZ' && t.sub === 'SL' && t.mnemonic === 'TFR' ? -Math.abs(t.qty) : t.qty);
 
-/** a symbol as the ledger keys it: trimmed, trailing * dropped */
-export const trSymbol = (s: string): string => s.trim().replace(/\*+$/, '');
+/** a symbol as the ledger keys it: trimmed, trailing * dropped (the same key the daily closes are kept under) */
+export const trSymbol = closeSymbol;
 /** the ledger key of a row: its symbol, and with no symbol '#' + its cusip; '' when it has neither */
 export const trKey = (t: Pick<Txn, 'symbol' | 'cusip'>): string => trSymbol(t.symbol) || (t.cusip ? `#${t.cusip.trim()}` : '');
 

@@ -310,6 +310,19 @@ export const PRICE_CANDLES = defineTab<PriceCandleRow>('fidelity_price_candles',
   { key: 'ath', kind: 'json' },
 ], (r) => r.symbol);
 
+
+// the daily closes of every ticker of the transactions (shared/closes.ts, userscript/closes-sync.ts; plan
+// personal-perf-columns PR 2), one row per symbol, rewritten after each run that changed them: the day of the first close,
+// the day of the last one, then the closes as day offsets from the first day and the closes, both JSON (sync.ts closeRows
+// keeps each cell under 45,000 characters, a cell holds 50,000)
+export interface PriceCloseRow { symbol: string; from: string; asOf: string; days: number[]; closes: number[] }
+export const PRICE_CLOSES = defineTab<PriceCloseRow>('fidelity_price_closes', [
+  { key: 'symbol', as: 'symbol_name', kind: 'text' },
+  { key: 'from', as: 'first_date', kind: 'text' },
+  { key: 'asOf', kind: 'text' },
+  { key: 'days', as: 'day_offsets', kind: 'json', empty: '[]' },
+  { key: 'closes', kind: 'json', empty: '[]' },
+], (r) => r.symbol);
 // Fidelity's own investment results per account and standard period (shared/performance.ts), rewritten after each read:
 // only the numbers the viewer reads (its P&L lines, Total return, dividends and interest)
 export const PERFORMANCE = defineTab<PerfRow>('fidelity_performance', [
@@ -412,4 +425,4 @@ export const UPDATES = defineTab<UpdateRow>('fidelity_updates', [
 // rows and script_version (review FT3) were read by no code (2026-12-09)
 UPDATES.previous = [UPDATES.columns.concat(['rows', 'script_version'])];
 
-export const TAB_NAMES = [ACCOUNTS.name, POSITIONS.name, BALANCES.name, TRANSACTIONS.name, TXN_SYNCED.name, BETAS.name, PRICE_RANGES.name, PRICE_CANDLES.name, PERFORMANCE.name, TAX_SUMMARY.name, UPDATES.name, ADP_TRANSACTIONS.name, ADP_BALANCES.name, ADP_DAILY.name, WORKFORCE_PAY.name, WORKFORCE_W2.name];
+export const TAB_NAMES = [ACCOUNTS.name, POSITIONS.name, BALANCES.name, TRANSACTIONS.name, TXN_SYNCED.name, BETAS.name, PRICE_RANGES.name, PRICE_CANDLES.name, PERFORMANCE.name, TAX_SUMMARY.name, UPDATES.name, ADP_TRANSACTIONS.name, ADP_BALANCES.name, ADP_DAILY.name, WORKFORCE_PAY.name, WORKFORCE_W2.name, PRICE_CLOSES.name];
