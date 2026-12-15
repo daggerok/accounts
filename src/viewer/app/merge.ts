@@ -45,6 +45,7 @@ export const PROPERTY_MERGE: { [K in Prop]-?: MergeKind } = {
   buy: 'static', // the buy criteria of the ticker, the same in every account (app/criteria-feed.ts)
   compounder: 'static', // the compounder measures of the ticker, the same in every account (app/compounders-feed.ts)
   tr: 'blank', // worked out again for the merged line from the ledger of all its accounts (app/total-return.ts)
+  trOff: 'blank', // put on the merged line after the merge from the TR check of its accounts (app/tr-check.ts withTrOff)
   asOf: 'agree', // the read time of the positions (review FT4): kept when every account was read at once
 };
 

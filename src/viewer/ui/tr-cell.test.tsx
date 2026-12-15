@@ -76,3 +76,23 @@ test('a carried merger shows its number and names the earlier shares; a fresh on
   expect(f.getAttribute('title')).toBe('shares came from a merger on Jun-01-2026, and the buys of the earlier shares are not all in your transactions: the count will start that day, once its closing price is read');
   await act(async () => root.unmount());
 });
+
+// plan personal-perf-columns section 11, PR 4: an account off in the TR check marks its numbers with ≈, never its --
+test('a cell of an account that does not add up starts with ≈ and its tooltip says by how much', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { TrCell } = await import('./TrCell');
+  const { trIndex, withTr } = await import('../app/total-return');
+  const [ok, short] = withTr([position(10), position(11)], trIndex(rows), () => new Set(['A']), ['All'], '2026-12-14', () => null);
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  await act(async () => root.render(<div>
+    <span data-cell="off"><TrCell p={ok!} period="All" unit="pct" off={-35} /></span>
+    <span data-cell="none"><TrCell p={short!} period="All" unit="usd" off={-35} /></span>
+  </div>));
+  const off = document.querySelector('[data-cell="off"] span')!;
+  expect(off.textContent).toBe('≈ +11.20%');
+  expect(off.getAttribute('title')).toContain('off by -$35.00, see TR check on Summary');
+  expect(document.querySelector('[data-cell="none"] span')!.textContent).toBe('--');
+  await act(async () => root.unmount());
+});

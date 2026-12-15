@@ -154,7 +154,7 @@ const levelCols = (): Col[] => [
 // merge. A total row adds the dollars up and puts them over the summed bases, never an average of percents
 const trCols = (): Col[] => TR_KEYS.map((c) => ({
   key: c.key, merge: 'blank' as MergeKind, ...own(TR_GROUP), label: trLabel(c.period, c.unit), full: trFullLabel(c.period, c.unit), hint: TR_HINT(c.period, c.unit),
-  cell: (p: Position) => <TrCell p={p} period={c.period} unit={c.unit} />, weighed: true,
+  cell: (p: Position) => <TrCell p={p} period={c.period} unit={c.unit} off={p.trOff} />, weighed: true,
   total: (ps: Position[]) => {
     const x = trTotal(ps.map((p) => p.tr?.[c.period]));
     const v = c.unit === 'pct' ? x.pct : x.usd;
