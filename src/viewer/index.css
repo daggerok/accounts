@@ -283,6 +283,11 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text}
 .pos-table .acct-name{position:sticky;left:1.5rem;display:inline-block}
 /* a clipping cell would be the box the name sticks in: this one must not clip */
 .pos-table tr.acct-row td{overflow:visible}
+/* the account's total in its header row: the cells are the total cells of the table, the name cell clips like any first cell
+   and the name no longer sticks (the first cell is itself pinned) */
+.pos-table tr.acct-total td{font-weight:600}
+.pos-table tr.acct-total td:first-child{overflow:hidden;text-overflow:ellipsis}
+.pos-table tr.acct-total .acct-name{position:static}
 /* a phone (owner 2026-11-27: little fitted the screen): smaller type, tighter cells, the edge cells 12 px from the
    box, names in the head may wrap and carry no type badge, so the Symbol column and four columns fill the screen
    (the widths: app/fit.ts phoneColumnWidth). The filter inputs keep 16 px: a smaller one makes iOS zoom the page */

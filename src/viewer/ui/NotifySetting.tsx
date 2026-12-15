@@ -55,3 +55,25 @@ export function SweepNoticeSetting() {
     </SettingRow>
   );
 }
+
+// where Positions shows the total of each account (owner 2026-12-15; app/account-total.ts): off by default, the total sits
+// in the account's header row on the right of its name; on, it is the "Account total" row under the account's lines
+export function AccountTotalSetting() {
+  const on = usePref('totalAtBottom');
+  return (
+    <SettingRow control={<Toggle value={on ? 'on' : 'off'} label={t('Account total at the bottom of each account')} a={{ value: 'off', text: '⤒', title: t('Account total in the header row of each account') }} b={{ value: 'on', text: '⤓', title: t('Account total at the bottom of each account') }} onChange={(v) => setPrefs({ totalAtBottom: v === 'on' })} />}>
+      {t('Positions: the total of each account at the bottom of its lines; off (default): in the account\'s header row, on the right of its name')}
+    </SettingRow>
+  );
+}
+
+// where the grand total over several accounts sits in Positions (app/account-total.ts): the bottom by default, or the top
+// under the column header; it shows only with more than one account
+export function GrandTotalSetting() {
+  const top = usePref('grandTotal') === 'top';
+  return (
+    <SettingRow control={<Toggle value={top ? 'top' : 'bottom'} label={t('Grand total position')} a={{ value: 'bottom', text: '⤓', title: t('Grand total at the bottom of the table') }} b={{ value: 'top', text: '⤒', title: t('Grand total at the top of the table') }} onChange={(v) => setPrefs({ grandTotal: v })} />}>
+      {t('Positions: the grand total over several accounts at the bottom (default) or at the top, under the column header')}
+    </SettingRow>
+  );
+}

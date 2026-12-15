@@ -22,6 +22,7 @@ import { activeFilters, columnTypes, nextSort, rowTest, withFilter, withType } f
 import { NoMatch, TypedHead, type HeadColumn, type TableControl } from './TypedHead';
 import { lang, t } from '../app/i18n';
 import { DEFAULT_PREFS, prefs, setPrefs } from '../app/prefs';
+import { totalPlaces } from '../app/account-total';
 import { clearedView } from '../app/screens';
 import { usePrefs, useStore } from './useStore';
 import { PHONE_QUERY, useMedia } from './useMedia';
@@ -175,7 +176,7 @@ interface Line { key: string; cls: string; cells: () => React.ReactNode }
 // `onAsk`: what a scroll of the rows asks of the page on a phone (app/squash.ts); `layout` changes when the page around
 // the table changed its height, so the table measures its room again
 export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }: { ds: Dataset; accounts: Account[]; onAsk?: (ask: 'squash' | 'open') => void; layout?: unknown }) {
-  const pr = usePrefs('buySeen', 'columns', 'filters', 'hidden', 'merge', 'search', 'sort', 'types');
+  const pr = usePrefs('buySeen', 'columns', 'filters', 'hidden', 'merge', 'search', 'grandTotal', 'sort', 'totalAtBottom', 'types');
   // the column names are words: built again on a switch of the language only, not on every draw (~93 columns, ~250 t())
   const language = useStore(lang);
   const [showCols, setShowCols] = useState(false);
@@ -297,6 +298,10 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
 
   const lines = useMemo(() => {
     const out: Line[] = [];
+    const places = totalPlaces(pr.totalAtBottom, accounts.length, filtered, pr.grandTotal);
+    // the total cells of some positions in the columns of the table: the Account total row, the account's header row and the Grand total
+    const totalCells = (of: Position[], accts: Account[]) => cols.map((c) => <td key={c.key}>{c.total ? c.total(of, accts) : ''}</td>);
+    const grandLine: Line = { key: 'grand', cls: 'total-row', cells: () => <><td>{t('Grand total')}</td>{totalCells(rows, accounts)}</> };
     // the cash, security and pending rows of one block: an account's, or the merged lines of all of them (`at` keys them)
     // the total of some rows found: the dollars and the percents added up (app/merge.ts totalPosition); shares, prices
     // and texts of different tickers do not add up, their cells stay empty
@@ -320,6 +325,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
       </> }));
       if (!filtered) own.filter((p) => p.kind === 'pending').forEach((p) => out.push({ key: `${at}-p`, cls: '', cells: () => <><td>{t('Pending activity')}</td>{cols.map((c) => <td key={c.key}>{c.key === 'currentValue' ? signedUsd(p.currentValue) : ''}</td>)}</> }));
     };
+    if (places.grand === 'top') out.push(grandLine);
     // merged: no account headers and no account totals, the cash on top as in an account's block; nothing when the
     // filters leave no row, like an account
     if (merging) { if (!filtered || shown.length || cash.length) block('merged', rows, shown, cash); } else accounts.forEach((a) => {
@@ -328,11 +334,15 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
       // an account with no row left by the filters is not shown
       const acash = cash.filter((p) => p.account === a.number);
       if (filtered && !secs.length && !acash.length) return;
-      out.push({ key: `${a.number}-h`, cls: 'acct-row', cells: () => <td colSpan={cols.length + 1}>{/* the name stays in view while the row scrolls sideways */}<span className="acct-name"><span className="font-semibold">{a.name}</span> <span className="text-xs text-slate-600 dark:text-slate-400" title={a.number}>{maskAccount(a.number)}</span></span></td> });
+      const name = <span className="acct-name"><span className="font-semibold">{a.name}</span> <span className="text-xs text-slate-600 dark:text-slate-400" title={a.number}>{maskAccount(a.number)}</span></span>;
+      // the account's total in its header row, in the columns of the table (the same cells as the Account total row, one
+      // function: totalCells); bottom: the header is the name alone, spanning the table (the name stays in view while the row scrolls sideways)
+      if (places.header) out.push({ key: `${a.number}-h`, cls: 'acct-row acct-total', cells: () => <><td>{name}</td>{totalCells(own, [a])}</> });
+      else out.push({ key: `${a.number}-h`, cls: 'acct-row', cells: () => <td colSpan={cols.length + 1}>{name}</td> });
       block(a.number, own, secs, acash);
       // filtered: the total of the rows found in this account, when there is more than one to add up
       if (filtered && secs.length > 1) out.push(foundTotal(`${a.number}-f`, t('Found in the account: {n}', { n: secs.length }), secs, [a]));
-      if (!filtered) out.push({ key: `${a.number}-t`, cls: 'total-row', cells: () => <><td>{t('Account total')}</td>{cols.map((c) => <td key={c.key}>{c.total ? c.total(own, [a]) : ''}</td>)}</> });
+      if (places.bottom) out.push({ key: `${a.number}-t`, cls: 'total-row', cells: () => <><td>{t('Account total')}</td>{totalCells(own, [a])}</> });
     });
     if (filtered && !shown.length && !cash.length) out.push({ key: 'none', cls: '', cells: () => <NoMatch span={cols.length + 1} /> });
     // filtered: the total of everything found (owner 2026-11-28: "totals for our searches"), over the positions behind the
@@ -341,11 +351,11 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
       const picked = merging ? new Set(shown.map((p) => `${p.kind}|${p.symbol}`)) : null;
       out.push(foundTotal('found', t('Found: {n}', { n: shown.length }), picked ? all.filter((p) => picked.has(`${p.kind}|${p.symbol}`)) : shown, accounts));
     }
-    if (several && !filtered) out.push({ key: 'grand', cls: 'total-row', cells: () => <><td>{t('Grand total')}</td>{cols.map((c) => <td key={c.key}>{c.total ? c.total(rows, accounts) : ''}</td>)}</> });
+    if (places.grand === 'bottom') out.push(grandLine);
     // one symbol twice in an account (review FT5) keeps two lines with two keys
     return uniqueKeys(out);
     // cols follow colKeys; the rest are the inputs of the rows (no lint in this repo)
-  }, [all, rows, shown, cash, accounts, filtered, colKeys, several, merging, types, language]);
+  }, [all, rows, shown, cash, accounts, filtered, colKeys, several, merging, types, language, pr.totalAtBottom, pr.grandTotal]);
 
   const box = useRef<HTMLDivElement>(null);
   const headBox = useRef<HTMLDivElement>(null);

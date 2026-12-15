@@ -58,6 +58,7 @@ Live: https://daggerok.github.io/accounts/
 - ⤢ opens any card or chart big
 
 **Positions**
+- The total of each account sits in its header row on the right of its name, in the table's columns; the Settings switch "Account total at the bottom of each account" (off by default) brings back the row under the account; the grand total is at the bottom or, with the Settings switch "Grand total position", at the top under the column header
 - Table with our columns first, then all of Fidelity's columns, a columns window to show or hide them (the first list holds Fidelity's column groups, the others our own, groups whole)
 - DRIP and DRIP $: what to buy so the next dividend buys at least 0.001 share, click to copy
 - Price ranges (1W to 10Y) and candle levels and sweeps (previous day, week, month, quarter, year, all-time high)
@@ -122,6 +123,7 @@ Live: https://daggerok.github.io/accounts/
 - ⤢ открывает любую карточку или график на весь экран
 
 **Позиции**
+- Итого по счёту стоит в строке заголовка счёта справа от названия, в столбцах таблицы; переключатель в Настройках «Итого по счёту внизу каждого счёта» (по умолчанию выключен) возвращает строку под счётом; общий итог внизу или, с переключателем «Положение общего итога», вверху под заголовком столбцов
 - Таблица: сначала наши колонки, затем все колонки Fidelity, окно колонок для показа и скрытия
 - DRIP и DRIP $: сколько докупить, чтобы следующий дивиденд купил не меньше 0,001 акции, клик копирует
 - Диапазоны цены (1W - 10Y), уровни свечей и сметания (предыдущий день, неделя, месяц, квартал, год, исторический максимум)

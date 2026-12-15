@@ -54,8 +54,8 @@ test('merged: one line per ticker, no account headers or totals, one total; one 
   const rows = () => Number(document.querySelector('[data-rows]')!.getAttribute('data-rows'));
   const button = () => document.querySelector<HTMLButtonElement>('[data-merge]')!;
   await draw(ACCOUNTS);
-  // per account: header, cash, 2 securities, total; twice; the grand total
-  expect(rows()).toBe(11);
+  // per account: header (with its total), cash, 2 securities; twice; the grand total
+  expect(rows()).toBe(9);
   // the switch belongs to the Positions tab: on another one it looks off, and a click opens Positions merged
   expect(button().disabled).toBe(false);
   expect(button().getAttribute('data-merge-here')).toBe('no');
@@ -74,7 +74,7 @@ test('merged: one line per ticker, no account headers or totals, one total; one 
   expect(document.querySelector('[data-positions-head]')!.textContent).toContain('3');
   // one account: the table as before and the switch dimmed, its choice kept
   await draw(ACCOUNTS.slice(0, 1));
-  expect(rows()).toBe(5); // header, cash, 2 securities, total
+  expect(rows()).toBe(4); // header (with its total), cash, 2 securities
   expect(button().disabled).toBe(true);
   expect(button().getAttribute('aria-pressed')).toBe('false');
   expect(button().title).toBe('Merge positions: choose more than one account first');
@@ -116,4 +116,37 @@ test('a filter shows only the rows it found, with the totals of what was found: 
   expect(document.querySelectorAll('.total-row').length).toBe(1);
   await act(async () => { root.unmount(); });
   setPrefs({ merge: false, search: '' });
+});
+
+test('account totals: in the header row by default, a row under each account with the setting; the grand total at the bottom or the top', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { Positions } = await import('./Positions');
+  const { setPrefs } = await import('../app/prefs');
+  setPrefs({ merge: false, search: '', filters: {}, totalAtBottom: false, grandTotal: 'bottom' });
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  const order = () => Array.from(document.querySelectorAll('tbody tr[data-key]')).map((r) => `${r.className.split(' ')[0]}:${r.querySelector('td')!.textContent?.slice(0, 11)}`);
+  const cells = (sel: string) => document.querySelector(sel)!.children.length;
+  const colCount = () => document.querySelector('thead tr')!.children.length;
+  await act(async () => { root.render(<Positions ds={DS} accounts={ACCOUNTS} />); });
+  // header rows carry the total in the table's columns (one cell a column) and the grand total is last
+  expect(document.querySelectorAll('tr.acct-total').length).toBe(2);
+  expect(cells('tr.acct-total')).toBe(colCount());
+  expect(order().filter((o) => o.startsWith('total-row'))).toEqual(['total-row:Grand total']);
+  expect(order().at(-1)).toBe('total-row:Grand total');
+  // the grand total at the top: the first row of the table
+  await act(async () => { setPrefs({ grandTotal: 'top' }); });
+  expect(order()[0]).toBe('total-row:Grand total');
+  expect(order().filter((o) => o.startsWith('total-row')).length).toBe(1);
+  // the total at the bottom of each account: plain header rows, an Account total row each
+  await act(async () => { setPrefs({ totalAtBottom: true, grandTotal: 'bottom' }); });
+  expect(document.querySelectorAll('tr.acct-total').length).toBe(0);
+  expect(document.querySelector('tr.acct-row')!.children.length).toBe(1);
+  expect(order().filter((o) => o.startsWith('total-row'))).toEqual(['total-row:Account tot', 'total-row:Account tot', 'total-row:Grand total']);
+  // one account: no grand total, in either position
+  await act(async () => { setPrefs({ grandTotal: 'top' }); root.render(<Positions ds={DS} accounts={ACCOUNTS.slice(0, 1)} />); });
+  expect(order().filter((o) => o.startsWith('total-row'))).toEqual(['total-row:Account tot']);
+  await act(async () => { root.unmount(); });
+  setPrefs({ totalAtBottom: false, grandTotal: 'bottom' });
 });
