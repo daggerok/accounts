@@ -38,6 +38,10 @@ test('no header lines: only rows; pending are muted with the bar, the newest pai
   expect(rows[2]!.className).toContain('var(--brand)');
   expect(rows[3]!.className).not.toContain('var(--brand)');
   expect(rows[3]!.className).not.toContain('font-semibold');
+  // the symbol cell as on Positions: the ticker on its own line, the name under it in a scrolling cell
+  const sym = rows[2]!.querySelector('td')!;
+  expect(sym.children[0]!.className).toContain('font-semibold');
+  expect(sym.children[1]!.className).toContain('cell-scroll');
   expect(document.querySelector('[data-activity-pending]')!.textContent).toContain('$1.33');
   await act(async () => { root.unmount(); });
 });
