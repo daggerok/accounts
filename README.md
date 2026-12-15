@@ -59,7 +59,7 @@ Live: https://daggerok.github.io/accounts/
 - Table with our columns first, then all of Fidelity's columns, a columns window to show or hide them
 - DRIP and DRIP $: what to buy so the next dividend buys at least 0.001 share, click to copy
 - Price ranges (1W to 10Y) and candle levels and sweeps (previous day, week, month, quarter, year, all-time high)
-- All TR % and All TR $: your own total return per ticker since the first buy of the shares you hold, from your transactions: buys, sales, dividends, DRIP, fees; shares that came from a merger keep the buys of the shares they replaced
+- All TR % and All TR $: your own total return per ticker since the first buy of the shares you hold, from your transactions: buys, sales, dividends, DRIP, fees; shares that came from a merger keep the buys of the shares they replaced; both are off until you turn them on in the columns window
 - Compounder criteria, measures and scores per ticker with a breakdown window and a Bad filter
 - One line per ticker over several accounts (merge icon right after the Positions tab)
 - Sort and filter every column: AND, OR, NOT, empty, column types
