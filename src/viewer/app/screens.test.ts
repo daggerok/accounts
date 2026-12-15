@@ -143,7 +143,7 @@ test('Clear Filters with no screen applied only clears the search and the filter
 test('a screen with no sort leaves the sort of the page alone: applied, compared, cleared (owner 2026-12-15: remove sort order)', () => {
   const none = { ...DRIPS_DEF, sort: null };
   expect(viewOf(none, [], { key: 'beta', dir: 1 }).sort).toEqual({ key: 'beta', dir: 1 });
-  expect(viewOf(DRIPS_DEF, [], { key: 'beta', dir: 1 }).sort).toEqual(DRIPS_DEF.sort);
+  expect(viewOf(DRIPS_DEF, [], { key: 'beta', dir: 1 }).sort).toEqual({ key: 'dripAdjUsd', dir: 1 });
   expect(sameDef(none, DRIPS_DEF)).toBe(false);
   expect(sameDef(none, { ...none })).toBe(true);
   expect(screenApplied(none, { ...viewOf(none, [], { key: 'beta', dir: -1 }) })).toBe(true);
