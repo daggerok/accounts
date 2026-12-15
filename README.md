@@ -64,6 +64,7 @@ Live: https://daggerok.github.io/accounts/
 - Total return columns (headers like YTD TR % and All TR $): your own total return per ticker in % and $ for the 17 periods of Summary (WTD, 1W, MTD, 1M, QTD, 1Q, 6MTD/2QTD, 6M/2Q, 9MTD/3QTD, 9M/3Q, YTD, 1Y, 2Y, 3Y, 5Y, 10Y, All) from your transactions (buys, sales, dividends, DRIP, fees) and daily closes; a period longer than you hold the ticker counts from the first buy; shares that came from a merger keep the buys of the shares they replaced; a stock split changes nothing (shares moved in or out before it are priced at the split-adjusted close); all are off until you turn them on in the columns window
 - Compounder criteria, measures and scores per ticker with a breakdown window and a Bad filter
 - One line per ticker over several accounts (merge icon right after the Positions tab)
+- Positions animates a change between two states, in both directions (a search or filter, Clear Filters, the Columns window): rows and columns that leave fade out, new ones rise in one by one with a short glow, the rest glide to their place; only rows near the viewport move, and with the system setting "reduce motion" it all changes at once; the timing lives in one object, `FLIP` in `src/viewer/ui/flip.ts`
 - Sort and filter every column: AND, OR, NOT, empty, column types
 - Take profit notice when a held position closes back below a swept high
 - Qualified column and market cap size pick list
@@ -127,6 +128,7 @@ Live: https://daggerok.github.io/accounts/
 - Столбцы итогового дохода (в заголовках, например, YTD TR % и Все TR $): твой собственный итоговый доход по тикеру в % и $ за 17 периодов сводки (WTD, 1W, MTD, 1M, QTD, 1Q, 6MTD/2QTD, 6M/2Q, 9MTD/3QTD, 9M/3Q, YTD, 1Y, 2Y, 3Y, 5Y, 10Y, Все) по твоим операциям (покупки, продажи, дивиденды, DRIP, комиссии) и дневным ценам закрытия; период длиннее, чем ты держишь тикер, считается с первой покупки; бумаги, пришедшие от слияния, сохраняют покупки бумаг, которые они заменили; сплит ничего не меняет (бумаги, переведённые до него, оцениваются по закрытию с поправкой на сплит); все выключены, пока ты не включишь их в окне колонок
 - Критерии, показатели и оценка компаундера по тикеру, окно разбора и фильтр «Плохо»
 - Одна строка на тикер по нескольким счетам (значок слияния сразу после вкладки «Позиции»)
+- Positions плавно показывает смену между двумя состояниями, в обе стороны (поиск или фильтр, «Сбросить фильтры», окно колонок): уходящие строки и колонки гаснут, новые по одной появляются с коротким свечением, остальные скользят на свои места; двигаются только строки возле видимой области, а при системной настройке «уменьшить движение» всё меняется сразу; тайминг в одном объекте `FLIP` в `src/viewer/ui/flip.ts`
 - Сортировка и фильтр каждой колонки: И, ИЛИ, НЕ, пусто, типы колонок
 - Уведомление о фиксации прибыли, когда позиция закрылась ниже смахнутого максимума
 - Колонка Qualified и список размеров капитализации
