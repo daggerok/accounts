@@ -12,6 +12,8 @@ export const PILL_GAP = 'gap-1';
 /** between groups of controls of one place: the app's gutter, as between the cards (owner 2026-12-01: "add our theme app
  * spacing" between the report's filters, its menu and Export) */
 export const GROUP_GAP = 'gap-x-4 gap-y-2 lg:gap-x-6';
+// A 28 px round icon button (the run icon, the + and the sort arrows of the Screens panel): filled with the brand color when `on`
+export const roundClass = (on: boolean): string => `hit flex h-7 w-7 flex-none items-center justify-center rounded-full transition-colors ${on ? 'text-white dark:text-slate-900' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'}`;
 export const pillStyle = (on: boolean): React.CSSProperties | undefined => (on ? { background: 'var(--brand)' } : undefined);
 
 /**

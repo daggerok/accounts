@@ -1,5 +1,6 @@
 /// <reference lib="esnext" />
 import { columnLabel } from './position-cols';
+import { roundClass } from './Pills';
 
 export const FIELD_CLASS = 'rounded-md border border-slate-200 bg-transparent px-2 py-1 text-xs dark:border-slate-700';
 
@@ -10,7 +11,7 @@ export const FIELD_CLASS = 'rounded-md border border-slate-200 bg-transparent px
 export function ColumnSelect({ label, keys, value, placeholder, plus, onPick }: { label: string; keys: readonly string[]; value?: string; placeholder?: string; plus?: boolean; onPick: (key: string) => void }) {
   if (plus) {
     return (
-      <span className="relative inline-flex h-7 w-7 flex-none items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700" title={label}>
+      <span className={`relative ${roundClass(false)}`} title={label}>
         <svg viewBox="0 0 12 12" width="14" height="14" aria-hidden="true"><path d="M6 2v8M2 6h8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
         <select aria-label={label} title={label} className="absolute inset-0 h-full w-full cursor-pointer rounded-full opacity-0" value="" onChange={(e) => { if (e.target.value) onPick(e.target.value); }}>
           <option value="" disabled hidden>{label}</option>
