@@ -150,3 +150,28 @@ test('a medium window draws three lists of groups, a narrow one two, whole group
   expect(lists()).toEqual([['Positions'], ['Our Buy criteria', 'Our Compounder criteria', 'Our Compounder measures']]);
   await act(async () => root.unmount());
 });
+
+test('the layout of the groups leaves the selected order alone: same prefs, same Selected columns, nothing saved on draw', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { ColumnPicker } = await import('./ColumnPicker');
+  const { shownKeys } = await import('../app/columns');
+  wide(1440);
+  const order = ['value', 'cs:cDemoA', 'buy:tags', 'cs:demoRatio10y', 'buy:sum'];
+  const hidden = ['buy:tags'];
+  let calls = 0;
+  const root = createRoot((document.body.innerHTML = '<div id="root"></div>', document.getElementById('root')!));
+  await act(async () => root.render(<ColumnPicker cols={cols} order={order} hidden={hidden} onChange={() => { calls++; }} first={[]} />));
+  // the order the table and the prefs use, computed as before this change
+  const expected = shownKeys(cols.map((c) => c.key), order, hidden);
+  expect(expected).toEqual(['value', 'cs:cDemoA', 'cs:demoRatio10y', 'buy:sum']);
+  const labels = new Map(cols.map((c) => [c.key, c.label]));
+  const selected = Array.from(document.querySelectorAll('section')).pop()!;
+  const names = expected.map((k) => labels.get(k)!);
+  const text = selected.textContent ?? '';
+  expect(names.map((n) => text.indexOf(n))).toEqual(names.map((n) => text.indexOf(n)).sort((a, b) => a - b));
+  expect(names.every((n) => text.includes(n))).toBe(true);
+  expect(text.includes('Tags')).toBe(false);
+  expect(calls).toBe(0);
+  await act(async () => root.unmount());
+});
