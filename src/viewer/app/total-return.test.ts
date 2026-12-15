@@ -1,12 +1,13 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 // Made-up rows only (ticker DEMO, accounts A and B), the worked examples of plan personal-perf-columns section 4 and the
-// tests T0 to T17 of its section 11
+// tests T0 to T17 of its section 11; the mergers of plan tr-mergers-link (old security DEMOOLD, cusips 000000000 and
+// 111111111), its tests M1 to M10
 import { expect, test } from 'bun:test';
 import type { Txn } from '../../shared/transactions';
 import type { Position } from '../../shared/model';
 import { ALL_PERIODS } from '../../shared/history';
-import { TR_PERIODS, trBaseDay, trDq, trIndex, trIsMove, trKey, trLedger, trRowKind, trTotal, totalReturn, withTr, type TrCell, type TrPeriod } from './total-return';
+import { TR_PERIODS, trBaseDay, trDq, trIndex, trIsMove, trKey, trLedger, trMergerFrom, trRowKind, trTotal, totalReturn, withTr, type TrCell, type TrPeriod } from './total-return';
 
 const today = '2026-12-14';
 const tx = (p: Partial<Txn>): Txn => ({ account: 'A', date: '', mnemonic: '', cat: '', sub: '', dir: '', symbol: 'DEMO', qty: 0, net: 0, desc: '', cancelled: false, ...p });
@@ -23,6 +24,17 @@ const cell = (rows: Txn[], qty: number | undefined, value: number | undefined, p
   totalReturn({ symbol: 'DEMO', rows: trLedger(rows, new Set(scope), day), qty, value, period, today: day, closeOn: (_s, d) => closes[d] ?? null });
 const run = (rows: Txn[], qty: number | undefined, value: number | undefined, period: TrPeriod, closes: Closes = {}): TrCell => cell(rows, qty, value, period, closes);
 const T4 = [buy('2026-04-14', 10, -1000, 100), div('2026-09-15', 12)];
+const OLD = '000000000';
+const old = (p: Partial<Txn>): Txn => tx({ symbol: '', cusip: OLD, ...p });
+const oldBuy = (date: string, qty: number, net: number, account = 'A'): Txn => old({ account, date, cat: 'IA', sub: 'BY', qty, net });
+const oldDiv = (date: string, net: number): Txn => old({ date, cat: 'DV', sub: 'VP', mnemonic: 'DIV', net });
+const oldIn = (date: string, qty: number, account = 'A'): Txn => old({ account, date, cat: 'ZZ', sub: 'BY', mnemonic: 'TFR', qty });
+const oldOut = (date: string, qty: number, account = 'A'): Txn => old({ account, date, cat: 'ZZ', sub: 'SL', mnemonic: 'TFR', qty });
+const merOut = (date: string, qty: number, net = 0, account = 'A'): Txn => old({ account, date, cat: 'IA', sub: 'MR', mnemonic: 'MER', qty, net, desc: `MERGER MER PAYOUT #REORCM0000000000000 DEMOOLD INC EXCHANGED FOR 0.8 SHARES ... (${OLD}) (Cash)` });
+const merIn = (date: string, qty: number, account = 'A'): Txn => tx({ account, date, cusip: '111111111', cat: 'IA', sub: 'MR', mnemonic: 'MER', qty, desc: `MERGER MER FROM ${OLD}#REOR M0000000000001 DEMO INC (DEMO) (Cash)` });
+// the chained ledger of DEMO, as withTr reads it
+const chained = (rows: Txn[]): Txn[] => trIndex(rows).get('DEMO') ?? [];
+const M3 = [oldBuy('2026-01-05', 10, -1000), oldDiv('2026-03-10', 20), merOut('2026-06-01', -10, 100), merIn('2026-06-01', 8)];
 
 test('T0: the 17 periods, Summary\'s own order', () => {
   expect(TR_PERIODS).toEqual(['WTD', '1W', 'MTD', '1M', 'QTD', '1Q', '6MTD', '6M', '9MTD', '3Q', 'YTD', '1Y', '2Y', '3Y', '5Y', '10Y', 'All']);
@@ -234,4 +246,87 @@ test('withTr: cells only on positions, the asked periods only; nothing asked ret
   expect(Object.keys(out[0]!.tr ?? {})).toEqual(['All']);
   expect(out[0]!.tr!.All!.usd).toBe(112);
   expect(out[1]).toBe(ps[1]!);
+});
+
+test('M1: the kinds of merger rows and the old cusip of an in-row', () => {
+  expect([merOut('2026-06-01', -10), merOut('2026-06-01', -10, 100), merIn('2026-06-01', 8), old({ cat: 'IA', sub: 'MR', mnemonic: 'MER', net: 5 })].map(trRowKind)).toEqual(['mergerOut', 'mergerOut', 'mergerIn', 'income']);
+  expect([trMergerFrom(merIn('2026-06-01', 8)), trMergerFrom(merOut('2026-06-01', -10)), trMergerFrom(buy('2026-01-02', 1, -10))]).toEqual(['000000000', null, null]);
+});
+
+test('M2: the ledger of the new ticker takes the rows of the old cusip, the old rows first inside a day', () => {
+  const index = trIndex(M3);
+  expect(Array.from(index.keys())).toEqual(['#000000000', 'DEMO']);
+  expect(index.get('#000000000')!.length).toBe(3);
+  const demo = index.get('DEMO')!;
+  expect(demo.map((t) => t.date)).toEqual(['2026-01-05', '2026-03-10', '2026-06-01', '2026-06-01']);
+  expect([demo[2]!.qty, demo[3]!.qty]).toEqual([-10, 8]);
+});
+
+test('M3 (example 1): a carried merger with cash keeps the old buy and dividend', () => {
+  const c = cell(chained(M3), 8, 1200, 'All');
+  expect([c.usd, c.from, c.clamped, c.why]).toEqual([320, '2026-01-05', true, 'ok']);
+  expect(c.base!).toBeCloseTo(942.8571, 3);
+  expect(c.pct!).toBeCloseTo(33.9394, 3);
+  expect(c.parts).toEqual({ start: 0, value: 1200, bought: 1000, sold: 100, income: 20, reinvested: 0, moved: 0 });
+  expect(c.merger).toEqual({ day: '2026-06-01', cusip: '000000000', old: '', carried: true });
+});
+
+test('M4 (example 2): the same ticker with a new cusip, 1 to 1, no cash', () => {
+  const c = cell(chained([oldBuy('2026-02-02', 10, -1000), merOut('2026-07-02', -10), merIn('2026-07-02', 10), buy('2026-08-03', 5, -600)]), 15, 1950, 'All');
+  expect([c.usd, c.from]).toEqual([350, '2026-02-02']);
+  expect(c.base!).toBeCloseTo(1253.3333, 3);
+  expect(c.pct!).toBeCloseTo(27.9255, 3);
+});
+
+test('M5: no earlier buys: fresh, counted from the merger day at its close', () => {
+  const rows = chained([merOut('2026-06-01', -10, 100), merIn('2026-06-01', 8)]);
+  const no = cell(rows, 8, 1200, 'All');
+  expect([no.why, no.day, no.usd]).toEqual(['merger', '2026-06-01', null]);
+  const c = cell(rows, 8, 1200, 'All', { '2026-06-01': 130 });
+  expect([c.usd, c.base, c.from, c.parts?.moved]).toEqual([160, 1040, '2026-06-01', -1040]);
+  expect(c.pct!).toBeCloseTo(15.3846, 3);
+  expect(c.merger).toEqual({ day: '2026-06-01', cusip: '000000000', old: '', carried: false });
+});
+
+test('M6: old shares moved between two accounts: carried in the merged line, fresh in one account', () => {
+  const rows = chained([oldBuy('2026-01-05', 10, -1000, 'B'), oldOut('2026-02-01', -10, 'B'), oldIn('2026-02-02', 10, 'A'), merOut('2026-06-01', -10, 100), merIn('2026-06-01', 8)]);
+  const both = cell(rows, 8, 1200, 'All', {}, ['A', 'B']);
+  expect([both.usd, both.from]).toEqual([300, '2026-01-05']);
+  expect(both.base!).toBeCloseTo(942.8571, 3);
+  expect(both.pct!).toBeCloseTo(31.8182, 3);
+  const no = cell(rows, 8, 1200, 'All', {}, ['A']);
+  expect([no.why, no.day]).toEqual(['merger', '2026-06-01']);
+  const a = cell(rows, 8, 1200, 'All', { '2026-06-01': 130 }, ['A']);
+  expect([a.usd, a.base]).toEqual([160, 1040]);
+});
+
+test('M7: the out-row and the in-row on different days: fresh', () => {
+  const c = cell(chained([oldBuy('2026-01-05', 10, -1000), merOut('2026-06-01', -10), merIn('2026-06-03', 8)]), 8, 1200, 'All');
+  expect([c.why, c.day]).toEqual(['merger', '2026-06-03']);
+});
+
+test('M8: a ticker already held gets more shares by a merger: carried, else never free shares', () => {
+  const rows = [buy('2026-01-05', 5, -500), oldBuy('2026-02-02', 10, -1000), merOut('2026-06-01', -10), merIn('2026-06-01', 8)];
+  const c = cell(chained(rows), 13, 1950, 'All');
+  expect([c.usd, c.from]).toEqual([450, '2026-01-05']);
+  expect(c.base!).toBeCloseTo(1418.3673, 3);
+  expect(c.pct!).toBeCloseTo(31.7266, 3);
+  const no = cell(chained(rows.filter((_, i) => i !== 1)), 13, 1950, 'All');
+  expect([no.why, no.day]).toEqual(['merger', '2026-06-01']);
+});
+
+test('M9: a move of the new ticker never pairs with a move of the old security', () => {
+  const rows = trLedger([buy('2026-03-02', 10, -1000), xout('2026-06-01', -10, 'A'), oldIn('2026-06-02', 10, 'B')], new Set(['A', 'B']), today);
+  expect(rows.filter((r) => r.kind === 'inkind').length).toBe(2);
+});
+
+test('M10: periods: a merger before the base day is in the start value, one inside has no number, a clamped one counts', () => {
+  const rows = chained(M3);
+  const m6 = cell(rows, 8, 1200, '6M', { '2026-06-14': 140 });
+  expect([m6.usd, m6.base, m6.clamped, m6.merger]).toEqual([80, 1120, false, undefined]);
+  expect(m6.pct!).toBeCloseTo(7.1429, 3);
+  const m9 = cell(rows, 8, 1200, '9MTD', { '2026-03-31': 100 });
+  expect([m9.why, m9.day]).toEqual(['mergerPeriod', '2026-06-01']);
+  const ytd = cell(rows, 8, 1200, 'YTD');
+  expect([ytd.usd, ytd.from]).toEqual([320, '2026-01-05']);
 });

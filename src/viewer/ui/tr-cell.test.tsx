@@ -42,3 +42,37 @@ test('an ok cell shows the percent in its colour with the start day; a cell with
   expect(qty.getAttribute('title')).toBe('the transactions do not add up to the shares held: the next transactions read usually fixes it');
   await act(async () => root.unmount());
 });
+
+// plan tr-mergers-link test U1: made-up old security (cusip 000000000) merged into DEMO
+const OLD = '000000000';
+const merOut = (net: number): Txn => tx({ symbol: '', cusip: OLD, date: '2026-06-01', cat: 'IA', sub: 'MR', mnemonic: 'MER', qty: -10, net, desc: `MERGER MER PAYOUT #REORCM0000000000000 DEMOOLD INC EXCHANGED FOR 0.8 SHARES ... (${OLD}) (Cash)` });
+const merIn = tx({ cusip: '111111111', date: '2026-06-01', cat: 'IA', sub: 'MR', mnemonic: 'MER', qty: 8, desc: `MERGER MER FROM ${OLD}#REOR M0000000000001 DEMO INC (DEMO) (Cash)` });
+const merged = [
+  tx({ symbol: '', cusip: OLD, date: '2026-01-05', cat: 'IA', sub: 'BY', qty: 10, net: -1000 }),
+  tx({ symbol: '', cusip: OLD, date: '2026-03-10', cat: 'DV', sub: 'VP', mnemonic: 'DIV', net: 20 }),
+  merOut(100),
+  merIn,
+];
+
+test('a carried merger shows its number and names the earlier shares; a fresh one shows -- and the merger words', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { TrCell } = await import('./TrCell');
+  const { trIndex, withTr } = await import('../app/total-return');
+  const p = { ...position(8), currentValue: 1200 };
+  const [carried] = withTr([p], trIndex(merged), () => new Set(['A']), ['All'], '2026-12-14', () => null);
+  const [fresh] = withTr([p], trIndex([merOut(100), merIn]), () => new Set(['A']), ['All'], '2026-12-14', () => null);
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  await act(async () => root.render(<div>
+    <span data-cell="carried"><TrCell p={carried!} period="All" unit="usd" /></span>
+    <span data-cell="fresh"><TrCell p={fresh!} period="All" unit="usd" /></span>
+  </div>));
+  const c = document.querySelector('[data-cell="carried"] span')!;
+  expect(c.textContent).toBe('+$320.00');
+  ['Jan-05-2026', 'CUSIP 000000000', 'Jun-01-2026'].forEach((x) => expect(c.getAttribute('title')).toContain(x));
+  const f = document.querySelector('[data-cell="fresh"] span')!;
+  expect(f.textContent).toBe('--');
+  expect(f.getAttribute('title')).toBe('shares came from a merger on Jun-01-2026, and the buys of the earlier shares are not all in your transactions: the count will start that day, once its closing price is read');
+  await act(async () => root.unmount());
+});
