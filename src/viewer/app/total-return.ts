@@ -19,7 +19,7 @@ export type TrPeriod = (typeof TR_SET)[number];
 export const TR_PERIODS: readonly TrPeriod[] = ALL_PERIODS.filter((p): p is TrPeriod => (TR_SET as readonly string[]).indexOf(p) >= 0);
 /** the base day of a period: the day before Summary's start day (periodBefore); '' for All */
 export const trBaseDay = (period: TrPeriod, today: string): string => (period === 'All' ? '' : addDays(periodBefore(period, today), -1));
-export type TrRowKind = 'trade' | 'reinvest' | 'income' | 'inkind' | 'mergerOut' | 'mergerIn' | 'corporate' | 'none';
+export type TrRowKind = 'trade' | 'reinvest' | 'income' | 'inkind' | 'mergerOut' | 'mergerIn' | 'split' | 'corporate' | 'none';
 /** the codes of rows that move shares with no money besides ZZ BY and ZZ SL TFR: [category, subcategory, mnemonic]
  *  (plan section 6.3, decision rule D3) */
 export const TR_MOVE_CODES: ReadonlyArray<readonly [string, string, string]> = [];
@@ -37,12 +37,14 @@ export function trIsMove(t: Txn): boolean {
 
 // a merger row of Fidelity: [category, subcategory, mnemonic] (plan tr-mergers-link, section 2 fact 5)
 const isMergerRow = (t: Txn): boolean => t.cat === 'IA' && t.sub === 'MR' && t.mnemonic === 'MER';
+// a stock split as Fidelity lists it: a distribution of shares with no money (plan tr-mergers-link, section 2 fact 2)
+const isSplitRow = (t: Txn): boolean => t.cat === 'IA' && t.sub === 'DS' && t.mnemonic === 'DST' && t.qty > 0 && t.net === 0;
 const MER_FROM = /\bMER FROM ([0-9A-Z]{9})#REOR/;
 /** the cusip of the security a merger in-row replaced, read from its text 'MERGER MER FROM 000000000#REOR ...'; null for any other text */
 export const trMergerFrom = (t: Pick<Txn, 'desc'>): string | null => MER_FROM.exec(t.desc)?.[1] ?? null;
 
 /** section 3.1 of plan personal-perf-columns and 4.1 of plan tr-mergers-link, the first line of the table that fits:
- *  cancelled or isFlow -> 'none', trIsMove -> 'inkind', mergerOut, mergerIn, then trade, reinvest, income, corporate,
+ *  cancelled or isFlow -> 'none', trIsMove -> 'inkind', mergerOut, mergerIn, then trade, reinvest, income, split, corporate,
  *  else 'none' */
 export function trRowKind(t: Txn): TrRowKind {
   if (t.cancelled || isFlow(t)) return 'none';
@@ -51,6 +53,7 @@ export function trRowKind(t: Txn): TrRowKind {
   if (isMergerRow(t) && t.qty > 0 && t.net === 0) return 'mergerIn';
   if (t.qty !== 0 && t.net !== 0) return t.cat === 'DV' ? 'reinvest' : 'trade';
   if (t.qty === 0 && t.net !== 0) return 'income';
+  if (isSplitRow(t)) return 'split';
   if (t.qty !== 0 && t.net === 0) return 'corporate';
   return 'none';
 }
@@ -110,7 +113,7 @@ export type CloseOn = (symbol: string, day: string) => number | null;
  *  scope is dropped; an inkind row whose partner is outside it gets `pairDay`, the earlier day of the pair; an inkind
  *  row with no pair has no `pairDay`; a pair needs the same trKey on both sides; last, trMergers decides each merger */
 export interface TrMerger { cusip: string; old: string; carried: boolean } // old: the old ticker when a row of the old security has a symbol, else ''
-export interface TrRow { t: Txn; kind: Exclude<TrRowKind, 'none'>; dq: number; pairDay?: string; merger?: TrMerger }
+export interface TrRow { t: Txn; kind: Exclude<TrRowKind, 'none'>; dq: number; pairDay?: string; merger?: TrMerger; factor?: number }
 export function trLedger(all: readonly Txn[] | undefined, accounts: ReadonlySet<string>, today: string): TrRow[] {
   // 1. every row of the ticker that counts, in the order of `all`
   const rows: TrRow[] = [];
@@ -143,10 +146,39 @@ export function trLedger(all: readonly Txn[] | undefined, accounts: ReadonlySet<
     return out;
   }, []);
   // 5. the mergers: carried or fresh (plan tr-mergers-link section 4.3)
-  return trMergers(scoped, rows);
+  // 6. the split factor of each share move (plan tr-mergers-link section 4.5)
+  const splitsOf = new Map<string, TrSplit[]>();
+  return trMergers(scoped, rows).map((r) => {
+    if (r.kind !== 'inkind') return r;
+    const key = trKey(r.t);
+    let sp = splitsOf.get(key);
+    if (!sp) { sp = trSplits(all, key, today); splitsOf.set(key, sp); }
+    const factor = trSplitFactor(sp, r.pairDay ?? r.t.date);
+    return factor === 1 ? r : { ...r, factor };
+  });
 }
 
-const LEG_KINDS: ReadonlyArray<TrRow['kind']> = ['trade', 'reinvest', 'income', 'mergerOut'];
+/** a split of a ticker: ratio = shares after over shares before, 0 when it cannot be worked out */
+export interface TrSplit { day: string; ratio: number }
+/** section 4.5 of plan tr-mergers-link: for each day with a split row of the symbol's ledger (dated on or before
+ *  `today`), ascending: ratio = (shares before + shares given) over shares before, the shares before counted over the
+ *  accounts that have a split row that day (their rows dated before it); 0 when nothing was held */
+export function trSplits(all: readonly Txn[] | undefined, symbol: string, today: string): TrSplit[] {
+  const sym = trSymbol(symbol);
+  const rows = (all ?? []).filter((t) => t.date <= today && trKey(t) === sym && trRowKind(t) !== 'none');
+  const days = Array.from(new Set(rows.filter((t) => trRowKind(t) === 'split').map((t) => t.date))).sort();
+  return days.map((day) => {
+    const given = rows.filter((t) => t.date === day && trRowKind(t) === 'split');
+    const accounts = new Set(given.map((t) => t.account));
+    const before = rows.filter((t) => t.date < day && accounts.has(t.account)).reduce((s, t) => s + (trRowKind(t) === 'income' ? 0 : trDq(t)), 0);
+    const add = given.reduce((s, t) => s + t.qty, 0);
+    return { day, ratio: before > ZERO ? (before + add) / before : 0 };
+  });
+}
+/** the product of the ratios of the splits dated after `day`; 1 when none */
+export const trSplitFactor = (splits: readonly TrSplit[], day: string): number => splits.reduce((f, s) => (s.day > day ? f * s.ratio : f), 1);
+
+const LEG_KINDS: ReadonlyArray<TrRow['kind']> = ['trade', 'reinvest', 'income', 'mergerOut', 'split'];
 /** section 4.3 of plan tr-mergers-link: the merger in-rows of `scoped` grouped by the old cusip their text names. A
  *  group is carried when each in-row has a merger out-row of the same account and day in its leg (the rows of the old
  *  security in the scope), the leg holds only money rows and its shares sum to 0: every row stays and the in-rows get
@@ -201,7 +233,7 @@ const cents = (x: number): number => Math.round(x * 100) / 100;
 const none = (why: TrWhy, more: { from?: string | null; clamped?: boolean; day?: string } = {}): TrCell =>
   ({ usd: null, pct: null, base: null, from: more.from ?? null, clamped: more.clamped ?? false, why, ...(more.day ? { day: more.day } : {}) });
 
-export function totalReturn(a: { symbol: string; rows: readonly TrRow[]; qty: number | undefined; value: number | undefined; period: TrPeriod; today: string; closeOn: CloseOn }): TrCell {
+export function totalReturn(a: { symbol: string; rows: readonly TrRow[]; qty: number | undefined; value: number | undefined; period: TrPeriod; today: string; closeOn: CloseOn; splits?: readonly TrSplit[] }): TrCell {
   const { rows, value, period, today, closeOn } = a;
   const symbol = trSymbol(a.symbol);
   // 1. a value to start from, and rows that move shares
@@ -232,25 +264,33 @@ export function totalReturn(a: { symbol: string; rows: readonly TrRow[]; qty: nu
   const inside = rows.filter((r) => (clamped ? r.t.date >= H : r.t.date > B));
   // 6. a corporate row: no number until its kind is known, unless it only adds shares later in a clamped holding
   const first = rows.find((r) => r.dq !== 0 && r.t.date >= H);
-  const corporate = inside.find((r) => r.kind === 'corporate' && !(clamped && r.dq > 0 && r !== first));
+  const corporate = inside.find((r) => (r.kind === 'corporate' && !(clamped && r.dq > 0 && r !== first)) || (r.kind === 'split' && r === first));
   if (corporate) return none('corporate', { from, clamped, day: corporate.t.date });
   // a merger row inside a period that is not clamped: the old shares have no start price (plan tr-mergers-link 4.4)
   const merged = clamped ? undefined : inside.find((r) => r.kind === 'mergerIn' || r.kind === 'mergerOut');
   if (merged) return none('mergerPeriod', { from, clamped, day: merged.t.date });
-  // 7. a move: at its own price, else at the close of its move day
+  // a split whose ratio cannot be worked out: no number, the day of the first such split (or the row's day)
+  const badSplit = (a.splits ?? []).find((s) => !(s.ratio > 0));
+  const badDay = (fallback: string): string => badSplit?.day ?? fallback;
+  // 7. a move: at its own price, else at the close of its move day times the split factor
   const priceOf = new Map<TrRow, number>();
   for (const r of inside) {
     if (r.kind !== 'inkind') continue;
-    const price = r.t.price !== undefined && r.t.price > 0 ? r.t.price : closeOn(symbol, r.pairDay ?? r.t.date);
-    if (price === null || !Number.isFinite(price)) return none(r.merger ? 'merger' : 'inkind', { from, clamped, day: r.t.date });
-    priceOf.set(r, price);
+    if (r.t.price !== undefined && r.t.price > 0) { priceOf.set(r, r.t.price); continue; }
+    const close = closeOn(symbol, r.pairDay ?? r.t.date);
+    if (close === null || !Number.isFinite(close)) return none(r.merger ? 'merger' : 'inkind', { from, clamped, day: r.t.date });
+    const f = r.factor ?? 1;
+    if (!(f > 0)) return none('corporate', { from, clamped, day: badDay(r.t.date) });
+    priceOf.set(r, close * f);
   }
   // 8. the start value
   let start = 0;
   if (!clamped) {
     const c = closeOn(symbol, B);
     if (c === null || !Number.isFinite(c)) return none('noClose', { from, clamped, day: B });
-    start = rows.filter((r) => r.t.date <= B).reduce((s, r) => s + r.dq, 0) * c;
+    const f = trSplitFactor(a.splits ?? [], B);
+    if (!(f > 0)) return none('corporate', { from, clamped, day: badDay(B) });
+    start = rows.filter((r) => r.t.date <= B).reduce((s, r) => s + r.dq, 0) * f * c;
   }
   // 9 to 11. the dollars, the base, the percent
   const parts = { start, value, bought: 0, sold: 0, income: 0, reinvested: 0, moved: 0 };
@@ -296,8 +336,9 @@ export function withTr(ps: Position[], index: Map<string, Txn[]>, scope: (p: Pos
     if (p.kind !== 'position') return p;
     const symbol = trSymbol(p.symbol);
     const rows = trLedger(index.get(symbol), scope(p), today);
+    const splits = trSplits(index.get(symbol), symbol, today);
     const tr: Partial<Record<string, TrCell>> = {};
-    periods.forEach((period) => { tr[period] = totalReturn({ symbol, rows, qty: p.quantity, value: p.currentValue, period, today, closeOn }); });
+    periods.forEach((period) => { tr[period] = totalReturn({ symbol, rows, qty: p.quantity, value: p.currentValue, period, today, closeOn, splits }); });
     return { ...p, tr };
   });
 }
