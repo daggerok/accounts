@@ -9,7 +9,8 @@
 // that came from a merger keep the rows of the security they replaced (plan tr-mergers-link)
 import type { Txn } from '../../shared/transactions';
 import type { Position } from '../../shared/model';
-import { closeSymbol } from '../../shared/closes';
+import { closeOn, closeSymbol, type ClosesStore, type SymbolCloses } from '../../shared/closes';
+import { rangeTickers } from '../../shared/price-ranges';
 import { addDays } from '../../shared/dates';
 import { ALL_PERIODS, dayGap, dietzWeight, periodBefore } from '../../shared/history';
 import { isFlow, isShareTransfer } from './pnl';
@@ -106,8 +107,68 @@ function oldestFirst<T>(list: readonly T[], day: (x: T) => string): T[] {
   return list.map((x, i) => ({ x, i })).sort((a, b) => (day(a.x) < day(b.x) ? -1 : day(a.x) > day(b.x) ? 1 : a.i - b.i)).map((y) => y.x);
 }
 
-/** the close of the last trading day on or before `day`, at most 7 days back; null when unknown */
-export type CloseOn = (symbol: string, day: string) => number | null;
+/** the close of the last trading day on or before `day`, at most 7 days back; null when unknown. `trusted`: false when
+ *  the ticker has closes that disagree with its buy prices (closesTrusted), so a missing close says so (why 'untrusted') */
+export type CloseOn = ((symbol: string, day: string) => number | null) & { trusted?: (symbol: string) => boolean };
+
+/** the stored daily closes of a ticker (shared/closes.ts, the tab fidelity_price_closes): under its own spelling or one
+ *  of its rangeTickers spellings (BRKB -> BRK-B); undefined when none is stored */
+export function trSeries(store: ClosesStore | null, symbol: string): SymbolCloses | undefined {
+  if (!store) return undefined;
+  const name = rangeTickers(trSymbol(symbol)).find((n) => !!store.symbols[n]);
+  return name ? store.symbols[name] : undefined;
+}
+// a close this far from the trade prices, as the median over the buys, is not the price history of these shares
+const TRUST_GAP = 0.03;
+// fewer buys with a bar of their own day than this: too few to judge, the closes are taken
+const TRUST_MIN_BUYS = 3;
+/**
+ * PR 3 of plan personal-perf-columns (section 9): the closes of a ticker are trusted unless they disagree with the
+ * owner's own buy prices. The buys (trade rows of the ticker's own key, `symbol` or else the key of the last row, that add shares at a price above 0) dated after
+ * its last split or other corporate row, each with a bar exactly on its day: under 3 of them -> true; else true when the
+ * median of |close / price - 1| is 0.03 or less. So a price history that is dividend-adjusted, or not yet adjusted for a
+ * split, gives "--", never a wrong start value
+ */
+export function closesTrusted(rows: readonly Txn[] | undefined, c: SymbolCloses, symbol?: string): boolean {
+  const list = rows ?? [];
+  // a ticker's ledger may start with the rows of the security a merger replaced (trIndex): only its own rows count
+  const key = symbol !== undefined ? trSymbol(symbol) : list.length ? trKey(list[list.length - 1]!) : '';
+  const own = list.filter((t) => trKey(t) === key);
+  const lastCorporate = own.reduce((d, t) => { const k = trRowKind(t); return (k === 'corporate' || k === 'split') && t.date > d ? t.date : d; }, '');
+  const gaps: number[] = [];
+  own.forEach((t) => {
+    if (trRowKind(t) !== 'trade' || !(trDq(t) > 0) || !(t.price !== undefined && t.price > 0) || t.date <= lastCorporate) return;
+    const bar = closeOn(c, t.date, 0);
+    if (bar && bar.date === t.date) gaps.push(Math.abs(bar.close / t.price - 1));
+  });
+  if (gaps.length < TRUST_MIN_BUYS) return true;
+  gaps.sort((a, b) => a - b);
+  const mid = gaps.length >> 1;
+  const median = gaps.length % 2 ? gaps[mid]! : (gaps[mid - 1]! + gaps[mid]!) / 2;
+  return median <= TRUST_GAP;
+}
+/** the close of `symbol` on or before `day` from the stored daily closes (`index`: trIndex of the transactions); null
+ *  when none is stored, the day is not covered or the closes are not trusted (closesTrusted) */
+export function trustedClose(store: ClosesStore | null, index: Map<string, Txn[]>, symbol: string, day: string): number | null {
+  return trCloseOn(store, index)(symbol, day);
+}
+/** the CloseOn of the TR cells over the stored daily closes: trustedClose, the trust worked out once per ticker */
+export function trCloseOn(store: ClosesStore | null, index: Map<string, Txn[]>): CloseOn {
+  const trust = new Map<string, boolean>();
+  const trusted = (symbol: string): boolean => {
+    const sym = trSymbol(symbol);
+    const c = trSeries(store, sym);
+    if (!c) return true;
+    let ok = trust.get(sym);
+    if (ok === undefined) { ok = closesTrusted(index.get(sym), c, sym); trust.set(sym, ok); }
+    return ok;
+  };
+  const on = (symbol: string, day: string): number | null => {
+    const c = trSeries(store, symbol);
+    return c && trusted(symbol) ? closeOn(c, day)?.close ?? null : null;
+  };
+  return Object.assign(on, { trusted });
+}
 
 /** the rows of a ticker in a scope: those of `accounts`, dated on or before `today`; `all` holds the ticker's rows of
  *  EVERY account, the pairs of inkind rows (section 3.1) are found over all of them; a pair with both sides in the
@@ -217,7 +278,7 @@ export function trMergers(scoped: readonly TrRow[], every: readonly TrRow[]): Tr
   });
 }
 
-export type TrWhy = 'ok' | 'noRows' | 'qty' | 'uncovered' | 'corporate' | 'merger' | 'mergerPeriod' | 'inkind' | 'noClose' | 'noValue';
+export type TrWhy = 'ok' | 'noRows' | 'qty' | 'uncovered' | 'corporate' | 'merger' | 'mergerPeriod' | 'inkind' | 'noClose' | 'untrusted' | 'noValue';
 export interface TrCell {
   usd: number | null;      // rounded to cents
   pct: number | null;      // percent units, not rounded
@@ -225,9 +286,10 @@ export interface TrCell {
   from: string | null;     // H when clamped, else B
   clamped: boolean;
   why: TrWhy;
-  day?: string;            // the day the tooltip names for corporate, merger, mergerPeriod, inkind, noClose
+  day?: string;            // the day the tooltip names for corporate, merger, mergerPeriod, inkind, noClose, untrusted
   parts?: { start: number; value: number; bought: number; sold: number; income: number; reinvested: number; moved: number };
   merger?: TrMerger & { day: string }; // an ok cell: the last merger inside the period
+  held?: { shares: number; close: number }; // an ok cell not clamped: the shares at the end of the base day and its close, start = shares x close
 }
 
 const cents = (x: number): number => Math.round(x * 100) / 100;
@@ -279,19 +341,21 @@ export function totalReturn(a: { symbol: string; rows: readonly TrRow[]; qty: nu
     if (r.kind !== 'inkind') continue;
     if (r.t.price !== undefined && r.t.price > 0) { priceOf.set(r, r.t.price); continue; }
     const close = closeOn(symbol, r.pairDay ?? r.t.date);
-    if (close === null || !Number.isFinite(close)) return none(r.merger ? 'merger' : 'inkind', { from, clamped, day: r.t.date });
+    if (close === null || !Number.isFinite(close)) return none(closeOn.trusted?.(symbol) === false ? 'untrusted' : r.merger ? 'merger' : 'inkind', { from, clamped, day: r.t.date });
     const f = r.factor ?? 1;
     if (!(f > 0)) return none('corporate', { from, clamped, day: badDay(r.t.date) });
     priceOf.set(r, close * f);
   }
   // 8. the start value
   let start = 0;
+  let held: TrCell['held'];
   if (!clamped) {
     const c = closeOn(symbol, B);
-    if (c === null || !Number.isFinite(c)) return none('noClose', { from, clamped, day: B });
+    if (c === null || !Number.isFinite(c)) return none(closeOn.trusted?.(symbol) === false ? 'untrusted' : 'noClose', { from, clamped, day: B });
     const f = trSplitFactor(a.splits ?? [], B);
     if (!(f > 0)) return none('corporate', { from, clamped, day: badDay(B) });
-    start = rows.filter((r) => r.t.date <= B).reduce((s, r) => s + r.dq, 0) * f * c;
+    held = { shares: rows.filter((r) => r.t.date <= B).reduce((s, r) => s + r.dq, 0) * f, close: c };
+    start = held.shares * c;
   }
   // 9 to 11. the dollars, the base, the percent
   const parts = { start, value, bought: 0, sold: 0, income: 0, reinvested: 0, moved: 0 };
@@ -313,7 +377,7 @@ export function totalReturn(a: { symbol: string; rows: readonly TrRow[]; qty: nu
   const raw = value - start + dollars;
   const pct = base > 0 && base >= 0.1 * gross ? (raw / base) * 100 : null;
   const last = inside.filter((r) => !!r.merger).pop();
-  return { usd: cents(raw), pct, base, from, clamped, why: 'ok', parts, ...(last && last.merger ? { merger: { day: last.t.date, ...last.merger } } : {}) };
+  return { usd: cents(raw), pct, base, from, clamped, why: 'ok', parts, ...(last && last.merger ? { merger: { day: last.t.date, ...last.merger } } : {}), ...(held ? { held } : {}) };
 }
 
 /** a total row: usd = the sum of the cells that have one, pct = that sum over the sum of their bases (cells with a
