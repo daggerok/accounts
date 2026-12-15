@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { clickGroup, groupOpen, listCount, arrangeGroups, listsShown, splitGroups, toggleGroup } from './column-groups';
+import { migrateGroupNames, clickGroup, groupOpen, listCount, arrangeGroups, listsShown, splitGroups, toggleGroup } from './column-groups';
 
 test('a click folds an open group and opens a folded one, the others stay', () => {
   expect(toggleGroup([], 'Demo group A')).toEqual(['Demo group A']);
@@ -94,4 +94,13 @@ test('an empty filter shows every list, a filter only the lists with a match, no
   expect(listsShown('tag', [2, 0, 1])).toEqual({ show: [true, false, true], none: false });
   expect(listsShown('tag', [0, 0, 1])).toEqual({ show: [false, false, true], none: false });
   expect(listsShown('zzz', [0, 0, 0])).toEqual({ show: [false, false, false], none: true });
+});
+
+test('folded names saved before PR 719 get the new names, others and order stay, repeats go, a second run changes nothing', () => {
+  const old = ['Our columns: DRIP', 'Gain/loss', 'Наши столбцы: итоговый доход', 'Наши колонки: Критерии покупки', 'Our columns: Candle levels', 'Our DRIP'];
+  const once = migrateGroupNames(old);
+  expect(once).toEqual(['Our DRIP', 'Gain/loss', 'Наш итоговый доход', 'Наши критерии покупки', 'Our Candle levels']);
+  expect(migrateGroupNames(once)).toEqual(once);
+  expect(migrateGroupNames([])).toEqual([]);
+  expect(old[0]).toBe('Our columns: DRIP');
 });

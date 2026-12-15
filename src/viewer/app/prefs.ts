@@ -22,6 +22,7 @@ import { DEFAULT_DIV_SORTS, asDivSize, asDivSorts, asDivWhen, asDivWindow, asPas
 import { asKind, type Kind } from './derive';
 import { asBefore, asDrafts, asOwn, type OwnScreen, type ScreenBefore, type ScreenDef } from './screens';
 import { oneOf } from '../../shared/one-of';
+import { migrateGroupNames } from './column-groups';
 
 // the reports of the Fidelity Reports page (owner 2026-12-01: Watchlist, then Dividends)
 export const REPORTS = ['watchlist', 'investments', 'dividends', 'drips'] as const;
@@ -196,7 +197,7 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
       fundamentalsStock: p.fundamentalsStock === true,
       taxYear: typeof p.taxYear === 'string' && /^\d{4}$/.test(p.taxYear) ? p.taxYear : '',
       noticesFilter: asNoticeFilter(p.noticesFilter),
-      columnGroupsClosed: strings(p.columnGroupsClosed),
+      columnGroupsClosed: migrateGroupNames(strings(p.columnGroupsClosed)),
       sweepNotices: p.sweepNotices === true,
       buySeen: strings(p.buySeen),
     };
