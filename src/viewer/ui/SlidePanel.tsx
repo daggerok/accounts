@@ -76,7 +76,8 @@ export function SlidePanel({ open, title, onClose, id, children, tools, end }: {
               shadow that lifts it off the page under it */}
           <section ref={box} style={{ maxHeight: room }} className="relative flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/15 dark:border-slate-700 dark:bg-slate-900 dark:shadow-black/60">
             <div className="panel-head shrink-0 flex-wrap">
-              <div className="order-1 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+              {/* every head is as tall as the Settings one, whose 36 px buttons set the height (owner 2026-12-15: "this is Settings panel header ... why in screener not the same style and size"): min-h-9 keeps a head with only a title the same */}
+              <div className="order-1 flex min-h-9 min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
                 <h2 className="text-sm font-semibold">{title}</h2>
                 {tools}
               </div>
