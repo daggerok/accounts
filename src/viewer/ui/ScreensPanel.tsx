@@ -31,7 +31,7 @@ export function ScreensPanel({ open, onClose }: { open: boolean; onClose: () => 
   const edit = (s: Screen, def: ScreenDef) => setPrefs({ screenDrafts: withDraft(prefs.get().screenDrafts, s, def) });
   return (
     <SlidePanel id={SCREENS_PANEL} open={open} title={`🔍 ${t('Screens')}`} onClose={onClose}
-      tools={<KindFilter value={pr.screensOf} label={t('Screens of')} onChange={(v) => animate(() => setPrefs({ screensOf: v }))} />}>
+      end={<KindFilter value={pr.screensOf} label={t('Screens of')} onChange={(v) => animate(() => setPrefs({ screensOf: v }))} />}>
       <ul aria-label={t('Screens')}>
         {allScreens(pr.screensOwn).map((s) => {
           const def = defOf(s, pr.screenDrafts);
