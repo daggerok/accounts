@@ -8,7 +8,7 @@ import type { Txn } from '../../shared/transactions';
 import type { History } from '../../shared/history';
 import type { Performance, PerfFlow } from '../../shared/performance';
 import { trIndex, withTr, type CloseOn } from './total-return';
-import { basisCheck, trBridge, trCheck, trFlows, trShown, trOffAccounts, withTrOff, type TrCheckSpan } from './tr-check';
+import { basisCheck, trBridge, trCheck, trFlows, showTrCheck, trShown, trOffAccounts, withTrOff, type TrCheckSpan } from './tr-check';
 
 const today = '2026-12-14';
 const tx = (p: Partial<Txn>): Txn => ({ account: 'A', date: '', mnemonic: '', cat: '', sub: '', dir: '', symbol: 'DEMO', qty: 0, net: 0, desc: '', cancelled: false, ...p });
@@ -116,4 +116,12 @@ test('an off cell is never a red zero: when only the share moves are off the cel
   expect(trShown({ diff: null, flowsDiff: null, movesOff: false })).toEqual({ v: null, moves: false });
   const r = check(T19, 5200);
   expect(r.movesOff).toBe(false);
+});
+
+test('the TR check card is hidden by default and shown only when the setting is on', async () => {
+  const { DEFAULT_PREFS } = await import('./prefs');
+  expect(DEFAULT_PREFS.trCheck).toBe(false);
+  expect(showTrCheck(DEFAULT_PREFS.trCheck, false)).toBe(false);
+  expect(showTrCheck(true, false)).toBe(true);
+  expect(showTrCheck(true, true)).toBe(false);
 });
