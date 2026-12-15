@@ -13,7 +13,7 @@ import { useOutsidePress } from './useOutsidePress';
 // again. It takes no room (a sticky box of no height under the navbar), is as tall as its content up to the footer strip
 // and scrolls inside past that. ⚙️, ✕, Esc and a press on the page under it close it. `tools` sit right after the title
 // (the Settings resets, owner 2026-11-24); `end` sits on the right, just before the ✕ (the Screens pills, owner 2026-12-14: "must be located before X", "on the right side"). Above the gutter scrollbars (z 15), under the ⤢ windows (z 50) and the 🔔 popups (z 60), the ladder is ui/layers.ts
-export function SlidePanel({ open, title, onClose, id, children, tools, end }: { open: boolean; title: string; onClose: () => void; id: string; children?: React.ReactNode; tools?: React.ReactNode; end?: React.ReactNode }) {
+export function SlidePanel({ open, title, icon, onClose, id, children, tools, end }: { open: boolean; title: string; icon?: string; onClose: () => void; id: string; children?: React.ReactNode; tools?: React.ReactNode; end?: React.ReactNode }) {
   const box = useRef<HTMLElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState<number | undefined>(undefined);
@@ -78,7 +78,11 @@ export function SlidePanel({ open, title, onClose, id, children, tools, end }: {
             <div className="panel-head shrink-0 flex-wrap">
               {/* every head is as tall as the Settings one, whose 36 px buttons set the height (owner 2026-12-15: "this is Settings panel header ... why in screener not the same style and size"): the --tb-size min height (index.css) keeps a head with only a title the same */}
               <div className="order-1 flex min-h-[var(--tb-size)] min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-                <h2 className="text-sm font-semibold">{title}</h2>
+                <h2 className="flex items-center gap-2 text-sm font-semibold">
+                  {/* the icon sits in a 28 px box, the width of the ▶ button of a list row below it (ScreenRow), so the icons share one centre line and the title starts where the row names start (owner 2026-12-15 screenshot) */}
+                  {icon && <span className="flex w-7 flex-none justify-center" aria-hidden="true">{icon}</span>}
+                  {title}
+                </h2>
                 {tools}
               </div>
               {/* a phone (owner 2026-11-27, as Zoom): ✕ stays on the title's line at the far end, `end` goes to the next line,
