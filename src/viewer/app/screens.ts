@@ -78,11 +78,40 @@ export function tabAlias(s: Screen, tr: (text: string) => string): string {
   return letters.length <= ALIAS_MAX ? s.name : `${letters.slice(0, ALIAS_MAX - 1).join('').trimEnd()}…`;
 }
 
-/** the keys Clear Filters sets: no search, no filters; with a screen applied also the standard columns and sort, so the columns the
- * screen turned on go again (owner 2026-12-15: "on reset do a reset to defaults and that's it") */
-export function clearedView(p: Pick<Prefs, 'screensOwn' | 'screenDrafts' | 'tab' | 'search' | 'filters' | 'sort' | 'hidden'>, standard: Pick<Prefs, 'hidden' | 'sort'>): Partial<Prefs> {
-  if (!appliedScreen(p.screensOwn, p.screenDrafts, p)) return { search: '', filters: {} };
-  return { search: '', filters: {}, hidden: standard.hidden.slice(), sort: { key: standard.sort.key, dir: standard.sort.dir } };
+/** what applying a screen changed besides the filters: the columns it turned on (they were hidden) and the sort of before; Clear
+ * Filters undoes only that (owner 2026-12-15: a column the owner hid, SEC yield for one, stays hidden "no matter if reset was hit
+ * or not", only the columns the screen itself turned on go again) */
+export type ScreenBefore = { on: string[]; sort: { key: string; dir: 1 | -1 } } | null;
+
+type Look = Pick<ScreenView, 'hidden' | 'sort'>;
+
+/** the record for a screen about to be applied; a screen applied over another keeps the older sort and adds its columns */
+export function takeBefore(def: ScreenDef, now: Look, older: ScreenBefore): NonNullable<ScreenBefore> {
+  const on = def.show.filter((k) => now.hidden.indexOf(k) >= 0);
+  if (!older) return { on, sort: { key: now.sort.key, dir: now.sort.dir } };
+  return { on: older.on.concat(on.filter((k) => older.on.indexOf(k) < 0)), sort: older.sort };
+}
+
+export function asBefore(v: unknown): ScreenBefore {
+  const b = v as { on?: unknown; sort?: { key?: unknown; dir?: unknown } } | null;
+  if (!b || typeof b !== 'object' || !Array.isArray(b.on) || !b.sort || typeof b.sort.key !== 'string' || (b.sort.dir !== 1 && b.sort.dir !== -1)) return null;
+  return { on: b.on.filter((x): x is string => typeof x === 'string'), sort: { key: b.sort.key, dir: b.sort.dir } };
+}
+
+/** the keys Clear Filters sets: no search, no filters; with a screen applied also the columns it turned on hidden again and the
+ * sort of before (while it is still the screen's own). Without a record (applied before it was kept) the screen's columns that the
+ * standard view hides go and the sort becomes the standard one */
+export function clearedView(p: Pick<Prefs, 'screensOwn' | 'screenDrafts' | 'screenBefore' | 'tab' | 'search' | 'filters' | 'sort' | 'hidden'>, standard: Look): Partial<Prefs> {
+  const shown = appliedScreen(p.screensOwn, p.screenDrafts, p);
+  if (!shown) return { search: '', filters: {} };
+  const def = defOf(shown, p.screenDrafts);
+  const before = p.screenBefore ?? { on: def.show.filter((k) => standard.hidden.indexOf(k) >= 0), sort: standard.sort };
+  const sameSort = p.sort.key === def.sort.key && p.sort.dir === def.sort.dir;
+  return {
+    search: '', filters: {}, screenBefore: null,
+    hidden: p.hidden.concat(before.on.filter((k) => p.hidden.indexOf(k) < 0)),
+    sort: sameSort ? { key: before.sort.key, dir: before.sort.dir } : p.sort,
+  };
 }
 
 /** the name of the screen Positions shows now (the first that is applied, by the values the list shows), else null:

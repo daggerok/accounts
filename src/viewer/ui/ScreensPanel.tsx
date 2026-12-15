@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 import { t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
-import { allScreens, cleanName, defOf, newOwnId, sameDef, screenApplied, viewOf, withDraft, type Screen, type ScreenDef } from '../app/screens';
+import { allScreens, cleanName, defOf, newOwnId, sameDef, appliedScreen, screenApplied, takeBefore, viewOf, withDraft, type Screen, type ScreenDef } from '../app/screens';
 import { animate } from './animate';
 import { SCREENS_PANEL } from './IconButtons';
 import { KindFilter } from './KindFilter';
@@ -37,7 +37,13 @@ export function ScreensPanel({ open, onClose }: { open: boolean; onClose: () => 
           const def = defOf(s, pr.screenDrafts);
           return (
             <ScreenRow key={s.id} id={s.id} name={s.own ? s.name : t(s.name)} hint={s.own ? t('Your screen') : t(HINTS[s.id] ?? '')}
-              applied={screenApplied(def, view)} onApply={() => { animate(() => setPrefs(viewOf(def, prefs.get().hidden))); onClose(); }}>
+              applied={screenApplied(def, view)} onApply={() => {
+                const now = prefs.get();
+                // what this screen turns on is recorded, so Clear Filters undoes only that; a screen applied over another adds to it
+                const before = takeBefore(def, now, appliedScreen(now.screensOwn, now.screenDrafts, now) ? now.screenBefore : null);
+                animate(() => setPrefs({ ...viewOf(def, now.hidden), screenBefore: before }));
+                onClose();
+              }}>
               <ScreenEditor id={s.id} def={def} changed={!sameDef(def, s.def)} own={s.own} onChange={(d) => edit(s, d)}
                 onReset={() => setPrefs({ screenDrafts: without(s.id) })}
                 onSave={() => setPrefs({ screensOwn: prefs.get().screensOwn.map((o) => (o.id === s.id ? { ...o, def } : o)), screenDrafts: without(s.id) })}
