@@ -15,6 +15,9 @@ import { workforceFromRows } from '../../shared/adp/workforce';
 import { t } from './i18n';
 import { autoSectorPe } from './sector-pe-sync';
 import { announceSectorPe } from './sector-pe-notice';
+import { autoScreens } from './screens-sync';
+import { announceScreens } from './screens-notice';
+import { prefs, setPrefs } from './prefs';
 
 export const auth = new GoogleAuth({ config: loadConfig });
 
@@ -148,6 +151,7 @@ async function connected(line: string): Promise<void> {
     if (dataset.get().ds && Object.keys(seen).length) await checkSheet();
     else await loadFromSheets();
     mirrorSectorPe();
+    mirrorScreens();
   } catch (err) {
     sheets.set((s) => ({ ...s, connected: false, error: err instanceof Error ? err.message : String(err) }));
   }
@@ -299,12 +303,21 @@ function mirrorSectorPe(): void {
   void autoSectorPe(client, announceSectorPe);
 }
 
+/** the own screens of the 🔍 panel into their tab: on connect, on every change of the list and on every tick (throttled inside) */
+function mirrorScreens(): void {
+  if (!loadConfig().spreadsheetId || !sheets.get().connected) return;
+  void autoScreens(client, () => prefs.get().screensOwn, (own) => setPrefs({ screensOwn: own }), announceScreens);
+}
+
 const CHECK_EVERY_MS = 10 * 60_000; // rare (owner 2026-11-24: "very not often" polling when no signal comes)
 let watchTimer: ReturnType<typeof setInterval> | null = null;
 function watchSheet(): void {
   if (watchTimer || typeof window === 'undefined') return;
-  watchTimer = setInterval(() => { if (document.visibilityState === 'visible') { void checkSheet(); mirrorSectorPe(); } }, CHECK_EVERY_MS);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { void checkSheet(); mirrorSectorPe(); } });
+  watchTimer = setInterval(() => { if (document.visibilityState === 'visible') { void checkSheet(); mirrorSectorPe(); mirrorScreens(); } }, CHECK_EVERY_MS);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { void checkSheet(); mirrorSectorPe(); mirrorScreens(); } });
+  // a screen saved, renamed or deleted goes to the sheet at once
+  let ownSeen = prefs.get().screensOwn;
+  prefs.subscribe(() => { const now = prefs.get().screensOwn; if (now !== ownSeen) { ownSeen = now; mirrorScreens(); } });
   // the script's signal after a write in the Fidelity tab of this computer: check at once
   window.addEventListener('message', (e) => {
     if (e.origin === location.origin && readScriptMessage(e.data)?.type === 'accounts:sheets') {

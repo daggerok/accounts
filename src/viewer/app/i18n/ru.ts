@@ -857,6 +857,7 @@ export const RU: Record<string, string> = {
   'Sector P/E: sectors.json has an unknown shape, the sheet is not updated': 'P/E секторов: у sectors.json неизвестный формат, таблица не обновлена',
   'Sector P/E: sectors.json is not valid JSON, the sheet is not updated': 'P/E секторов: sectors.json не читается как JSON, таблица не обновлена',
   'Sector P/E history update failed': 'История P/E секторов не обновилась',
+  'Screens sheet update failed': 'Скринеры не записались в таблицу',
   'Sector P/E: the Stocks feed stopped': 'P/E секторов: данные Stocks перестали обновляться',
   'its last day is {date}, more than 3 workdays ago': 'последний день {date}, больше 3 рабочих дней назад',
   '{site} has a temporary problem on its side': 'У {site} временная проблема на её стороне',
