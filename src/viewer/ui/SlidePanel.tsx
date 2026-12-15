@@ -76,7 +76,8 @@ export function SlidePanel({ open, title, onClose, id, children, tools, end }: {
               shadow that lifts it off the page under it */}
           <section ref={box} style={{ maxHeight: room }} className="relative flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/15 dark:border-slate-700 dark:bg-slate-900 dark:shadow-black/60">
             <div className="panel-head shrink-0 flex-wrap">
-              <div className="order-1 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+              {/* every head is as tall as the Settings one, whose 36 px buttons set the height (owner 2026-12-15: "this is Settings panel header ... why in screener not the same style and size"): the --tb-size min height (index.css) keeps a head with only a title the same */}
+              <div className="order-1 flex min-h-[var(--tb-size)] min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
                 <h2 className="text-sm font-semibold">{title}</h2>
                 {tools}
               </div>
@@ -90,7 +91,7 @@ export function SlidePanel({ open, title, onClose, id, children, tools, end }: {
             {/* its scrollbar runs in the gutter right of the panel, like the page's and the tables' (owner 2026-12-03: "our
                 configuration should be applied to the whole site"), drawn in this layer so the halo does not cover it */}
             {/* a panel with only its head (🔍 Screens for now) draws no empty body */}
-            {children != null && <div ref={body} className="scrollbar-hidden min-h-0 overflow-y-auto px-6 py-4" data-panel-body>{children}</div>}
+            {children != null && <div ref={body} className="scrollbar-hidden min-h-0 overflow-y-auto px-[var(--panel-pad-x)] py-4" data-panel-body>{children}</div>}
             {open && children != null && <GutterScrollbars box={body} frame={box} />}
           </section>
           </div>

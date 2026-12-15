@@ -30,9 +30,11 @@ export function ScreensPanel({ open, onClose }: { open: boolean; onClose: () => 
   const view = usePrefs('tab', 'search', 'filters', 'sort', 'hidden');
   const edit = (s: Screen, def: ScreenDef) => setPrefs({ screenDrafts: withDraft(prefs.get().screenDrafts, s, def) });
   return (
-    <SlidePanel id={SCREENS_PANEL} open={open} title={`🔍 ${t('Screens')}`} onClose={onClose}
+    <SlidePanel id={SCREENS_PANEL} open={open} title={`🔍 ${t('Screeners & Filters')}`} onClose={onClose}
       end={<KindFilter value={pr.screensOf} label={t('Screens of')} onChange={(v) => animate(() => setPrefs({ screensOf: v }))} />}>
-      <ul aria-label={t('Screens')}>
+      {/* the rows run to the panel's edges and keep the head's own side padding, so ▶ stands under 🔍 and the chevron under ✕ (owner
+          2026-12-15: "cant u see the problem with spacings?": the body's padding and the row's added up to twice the gutter) */}
+      <ul aria-label={t('Screens')} className="-mx-[var(--panel-pad-x)] -my-2">
         {allScreens(pr.screensOwn).map((s) => {
           const def = defOf(s, pr.screenDrafts);
           return (

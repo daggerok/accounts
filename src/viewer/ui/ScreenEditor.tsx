@@ -24,7 +24,7 @@ export function ScreenEditor({ id, def, changed, own, onChange, onReset, onSave,
   const free = FILTER_KEYS().filter((k) => filters.indexOf(k) < 0);
   const left = KEYS().filter((k) => def.show.indexOf(k) < 0);
   return (
-    <div id={`screen-${id}-details`} className="flex flex-col gap-2 px-6 pb-3 pl-11 text-xs">
+    <div id={`screen-${id}-details`} className="flex flex-col gap-2 px-[var(--panel-pad-x)] pb-3 pl-[calc(var(--panel-pad-x)+2.25rem)] text-xs">
       <div className={row}>
         <span className="self-start pt-1 text-muted">{t('Filters')}</span>
         <div className="flex flex-col gap-1">

@@ -11,7 +11,7 @@ export function ScreenRow({ id, name, hint, applied, onApply, children }: { id: 
   const body = `screen-${id}-details`; // the id the editor gives its box
   return (
     <li data-screen={id} className="border-b border-slate-200 last:border-b-0 dark:border-slate-700/50">
-      <div className="flex items-center gap-2 px-6 py-2">
+      <div className="flex items-center gap-2 px-[var(--panel-pad-x)] py-2">
         <button type="button" data-apply={id} aria-pressed={applied} aria-label={applied ? t('Applied') : t('Apply')} title={applied ? t('Applied') : t('Apply')}
           className={`hit flex h-7 w-7 flex-none items-center justify-center rounded-full transition-colors ${applied ? 'text-white dark:text-slate-900' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'}`}
           style={pillStyle(applied)} onClick={onApply}>
