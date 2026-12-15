@@ -187,7 +187,11 @@ export const REPLACED_COLUMNS_BY_V: Record<number, ReplacedColumn[]> = {
  * "disable 52W range we currently have on fidelity from our positions view", "all other interval ranges should not be
  * enabled by default"): Fidelity's 52W range and the nine range columns 1W to 10Y of that day, still in the columns window
  */
-export const HIDDEN_COLUMNS_BY_V: Record<number, string[]> = { 13: ['high52'].concat(RANGES_V12) };
+export const HIDDEN_COLUMNS_BY_V: Record<number, string[]> = {
+  13: ['high52'].concat(RANGES_V12),
+  // owner 2026-12-14: "Скрыть столбцы All TR in general, I will enable them only manually, not by default"
+  17: ['trAllPct', 'trAllUsd'],
+};
 const GONE_KEYS: string[] = Object.keys(REPLACED_COLUMNS_BY_V).reduce<string[]>((all, v) => all.concat(REPLACED_COLUMNS_BY_V[Number(v)]!.map((r) => r.from)), []);
 const HIDDEN_ONCE_KEYS: string[] = Object.keys(HIDDEN_COLUMNS_BY_V).map(Number).sort((a, b) => a - b).reduce<string[]>((all, v) => all.concat(HIDDEN_COLUMNS_BY_V[v]!), []).filter((k) => GONE_KEYS.indexOf(k) < 0);
 export const NEW_COLUMN_KEYS: string[] = Object.keys(NEW_COLUMNS_BY_V).map(Number).sort((a, b) => a - b).reduce<string[]>((all, v) => all.concat(NEW_COLUMNS_BY_V[v]!), []);
