@@ -1,6 +1,7 @@
 /// <reference lib="esnext" />
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { animate } from './animate';
+import { useFlip } from './useFlip';
 import { ClearFilters } from './ClearFilters';
 import { ICON_BUTTON, ResetIcon, SlidersIcon } from './icons';
 import type { Account, Dataset, Position } from '../../shared/model';
@@ -405,6 +406,9 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   // a phone gets the compact table: a narrow Symbol column and four columns across the box (app/fit.ts)
   const isPhone = useMedia(PHONE_QUERY);
   const phone = isPhone ? phoneColumnWidth(boxWidth || 340) : 0;
+  const orderKeys = useMemo(() => lines.map((l) => l.key), [lines]);
+  const colKeysNow = useMemo(() => cols.map((c) => c.key), [cols]);
+  useFlip(box, headBox, orderKeys, colKeysNow);
   const first = win.first;
   const last = Math.min(lines.length, win.end);
   const total = useMemo(() => rows.filter((p) => p.kind !== 'pending').length, [rows]);
@@ -452,16 +456,16 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
         {/* the one divider where our columns meet the Fidelity ones, in both tables (app/columns.ts ourBorders) */}
         <style data-dividers>{dividerCss(ourBorders(cols.map((c) => !!c.ours)))}</style>
         {/* head-scroll: clipped with a mouse, a sideways swipe scrolls it on a touch screen (index.css) */}
-        <div ref={headBox} className="head-scroll flex-none bg-white dark:bg-[#0f172a]" data-positions-head>
+        <div ref={headBox} className="head-scroll relative flex-none bg-white dark:bg-[#0f172a]" data-positions-head>
           <PositionsHead cols={cols} control={control} tableWidth={tableWidth} phone={phone} needs={needs} shown={shown.length + cash.length} total={total} on={on} showCols={showCols} colsButton={colsButton} onCols={setShowCols} />
         </div>
       <GutterScrollbars box={box} frame={wrap} />
-      <div ref={box} className="scrollbar-hidden min-h-0 flex-1 overflow-auto" data-rows={lines.length} data-drawn={last - first}>
+      <div ref={box} className="scrollbar-hidden relative min-h-0 flex-1 overflow-auto" data-rows={lines.length} data-drawn={last - first}>
         <table className={`pos-table border-separate border-spacing-0 text-sm ${phone ? 'compact' : ''}`} style={{ tableLayout: 'fixed', width: tableWidth, minWidth: '100%' }}>
           <Cols cols={cols} phone={phone} needs={needs} />
           <tbody>
             {first > 0 && <tr aria-hidden="true" className="pos-spacer" style={{ height: first * ROW }}><td colSpan={cols.length + 1} /></tr>}
-            {lines.slice(first, last).map((l) => <tr key={l.key} className={l.cls} style={{ height: ROW }}>{l.cells()}</tr>)}
+            {lines.slice(first, last).map((l) => <tr key={l.key} data-key={l.key} className={l.cls} style={{ height: ROW }}>{l.cells()}</tr>)}
             {last < lines.length && <tr aria-hidden="true" className="pos-spacer" style={{ height: (lines.length - last) * ROW }}><td colSpan={cols.length + 1} /></tr>}
           </tbody>
         </table>
