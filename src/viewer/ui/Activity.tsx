@@ -24,6 +24,8 @@ import { usePulse } from './usePulse';
 import { GutterScrollbars } from './GutterScrollbars';
 import { pulseKey } from '../app/pulse';
 import { TickerButton } from './TickerButton';
+import { GroupRow } from './GroupRow';
+import { groupActivityRows, isDefaultOrder, pendingCents } from '../app/activity-groups';
 
 // The Activity page (owner 2026-11-28): for now the dividends and the interest of the shown accounts, ONE line a
 // payment: what was paid and, beside it, what it bought by DRIP (shares, price, dollars) or that it bought nothing. The
@@ -97,6 +99,10 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
   const { drawn, more } = useGrowingRows(found, key, box);
   const money = useMemo(() => payParts(table.rows), [table.rows]);
   const byTax = useMemo(() => taxTotals(table.rows), [table.rows]);
+  // header lines in the default order only (app/activity-groups.ts); `drawn` counts data lines, the headers come on top
+  const grouped = isDefaultOrder(table.control.sort);
+  const items = useMemo(() => groupActivityRows(table.rows, drawn, grouped), [table.rows, drawn, grouped]);
+  const pending = useMemo(() => pendingCents(table.rows), [table.rows]);
   // the box glows when a new transactions read brought new payments (app/pulse.ts)
   const paidAll = useMemo(() => payTotals(all).paid, [all]);
   const glowing = usePulse({ key: pulseKey(all.length, all[0]?.date, paidAll), version: store?.at ?? '', site: 'fidelity' }, t('Activity'));
@@ -117,6 +123,7 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
             {byTax.map((x) => (
               <span key={x.kind} className={TONE_CLASS[taxTone(x.kind)]} data-activity-tax={x.kind}>{x.kind === 'none' ? t('Undefined') : taxText(x.kind, t)} <span className="num font-semibold">{usd(x.usd)}</span></span>
             ))}
+            {pending > 0 && <span data-activity-pending><span className="text-muted">{t('Pending')}</span> <span className="num font-semibold">{usd(pending / 100)}</span></span>}
             <span className="text-muted">{t('{n} payments', { n: table.rows.length })}</span>
           </div>
           {/* the rows scroll in their own box that reaches the footer, on a phone too: its head stays on top (review UX3) */}
@@ -125,12 +132,16 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
             <table className="w-full text-sm" data-activity-table>
               <TypedHead cols={cols} guide="activity" control={table.control} className={`${ZOOM_HEAD} sticky top-0 z-[1]`} th="px-2 pt-2 pb-1 align-bottom font-medium" filterTh="min-w-[6.5rem] px-2 pb-2 font-normal" />
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {table.rows.slice(0, drawn).map((r) => (
-                  // new ones stand out, as on Fidelity (owner 2026-11-28): paid today in bold; announced and not paid yet in
-                  // bold on a tinted line, so they are seen at once ("not very pronounced" in bold alone)
-                  <tr key={r.id} className={r.pending ? 'bg-amber-50 font-semibold dark:bg-amber-400/10' : r.date === today ? 'font-semibold' : ''} data-today={r.date === today ? 'yes' : undefined} data-pending={r.pending ? 'yes' : undefined}>
+                {items.map((item) => {
+                  if (item.kind === 'group') return <GroupRow key={`g-${item.id}`} cols={cols.length} label={item.id === 'pending' ? t('Pending') : t('Paid')} count={item.count} usd={usd(item.cents / 100)} tone={item.id} />;
+                  if (item.kind === 'day') return <GroupRow key={`d-${item.date}`} cols={cols.length} label={siteDate(item.date)} count={item.count} usd={usd(item.cents / 100)} tone="day" />;
+                  const r = item.row;
+                  return (
+                  // the announced, not paid yet lines are the quiet group (muted, a slate bar on the left); the paid ones keep
+                  // full contrast. Paid today in bold only when no header names the day (a chosen sort)
+                  <tr key={r.id} className={r.pending ? 'text-muted' : r.date === today && !grouped ? 'font-semibold' : ''} data-today={r.date === today ? 'yes' : undefined} data-pending={r.pending ? 'yes' : undefined}>
                     {/* a phone shows the ticker alone: the long name made every row four lines tall there */}
-                    <td className={`${cell('symbol')} max-sm:whitespace-nowrap`}><TickerButton symbol={r.symbol} /> <span className="text-xs font-normal text-muted max-sm:hidden">{r.name}</span></td>
+                    <td className={`${cell('symbol')} max-sm:whitespace-nowrap${r.pending ? ' border-l-2 border-slate-300 dark:border-slate-600' : ''}`}><TickerButton symbol={r.symbol} /> <span className="text-xs font-normal text-muted max-sm:hidden">{r.name}</span></td>
                     <td className={`${cell('account')} whitespace-nowrap`}>{r.accountName} <span className="text-xs font-normal text-muted" title={r.account}>{maskAccount(r.account)}</span></td>
                     <td className={`${cell('date')} whitespace-nowrap`}>{siteDate(r.date)}</td>
                     <td className={cell('kind')}>{kindText(r)}</td>
@@ -149,7 +160,8 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
                       <td colSpan={3} className="px-2 py-1.5 text-right text-xs font-normal text-muted" data-no-drip>{r.pending ? t('pending') : <PayNotes line={r} tone={taxTone(r.tax)} />}</td>
                     )}
                   </tr>
-                ))}
+                  );
+                })}
                 {/* the end of what is drawn: coming into view it asks for the next part */}
                 {drawn < found && <MoreRow rowRef={more} cols={cols.length} drawn={drawn} total={found} />}
                 {table.rows.length === 0 && <tr><NoMatch span={cols.length} /></tr>}
