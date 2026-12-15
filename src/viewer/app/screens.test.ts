@@ -3,7 +3,7 @@
 // differs from the saved values, Save as makes an own screen, Reset drops the draft
 import { expect, test } from 'bun:test';
 import { RU } from './i18n/ru';
-import { addShown, allScreens, appliedScreen, asDrafts, asOwn, cleanName, defOf, DRIPS_DEF, dropFilter, dropShown, liveFilters, newOwnId, READY_SCREENS, sameDef, screenApplied, setFilter, tabAlias, ALIAS_MAX, viewOf, withDraft } from './screens';
+import { addShown, allScreens, clearedView, takeBefore, appliedScreen, asDrafts, asOwn, cleanName, defOf, DRIPS_DEF, dropFilter, dropShown, liveFilters, newOwnId, READY_SCREENS, sameDef, screenApplied, setFilter, tabAlias, ALIAS_MAX, viewOf, withDraft } from './screens';
 
 const drips = READY_SCREENS()[0]!;
 
@@ -98,4 +98,43 @@ test('the tab text of a screen is short in both languages: a ready alias, an own
   expect(tabAlias(own('Eight888'), ru)).toBe('Eight888');
   expect(tabAlias(own('Big dividend payers'), ru)).toBe('Big div…');
   expect(Array.from(tabAlias(own('Очень длинное имя'), ru)).length).toBe(ALIAS_MAX);
+});
+
+const std = { hidden: ['dripAdjUsd', 'dripAdj', 'beta'], sort: { key: 'marketCap', dir: -1 as const } };
+
+test('Clear Filters after a screen hides again only the columns the screen turned on and gives back the sort; a column hidden by hand stays hidden', () => {
+  // SEC yield was hidden by the owner before; the DRIP columns were hidden too
+  const hidden = ['dripAdjUsd', 'dripAdj', 'secYield'];
+  const applied = { ...viewOf(DRIPS_DEF, hidden), screensOwn: [], screenDrafts: {}, screenBefore: takeBefore(DRIPS_DEF, { hidden, sort: std.sort }, null) };
+  expect(applied.hidden).toEqual(['secYield']);
+  const out = clearedView(applied, std);
+  expect(out.filters).toEqual({});
+  expect(out.hidden?.slice().sort()).toEqual(['dripAdj', 'dripAdjUsd', 'secYield']);
+  expect(out.sort).toEqual(std.sort);
+  expect(out.screenBefore).toBeNull();
+});
+
+test('DRIP columns the owner already showed before the screen stay shown after Clear Filters', () => {
+  const hidden = ['beta'];
+  const applied = { ...viewOf(DRIPS_DEF, hidden), screensOwn: [], screenDrafts: {}, screenBefore: takeBefore(DRIPS_DEF, { hidden, sort: std.sort }, null) };
+  expect(clearedView(applied, std).hidden).toEqual(['beta']);
+});
+
+test('a second screen applied over the first keeps the first record and its columns', () => {
+  const first = takeBefore(DRIPS_DEF, { hidden: ['dripAdjUsd', 'dripAdj'], sort: std.sort }, null);
+  const second = takeBefore({ ...DRIPS_DEF, show: ['dripAdj', 'beta'] }, { hidden: ['beta'], sort: { key: 'x', dir: 1 } }, first);
+  expect(second.on).toEqual(['dripAdjUsd', 'dripAdj', 'beta']);
+  expect(second.sort).toEqual(std.sort);
+});
+
+test('Clear Filters with a screen applied and no record kept hides the screen columns the standard view hides', () => {
+  const applied = { ...viewOf(DRIPS_DEF, std.hidden), screensOwn: [], screenDrafts: {}, screenBefore: null };
+  const out = clearedView(applied, std);
+  expect(out.hidden?.slice().sort()).toEqual(['beta', 'dripAdj', 'dripAdjUsd']);
+  expect(out.sort).toEqual(std.sort);
+});
+
+test('Clear Filters with no screen applied only clears the search and the filters', () => {
+  const plain = { tab: 'positions' as const, search: '', filters: { symbol: 'a' }, sort: { key: 'symbol', dir: 1 as const }, hidden: ['beta'], screensOwn: [], screenDrafts: {}, screenBefore: null };
+  expect(clearedView(plain, std)).toEqual({ search: '', filters: {} });
 });
