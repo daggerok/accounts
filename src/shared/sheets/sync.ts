@@ -7,11 +7,13 @@
 // fidelity_positions_all is no longer written, owner 2026-12-08: "if we are no using it why we writing it?"),
 // transactions = fidelity_transactions + fidelity_transactions_synced.
 // betas = fidelity_betas (shared/beta.ts, a daily run of their own), ranges = fidelity_price_ranges (shared/price-ranges.ts,
-// a daily run of their own), performance = fidelity_performance, taxes = fidelity_tax_summary (shared/tax-summary.ts).
+// a daily run of their own), performance = fidelity_performance, taxes = fidelity_tax_summary (shared/tax-summary.ts),
+// closes = fidelity_price_closes (shared/closes.ts, a daily run of its own, plan personal-perf-columns PR 2).
 // Accounts, positions, transactions, betas and ranges are the state now (rewritten), balances_daily is history (upsert by date|account)
 import { perfFromRows, perfRows, type PerfRow } from '../performance';
 import { taxSummaryFromRows, taxSummaryRows, type TaxSummaryRow } from '../tax-summary';
 import type { Betas } from '../beta';
+import { barsOf, cleanSeries, packCloses, type ClosesStore, type SymbolCloses } from '../closes';
 import { cleanEntry, type SymbolCandles } from '../price-candles';
 import { cleanRanges, type SymbolRanges } from '../price-ranges';
 import { DATASET_VERSION, parseDataset, type Account, type Dataset } from '../model';
@@ -23,16 +25,17 @@ import { statusOf, type ChunkPrint, type SheetsClient } from './client';
 import type { Cell, TabSpec } from './tabs';
 import { planUpsert } from './upsert-rows';
 import { sheetFields } from '../position-fields';
-import { ACCOUNTS, ADP_BALANCES, ADP_DAILY, ADP_TRANSACTIONS, BALANCES, BETAS, PERFORMANCE, POSITIONS, PRICE_CANDLES, PRICE_RANGES, RANGE_COLUMNS, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED, UPDATES, WORKFORCE_PAY, WORKFORCE_W2, type BalanceRow, type BetaRow, type PositionRow, type PriceCandleRow, type PriceRangeRow, type TxnSyncedRow, type UpdateRow } from './tabs';
+import { ACCOUNTS, ADP_BALANCES, ADP_DAILY, ADP_TRANSACTIONS, BALANCES, BETAS, PERFORMANCE, POSITIONS, PRICE_CANDLES, PRICE_CLOSES, PRICE_RANGES, RANGE_COLUMNS, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED, UPDATES, WORKFORCE_PAY, WORKFORCE_W2, type BalanceRow, type BetaRow, type PositionRow, type PriceCandleRow, type PriceCloseRow, type PriceRangeRow, type TxnSyncedRow, type UpdateRow } from './tabs';
 
 // adp: the ADP 401k history, written from a mykplan tab (owner 2026-11-30); taxes: Fidelity's Tax Info YTD summary
 // (owner 2026-12-03; `tax` is the name of the qualified marks' read time, here.ts); workforce: the ADP pay statements
 // and W-2 list, written from a Workforce tab (owner 2026-12-05); ranges: the price ranges of held funds from Fidelity's
-// price history (owner 2026-12-06)
-export type DataSet = 'summary' | 'positions' | 'transactions' | 'betas' | 'ranges' | 'adp' | 'performance' | 'taxes' | 'workforce';
-export const DATA_SETS: readonly DataSet[] = ['summary', 'positions', 'transactions', 'betas', 'ranges', 'adp', 'performance', 'taxes', 'workforce'];
+// price history (owner 2026-12-06); closes: the daily closes of every ticker of the transactions (2026-12-14), the last
+// set, so the rows of fidelity_updates before it never move
+export type DataSet = 'summary' | 'positions' | 'transactions' | 'betas' | 'ranges' | 'adp' | 'performance' | 'taxes' | 'workforce' | 'closes';
+export const DATA_SETS: readonly DataSet[] = ['summary', 'positions', 'transactions', 'betas', 'ranges', 'adp', 'performance', 'taxes', 'workforce', 'closes'];
 /** what the script holds for the sets: the Fidelity copy, its transactions, the ADP history and the ADP pay */
-export interface SetData { ds: Dataset | null; store: TxnStore | null; adp?: AdpStore | null; workforce?: WorkforceStore | null }
+export interface SetData { ds: Dataset | null; store: TxnStore | null; adp?: AdpStore | null; workforce?: WorkforceStore | null; closes?: ClosesStore | null }
 /** the tabs each set writes: a set whose tab is gone from the spreadsheet is written again whatever its print says */
 export const SET_TABS: Record<DataSet, string[]> = {
   summary: [ACCOUNTS.name, BALANCES.name],
@@ -44,6 +47,7 @@ export const SET_TABS: Record<DataSet, string[]> = {
   performance: [PERFORMANCE.name],
   taxes: [TAX_SUMMARY.name],
   workforce: [WORKFORCE_PAY.name, WORKFORCE_W2.name],
+  closes: [PRICE_CLOSES.name],
 };
 
 /** the signal the Fidelity tab leaves after a write: when, and which sets the sheet has new */
@@ -217,6 +221,44 @@ export async function pushRanges(client: SheetsClient, ds: Dataset, log: Log): P
   log(`${PRICE_CANDLES.name}: ${c.written} rows`);
 }
 
+/** the most characters of the JSON in one cell of fidelity_price_closes (a cell holds 50,000) */
+export const CLOSES_CELL_CHARS = 45_000;
+const fitsCell = (c: SymbolCloses): boolean => JSON.stringify(c.days).length <= CLOSES_CELL_CHARS && JSON.stringify(c.closes).length <= CLOSES_CELL_CHARS;
+/** the series cut from its oldest end until both JSON cells fit (about 10 years of one ticker); the newest bars stay */
+function fitCell(c: SymbolCloses): SymbolCloses {
+  if (fitsCell(c)) return c;
+  const bars = barsOf(c);
+  // the fewest oldest bars to drop: the cells only shrink as the start moves later, so a binary search finds it
+  let lo = 1;
+  let hi = bars.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (fitsCell(packCloses(bars.slice(mid))!)) hi = mid; else lo = mid + 1;
+  }
+  return packCloses(bars.slice(lo))!;
+}
+/** the closes as rows of fidelity_price_closes, by symbol */
+export const closeRows = (store: ClosesStore): PriceCloseRow[] => Object.keys(store.symbols).sort().map((symbol) => {
+  const c = fitCell(store.symbols[symbol]!);
+  return { symbol, from: c.from, asOf: c.asOf, days: c.days, closes: c.closes };
+});
+/** the rows read back, each through the stored copy's checks (shared/closes.ts cleanSeries): a broken row is left out */
+export function closesFromRows(rows: PriceCloseRow[]): Record<string, SymbolCloses> {
+  const out: Record<string, SymbolCloses> = {};
+  rows.forEach((r) => {
+    if (!r.symbol) return;
+    const c = cleanSeries({ from: r.from, days: r.days, closes: r.closes });
+    if (c) out[r.symbol] = c;
+  });
+  return out;
+}
+
+/** closes: one row per ticker of the transactions with its daily closes */
+export async function pushCloses(client: SheetsClient, store: ClosesStore, log: Log): Promise<void> {
+  const r = await client.writeAll(PRICE_CLOSES, closeRows(store));
+  log(`${PRICE_CLOSES.name}: ${r.written} rows`);
+}
+
 /** Fidelity's investment results: one row per account and period */
 export async function pushPerformance(client: SheetsClient, ds: Dataset, log: Log): Promise<void> {
   if (!ds.performance) return;
@@ -272,6 +314,10 @@ export function fingerprint(set: DataSet, data: SetData): string | null {
   } else if (set === 'adp') {
     if (!data.adp?.rows.length) return null;
     json = JSON.stringify([data.adp.rows, data.adp.balances ?? [], data.adp.daily ?? [], data.adp.closed ?? []]);
+  } else if (set === 'closes') {
+    if (!data.closes || !Object.keys(data.closes.symbols).length) return null;
+    // the rows only: the run time is not in them, so a run that brought the same closes writes nothing
+    json = JSON.stringify(closeRows(data.closes));
   } else {
     if (!data.store) return null;
     // 'repeats': the tab now holds every transaction, also those that are the same in every column (0.1.31). The mark
@@ -365,7 +411,7 @@ export function changedSets(sheet: Partial<Record<DataSet, string>>, seen: Parti
 }
 
 /** what the viewer reads back for some sets; a set left out stays undefined */
-interface SheetTabs { accounts?: Account[]; positions?: PositionRow[]; days?: BalanceRow[]; txns?: Txn[]; synced?: TxnSyncedRow[]; betas?: BetaRow[]; ranges?: PriceRangeRow[]; candles?: PriceCandleRow[]; adp?: AdpTxn[]; adpBalances?: AdpBalance[]; adpDaily?: AdpBalance[]; performance?: PerfRow[]; taxes?: TaxSummaryRow[]; workforcePay?: PayYear[]; workforceW2?: W2[] }
+interface SheetTabs { accounts?: Account[]; positions?: PositionRow[]; days?: BalanceRow[]; txns?: Txn[]; synced?: TxnSyncedRow[]; betas?: BetaRow[]; ranges?: PriceRangeRow[]; candles?: PriceCandleRow[]; adp?: AdpTxn[]; adpBalances?: AdpBalance[]; adpDaily?: AdpBalance[]; performance?: PerfRow[]; taxes?: TaxSummaryRow[]; workforcePay?: PayYear[]; workforceW2?: W2[]; closes?: PriceCloseRow[] }
 /** the rows of a tab; a tab not created yet (400 "Unable to parse range") reads as empty, other errors surface */
 export async function readTab<T>(client: Pick<SheetsClient, 'readRows'>, spec: TabSpec<T>): Promise<T[]> {
   try {
@@ -390,6 +436,7 @@ export async function readSets(client: Pick<SheetsClient, 'readMany'>, sets: rea
     taxes: sets.includes('taxes') ? take(TAX_SUMMARY) : -1,
     workforce: sets.includes('workforce') ? take(WORKFORCE_PAY, WORKFORCE_W2) : -1,
     adp: sets.includes('adp') ? take(ADP_TRANSACTIONS, ADP_BALANCES, ADP_DAILY) : -1,
+    closes: sets.includes('closes') ? take(PRICE_CLOSES) : -1,
   };
   const got = await client.readMany(wanted);
   const out: SheetTabs = {};
@@ -401,6 +448,7 @@ export async function readSets(client: Pick<SheetsClient, 'readMany'>, sets: rea
   if (at.performance >= 0) out.performance = got[at.performance] as PerfRow[];
   if (at.taxes >= 0) out.taxes = got[at.taxes] as TaxSummaryRow[];
   if (at.workforce >= 0) { out.workforcePay = got[at.workforce] as PayYear[]; out.workforceW2 = got[at.workforce + 1] as W2[]; }
+  if (at.closes >= 0) out.closes = got[at.closes] as PriceCloseRow[];
   if (at.adp >= 0) { out.adp = got[at.adp] as AdpTxn[]; out.adpBalances = got[at.adp + 1] as AdpBalance[]; out.adpDaily = got[at.adp + 2] as AdpBalance[]; }
   return out;
 }

@@ -2,7 +2,7 @@
 /// <reference lib="esnext" />
 import { describe, expect, test } from 'bun:test';
 import { freshNotice, makeNotice } from './notice';
-import { NOTICE_KEYS, NOTICE_LINES, NO_POSITIONS, NO_READER, SHEETS_WAITING, adpDaysDone, adpDaysStart, adpRead, adpSiteDown, workforceRead, balancesRead, loginNotForm, loginTooSoon, perfRead, taxSummaryRead, betasFailed, betasRead, rangesFailed, rangesRead, fidelityChanged, jobFailed, lines, positionsRead, say, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, wordsOf } from './notice-words';
+import { NOTICE_KEYS, NOTICE_LINES, NO_POSITIONS, NO_READER, SHEETS_WAITING, adpDaysDone, adpDaysStart, adpRead, adpSiteDown, workforceRead, balancesRead, loginNotForm, loginTooSoon, perfRead, taxSummaryRead, betasFailed, betasRead, closesFailed, closesRead, rangesFailed, rangesRead, fidelityChanged, jobFailed, lines, positionsRead, say, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, wordsOf } from './notice-words';
 import { RU } from '../viewer/app/i18n/ru';
 
 describe('notification words', () => {
@@ -38,6 +38,10 @@ describe('notification words', () => {
     expect(lines(rangesFailed(3, 5, ['ranges.chart']))).toEqual(['Price ranges update failed', 'Found: 3 of 5', 'Failed: ranges.chart']);
     expect(lines(rangesFailed(3, 5, ['a', 'b'])).slice(2)).toEqual(['Failed: a', 'Failed: b']);
     expect(lines(jobFailed('ranges', new Error('HTTP 500')))).toEqual(['Price ranges read failed', 'HTTP 500']);
+    expect(lines(closesRead(4, 5, true))).toEqual(['Google Sheets updated', 'Daily closes updated', 'Found: 4 of 5']);
+    expect(lines(closesRead(4, 5, false))).toEqual(['Daily closes updated', 'Found: 4 of 5']);
+    expect(lines(closesFailed(3, 5, ['closes.chart']))).toEqual(['Daily closes update failed', 'Found: 3 of 5', 'Failed: closes.chart']);
+    expect(lines(jobFailed('closes', new Error('HTTP 500')))).toEqual(['Daily closes read failed', 'HTTP 500']);
     expect(lines(jobFailed('positions', new Error('no grid')))).toEqual(['Positions update failed', 'no grid']);
     expect(say(sheetsFailed('x'.repeat(500))).length).toBeLessThan(260);
     expect(lines(sheetsFailed(new Error('403 forbidden')))).toEqual(['Google Sheets update failed', '403 forbidden']);

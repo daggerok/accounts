@@ -7,9 +7,10 @@ import { buildDataset } from '../parse';
 import { mergeDatasets } from '../model';
 import { SheetsClient, SheetsError } from './client';
 import { fakeSheets } from './fake-sheets';
-import { DATA_SETS, SET_TABS, balanceRows, betaRows, betasFromRows, rangeRows, rangesFromRows, candleRows, candlesFromRows, changedSets, readSets, datasetFromTabs, dayOf, fingerprint, parseSignal, positionRows, pushPositions, syncedRows, txnStoreFromTabs } from './sync';
-import { ACCOUNTS, ADP_BALANCES, ADP_DAILY, ADP_TRANSACTIONS, BALANCES, BETAS, POSITIONS, PRICE_CANDLES, PRICE_RANGES, TAB_NAMES, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED } from './tabs';
+import { CLOSES_CELL_CHARS, DATA_SETS, SET_TABS, balanceRows, closeRows, closesFromRows, betaRows, betasFromRows, rangeRows, rangesFromRows, candleRows, candlesFromRows, changedSets, readSets, datasetFromTabs, dayOf, fingerprint, parseSignal, positionRows, pushPositions, syncedRows, txnStoreFromTabs } from './sync';
+import { ACCOUNTS, ADP_BALANCES, ADP_DAILY, ADP_TRANSACTIONS, BALANCES, BETAS, POSITIONS, PRICE_CANDLES, PRICE_CLOSES, PRICE_RANGES, TAB_NAMES, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED } from './tabs';
 import { sheetFields } from '../position-fields';
+import { addDays } from '../dates';
 import { taxSummaryRows, type TaxSummary } from '../tax-summary';
 import type { TxnStore } from '../transactions';
 
@@ -259,6 +260,58 @@ test('the candles of the userscript round-trip through fidelity_price_candles, g
   expect(lines).toEqual(['fidelity_price_ranges: 1 rows', 'fidelity_price_candles: 1 rows']);
 });
 
+test('daily closes round-trip through fidelity_price_closes, print without the run time, and a long series keeps its newest bars', async () => {
+  // made-up tickers and closes (public repo)
+  const closes = {
+    version: 1 as const, at: '2026-12-14T15:00:00.000Z', asked: { DEMC: '2026-12-12' },
+    symbols: {
+      DEMO: { from: '2026-01-02', asOf: '2026-01-06', days: [0, 3, 4], closes: [10, 10.5, 10.25] },
+      DEMB: { from: '2026-02-02', asOf: '2026-02-03', days: [0, 1], closes: [20, 20.1234] },
+    },
+  };
+  expect(PRICE_CLOSES.name).toBe('fidelity_price_closes');
+  expect(PRICE_CLOSES.columns).toEqual(['symbol_name', 'first_date', 'as_of', 'day_offsets', 'closes']);
+  expect(TAB_NAMES).toContain('fidelity_price_closes');
+  expect(SET_TABS.closes).toEqual(['fidelity_price_closes']);
+  expect(DATA_SETS[DATA_SETS.length - 1]).toBe('closes');
+  // by symbol, the offsets and closes as JSON cells
+  expect(closeRows(closes).map((r) => r.symbol)).toEqual(['DEMB', 'DEMO']);
+  expect(PRICE_CLOSES.toRow(closeRows(closes)[1]!)).toEqual(['DEMO', '2026-01-02', '2026-01-06', '[0,3,4]', '[10,10.5,10.25]']);
+  const rows = closeRows(closes).map((r) => PRICE_CLOSES.fromRow(PRICE_CLOSES.toRow(r))!);
+  expect(closesFromRows(rows)).toEqual(closes.symbols);
+  // a broken row is left out, never the others
+  expect(closesFromRows([{ ...rows[0]!, symbol: 'DEMX', days: [3, 1] }, { ...rows[0]!, symbol: 'DEMY', closes: [1] }, rows[1]!])).toEqual({ DEMO: closes.symbols.DEMO });
+  // the print leaves the run time and the asks out
+  const print = fingerprint('closes', { ds: null, store: null, closes })!;
+  expect(fingerprint('closes', { ds: null, store: null, closes: { ...closes, at: '2026-12-15T15:00:00.000Z', asked: {} } })).toBe(print);
+  expect(fingerprint('closes', { ds: null, store: null, closes: { ...closes, symbols: { ...closes.symbols, DEMB: { ...closes.symbols.DEMB, closes: [20, 20.5] } } } })).not.toBe(print);
+  expect(fingerprint('closes', { ds: null, store: null, closes: { ...closes, symbols: {} } })).toBeNull();
+  expect(fingerprint('closes', { ds: null, store: null })).toBeNull();
+  // a series whose cells would pass 45,000 characters drops its oldest bars until both fit; the newest close stays
+  const n = 9000;
+  const long = { from: '2000-01-03', asOf: '', days: Array.from({ length: n }, (_, i) => i), closes: Array.from({ length: n }, (_, i) => Math.round((100 + i / 10000) * 1e4) / 1e4) };
+  long.asOf = addDays(long.from, n - 1);
+  const [cut] = closeRows({ ...closes, symbols: { DEMO: long } });
+  expect(JSON.stringify(cut!.days).length).toBeLessThanOrEqual(CLOSES_CELL_CHARS);
+  expect(JSON.stringify(cut!.closes).length).toBeLessThanOrEqual(CLOSES_CELL_CHARS);
+  expect(cut!.asOf).toBe(long.asOf);
+  expect(cut!.closes[cut!.closes.length - 1]).toBe(long.closes[n - 1]);
+  expect(cut!.from > long.from).toBe(true);
+  // one bar fewer would not fit: only what had to go went
+  const kept = cut!.closes.length;
+  expect(JSON.stringify(long.closes.slice(n - kept - 1)).length).toBeGreaterThan(CLOSES_CELL_CHARS);
+  // written and read back through a sheet
+  const fake = fakeSheets();
+  const client = new SheetsClient({ fetch: fake.fetch, getToken: async () => 'tok', spreadsheetId: 'sheet' });
+  const { pushCloses } = await import('./sync');
+  const lines: string[] = [];
+  await pushCloses(client, closes, (l) => lines.push(l));
+  expect(lines).toEqual(['fidelity_price_closes: 2 rows']);
+  expect(closesFromRows((await readSets(client, ['closes'])).closes!)).toEqual(closes.symbols);
+  const missing = many({ readRows: async <T,>(spec: { name: string }): Promise<T[]> => { throw new SheetsError(`Google Sheets 400 on read ${spec.name}`, 400); } });
+  expect(await readSets(missing, ['closes'])).toEqual({ closes: [] });
+});
+
 test('the 401k daily balances: their own tab with the monthly columns, in the adp set, its print and its read', async () => {
   // made-up fund and amounts (public repo)
   expect(ADP_DAILY.name).toBe('adp_mykplan_balances_daily');
@@ -327,6 +380,7 @@ test('the first load of every set asks for all its tabs in one batchGet first; t
   expect(fake.calls[0]!.url).toContain('/values:batchGet?');
   expect(tabs.accounts).toEqual([]);
   expect(tabs.adpDaily).toEqual([]);
+  expect(tabs.closes).toEqual([]);
 });
 
 const slim = (fields: Record<string, string | number>): ReturnType<typeof buildDataset> => ({

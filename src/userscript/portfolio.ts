@@ -9,7 +9,7 @@ import { mountBadge, type Badge } from './badge';
 import { act, audited } from './audit';
 import { SCOPE_FIDELITY, fidelityScope } from '../shared/action-log';
 import { COMMAND_KEY, SYNC_AT_KEY, freshCommand, syncAllowed } from './command';
-import { DATASET_KEY, FEEDLESS_KEY, RUN_KEY, SHEETS_KEY, VIEW_NOTICE_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, TXNS_PARSER_KEY, gmDelete, gmGet, gmSet, gmWatch } from './gm';
+import { DATASET_KEY, FEEDLESS_KEY, RUN_KEY, SHEETS_KEY, VIEW_NOTICE_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, TXNS_PARSER_KEY, CLOSES_CHECKED_KEY, CLOSES_KEY, gmDelete, gmGet, gmSet, gmWatch } from './gm';
 import { POSITIONS_URL } from './header';
 import { SUMMARY_URL } from '../shared/sites';
 import { type RunState } from '../shared/bridge';
@@ -24,6 +24,8 @@ import { TAX_DETAIL_URL, markQualified, mergeMarks, parseTaxDetail, parseTaxStor
 import { EMPTY_STORE, OVERLAP_DAYS, PARSER, RECENT_DAYS, lastTxnsRead, needRefill, parserBehind, readTransactions, refill, refilled, sameTxns } from './transactions-sync';
 import { betaRequest, betasDue, readBetas } from './beta-sync';
 import { feedlessOf, rangesDue, rangesRequest, readRanges } from './ranges-sync';
+import { closesDue, closesRequest, readCloses } from './closes-sync';
+import { parseClosesStore, sameCloses, trackedSymbols } from '../shared/closes';
 import { brokenProblems, checkBalanceHistory, checkGridRows, checkPage, checkTransactions, findingsOf, shouldStore, type Finding } from '../shared/contract';
 import { FORCE_READ_MS, WATCH_KEY, WATCH_REFRESH_MS, acceptRead, findRefreshButton, sheetsDue } from './watch';
 import { DUE_TICK_MS, historyDue, taxDue, txnsPlan } from './schedule';
@@ -33,7 +35,7 @@ import { NOTIFY_KEY, type NoticeLevel } from '../shared/notice';
 import { outageText, sourceSide } from '../shared/site-trouble';
 import { readAsOf, readSidebar } from './read';
 import { GOOGLE_KEY, gmFetch, handoffSheet, usableHandoff, setsAfterRead, trimNote, writeKept, type KeptPrints } from './sheets-gm';
-import { NO_POSITIONS, NO_READER, OUTAGE_NOTICE_GAP_MS, VIEW_MISSING, VIEW_NOTICE_GAP_MS, siteOutage, SHEETS_WAITING, balancesRead, betasFailed, betasRead, rangesFailed, rangesRead, fidelityChanged, perfRead, taxSummaryRead, jobFailed, positionsRead, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
+import { NO_POSITIONS, NO_READER, OUTAGE_NOTICE_GAP_MS, VIEW_MISSING, VIEW_NOTICE_GAP_MS, siteOutage, SHEETS_WAITING, balancesRead, betasFailed, betasRead, rangesFailed, rangesRead, closesFailed, closesRead, fidelityChanged, perfRead, taxSummaryRead, jobFailed, positionsRead, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
 import { PIN_KEY, allowPin, declinePin, idTail, readPin, type PinStep } from './pin';
 import { DATA_SETS, type DataSet } from '../shared/sheets/sync';
 import { memoByRaw } from './memo';
@@ -75,6 +77,10 @@ export function onPortfolio(): void {
   const storedTxns = () => txnsMemo.get(gmGet<string>(TXNS_KEY, ''));
   const taxMemo = memoByRaw(parseTaxStore);
   const storedTax = () => taxMemo.get(gmGet<string>(TAX_KEY, ''));
+  const closesMemo = memoByRaw(parseClosesStore);
+  const storedCloses = () => closesMemo.get(gmGet<string>(CLOSES_KEY, ''));
+  // the stored closes with the time of their last run: the store's or a later run that changed nothing (as txnsAt)
+  const closesNow = () => { const c = storedCloses(); const at = c ? lastTxnsRead(c, gmGet<unknown>(CLOSES_CHECKED_KEY, null)) : ''; return c && at !== c.at ? { ...c, at } : c; };
   // the transactions with the qualified marks of the stored tax info put on (shared/tax.ts): every fresh read comes
   // without them, so they are put on again after each one
   const withMarks = (store: TxnStore): TxnStore => {
@@ -198,7 +204,7 @@ export function onPortfolio(): void {
       // the store goes out with the time of the last read, as it did when every read stored the whole store again
       const store = storedTxns();
       const at = txnsAt();
-      const data = { ds: storedDataset(), store: store && at !== store.at ? { ...store, at } : store };
+      const data = { ds: storedDataset(), store: store && at !== store.at ? { ...store, at } : store, closes: storedCloses() };
       // prints belong to one spreadsheet: a new one gets every set (writeKept)
       const done = await writeKept(sets, data, g, gmFetch(GM_xmlhttpRequest), { get: () => gmGet<KeptPrints | null>(PRINTS_KEY, null), set: (k) => { gmSet(PRINTS_KEY, k); } });
       // the viewer is told only when something new is in the sheet
@@ -305,6 +311,37 @@ export function onPortfolio(): void {
       const line = `transactions: ${err instanceof Error ? err.message : String(err)}`;
       badge.status(`!${line}`);
       failJob('transactions', err);
+    }
+  };
+
+  // the tickers of the stored transactions and positions whose daily closes are kept (shared/closes.ts), by the New York day
+  const closesTracked = () => trackedSymbols(storedTxns()?.rows ?? [], storedDataset()?.positions ?? [], nyDay(new Date()));
+  // the daily closes of every ticker of the transactions, once a day (closes-sync.ts: Fidelity's price history, a GET per
+  // 5 tickers, reads only), in the shape of syncTransactions: a run that changed nothing keeps only its time
+  let closesTried = 0;
+  const syncCloses = async () => {
+    try {
+      if (typeof GM_xmlhttpRequest !== 'function') return;
+      const tracked = closesTracked();
+      if (!tracked.length) return;
+      badge.status('daily closes: reading…');
+      const kept = storedCloses();
+      const run = await readCloses(closesNow(), tracked, closesRequest(gmFetch(GM_xmlhttpRequest)), new Date());
+      report(['closes.chart'], run.problems);
+      if (sameCloses(kept, run.store)) gmSet(CLOSES_CHECKED_KEY, run.store.at);
+      else {
+        const raw = JSON.stringify(run.store);
+        gmSet(CLOSES_KEY, raw);
+        closesMemo.prime(raw, run.store);
+      }
+      const failed = run.problems.length > 0;
+      badge.status(`${failed ? '!' : ''}daily closes: ${run.found} of ${tracked.length} tickers, ${run.today} read${failedIds(run.problems)} · ${time()}`);
+      const saved = await saveSets(['closes']);
+      if (failed) announce('error', closesFailed(run.found, tracked.length, run.problems.map((p) => p.id)));
+      else if (run.today > 0) announce('ok', closesRead(run.found, tracked.length, saved));
+    } catch (err) {
+      badge.status(`!daily closes: ${err instanceof Error ? err.message : String(err)}`);
+      failJob('closes', err);
     }
   };
 
@@ -498,6 +535,8 @@ export function onPortfolio(): void {
       if (taxDue(readAt('tax'), new Date())) await syncTax();
       if (betasDue(storedDataset(), new Date())) await betasJob.run();
       if (rangesDue(storedDataset(), new Date(), feedlessOf(gmGet<unknown>(FEEDLESS_KEY, null)))) await rangesJob.run();
+      // a run that failed is tried again at most once an hour in this tab (as the jobs' gapMs)
+      if (Date.now() - closesTried >= HOUR_MS && closesDue(closesNow(), closesTracked(), new Date())) { closesTried = Date.now(); await syncCloses(); }
       if (perfDue(storedDataset(), new Date())) await perfJob.run();
       if (taxSummaryMine().length && taxSummaryNext()) await taxSummaryJob.run();
     } finally {

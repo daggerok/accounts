@@ -42,6 +42,7 @@ Live: https://daggerok.github.io/accounts/
 - Read only: the script never trades, transfers or submits anything
 - Optional saved logins for Fidelity and ADP, kept only in the script's storage
 - Data comes from your sheet by itself, no server
+- Once a day the script reads the daily closes of every ticker in your transactions from Fidelity's price history (read only) into the sheet tab `fidelity_price_closes`, and the viewer loads them with the other tabs
 
 **Navbar**
 - One scope tree: All -> Fidelity -> groups -> accounts, All -> ADP -> 401k (money-source chips) and Work (pay)
@@ -103,6 +104,7 @@ Live: https://daggerok.github.io/accounts/
 - Только чтение: скрипт ничего не покупает, не переводит и не отправляет
 - Необязательные сохранённые логины Fidelity и ADP, только в хранилище скрипта
 - Данные приходят из твоей таблицы сами, без сервера
+- Раз в день скрипт читает дневные цены закрытия каждого тикера из твоих транзакций из истории цен Fidelity (только чтение) во вкладку таблицы `fidelity_price_closes`, и страница загружает их вместе с остальными вкладками
 
 **Навбар**
 - Одно дерево охвата: All -> Fidelity -> группы -> счета, All -> ADP -> 401k (чипы источников денег) и Work (зарплата)

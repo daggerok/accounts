@@ -68,6 +68,9 @@ const K = {
   ranges: 'Price ranges of funds updated',
   rangesFailed: 'Price ranges update failed',
   failRanges: 'Price ranges read failed',
+  closes: 'Daily closes updated',
+  closesFailed: 'Daily closes update failed',
+  failCloses: 'Daily closes read failed',
   perf: 'Investment results updated',
   perfAccounts: 'Accounts: {n}, as of {day}',
   failPerf: 'Investment results read failed',
@@ -208,12 +211,15 @@ export const betasFailed = (found: number, held: number, parts: string[]): Word[
 /** the price ranges 1W to 10Y of held funds from Fidelity's price history (userscript/ranges-sync.ts) */
 export const rangesRead = (found: number, held: number, saved: boolean): Word[] => (saved ? sheet(line(K.rangesOf, { found, held })) : [line(K.ranges), line(K.found, { found, held })]);
 export const rangesFailed = (found: number, held: number, parts: string[]): Word[] => [line(K.rangesFailed), line(K.found, { found, held }), ...parts.map((part) => line(K.failedParts, { parts: part }))];
+/** the daily closes of the tickers of the transactions from Fidelity's price history (userscript/closes-sync.ts): `found` of the `tracked` tickers have closes */
+export const closesRead = (found: number, tracked: number, saved: boolean): Word[] => (saved ? sheet(line(K.closes), line(K.found, { found, held: tracked })) : [line(K.closes), line(K.found, { found, held: tracked })]);
+export const closesFailed = (found: number, tracked: number, parts: string[]): Word[] => [line(K.closesFailed), line(K.found, { found, held: tracked }), ...parts.map((part) => line(K.failedParts, { parts: part }))];
 
 /** Fidelity's investment results were read (shared/performance.ts) */
 export const perfRead = (n: number, day: string, saved: boolean): Word[] => (saved ? sheet(line(K.perf), line(K.perfAccounts, { n, day })) : [line(K.perf), line(K.perfAccounts, { n, day })]);
 /** Fidelity's Tax Info YTD summary was read (shared/tax-summary.ts): how many accounts, which years */
 export const taxSummaryRead = (n: number, years: string, saved: boolean): Word[] => (saved ? sheet(line(K.taxSummary), line(K.taxSummaryOf, { n, years })) : [line(K.taxSummary), line(K.taxSummaryOf, { n, years })]);
-const FAIL = { positions: K.failPositions, balances: K.failBalances, transactions: K.failTransactions, betas: K.failBetas, ranges: K.failRanges, page: K.failPage, tax: K.failTax, adp: K.failAdp, performance: K.failPerf, taxSummary: K.failTaxSummary, workforce: K.failWorkforce } as const;
+const FAIL = { positions: K.failPositions, balances: K.failBalances, transactions: K.failTransactions, betas: K.failBetas, ranges: K.failRanges, closes: K.failCloses, page: K.failPage, tax: K.failTax, adp: K.failAdp, performance: K.failPerf, taxSummary: K.failTaxSummary, workforce: K.failWorkforce } as const;
 /** a job that threw */
 export const jobFailed = (job: keyof typeof FAIL, err: unknown): Word[] => [line(FAIL[job]), line(K.reason, { error: why(err) })];
 /** Fidelity's page or answers no longer look as this version expects (contract.ts ids) */
