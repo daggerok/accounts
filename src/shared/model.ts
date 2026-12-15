@@ -89,6 +89,9 @@ export interface Position {
   // the TR cells of the position by period (plan personal-perf-columns): put on by the viewer (app/total-return.ts
   // withTr), never stored or written to the sheet
   tr?: Partial<Record<string, TrCellLike>>;
+  // the dollars the account of the position is off by in the TR check (app/tr-check.ts withTrOff): its TR cells show ≈;
+  // put on by the viewer, never stored
+  trOff?: number;
   // every field of the grid row, flattened (key -> value as shown, or the raw value): the "all columns" part
   fields: Record<string, string | number | boolean>;
   // ISO time this position was read (review FT4, 2026-12-08): positions of an account not on the page read (another

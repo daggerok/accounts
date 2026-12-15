@@ -23,6 +23,7 @@ import { Empty } from './Empty';
 import { GainLoss } from './GainLoss';
 import { EdgeScrollRow } from './EdgeScrollRow';
 import { CheckLine, How } from './HowCheck';
+import { MoneyCell as Money } from './MoneyCell';
 import { maskAccount, pct, signedPct, signedUsd, usd } from '../app/format';
 import { usePrefs, useStore } from './useStore';
 
@@ -40,11 +41,6 @@ const COLUMN_NAME = (): Record<string, [string, string]> => ({
   taxable: [t('Investment'), t('taxable')], free: [t('Roth'), t('tax-free later')], deferred: [t('Retirement'), t('taxed when taken out')], k401: [t('401k'), t('in the plan')],
 });
 const SPANS = ['MTD', 'QTD', 'YTD'] as const;
-// a cell of dollars: "--" where the source does not tell that kind
-function Money({ v }: { v: number | null }) {
-  return v === null ? <td className="num pl-3 text-right text-slate-400" title={t('Not available from this source')}>--</td> : <td className={`num pl-3 text-right ${v > 0 ? 'gain' : v < 0 ? 'loss' : ''}`}>{signedUsd(v)}</td>;
-}
-
 export const CombinedSummary = memo(function CombinedSummary({ ds, accounts, adp, title, today }: { ds: Dataset; accounts: Account[]; adp: AdpStore; title: string; today: string }) {
   useStore(lang);
   const pr = usePrefs('mixPeriod');

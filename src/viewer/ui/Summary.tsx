@@ -22,6 +22,7 @@ import { GainLoss } from './GainLoss';
 import { accountsBeta } from '../../shared/beta';
 import { AccountName, AccountRow, AccountsHead, AccountsTable } from './AccountRow';
 import { Card } from './Card';
+import { TrCheck } from './TrCheck';
 import { Movers, MoversBig } from './Movers';
 import { Allocation, AllocationBig, ViewSwitch } from './Allocation';
 import { DividendsTable } from './DividendsTable';
@@ -192,6 +193,9 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
             side={allBeta && <AccountsBetaCell name={t('Total')} mix={allBeta} />} />}
         </AccountsTable>
       </Card>}
+
+      {/* the TR check (plan personal-perf-columns section 10): the tickers' dollars against the accounts' own results */}
+      {!rest && <TrCheck ds={ds} accounts={shownAccounts} pulse={markTx(shownAccounts.map((a) => [a.number, a.balance]))} />}
 
       {/* like Movers (owner 2026-12-01: "this is inconsistent"): Funds Stocks in the middle, the % $ switch of the Dividends
           order chip by ⤢, how far ahead on the line below (MTD by default) */}
