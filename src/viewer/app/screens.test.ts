@@ -1,10 +1,13 @@
 /// <reference types="bun" />
-// The DRIPs screen (owner 2026-12-14): a dividend and DRIP $ above 0, the smallest DRIP $ first, the DRIP columns and the Dividend column it filters by turned on
+// The screens of the 🔍 panel (owner 2026-12-14): the DRIPs screen, and the edit rules: a change by hand is a draft that
+// differs from the saved values, Save as makes an own screen, Reset drops the draft
 import { expect, test } from 'bun:test';
-import { DRIPS_COLUMNS, dripsScreen, screenApplied } from './screens';
+import { addShown, allScreens, asDrafts, asOwn, cleanName, defOf, DRIPS_DEF, dropFilter, dropShown, liveFilters, newOwnId, READY_SCREENS, sameDef, screenApplied, setFilter, viewOf, withDraft } from './screens';
+
+const drips = READY_SCREENS()[0]!;
 
 test('the DRIPs screen filters, sorts and shows the DRIP columns, other hidden columns stay hidden', () => {
-  const v = dripsScreen(['drip', 'dripUsd', 'dividendAmount', 'beta', 'dripMin']);
+  const v = viewOf(DRIPS_DEF, ['drip', 'dripUsd', 'dividendAmount', 'beta', 'dripMin']);
   expect(v.tab).toBe('positions');
   expect(v.filters).toEqual({ dividendAmount: '>0', dripUsd: '>0' });
   expect(v.sort).toEqual({ key: 'dripUsd', dir: 1 });
@@ -12,16 +15,57 @@ test('the DRIPs screen filters, sorts and shows the DRIP columns, other hidden c
   expect(v.search).toBe('');
 });
 
-test('the DRIPs screen on an empty hidden list keeps it empty', () => {
-  expect(dripsScreen([]).hidden).toEqual([]);
+test('a view on an empty hidden list keeps it empty and an empty filter row filters nothing', () => {
+  expect(viewOf(DRIPS_DEF, []).hidden).toEqual([]);
+  expect(viewOf(setFilter(DRIPS_DEF, 'beta', '  '), []).filters).toEqual({ dividendAmount: '>0', dripUsd: '>0' });
+  expect(liveFilters({ a: '', b: '>1' })).toEqual({ b: '>1' });
 });
 
 test('a screen counts as applied until a filter, the sort or its columns change by hand', () => {
-  const screen = dripsScreen([]);
-  const now = { ...screen, hidden: ['beta'] };
-  expect(screenApplied(screen, now, DRIPS_COLUMNS)).toBe(true);
-  expect(screenApplied(screen, { ...now, filters: { dividendAmount: '>0' } }, DRIPS_COLUMNS)).toBe(false);
-  expect(screenApplied(screen, { ...now, sort: { key: 'dripUsd', dir: -1 } }, DRIPS_COLUMNS)).toBe(false);
-  expect(screenApplied(screen, { ...now, hidden: ['dripUsd'] }, DRIPS_COLUMNS)).toBe(false);
-  expect(screenApplied(screen, { ...now, tab: 'summary' }, DRIPS_COLUMNS)).toBe(false);
+  const now = { ...viewOf(DRIPS_DEF, []), hidden: ['beta'] };
+  expect(screenApplied(DRIPS_DEF, now)).toBe(true);
+  expect(screenApplied(DRIPS_DEF, { ...now, filters: { dividendAmount: '>0' } })).toBe(false);
+  expect(screenApplied(DRIPS_DEF, { ...now, sort: { key: 'dripUsd', dir: -1 } })).toBe(false);
+  expect(screenApplied(DRIPS_DEF, { ...now, hidden: ['dripUsd'] })).toBe(false);
+  expect(screenApplied(DRIPS_DEF, { ...now, tab: 'summary' })).toBe(false);
+});
+
+test('an edited definition differs from the saved one; changed back it is the same again, whatever the column order', () => {
+  const edited = setFilter(DRIPS_DEF, 'beta', '>1');
+  expect(sameDef(edited, DRIPS_DEF)).toBe(false);
+  expect(sameDef(dropFilter(edited, 'beta'), DRIPS_DEF)).toBe(true);
+  expect(sameDef(setFilter(DRIPS_DEF, 'beta', ''), DRIPS_DEF)).toBe(true); // an empty row is no change
+  expect(sameDef({ ...DRIPS_DEF, sort: { key: 'dripUsd', dir: -1 } }, DRIPS_DEF)).toBe(false);
+  expect(sameDef({ ...DRIPS_DEF, show: DRIPS_DEF.show.slice().reverse() }, DRIPS_DEF)).toBe(true);
+  expect(sameDef(addShown(DRIPS_DEF, 'beta'), DRIPS_DEF)).toBe(false);
+  expect(sameDef(dropShown(addShown(DRIPS_DEF, 'beta'), 'beta'), DRIPS_DEF)).toBe(true);
+  expect(addShown(DRIPS_DEF, 'drip')).toBe(DRIPS_DEF);
+});
+
+test('a draft is kept only while it differs; the list shows the draft of a screen, the saved values of another', () => {
+  const edited = setFilter(DRIPS_DEF, 'beta', '>1');
+  const drafts = withDraft({}, drips, edited);
+  expect(Object.keys(drafts)).toEqual(['drips']);
+  expect(defOf(drips, drafts)).toBe(edited);
+  expect(defOf({ ...drips, id: 'own-1' }, drafts)).toBe(DRIPS_DEF);
+  expect(withDraft(drafts, drips, DRIPS_DEF)).toEqual({});
+});
+
+test('Save as: an own screen gets the next free id, never one of a deleted screen in use, and a clean name', () => {
+  expect(newOwnId([])).toBe('own-1');
+  const own = [{ id: 'own-1', name: 'A', def: DRIPS_DEF }, { id: 'own-3', name: 'B', def: DRIPS_DEF }];
+  expect(newOwnId(own)).toBe('own-4');
+  expect(allScreens(own).map((s) => [s.id, s.own])).toEqual([['drips', false], ['own-1', true], ['own-3', true]]);
+  expect(cleanName('  Mine  ')).toBe('Mine');
+  expect(cleanName('x'.repeat(60))).toHaveLength(40);
+  expect(cleanName('   ')).toBe('');
+});
+
+test('saved screens and drafts from the browser are cleaned: bad shapes are dropped', () => {
+  expect(asDrafts({ drips: DRIPS_DEF, bad: { filters: 1 }, worse: null })).toEqual({ drips: DRIPS_DEF });
+  expect(asDrafts([1])).toEqual({});
+  const ok = { id: 'own-2', name: ' Mine ', def: { filters: { beta: '>1', x: 5 }, sort: { key: 'beta', dir: -1 }, show: ['beta', 7] } };
+  expect(asOwn([ok, ok, { ...ok, id: 'x' }, { ...ok, id: 'own-5', name: '' }, { ...ok, id: 'own-6', def: { sort: {} } }]))
+    .toEqual([{ id: 'own-2', name: 'Mine', def: { filters: { beta: '>1' }, sort: { key: 'beta', dir: -1 }, show: ['beta'] } }]);
+  expect(asOwn('nope')).toEqual([]);
 });
