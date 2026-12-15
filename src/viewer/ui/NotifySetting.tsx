@@ -56,6 +56,16 @@ export function SweepNoticeSetting() {
   );
 }
 
+// the TR check card of Summary (owner 2026-12-15; app/tr-check.ts showTrCheck): off by default, a developer-style sanity check
+export function TrCheckSetting() {
+  const on = usePref('trCheck');
+  return (
+    <SettingRow control={<Toggle value={on ? 'on' : 'off'} label={t('Show TR check')} a={{ value: 'off', text: '🙈', title: t('Hide the TR check card on Summary') }} b={{ value: 'on', text: '🔎', title: t('Show the TR check card on Summary') }} onChange={(v) => setPrefs({ trCheck: v === 'on' })} />}>
+      {t('Summary: the TR check card, which compares the dollars of your tickers with the result of each account by Fidelity; off (default): hidden, turn it on to look for numbers that do not add up')}
+    </SettingRow>
+  );
+}
+
 // where Positions shows the total of each account (owner 2026-12-15; app/account-total.ts): off by default, the total sits
 // in the account's header row on the right of its name; on, it is the "Account total" row under the account's lines
 export function AccountTotalSetting() {

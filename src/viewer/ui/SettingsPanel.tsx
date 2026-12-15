@@ -4,7 +4,7 @@ import { readSections, saveSection, sectionOpen } from '../app/sections';
 import type { ThemeMode } from '../../shared/theme';
 import { GetStarted } from './GetStarted';
 import { ScrollbarsSetting, ThemeLanguageSetting, WatchSetting } from './LookSettings';
-import { NoticesMapSetting, NotifySetting, PanelSetting, SweepNoticeSetting, AccountTotalSetting, GrandTotalSetting } from './NotifySetting';
+import { NoticesMapSetting, NotifySetting, PanelSetting, SweepNoticeSetting, AccountTotalSetting, GrandTotalSetting, TrCheckSetting } from './NotifySetting';
 import { PalettePicker } from './PalettePicker';
 import { Section } from './Section';
 import { SettingsResets } from './SettingsResets';
@@ -70,6 +70,7 @@ export function SettingsPanel({ userscript, done, fresh, expand, theme, scope }:
         <SweepNoticeSetting />
         <AccountTotalSetting />
         <GrandTotalSetting />
+        <TrCheckSetting />
         <NoticesMapSetting />
         <PanelSetting userscript={userscript} />
       </div>

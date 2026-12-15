@@ -23,6 +23,7 @@ import { accountsBeta } from '../../shared/beta';
 import { AccountName, AccountRow, AccountsHead, AccountsTable } from './AccountRow';
 import { Card } from './Card';
 import { TrCheck } from './TrCheck';
+import { showTrCheck } from '../app/tr-check';
 import { Movers, MoversBig } from './Movers';
 import { Allocation, AllocationBig, ViewSwitch } from './Allocation';
 import { DividendsTable } from './DividendsTable';
@@ -71,7 +72,7 @@ const INCOME_TILE = (): Record<MedianSpan, IncomeWords> => ({
 export const Summary = memo(function Summary({ ds, accounts, title, titleHint, today, rest }: { ds: Dataset; accounts: Account[]; title: string; titleHint?: string; today: string; rest?: boolean }) {
   // the words follow the language on their own: App drawing again no longer draws this
   useStore(lang);
-  const pr = usePrefs('accountSort', 'dividendsOf', 'dividendsPastWindow', 'dividendsSize', 'dividendsSort', 'dividendsWhen', 'dividendsWindow', 'incomeOf', 'incomeSpans', 'moversBy', 'moversOf');
+  const pr = usePrefs('accountSort', 'dividendsOf', 'dividendsPastWindow', 'dividendsSize', 'dividendsSort', 'dividendsWhen', 'dividendsWindow', 'incomeOf', 'incomeSpans', 'moversBy', 'moversOf', 'trCheck');
   const txns = useStore(transactions);
   const { tot, ps, n52, sectors, types, balance } = useMemo(() => summaryBase(ds, accounts), [ds, accounts]);
   // the money put in or taken out of the shown accounts, and the head's facts: Total return = the all-time P&L,
@@ -195,7 +196,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
       </Card>}
 
       {/* the TR check (plan personal-perf-columns section 10): the tickers' dollars against the accounts' own results */}
-      {!rest && <TrCheck ds={ds} accounts={shownAccounts} pulse={markTx(shownAccounts.map((a) => [a.number, a.balance]))} />}
+      {showTrCheck(pr.trCheck, rest) && <TrCheck ds={ds} accounts={shownAccounts} pulse={markTx(shownAccounts.map((a) => [a.number, a.balance]))} />}
 
       {/* like Movers (owner 2026-12-01: "this is inconsistent"): Funds Stocks in the middle, the % $ switch of the Dividends
           order chip by ⤢, how far ahead on the line below (MTD by default) */}

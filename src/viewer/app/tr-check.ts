@@ -295,3 +295,8 @@ export function trBridge(a: { account: Account; positions: readonly Position[]; 
     : cents(totalReturn - totalGl - realizedClosed - realizedHeld - income - cash - shares);
   return { totalReturn, totalGl: cents(totalGl), realizedClosed: cents(realizedClosed), realizedHeld: cents(realizedHeld), income: cents(income), cash, moved, movedFidelity, setAside, unexplained };
 }
+
+// Whether Summary draws the TR check card (owner 2026-12-15: a sanity check for the developer, not for every day): only
+// with the setting on (prefs.trCheck, off by default), and not in the "rest" views; when it is false the card is not
+// rendered, so its calculation does not run either
+export const showTrCheck = (on: boolean, rest?: boolean): boolean => on && !rest;
