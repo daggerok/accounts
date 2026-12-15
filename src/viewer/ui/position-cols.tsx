@@ -5,7 +5,7 @@ import type { Account, Position } from '../../shared/model';
 import { dripMin, dripMinAdj, dripMinAdjUsd, rowDrip, rowDripAdj, rowDripAdjUsd } from '../app/drip';
 import { weightedRate } from '../app/dividends';
 import { totalsOf } from '../app/derive';
-import { ATH_COL, FIELD_COLUMNS, LEVEL_COLUMNS, RANGE_KEYS, SWEEP_COL, TR_KEYS, TR_SHOWN_KEYS, fieldText, fieldValue, type FieldGroup } from '../app/position-columns';
+import { ATH_COL, FIELD_COLUMNS, LEVEL_COLUMNS, RANGE_KEYS, SWEEP_COL, TR_KEYS, fieldText, fieldValue, type FieldGroup } from '../app/position-columns';
 import { trTotal } from '../app/total-return';
 import { TrCell } from './TrCell';
 import { TR_HINT, trLabel, trFullLabel } from './TrHints';
@@ -148,11 +148,11 @@ const levelCols = (): Col[] => [
   { key: ATH_COL, merge: 'static', ...own(LEVELS), label: ATH_LABEL, hint: ATH_HINT(), cell: (p: Position) => <AthCell p={p} /> },
   { key: SWEEP_COL, merge: 'static', ...own(SIGNALS), label: SWEEP_LABEL, hint: SWEEP_HINT(), choices: SWEEP_CHIPS, match: 'contains', cell: (p: Position) => <SweepChips p={p} list={sweeps(p.candles, candleToday())} /> },
 ];
-// The TR columns (owner 2026-12-14, plan personal-perf-columns section 7.3): the owner's own total return per ticker
-// from his transactions, in percent and in dollars, right after Sweep; worked out again for a merged line over its
-// accounts (app/total-return.ts withTr), so blank in the merge. A total row adds the dollars up and puts them over the
-// summed bases, never an average of percents
-const trCols = (): Col[] => TR_KEYS.filter((c) => TR_SHOWN_KEYS.indexOf(c.key) >= 0).map((c) => ({
+// The TR columns (owner 2026-12-14, plan personal-perf-columns sections 7.3 and 9): the owner's own total return per
+// ticker from his transactions, in percent and in dollars, for the 17 periods of Summary in its order (WTD ... 10Y, All),
+// right after Sweep; worked out again for a merged line over its accounts (app/total-return.ts withTr), so blank in the
+// merge. A total row adds the dollars up and puts them over the summed bases, never an average of percents
+const trCols = (): Col[] => TR_KEYS.map((c) => ({
   key: c.key, merge: 'blank' as MergeKind, ...own(TR_GROUP), label: trLabel(c.period, c.unit), full: trFullLabel(c.period, c.unit), hint: TR_HINT(c.period, c.unit),
   cell: (p: Position) => <TrCell p={p} period={c.period} unit={c.unit} />, weighed: true,
   total: (ps: Position[]) => {

@@ -149,8 +149,11 @@ export const TR_KEYS: ReadonlyArray<{ key: string; period: TrPeriod; unit: 'pct'
 }, []);
 /** the period of a TR column, null for any other key */
 export const trPeriodOf = (key: string): TrPeriod | null => TR_KEYS.find((c) => c.key === key)?.period ?? null;
-/** the TR columns of the table: the two All ones until the daily closes are read (plan section 9) */
-export const TR_SHOWN_KEYS: readonly string[] = ['trAllPct', 'trAllUsd'];
+/** the TR columns of every period but All (plan personal-perf-columns section 9, PR 3): they need the daily closes */
+const TR_PERIOD_KEYS: string[] = TR_KEYS.filter((c) => c.period !== 'All').map((c) => c.key);
+// version 18 (owner 2026-12-14, plan personal-perf-columns PR 3): the 32 columns of the other 16 periods, hidden until
+// turned on, like All TR since version 17 ("I will enable them only manually, not by default")
+NEW_COLUMNS_BY_V[18] = TR_PERIOD_KEYS;
 const CANDLE_KEY_LIST: string[] = LEVEL_COLUMNS.map((c) => c.key).concat(ATH_COL, SWEEP_COL);
 /** a candle column (the levels, ATH %, Sweep): its data is read only while one is shown, sorted by or filtered (ui/useFeed.ts) */
 export const isCandleKey = (key: string): boolean => CANDLE_KEY_LIST.indexOf(key) >= 0;
@@ -171,6 +174,9 @@ export const MOVED_COLUMNS_BY_V: Record<number, { keys: string[]; after?: string
   13: { keys: [RANGE52_PCT], before: 'high52' },
   // owner 2026-12-14 (plan personal-perf-columns): All TR % and All TR $ shown, right after Sweep
   16: { keys: ['trAllPct', 'trAllUsd'], after: 'sweep' },
+  // owner 2026-12-14 (plan personal-perf-columns PR 3): the TR columns of the other periods right before All TR %, the
+  // order of Summary's period chips (WTD ... 10Y, then All)
+  18: { keys: TR_PERIOD_KEYS, before: 'trAllPct' },
 };
 /**
  * A column that takes the place of another one in a view saved before that version (owner 2026-12-07): 52W range % goes
@@ -289,7 +295,7 @@ CELLS[ATH_COL] = num((p) => athPct(p.candles, p.lastPrice, candleToday()).value 
 // the Sweep chips, the text exactly as the cell shows them (the widths are measured from it); A to Z = the strongest first
 CELLS[SWEEP_COL] = { text: (p) => sweepText(sweeps(p.candles, candleToday())), rank: (p) => -sweepRank(sweeps(p.candles, candleToday())), type: 'string' };
 // the TR columns: the cell of the period, put on by the viewer (app/total-return.ts withTr); "--" and empty cells last
-TR_KEYS.filter((c) => TR_SHOWN_KEYS.indexOf(c.key) >= 0).forEach((c) => {
+TR_KEYS.forEach((c) => {
   CELLS[c.key] = c.unit === 'pct' ? num((p) => p.tr?.[c.period]?.pct ?? undefined, signedPct) : num((p) => p.tr?.[c.period]?.usd ?? undefined, signedUsd);
 });
 FIELD_COLUMNS.forEach((c) => { CELLS[c.key] = { text: (p) => fieldText(p, c), value: (p) => fieldValue(p, c), ...((c.format === 'text' || c.format === 'flag' || c.format === 'stars') && !DATED_WORDS.includes(c.key) ? { allowed: WORD_TYPES } : {}) }; });

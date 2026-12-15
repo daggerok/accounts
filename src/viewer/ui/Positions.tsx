@@ -7,7 +7,7 @@ import type { Account, Dataset, Position } from '../../shared/model';
 import { positionsIn, securities } from '../app/derive';
 import { cashFound } from '../app/cash-search';
 import { isCandleKey, isRangeKey, positionColumn, sortPositions, trPeriodOf } from '../app/position-columns';
-import { TR_PERIODS, trIndex, withTr, type CloseOn } from '../app/total-return';
+import { TR_PERIODS, trCloseOn, trIndex, withTr } from '../app/total-return';
 import { RANGES, withRanges } from '../app/price-ranges';
 import { heldSymbols } from '../app/feeds';
 import { CANDLES, candleToday, withCandles } from '../app/price-candles';
@@ -31,7 +31,7 @@ import { pulseKey } from '../app/pulse';
 import { ColumnPicker } from './ColumnPicker';
 import { ReloadButton, useReadNote } from './ReloadButton';
 import { ourBorders, shownKeys } from '../app/columns';
-import { transactions } from '../app/data';
+import { closes, transactions } from '../app/data';
 import { withQualified } from '../app/qualified';
 import { qualifiedBySymbol, shelterOf } from '../../shared/tax';
 import { rowWindow, sameWindow } from '../app/row-window';
@@ -117,8 +117,6 @@ const width = (c: { key: string; label: string; noFilter?: boolean; levels?: boo
 // an own column is as narrow as its name, but its filter input still shows `>-1,?` (six characters: 27 px of text at 12 px, 56 px of the input's own padding, 16 px of the cell; measured in the browser)
 const OWN_FILTER_MIN = 100;
 const SYMBOL = 'symbol';
-// no daily closes are read yet (plan personal-perf-columns section 8): a TR cell that needs one shows "--" with its reason
-const noClose: CloseOn = () => null;
 // what a total of found rows shows: the columns that add up or are worked out from sums, when they hold money or percents
 const TOTALLED: MergeKind[] = ['sum', 'recomputed'];
 const MONEY: string[] = ['currency', 'percent'];
@@ -235,8 +233,12 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   // the TR cells (app/total-return.ts): each account's row from the transactions of that account, worked out only for
   // the periods of a TR column shown, sorted by or filtered
   const trIndexed = useMemo(() => trIndex(txns?.rows ?? []), [txns]);
+  // the start values and the shares moved in come from the daily closes of the tab fidelity_price_closes (plan section
+  // 9): a close only when the ticker's closes agree with its buy prices (closesTrusted), else the cell says why it has none
+  const closesStore = useStore(closes);
+  const closeOf = useMemo(() => trCloseOn(closesStore, trIndexed), [closesStore, trIndexed]);
   const trPeriods = useMemo(() => TR_PERIODS.filter((p) => inUse((k) => trPeriodOf(k) === p)), [colKeys, pr.sort.key, pr.filters]);
-  const all = useMemo(() => withTr(withCompounders(withBuy(candled, buyState, language), csState), trIndexed, (p) => new Set([p.account]), trPeriods, candleToday(), noClose), [candled, buyState, language, csState, trIndexed, trPeriods]);
+  const all = useMemo(() => withTr(withCompounders(withBuy(candled, buyState, language), csState), trIndexed, (p) => new Set([p.account]), trPeriods, candleToday(), closeOf), [candled, buyState, language, csState, trIndexed, trPeriods, closeOf]);
   useFeedless(held, rangesState, candlesState);
   const several = accounts.length > 1;
   // the table glows when a new read changed the shown positions (app/pulse.ts)
@@ -246,7 +248,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   const merging = mergeOn(pr.merge, accounts.length);
   // a merged line counts from the first buy in any shown account; a move between two of them changes nothing
   const shownSet = useMemo(() => new Set(accounts.map((a) => a.number)), [accounts]);
-  const rows = useMemo((): Position[] => (merging ? withTr(mergePositions(all, accounts), trIndexed, () => shownSet, trPeriods, candleToday(), noClose) : all), [all, accounts, merging, trIndexed, shownSet, trPeriods]);
+  const rows = useMemo((): Position[] => (merging ? withTr(mergePositions(all, accounts), trIndexed, () => shownSet, trPeriods, candleToday(), closeOf) : all), [all, accounts, merging, trIndexed, shownSet, trPeriods, closeOf]);
   // the Symbol column and every column of the table, also the hidden ones: a filter keeps working when its column is
   // switched off, as in the investments apps (Clear filters and its number tell that one is on)
   const everyKeys = every.map((c) => c.key).join(',');
