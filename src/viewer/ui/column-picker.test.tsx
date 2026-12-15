@@ -14,15 +14,19 @@ beforeAll(() => {
 });
 afterAll(() => GlobalRegistrator.unregister());
 
+// a wide window: 4 lists of groups and the Selected columns box (ui/useListCount.ts)
+const wide = (w: number) => { (window as unknown as { innerWidth: number }).innerWidth = w; };
+
 const cols = [
-  { key: 'value', label: 'Value', group: 'Positions' },
   { key: 'buy:sum', label: '🛒 Buy sum', group: 'Our columns: Buy criteria' },
   { key: 'buy:tags', label: 'Tags', group: 'Our columns: Buy criteria' },
   { key: 'cs:cDemoA', label: '🅰 Demo A', group: 'Our columns: Compounder criteria' },
   { key: 'cs:demoRatio10y', label: 'Demo ratio 10Y', hint: 'made-up ratio over 10 years', group: 'Our columns: Compounder measures' },
+  { key: 'value', label: 'Value', group: 'Positions' },
 ];
 
 test('columns window: the filter is fixed above the scrolling rows, a group name finds its columns, the lists fill the window', async () => {
+  wide(1440);
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { Zoom } = await import('./Zoom');
@@ -35,13 +39,13 @@ test('columns window: the filter is fixed above the scrolling rows, a group name
     </Zoom>,
   ));
   const filter = document.querySelector<HTMLInputElement>('[data-column-filter]')!;
-  // the one filter sits above the three left lists, the groups in the part of each box that scrolls
+  // the one filter sits above the four left lists, the groups in the part of each box that scrolls
   expect(filter.closest('[data-list-scroll]')).toBeNull();
   const box = document.querySelector('[data-list-box]')!;
   expect(box.querySelector('[data-list-scroll] [data-column-group]')).toBeTruthy();
   expect(box.querySelector('[data-list-scroll]')!.className.split(' ')).toEqual(expect.arrayContaining(['min-h-0', 'flex-1', 'overflow-auto']));
   // both boxes, the halves and the picker take the room of the full screen window
-  expect(document.querySelectorAll('[data-list-box]')).toHaveLength(4);
+  expect(document.querySelectorAll('[data-list-box]')).toHaveLength(5);
   // no section headers over the lists of groups: only the Symbol row of the right box has a head
   expect(document.querySelectorAll('[data-list-head]')).toHaveLength(1);
   expect(document.querySelector('[data-column-list] h3')).toBeNull();
@@ -67,14 +71,15 @@ test('columns window: the filter is fixed above the scrolling rows, a group name
   expect(document.querySelectorAll('[data-column-list]')).toHaveLength(1);
   expect(document.querySelector<HTMLElement>('[data-column-picker]')!.style.getPropertyValue('--cols')).toBe('2');
   await type('');
-  expect(document.querySelectorAll('[data-column-list]')).toHaveLength(3);
-  expect(document.querySelector<HTMLElement>('[data-column-picker]')!.style.getPropertyValue('--cols')).toBe('4');
+  expect(document.querySelectorAll('[data-column-list]')).toHaveLength(4);
+  expect(document.querySelector<HTMLElement>('[data-column-picker]')!.style.getPropertyValue('--cols')).toBe('5');
   await act(async () => root.unmount());
 });
 
 const lists = () => Array.from(document.querySelectorAll('[data-column-list]')).map((l) => Array.from(l.querySelectorAll('[data-column-group-toggle] span.flex-1')).map((x) => x.textContent));
 
-test('four lists: our groups split in two whole parts, Fidelity groups apart; a group folds without touching its checkbox, a filter opens it', async () => {
+test('four lists of whole groups in their order; a group folds without touching its checkbox, a filter opens it', async () => {
+  wide(1440);
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { ColumnPicker } = await import('./ColumnPicker');
@@ -86,8 +91,8 @@ test('four lists: our groups split in two whole parts, Fidelity groups apart; a 
     <ColumnPicker cols={cols} order={[]} hidden={hiddenNow} defaultHidden={[]} onChange={(p) => { if (p.hidden) hiddenNow = p.hidden; void draw(); }} first={['buy:sum', 'buy:tags', 'cs:cDemoA', 'cs:demoRatio10y']} />,
   ));
   await draw();
-  // ours weigh 3, 2 and 2 rows with their heads: Buy criteria alone (3) against the two compounder groups (app/column-groups.ts splitAt)
-  expect(lists()).toEqual([['Our columns: Buy criteria'], ['Our columns: Compounder criteria', 'Our columns: Compounder measures'], ['Positions']]);
+  // the four groups weigh 3, 3, 3 and 2 rows with their heads: one list each, in the order of the groups (app/column-groups.ts splitGroups)
+  expect(lists()).toEqual([['Our columns: Buy criteria'], ['Our columns: Compounder criteria'], ['Our columns: Compounder measures'], ['Positions']]);
   const rows = (i: number) => document.querySelectorAll('[data-column-list]')[i]!.querySelectorAll('input[type=checkbox]').length;
   expect(rows(0)).toBe(1 + 2);
   // the name folds the group: its columns go, the checkbox and the counter stay, the folded name is saved
@@ -125,5 +130,21 @@ test('four lists: our groups split in two whole parts, Fidelity groups apart; a 
   await search('tag');
   expect(rows(0)).toBe(1 + 1);
   expect((await import('../app/prefs')).prefs.get().columnGroupsClosed).toEqual(['Our columns: Buy criteria']);
+  await act(async () => root.unmount());
+});
+
+test('a medium window draws three lists of groups, a narrow one two, whole groups in their order', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { ColumnPicker } = await import('./ColumnPicker');
+  const root = createRoot((document.body.innerHTML = '<div id="root"></div>', document.getElementById('root')!));
+  const draw = () => act(async () => root.render(<ColumnPicker cols={cols} order={[]} hidden={[]} defaultHidden={[]} onChange={() => undefined} first={[]} />));
+  wide(1100);
+  await draw();
+  expect(lists()).toEqual([['Our columns: Buy criteria'], ['Our columns: Compounder criteria'], ['Our columns: Compounder measures', 'Positions']]);
+  expect(document.querySelector<HTMLElement>('[data-column-picker]')!.style.getPropertyValue('--cols')).toBe('4');
+  wide(800);
+  await draw();
+  expect(lists()).toEqual([['Our columns: Buy criteria', 'Our columns: Compounder criteria'], ['Our columns: Compounder measures', 'Positions']]);
   await act(async () => root.unmount());
 });
