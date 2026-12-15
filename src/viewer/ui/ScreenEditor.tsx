@@ -35,7 +35,7 @@ export function ScreenEditor({ id, def, changed, own, onChange, onReset, onSave,
               <button type="button" className={BTN} aria-label={`${t('Remove')} ${columnLabel(k)}`} title={t('Remove')} onClick={() => onChange(dropFilter(def, k))}>✕</button>
             </div>
           ))}
-          <div><ColumnSelect label={t('Add filter')} keys={free} onPick={(k) => onChange(setFilter(def, k, ''))} /></div>
+          <div><ColumnSelect plus label={t('Add filter')} keys={free} onPick={(k) => onChange(setFilter(def, k, ''))} /></div>
         </div>
       </div>
       <div className={row}>
@@ -54,7 +54,7 @@ export function ScreenEditor({ id, def, changed, own, onChange, onReset, onSave,
               <button type="button" className="hit text-muted" aria-label={`${t('Remove')} ${columnLabel(k)}`} title={t('Remove')} onClick={() => onChange(dropShown(def, k))}>✕</button>
             </span>
           ))}
-          <ColumnSelect label={t('Add column')} keys={left} onPick={(k) => onChange(addShown(def, k))} />
+          <ColumnSelect plus label={t('Add column')} keys={left} onPick={(k) => onChange(addShown(def, k))} />
         </div>
       </div>
       {(changed || own) && (
