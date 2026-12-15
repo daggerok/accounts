@@ -8,7 +8,7 @@ import { totalsOf } from '../app/derive';
 import { ATH_COL, FIELD_COLUMNS, LEVEL_COLUMNS, RANGE_KEYS, SWEEP_COL, TR_KEYS, TR_SHOWN_KEYS, fieldText, fieldValue, type FieldGroup } from '../app/position-columns';
 import { trTotal } from '../app/total-return';
 import { TrCell } from './TrCell';
-import { TR_HINT, trLabel } from './TrHints';
+import { TR_HINT, trLabel, trFullLabel } from './TrHints';
 import { RANGE_WINDOWS } from '../../shared/price-ranges';
 import { candleToday } from '../app/price-candles';
 import { SWEEP_CHIPS, sweeps } from '../../shared/price-candles';
@@ -45,7 +45,7 @@ const DRIPS = () => t('Our columns: DRIP');
 const RANGES_GROUP = () => t('Our columns: Ranges');
 const LEVELS = () => t('Our columns: Candle levels');
 const SIGNALS = () => t('Our columns: Signals');
-const TR_GROUP = () => t('Our columns: Total return (TR)');
+const TR_GROUP = () => t('Our columns: Total return');
 const own = (group: () => string) => ({ group: group(), ours: true as const });
 const GL = () => t('Gain/loss');
 const ACCT = () => t('Account specifics');
@@ -153,7 +153,7 @@ const levelCols = (): Col[] => [
 // accounts (app/total-return.ts withTr), so blank in the merge. A total row adds the dollars up and puts them over the
 // summed bases, never an average of percents
 const trCols = (): Col[] => TR_KEYS.filter((c) => TR_SHOWN_KEYS.indexOf(c.key) >= 0).map((c) => ({
-  key: c.key, merge: 'blank' as MergeKind, ...own(TR_GROUP), label: trLabel(c.period, c.unit), hint: TR_HINT(c.period, c.unit),
+  key: c.key, merge: 'blank' as MergeKind, ...own(TR_GROUP), label: trLabel(c.period, c.unit), full: trFullLabel(c.period, c.unit), hint: TR_HINT(c.period, c.unit),
   cell: (p: Position) => <TrCell p={p} period={c.period} unit={c.unit} />, weighed: true,
   total: (ps: Position[]) => {
     const x = trTotal(ps.map((p) => p.tr?.[c.period]));
