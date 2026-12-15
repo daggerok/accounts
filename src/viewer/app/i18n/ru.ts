@@ -985,6 +985,7 @@ export const RU: Record<string, string> = {
   'Hide the buttons': 'Скрыть кнопки',
   // 🔍 Screens (ui/ScreensPanel.tsx)
   'Screens': 'Скринеры',
+  'Screeners & Filters': 'Скринеры и фильтры',
   'Screens of': 'Скринеры по',
   'DRIPs': 'DRIPs',
   'Hide details': 'Скрыть детали',
