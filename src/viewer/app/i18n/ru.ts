@@ -262,8 +262,6 @@ export const RU: Record<string, string> = {
   'Account specifics': 'Данные счёта',
   'Quote data': 'Котировки',
   'Dividends and yield': 'Дивы и доходность',
-  'Our columns': 'Наши столбцы',
-  'Fidelity columns': 'Столбцы Fidelity',
   'Collapse section': 'Свернуть раздел',
   'Expand section': 'Развернуть раздел',
   'Selected columns': 'Выбранные столбцы',

@@ -44,7 +44,7 @@ export function ColumnPicker({ cols, order, hidden, defaultHidden, onChange, fir
   const isOurs = (g: string) => cols.some((c) => c.group === g && first.indexOf(c.key) >= 0);
   const ours = names.filter(isOurs);
   const cut = splitAt(ours.map((g) => cols.filter((c) => c.group === g).length));
-  const side = (gs: string[]) => ({ size: cols.filter((c) => gs.indexOf(c.group) >= 0).length, groups: groups.filter((g) => gs.indexOf(g.name) >= 0) });
+  const side = (gs: string[]) => ({ groups: groups.filter((g) => gs.indexOf(g.name) >= 0) });
   const sideA = side(ours.slice(0, cut));
   const sideB = side(ours.slice(cut));
   const fid = side(names.filter((g) => !isOurs(g)));
@@ -62,9 +62,9 @@ export function ColumnPicker({ cols, order, hidden, defaultHidden, onChange, fir
     onChange({ hidden: h, columns: next });
   };
 
-  const list = (title: string, count: number, gs: typeof groups, at: number) => (
+  const list = (gs: typeof groups, at: number) => (
     <section className={`${HALF} min-h-64 md:min-h-0 md:row-start-2 md:[grid-column:var(--at)]`} style={{ '--at': at } as CSSProperties} data-column-list>
-      <ListBox head={<div className={HEAD}><h3 className="font-semibold">{title} <span className="text-sm font-normal text-muted">{count}</span></h3></div>}>
+      <ListBox>
         {gs.map((g) => {
           const keys = g.cols.map((c) => c.key);
           const open = groupOpen(closed, g.name, q, over);
@@ -97,10 +97,7 @@ export function ColumnPicker({ cols, order, hidden, defaultHidden, onChange, fir
           placeholder={t('Filter by column name')} aria-label={t('Filter by column name')} value={q} onChange={(e) => { setQ(e.target.value); setOver({}); }} data-column-filter />
       </div>
       {none && <p className={`${LIST_ROW} text-muted md:row-start-2 md:[grid-column:1]`} data-column-none>{t('Nothing found')}</p>}
-      {[t('Our columns'), t('Our columns'), t('Fidelity columns')].map((title, i) => {
-        if (!show[i]) return null;
-        return <Fragment key={i}>{list(title, sides[i]!.size, sides[i]!.groups, show.slice(0, i).filter(Boolean).length + 1)}</Fragment>;
-      })}
+      {sides.map((s, i) => (show[i] ? <Fragment key={i}>{list(s.groups, show.slice(0, i).filter(Boolean).length + 1)}</Fragment> : null))}
       <section className="flex min-h-64 min-w-0 flex-col gap-2 md:row-span-2 md:row-start-1 md:min-h-0 md:[grid-column:var(--at)]" style={{ '--at': nShown + 1 } as CSSProperties}>
         <div className={HEAD}>
           <h3 className="font-semibold">{t('Selected columns')} <span className="text-sm font-normal text-muted">{shown.length + 1}</span></h3>

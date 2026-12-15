@@ -42,6 +42,9 @@ test('columns window: the filter is fixed above the scrolling rows, a group name
   expect(box.querySelector('[data-list-scroll]')!.className.split(' ')).toEqual(expect.arrayContaining(['min-h-0', 'flex-1', 'overflow-auto']));
   // both boxes, the halves and the picker take the room of the full screen window
   expect(document.querySelectorAll('[data-list-box]')).toHaveLength(4);
+  // no section headers over the lists of groups: only the Symbol row of the right box has a head
+  expect(document.querySelectorAll('[data-list-head]')).toHaveLength(1);
+  expect(document.querySelector('[data-column-list] h3')).toBeNull();
   const picker = document.querySelector<HTMLElement>('[data-column-picker]')!;
   expect(picker.parentElement!.hasAttribute('data-zoom-body')).toBe(true);
   expect(picker.className.split(' ')).toEqual(expect.arrayContaining(['min-h-0', 'flex-1', 'md:grid-rows-[2rem_minmax(0,1fr)]']));
