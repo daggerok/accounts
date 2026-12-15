@@ -77,7 +77,7 @@ test('🔍 opens and closes the Screens panel; Funds and Stocks both on by defau
   await type(document.querySelector<HTMLInputElement>('[data-filter="dripUsd"] input')!, '>5');
   expect(prefs.get().screenDrafts.drips!.filters.dripUsd).toBe('>5');
   expect(document.querySelector('[data-screen="drips"] [data-save-as]')).not.toBeNull();
-  expect(document.querySelector('[data-apply="drips"]')!.textContent).toBe('Apply'); // Positions still shows the old values
+  expect(document.querySelector('[data-apply="drips"]')!.getAttribute('aria-label')).toBe('Apply'); // Positions still shows the old values
   await act(async () => { document.querySelector<HTMLButtonElement>('[data-screen="drips"] [data-reset]')!.click(); });
   expect(prefs.get().screenDrafts).toEqual({});
   await type(document.querySelector<HTMLInputElement>('[data-filter="dripUsd"] input')!, '>5');

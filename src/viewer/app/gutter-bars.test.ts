@@ -82,7 +82,7 @@ test('a control in a gutter (Clear Filters) is drawn over the bars, the bars und
   expect(control).toBeGreaterThan(bars);
   expect(tabs).toBeGreaterThan(control); // the tabs panel and its menus cover both when the page scrolls under it
   // the button carries no z-10 of its own that would put it back under the bar
-  const positions = readFileSync(join(__dirname, '..', 'ui', 'Positions.tsx'), 'utf8');
+  const positions = readFileSync(join(__dirname, '..', 'ui', 'ClearFilters.tsx'), 'utf8'); // the button moved out of Positions.tsx (animation, 2026-12-14)
   const at = positions.indexOf('data-clear-filters');
   const button = positions.slice(positions.lastIndexOf('<button', at), positions.indexOf('\n', at));
   expect(button).toContain('data-over-bars');

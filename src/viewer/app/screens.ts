@@ -15,7 +15,7 @@ const shown = (hidden: readonly string[], keys: readonly string[]): string[] => 
 export interface ScreenDef { filters: Record<string, string>; sort: { key: string; dir: 1 | -1 }; show: string[] }
 
 /** a screen of the list: a ready one lives in code, an own one (Save as) in the browser */
-export interface Screen { id: string; name: string; own: boolean; def: ScreenDef }
+export interface Screen { id: string; name: string; own: boolean; def: ScreenDef; alias?: string }
 
 /** the saved own screens and the edits kept for each screen id (pref `screensOwn` and `screenDrafts`) */
 export type OwnScreen = { id: string; name: string; def: ScreenDef };
@@ -32,7 +32,7 @@ export const DRIPS_COLUMNS: readonly string[] = ['dividendAmount', 'dripUsd', 'd
 export const DRIPS_DEF: ScreenDef = { filters: { dividendAmount: '>0', dripUsd: '>0' }, sort: { key: 'dripUsd', dir: 1 }, show: DRIPS_COLUMNS.slice() };
 
 /** the ready screens in code, in the order of the list */
-export const READY_SCREENS = (): Screen[] => [{ id: 'drips', name: 'DRIPs', own: false, def: DRIPS_DEF }];
+export const READY_SCREENS = (): Screen[] => [{ id: 'drips', name: 'DRIPs', alias: 'DRIPs', own: false, def: DRIPS_DEF }];
 
 /** the filters that filter: an empty one (a row just added) filters nothing and is not part of the view */
 export const liveFilters = (filters: Record<string, string>): Record<string, string> => {
@@ -63,6 +63,24 @@ export function sameDef(a: ScreenDef, b: ScreenDef): boolean {
 export function screenApplied(def: ScreenDef, now: ScreenView): boolean {
   return now.tab === 'positions' && now.search === '' && sameFilters(now.filters, liveFilters(def.filters))
     && now.sort.key === def.sort.key && now.sort.dir === def.sort.dir && def.show.every((k) => now.hidden.indexOf(k) < 0);
+}
+
+/** the longest tab text of a screen, in letters (owner 2026-12-14: "we will give some short aliases to them, so our design
+ * wont jump around depends on different text width", "same for i18n case"): shorter than "Positions" and "Позиции" */
+export const ALIAS_MAX = 8;
+
+/** the short text the Positions tab shows for an applied screen: a ready one has its alias (`tr` translates it, the Russian
+ * one is held to the same length by a test), an own one its name cut to ALIAS_MAX letters with an ellipsis */
+export function tabAlias(s: Screen, tr: (text: string) => string): string {
+  if (!s.own) return tr(s.alias ?? s.name);
+  const letters = Array.from(s.name);
+  return letters.length <= ALIAS_MAX ? s.name : `${letters.slice(0, ALIAS_MAX - 1).join('').trimEnd()}…`;
+}
+
+/** the name of the screen Positions shows now (the first that is applied, by the values the list shows), else null:
+ * the Positions tab takes it as its text (owner 2026-12-14: "instead of Positions txt we should see text DRIPs when filter is applied") */
+export function appliedScreen(own: readonly OwnScreen[], drafts: Record<string, ScreenDef>, now: ScreenView): Screen | null {
+  return allScreens(own).find((s) => screenApplied(defOf(s, drafts), now)) ?? null;
 }
 
 /** what the list shows for a screen: the edit kept in the browser, else the saved or ready one */

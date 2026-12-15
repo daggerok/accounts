@@ -380,3 +380,9 @@ html[data-keys] .copy-value:focus-visible{color:var(--brand);text-decoration:und
 @media (prefers-reduced-motion: reduce) { .guide-link { transition: none; } }
 /* the phone's compact Positions head has 3 px of side padding: the ⓘ stays over its own column, not the next one's name */
 .pos-table.compact .guide-link { right: -.375rem; }
+
+/* Clear Filters of Positions fades in and out; only the opacity moves, its translate keeps it centered in the gutter */
+@keyframes clear-filters-in{from{opacity:0}to{opacity:1}}
+.clear-filters{animation:clear-filters-in .16s ease-out;transition:opacity .16s ease-out}
+.clear-filters[data-leaving]{opacity:0;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.clear-filters{animation:none;transition:none}}
