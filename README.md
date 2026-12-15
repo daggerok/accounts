@@ -58,7 +58,7 @@ Live: https://daggerok.github.io/accounts/
 - ⤢ opens any card or chart big
 
 **Positions**
-- Table with our columns first, then all of Fidelity's columns, a columns window to show or hide them
+- Table with our columns first, then all of Fidelity's columns, a columns window to show or hide them (the first list holds Fidelity's column groups, the others our own, groups whole)
 - DRIP and DRIP $: what to buy so the next dividend buys at least 0.001 share, click to copy
 - Price ranges (1W to 10Y) and candle levels and sweeps (previous day, week, month, quarter, year, all-time high)
 - Total return columns (headers like YTD TR % and All TR $): your own total return per ticker in % and $ for the 17 periods of Summary (WTD, 1W, MTD, 1M, QTD, 1Q, 6MTD/2QTD, 6M/2Q, 9MTD/3QTD, 9M/3Q, YTD, 1Y, 2Y, 3Y, 5Y, 10Y, All) from your transactions (buys, sales, dividends, DRIP, fees) and daily closes; a period longer than you hold the ticker counts from the first buy; shares that came from a merger keep the buys of the shares they replaced; a stock split changes nothing (shares moved in or out before it are priced at the split-adjusted close); all are off until you turn them on in the columns window

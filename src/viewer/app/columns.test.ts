@@ -38,11 +38,11 @@ test('the filter matches the column name in any case', () => {
 
 test('the filter matches the name of a group: every column of it, the other groups as before', () => {
   const cols = [
-    { label: 'P/E on SEC 12 months', group: 'Our columns: Compounder measures' },
-    { label: '📜 P/E by own 10Y rule', group: 'Our columns: Compounder criteria' },
-    { label: '🛒 Buy sum', hint: 'The sum of the buy criteria', group: 'Our columns: Buy criteria' },
-    { label: 'Tags', group: 'Our columns: Buy criteria' },
-    { label: 'DRIP $', hint: 'Dollars to buy for one more share', group: 'Our columns: DRIP' },
+    { label: 'P/E on SEC 12 months', group: 'Our Compounder measures' },
+    { label: '📜 P/E by own 10Y rule', group: 'Our Compounder criteria' },
+    { label: '🛒 Buy sum', hint: 'The sum of the buy criteria', group: 'Our Buy criteria' },
+    { label: 'Tags', group: 'Our Buy criteria' },
+    { label: 'DRIP $', hint: 'Dollars to buy for one more share', group: 'Our DRIP' },
     { label: 'Value', group: 'Positions' },
   ];
   expect(filterColumns(cols, 'compounder').map((c) => c.label)).toEqual(['P/E on SEC 12 months', '📜 P/E by own 10Y rule']);
@@ -55,7 +55,7 @@ test('the filter matches the name of a group: every column of it, the other grou
 
 test('a text of several words finds a column when every word stands in its names, any order and case', () => {
   const cols = [
-    { label: 'Compounder data', group: 'Our columns: Compounder measures' },
+    { label: 'Compounder data', group: 'Our Compounder measures' },
     { label: 'Value', group: 'Positions' },
   ];
   expect(filterColumns(cols, 'comp d').map((c) => c.label)).toEqual(['Compounder data']);

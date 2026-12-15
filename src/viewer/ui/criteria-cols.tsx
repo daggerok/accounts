@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 // The buy criteria columns of Positions (plan buy-scorecards A1), one per definition of the published files, built from the
 // files' own `defs` and `stops` (no criterion id is written in this repo: shared/criteria-columns.ts). All hidden until turned
-// on, in the columns window group "Our columns: Buy criteria"
+// on, in the columns window group "Our Buy criteria"
 import type { Position } from '../../shared/model';
 import type { Locale } from '../../shared/criteria';
 import { FLAGS_FIELD, FLAG_COUNT_FIELD, RANK_FIELD, STOPS_FIELD, TAGS_FIELD, buyColumns, judgedField, type BuyColumn } from '../../shared/criteria-columns';
@@ -15,7 +15,7 @@ import { StopChip } from './StopChip';
 import { CellScroll } from './CellScroll';
 import type { Col } from './position-cols';
 
-export const BUY_GROUP = (): string => t('Our columns: Buy criteria');
+export const BUY_GROUP = (): string => t('Our Buy criteria');
 
 /** the definitions of both files, the Stocks ones first, one per id */
 export function criteriaDefs(state: CriteriaState | null): CriteriaDef[] {

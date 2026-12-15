@@ -53,6 +53,25 @@ export function splitGroups(sizes: readonly number[], lists: number): number[] {
   return counts;
 }
 
+/**
+ * The lists of group names (owner 2026-12-15): the FIRST list holds all the Fidelity groups (`ours` false), in their order,
+ * and scrolls when they are many; the app's own groups ("Our ...", `ours` true) go whole into the other lists, split
+ * by rows as splitGroups does. With no Fidelity group the own ones use every list; with one list all the groups share it
+ */
+export function arrangeGroups(groups: readonly { name: string; size: number; ours: boolean }[], lists: number): string[][] {
+  const n = Math.max(1, Math.floor(lists));
+  const fid = groups.filter((g) => !g.ours);
+  const own = groups.filter((g) => g.ours);
+  const out: string[][] = [];
+  if (fid.length && n > 1) out.push(fid.map((g) => g.name));
+  const rest = n - out.length;
+  const pool = rest === n ? groups : own;
+  const counts = splitGroups(pool.map((g) => g.size), rest);
+  let at = 0;
+  counts.forEach((c) => { out.push(pool.slice(at, at + c).map((g) => g.name)); at += c; });
+  return out;
+}
+
 /** how many lists of groups the window has: 4 from 1280 px wide (5 columns with Selected columns), 3 from 1024, 2 from 768, else they stack (the count only matters from 768) */
 export const listCount = (width: number): number => (width >= 1280 ? 4 : width >= 1024 ? 3 : 2);
 

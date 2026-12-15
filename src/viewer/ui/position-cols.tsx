@@ -41,11 +41,11 @@ const dripOf = (p: Position, f: (d: { shares: number; usd: number }) => React.Re
 // then "in both i18n", the same way: words the column does not need go, Fidelity's full name stays as the hint)
 // Our columns are several topic sections of the columns window (owner 2026-12-07: "our columns setup we also must separate
 // by topic"); `own` marks a column as ours, which is what the table's one divider looks at, never the group name
-const DRIPS = () => t('Our columns: DRIP');
-const RANGES_GROUP = () => t('Our columns: Ranges');
-const LEVELS = () => t('Our columns: Candle levels');
-const SIGNALS = () => t('Our columns: Signals');
-const TR_GROUP = () => t('Our columns: Total return');
+const DRIPS = () => t('Our DRIP');
+const RANGES_GROUP = () => t('Our Ranges');
+const LEVELS = () => t('Our Candle levels');
+const SIGNALS = () => t('Our Signals');
+const TR_GROUP = () => t('Our Total return');
 const own = (group: () => string) => ({ group: group(), ours: true as const });
 const GL = () => t('Gain/loss');
 const ACCT = () => t('Account specifics');

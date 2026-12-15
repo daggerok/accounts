@@ -62,8 +62,8 @@ test('Positions: compounder columns hidden by default; levels green and red, val
   const { compounderCols } = await import('./compounder-cols');
   const cols = compounderCols(COMPOUNDERS.store.get(), 'en');
   expect(cols.find((c) => c.key === 'cs:demoRatio10y')!.hint!.split('\n')).toEqual(['made-up ratio over 10 years', 'Prices of 2026-01-01']);
-  expect(cols.find((c) => c.key === 'cs:cDemoA')!.group).toBe('Our columns: Compounder criteria');
-  expect(cols.find((c) => c.key === 'cs:demoShare5y')!.group).toBe('Our columns: Compounder measures');
+  expect(cols.find((c) => c.key === 'cs:cDemoA')!.group).toBe('Our Compounder criteria');
+  expect(cols.find((c) => c.key === 'cs:demoShare5y')!.group).toBe('Our Compounder measures');
   // Russian names
   await act(async () => { lang.set('ru'); });
   expect(document.querySelector<HTMLElement>('[data-positions-head] th[data-col="cs:demoRatio10y"]')!.textContent).toContain('Демо отношение 10 лет');
