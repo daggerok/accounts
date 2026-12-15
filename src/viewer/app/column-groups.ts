@@ -85,3 +85,30 @@ export function listsShown(filter: string, matches: readonly number[]): { show: 
   const show = matches.map((n) => n > 0);
   return { show, none: !show.some(Boolean) };
 }
+
+const RU_OLD: Readonly<Record<string, string>> = {
+  'Наши столбцы: DRIP': 'Наши DRIP',
+  'Наши столбцы: диапазоны': 'Наши диапазоны',
+  'Наши столбцы: уровни свечей': 'Наши уровни свечей',
+  'Наши столбцы: сигналы': 'Наши сигналы',
+  'Наши столбцы: итоговый доход': 'Наш итоговый доход',
+  'Наши колонки: Критерии компаундера': 'Наши критерии компаундера',
+  'Наши колонки: Показатели компаундера': 'Наши показатели компаундера',
+  'Наши колонки: Оценка компаундера': 'Наша оценка компаундера',
+  'Наши колонки: Критерии покупки': 'Наши критерии покупки',
+};
+
+/**
+ * The saved folded names from before PR 719 ("Our columns: X", in Russian "Наши столбцы: X") become the current names
+ * ("Our X", "Наши X"), so a group folded before stays folded. Other names stay as they are, the order is kept, a repeat of
+ * a name is dropped; running it again changes nothing
+ */
+export function migrateGroupNames(closed: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const name of closed) {
+    const m = /^Our columns: (.+)$/.exec(name);
+    const next = m ? `Our ${m[1]}` : RU_OLD[name] ?? name;
+    if (out.indexOf(next) < 0) out.push(next);
+  }
+  return out;
+}
