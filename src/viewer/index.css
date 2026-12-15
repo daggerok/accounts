@@ -301,6 +301,11 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text}
 .pos-table.compact td:first-child .font-semibold{font-size:.75rem}
 .pos-table.compact td:first-child .text-xs{font-size:.625rem}
 .pos-table.compact .acct-name{left:.75rem}
+/* an account's header row with its total on a phone: the name cell is only the Symbol column wide, so the name and the
+   tail of the number go on two lines (the name clips with an ellipsis, the tail never) */
+.pos-table.compact tr.acct-total .acct-name{display:flex;flex-direction:column;min-width:0}
+.pos-table.compact tr.acct-total .acct-name>.font-semibold{overflow:hidden;text-overflow:ellipsis;line-height:1.1}
+.pos-table.compact tr.acct-total .acct-name>.text-xs{line-height:1.1}
 .pos-table.compact tr[data-filter-row] input{padding-left:.25rem}
 .cell-scroll{overflow-x:auto;white-space:nowrap;scrollbar-width:none;overscroll-behavior-x:contain}
 .cell-scroll::-webkit-scrollbar{display:none}
