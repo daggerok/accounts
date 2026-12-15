@@ -184,5 +184,3 @@ export function asOwn(v: unknown): OwnScreen[] {
   return out;
 }
 
-/** the direction of a sort in words for the details of a screen */
-export const sortWord = (dir: 1 | -1): string => (dir === 1 ? '↑' : '↓');

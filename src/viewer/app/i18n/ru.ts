@@ -1000,7 +1000,6 @@ export const RU: Record<string, string> = {
   'Add filter': 'Добавить фильтр',
   'Add column': 'Добавить колонку',
   'Sort column': 'Колонка сортировки',
-  'Sort direction': 'Направление сортировки',
   'Ascending': 'По возрастанию',
   'Descending': 'По убыванию',
   'Screen name': 'Название скринера',

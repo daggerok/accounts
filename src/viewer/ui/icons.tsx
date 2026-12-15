@@ -21,6 +21,8 @@ export const BarsIcon = () => glyph(<path d="M3.5 4h9M3.5 8h9M3.5 12h9" />);
 export const LineIcon = () => glyph(<path d="M2.5 11.5l3.5-4 3 2.5 4.5-6" strokeLinejoin="round" />);
 /** two candles, one filled, each with its wick (the Candles view of a balance chart) */
 export const CandlesIcon = () => glyph(<><path d="M5 2.5V5M5 10v3.5M11 2.5v2.2M11 9.8v3.7" /><rect x="3.4" y="5" width="3.2" height="5" rx="0.4" fill="currentColor" stroke="none" /><rect x="9.6" y="4.7" width="2.8" height="5.1" rx="0.4" strokeWidth="1.3" /></>);
+export const ArrowUpIcon = () => svg(<><path d="M12 19V5" /><path d="M5 12l7-7 7 7" /></>);
+export const ArrowDownIcon = () => svg(<><path d="M12 5v14" /><path d="M19 12l-7 7-7-7" /></>);
 export const CloseIcon = () => svg(<path d="M18 6 6 18M6 6l12 12" />);
 /** Export: an arrow down into a tray, the common sign of a download (owner 2026-12-04: one icon for Export in every app,
  * the word in the tooltip); Import is the same tray with the arrow up; the same drawings as fundamentals ui/icons.tsx */

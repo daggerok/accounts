@@ -1,10 +1,11 @@
 /// <reference lib="esnext" />
 import { useState } from 'react';
 import { t } from '../app/i18n';
-import { addShown, dropFilter, dropShown, setFilter, sortWord, type ScreenDef } from '../app/screens';
+import { addShown, dropFilter, dropShown, setFilter, type ScreenDef } from '../app/screens';
 import { ColumnSelect, FIELD_CLASS } from './ColumnSelect';
 import { columnLabel, COLUMNS } from './position-cols';
-import { pillClass } from './Pills';
+import { pillClass, pillStyle } from './Pills';
+import { ArrowDownIcon, ArrowUpIcon } from './icons';
 
 const BTN = 'hit rounded-md px-2 py-0.5 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800';
 const KEYS = (): string[] => COLUMNS().map((c) => c.key);
@@ -42,8 +43,12 @@ export function ScreenEditor({ id, def, changed, own, onChange, onReset, onSave,
         <span className="text-muted">{t('Sort')}</span>
         <div className="flex items-center gap-2">
           <ColumnSelect label={t('Sort column')} keys={KEYS()} value={def.sort.key} onPick={(k) => onChange({ ...def, sort: { key: k, dir: def.sort.dir } })} />
-          <button type="button" className={pillClass(false)} aria-label={t('Sort direction')} title={def.sort.dir === 1 ? t('Ascending') : t('Descending')}
-            onClick={() => onChange({ ...def, sort: { key: def.sort.key, dir: def.sort.dir === 1 ? -1 : 1 } })}>{sortWord(def.sort.dir)}</button>
+{/* both directions are drawn, the chosen one filled (owner 2026-12-15: "for sort we must see icon arrow up and then arrow down") */}
+          {([1, -1] as const).map((d) => (
+            <button key={d} type="button" data-sort-dir={d} aria-pressed={def.sort.dir === d} className={`${pillClass(def.sort.dir === d)} !px-2`} style={pillStyle(def.sort.dir === d)}
+              aria-label={d === 1 ? t('Ascending') : t('Descending')} title={d === 1 ? t('Ascending') : t('Descending')}
+              onClick={() => onChange({ ...def, sort: { key: def.sort.key, dir: d } })}>{d === 1 ? <ArrowUpIcon /> : <ArrowDownIcon />}</button>
+          ))}
         </div>
       </div>
       <div className={row}>
