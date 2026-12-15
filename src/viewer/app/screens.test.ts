@@ -8,17 +8,18 @@ import { addShown, allScreens, appliedScreen, asDrafts, asOwn, cleanName, defOf,
 const drips = READY_SCREENS()[0]!;
 
 test('the DRIPs screen filters, sorts and shows the DRIP columns, other hidden columns stay hidden', () => {
-  const v = viewOf(DRIPS_DEF, ['drip', 'dripUsd', 'dividendAmount', 'beta', 'dripMin']);
+  const v = viewOf(DRIPS_DEF, ['dripAdj', 'dripAdjUsd', 'drip', 'dripUsd', 'dividendAmount', 'beta', 'dripMin']);
   expect(v.tab).toBe('positions');
-  expect(v.filters).toEqual({ dividendAmount: '>0', dripUsd: '>0' });
-  expect(v.sort).toEqual({ key: 'dripUsd', dir: 1 });
-  expect(v.hidden).toEqual(['beta', 'dripMin']);
+  expect(v.filters).toEqual({ dividendAmount: '>0', dripAdjUsd: '>0' });
+  expect(v.sort).toEqual({ key: 'dripAdjUsd', dir: 1 });
+  // only the adjusted DRIP $ and DRIP come on (owner 2026-12-14); Non-adj. and Dividend stay as they were
+  expect(v.hidden).toEqual(['drip', 'dripUsd', 'dividendAmount', 'beta', 'dripMin']);
   expect(v.search).toBe('');
 });
 
 test('a view on an empty hidden list keeps it empty and an empty filter row filters nothing', () => {
   expect(viewOf(DRIPS_DEF, []).hidden).toEqual([]);
-  expect(viewOf(setFilter(DRIPS_DEF, 'beta', '  '), []).filters).toEqual({ dividendAmount: '>0', dripUsd: '>0' });
+  expect(viewOf(setFilter(DRIPS_DEF, 'beta', '  '), []).filters).toEqual({ dividendAmount: '>0', dripAdjUsd: '>0' });
   expect(liveFilters({ a: '', b: '>1' })).toEqual({ b: '>1' });
 });
 
@@ -26,8 +27,8 @@ test('a screen counts as applied until a filter, the sort or its columns change 
   const now = { ...viewOf(DRIPS_DEF, []), hidden: ['beta'] };
   expect(screenApplied(DRIPS_DEF, now)).toBe(true);
   expect(screenApplied(DRIPS_DEF, { ...now, filters: { dividendAmount: '>0' } })).toBe(false);
-  expect(screenApplied(DRIPS_DEF, { ...now, sort: { key: 'dripUsd', dir: -1 } })).toBe(false);
-  expect(screenApplied(DRIPS_DEF, { ...now, hidden: ['dripUsd'] })).toBe(false);
+  expect(screenApplied(DRIPS_DEF, { ...now, sort: { key: 'dripAdjUsd', dir: -1 } })).toBe(false);
+  expect(screenApplied(DRIPS_DEF, { ...now, hidden: ['dripAdjUsd'] })).toBe(false);
   expect(screenApplied(DRIPS_DEF, { ...now, tab: 'summary' })).toBe(false);
 });
 
@@ -36,11 +37,11 @@ test('an edited definition differs from the saved one; changed back it is the sa
   expect(sameDef(edited, DRIPS_DEF)).toBe(false);
   expect(sameDef(dropFilter(edited, 'beta'), DRIPS_DEF)).toBe(true);
   expect(sameDef(setFilter(DRIPS_DEF, 'beta', ''), DRIPS_DEF)).toBe(true); // an empty row is no change
-  expect(sameDef({ ...DRIPS_DEF, sort: { key: 'dripUsd', dir: -1 } }, DRIPS_DEF)).toBe(false);
+  expect(sameDef({ ...DRIPS_DEF, sort: { key: 'dripAdjUsd', dir: -1 } }, DRIPS_DEF)).toBe(false);
   expect(sameDef({ ...DRIPS_DEF, show: DRIPS_DEF.show.slice().reverse() }, DRIPS_DEF)).toBe(true);
   expect(sameDef(addShown(DRIPS_DEF, 'beta'), DRIPS_DEF)).toBe(false);
   expect(sameDef(dropShown(addShown(DRIPS_DEF, 'beta'), 'beta'), DRIPS_DEF)).toBe(true);
-  expect(addShown(DRIPS_DEF, 'drip')).toBe(DRIPS_DEF);
+  expect(addShown(DRIPS_DEF, 'dripAdj')).toBe(DRIPS_DEF);
 });
 
 test('a draft is kept only while it differs; the list shows the draft of a screen, the saved values of another', () => {
@@ -76,10 +77,10 @@ test('the Positions tab takes the name of the applied screen: the ready one, an 
   expect(appliedScreen([], {}, view)?.name).toBe('DRIPs');
   expect(appliedScreen([], {}, { ...view, search: 'x' })).toBeNull();
   expect(appliedScreen([], {}, { ...view, tab: 'summary' })).toBeNull();
-  const own = [{ id: 'own-1', name: 'Big DRIPs', def: { ...DRIPS_DEF, filters: { dripUsd: '>5' } } }];
+  const own = [{ id: 'own-1', name: 'Big DRIPs', def: { ...DRIPS_DEF, filters: { dripAdjUsd: '>5' } } }];
   expect(appliedScreen(own, {}, viewOf(own[0]!.def, []))?.name).toBe('Big DRIPs');
   // an edit kept as a draft is what Apply puts on Positions, so that is the one named
-  const drafts = { drips: { ...DRIPS_DEF, filters: { dripUsd: '>9' } } };
+  const drafts = { drips: { ...DRIPS_DEF, filters: { dripAdjUsd: '>9' } } };
   expect(appliedScreen([], drafts, viewOf(drafts.drips, []))?.name).toBe('DRIPs');
   expect(appliedScreen([], drafts, view)).toBeNull();
   // Clear Filters empties the filters: no screen is applied, the tab says Positions again

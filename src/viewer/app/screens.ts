@@ -20,16 +20,17 @@ export interface Screen { id: string; name: string; own: boolean; def: ScreenDef
 /** the saved own screens and the edits kept for each screen id (pref `screensOwn` and `screenDrafts`) */
 export type OwnScreen = { id: string; name: string; def: ScreenDef };
 
-/** the columns the DRIPs screen turns on in the column config (owner 2026-12-14: a filter that needs columns enables them): the
- * two it asks for and the one it filters by, so no filter works on a column the owner cannot see */
-export const DRIPS_COLUMNS: readonly string[] = ['dividendAmount', 'dripUsd', 'drip'];
+/** the columns the DRIPs screen turns on (owner 2026-12-14: "columns DRIP $ and DRIP must be show", then "I see Non adj, but
+ * requested was only DRIP $ and DRIP"): the adjusted ones, named plainly DRIP $ and DRIP (keys `dripAdjUsd` and `dripAdj`),
+ * never the Non-adj. ones (`dripUsd`, `drip`) and no other column */
+export const DRIPS_COLUMNS: readonly string[] = ['dripAdjUsd', 'dripAdj'];
 
 /**
  * DRIPs (owner 2026-12-14: "all shares with dividends >0 and DRIP $ >0 sort by DRIP $ asc, columns DRIP $ and DRIP must be
  * show"): the securities that pay a dividend and have DRIP money, the smallest DRIP $ first, with the DRIP and DRIP $
- * columns and the Dividend column it filters by turned on
+ * columns turned on (the adjusted ones; the Dividend filter works on a column that stays as it was)
  */
-export const DRIPS_DEF: ScreenDef = { filters: { dividendAmount: '>0', dripUsd: '>0' }, sort: { key: 'dripUsd', dir: 1 }, show: DRIPS_COLUMNS.slice() };
+export const DRIPS_DEF: ScreenDef = { filters: { dividendAmount: '>0', dripAdjUsd: '>0' }, sort: { key: 'dripAdjUsd', dir: 1 }, show: DRIPS_COLUMNS.slice() };
 
 /** the ready screens in code, in the order of the list */
 export const READY_SCREENS = (): Screen[] => [{ id: 'drips', name: 'DRIPs', alias: 'DRIPs', own: false, def: DRIPS_DEF }];

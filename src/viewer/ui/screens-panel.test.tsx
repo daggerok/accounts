@@ -40,6 +40,10 @@ test('🔍 opens and closes the Screens panel; Funds and Stocks both on by defau
   expect(button().getAttribute('aria-expanded')).toBe('true');
   expect(panel().classList.contains('open')).toBe(true);
   expect(button().title).toBe('Hide screens');
+  // Funds and Stocks stand on the right, right before ✕ (owner 2026-12-14: "must be located before X", "on the right side")
+  const end = panel().querySelector('[data-panel-end]');
+  expect(end?.querySelectorAll('button').length).toBeGreaterThan(0);
+  expect(end?.nextElementSibling?.getAttribute('aria-label')).toBe('Close');
   // the pills of the Summary cards, both on
   const pills = () => Array.from(panel().querySelectorAll<HTMLButtonElement>('[data-pair="kind"] button'));
   expect(pills().map((b) => `${b.textContent}:${b.getAttribute('aria-pressed')}`)).toEqual(['Funds:true', 'Stocks:true']);
@@ -57,13 +61,13 @@ test('🔍 opens and closes the Screens panel; Funds and Stocks both on by defau
   // the choice stays after closing
   expect(prefs.get().screensOf).toBe('stock');
   // DRIPs (owner 2026-12-14): one press sets the Positions view and closes the panel
-  setPrefs({ tab: 'summary', search: 'x', filters: { beta: '>1' }, sort: { key: 'marketCap', dir: -1 }, hidden: ['drip', 'dripUsd', 'dividendAmount', 'beta'] });
+  setPrefs({ tab: 'summary', search: 'x', filters: { beta: '>1' }, sort: { key: 'marketCap', dir: -1 }, hidden: ['dripAdj', 'dripAdjUsd', 'drip', 'dripUsd', 'dividendAmount', 'beta'] });
   await press(button());
   expect(panel().classList.contains('open')).toBe(true);
   await press(document.querySelector('[data-apply="drips"]')!);
   expect(panel().classList.contains('open')).toBe(false);
   const p = prefs.get();
-  expect([p.tab, p.search, p.filters, p.sort, p.hidden]).toEqual(['positions', '', { dividendAmount: '>0', dripUsd: '>0' }, { key: 'dripUsd', dir: 1 }, ['beta']]);
+  expect([p.tab, p.search, p.filters, p.sort, p.hidden]).toEqual(['positions', '', { dividendAmount: '>0', dripAdjUsd: '>0' }, { key: 'dripAdjUsd', dir: 1 }, ['drip', 'dripUsd', 'dividendAmount', 'beta']]);
   // the editor (owner 2026-12-14): open the details, change a filter, see Save as and Reset, Save as keeps an own screen, Reset drops the edit
   const type = async (el: HTMLInputElement, value: string) => {
     await act(async () => {
@@ -74,17 +78,17 @@ test('🔍 opens and closes the Screens panel; Funds and Stocks both on by defau
   await press(button());
   await act(async () => { document.querySelector<HTMLButtonElement>('[data-screen="drips"] [aria-expanded]')!.click(); });
   expect(document.querySelector('[data-screen="drips"] [data-save-as]')).toBeNull();
-  await type(document.querySelector<HTMLInputElement>('[data-filter="dripUsd"] input')!, '>5');
-  expect(prefs.get().screenDrafts.drips!.filters.dripUsd).toBe('>5');
+  await type(document.querySelector<HTMLInputElement>('[data-filter="dripAdjUsd"] input')!, '>5');
+  expect(prefs.get().screenDrafts.drips!.filters.dripAdjUsd).toBe('>5');
   expect(document.querySelector('[data-screen="drips"] [data-save-as]')).not.toBeNull();
   expect(document.querySelector('[data-apply="drips"]')!.getAttribute('aria-label')).toBe('Apply'); // Positions still shows the old values
   await act(async () => { document.querySelector<HTMLButtonElement>('[data-screen="drips"] [data-reset]')!.click(); });
   expect(prefs.get().screenDrafts).toEqual({});
-  await type(document.querySelector<HTMLInputElement>('[data-filter="dripUsd"] input')!, '>5');
+  await type(document.querySelector<HTMLInputElement>('[data-filter="dripAdjUsd"] input')!, '>5');
   await act(async () => { document.querySelector<HTMLButtonElement>('[data-screen="drips"] [data-save-as]')!.click(); });
   await type(document.querySelector<HTMLInputElement>('[aria-label="Screen name"]')!, 'Big DRIPs');
   await act(async () => { Array.from(document.querySelectorAll<HTMLButtonElement>('[data-screen="drips"] [data-screen-actions] button')).find((b) => b.textContent === 'Save')!.click(); });
-  expect(prefs.get().screensOwn.map((o) => [o.id, o.name, o.def.filters.dripUsd])).toEqual([['own-1', 'Big DRIPs', '>5']]);
+  expect(prefs.get().screensOwn.map((o) => [o.id, o.name, o.def.filters.dripAdjUsd])).toEqual([['own-1', 'Big DRIPs', '>5']]);
   expect(prefs.get().screenDrafts).toEqual({}); // the edit left DRIPs, which is as in code again
   expect(document.querySelector('[data-screen="own-1"]')).not.toBeNull();
   await act(async () => { document.querySelector<HTMLButtonElement>('[data-screen="own-1"] [aria-expanded]')!.click(); });
