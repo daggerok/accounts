@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { t } from '../app/i18n';
 import { panelRoom, pressCloses, zoomOpen } from '../app/overlay';
 import { GutterScrollbars } from './GutterScrollbars';
+import { CloseIcon, CORNER_BUTTON } from './icons';
 import { Z } from './layers';
 import { useOutsidePress } from './useOutsidePress';
 
@@ -82,7 +83,9 @@ export function SlidePanel({ open, title, onClose, id, children, tools, end }: {
               {/* a phone (owner 2026-11-27, as Zoom): ✕ stays on the title's line at the far end, `end` goes to the next line,
                   right-aligned; from sm up `end` sits before ✕ on one line. `order` places them, Tab order: tools, end, ✕ */}
               {end && <div className="order-3 flex w-full items-center justify-end gap-2 sm:order-2 sm:ml-auto sm:w-auto" data-panel-end>{end}</div>}
-              <button type="button" className={`tb order-2 !ml-auto self-start ${end ? 'sm:order-3 sm:!ml-0 sm:self-center' : ''}`} title={t('Close')} aria-label={t('Close')} onClick={onClose}>✕</button>
+              {/* the same corner ✕ as the ⤢ windows (owner 2026-12-14: "ugly spacing ... not fixed as i wanted", follow Zoom): its
+                  stroke ends at the head's padding, in line with the chevrons below, and sits a gap from the pills, not a 36 px box */}
+              <button type="button" className={`${CORNER_BUTTON} order-2 !ml-auto ${end ? 'sm:order-3' : ''}`} title={t('Close')} aria-label={t('Close')} onClick={onClose}><CloseIcon /></button>
             </div>
             {/* its scrollbar runs in the gutter right of the panel, like the page's and the tables' (owner 2026-12-03: "our
                 configuration should be applied to the whole site"), drawn in this layer so the halo does not cover it */}
