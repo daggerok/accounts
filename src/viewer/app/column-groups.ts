@@ -22,25 +22,39 @@ export function clickGroup(closed: readonly string[], override: SearchOverride, 
 }
 
 /**
- * The columns window shows our groups in two lists of about the same height (owner 2026-12-12). `sizes`: the number of
- * columns of each group in their order; a group stays whole in one list and the order is kept, so the split is one place:
- * the number of groups in the first list. A group weighs its columns plus its head row; the place with the smallest
- * difference of the two heights wins, the first such place when two tie. With one group or none the second list is empty
+ * The columns window shows the groups in several lists of about the same height (owner 2026-12-14: 4 lists and the
+ * Selected columns box on a wide screen). `sizes`: the number of columns of each group in their order; a group stays whole
+ * in one list and the order is kept, so the lists read left to right. A group weighs its columns plus its head row (as
+ * drawn open). The cut with the smallest sum of squared list heights wins (the most even one), the earlier cut when two
+ * tie. Returns the number of groups of each of the `lists` lists; with fewer groups than lists the last lists are empty
  */
-export function splitAt(sizes: readonly number[]): number {
-  if (sizes.length < 2) return sizes.length;
-  const weight = sizes.map((n) => n + 1);
-  const total = weight.reduce((a, b) => a + b, 0);
-  let best = 1;
-  let bestGap = Infinity;
-  let left = 0;
-  for (let k = 1; k < weight.length; k++) {
-    left += weight[k - 1]!;
-    const gap = Math.abs(total - 2 * left);
-    if (gap < bestGap) { bestGap = gap; best = k; }
+export function splitGroups(sizes: readonly number[], lists: number): number[] {
+  const g = sizes.length;
+  const n = Math.max(1, Math.floor(lists));
+  const pre = [0];
+  sizes.forEach((s, i) => pre.push(pre[i]! + s + 1));
+  const sq = (i: number, j: number) => (pre[j]! - pre[i]!) ** 2;
+  // best[k][j]: the least sum of squares of the first j groups in k lists, each list with at least one group
+  const best: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(g + 1).fill(Infinity));
+  const from: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(g + 1).fill(0));
+  best[0]![0] = 0;
+  for (let k = 1; k <= Math.min(n, g); k++) {
+    for (let j = k; j <= g; j++) {
+      for (let i = k - 1; i < j; i++) {
+        const v = best[k - 1]![i]! + sq(i, j);
+        if (v < best[k]![j]!) { best[k]![j] = v; from[k]![j] = i; }
+      }
+    }
   }
-  return best;
+  const used = Math.min(n, g);
+  const counts: number[] = [];
+  for (let k = used, j = g; k >= 1; k--) { const i = from[k]![j]!; counts.unshift(j - i); j = i; }
+  while (counts.length < n) counts.push(0);
+  return counts;
 }
+
+/** how many lists of groups the window has: 4 from 1280 px wide (5 columns with Selected columns), 3 from 1024, 2 from 768, else they stack (the count only matters from 768) */
+export const listCount = (width: number): number => (width >= 1280 ? 4 : width >= 1024 ? 3 : 2);
 
 /**
  * Which of the lists the filter is for stay on screen (owner 2026-12-12): with an empty filter all of them; while it has

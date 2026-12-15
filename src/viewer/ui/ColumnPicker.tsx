@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 import { Fragment, useState, type CSSProperties } from 'react';
-import { clickGroup, groupOpen, listsShown, splitAt, type SearchOverride } from '../app/column-groups';
+import { clickGroup, groupOpen, listsShown, splitGroups, type SearchOverride } from '../app/column-groups';
 import { filterColumns, orderAfterDrag, shownKeys, toggleKeys, turnOnFirst } from '../app/columns';
 import { t } from '../app/i18n';
 import { setPrefs } from '../app/prefs';
@@ -11,6 +11,7 @@ import { LIST_ROW, SortableList } from './SortableList';
 import { ColumnHelp } from './ColumnHelp';
 import { ListBox } from './ListBox';
 import { guideAsk } from '../app/guide';
+import { useListCount } from './useListCount';
 
 // The positions columns, chosen in the ⤢ window (owner 2026-11-24, like Fidelity's "Create My View"): all columns by
 // group on the left with a filter, the chosen ones on the right in the table's order, moved by their ≡ handle. Every
@@ -38,18 +39,13 @@ export function ColumnPicker({ cols, order, hidden, defaultHidden, onChange, fir
   const shown = shownKeys(all, order, hidden);
   const found = filterColumns(cols, q);
   const groups = Array.from(new Set(cols.map((c) => c.group))).map((g) => ({ name: g, cols: found.filter((c) => c.group === g) })).filter((g) => g.cols.length);
-  // our groups in two lists of about the same height, the Fidelity groups in the third (app/column-groups.ts splitAt); the
-  // split follows all the columns, not the found ones, so the lists do not jump while typing
+  // all the groups in as many lists of about the same height as the width allows (4 on a wide screen, app/column-groups.ts
+  // splitGroups); the split follows all the columns, not the found ones, so the lists do not jump while typing
   const names = Array.from(new Set(cols.map((c) => c.group)));
-  const isOurs = (g: string) => cols.some((c) => c.group === g && first.indexOf(c.key) >= 0);
-  const ours = names.filter(isOurs);
-  const cut = splitAt(ours.map((g) => cols.filter((c) => c.group === g).length));
-  const side = (gs: string[]) => ({ groups: groups.filter((g) => gs.indexOf(g.name) >= 0) });
-  const sideA = side(ours.slice(0, cut));
-  const sideB = side(ours.slice(cut));
-  const fid = side(names.filter((g) => !isOurs(g)));
+  const counts = splitGroups(names.map((g) => cols.filter((c) => c.group === g).length), useListCount());
+  let at = 0;
+  const sides = counts.map((n) => { const gs = names.slice(at, at + n); at += n; return { groups: groups.filter((g) => gs.indexOf(g.name) >= 0) }; });
   // while the filter has text the lists with no match are left out and the others widen (app/column-groups.ts listsShown)
-  const sides = [sideA, sideB, fid];
   const { show, none } = listsShown(q, sides.map((x) => x.groups.length));
   const nShown = Math.max(1, show.filter(Boolean).length);
   const setHidden = (h: string[]) => {
@@ -91,7 +87,7 @@ export function ColumnPicker({ cols, order, hidden, defaultHidden, onChange, fir
 
   return (
     <div className="grid min-h-0 flex-1 gap-x-4 gap-y-2 overflow-auto md:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))] md:grid-rows-[2rem_minmax(0,1fr)] md:overflow-visible" style={{ '--cols': nShown + 1 } as CSSProperties} data-column-picker>
-      {/* one filter above the three lists on the left (owner 2026-11-29: as wide as the rows under it) */}
+      {/* one filter above the lists on the left (owner 2026-11-29: as wide as the rows under it) */}
       <div className="flex h-8 items-center md:row-start-1 md:[grid-column:1/var(--at)]" style={{ '--at': nShown + 1 } as CSSProperties}>
         <input className="tap-text h-7 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 text-sm focus:border-brand-strong focus:outline-none dark:border-slate-600 dark:bg-slate-900"
           placeholder={t('Filter by column name')} aria-label={t('Filter by column name')} value={q} onChange={(e) => { setQ(e.target.value); setOver({}); }} data-column-filter />
