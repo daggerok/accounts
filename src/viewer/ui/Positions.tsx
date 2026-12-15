@@ -2,7 +2,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { animate } from './animate';
 import { ClearFilters } from './ClearFilters';
-import { SlidersIcon } from './icons';
+import { ICON_BUTTON, ResetIcon, SlidersIcon } from './icons';
 import type { Account, Dataset, Position } from '../../shared/model';
 import { positionsIn, securities } from '../app/derive';
 import { cashFound } from '../app/cash-search';
@@ -225,6 +225,9 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   // ↻ in the columns window reads the compounder data again at once, whatever the version says (owner 2026-12-12)
   const csBusy = useStore(COMPOUNDERS.busy);
   const csNote = useReadNote(COMPOUNDERS.result);
+  // the shipped columns back, each in its place: an icon in the window's head before ✕ (owner 2026-12-15: "default button in columns
+  // settings must be replaced with icon", "must stay before X in the same row"; it was the Default button above the chosen columns)
+  const defaultColumns = <button type="button" className={ICON_BUTTON} title={t('The default columns back, each in its default place')} aria-label={t('The default columns back, each in its default place')} onClick={() => setPrefs({ columns: [], hidden: DEFAULT_PREFS.hidden.concat(buyKeys) })} data-columns-default><ResetIcon /></button>;
   const csReload = <ReloadButton name="compounders" label={t('Compounder data')} reading={csBusy} note={csNote} onClick={() => void COMPOUNDERS.ensure(held, undefined, undefined, true)}
     title={csState?.version ? t('Read the compounder data of compounders-scores again now. Data of {date}', { date: readTime(csState.version.generatedAt, language) }) : t('Read the compounder data of compounders-scores again now')} />;
   // the third source: Fidelity's own price history of held funds, read once a day by the userscript (fidelity_price_ranges)
@@ -440,8 +443,8 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
           hidden columns count too. The top gutter bar (Above) runs through the same strip: data-over-bars draws the button over
           it, so it stays whole and takes its own press while the bar shows, is hovered or dragged (index.css .gutter-bar) */}
       <ClearFilters on={on} onClear={() => animate(() => setPrefs(clearedView(prefs.get(), DEFAULT_PREFS)))} />
-      <Zoom open={showCols} title={t('Columns')} origin={colsButton} onClose={() => setShowCols(false)} tools={csReload} focusOn="[data-column-filter]">
-        <ColumnPicker cols={every} order={pr.columns} hidden={hiddenNow} defaultHidden={DEFAULT_PREFS.hidden.concat(buyKeys)} onChange={setPrefs} first={ownKeys} />
+      <Zoom open={showCols} title={t('Columns')} origin={colsButton} onClose={() => setShowCols(false)} tools={<>{csReload}{defaultColumns}</>} focusOn="[data-column-filter]">
+        <ColumnPicker cols={every} order={pr.columns} hidden={hiddenNow} onChange={setPrefs} first={ownKeys} />
       </Zoom>
       {/* one rounded box: the header table on top, the rows below it in their own scroll box; both tables share the column
           widths and neither has a scrollbar of its own (they line up), the rows' bars lie in the gutters (GutterScrollbars) */}
