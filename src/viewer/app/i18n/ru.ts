@@ -1706,6 +1706,7 @@ export const RU: Record<string, string> = {
   'n/a': 'н/д',
   // the TR check of Summary (plan personal-perf-columns section 10)
   "this account's dollars do not add up to Fidelity's own numbers: off by {diff}, see TR check on Summary": 'доллары этого счёта не сходятся с числами Fidelity: расхождение {diff}, смотри проверку TR на сводке',
+  "this account's dollars do not add up to Fidelity's own numbers: off by {diff}; the TR check card of Summary is hidden by default, turn it on with Show TR check in Settings": 'доллары этого счёта не сходятся с числами Fidelity: расхождение {diff}; карточка проверки TR на сводке по умолчанию скрыта, включи её переключателем «Показывать проверку TR» в Настройках',
   'TR check': 'Проверка TR',
   'Show TR check': 'Показывать проверку TR',
   'Hide the TR check card on Summary': 'Скрыть карточку проверки TR на сводке',

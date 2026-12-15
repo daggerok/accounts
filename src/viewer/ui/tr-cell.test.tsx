@@ -5,6 +5,7 @@
 // the tooltip, "--" with the reason when there is none. Made-up data only (ticker DEMO, account A)
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import { setPrefs } from '../app/prefs';
 import type { Position } from '../../shared/model';
 import type { Txn } from '../../shared/transactions';
 
@@ -92,7 +93,11 @@ test('a cell of an account that does not add up starts with ≈ and its tooltip 
   </div>));
   const off = document.querySelector('[data-cell="off"] span')!;
   expect(off.textContent).toBe('≈ +11.20%');
-  expect(off.getAttribute('title')).toContain('off by -$35.00, see TR check on Summary');
+  expect(off.getAttribute('title')).toContain('off by -$35.00; the TR check card of Summary is hidden by default, turn it on with Show TR check in Settings');
+  expect(off.getAttribute('title')).not.toContain('see TR check on Summary');
+  await act(async () => setPrefs({ trCheck: true }));
+  expect(document.querySelector('[data-cell="off"] span')!.getAttribute('title')).toContain('off by -$35.00, see TR check on Summary');
+  await act(async () => setPrefs({ trCheck: false }));
   expect(document.querySelector('[data-cell="none"] span')!.textContent).toBe('--');
   await act(async () => root.unmount());
 });

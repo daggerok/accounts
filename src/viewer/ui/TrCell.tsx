@@ -3,6 +3,7 @@ import type { Position } from '../../shared/model';
 import type { TrPeriod } from '../app/total-return';
 import { trTitle } from './TrHints';
 import { t } from '../app/i18n';
+import { usePref } from './useStore';
 import { signedPct, signedUsd, tone } from '../app/format';
 
 /**
@@ -16,10 +17,11 @@ export function TrCell({ p, period, unit, off }: { p: Position; period: TrPeriod
   const c = p.tr?.[period];
   const v = (unit === 'pct' ? c?.pct : c?.usd) ?? null;
   const text = unit === 'pct' ? signedPct(v) : signedUsd(v);
+  const cardOn = usePref('trCheck');
   const marked = off !== undefined && v !== null;
   const title = trTitle(p, period);
   return (
-    <span className={tone(v)} title={marked ? `${title}\n${t("this account's dollars do not add up to Fidelity's own numbers: off by {diff}, see TR check on Summary", { diff: signedUsd(off) })}` : title}>
+    <span className={tone(v)} title={marked ? `${title}\n${cardOn ? t("this account's dollars do not add up to Fidelity's own numbers: off by {diff}, see TR check on Summary", { diff: signedUsd(off!) }) : t("this account's dollars do not add up to Fidelity's own numbers: off by {diff}; the TR check card of Summary is hidden by default, turn it on with Show TR check in Settings", { diff: signedUsd(off!) })}` : title}>
       {marked ? `≈ ${text}` : text}
     </span>
   );
