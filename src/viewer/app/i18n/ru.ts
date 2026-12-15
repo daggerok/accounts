@@ -1717,6 +1717,7 @@ export const RU: Record<string, string> = {
   '{n} rows of no known kind': '{n} строка неизвестного вида|{n} строки неизвестного вида|{n} строк неизвестного вида',
   '{n} missing': 'нет: {n}',
   'ours {ours}, reference {reference}': 'наше {ours}, эталон {reference}',
+  "the shares moved in or out at our closes differ from Fidelity's own value of them; {sums}": 'бумаги, переведённые на счёт или со счёта, по нашим ценам закрытия отличаются от оценки Fidelity; {sums}',
   'not every ticker has a number': 'не у каждого тикера есть число',
   'not read yet': 'ещё не прочитано',
   Ours: 'Наше',

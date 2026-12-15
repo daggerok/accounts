@@ -25,6 +25,7 @@ export interface TrCheckRow {
   reference: number | null; // Fidelity's balances and deposits: periodGain(series, trFlows, span).change
   diff: number | null;      // ours - reference
   flowsDiff: number | null; // All: the account's share moves at our closes - Fidelity's own value of them
+  movesOff: boolean;        // All: the share moves differ beyond the allowance, so the row is off even when the dollars add up
   state: 'ok' | 'off' | 'incomplete' | 'skipped';
   held: number;             // the dollars of the tickers with a position
   closed: number;           // the dollars of the tickers without one
@@ -139,7 +140,7 @@ export function trCheck(a: { account: Account; positions: readonly Position[]; i
   const { account, span, today, closeOn } = a;
   const n = account.number;
   const fid = perfChange(perfOf(a.perf, [n], FIDELITY_SPAN[span]));
-  const row: TrCheckRow = { account: n, span, ours: null, reference: null, diff: null, flowsDiff: null, state: 'skipped', held: 0, closed: 0, cash: 0, missing: [], unknown: 0, from: '', closedList: [], missingWhy: {}, fidelity: fid ? fid.change : null };
+  const row: TrCheckRow = { account: n, span, ours: null, reference: null, diff: null, flowsDiff: null, movesOff: false, state: 'skipped', held: 0, closed: 0, cash: 0, missing: [], unknown: 0, from: '', closedList: [], missingWhy: {}, fidelity: fid ? fid.change : null };
   const balance = account.balance;
   if (typeof balance !== 'number' || !Number.isFinite(balance)) return row;
   const series: Point[] = (a.history?.[n] ?? []).filter((p) => p.date < today).concat([{ date: today, value: balance }]);
@@ -199,13 +200,20 @@ export function trCheck(a: { account: Account; positions: readonly Position[]; i
   row.diff = cents(row.ours - row.reference);
   const tol = Math.max(1, 0.0001 * Math.abs(balance));
   const movesTol = Math.max(tol, 0.02 * moves.reduce((s, m) => s + Math.abs(m.value ?? 0), 0));
-  row.state = Math.abs(row.diff) <= tol && (span !== 'All' || row.flowsDiff === null || Math.abs(row.flowsDiff) <= movesTol) ? 'ok' : 'off';
+  row.movesOff = span === 'All' && row.flowsDiff !== null && Math.abs(row.flowsDiff) > movesTol;
+  row.state = Math.abs(row.diff) <= tol && !row.movesOff ? 'ok' : 'off';
   return row;
 }
 // Fidelity's own value of the account's share moves: the money moved (isFlow) less what it counted as put in
 const movedFidelityOf = (rows: readonly Txn[], account: string, life: { begin: number; deposits: number; withdrawals: number }, today: string): number =>
   rows.filter((t) => t.account === account && t.date <= today && isFlow(t)).reduce((s, t) => s + t.net, 0) - (life.begin + life.deposits - life.withdrawals);
 
+/** the number a cell of the card shows: the dollars difference, but when the dollars add up and only the share moves are
+ *  off, the moves' difference, so an off cell is never a red zero; `moves` says the number is the moves' one */
+export function trShown(r: Pick<TrCheckRow, 'diff' | 'flowsDiff' | 'movesOff'>): { v: number | null; moves: boolean } {
+  if (r.movesOff && r.diff !== null && Math.abs(r.diff) < 0.005) return { v: r.flowsDiff, moves: true };
+  return { v: r.diff, moves: false };
+}
 /** the accounts whose All row is 'off' */
 export function trOffAccounts(rows: readonly TrCheckRow[]): Set<string> {
   return new Set(rows.filter((r) => r.span === 'All' && r.state === 'off').map((r) => r.account));

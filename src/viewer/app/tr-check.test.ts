@@ -8,7 +8,7 @@ import type { Txn } from '../../shared/transactions';
 import type { History } from '../../shared/history';
 import type { Performance, PerfFlow } from '../../shared/performance';
 import { trIndex, withTr, type CloseOn } from './total-return';
-import { basisCheck, trBridge, trCheck, trFlows, trOffAccounts, withTrOff, type TrCheckSpan } from './tr-check';
+import { basisCheck, trBridge, trCheck, trFlows, trShown, trOffAccounts, withTrOff, type TrCheckSpan } from './tr-check';
 
 const today = '2026-12-14';
 const tx = (p: Partial<Txn>): Txn => ({ account: 'A', date: '', mnemonic: '', cat: '', sub: '', dir: '', symbol: 'DEMO', qty: 0, net: 0, desc: '', cancelled: false, ...p });
@@ -107,4 +107,13 @@ test('withTrOff: an account\'s difference on its positions, a merged line takes 
   const off = new Map([['A', -35], ['B', 50]]);
   const [a, b, c, cash] = withTrOff([pos('DEMO', 1, 1), { ...pos('DEMO', 1, 1, {}, 'C'), accounts: ['A', 'B', 'C'] }, pos('DEMO', 1, 1, {}, 'C'), { ...pos('SPAXX', 1, 1), kind: 'core' as const }], off);
   expect([a!.trOff, b!.trOff, c!.trOff, cash!.trOff]).toEqual([-35, 50, undefined, undefined]);
+});
+
+test('an off cell is never a red zero: when only the share moves are off the cell shows their difference', () => {
+  expect(trShown({ diff: 0, flowsDiff: -400.02, movesOff: true })).toEqual({ v: -400.02, moves: true });
+  expect(trShown({ diff: 12.5, flowsDiff: -400.02, movesOff: true })).toEqual({ v: 12.5, moves: false });
+  expect(trShown({ diff: 0, flowsDiff: 3, movesOff: false })).toEqual({ v: 0, moves: false });
+  expect(trShown({ diff: null, flowsDiff: null, movesOff: false })).toEqual({ v: null, moves: false });
+  const r = check(T19, 5200);
+  expect(r.movesOff).toBe(false);
 });

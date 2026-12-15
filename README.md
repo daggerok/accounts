@@ -54,7 +54,7 @@ Live: https://daggerok.github.io/accounts/
 - Cards: movers by % or $, accounts by value or P&L, upcoming dividends with DRIP to buy, tickers near a 52-week high or low, income
 - Balance chart with Line or Candles (W, M, Q, Y, in % or $), zoom and pan on desktop and phone
 - Combined or Separate view when Fidelity and the 401k are both ticked
-- TR check on Summary: the tickers' dollars add up to the account's result by Fidelity's own balances and deposits; an account that does not add up marks its TR numbers with ≈
+- TR check on Summary: the tickers' dollars add up to the account's result by Fidelity's own balances and deposits; an account that does not add up marks its TR numbers with ≈; when the dollars add up but the share moved in or out differ from Fidelity's own value, the red cell shows that difference instead of a zero
 - ⤢ opens any card or chart big
 
 **Positions**
@@ -119,7 +119,7 @@ Live: https://daggerok.github.io/accounts/
 - Карточки: лидеры роста и падения в % или $, счета по стоимости или P&L, ближайшие дивиденды с DRIP к докупке, тикеры у 52-недельного максимума или минимума, доход
 - График баланса: Линия или Свечи (W, M, Q, Y, в % или $), масштаб и сдвиг на компьютере и телефоне
 - Вид Combined или Separate, когда отмечены и Fidelity, и 401k
-- Проверка TR на сводке: доллары тикеров сходятся с результатом счёта по балансам и пополнениям Fidelity; счёт, который не сходится, помечает свои числа TR знаком ≈
+- Проверка TR на сводке: доллары тикеров сходятся с результатом счёта по балансам и пополнениям Fidelity; счёт, который не сходится, помечает свои числа TR знаком ≈; когда доллары сходятся, но переведённые бумаги отличаются от оценки Fidelity, красная ячейка показывает эту разницу, а не ноль
 - ⤢ открывает любую карточку или график на весь экран
 
 **Позиции**

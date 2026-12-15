@@ -10,7 +10,7 @@ import { periodLabel } from '../../shared/history';
 import { closes, transactions } from '../app/data';
 import { candleToday } from '../app/price-candles';
 import { trCloseOn, trIndex, trSymbol, withTr, type CloseOn } from '../app/total-return';
-import { TR_CHECK_SPANS, basisCheck, trBridge, trCheck, type TrCheckRow, type TrCheckSpan, type TrMissingWhy } from '../app/tr-check';
+import { TR_CHECK_SPANS, basisCheck, trBridge, trCheck, trShown, type TrCheckRow, type TrCheckSpan, type TrMissingWhy } from '../app/tr-check';
 import type { Txn } from '../../shared/transactions';
 import { t } from '../app/i18n';
 import { maskAccount, signedUsd } from '../app/format';
@@ -52,7 +52,10 @@ function DiffCell({ r }: { r: TrCheckRow }) {
     return <td className="num pl-3 text-right text-slate-400" title={names.join('\n')}>{t('{n} missing', { n: r.missing.length + (r.unknown ? 1 : 0) })}</td>;
   }
   // a difference is no profit or loss: muted when it adds up, red (the ✗ of the check) when it is off
-  return <MoneyCell v={r.diff} tint={r.state === 'off' ? 'loss' : 'text-muted'} title={t('ours {ours}, reference {reference}', { ours: signedUsd(r.ours), reference: signedUsd(r.reference) })} />;
+  const sums = t('ours {ours}, reference {reference}', { ours: signedUsd(r.ours), reference: signedUsd(r.reference) });
+  const shown = trShown(r);
+  const movesNote = t("the shares moved in or out at our closes differ from Fidelity's own value of them; {sums}", { sums });
+  return <MoneyCell v={shown.v} tint={r.state === 'off' ? 'loss' : 'text-muted'} title={r.movesOff ? movesNote : sums} />;
 }
 
 const name = (a: Account) => <AccountName name={a.name} mask={maskAccount(a.number)} hint={[a.number, a.group, a.type].filter(Boolean).join(' · ')} />;
