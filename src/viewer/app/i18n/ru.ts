@@ -1061,6 +1061,7 @@ export const RU: Record<string, string> = {
   Tax: 'Налог',
   'Tax-deferred': 'Налог отложен',
   'Pending': 'Ожидается',
+  'Latest': 'Последний день',
   'No data': 'Нет данных',
   'Likely qualified': 'Вероятно квалиф.',
   "{symbol}: all {n} of its dividend payments are qualified by Fidelity's tax info; this year's are preliminary until the 1099": '{symbol}: по налоговой информации Fidelity все {n} выплат квалифицированные; выплаты этого года предварительные до 1099',

@@ -39,7 +39,13 @@ test('headers: Pending over its lines, Paid over its days; pending lines are mut
   expect(pending.className).toContain('text-muted');
   expect(pending.className).not.toContain('font-semibold');
   expect(pending.className).not.toContain('bg-amber');
-  expect(rows[5]!.className).not.toContain('font-semibold');
+  // today's paid line is bold under a day header that says Today; an older day is plain
+  expect(rows[5]!.className).toContain('font-semibold');
+  expect(rows[5]!.className).toContain('var(--brand)');
+  expect(rows[7]!.className).not.toContain('var(--brand)');
+  expect(rows[4]!.textContent).toContain('Today');
+  expect(rows[7]!.className).not.toContain('font-semibold');
+  expect(rows[6]!.textContent).not.toContain('Today');
   expect(document.querySelector('[data-activity-pending]')!.textContent).toContain('$1.33');
   await act(async () => { root.unmount(); });
 });

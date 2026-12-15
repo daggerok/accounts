@@ -69,7 +69,7 @@ Live: https://daggerok.github.io/accounts/
 
 **Activity**
 - Dividends and interest, one line a payment: DRIP bought, cash left, foreign tax and ADR fee
-- Pending dividends form their own quiet group with a count and a total above the paid ones; paid dividends are grouped by day
+- Pending dividends form their own quiet group with a count and a total above the paid ones; paid dividends are grouped by day, the newest day in bold under a Today or Latest header
 - Qualified, non-qualified, tax-free, tax-deferred marks, totals line, periods and filters
 
 **Watchlists**
@@ -131,7 +131,7 @@ Live: https://daggerok.github.io/accounts/
 
 **Операции**
 - Дивиденды и проценты, одна строка на выплату: купленное по DRIP, остаток наличными, иностранный налог и сбор ADR
-- Ожидаемые дивиденды образуют отдельную тихую группу со счётчиком и суммой над выплаченными; выплаченные сгруппированы по дням
+- Ожидаемые дивиденды образуют отдельную тихую группу со счётчиком и суммой над выплаченными; выплаченные сгруппированы по дням, новейший день жирным под заголовком Today или Latest
 - Отметки qualified, non-qualified, tax-free, tax-deferred, строка итогов, периоды и фильтры
 
 **Списки наблюдения**
