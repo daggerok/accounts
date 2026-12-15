@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-import { DEFAULT_PREFS, type Prefs } from './prefs';
+import type { Prefs } from './prefs';
 
 // The ready screens of the 🔍 panel (owner 2026-12-14): each one is a view of the Positions table, a set of filters, a
 // sort and the columns it needs, applied in one press. The rules live here, the panel only draws the buttons
@@ -45,7 +45,7 @@ export const liveFilters = (filters: Record<string, string>): Record<string, str
 /** a screen as the keys of Positions it sets: it replaces the filters and the search (a screen is the whole view), the
  * other hidden columns stay as they are; a screen with no sort (owner 2026-12-15: "we also should be able to remove sort order")
  * leaves the sort of the page alone: `current` is the sort Positions has now */
-export function viewOf(def: ScreenDef, hidden: readonly string[], current: ScreenView['sort'] = DEFAULT_PREFS.sort): ScreenView {
+export function viewOf(def: ScreenDef, hidden: readonly string[], current: ScreenView['sort']): ScreenView {
   const sort = def.sort ?? current;
   return { tab: 'positions', search: '', filters: liveFilters(def.filters), sort: { key: sort.key, dir: sort.dir }, hidden: shown(hidden, def.show) };
 }

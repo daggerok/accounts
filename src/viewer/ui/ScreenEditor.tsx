@@ -66,13 +66,13 @@ export function ScreenEditor({ id, def, changed, own, onChange, onReset, onSave,
       <div className={row}>
         <span className="self-start pt-1 text-muted">{t('Columns shown')}</span>
         <div className="flex flex-wrap items-center gap-1" data-shown>
+          <ColumnSelect plus label={t('Add column')} keys={left} onPick={(k) => onChange(addShown(def, k))} />
           {def.show.map((k) => (
             <span key={k} className="inline-flex items-center gap-1 rounded-full bg-slate-100 py-0.5 pl-1 pr-2.5 dark:bg-slate-800">
               <RemoveButton small label={`${t('Remove')} ${columnLabel(k)}`} onClick={() => onChange(dropShown(def, k))} />
               {columnLabel(k)}
             </span>
           ))}
-          <ColumnSelect plus label={t('Add column')} keys={left} onPick={(k) => onChange(addShown(def, k))} />
         </div>
       </div>
       {(changed || own) && (
