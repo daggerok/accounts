@@ -4,9 +4,9 @@
 import { expect, test } from 'bun:test';
 import { RU } from './i18n/ru';
 const SORT = { key: 'marketCap', dir: -1 } as const; // the sort Positions has when the screen sets none
-import { addShown, allScreens, asDef, clearedView, takeBefore, appliedScreen, asDrafts, asOwn, cleanName, defOf, DRIPS_DEF, dropFilter, dropShown, liveFilters, newOwnId, READY_SCREENS, sameDef, screenApplied, setFilter, tabAlias, ALIAS_MAX, viewOf, withDraft } from './screens';
+import { addShown, allScreens, NO_TRAP_DEF, TRAP_DEF, asDef, clearedView, takeBefore, appliedScreen, asDrafts, asOwn, cleanName, defOf, DRIPS_DEF, dropFilter, dropShown, liveFilters, newOwnId, READY_SCREENS, sameDef, screenApplied, setFilter, tabAlias, ALIAS_MAX, viewOf, withDraft } from './screens';
 
-const drips = READY_SCREENS()[0]!;
+const drips = READY_SCREENS().find((s) => s.id === 'drips')!;
 
 test('the DRIPs screen filters, sorts and shows the DRIP columns, other hidden columns stay hidden', () => {
   const v = viewOf(DRIPS_DEF, ['dripAdj', 'dripAdjUsd', 'drip', 'dripUsd', 'dividendAmount', 'beta', 'dripMin'], SORT);
@@ -58,7 +58,7 @@ test('Save as: an own screen gets the next free id, never one of a deleted scree
   expect(newOwnId([])).toBe('own-1');
   const own = [{ id: 'own-1', name: 'A', def: DRIPS_DEF }, { id: 'own-3', name: 'B', def: DRIPS_DEF }];
   expect(newOwnId(own)).toBe('own-4');
-  expect(allScreens(own).map((s) => [s.id, s.own])).toEqual([['drips', false], ['own-1', true], ['own-3', true]]);
+  expect(allScreens(own).map((s) => [s.id, s.own])).toEqual([['drips', false], ['trap', false], ['no-trap', false], ['own-1', true], ['own-3', true]]);
   expect(cleanName('  Mine  ')).toBe('Mine');
   expect(cleanName('x'.repeat(60))).toHaveLength(40);
   expect(cleanName('   ')).toBe('');
@@ -149,4 +149,15 @@ test('a screen with no sort leaves the sort of the page alone: applied, compared
   expect(screenApplied(none, { ...viewOf(none, [], { key: 'beta', dir: -1 }) })).toBe(true);
   expect(asDef({ filters: {}, sort: null, show: [] })).toEqual({ filters: {}, sort: null, show: [] });
   expect(asDef({ filters: {}, show: [] })).toBeNull();
+});
+
+test('the trap screens: Dividends Trap and No Dividends Trap are opposites on Dist. rate and Total %', () => {
+  expect(READY_SCREENS().map((s) => [s.id, s.alias])).toEqual([['drips', 'DRIPs'], ['trap', 'DivTrap'], ['no-trap', 'NoTrap']]);
+  expect(TRAP_DEF.filters).toEqual({ distRate: '>8', totalGlPct: '<-10' });
+  expect(TRAP_DEF.sort).toEqual({ key: 'totalGlPct', dir: 1 });
+  expect(NO_TRAP_DEF.filters).toEqual({ dividendAmount: '>0', distRate: '..8', totalGlPct: '-10..' });
+  expect(NO_TRAP_DEF.sort).toEqual({ key: 'distRate', dir: -1 });
+  for (const s of READY_SCREENS()) expect(s.alias.length).toBeLessThanOrEqual(ALIAS_MAX);
+  expect(RU['Dividends Trap']).toBeTruthy();
+  expect(RU['No Dividends Trap']).toBeTruthy();
 });
