@@ -43,7 +43,7 @@ export function ScreensPanel({ open, onClose }: { open: boolean; onClose: () => 
                 const now = prefs.get();
                 // what this screen turns on is recorded, so Clear Filters undoes only that; a screen applied over another adds to it
                 const before = takeBefore(def, now, appliedScreen(now.screensOwn, now.screenDrafts, now) ? now.screenBefore : null);
-                animate(() => setPrefs({ ...viewOf(def, now.hidden), screenBefore: before }));
+                animate(() => setPrefs({ ...viewOf(def, now.hidden, now.sort), screenBefore: before }));
                 onClose();
               }}>
               <ScreenEditor id={s.id} def={def} changed={!sameDef(def, s.def)} own={s.own} onChange={(d) => edit(s, d)}

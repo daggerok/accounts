@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-import type { Prefs } from './prefs';
+import { DEFAULT_PREFS, type Prefs } from './prefs';
 
 // The ready screens of the 🔍 panel (owner 2026-12-14): each one is a view of the Positions table, a set of filters, a
 // sort and the columns it needs, applied in one press. The rules live here, the panel only draws the buttons
@@ -12,7 +12,7 @@ const shown = (hidden: readonly string[], keys: readonly string[]): string[] => 
 
 /** what a screen sets and the owner can edit (owner 2026-12-14: "we should be able to change it"): the filters by column
  * key, the sort and the columns it turns on; the page is always Positions and the search is empty */
-export interface ScreenDef { filters: Record<string, string>; sort: { key: string; dir: 1 | -1 }; show: string[] }
+export interface ScreenDef { filters: Record<string, string>; sort: { key: string; dir: 1 | -1 } | null; show: string[] }
 
 /** a screen of the list: a ready one lives in code, an own one (Save as) in the browser */
 export interface Screen { id: string; name: string; own: boolean; def: ScreenDef; alias?: string }
@@ -43,10 +43,14 @@ export const liveFilters = (filters: Record<string, string>): Record<string, str
 };
 
 /** a screen as the keys of Positions it sets: it replaces the filters and the search (a screen is the whole view), the
- * other hidden columns stay as they are */
-export function viewOf(def: ScreenDef, hidden: readonly string[]): ScreenView {
-  return { tab: 'positions', search: '', filters: liveFilters(def.filters), sort: { key: def.sort.key, dir: def.sort.dir }, hidden: shown(hidden, def.show) };
+ * other hidden columns stay as they are; a screen with no sort (owner 2026-12-15: "we also should be able to remove sort order")
+ * leaves the sort of the page alone: `current` is the sort Positions has now */
+export function viewOf(def: ScreenDef, hidden: readonly string[], current: ScreenView['sort'] = DEFAULT_PREFS.sort): ScreenView {
+  const sort = def.sort ?? current;
+  return { tab: 'positions', search: '', filters: liveFilters(def.filters), sort: { key: sort.key, dir: sort.dir }, hidden: shown(hidden, def.show) };
 }
+
+const sameSort = (a: ScreenDef['sort'], b: ScreenDef['sort']): boolean => (a === null || b === null ? a === b : a.key === b.key && a.dir === b.dir);
 
 const sameFilters = (a: Record<string, string>, b: Record<string, string>): boolean => {
   const ka = Object.keys(a).sort();
@@ -55,7 +59,7 @@ const sameFilters = (a: Record<string, string>, b: Record<string, string>): bool
 
 /** two definitions are the same screen: the same filters (empty rows count for nothing), sort and columns, in any order of the columns */
 export function sameDef(a: ScreenDef, b: ScreenDef): boolean {
-  return sameFilters(liveFilters(a.filters), liveFilters(b.filters)) && a.sort.key === b.sort.key && a.sort.dir === b.sort.dir
+  return sameFilters(liveFilters(a.filters), liveFilters(b.filters)) && sameSort(a.sort, b.sort)
     && a.show.length === b.show.length && a.show.every((k) => b.show.indexOf(k) >= 0);
 }
 
@@ -63,7 +67,7 @@ export function sameDef(a: ScreenDef, b: ScreenDef): boolean {
  * (another hidden column changes nothing); a change by hand turns it off */
 export function screenApplied(def: ScreenDef, now: ScreenView): boolean {
   return now.tab === 'positions' && now.search === '' && sameFilters(now.filters, liveFilters(def.filters))
-    && now.sort.key === def.sort.key && now.sort.dir === def.sort.dir && def.show.every((k) => now.hidden.indexOf(k) < 0);
+    && (def.sort === null || (now.sort.key === def.sort.key && now.sort.dir === def.sort.dir)) && def.show.every((k) => now.hidden.indexOf(k) < 0);
 }
 
 /** the longest tab text of a screen, in letters (owner 2026-12-14: "we will give some short aliases to them, so our design
@@ -106,11 +110,11 @@ export function clearedView(p: Pick<Prefs, 'screensOwn' | 'screenDrafts' | 'scre
   if (!shown) return { search: '', filters: {} };
   const def = defOf(shown, p.screenDrafts);
   const before = p.screenBefore ?? { on: def.show.filter((k) => standard.hidden.indexOf(k) >= 0), sort: standard.sort };
-  const sameSort = p.sort.key === def.sort.key && p.sort.dir === def.sort.dir;
+  const ownSort = def.sort !== null && p.sort.key === def.sort.key && p.sort.dir === def.sort.dir;
   return {
     search: '', filters: {}, screenBefore: null,
     hidden: p.hidden.concat(before.on.filter((k) => p.hidden.indexOf(k) < 0)),
-    sort: sameSort ? { key: before.sort.key, dir: before.sort.dir } : p.sort,
+    sort: ownSort ? { key: before.sort.key, dir: before.sort.dir } : p.sort,
   };
 }
 
@@ -161,9 +165,9 @@ export function asDef(v: unknown): ScreenDef | null {
   const filters: Record<string, string> = {};
   Object.keys(d.filters).forEach((k) => { const x = (d.filters as Record<string, unknown>)[k]; if (typeof x === 'string') filters[k] = x; });
   const s = d.sort as ScreenDef['sort'] | undefined;
-  if (!s || typeof s.key !== 'string' || (s.dir !== 1 && s.dir !== -1)) return null;
+  if (s !== null && (!s || typeof s.key !== 'string' || (s.dir !== 1 && s.dir !== -1))) return null;
   const show = Array.isArray(d.show) ? d.show.filter((x): x is string => typeof x === 'string') : [];
-  return { filters, sort: { key: s.key, dir: s.dir }, show };
+  return { filters, sort: s === null ? null : { key: s.key, dir: s.dir }, show };
 }
 
 export function asDrafts(v: unknown): Record<string, ScreenDef> {

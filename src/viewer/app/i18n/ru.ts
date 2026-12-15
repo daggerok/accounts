@@ -1001,6 +1001,8 @@ export const RU: Record<string, string> = {
   'Add column': 'Добавить колонку',
   'Sort column': 'Колонка сортировки',
   'Ascending': 'По возрастанию',
+  'Add sort': 'Добавить сортировку',
+  'Remove sort': 'Убрать сортировку',
   'Descending': 'По убыванию',
   'Screen name': 'Название скринера',
   'Save as': 'Сохранить как',

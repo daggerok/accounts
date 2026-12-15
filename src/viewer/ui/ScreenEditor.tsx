@@ -5,6 +5,7 @@ import { addShown, dropFilter, dropShown, setFilter, type ScreenDef } from '../a
 import { ColumnSelect, FIELD_CLASS } from './ColumnSelect';
 import { columnLabel, COLUMNS } from './position-cols';
 import { pillStyle, roundClass } from './Pills';
+import { RemoveButton } from './RemoveButton';
 import { ArrowDownIcon, ArrowUpIcon } from './icons';
 
 const BTN = 'hit rounded-md px-2 py-0.5 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800';
@@ -31,9 +32,9 @@ export function ScreenEditor({ id, def, changed, own, onChange, onReset, onSave,
         <div className="flex flex-col gap-1">
           {filters.map((k) => (
             <div key={k} className="flex items-center gap-2" data-filter={k}>
+              <RemoveButton label={`${t('Remove')} ${columnLabel(k)}`} onClick={() => onChange(dropFilter(def, k))} />
               <span className="w-28 flex-none truncate">{columnLabel(k)}</span>
               <input className={`${FIELD_CLASS} min-w-0 flex-1`} aria-label={`${t('Filter of')} ${columnLabel(k)}`} value={def.filters[k]} onChange={(e) => onChange(setFilter(def, k, e.target.value))} />
-              <button type="button" className={BTN} aria-label={`${t('Remove')} ${columnLabel(k)}`} title={t('Remove')} onClick={() => onChange(dropFilter(def, k))}>✕</button>
             </div>
           ))}
           <div><ColumnSelect plus label={t('Add filter')} keys={free} onPick={(k) => onChange(setFilter(def, k, ''))} /></div>
@@ -42,21 +43,33 @@ export function ScreenEditor({ id, def, changed, own, onChange, onReset, onSave,
       <div className={row}>
         <span className="text-muted">{t('Sort')}</span>
         <div className="flex items-center gap-2">
-          <ColumnSelect label={t('Sort column')} keys={KEYS()} value={def.sort.key} onPick={(k) => onChange({ ...def, sort: { key: k, dir: def.sort.dir } })} />
-{/* both directions are drawn, the chosen one filled (owner 2026-12-15: "for sort we must see icon arrow up and then arrow down") */}
-          {([1, -1] as const).map((d) => (
-            <button key={d} type="button" data-sort-dir={d} aria-pressed={def.sort.dir === d} className={roundClass(def.sort.dir === d)} style={pillStyle(def.sort.dir === d)}
-              aria-label={d === 1 ? t('Ascending') : t('Descending')} title={d === 1 ? t('Ascending') : t('Descending')}
-              onClick={() => onChange({ ...def, sort: { key: def.sort.key, dir: d } })}>{d === 1 ? <ArrowUpIcon /> : <ArrowDownIcon />}</button>
-          ))}
+          {def.sort === null ? (
+            <ColumnSelect plus label={t('Add sort')} keys={KEYS()} onPick={(k) => onChange({ ...def, sort: { key: k, dir: 1 } })} />
+          ) : (() => {
+            const sort = def.sort;
+            return (
+              <>
+                {/* every click target sits on the left (owner 2026-12-15: "all click we must do primarily on left") */}
+                <RemoveButton label={t('Remove sort')} onClick={() => onChange({ ...def, sort: null })} />
+                <ColumnSelect label={t('Sort column')} keys={KEYS()} value={sort.key} onPick={(k) => onChange({ ...def, sort: { key: k, dir: sort.dir } })} />
+                {/* both directions are drawn, the chosen one filled (owner 2026-12-15: "for sort we must see icon arrow up and then arrow down") */}
+                {([1, -1] as const).map((d) => (
+                  <button key={d} type="button" data-sort-dir={d} aria-pressed={sort.dir === d} className={roundClass(sort.dir === d)} style={pillStyle(sort.dir === d)}
+                    aria-label={d === 1 ? t('Ascending') : t('Descending')} title={d === 1 ? t('Ascending') : t('Descending')}
+                    onClick={() => onChange({ ...def, sort: { key: sort.key, dir: d } })}>{d === 1 ? <ArrowUpIcon /> : <ArrowDownIcon />}</button>
+                ))}
+              </>
+            );
+          })()}
         </div>
       </div>
       <div className={row}>
         <span className="self-start pt-1 text-muted">{t('Columns shown')}</span>
         <div className="flex flex-wrap items-center gap-1" data-shown>
           {def.show.map((k) => (
-            <span key={k} className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 dark:bg-slate-800">{columnLabel(k)}
-              <button type="button" className="hit text-muted" aria-label={`${t('Remove')} ${columnLabel(k)}`} title={t('Remove')} onClick={() => onChange(dropShown(def, k))}>✕</button>
+            <span key={k} className="inline-flex items-center gap-1 rounded-full bg-slate-100 py-0.5 pl-1 pr-2.5 dark:bg-slate-800">
+              <RemoveButton small label={`${t('Remove')} ${columnLabel(k)}`} onClick={() => onChange(dropShown(def, k))} />
+              {columnLabel(k)}
             </span>
           ))}
           <ColumnSelect plus label={t('Add column')} keys={left} onPick={(k) => onChange(addShown(def, k))} />
