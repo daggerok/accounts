@@ -36,7 +36,7 @@ export interface Account {
 export type PositionKind = 'position' | 'core' | 'pending';
 
 /** one TR cell as the viewer puts it on a position (app/total-return.ts TrCell) */
-export interface TrCellLike { usd: number | null; pct: number | null; base: number | null; from: string | null; clamped: boolean; why: string; day?: string; parts?: Record<string, number> }
+export interface TrCellLike { usd: number | null; pct: number | null; base: number | null; from: string | null; clamped: boolean; why: string; day?: string; parts?: Record<string, number>; merger?: { day: string; cusip: string; old: string; carried: boolean } }
 
 export interface Position {
   account: string; // account number

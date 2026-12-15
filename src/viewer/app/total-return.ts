@@ -5,7 +5,8 @@
 // ticker, a dividend is a result (also when it is reinvested, then the reinvestment is a buy), shares moved with no money
 // count at the close of their move day. The current holding starts at the first buy of the shares held now; a period
 // longer than the holding gives the number of All (the clamp). The percent is Modified Dietz over the money from
-// outside the ticker. Pure: no date rule of a period lives here, trBaseDay asks shared/history.ts periodBefore
+// outside the ticker. Pure: no date rule of a period lives here, trBaseDay asks shared/history.ts periodBefore. Shares
+// that came from a merger keep the rows of the security they replaced (plan tr-mergers-link)
 import type { Txn } from '../../shared/transactions';
 import type { Position } from '../../shared/model';
 import { addDays } from '../../shared/dates';
@@ -18,7 +19,7 @@ export type TrPeriod = (typeof TR_SET)[number];
 export const TR_PERIODS: readonly TrPeriod[] = ALL_PERIODS.filter((p): p is TrPeriod => (TR_SET as readonly string[]).indexOf(p) >= 0);
 /** the base day of a period: the day before Summary's start day (periodBefore); '' for All */
 export const trBaseDay = (period: TrPeriod, today: string): string => (period === 'All' ? '' : addDays(periodBefore(period, today), -1));
-export type TrRowKind = 'trade' | 'reinvest' | 'income' | 'inkind' | 'corporate' | 'none';
+export type TrRowKind = 'trade' | 'reinvest' | 'income' | 'inkind' | 'mergerOut' | 'mergerIn' | 'corporate' | 'none';
 /** the codes of rows that move shares with no money besides ZZ BY and ZZ SL TFR: [category, subcategory, mnemonic]
  *  (plan section 6.3, decision rule D3) */
 export const TR_MOVE_CODES: ReadonlyArray<readonly [string, string, string]> = [];
@@ -34,11 +35,20 @@ export function trIsMove(t: Txn): boolean {
   return isShareTransfer(t) || (!t.cancelled && t.qty !== 0 && t.net === 0 && TR_MOVE_CODES.some(([c, s, m]) => t.cat === c && t.sub === s && t.mnemonic === m));
 }
 
-/** section 3.1, the first line of its table that fits: cancelled or isFlow -> 'none', trIsMove -> 'inkind', then
- *  trade, reinvest, income, corporate, else 'none' */
+// a merger row of Fidelity: [category, subcategory, mnemonic] (plan tr-mergers-link, section 2 fact 5)
+const isMergerRow = (t: Txn): boolean => t.cat === 'IA' && t.sub === 'MR' && t.mnemonic === 'MER';
+const MER_FROM = /\bMER FROM ([0-9A-Z]{9})#REOR/;
+/** the cusip of the security a merger in-row replaced, read from its text 'MERGER MER FROM 000000000#REOR ...'; null for any other text */
+export const trMergerFrom = (t: Pick<Txn, 'desc'>): string | null => MER_FROM.exec(t.desc)?.[1] ?? null;
+
+/** section 3.1 of plan personal-perf-columns and 4.1 of plan tr-mergers-link, the first line of the table that fits:
+ *  cancelled or isFlow -> 'none', trIsMove -> 'inkind', mergerOut, mergerIn, then trade, reinvest, income, corporate,
+ *  else 'none' */
 export function trRowKind(t: Txn): TrRowKind {
   if (t.cancelled || isFlow(t)) return 'none';
   if (trIsMove(t)) return 'inkind';
+  if (isMergerRow(t) && t.qty < 0) return 'mergerOut';
+  if (isMergerRow(t) && t.qty > 0 && t.net === 0) return 'mergerIn';
   if (t.qty !== 0 && t.net !== 0) return t.cat === 'DV' ? 'reinvest' : 'trade';
   if (t.qty === 0 && t.net !== 0) return 'income';
   if (t.qty !== 0 && t.net === 0) return 'corporate';
@@ -54,16 +64,37 @@ export const trSymbol = (s: string): string => s.trim().replace(/\*+$/, '');
 export const trKey = (t: Pick<Txn, 'symbol' | 'cusip'>): string => trSymbol(t.symbol) || (t.cusip ? `#${t.cusip.trim()}` : '');
 
 /** trKey -> its rows that are not 'none', oldest first (the order of the store kept inside a day); a row whose key
- *  is '' is in no ledger */
+ *  is '' is in no ledger. The chain (plan tr-mergers-link section 4.2): a ticker whose merger in-rows name an old cusip
+ *  also takes the rows of every other key that carries that cusip, the old rows first inside a day; one step deep, and
+ *  the '#' keys keep their own lists */
 export function trIndex(rows: readonly Txn[]): Map<string, Txn[]> {
   const out = new Map<string, Txn[]>();
+  const keysOf = new Map<string, string[]>();
   rows.forEach((t) => {
     const key = trKey(t);
     if (!key || trRowKind(t) === 'none') return;
     const list = out.get(key);
     if (list) list.push(t); else out.set(key, [t]);
+    const cusip = (t.cusip ?? '').trim();
+    if (!cusip) return;
+    const keys = keysOf.get(cusip);
+    if (!keys) keysOf.set(cusip, [key]); else if (keys.indexOf(key) < 0) keys.push(key);
   });
   out.forEach((list, key) => { out.set(key, oldestFirst(list, (t) => t.date)); });
+  const chained = new Map<string, Txn[]>();
+  out.forEach((list, key) => {
+    if (key.charAt(0) === '#') return;
+    const oldKeys: string[] = [];
+    list.forEach((t) => {
+      if (trRowKind(t) !== 'mergerIn') return;
+      const from = trMergerFrom(t);
+      if (from) (keysOf.get(from) ?? []).forEach((k) => { if (k !== key && oldKeys.indexOf(k) < 0) oldKeys.push(k); });
+    });
+    if (!oldKeys.length) return;
+    const old = oldKeys.reduce<Txn[]>((acc, k) => acc.concat(out.get(k) ?? []), []);
+    chained.set(key, oldestFirst(old.concat(list), (t) => t.date));
+  });
+  chained.forEach((list, key) => { out.set(key, list); });
   return out;
 }
 // by day, the order of the store kept inside a day
@@ -77,8 +108,9 @@ export type CloseOn = (symbol: string, day: string) => number | null;
 /** the rows of a ticker in a scope: those of `accounts`, dated on or before `today`; `all` holds the ticker's rows of
  *  EVERY account, the pairs of inkind rows (section 3.1) are found over all of them; a pair with both sides in the
  *  scope is dropped; an inkind row whose partner is outside it gets `pairDay`, the earlier day of the pair; an inkind
- *  row with no pair has no `pairDay` */
-export interface TrRow { t: Txn; kind: Exclude<TrRowKind, 'none'>; dq: number; pairDay?: string }
+ *  row with no pair has no `pairDay`; a pair needs the same trKey on both sides; last, trMergers decides each merger */
+export interface TrMerger { cusip: string; old: string; carried: boolean } // old: the old ticker when a row of the old security has a symbol, else ''
+export interface TrRow { t: Txn; kind: Exclude<TrRowKind, 'none'>; dq: number; pairDay?: string; merger?: TrMerger }
 export function trLedger(all: readonly Txn[] | undefined, accounts: ReadonlySet<string>, today: string): TrRow[] {
   // 1. every row of the ticker that counts, in the order of `all`
   const rows: TrRow[] = [];
@@ -97,22 +129,62 @@ export function trLedger(all: readonly Txn[] | undefined, accounts: ReadonlySet<
     for (let j = i + 1; j < moves.length; j++) {
       const b = moves[j]!;
       if (dayGap(a.t.date, b.t.date) > TR_PAIR_DAYS) break;
-      if (mate.has(b) || b.t.account === a.t.account || Math.abs(a.dq + b.dq) >= ZERO) continue;
+      if (mate.has(b) || b.t.account === a.t.account || trKey(b.t) !== trKey(a.t) || Math.abs(a.dq + b.dq) >= ZERO) continue;
       mate.set(a, b);
       mate.set(b, a);
       break;
     }
   });
   // 3. no groups: rule P-B is not built (plan section 6.3, D2). 4. the rows of the scope, a pair inside it dropped
-  return rows.filter((r) => accounts.has(r.t.account)).reduce<TrRow[]>((out, r) => {
+  const scoped = rows.filter((r) => accounts.has(r.t.account)).reduce<TrRow[]>((out, r) => {
     const other = mate.get(r);
     if (!other) out.push(r);
     else if (!accounts.has(other.t.account)) out.push({ ...r, pairDay: r.t.date < other.t.date ? r.t.date : other.t.date });
     return out;
   }, []);
+  // 5. the mergers: carried or fresh (plan tr-mergers-link section 4.3)
+  return trMergers(scoped, rows);
 }
 
-export type TrWhy = 'ok' | 'noRows' | 'qty' | 'uncovered' | 'corporate' | 'inkind' | 'noClose' | 'noValue';
+const LEG_KINDS: ReadonlyArray<TrRow['kind']> = ['trade', 'reinvest', 'income', 'mergerOut'];
+/** section 4.3 of plan tr-mergers-link: the merger in-rows of `scoped` grouped by the old cusip their text names. A
+ *  group is carried when each in-row has a merger out-row of the same account and day in its leg (the rows of the old
+ *  security in the scope), the leg holds only money rows and its shares sum to 0: every row stays and the in-rows get
+ *  `merger`. Else it is fresh: the leg is dropped and each in-row becomes shares from outside (`inkind`) */
+export function trMergers(scoped: readonly TrRow[], every: readonly TrRow[]): TrRow[] {
+  const groups = new Map<string, TrRow[]>();
+  scoped.forEach((r) => {
+    if (r.kind !== 'mergerIn') return;
+    const c = trMergerFrom(r.t) ?? '';
+    const g = groups.get(c);
+    if (g) g.push(r); else groups.set(c, [r]);
+  });
+  if (!groups.size) return scoped.slice();
+  const drop = new Set<TrRow>();
+  const mark = new Map<TrRow, TrMerger>();
+  groups.forEach((ins, cusip) => {
+    const own = ins.map((r) => trKey(r.t));
+    const oldKeys: string[] = [];
+    if (cusip) every.forEach((r) => {
+      const k = trKey(r.t);
+      if ((r.t.cusip ?? '').trim() === cusip && own.indexOf(k) < 0 && oldKeys.indexOf(k) < 0) oldKeys.push(k);
+    });
+    const leg = cusip ? scoped.filter((r) => ins.indexOf(r) < 0 && ((r.t.cusip ?? '').trim() === cusip || oldKeys.indexOf(trKey(r.t)) >= 0)) : [];
+    const carried = !!cusip
+      && ins.every((m) => leg.some((o) => o.kind === 'mergerOut' && o.t.account === m.t.account && o.t.date === m.t.date))
+      && leg.every((r) => LEG_KINDS.indexOf(r.kind) >= 0)
+      && Math.abs(leg.reduce((s, r) => s + r.dq, 0)) <= QTY_SLACK;
+    if (!carried) leg.forEach((r) => drop.add(r));
+    const merger: TrMerger = { cusip, old: oldKeys.find((k) => k.charAt(0) !== '#') ?? '', carried };
+    ins.forEach((m) => mark.set(m, merger));
+  });
+  return scoped.filter((r) => !drop.has(r)).map((r) => {
+    const m = mark.get(r);
+    return !m ? r : m.carried ? { ...r, merger: m } : { ...r, kind: 'inkind' as const, merger: m };
+  });
+}
+
+export type TrWhy = 'ok' | 'noRows' | 'qty' | 'uncovered' | 'corporate' | 'merger' | 'mergerPeriod' | 'inkind' | 'noClose' | 'noValue';
 export interface TrCell {
   usd: number | null;      // rounded to cents
   pct: number | null;      // percent units, not rounded
@@ -120,8 +192,9 @@ export interface TrCell {
   from: string | null;     // H when clamped, else B
   clamped: boolean;
   why: TrWhy;
-  day?: string;            // the day the tooltip names for corporate, inkind, noClose
+  day?: string;            // the day the tooltip names for corporate, merger, mergerPeriod, inkind, noClose
   parts?: { start: number; value: number; bought: number; sold: number; income: number; reinvested: number; moved: number };
+  merger?: TrMerger & { day: string }; // an ok cell: the last merger inside the period
 }
 
 const cents = (x: number): number => Math.round(x * 100) / 100;
@@ -161,12 +234,15 @@ export function totalReturn(a: { symbol: string; rows: readonly TrRow[]; qty: nu
   const first = rows.find((r) => r.dq !== 0 && r.t.date >= H);
   const corporate = inside.find((r) => r.kind === 'corporate' && !(clamped && r.dq > 0 && r !== first));
   if (corporate) return none('corporate', { from, clamped, day: corporate.t.date });
+  // a merger row inside a period that is not clamped: the old shares have no start price (plan tr-mergers-link 4.4)
+  const merged = clamped ? undefined : inside.find((r) => r.kind === 'mergerIn' || r.kind === 'mergerOut');
+  if (merged) return none('mergerPeriod', { from, clamped, day: merged.t.date });
   // 7. a move: at its own price, else at the close of its move day
   const priceOf = new Map<TrRow, number>();
   for (const r of inside) {
     if (r.kind !== 'inkind') continue;
     const price = r.t.price !== undefined && r.t.price > 0 ? r.t.price : closeOn(symbol, r.pairDay ?? r.t.date);
-    if (price === null || !Number.isFinite(price)) return none('inkind', { from, clamped, day: r.t.date });
+    if (price === null || !Number.isFinite(price)) return none(r.merger ? 'merger' : 'inkind', { from, clamped, day: r.t.date });
     priceOf.set(r, price);
   }
   // 8. the start value
@@ -185,7 +261,7 @@ export function totalReturn(a: { symbol: string; rows: readonly TrRow[]; qty: nu
     const w = r.t.date <= from ? 1 : dietzWeight(r.t.date, from, today);
     let usd = 0;
     let put = 0;
-    if (r.kind === 'trade') { usd = r.t.net; put = -r.t.net; if (r.t.net < 0) parts.bought -= r.t.net; else parts.sold += r.t.net; }
+    if (r.kind === 'trade' || r.kind === 'mergerOut') { usd = r.t.net; put = -r.t.net; if (r.t.net < 0) parts.bought -= r.t.net; else if (r.t.net > 0) parts.sold += r.t.net; }
     else if (r.kind === 'reinvest') { usd = r.t.net; parts.reinvested -= r.t.net; }
     else if (r.kind === 'income') { usd = r.t.net; parts.income += r.t.net; }
     else if (r.kind === 'inkind') { const v = r.dq * priceOf.get(r)!; usd = -v; put = v; parts.moved -= v; }
@@ -195,7 +271,8 @@ export function totalReturn(a: { symbol: string; rows: readonly TrRow[]; qty: nu
   });
   const raw = value - start + dollars;
   const pct = base > 0 && base >= 0.1 * gross ? (raw / base) * 100 : null;
-  return { usd: cents(raw), pct, base, from, clamped, why: 'ok', parts };
+  const last = inside.filter((r) => !!r.merger).pop();
+  return { usd: cents(raw), pct, base, from, clamped, why: 'ok', parts, ...(last && last.merger ? { merger: { day: last.t.date, ...last.merger } } : {}) };
 }
 
 /** a total row: usd = the sum of the cells that have one, pct = that sum over the sum of their bases (cells with a
