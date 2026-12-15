@@ -60,7 +60,7 @@ Live: https://daggerok.github.io/accounts/
 - Table with our columns first, then all of Fidelity's columns, a columns window to show or hide them
 - DRIP and DRIP $: what to buy so the next dividend buys at least 0.001 share, click to copy
 - Price ranges (1W to 10Y) and candle levels and sweeps (previous day, week, month, quarter, year, all-time high)
-- All TR % and All TR $: your own total return per ticker since the first buy of the shares you hold, from your transactions: buys, sales, dividends, DRIP, fees; shares that came from a merger keep the buys of the shares they replaced; a stock split changes nothing (shares moved in or out before it are priced at the split-adjusted close); both are off until you turn them on in the columns window
+- All total return % and All total return $ (headers All TR % and All TR $): your own total return per ticker since the first buy of the shares you hold, from your transactions: buys, sales, dividends, DRIP, fees; shares that came from a merger keep the buys of the shares they replaced; a stock split changes nothing (shares moved in or out before it are priced at the split-adjusted close); both are off until you turn them on in the columns window
 - Compounder criteria, measures and scores per ticker with a breakdown window and a Bad filter
 - One line per ticker over several accounts (merge icon right after the Positions tab)
 - Sort and filter every column: AND, OR, NOT, empty, column types
@@ -122,7 +122,7 @@ Live: https://daggerok.github.io/accounts/
 - Таблица: сначала наши колонки, затем все колонки Fidelity, окно колонок для показа и скрытия
 - DRIP и DRIP $: сколько докупить, чтобы следующий дивиденд купил не меньше 0,001 акции, клик копирует
 - Диапазоны цены (1W - 10Y), уровни свечей и сметания (предыдущий день, неделя, месяц, квартал, год, исторический максимум)
-- Все TR % и Все TR $: твой собственный итоговый доход по тикеру с первой покупки бумаг, которые ты держишь, по твоим операциям: покупки, продажи, дивиденды, DRIP, комиссии; бумаги, пришедшие от слияния, сохраняют покупки бумаг, которые они заменили
+- Все: итоговый доход % и Все: итоговый доход $ (в заголовках Все TR % и Все TR $): твой собственный итоговый доход по тикеру с первой покупки бумаг, которые ты держишь, по твоим операциям: покупки, продажи, дивиденды, DRIP, комиссии; бумаги, пришедшие от слияния, сохраняют покупки бумаг, которые они заменили
 - Критерии, показатели и оценка компаундера по тикеру, окно разбора и фильтр «Плохо»
 - Одна строка на тикер по нескольким счетам (значок слияния сразу после вкладки «Позиции»)
 - Сортировка и фильтр каждой колонки: И, ИЛИ, НЕ, пусто, типы колонок
