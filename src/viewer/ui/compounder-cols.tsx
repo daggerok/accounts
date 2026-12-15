@@ -15,10 +15,10 @@ import { FILTER_EXAMPLES } from './criteria-cols';
 import { COMPUTED_KINDS, computedKey, computedValue, type ComputedKind } from '../../shared/compounder-score';
 import type { Col } from './position-cols';
 
-export const COMPOUNDER_LEVELS_GROUP = (): string => t('Our columns: Compounder criteria');
-export const COMPOUNDER_VALUES_GROUP = (): string => t('Our columns: Compounder measures');
+export const COMPOUNDER_LEVELS_GROUP = (): string => t('Our Compounder criteria');
+export const COMPOUNDER_VALUES_GROUP = (): string => t('Our Compounder measures');
 
-export const COMPOUNDER_SCORE_GROUP = (): string => t('Our columns: Compounder score');
+export const COMPOUNDER_SCORE_GROUP = (): string => t('Our Compounder score');
 
 const noRow = (): string => t('no row for this symbol in compounders-scores');
 

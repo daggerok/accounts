@@ -64,7 +64,7 @@ export function turnOnFirst(all: string[], order: string[], hidden: string[], ke
  * The thin dividers of the table: the indexes of the shown columns (Symbol not counted) that stand on the other side of
  * the border "Our columns" / "Fidelity columns" than the shown column before them, a line on their left (owner
  * 2026-12-07: "no columns at all on table!", "do separate our columns and fidelity coulms"). `ours`: for each shown
- * column in the table's order, whether it is one of ours (any of the topic sections "Our columns: ..." of the columns
+ * column in the table's order, whether it is one of ours (any of the topic sections "Our ..." of the columns
  * window); every other column is Fidelity's, so no line between two Fidelity sections or inside our columns. A hidden column is not in the list
  */
 export const ourBorders = (ours: readonly boolean[]): number[] =>

@@ -23,8 +23,8 @@ test('Guide scale: below 0 is 0, 0 is 1, +1 is 2, +2 and up is 3; nine criteria 
 });
 
 test('Guide example: the columns window search "comp aver" and its Russian twin find the average column', () => {
-  const en = [{ label: 'Compounder average', group: 'Our columns: Compounder score' }, { label: 'Compounder median', group: 'Our columns: Compounder score' }];
+  const en = [{ label: 'Compounder average', group: 'Our Compounder score' }, { label: 'Compounder median', group: 'Our Compounder score' }];
   expect(filterColumns(en, 'comp aver').map((c) => c.label)).toEqual(['Compounder average']);
-  const ru = [{ label: 'Компаундер: среднее', group: 'Наши колонки: Оценка компаундера' }, { label: 'Компаундер: медиана', group: 'Наши колонки: Оценка компаундера' }];
+  const ru = [{ label: 'Компаундер: среднее', group: 'Наша оценка компаундера' }, { label: 'Компаундер: медиана', group: 'Наша оценка компаундера' }];
   expect(filterColumns(ru, 'компаундер сред').map((c) => c.label)).toEqual(['Компаундер: среднее']);
 });

@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { clickGroup, groupOpen, listCount, listsShown, splitGroups, toggleGroup } from './column-groups';
+import { clickGroup, groupOpen, listCount, arrangeGroups, listsShown, splitGroups, toggleGroup } from './column-groups';
 
 test('a click folds an open group and opens a folded one, the others stay', () => {
   expect(toggleGroup([], 'Demo group A')).toEqual(['Demo group A']);
@@ -42,6 +42,25 @@ test('split: whole groups, their order, every list about as high', () => {
   const heights = counts.map((c) => { const h = sizes.slice(at, at + c).reduce((a, b) => a + b + 1, 0); at += c; return h; });
   expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(Math.max(...sizes) + 1);
   expect(heights.every((h) => h > 0)).toBe(true);
+});
+
+test('arrange: Fidelity groups fill the first list, our groups share the others whole', () => {
+  const f = (name: string, size: number) => ({ name, size, ours: false });
+  const o = (name: string, size: number) => ({ name, size, ours: true });
+  // our groups of 8, 9, 79, 9, 4 and 26 rows in three lists, whole: 8+9 (19 rows with heads), 79 alone (80), 9+4+26 (42)
+  const own = [o('O1', 8), o('O2', 9), o('O3', 79), o('O4', 9), o('O5', 4), o('O6', 26)];
+  // mixed in the input order, Fidelity groups come out first
+  const r = arrangeGroups([own[0]!, f('F1', 12), own[1]!, own[2]!, f('F2', 40), own[3]!, own[4]!, own[5]!], 4);
+  expect(r[0]).toEqual(['F1', 'F2']);
+  expect(r.slice(1)).toEqual([['O1', 'O2'], ['O3'], ['O4', 'O5', 'O6']]);
+  expect(r.flat().sort()).toEqual(['F1', 'F2', 'O1', 'O2', 'O3', 'O4', 'O5', 'O6']);
+  // two lists (narrow): Fidelity first, all our groups in the second
+  expect(arrangeGroups([o('O1', 3), f('F1', 5), o('O2', 4)], 2)).toEqual([['F1'], ['O1', 'O2']]);
+  // no Fidelity group: ours use every list; no own group: Fidelity alone, the rest empty
+  expect(arrangeGroups([o('O1', 3), o('O2', 3)], 2)).toEqual([['O1'], ['O2']]);
+  expect(arrangeGroups([f('F1', 3), f('F2', 3)], 3)).toEqual([['F1', 'F2'], [], []]);
+  // one list takes all
+  expect(arrangeGroups([f('F1', 3), o('O1', 3)], 1)).toEqual([['F1', 'O1']]);
 });
 
 test('list count follows the width: 4 lists wide, 3 and 2 medium', () => {

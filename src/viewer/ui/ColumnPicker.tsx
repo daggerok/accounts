@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 import { Fragment, useState, type CSSProperties } from 'react';
-import { clickGroup, groupOpen, listsShown, splitGroups, type SearchOverride } from '../app/column-groups';
+import { arrangeGroups, clickGroup, groupOpen, listsShown, type SearchOverride } from '../app/column-groups';
 import { filterColumns, orderAfterDrag, shownKeys, toggleKeys, turnOnFirst } from '../app/columns';
 import { t } from '../app/i18n';
 import { setPrefs } from '../app/prefs';
@@ -24,7 +24,7 @@ import { useListCount } from './useListCount';
 // 2026-12-12: about 14 rows shown and the rest of the window empty), on a phone one above the other, half each; the explanations of the columns are tooltips, so no row grows, and the ⓘ
 // at the end of a row opens the Guide at the column (ui/ColumnHelp.tsx, owner 2026-12-09)
 // `full`: the name in this list when the table's head shows a short one (F -> F (Fundamentals))
-interface PickColumn { key: string; label: string; group: string; hint?: string; full?: string }
+interface PickColumn { key: string; label: string; group: string; ours?: boolean; hint?: string; full?: string }
 
 const HEAD = 'flex h-8 shrink-0 items-center justify-between gap-2';
 const HALF = 'flex min-h-0 min-w-0 flex-col gap-2';
@@ -40,11 +40,11 @@ export function ColumnPicker({ cols, order, hidden, onChange, first = [] }: { co
   const found = filterColumns(cols, q);
   const groups = Array.from(new Set(cols.map((c) => c.group))).map((g) => ({ name: g, cols: found.filter((c) => c.group === g) })).filter((g) => g.cols.length);
   // all the groups in as many lists of about the same height as the width allows (4 on a wide screen, app/column-groups.ts
-  // splitGroups); the split follows all the columns, not the found ones, so the lists do not jump while typing
+  // arrangeGroups); the split follows all the columns, not the found ones, so the lists do not jump while typing
   const names = Array.from(new Set(cols.map((c) => c.group)));
-  const counts = splitGroups(names.map((g) => cols.filter((c) => c.group === g).length), useListCount());
-  let at = 0;
-  const sides = counts.map((n) => { const gs = names.slice(at, at + n); at += n; return { groups: groups.filter((g) => gs.indexOf(g.name) >= 0) }; });
+  // the first list holds the Fidelity groups, the others our own ones (arrangeGroups; a group is ours when its columns carry `ours`)
+  const arranged = arrangeGroups(names.map((g) => ({ name: g, size: cols.filter((c) => c.group === g).length, ours: cols.some((c) => c.group === g && c.ours) })), useListCount());
+  const sides = arranged.map((gs) => ({ groups: groups.filter((g) => gs.indexOf(g.name) >= 0) }));
   // while the filter has text the lists with no match are left out and the others widen (app/column-groups.ts listsShown)
   const { show, none } = listsShown(q, sides.map((x) => x.groups.length));
   const nShown = Math.max(1, show.filter(Boolean).length);
