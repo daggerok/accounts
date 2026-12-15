@@ -103,6 +103,9 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
   const grouped = isDefaultOrder(table.control.sort);
   const items = useMemo(() => groupActivityRows(table.rows, drawn, grouped), [table.rows, drawn, grouped]);
   const pending = useMemo(() => pendingCents(table.rows), [table.rows]);
+  // the newest day with a paid line is the fresh one, today or not (a weekend read has no line of today)
+  const latest = useMemo(() => table.rows.reduce((d, r) => (!r.pending && r.date > d ? r.date : d), ''), [table.rows]);
+  const isFresh = (date: string): boolean => date === today || date === latest;
   // the box glows when a new transactions read brought new payments (app/pulse.ts)
   const paidAll = useMemo(() => payTotals(all).paid, [all]);
   const glowing = usePulse({ key: pulseKey(all.length, all[0]?.date, paidAll), version: store?.at ?? '', site: 'fidelity' }, t('Activity'));
@@ -134,12 +137,12 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {items.map((item) => {
                   if (item.kind === 'group') return <GroupRow key={`g-${item.id}`} cols={cols.length} label={item.id === 'pending' ? t('Pending') : t('Paid')} count={item.count} usd={usd(item.cents / 100)} tone={item.id} />;
-                  if (item.kind === 'day') return <GroupRow key={`d-${item.date}`} cols={cols.length} label={siteDate(item.date)} count={item.count} usd={usd(item.cents / 100)} tone="day" />;
+                  if (item.kind === 'day') return <GroupRow key={`d-${item.date}`} cols={cols.length} label={isFresh(item.date) ? `${item.date === today ? t('Today') : t('Latest')} - ${siteDate(item.date)}` : siteDate(item.date)} fresh={isFresh(item.date)} count={item.count} usd={usd(item.cents / 100)} tone="day" />;
                   const r = item.row;
                   return (
                   // the announced, not paid yet lines are the quiet group (muted, a slate bar on the left); the paid ones keep
-                  // full contrast. Paid today in bold only when no header names the day (a chosen sort)
-                  <tr key={r.id} className={r.pending ? 'text-muted' : r.date === today && !grouped ? 'font-semibold' : ''} data-today={r.date === today ? 'yes' : undefined} data-pending={r.pending ? 'yes' : undefined}>
+                  // full contrast. The paid lines of today or of the newest day with data are bold, under a day header that says Today or Latest, so new lines stand out from old ones
+                  <tr key={r.id} className={r.pending ? 'text-muted' : !r.pending && isFresh(r.date) ? 'bg-[color-mix(in_srgb,var(--brand)_10%,transparent)] font-semibold' : ''} data-today={r.date === today ? 'yes' : undefined} data-pending={r.pending ? 'yes' : undefined}>
                     {/* a phone shows the ticker alone: the long name made every row four lines tall there */}
                     <td className={`${cell('symbol')} max-sm:whitespace-nowrap${r.pending ? ' border-l-2 border-slate-300 dark:border-slate-600' : ''}`}><TickerButton symbol={r.symbol} /> <span className="text-xs font-normal text-muted max-sm:hidden">{r.name}</span></td>
                     <td className={`${cell('account')} whitespace-nowrap`}>{r.accountName} <span className="text-xs font-normal text-muted" title={r.account}>{maskAccount(r.account)}</span></td>
