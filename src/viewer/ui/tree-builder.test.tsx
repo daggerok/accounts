@@ -4,6 +4,7 @@
 // The builder of the screens (plan composable-screener, step 2): ALL | ANY, ! , + Sub-group and its depth limit, Duplicate, remove, Wrap
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import type { FilterGroupNode } from '../../shared/filter-tree';
 
 beforeAll(() => {
   GlobalRegistrator.register({ url: 'https://daggerok.github.io/accounts/' });
@@ -15,10 +16,15 @@ const mount = async () => {
   const { act, useState } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { TreeBuilder } = await import('./TreeBuilder');
-  const { NO_TRAP_DEF } = await import('../app/screens');
-  let tree = NO_TRAP_DEF.tree;
+  const { columnRule } = await import('../app/screen-predicates');
+  // a fixed tree of plain column rules with a negated group (the shape No Dividends Trap had before the named rules), independent of the ready screens
+  const START: FilterGroupNode = { id: 'n0', kind: 'group', combinator: 'AND', children: [
+    columnRule('n1', 'dividendAmount', '>0'),
+    { id: 'n2', kind: 'group', combinator: 'AND', negated: true, children: [columnRule('n3', 'distRate', '>8'), columnRule('n4', 'totalGlPct', '<-10')] },
+  ] };
+  let tree = START;
   const Holder = () => {
-    const [t, setT] = useState(NO_TRAP_DEF.tree);
+    const [t, setT] = useState(START);
     tree = t;
     return <TreeBuilder tree={t} onChange={setT} />;
   };
