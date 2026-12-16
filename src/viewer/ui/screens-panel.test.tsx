@@ -2,7 +2,7 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 // 🔍 Screens (owner 2026-12-14): the button slides its panel down and up again, Esc and ✕ close it, a press on the
-// button itself is its toggle and not a press away; Funds and Stocks are both on by default and saved
+// button itself is its toggle and not a press away
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 
@@ -12,13 +12,12 @@ beforeAll(() => {
 });
 afterAll(() => GlobalRegistrator.unregister());
 
-test('🔍 opens and closes the Screens panel; Funds and Stocks both on by default, one switched off is kept', async () => {
+test('🔍 opens and closes the Screens panel', async () => {
   const { act, useState } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { ScreensButton } = await import('./IconButtons');
   const { ScreensPanel } = await import('./ScreensPanel');
   const { prefs, setPrefs } = await import('../app/prefs');
-  setPrefs({ screensOf: 'all' });
   // as App draws them: the button on the page (in the scrolling box), the panel under it
   const Both = () => {
     const [open, setOpen] = useState(false);
@@ -40,16 +39,10 @@ test('🔍 opens and closes the Screens panel; Funds and Stocks both on by defau
   expect(button().getAttribute('aria-expanded')).toBe('true');
   expect(panel().classList.contains('open')).toBe(true);
   expect(button().title).toBe('Hide screens');
-  // Funds and Stocks stand on the right, right before ✕ (owner 2026-12-14: "must be located before X", "on the right side")
-  const end = panel().querySelector('[data-panel-end]');
-  expect(end?.querySelectorAll('button').length).toBeGreaterThan(0);
-  expect(end?.nextElementSibling?.getAttribute('aria-label')).toBe('Close');
-  // the pills of the Summary cards, both on
-  const pills = () => Array.from(panel().querySelectorAll<HTMLButtonElement>('[data-pair="kind"] button'));
-  expect(pills().map((b) => `${b.textContent}:${b.getAttribute('aria-pressed')}`)).toEqual(['Funds:true', 'Stocks:true']);
-  await act(async () => { pills()[0]!.click(); });
-  expect(prefs.get().screensOf).toBe('stock');
-  expect(pills().map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+  // the head has the title and ✕ only: Funds and Stocks moved to the Positions head card (owner 2026-12-16)
+  expect(panel().querySelector('[data-pair="kind"]')).toBeNull();
+  expect(panel().querySelector('[data-panel-end]')).toBeNull();
+  expect(panel().querySelector('[aria-label="Close"]')).not.toBeNull();
   // 🔍 again closes it (the press on the button is not taken as a press away that would close and reopen it)
   await press(button());
   expect(panel().classList.contains('open')).toBe(false);
@@ -58,8 +51,6 @@ test('🔍 opens and closes the Screens panel; Funds and Stocks both on by defau
   expect(panel().classList.contains('open')).toBe(true);
   await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
   expect(panel().classList.contains('open')).toBe(false);
-  // the choice stays after closing
-  expect(prefs.get().screensOf).toBe('stock');
   // DRIPs (owner 2026-12-14): one press sets the Positions view and closes the panel
   setPrefs({ tab: 'summary', search: 'x', filters: { beta: '>1' }, sort: { key: 'marketCap', dir: -1 }, hidden: ['dripAdj', 'dripAdjUsd', 'drip', 'dripUsd', 'dividendAmount', 'beta'] });
   await press(button());
@@ -94,6 +85,6 @@ test('🔍 opens and closes the Screens panel; Funds and Stocks both on by defau
   await act(async () => { document.querySelector<HTMLButtonElement>('[data-screen="own-1"] [aria-expanded]')!.click(); });
   await act(async () => { document.querySelector<HTMLButtonElement>('[data-screen="own-1"] [data-delete]')!.click(); });
   expect(prefs.get().screensOwn).toEqual([]);
-  setPrefs({ screensOf: 'all', tab: 'summary', search: '', filters: {}, hidden: [], screensOwn: [], screenDrafts: {} });
+  setPrefs({ tab: 'summary', search: '', filters: {}, hidden: [], screensOwn: [], screenDrafts: {} });
   await act(async () => root.unmount());
 });

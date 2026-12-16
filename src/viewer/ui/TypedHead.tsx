@@ -204,4 +204,4 @@ export function TypedHead({ cols, control, className, th = '', filterTh = '', ex
 }
 
 /** the cell a table shows when its filters leave no row */
-export const NoMatch = ({ span }: { span: number }) => <td colSpan={span} className="px-2 py-3 !text-left text-sm font-normal text-muted" data-no-match>{t('No rows match the filters')}</td>;
+export const NoMatch = ({ span, text }: { span: number; text?: string }) => <td colSpan={span} className="px-2 py-3 !text-left text-sm font-normal text-muted" data-no-match>{text ?? t('No rows match the filters')}</td>;

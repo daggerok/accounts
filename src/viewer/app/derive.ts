@@ -64,6 +64,15 @@ export const isOne = (kind: Kind): kind is SecurityKind => kind === 'fund' || ki
 
 export const ofKind = (ps: Position[], kind: Kind): Position[] => (isOne(kind) ? ps.filter((p) => securityKind(p) === kind) : ps);
 
+/** how many securities of each kind: what the head card of Positions says next to Funds and Stocks; cash and pending lines are no securities */
+export interface KindCounts { all: number; fund: number; stock: number }
+export function kindCounts(ps: Position[]): KindCounts {
+  const list = securities(ps);
+  const stock = list.filter((p) => securityKind(p) === 'stock').length;
+  const fund = list.length - stock;
+  return { all: fund + stock, fund, stock };
+}
+
 /** a saved filter value, anything unknown is both ticked; 'etf', saved before the Funds chip (2026-12-06), is Funds */
 export const asKind = (v: unknown): Kind => (v === 'etf' ? 'fund' : v === 'none' || v === 'fund' || v === 'stock' ? v : 'all');
 

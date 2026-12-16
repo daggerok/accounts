@@ -4,7 +4,6 @@ import { prefs, setPrefs } from '../app/prefs';
 import { allScreens, cleanName, defOf, newOwnId, sameDef, appliedScreen, screenApplied, takeBefore, viewOf, withDraft, type Screen, type ScreenDef } from '../app/screens';
 import { animate } from './animate';
 import { SCREENS_PANEL } from './IconButtons';
-import { KindFilter } from './KindFilter';
 import { ScreenEditor } from './ScreenEditor';
 import { ScreenRow } from './ScreenRow';
 import { SlidePanel } from './SlidePanel';
@@ -12,8 +11,7 @@ import { usePrefs } from './useStore';
 
 // 🔍 Screens (owner 2026-12-14: "here we will be placing our preconfigured filters and screeners ... start and then add
 // with small steps"): a panel that slides down under the tabs panel from 🔍 and back up on 🔍, ✕, Esc or a press on the
-// page. Funds and Stocks, both on by default, the pills of the Summary cards (owner 2026-12-14), saved per browser as
-// `screensOf`; under them the list of screens (ready ones in code, own ones from Save as), each opening its editable
+// page. The list of screens (ready ones in code, own ones from Save as), each opening its editable
 // details (ui/ScreenRow.tsx, ui/ScreenEditor.tsx). Edits are kept in the browser as drafts (`screenDrafts`) until Save,
 // Save as or Reset
 const HINTS: Record<string, string> = {
@@ -30,12 +28,11 @@ const without = (id: string): Record<string, ScreenDef> => {
 };
 
 export function ScreensPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const pr = usePrefs('screensOf', 'screensOwn', 'screenDrafts');
+  const pr = usePrefs('screensOwn', 'screenDrafts');
   const view = usePrefs('tab', 'search', 'filters', 'sort', 'hidden');
   const edit = (s: Screen, def: ScreenDef) => setPrefs({ screenDrafts: withDraft(prefs.get().screenDrafts, s, def) });
   return (
-    <SlidePanel id={SCREENS_PANEL} open={open} title={t('Screeners & Filters')} icon="🔍" onClose={onClose}
-      end={<KindFilter value={pr.screensOf} label={t('Screens of')} onChange={(v) => animate(() => setPrefs({ screensOf: v }))} />}>
+    <SlidePanel id={SCREENS_PANEL} open={open} title={t('Screeners & Filters')} icon="🔍" onClose={onClose}>
       {/* the rows run to the panel's edges and keep the head's own side padding, so ▶ stands under 🔍 and the chevron under ✕ (owner
           2026-12-15: "cant u see the problem with spacings?": the body's padding and the row's added up to twice the gutter) */}
       <ul aria-label={t('Screens')} className="-mx-[var(--panel-pad-x)] -my-2">
