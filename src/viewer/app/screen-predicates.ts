@@ -44,7 +44,7 @@ export function buildRegistry(ctx: PredicateContext): FilterRegistry<Position> {
   return { [COLUMN_RULE]: { key: COLUMN_RULE, label: t('Column filter'), supported: true, evaluate } };
 }
 
-/** the text of a rule in the formula: a column rule is its column title and expression (`Dividend >0`), any other rule its key
+/** the text of a rule in the formula: a column rule is its column title and expression (`Dividend per share >0`), any other rule its key
  * (the named rules bring their own text later) */
 export function ruleLabel(rule: FilterRuleNode, label: (key: string) => string): string {
   if (rule.predicateKey !== COLUMN_RULE) return rule.predicateKey;
