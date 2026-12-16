@@ -7,7 +7,7 @@
 import type { SheetsClient } from '../../shared/sheets/client';
 import { authFailed } from '../../shared/sheets/gis';
 import { SCREENS_TAB, diffScreens, screenCells, type ScreenRow } from '../../shared/screens-tab';
-import { asOwn, liveFilters, type OwnScreen } from './screens';
+import { asOwn, liveTree, type OwnScreen } from './screens';
 
 export const SCREENS_SYNCED_KEY = 'accounts-screens-synced';
 
@@ -16,13 +16,13 @@ export type ScreensResult =
   | { kind: 'done'; added: number; updated: number; removed: number }
   | { kind: 'failed'; error: string; signIn: boolean };
 
-export const rowOf = (o: OwnScreen): ScreenRow => ({ id: o.id, name: o.name, rules: { filters: liveFilters(o.def.filters), sort: o.def.sort }, show: o.def.show.join(',') });
+export const rowOf = (o: OwnScreen): ScreenRow => ({ id: o.id, name: o.name, rules: { tree: liveTree(o.def.tree), sort: o.def.sort }, show: o.def.show.join(',') });
 
 /** an own screen from a row of the tab: a broken one reads as nothing */
 export function ownOf(r: ScreenRow): OwnScreen | null {
-  const rules = r.rules as { filters?: unknown; sort?: unknown };
+  const rules = r.rules as { tree?: unknown; filters?: unknown; sort?: unknown };
   const show = (r.show ?? '').split(',').map((k) => k.trim()).filter(Boolean);
-  return asOwn([{ id: r.id, name: r.name, def: { filters: rules.filters, sort: rules.sort, show } }])[0] ?? null;
+  return asOwn([{ id: r.id, name: r.name, def: { tree: rules.tree, filters: rules.filters, sort: rules.sort, show } }])[0] ?? null;
 }
 
 const synced = (storage: Pick<Storage, 'getItem'>, sheet: string): boolean => {

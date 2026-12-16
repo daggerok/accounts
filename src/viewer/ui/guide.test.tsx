@@ -76,7 +76,7 @@ test('📖 sits right before ⚙️ (owner 2026-12-05) and opens the Guide: the 
   await press(button());
   expect(dialog()).not.toBeNull();
   expect(button().getAttribute('aria-expanded')).toBe('true');
-  expect(topics()).toEqual(['about', 'setup', 'fresh', 'strip', 'pages', 'summary', 'positions', 'tables', 'activity', 'reports', 'taxes', 'adp', 'settings', 'advice']);
+  expect(topics()).toEqual(['about', 'setup', 'fresh', 'strip', 'pages', 'summary', 'positions', 'tables', 'screens', 'activity', 'reports', 'taxes', 'adp', 'settings', 'advice']);
   // the reference is the tables' own definitions: Positions by the groups of its columns window, Activity, ADP Activity
   const { COLUMNS } = await import('./position-cols');
   const { COLS: activity } = await import('./Activity');
@@ -107,8 +107,11 @@ test('one search finds in the topics and the columns; nothing found says so', as
   expect(columns()).toEqual(['adpActivity:payDate']);
   await search('zzzz');
   expect(document.querySelector('[data-guide-empty]')!.textContent).toBe('Nothing found');
+  // the screens topic (plan composable-screener, step 1) explains "no data"
+  await search('no data');
+  expect(topics()).toContain('screens');
   await search('');
-  expect(topics().length).toBe(14);
+  expect(topics().length).toBe(15);
 });
 
 test('"yield" finds Dist. rate, SEC yield and Dist. yield %; "sec yie" finds SEC yield by its words (owner 2026-12-09)', async () => {
@@ -174,7 +177,7 @@ test('the Guide speaks Russian with the page', async () => {
 test('the topics speak of the pages of the scope tree; the pages of before only as the reference copies of the site map', async () => {
   const { guideTopics } = await import('./guide-words');
   const all = guideTopics();
-  expect(all.map((x) => x.title)).toEqual(['What this app is', 'Get started', 'Fresh numbers: 👀 and a reload', 'Accounts in the navbar', 'Pages', 'Summary and the big view', 'Positions', 'Sort and filter any table', 'Activity', 'Watchlists', 'Taxes', 'ADP 401k', 'Settings, language, theme', 'Not investment advice']);
+  expect(all.map((x) => x.title)).toEqual(['What this app is', 'Get started', 'Fresh numbers: 👀 and a reload', 'Accounts in the navbar', 'Pages', 'Summary and the big view', 'Positions', 'Sort and filter any table', 'Screens: 🔍 Screeners & Filters', 'Activity', 'Watchlists', 'Taxes', 'ADP 401k', 'Settings, language, theme', 'Not investment advice']);
   // the Positions topic starts with the block line, then the head card line (owner 2026-12-16)
   const positions = all.find((x) => x.id === 'positions')!.body;
   expect(positions.length).toBe(10);

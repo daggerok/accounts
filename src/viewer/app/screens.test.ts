@@ -4,7 +4,13 @@
 import { expect, test } from 'bun:test';
 import { RU } from './i18n/ru';
 const SORT = { key: 'marketCap', dir: -1 } as const; // the sort Positions has when the screen sets none
-import { addShown, allScreens, NO_TRAP_DEF, TRAP_DEF, asDef, clearedView, takeBefore, appliedScreen, asDrafts, asOwn, cleanName, defOf, DRIPS_DEF, dropFilter, dropShown, liveFilters, newOwnId, READY_SCREENS, sameDef, screenApplied, setFilter, tabAlias, ALIAS_MAX, viewOf, withDraft } from './screens';
+import { addShown, allScreens, NO_TRAP_DEF, TRAP_DEF, asDef, clearedView, takeBefore, appliedScreen, asDrafts, asOwn, cleanName, defOf, DRIPS_DEF, dropFilter, dropShown, flatFilters, liveTree, newOwnId, READY_SCREENS, sameDef, screenApplied, setFilter, splitTree, tabAlias, ALIAS_MAX, treeOfFilters, viewOf, withDraft } from './screens';
+import { buildRegistry, columnRule } from './screen-predicates';
+import { countTree } from './screen-universe';
+import { positionColumn } from './position-columns';
+import { columnTypes, rowTest } from '../../shared/typed-columns';
+import { evaluateFilterTree, type FilterGroupNode } from '../../shared/filter-tree';
+import type { Position } from '../../shared/model';
 
 const drips = READY_SCREENS().find((s) => s.id === 'drips')!;
 
@@ -21,7 +27,7 @@ test('the DRIPs screen filters, sorts and shows the DRIP columns, other hidden c
 test('a view on an empty hidden list keeps it empty and an empty filter row filters nothing', () => {
   expect(viewOf(DRIPS_DEF, [], SORT).hidden).toEqual([]);
   expect(viewOf(setFilter(DRIPS_DEF, 'beta', '  '), [], SORT).filters).toEqual({ dividendAmount: '>0', dripAdjUsd: '>0' });
-  expect(liveFilters({ a: '', b: '>1' })).toEqual({ b: '>1' });
+  expect(flatFilters(liveTree(treeOfFilters({ a: '', b: '>1' })))).toEqual({ b: '>1' });
 });
 
 test('a screen counts as applied until a filter, the sort or its columns change by hand', () => {
@@ -69,7 +75,7 @@ test('saved screens and drafts from the browser are cleaned: bad shapes are drop
   expect(asDrafts([1])).toEqual({});
   const ok = { id: 'own-2', name: ' Mine ', def: { filters: { beta: '>1', x: 5 }, sort: { key: 'beta', dir: -1 }, show: ['beta', 7] } };
   expect(asOwn([ok, ok, { ...ok, id: 'x' }, { ...ok, id: 'own-5', name: '' }, { ...ok, id: 'own-6', def: { sort: {} } }]))
-    .toEqual([{ id: 'own-2', name: 'Mine', def: { filters: { beta: '>1' }, sort: { key: 'beta', dir: -1 }, show: ['beta'] } }]);
+    .toEqual([{ id: 'own-2', name: 'Mine', def: { tree: treeOfFilters({ beta: '>1' }), sort: { key: 'beta', dir: -1 }, show: ['beta'] } }]);
   expect(asOwn('nope')).toEqual([]);
 });
 
@@ -78,10 +84,10 @@ test('the Positions tab takes the name of the applied screen: the ready one, an 
   expect(appliedScreen([], {}, view)?.name).toBe('DRIPs');
   expect(appliedScreen([], {}, { ...view, search: 'x' })).toBeNull();
   expect(appliedScreen([], {}, { ...view, tab: 'summary' })).toBeNull();
-  const own = [{ id: 'own-1', name: 'Big DRIPs', def: { ...DRIPS_DEF, filters: { dripAdjUsd: '>5' } } }];
+  const own = [{ id: 'own-1', name: 'Big DRIPs', def: { ...DRIPS_DEF, tree: treeOfFilters({ dripAdjUsd: '>5' }) } }];
   expect(appliedScreen(own, {}, viewOf(own[0]!.def, [], SORT))?.name).toBe('Big DRIPs');
   // an edit kept as a draft is what Apply puts on Positions, so that is the one named
-  const drafts = { drips: { ...DRIPS_DEF, filters: { dripAdjUsd: '>9' } } };
+  const drafts = { drips: { ...DRIPS_DEF, tree: treeOfFilters({ dripAdjUsd: '>9' }) } };
   expect(appliedScreen([], drafts, viewOf(drafts.drips, [], SORT))?.name).toBe('DRIPs');
   expect(appliedScreen([], drafts, view)).toBeNull();
   // Clear Filters empties the filters: no screen is applied, the tab says Positions again
@@ -136,8 +142,8 @@ test('Clear Filters with a screen applied and no record kept hides the screen co
 });
 
 test('Clear Filters with no screen applied only clears the search and the filters', () => {
-  const plain = { tab: 'positions' as const, search: '', filters: { symbol: 'a' }, sort: { key: 'symbol', dir: 1 as const }, hidden: ['beta'], screensOwn: [], screenDrafts: {}, screenBefore: null };
-  expect(clearedView(plain, std)).toEqual({ search: '', filters: {} });
+  const plain = { tab: 'positions' as const, search: '', filters: { symbol: 'a' }, sort: { key: 'symbol', dir: 1 as const }, hidden: ['beta'], screensOwn: [], screenDrafts: {}, screenBefore: null, screenTree: null };
+  expect(clearedView(plain, std)).toEqual({ search: '', filters: {}, screenTree: null });
 });
 
 test('a screen with no sort leaves the sort of the page alone: applied, compared, cleared (owner 2026-12-15: remove sort order)', () => {
@@ -147,17 +153,104 @@ test('a screen with no sort leaves the sort of the page alone: applied, compared
   expect(sameDef(none, DRIPS_DEF)).toBe(false);
   expect(sameDef(none, { ...none })).toBe(true);
   expect(screenApplied(none, { ...viewOf(none, [], { key: 'beta', dir: -1 }) })).toBe(true);
-  expect(asDef({ filters: {}, sort: null, show: [] })).toEqual({ filters: {}, sort: null, show: [] });
+  expect(asDef({ filters: {}, sort: null, show: [] })).toEqual({ tree: treeOfFilters({}), sort: null, show: [] });
   expect(asDef({ filters: {}, show: [] })).toBeNull();
 });
 
 test('the trap screens: Dividends Trap and No Dividends Trap are opposites on Dist. rate and Total %', () => {
   expect(READY_SCREENS().map((s) => [s.id, s.alias])).toEqual([['drips', 'DRIPs'], ['trap', 'DivTrap'], ['no-trap', 'NoTrap']]);
-  expect(TRAP_DEF.filters).toEqual({ distRate: '>8', totalGlPct: '<-10' });
+  expect(flatFilters(TRAP_DEF.tree)).toEqual({ distRate: '>8', totalGlPct: '<-10' });
   expect(TRAP_DEF.sort).toEqual({ key: 'totalGlPct', dir: 1 });
-  expect(NO_TRAP_DEF.filters).toEqual({ dividendAmount: '>0', distRate: '..8', totalGlPct: '-10..' });
+  expect(flatFilters(NO_TRAP_DEF.tree)).toBeNull(); // a dividend AND NOT the trap: a tree, not plain filters
+  expect(splitTree(NO_TRAP_DEF.tree).filters).toEqual({ dividendAmount: '>0' });
   expect(NO_TRAP_DEF.sort).toEqual({ key: 'distRate', dir: -1 });
   for (const s of READY_SCREENS()) expect((s.alias ?? '').length).toBeLessThanOrEqual(ALIAS_MAX);
   expect(RU['Dividends Trap']).toBeTruthy();
   expect(RU['No Dividends Trap']).toBeTruthy();
+});
+
+// ---- screens as trees (plan composable-screener, step 1); every symbol and number is made up ----
+
+const P = (symbol: string, dividendAmount: number, distRate: number, totalGlPct?: number): Position =>
+  ({ account: 'T0000001', kind: 'position', symbol, description: `${symbol} DEMO`, quantity: 1, currentValue: 100, securityType: 'Equity', fields: { dividend_amount: dividendAmount }, distRate, totalGlPct });
+const ROWS = [P('A', 1, 9, -20), P('B', 1, 9, -5), P('C', 1, 3, -20), P('D', 1, 3, 5), P('E', 0, 9, -20), P('F', 1, 9)];
+const typed = ['dividendAmount', 'distRate', 'totalGlPct'].map((k) => positionColumn(k));
+const types = columnTypes(typed, ROWS, {}).types;
+const registry = buildRegistry({ typed, types, label: (k) => k });
+const matches = (tree: FilterGroupNode): string[] => ROWS.filter((p) => evaluateFilterTree(liveTree(tree), p, registry).matched).map((p) => p.symbol);
+const missing = (tree: FilterGroupNode): string[] => ROWS.filter((p) => evaluateFilterTree(liveTree(tree), p, registry).state === 'missing').map((p) => p.symbol);
+
+test('a screen saved before the trees (filters by column) becomes the same flat tree, in drafts and own screens too', () => {
+  const old = asDef({ filters: { dividendAmount: '>0', dripAdjUsd: '>0' }, sort: { key: 'dripAdjUsd', dir: 1 }, show: ['dripAdjUsd', 'dripAdj'] })!;
+  expect(old.tree).toEqual(treeOfFilters({ dividendAmount: '>0', dripAdjUsd: '>0' }));
+  expect(sameDef(old, DRIPS_DEF)).toBe(true);
+  const drafts = asDrafts({ drips: { filters: { beta: '>1' }, sort: null, show: [] } });
+  expect(Object.keys(drafts)).toEqual(['drips']);
+  expect(flatFilters(drafts.drips!.tree)).toEqual({ beta: '>1' });
+  const own = asOwn([{ id: 'own-1', name: 'A', def: { filters: { beta: '>1' }, sort: null, show: [] } }]);
+  expect(own.length).toBe(1);
+  expect(flatFilters(own[0]!.def.tree)).toEqual({ beta: '>1' });
+  // a tree it cannot read drops the screen
+  expect(asDef({ tree: { version: 2 }, sort: null, show: [] })).toBeNull();
+});
+
+test('applying a screen: plain column rules on top go to the header filters, the rest to screenTree', () => {
+  const drips = viewOf(DRIPS_DEF, [], SORT);
+  expect(drips.filters).toEqual({ dividendAmount: '>0', dripAdjUsd: '>0' });
+  expect(drips.screenTree).toBeNull();
+  const noTrap = viewOf(NO_TRAP_DEF, [], SORT);
+  expect(noTrap.filters).toEqual({ dividendAmount: '>0' });
+  expect(noTrap.screenTree).not.toBeNull();
+  expect(noTrap.screenTree!.combinator).toBe('AND');
+  expect(noTrap.screenTree!.children.length).toBe(1);
+  expect(noTrap.screenTree!.children[0]!.kind).toBe('group');
+  expect(noTrap.screenTree!.children[0]!.negated).toBe(true);
+  expect(screenApplied(NO_TRAP_DEF, noTrap)).toBe(true);
+  expect(screenApplied(NO_TRAP_DEF, { ...noTrap, screenTree: null })).toBe(false);
+  // Clear Filters takes both away
+  const cleared = clearedView({ ...noTrap, screensOwn: [], screenDrafts: {}, screenBefore: null }, std);
+  expect(cleared.screenTree).toBeNull();
+  expect(cleared.filters).toEqual({});
+});
+
+test('No Dividends Trap is the exact negation of the trap among the payers; a missing Total % is neither, it is no data', () => {
+  // the ready Dividends Trap has no dividend rule: E (no dividend) is a trap by its rate and loss
+  expect(matches(TRAP_DEF.tree)).toEqual(['A', 'E']);
+  // among the payers: the trap is A only, No Trap is B, C and D; E (no dividend) fails both; F (no Total %) is missing in both
+  const payersTrap: FilterGroupNode = { id: 'n0', kind: 'group', combinator: 'AND', children: [columnRule('n1', 'dividendAmount', '>0'), columnRule('n2', 'distRate', '>8'), columnRule('n3', 'totalGlPct', '<-10')] };
+  expect(matches(payersTrap)).toEqual(['A']);
+  expect(matches(NO_TRAP_DEF.tree)).toEqual(['B', 'C', 'D']);
+  expect(missing(payersTrap)).toEqual(['F']);
+  expect(missing(NO_TRAP_DEF.tree)).toEqual(['F']);
+  expect(missing(TRAP_DEF.tree)).toEqual(['F']);
+  const count = countTree(NO_TRAP_DEF.tree, { rows: ROWS, typed, types }, (k) => k, 'all');
+  expect(count).toEqual({ matched: 3, total: 6, noData: [{ symbol: 'F', missing: ['totalGlPct'] }] });
+});
+
+test('split equals whole: the header filters AND the rest of the tree list exactly what the whole tree lists', () => {
+  const or: FilterGroupNode = { id: 'n0', kind: 'group', combinator: 'OR', children: [columnRule('n1', 'dividendAmount', '>0'), columnRule('n2', 'distRate', '>8')] };
+  [DRIPS_DEF.tree, NO_TRAP_DEF.tree, TRAP_DEF.tree, or].forEach((tree) => {
+    const split = splitTree(tree);
+    const header = rowTest(typed, types, split.filters);
+    ROWS.forEach((p) => {
+      const whole = evaluateFilterTree(liveTree(tree), p, registry).matched;
+      const parts = (!header || header(p)) && (!split.rest || evaluateFilterTree(split.rest, p, registry).matched);
+      expect(`${p.symbol}:${parts}`).toBe(`${p.symbol}:${whole}`);
+    });
+  });
+});
+
+test('a column rule with an empty or unreadable expression, or an unknown column, says nothing', () => {
+  const t1: FilterGroupNode = { id: 'n0', kind: 'group', combinator: 'AND', children: [columnRule('n1', 'distRate', '  '), columnRule('n2', 'nope', '>1'), columnRule('n3', 'distRate', '>>>')] };
+  expect(matches(t1)).toEqual(['A', 'B', 'C', 'D', 'E', 'F']);
+  expect(setFilter(DRIPS_DEF, 'dividendAmount', '>5').tree.children.length).toBe(2);
+  expect(flatFilters(setFilter(DRIPS_DEF, 'dividendAmount', '>5').tree)).toEqual({ dividendAmount: '>5', dripAdjUsd: '>0' });
+  expect(flatFilters(dropFilter(DRIPS_DEF, 'dividendAmount').tree)).toEqual({ dripAdjUsd: '>0' });
+});
+
+test('the screener keeps no kind: Clear Filters never returns the Funds and Stocks of the Positions head card', () => {
+  const applied = { ...viewOf(DRIPS_DEF, [], SORT), screensOwn: [], screenDrafts: {}, screenBefore: null };
+  const out = clearedView(applied, std);
+  expect('positionsOf' in out).toBe(false);
+  expect('screenKind' in out).toBe(false);
 });

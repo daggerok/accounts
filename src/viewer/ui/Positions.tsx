@@ -6,7 +6,7 @@ import { ClearFilters } from './ClearFilters';
 import { PositionsHeadCard } from './PositionsHeadCard';
 import { ICON_BUTTON, ResetIcon, SlidersIcon } from './icons';
 import type { Account, Dataset, Position } from '../../shared/model';
-import { isOne, kindCounts, ofKind, positionsIn, securities } from '../app/derive';
+import { isOne, kindCounts, positionsIn, securities } from '../app/derive';
 import { cashFound } from '../app/cash-search';
 import { isCandleKey, isRangeKey, positionColumn, sortPositions, trPeriodOf } from '../app/position-columns';
 import { TR_PERIODS, trCloseOn, trIndex, trSymbol, withTr } from '../app/total-return';
@@ -25,6 +25,9 @@ import { lang, t } from '../app/i18n';
 import { DEFAULT_PREFS, prefs, setPrefs } from '../app/prefs';
 import { totalPlaces } from '../app/account-total';
 import { clearedView } from '../app/screens';
+import { buildRegistry } from '../app/screen-predicates';
+import { screenRows, screenUniverse } from '../app/screen-universe';
+import { countRules } from '../../shared/filter-tree';
 import { usePrefs, useStore } from './useStore';
 import { PHONE_QUERY, useMedia } from './useMedia';
 import { useFill } from './useFill';
@@ -44,7 +47,7 @@ import { squashAsk } from '../app/squash';
 import { uniqueKeys } from '../app/unique-keys';
 import { GutterScrollbars } from './GutterScrollbars';
 import { maskAccount, readTime, signedUsd, usd } from '../app/format';
-import { COLUMNS, type Col } from './position-cols';
+import { COLUMNS, columnLabel, type Col } from './position-cols';
 import { CRITERIA, withBuy } from '../app/criteria-feed';
 import { criteriaCols } from './criteria-cols';
 import { isComputedKey } from '../../shared/compounder-score';
@@ -177,7 +180,7 @@ interface Line { key: string; cls: string; cells: () => React.ReactNode }
 // `onAsk`: what a scroll of the rows asks of the page on a phone (app/squash.ts); `layout` changes when the page around
 // the table changed its height, so the table measures its room again
 export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }: { ds: Dataset; accounts: Account[]; onAsk?: (ask: 'squash' | 'open') => void; layout?: unknown }) {
-  const pr = usePrefs('buySeen', 'columns', 'filters', 'hidden', 'merge', 'positionsOf', 'search', 'grandTotal', 'sort', 'totalAtBottom', 'types');
+  const pr = usePrefs('buySeen', 'columns', 'filters', 'hidden', 'merge', 'positionsOf', 'screenTree', 'search', 'grandTotal', 'sort', 'totalAtBottom', 'types');
   // the column names are words: built again on a switch of the language only, not on every draw (~93 columns, ~250 t())
   const language = useStore(lang);
   const [showCols, setShowCols] = useState(false);
@@ -276,17 +279,23 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   const typed = useMemo(() => [SYMBOL].concat(everyKeys.split(',')).map((k) => positionColumn(k, keepNa.has(k))), [everyKeys, keepNa]);
   // types come from all the securities shown, before any filter, so a filter never changes the type of its own column
   const { types, detected } = useMemo(() => columnTypes(typed, securities(rows), pr.types), [typed, rows, pr.types]);
+  // the rules of an applied screen's tree (app/screen-predicates.ts): its column rules match exactly as the header filters do
+  const registry = useMemo(() => buildRegistry({ typed, types, label: columnLabel }), [typed, types]);
   const filters = useMemo(() => withFilter(pr.filters, SYMBOL, pr.search), [pr.filters, pr.search]);
-  const on = activeFilters(filters);
+  // the header filters and the rules of an applied screen's tree: Clear Filters counts both, never the head card
+  const on = activeFilters(filters) + (pr.screenTree ? countRules(pr.screenTree) : 0);
   // a filter or one of Funds and Stocks narrows the table: the cash lines and the totals wait (owner 2026-12-16)
   const narrowed = on > 0 || isOne(pr.positionsOf);
-  // the securities that pass the filters, in the chosen order: filtered and sorted once, then cut by account
+  // the securities that pass the head card, the filters and the tree of an applied screen, in the chosen order: filtered and
+  // sorted once, then cut by account
   const shown = useMemo(() => {
-    const test = rowTest(typed, types, filters);
-    const pool = ofKind(securities(rows), pr.positionsOf);
-    const kept = test ? pool.filter(test) : pool;
+    const kept = screenRows(securities(rows), pr.positionsOf, rowTest(typed, types, filters), pr.screenTree, registry);
     return sortPositions(kept, pr.sort.key, pr.sort.dir, types[pr.sort.key], keepNa.has(pr.sort.key));
-  }, [rows, typed, types, filters, pr.sort.key, pr.sort.dir, pr.positionsOf, keepNa]);
+  }, [rows, typed, types, filters, pr.sort.key, pr.sort.dir, pr.positionsOf, pr.screenTree, registry, keepNa]);
+  // the rows a screen is counted on in the 🔍 panel (app/screen-universe.ts): every security shown, before any filter;
+  // nothing while Positions is not on screen
+  useEffect(() => { screenUniverse.set({ rows: securities(rows), typed, types }); }, [rows, typed, types]);
+  useEffect(() => () => screenUniverse.set(null), []);
   // every security of the shown accounts: the text of the head card does not change with the pills
   const counts = useMemo(() => kindCounts(rows), [rows]);
   // the cash lines the Symbol search finds (app/cash-search.ts): a cash line is no security, the filters above skip it

@@ -237,7 +237,7 @@ export function columnTypes<T>(cols: TypedColumn<T>[], sample: T[], overrides: R
 export const isNumeric = (type: ColumnType): boolean => type === 'number' || type === 'percent' || type === 'currency';
 
 /** the number a cell is compared by for its column type; NaN when it has none (text columns always) */
-function cellNumber<T>(col: TypedColumn<T>, row: T, type: ColumnType): number {
+export function cellNumber<T>(col: TypedColumn<T>, row: T, type: ColumnType): number {
   if (type === 'string') return NaN;
   if (type === 'frequency') return perYear(col.text(row));
   if (isNumeric(type) && col.value) {
@@ -286,6 +286,17 @@ export function compile(typed: string, type: ColumnType, now: number = Date.now(
   return compileFilter(type === 'date' || type === 'datetime' ? isoDates(input) : input, type, now);
 }
 
+/** one cell against a compiled filter: `hit` is what the header filter says, `empty` that the cell has no value. The header
+ * filters (rowTest) and the column rules of a screen (app/screen-predicates.ts) both ask this, so they never disagree */
+export function cellTest<T>(col: TypedColumn<T>, type: ColumnType, test: (num: number, text: string) => boolean, row: T): { hit: boolean; empty: boolean } {
+  if (type === 'string') {
+    const text = col.text(row);
+    return { hit: test(NaN, text.toLowerCase()), empty: isEmptyCell(text.trim()) };
+  }
+  const num = cellNumber(col, row, type);
+  return { hit: test(num, ''), empty: Number.isNaN(num) };
+}
+
 /** the filters that are filled in and can be read, as one test per row; a filter that cannot be read is ignored (its input says why) */
 export function rowTest<T>(cols: TypedColumn<T>[], types: Record<string, ColumnType>, filters: Record<string, string>, now: number = Date.now()): ((row: T) => boolean) | null {
   const active: ((row: T) => boolean)[] = [];
@@ -293,7 +304,7 @@ export function rowTest<T>(cols: TypedColumn<T>[], types: Record<string, ColumnT
     const type = types[col.key] ?? 'string';
     const compiled = compile(filters[col.key] ?? '', type, now);
     if (!compiled || !compiled.ok) return;
-    active.push(type === 'string' ? (row) => compiled.test(NaN, col.text(row).toLowerCase()) : (row) => compiled.test(cellNumber(col, row, type), ''));
+    active.push((row) => cellTest(col, type, compiled.test, row).hit);
   });
   return active.length ? (row) => active.every((test) => test(row)) : null;
 }

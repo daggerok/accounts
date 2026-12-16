@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 // The own screens of the 🔍 panel as rows of the sheet tab `fidelity_screens` (owner 2026-12-14, step 3 of the screens plan: "chosen
-// screens kept in Google Sheets"). One row is one screen: `id` (own-1, own-2...), `name`, `rules` = filters and sort in one JSON
-// cell, `show` = the columns the screen turns on, joined by commas. Pure: the viewer's screens-sync.ts does the I/O; only the
+// screens kept in Google Sheets"). One row is one screen: `id` (own-1, own-2...), `name`, `rules` = the tree of rules and the sort in one
+// JSON cell (a row written before 2026-12-16 has `filters` by column instead of `tree`, read as a flat tree), `show` = the columns the screen turns on, joined by commas. Pure: the viewer's screens-sync.ts does the I/O; only the
 // viewer writes this tab (no Fidelity tab has anything to say about it)
 import { defineTab, type Cell } from './sheets/tabs';
 

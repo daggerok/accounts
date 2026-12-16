@@ -21,7 +21,7 @@ const ACCOUNTS = [{ number: 'T0000001', name: 'Demo 1', group: 'G', balance: 400
 const dataset = (positions: Position[]): Dataset => ({ version: 1, builtAt: '2026-11-25T15:00:00Z', asOf: null, warnings: [], accounts: ACCOUNTS, positions });
 const FULL = dataset([pos('STKA', 'Equity', 100), pos('STKB', 'Equity', 50), pos('FNDA', 'Exchange Traded', 200), pos('FNDB', 'Mutual Fund', 10), CASH]);
 const NO_FUNDS = dataset([pos('STKA', 'Equity', 100), pos('STKB', 'Equity', 50), CASH]);
-const RESET = { merge: false, search: '', filters: {}, positionsOf: 'all' as const, sort: { key: 'symbol', dir: 1 as const } };
+const RESET = { merge: false, search: '', filters: {}, positionsOf: 'all' as const, screenTree: null, sort: { key: 'symbol', dir: 1 as const } };
 
 test('Positions starts with a head card whose Funds and Stocks choose the rows; Clear Filters leaves them alone', async () => {
   const { act } = await import('react');
@@ -84,6 +84,33 @@ test('Positions starts with a head card whose Funds and Stocks choose the rows; 
   await act(async () => { setPrefs({ search: 'zzz' }); });
   expect(document.querySelector('[data-no-match]')!.textContent).toBe('No rows match the filters');
 
+  setPrefs(RESET);
+  await act(async () => root.unmount());
+});
+
+test('an applied tree and the head card: Stocks only lists no fund the tree matches; Clear Filters takes the tree, keeps the head choice', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { Positions } = await import('./Positions');
+  const { prefs, setPrefs } = await import('../app/prefs');
+  const { columnRule } = await import('../app/screen-predicates');
+  const tree = { id: 'n0', kind: 'group' as const, combinator: 'OR' as const, children: [columnRule('n1', 'currentValue', '>150'), columnRule('n2', 'currentValue', '<60')] };
+  setPrefs({ ...RESET, positionsOf: 'stock', screenTree: tree });
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  await act(async () => { root.render(<Positions ds={FULL} accounts={FULL.accounts} />); });
+  const names = () => Array.from(document.querySelectorAll('tbody tr')).map((r) => r.querySelector('td')?.textContent ?? '').filter((s) => /^(CASHX|FNDA|FNDB|STKA|STKB)/.test(s)).map((s) => (s.startsWith('CASHX') ? 'CASHX' : s.slice(0, 4))).sort();
+  // the tree matches FNDA, STKB and FNDB; with Stocks only just STKB
+  expect(names()).toEqual(['STKB']);
+  await act(async () => { setPrefs({ positionsOf: 'all' }); });
+  expect(names()).toEqual(['FNDA', 'FNDB', 'STKB']);
+  await act(async () => { setPrefs({ positionsOf: 'stock' }); });
+  const clear = document.querySelector<HTMLButtonElement>('[data-clear-filters]')!;
+  expect(clear.title).toBe('Clear all 2 filters');
+  await act(async () => { clear.click(); });
+  expect(prefs.get().screenTree).toBeNull();
+  expect(prefs.get().positionsOf).toBe('stock');
+  expect(names()).toEqual(['STKA', 'STKB']);
   setPrefs(RESET);
   await act(async () => root.unmount());
 });
