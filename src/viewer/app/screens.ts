@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 import type { Prefs } from './prefs';
-import { addRule, newNodeId, parseTree, removeNode, sameTree, setRule, type FilterGroupNode, type FilterNode, type FilterRuleNode } from '../../shared/filter-tree';
+import { parseTree, sameTree, type FilterGroupNode, type FilterNode, type FilterRuleNode } from '../../shared/filter-tree';
 import { COLUMN_RULE, columnRule } from './screen-predicates';
 
 // The ready screens of the 🔍 panel (owner 2026-12-14): each one is a view of the Positions table, a set of filters, a
@@ -55,19 +55,6 @@ export function splitTree(tree: FilterGroupNode): { filters: Record<string, stri
     else others.push(c);
   });
   return { filters, rest: others.length ? { ...t, children: others } : null };
-}
-
-/** the column rules of a flat screen as `{col: expr}` in order: an AND root, not negated, whose every child is a plain column
- * rule of its own column (empty expressions allowed); else null (the editor of filter rows draws only these) */
-export function flatFilters(tree: FilterGroupNode): Record<string, string> | null {
-  if (tree.combinator !== 'AND' || tree.negated) return null;
-  const out: Record<string, string> = {};
-  for (let i = 0; i < tree.children.length; i++) {
-    const c = tree.children[i]!;
-    if (!isColumn(c) || c.negated || Object.prototype.hasOwnProperty.call(out, colOf(c))) return null;
-    out[colOf(c)] = exprOf(c);
-  }
-  return out;
 }
 
 /** a screen of the list: a ready one lives in code, an own one (Save as) in the browser */
@@ -212,25 +199,6 @@ export function withDraft(drafts: Record<string, ScreenDef>, screen: Screen, def
   return next;
 }
 
-/** the first column rule of a column on top of the root */
-const rootRule = (tree: FilterGroupNode, key: string): FilterRuleNode | null => {
-  for (let i = 0; i < tree.children.length; i++) {
-    const c = tree.children[i]!;
-    if (isColumn(c) && colOf(c) === key) return c;
-  }
-  return null;
-};
-
-/** a filter row set (empty text keeps the row while it is typed): the root column rule of that column gets the text, else a
- * new one is added. For flat screens only (flatFilters), until the builder comes */
-export const setFilter = (def: ScreenDef, key: string, value: string): ScreenDef => {
-  const r = rootRule(def.tree, key);
-  return { ...def, tree: r ? setRule(def.tree, r.id, COLUMN_RULE, { col: key, expr: value }) : addRule(def.tree, def.tree.id, columnRule(newNodeId(def.tree), key, value)) };
-};
-export const dropFilter = (def: ScreenDef, key: string): ScreenDef => {
-  const r = rootRule(def.tree, key);
-  return r ? { ...def, tree: removeNode(def.tree, r.id) } : def;
-};
 /** a column turned on for the screen or taken off it again */
 export const addShown = (def: ScreenDef, key: string): ScreenDef => (def.show.indexOf(key) < 0 ? { ...def, show: def.show.concat(key) } : def);
 export const dropShown = (def: ScreenDef, key: string): ScreenDef => ({ ...def, show: def.show.filter((k) => k !== key) });

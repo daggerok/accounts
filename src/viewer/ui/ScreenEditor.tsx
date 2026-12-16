@@ -1,8 +1,9 @@
 /// <reference lib="esnext" />
 import { useState } from 'react';
 import { t } from '../app/i18n';
-import { addShown, dropFilter, dropShown, flatFilters, setFilter, type ScreenDef } from '../app/screens';
+import { addShown, dropShown, type ScreenDef } from '../app/screens';
 import type { Kind } from '../app/derive';
+import { TreeBuilder } from './TreeBuilder';
 import { FormulaLine } from './FormulaLine';
 import { MatchCounter } from './MatchCounter';
 import { ColumnSelect, FIELD_CLASS } from './ColumnSelect';
@@ -15,23 +16,18 @@ const BTN = 'hit rounded-full bg-slate-100 px-3.5 py-1 text-xs font-medium text-
 const PRIMARY = 'hit rounded-full px-3.5 py-1 text-xs font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40 dark:text-slate-900';
 const LABEL = 'text-[11px] font-semibold uppercase tracking-wider text-slate-400';
 const KEYS = (): string[] => COLUMNS().map((c) => c.key);
-const FILTER_KEYS = (): string[] => COLUMNS().filter((c) => !c.noFilter).map((c) => c.key);
 
 // The details of a screen, editable (owner 2026-12-14: "expand it to see details/configs, then change it, then save or
-// reset or do nothing and it will be kept by our browser"): filters by column, the sort, the columns turned on. Every
+// reset or do nothing and it will be kept by our browser"): the rules as a tree (the builder), the sort, the columns turned on. Every
 // change goes to `onChange` (kept as a draft); once the values differ from the saved ones `changed` shows Save as and
 // Reset, and for an own screen also Save and Delete. The rules are pure functions of app/screens.ts, this only draws. On top the
-// formula of the screen and how many securities it lists (`kind`: the Funds and Stocks of the Positions head card); the rows of
-// filters only for a screen of plain column filters (a tree with groups, OR or ! is edited by the builder, which comes later)
+// formula of the screen and how many securities it lists (`kind`: the Funds and Stocks of the Positions head card); the rules are edited in the builder
 export function ScreenEditor({ id, def, kind, changed, own, onChange, onReset, onSave, onSaveAs, onDelete }: {
   id: string; def: ScreenDef; kind: Kind; changed: boolean; own: boolean; onChange: (d: ScreenDef) => void; onReset: () => void; onSave: () => void; onSaveAs: (name: string) => void; onDelete: () => void;
 }) {
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState('');
   const row = 'grid grid-cols-[5.5rem_1fr] items-center gap-x-4 gap-y-1';
-  const flat = flatFilters(def.tree);
-  const filters = flat ? Object.keys(flat) : [];
-  const free = FILTER_KEYS().filter((k) => filters.indexOf(k) < 0);
   const left = KEYS().filter((k) => def.show.indexOf(k) < 0);
   return (
     <div id={`screen-${id}-details`} className="px-[var(--panel-pad-x)] pb-3 pl-[calc(var(--panel-pad-x)+2.25rem)] text-xs">
@@ -40,19 +36,10 @@ export function ScreenEditor({ id, def, kind, changed, own, onChange, onReset, o
         <FormulaLine tree={def.tree} />
         <MatchCounter tree={def.tree} kind={kind} />
       </div>
-      {flat && <div className={row}>
+      <div className={row}>
         <span className={`${LABEL} self-start pt-2`}>{t('Filters')}</span>
-        <div className="flex flex-col gap-2">
-          {filters.map((k) => (
-            <div key={k} className="flex items-center gap-2" data-filter={k}>
-              <RemoveButton label={`${t('Remove')} ${columnLabel(k)}`} onClick={() => onChange(dropFilter(def, k))} />
-              <span className="w-28 flex-none truncate font-medium text-slate-700 dark:text-slate-200">{columnLabel(k)}</span>
-              <input className={`${FIELD_CLASS} min-w-0 flex-1`} aria-label={`${t('Filter of')} ${columnLabel(k)}`} value={flat[k]} onChange={(e) => onChange(setFilter(def, k, e.target.value))} />
-            </div>
-          ))}
-          <div><ColumnSelect plus label={t('Add filter')} keys={free} onPick={(k) => onChange(setFilter(def, k, ''))} /></div>
-        </div>
-      </div>}
+        <TreeBuilder tree={def.tree} onChange={(tree) => onChange({ ...def, tree })} />
+      </div>
       <div className={row}>
         <span className={LABEL}>{t('Sort')}</span>
         <div className="flex items-center gap-2">

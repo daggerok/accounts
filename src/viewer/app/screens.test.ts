@@ -4,13 +4,16 @@
 import { expect, test } from 'bun:test';
 import { RU } from './i18n/ru';
 const SORT = { key: 'marketCap', dir: -1 } as const; // the sort Positions has when the screen sets none
-import { addShown, allScreens, NO_TRAP_DEF, TRAP_DEF, asDef, clearedView, takeBefore, appliedScreen, asDrafts, asOwn, cleanName, defOf, DRIPS_DEF, dropFilter, dropShown, flatFilters, liveTree, newOwnId, READY_SCREENS, sameDef, screenApplied, setFilter, splitTree, tabAlias, ALIAS_MAX, treeOfFilters, viewOf, withDraft } from './screens';
+import { addShown, allScreens, NO_TRAP_DEF, TRAP_DEF, asDef, clearedView, takeBefore, appliedScreen, asDrafts, asOwn, cleanName, defOf, DRIPS_DEF, dropShown, liveTree, newOwnId, READY_SCREENS, sameDef, screenApplied, splitTree, tabAlias, type ScreenDef, ALIAS_MAX, treeOfFilters, viewOf, withDraft } from './screens';
 import { buildRegistry, columnRule } from './screen-predicates';
 import { countTree } from './screen-universe';
 import { positionColumn } from './position-columns';
 import { columnTypes, rowTest } from '../../shared/typed-columns';
-import { evaluateFilterTree, type FilterGroupNode } from '../../shared/filter-tree';
+import { addRule, evaluateFilterTree, newNodeId, removeNode, type FilterGroupNode } from '../../shared/filter-tree';
 import type { Position } from '../../shared/model';
+
+// a column rule added to the root, as the builder's + Rule does
+const withRule = (def: ScreenDef, key: string, expr: string): ScreenDef => ({ ...def, tree: addRule(def.tree, def.tree.id, columnRule(newNodeId(def.tree), key, expr)) });
 
 const drips = READY_SCREENS().find((s) => s.id === 'drips')!;
 
@@ -26,8 +29,8 @@ test('the DRIPs screen filters, sorts and shows the DRIP columns, other hidden c
 
 test('a view on an empty hidden list keeps it empty and an empty filter row filters nothing', () => {
   expect(viewOf(DRIPS_DEF, [], SORT).hidden).toEqual([]);
-  expect(viewOf(setFilter(DRIPS_DEF, 'beta', '  '), [], SORT).filters).toEqual({ dividendAmount: '>0', dripAdjUsd: '>0' });
-  expect(flatFilters(liveTree(treeOfFilters({ a: '', b: '>1' })))).toEqual({ b: '>1' });
+  expect(viewOf(withRule(DRIPS_DEF, 'beta', '  '), [], SORT).filters).toEqual({ dividendAmount: '>0', dripAdjUsd: '>0' });
+  expect(splitTree(treeOfFilters({ a: '', b: '>1' })).filters).toEqual({ b: '>1' });
 });
 
 test('a screen counts as applied until a filter, the sort or its columns change by hand', () => {
@@ -40,10 +43,10 @@ test('a screen counts as applied until a filter, the sort or its columns change 
 });
 
 test('an edited definition differs from the saved one; changed back it is the same again, whatever the column order', () => {
-  const edited = setFilter(DRIPS_DEF, 'beta', '>1');
+  const edited = withRule(DRIPS_DEF, 'beta', '>1');
   expect(sameDef(edited, DRIPS_DEF)).toBe(false);
-  expect(sameDef(dropFilter(edited, 'beta'), DRIPS_DEF)).toBe(true);
-  expect(sameDef(setFilter(DRIPS_DEF, 'beta', ''), DRIPS_DEF)).toBe(true); // an empty row is no change
+  expect(sameDef({ ...edited, tree: removeNode(edited.tree, 'n3') }, DRIPS_DEF)).toBe(true);
+  expect(sameDef(withRule(DRIPS_DEF, 'beta', ''), DRIPS_DEF)).toBe(true); // an empty row is no change
   expect(sameDef({ ...DRIPS_DEF, sort: { key: 'dripAdjUsd', dir: -1 } }, DRIPS_DEF)).toBe(false);
   expect(sameDef({ ...DRIPS_DEF, show: DRIPS_DEF.show.slice().reverse() }, DRIPS_DEF)).toBe(true);
   expect(sameDef(addShown(DRIPS_DEF, 'beta'), DRIPS_DEF)).toBe(false);
@@ -52,7 +55,7 @@ test('an edited definition differs from the saved one; changed back it is the sa
 });
 
 test('a draft is kept only while it differs; the list shows the draft of a screen, the saved values of another', () => {
-  const edited = setFilter(DRIPS_DEF, 'beta', '>1');
+  const edited = withRule(DRIPS_DEF, 'beta', '>1');
   const drafts = withDraft({}, drips, edited);
   expect(Object.keys(drafts)).toEqual(['drips']);
   expect(defOf(drips, drafts)).toBe(edited);
@@ -159,9 +162,9 @@ test('a screen with no sort leaves the sort of the page alone: applied, compared
 
 test('the trap screens: Dividends Trap and No Dividends Trap are opposites on Dist. rate and Total %', () => {
   expect(READY_SCREENS().map((s) => [s.id, s.alias])).toEqual([['drips', 'DRIPs'], ['trap', 'DivTrap'], ['no-trap', 'NoTrap']]);
-  expect(flatFilters(TRAP_DEF.tree)).toEqual({ distRate: '>8', totalGlPct: '<-10' });
+  expect(splitTree(TRAP_DEF.tree).filters).toEqual({ distRate: '>8', totalGlPct: '<-10' });
   expect(TRAP_DEF.sort).toEqual({ key: 'totalGlPct', dir: 1 });
-  expect(flatFilters(NO_TRAP_DEF.tree)).toBeNull(); // a dividend AND NOT the trap: a tree, not plain filters
+  expect(splitTree(NO_TRAP_DEF.tree).rest).not.toBeNull(); // a dividend AND NOT the trap: a tree, not plain filters
   expect(splitTree(NO_TRAP_DEF.tree).filters).toEqual({ dividendAmount: '>0' });
   expect(NO_TRAP_DEF.sort).toEqual({ key: 'distRate', dir: -1 });
   for (const s of READY_SCREENS()) expect((s.alias ?? '').length).toBeLessThanOrEqual(ALIAS_MAX);
@@ -186,10 +189,10 @@ test('a screen saved before the trees (filters by column) becomes the same flat 
   expect(sameDef(old, DRIPS_DEF)).toBe(true);
   const drafts = asDrafts({ drips: { filters: { beta: '>1' }, sort: null, show: [] } });
   expect(Object.keys(drafts)).toEqual(['drips']);
-  expect(flatFilters(drafts.drips!.tree)).toEqual({ beta: '>1' });
+  expect(splitTree(drafts.drips!.tree).filters).toEqual({ beta: '>1' });
   const own = asOwn([{ id: 'own-1', name: 'A', def: { filters: { beta: '>1' }, sort: null, show: [] } }]);
   expect(own.length).toBe(1);
-  expect(flatFilters(own[0]!.def.tree)).toEqual({ beta: '>1' });
+  expect(splitTree(own[0]!.def.tree).filters).toEqual({ beta: '>1' });
   // a tree it cannot read drops the screen
   expect(asDef({ tree: { version: 2 }, sort: null, show: [] })).toBeNull();
 });
@@ -243,9 +246,6 @@ test('split equals whole: the header filters AND the rest of the tree list exact
 test('a column rule with an empty or unreadable expression, or an unknown column, says nothing', () => {
   const t1: FilterGroupNode = { id: 'n0', kind: 'group', combinator: 'AND', children: [columnRule('n1', 'distRate', '  '), columnRule('n2', 'nope', '>1'), columnRule('n3', 'distRate', '>>>')] };
   expect(matches(t1)).toEqual(['A', 'B', 'C', 'D', 'E', 'F']);
-  expect(setFilter(DRIPS_DEF, 'dividendAmount', '>5').tree.children.length).toBe(2);
-  expect(flatFilters(setFilter(DRIPS_DEF, 'dividendAmount', '>5').tree)).toEqual({ dividendAmount: '>5', dripAdjUsd: '>0' });
-  expect(flatFilters(dropFilter(DRIPS_DEF, 'dividendAmount').tree)).toEqual({ dripAdjUsd: '>0' });
 });
 
 test('the screener keeps no kind: Clear Filters never returns the Funds and Stocks of the Positions head card', () => {

@@ -96,6 +96,9 @@ export function guideTopics(): GuideTopic[] {
         t('A screen is a formula of rules joined by AND and OR, and ! turns a rule around: No Dividends Trap is a dividend AND NOT a Dividends Trap. The open row of a screen shows its formula and Matches: how many securities it lists of all it looked at'),
         t('no data: N next to Matches counts the securities a rule could not check, for example a fund in a rule about revenue. Such a security is listed neither by the rule nor by its !; hover the number to see which data is missing'),
         t('Funds and Stocks in the card on top of Positions narrow every screen too: with Funds off no fund is listed, whatever the formula says, and Matches counts only what is left. They are no part of a screen: Clear Filters leaves them as they are'),
+        t('The buttons on top of the panel are the same screens: one press applies, a second press clears'),
+        t('Build your own: open a screen with ˅, press + Rule and pick a ready rule or a column, type its filter. ALL (AND) or ANY (OR) says how the rules of a group join; + Sub-group adds a group inside, up to 3 levels. ! before a rule or a group turns it around'),
+        t('Too strict and nothing is listed? Remove a rule or a whole group with the remove button on its line: every ready screen can be changed. Your change is kept in this browser as a draft; Save as makes it your own screen, Reset brings the ready one back'),
       ],
     },
     {

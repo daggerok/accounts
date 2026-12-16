@@ -10,12 +10,12 @@ export const FIELD_CLASS = 'rounded-lg bg-slate-100/80 px-3 py-1.5 text-xs text-
 // native select that shows `placeholder` and calls onPick with the key; with `value` it shows that column instead
 // `plus` draws a round + button instead of the box (owner 2026-12-15: "we should see circled button +"): the select is laid
 // over it with no color, so a click still opens the native list of columns and the label is its tooltip and name
-export function ColumnSelect({ label, keys, value, placeholder, plus, onPick }: { label: string; keys: readonly string[]; value?: string; placeholder?: string; plus?: boolean; onPick: (key: string) => void }) {
+export function ColumnSelect({ label, hint, keys, value, placeholder, plus, onPick }: { label: string; hint?: string; keys: readonly string[]; value?: string; placeholder?: string; plus?: boolean; onPick: (key: string) => void }) {
   if (plus) {
     return (
-      <span className={`relative ${roundClass(false)}`} title={label}>
+      <span className={`relative ${roundClass(false)}`} title={hint ?? label}>
         <svg viewBox="0 0 12 12" width="14" height="14" aria-hidden="true"><path d="M6 2v8M2 6h8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
-        <select aria-label={label} title={label} className="absolute inset-0 h-full w-full cursor-pointer rounded-full opacity-0" value="" onChange={(e) => { if (e.target.value) onPick(e.target.value); }}>
+        <select aria-label={label} title={hint ?? label} className="absolute inset-0 h-full w-full cursor-pointer rounded-full opacity-0" value="" onChange={(e) => { if (e.target.value) onPick(e.target.value); }}>
           <option value="" disabled hidden>{label}</option>
           {keys.map((k) => <option key={k} value={k}>{columnLabel(k)}</option>)}
         </select>

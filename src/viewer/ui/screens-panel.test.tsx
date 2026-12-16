@@ -18,7 +18,7 @@ test('🔍 opens and closes the Screens panel', async () => {
   const { ScreensButton } = await import('./IconButtons');
   const { ScreensPanel } = await import('./ScreensPanel');
   const { prefs, setPrefs } = await import('../app/prefs');
-  const { flatFilters } = await import('../app/screens');
+  const { splitTree } = await import('../app/screens');
   // as App draws them: the button on the page (in the scrolling box), the panel under it
   const Both = () => {
     const [open, setOpen] = useState(false);
@@ -70,17 +70,17 @@ test('🔍 opens and closes the Screens panel', async () => {
   await press(button());
   await act(async () => { document.querySelector<HTMLButtonElement>('[data-screen="drips"] [aria-expanded]')!.click(); });
   expect(document.querySelector('[data-screen="drips"] [data-save-as]')).toBeNull();
-  await type(document.querySelector<HTMLInputElement>('[data-filter="dripAdjUsd"] input')!, '>5');
-  expect(flatFilters(prefs.get().screenDrafts.drips!.tree)!.dripAdjUsd).toBe('>5');
+  await type(document.querySelector<HTMLInputElement>('[data-screen="drips"] [data-rule="n2"] input')!, '>5');
+  expect(splitTree(prefs.get().screenDrafts.drips!.tree).filters.dripAdjUsd).toBe('>5');
   expect(document.querySelector('[data-screen="drips"] [data-save-as]')).not.toBeNull();
   expect(document.querySelector('[data-apply="drips"]')!.getAttribute('aria-label')).toBe('Apply'); // Positions still shows the old values
   await act(async () => { document.querySelector<HTMLButtonElement>('[data-screen="drips"] [data-reset]')!.click(); });
   expect(prefs.get().screenDrafts).toEqual({});
-  await type(document.querySelector<HTMLInputElement>('[data-filter="dripAdjUsd"] input')!, '>5');
+  await type(document.querySelector<HTMLInputElement>('[data-screen="drips"] [data-rule="n2"] input')!, '>5');
   await act(async () => { document.querySelector<HTMLButtonElement>('[data-screen="drips"] [data-save-as]')!.click(); });
   await type(document.querySelector<HTMLInputElement>('[aria-label="Screen name"]')!, 'Big DRIPs');
   await act(async () => { Array.from(document.querySelectorAll<HTMLButtonElement>('[data-screen="drips"] [data-screen-actions] button')).find((b) => b.textContent === 'Save')!.click(); });
-  expect(prefs.get().screensOwn.map((o) => [o.id, o.name, flatFilters(o.def.tree)!.dripAdjUsd])).toEqual([['own-1', 'Big DRIPs', '>5']]);
+  expect(prefs.get().screensOwn.map((o) => [o.id, o.name, splitTree(o.def.tree).filters.dripAdjUsd])).toEqual([['own-1', 'Big DRIPs', '>5']]);
   expect(prefs.get().screenDrafts).toEqual({}); // the edit left DRIPs, which is as in code again
   expect(document.querySelector('[data-screen="own-1"]')).not.toBeNull();
   await act(async () => { document.querySelector<HTMLButtonElement>('[data-screen="own-1"] [aria-expanded]')!.click(); });
@@ -161,4 +161,100 @@ test('the counter of a screen follows the Funds and Stocks of the Positions head
   screenUniverse.set(null);
   setPrefs({ positionsOf: 'all', screensOwn: [], screenDrafts: {} });
   await act(async () => root.unmount());
+});
+
+// ---- quick pills and the builder (plan composable-screener, step 2); every symbol and number is made up ----
+
+const reset = async () => {
+  const { setPrefs } = await import('../app/prefs');
+  setPrefs({ tab: 'summary', search: '', filters: {}, screenTree: null, hidden: [], positionsOf: 'all', screenBefore: null, screensOwn: [], screenDrafts: {} });
+};
+
+test('the quick pills list the screens; a press applies like the arrow, a second press clears and leaves Funds and Stocks alone', async () => {
+  const { prefs, setPrefs } = await import('../app/prefs');
+  await reset();
+  setPrefs({ positionsOf: 'stock' });
+  const { act, root, press } = await setup();
+  expect(Array.from(document.querySelectorAll('[data-pill]')).map((b) => b.textContent)).toEqual(['DRIPs', 'Dividends Trap', 'No Dividends Trap']);
+  await press(document.querySelector('[data-apply="drips"]')!);
+  const viaArrow = prefs.get();
+  const keys = (p: typeof viaArrow) => JSON.stringify([p.tab, p.search, p.filters, p.screenTree, p.sort, p.hidden]);
+  const arrow = keys(viaArrow);
+  await act(async () => { await reset(); setPrefs({ positionsOf: 'stock' }); });
+  await press(document.querySelector('[data-pill="drips"]')!);
+  expect(keys(prefs.get())).toBe(arrow);
+  expect(document.querySelector('[data-pill="drips"]')!.getAttribute('aria-pressed')).toBe('true');
+  await press(document.querySelector('[data-pill="drips"]')!);
+  expect(prefs.get().filters).toEqual({});
+  expect(prefs.get().screenTree).toBeNull();
+  expect(prefs.get().positionsOf).toBe('stock');
+  await reset();
+  await act(async () => root.unmount());
+});
+
+const NO_TRAP = ['n1', 'n3', 'n4', 'n2'] as const;
+
+test('a ready screen is tuned like an own one: each remove button writes a draft; it survives a reload; Reset brings the nodes back', async () => {
+  const { prefs, setPrefs, loadPrefs } = await import('../app/prefs');
+  const { findNode, } = await import('../../shared/filter-tree');
+  const { NO_TRAP_DEF, sameDef } = await import('../app/screens');
+  for (const id of NO_TRAP) {
+    await reset();
+    const { act, root, press, expand } = await setup();
+    await expand('no-trap');
+    const row = document.querySelector('[data-screen="no-trap"]')!;
+    expect(row.querySelector('[data-save-as]')).toBeNull();
+    const target = row.querySelector(`[data-rule="${id}"], [data-group="${id}"]`)!;
+    const button = Array.from(target.querySelectorAll<HTMLButtonElement>('button[aria-label^="Remove this"]'))[0]!;
+    await press(button);
+    const draft = prefs.get().screenDrafts['no-trap']!;
+    expect(findNode(draft.tree, id)).toBeNull();
+    expect(sameDef(draft, NO_TRAP_DEF)).toBe(false);
+    NO_TRAP.filter((o) => o !== id).forEach((o) => {
+      // a removed group takes its rules with it, the rest stays
+      if (id === 'n2' && (o === 'n3' || o === 'n4')) expect(findNode(draft.tree, o)).toBeNull();
+      else expect(findNode(draft.tree, o)).not.toBeNull();
+    });
+    expect(row.querySelector('[data-save-as]')).not.toBeNull();
+    const reloaded = loadPrefs({ getItem: () => JSON.stringify(prefs.get()) });
+    expect(sameDef(reloaded.screenDrafts['no-trap']!, draft)).toBe(true);
+    await act(async () => { row.querySelector<HTMLButtonElement>('[data-reset]')!.click(); });
+    expect(prefs.get().screenDrafts['no-trap']).toBeUndefined();
+    NO_TRAP.forEach((o) => expect(document.querySelector(`[data-screen="no-trap"] [data-rule="${o}"], [data-screen="no-trap"] [data-group="${o}"]`)).not.toBeNull());
+    await act(async () => root.unmount());
+  }
+  setPrefs({ screenDrafts: {} });
+});
+
+test('removing the group n2 of No Dividends Trap: the arrow and the pill apply the draft; the last rules removed leave an empty group', async () => {
+  const { prefs } = await import('../app/prefs');
+  await reset();
+  const { act, root, press, expand } = await setup();
+  await expand('no-trap');
+  const row = () => document.querySelector('[data-screen="no-trap"]')!;
+  const remove = (id: string) => Array.from(row().querySelectorAll<HTMLButtonElement>(`[data-rule="${id}"] button[aria-label^="Remove this"], [data-group="${id}"] > div > button[aria-label^="Remove this"]`))[0]!;
+  await press(remove('n2'));
+  await press(document.querySelector('[data-apply="no-trap"]')!);
+  expect(prefs.get().filters).toEqual({ dividendAmount: '>0' });
+  expect(prefs.get().screenTree).toBeNull();
+  await reset();
+  await act(async () => root.unmount());
+  const second = await setup();
+  await second.expand('no-trap');
+  await second.press(remove('n2'));
+  await second.press(document.querySelector('[data-pill="no-trap"]')!);
+  expect(prefs.get().filters).toEqual({ dividendAmount: '>0' });
+  expect(prefs.get().screenTree).toBeNull();
+  await reset();
+  await second.act(async () => second.root.unmount());
+  // the last rules of the group removed: the empty group matches everything, the formula is the rule alone
+  const third = await setup();
+  await third.expand('no-trap');
+  await third.press(remove('n3'));
+  await third.press(remove('n4'));
+  expect(row().querySelector('[data-group="n2"]')).not.toBeNull();
+  const { columnLabel } = await import('./position-cols');
+  expect(row().querySelector('[data-formula]')!.textContent).toBe(`${columnLabel('dividendAmount')} >0`);
+  await reset();
+  await third.act(async () => third.root.unmount());
 });
