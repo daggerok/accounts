@@ -107,14 +107,14 @@ const setup = async () => {
   return { act, root, press, expand };
 };
 
-test('No Dividends Trap: the dividend goes to the header filter, the negated group to screenTree; its row shows the formula, no filter rows', async () => {
+test('No Dividends Trap: the dividend goes to the header filter, the negated named rules to screenTree; its row shows the formula, no filter rows', async () => {
   const { prefs, setPrefs } = await import('../app/prefs');
   const { columnLabel } = await import('./position-cols');
   setPrefs({ tab: 'summary', search: '', filters: {}, screenTree: null, positionsOf: 'all', screensOwn: [], screenDrafts: {} });
   const { act, root, press, expand } = await setup();
   await expand('no-trap');
   const row = document.querySelector('[data-screen="no-trap"]')!;
-  expect(row.querySelector('[data-formula]')!.textContent).toBe(`${columnLabel('dividendAmount')} >0 AND !(${columnLabel('distRate')} >8 AND ${columnLabel('totalGlPct')} <-10)`);
+  expect(row.querySelector('[data-formula]')!.textContent).toBe(`${columnLabel('dividendAmount')} >0 AND !Dividends Trap AND !K-1 partnership`);
   expect(row.querySelector('[data-filter]')).toBeNull();
   expect(row.querySelector('[data-matches]')!.textContent).toBe('Matches: open Positions to count');
   await press(document.querySelector('[data-apply="no-trap"]')!);
@@ -175,7 +175,7 @@ test('the quick pills list the screens; a press applies like the arrow, a second
   await reset();
   setPrefs({ positionsOf: 'stock' });
   const { act, root, press } = await setup();
-  expect(Array.from(document.querySelectorAll('[data-pill]')).map((b) => b.textContent)).toEqual(['DRIPs', 'Dividends Trap', 'No Dividends Trap']);
+  expect(Array.from(document.querySelectorAll('[data-pill]')).map((b) => b.textContent)).toEqual(['DRIPs', 'Dividends Trap', 'No Dividends Trap', 'K-1 in portfolio']);
   await press(document.querySelector('[data-apply="drips"]')!);
   const viaArrow = prefs.get();
   const keys = (p: typeof viaArrow) => JSON.stringify([p.tab, p.search, p.filters, p.screenTree, p.sort, p.hidden]);
@@ -192,7 +192,7 @@ test('the quick pills list the screens; a press applies like the arrow, a second
   await act(async () => root.unmount());
 });
 
-const NO_TRAP = ['n1', 'n3', 'n4', 'n2'] as const;
+const NO_TRAP = ['n1', 'n2', 'n3'] as const;
 
 test('a ready screen is tuned like an own one: each remove button writes a draft; it survives a reload; Reset brings the nodes back', async () => {
   const { prefs, setPrefs, loadPrefs } = await import('../app/prefs');
@@ -210,11 +210,7 @@ test('a ready screen is tuned like an own one: each remove button writes a draft
     const draft = prefs.get().screenDrafts['no-trap']!;
     expect(findNode(draft.tree, id)).toBeNull();
     expect(sameDef(draft, NO_TRAP_DEF)).toBe(false);
-    NO_TRAP.filter((o) => o !== id).forEach((o) => {
-      // a removed group takes its rules with it, the rest stays
-      if (id === 'n2' && (o === 'n3' || o === 'n4')) expect(findNode(draft.tree, o)).toBeNull();
-      else expect(findNode(draft.tree, o)).not.toBeNull();
-    });
+    NO_TRAP.filter((o) => o !== id).forEach((o) => expect(findNode(draft.tree, o)).not.toBeNull());
     expect(row.querySelector('[data-save-as]')).not.toBeNull();
     const reloaded = loadPrefs({ getItem: () => JSON.stringify(prefs.get()) });
     expect(sameDef(reloaded.screenDrafts['no-trap']!, draft)).toBe(true);
@@ -226,14 +222,15 @@ test('a ready screen is tuned like an own one: each remove button writes a draft
   setPrefs({ screenDrafts: {} });
 });
 
-test('removing the group n2 of No Dividends Trap: the arrow and the pill apply the draft; the last rules removed leave an empty group', async () => {
+test('removing the named rules of No Dividends Trap: the arrow and the pill apply the draft; every rule removed lists every security', async () => {
   const { prefs } = await import('../app/prefs');
   await reset();
   const { act, root, press, expand } = await setup();
   await expand('no-trap');
   const row = () => document.querySelector('[data-screen="no-trap"]')!;
-  const remove = (id: string) => Array.from(row().querySelectorAll<HTMLButtonElement>(`[data-rule="${id}"] button[aria-label^="Remove this"], [data-group="${id}"] > div > button[aria-label^="Remove this"]`))[0]!;
+  const remove = (id: string) => Array.from(row().querySelectorAll<HTMLButtonElement>(`[data-rule="${id}"] button[aria-label^="Remove this"]`))[0]!;
   await press(remove('n2'));
+  await press(remove('n3'));
   await press(document.querySelector('[data-apply="no-trap"]')!);
   expect(prefs.get().filters).toEqual({ dividendAmount: '>0' });
   expect(prefs.get().screenTree).toBeNull();
@@ -242,19 +239,40 @@ test('removing the group n2 of No Dividends Trap: the arrow and the pill apply t
   const second = await setup();
   await second.expand('no-trap');
   await second.press(remove('n2'));
+  await second.press(remove('n3'));
   await second.press(document.querySelector('[data-pill="no-trap"]')!);
   expect(prefs.get().filters).toEqual({ dividendAmount: '>0' });
   expect(prefs.get().screenTree).toBeNull();
   await reset();
   await second.act(async () => second.root.unmount());
-  // the last rules of the group removed: the empty group matches everything, the formula is the rule alone
   const third = await setup();
   await third.expand('no-trap');
+  await third.press(remove('n1'));
+  await third.press(remove('n2'));
   await third.press(remove('n3'));
-  await third.press(remove('n4'));
-  expect(row().querySelector('[data-group="n2"]')).not.toBeNull();
-  const { columnLabel } = await import('./position-cols');
-  expect(row().querySelector('[data-formula]')!.textContent).toBe(`${columnLabel('dividendAmount')} >0`);
+  expect(row().querySelector('[data-formula]')!.textContent).toBe('Every security');
   await reset();
   await third.act(async () => third.root.unmount());
+});
+
+test('+ Rule lists the ready rules by group before the columns; a picked ready rule gets its default numbers and draws its parameters', async () => {
+  const { prefs } = await import('../app/prefs');
+  await reset();
+  const { act, root, expand } = await setup();
+  await expand('drips');
+  const select = document.querySelector<HTMLSelectElement>('[data-screen="drips"] [data-group="n0"] [data-rule-picker] select')!;
+  expect(Array.from(select.querySelectorAll('optgroup')).map((g) => g.label)).toEqual(['Ready rules', 'Dividend rules', 'Price structure', 'Columns']);
+  expect(Array.from(select.querySelectorAll('option')).some((o) => o.value === 'col:dripAdjUsd')).toBe(true);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, 'rule:dividend_growth');
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  const draft = prefs.get().screenDrafts.drips!.tree;
+  const added = draft.children[draft.children.length - 1]!;
+  expect(added.kind === 'rule' && added.predicateKey === 'dividend_growth' && added.params).toEqual({ minConsecutiveYears: 10 });
+  const rule = document.querySelector(`[data-screen="drips"] [data-rule="${added.id}"]`)!;
+  expect(rule.querySelector('[data-named-rule="dividend_growth"]')!.getAttribute('title')).toContain('Dividend growth:');
+  expect(rule.querySelectorAll('[data-param]').length).toBe(3);
+  await reset();
+  await act(async () => root.unmount());
 });

@@ -1,6 +1,5 @@
 import { addGroup, addRule, canAddGroup, newNodeId, removeNode, setCombinator, toggleNegate, type FilterGroupNode } from '../../shared/filter-tree';
 import { t } from '../app/i18n';
-import { columnRule } from '../app/screen-predicates';
 import { NegateButton } from './NegateButton';
 import { Pills, roundClass } from './Pills';
 import { RemoveButton } from './RemoveButton';
@@ -27,7 +26,7 @@ export function GroupCard({ tree, node, depth, onChange }: { tree: FilterGroupNo
           <Pills<Combinator> items={COMBINATORS} value={node.combinator} label={both} labelOf={(c) => (c === 'AND' ? t('ALL (AND)') : t('ANY (OR)'))}
             onChange={(c) => onChange(setCombinator(tree, node.id, c))} />
         </span>
-        <RulePicker onPick={(key) => onChange(addRule(tree, node.id, columnRule(newNodeId(tree), key, '')))} />
+        <RulePicker onPick={(r) => onChange(addRule(tree, node.id, { id: newNodeId(tree), kind: 'rule', predicateKey: r.predicateKey, params: r.params }))} />
         <button type="button" data-add-group aria-label={t('+ Sub-group')} aria-disabled={can ? undefined : true} title={subText}
           className={`${roundClass(false)} !w-auto px-3 text-xs font-medium${can ? '' : ' cursor-not-allowed opacity-50'}`}
           onClick={() => { if (can) onChange(addGroup(tree, node.id, { id: newNodeId(tree), kind: 'group', combinator: 'AND', children: [] })); }}>{t('+ Sub-group')}</button>

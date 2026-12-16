@@ -1,7 +1,8 @@
 import { TYPE_HELP, compile } from '../../shared/typed-columns';
 import { duplicateNode, canWrap, newNodeId, removeNode, setRule, toggleNegate, wrapInGroup, type FilterGroupNode, type FilterRuleNode } from '../../shared/filter-tree';
 import { t } from '../app/i18n';
-import { COLUMN_RULE } from '../app/screen-predicates';
+import { COLUMN_RULE, defaultParams, namedRules } from '../app/screen-predicates';
+import { ParamControl } from './ParamControl';
 import { ColumnSelect, FIELD_CLASS } from './ColumnSelect';
 import { DuplicateIcon, WrapIcon } from './icons';
 import { NegateButton } from './NegateButton';
@@ -51,7 +52,19 @@ export function RuleRow({ tree, rule, onChange }: { tree: FilterGroupNode; rule:
           <input className={`${FIELD_CLASS} min-w-0 flex-1`} aria-label={t('Filter of {column}', { column: columnLabel(col) })} title={help} aria-invalid={why ? true : undefined} value={expr}
             onChange={(e) => onChange(setRule(tree, rule.id, COLUMN_RULE, { col, expr: e.target.value }))} />
         </>
-      ) : <span className="font-medium text-slate-700 dark:text-slate-200">{rule.predicateKey}</span>}
+      ) : (() => {
+        const named = namedRules().find((r) => r.key === rule.predicateKey);
+        if (!named) return <span className="font-medium text-slate-700 dark:text-slate-200">{rule.predicateKey}</span>;
+        const params = { ...defaultParams(named), ...(rule.params ?? {}) };
+        return (
+          <>
+            <span className="font-medium text-slate-700 dark:text-slate-200" title={named.hint} data-named-rule={named.key}>{named.label}</span>
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {named.params.map((d) => <ParamControl key={d.key} def={d} params={params} onChange={(next) => onChange(setRule(tree, rule.id, rule.predicateKey, next))} />)}
+            </span>
+          </>
+        );
+      })()}
       <NodeButtons tree={tree} id={rule.id} onChange={onChange} />
       <RemoveButton label={t('Remove this rule (Reset brings it back)')} onClick={() => onChange(removeNode(tree, rule.id))} />
     </div>
