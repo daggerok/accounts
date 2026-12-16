@@ -17,7 +17,7 @@ import { usePrefs } from './useStore';
 const HINTS: Record<string, string> = {
   drips: 'DRIPs: shares with a dividend and DRIP $ above 0, smallest DRIP $ first',
   trap: 'Dividends Trap: Dist. rate above 8 and Total % below -10, the worst loss first: candidates to sell',
-  'no-trap': 'No Dividends Trap: a dividend, Dist. rate up to 8 and Total % from -10, the highest rate first',
+  'no-trap': 'No Dividends Trap: a dividend and not a Dividends Trap (Dist. rate above 8 and Total % below -10), the highest rate first',
 };
 
 /** the drafts without one screen's edit */
@@ -28,8 +28,9 @@ const without = (id: string): Record<string, ScreenDef> => {
 };
 
 export function ScreensPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const pr = usePrefs('screensOwn', 'screenDrafts');
-  const view = usePrefs('tab', 'search', 'filters', 'sort', 'hidden');
+  // positionsOf: the Funds and Stocks of the Positions head card narrow the counter of every screen (the panel has none of its own)
+  const pr = usePrefs('screensOwn', 'screenDrafts', 'positionsOf');
+  const view = usePrefs('tab', 'search', 'filters', 'sort', 'hidden', 'screenTree');
   const edit = (s: Screen, def: ScreenDef) => setPrefs({ screenDrafts: withDraft(prefs.get().screenDrafts, s, def) });
   return (
     <SlidePanel id={SCREENS_PANEL} open={open} title={t('Screeners & Filters')} icon="🔍" onClose={onClose}>
@@ -47,7 +48,7 @@ export function ScreensPanel({ open, onClose }: { open: boolean; onClose: () => 
                 animate(() => setPrefs({ ...viewOf(def, now.hidden, now.sort), screenBefore: before }));
                 onClose();
               }}>
-              <ScreenEditor id={s.id} def={def} changed={!sameDef(def, s.def)} own={s.own} onChange={(d) => edit(s, d)}
+              <ScreenEditor id={s.id} def={def} kind={pr.positionsOf} changed={!sameDef(def, s.def)} own={s.own} onChange={(d) => edit(s, d)}
                 onReset={() => setPrefs({ screenDrafts: without(s.id) })}
                 onSave={() => setPrefs({ screensOwn: prefs.get().screensOwn.map((o) => (o.id === s.id ? { ...o, def } : o)), screenDrafts: without(s.id) })}
                 onSaveAs={(name) => {

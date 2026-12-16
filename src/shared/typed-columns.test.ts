@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { ALL_TYPES, activeFilters, cleanFilters, cleanTypes, columnTypes, compile, detectType, filterRows, isoDates, nextSort, perYear, sortRows, withFilter, withType, type ColumnType, type TypedColumn } from './typed-columns';
+import { ALL_TYPES, activeFilters, cellTest, cleanFilters, cleanTypes, columnTypes, compile, detectType, filterRows, isoDates, nextSort, perYear, sortRows, withFilter, withType, type ColumnType, type TypedColumn } from './typed-columns';
 
 // made-up rows
 interface Row { sym: string; price?: number; yld?: number; ex?: string; freq?: string; cap?: number; note?: string }
@@ -247,4 +247,20 @@ test('number filter on an empty cell: >0 drops it, >0,? keeps it, ">0, ?" with a
   expect(kept('>0,?')).toEqual(['a', 'b']);
   // recorded 2026-12-11: a space after the comma is tolerated, the result is the same as without it
   expect(kept('>0, ?')).toEqual(['a', 'b']);
+});
+
+test('cellTest: a hit as the header filter says, and whether the cell has no value (the screens read the two apart)', () => {
+  type V = { v?: number };
+  const col: TypedColumn<V> = { key: 'v', text: (r) => (r.v === undefined ? '--' : String(r.v)), value: (r) => r.v };
+  const gt8 = compile('>8', 'number');
+  const empty = compile('?', 'number');
+  if (!gt8 || !gt8.ok || !empty || !empty.ok) throw new Error('the filters must compile');
+  expect(cellTest(col, 'number', gt8.test, { v: 9 })).toEqual({ hit: true, empty: false });
+  expect(cellTest(col, 'number', gt8.test, { v: 3 })).toEqual({ hit: false, empty: false });
+  expect(cellTest(col, 'number', gt8.test, {})).toEqual({ hit: false, empty: true });
+  expect(cellTest(col, 'number', empty.test, {})).toEqual({ hit: true, empty: true });
+  const word = compile('energy', 'string');
+  if (!word || !word.ok) throw new Error('the filter must compile');
+  expect(cellTest(C.note!, 'string', word.test, ROWS[0]!)).toEqual({ hit: true, empty: false });
+  expect(cellTest(C.note!, 'string', word.test, ROWS[3]!)).toEqual({ hit: false, empty: true });
 });

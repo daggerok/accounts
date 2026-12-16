@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, test } from 'bun:test';
 import { SheetsClient, setRetrySleep } from '../../shared/sheets/client';
 import { fakeSheets, sheetState } from '../../shared/sheets/fake-sheets';
 import { SCREENS_TAB } from '../../shared/screens-tab';
-import type { OwnScreen } from './screens';
+import { NO_TRAP_DEF, treeOfFilters, type OwnScreen } from './screens';
 import { SCREENS_SYNCED_KEY, autoScreens, ownOf, resetScreensSync, rowOf, syncScreens } from './screens-sync';
 
 const memory = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); }, m }; };
@@ -13,18 +13,26 @@ const setup = () => {
   const client = new SheetsClient({ fetch: fake.fetch, getToken: async () => 't', spreadsheetId: 'book' });
   return { fake, client, store: memory() };
 };
-const own = (id: string, name: string, extra: Partial<OwnScreen['def']> = {}): OwnScreen => ({ id, name, def: { filters: { dividendAmount: '>0' }, sort: { key: 'dripUsd', dir: 1 }, show: ['drip', 'dripUsd'], ...extra } });
+const own = (id: string, name: string, extra: Partial<OwnScreen['def']> = {}): OwnScreen => ({ id, name, def: { tree: treeOfFilters({ dividendAmount: '>0' }), sort: { key: 'dripUsd', dir: 1 }, show: ['drip', 'dripUsd'], ...extra } });
 
 beforeEach(() => resetScreensSync());
 
 describe('rowOf and ownOf', () => {
   test('a screen goes to a row and back the same', () => {
     const o = own('own-1', 'Demo');
-    expect(rowOf(o)).toEqual({ id: 'own-1', name: 'Demo', rules: { filters: { dividendAmount: '>0' }, sort: { key: 'dripUsd', dir: 1 } }, show: 'drip,dripUsd' });
+    expect(rowOf(o)).toEqual({ id: 'own-1', name: 'Demo', rules: { tree: treeOfFilters({ dividendAmount: '>0' }), sort: { key: 'dripUsd', dir: 1 } }, show: 'drip,dripUsd' });
     expect(ownOf(rowOf(o))).toEqual(o);
+    // a tree with a negated group goes there and back the same
+    const trap = { id: 'own-2', name: 'Demo 2', def: NO_TRAP_DEF };
+    expect(ownOf(rowOf(trap))).toEqual(trap);
+  });
+  test('a row written before the trees (filters by column) reads as a screen with one column rule', () => {
+    const o = ownOf({ id: 'own-1', name: 'A', rules: { filters: { beta: '>1' }, sort: null }, show: 'beta' });
+    expect(o).toEqual({ id: 'own-1', name: 'A', def: { tree: treeOfFilters({ beta: '>1' }), sort: null, show: ['beta'] } });
+    expect(o!.def.tree.children.length).toBe(1);
   });
   test('an empty filter row is not written', () => {
-    expect(rowOf(own('own-1', 'Demo', { filters: { a: '', b: '>1' } })).rules).toEqual({ filters: { b: '>1' }, sort: { key: 'dripUsd', dir: 1 } });
+    expect(rowOf(own('own-1', 'Demo', { tree: treeOfFilters({ a: '', b: '>1' }) })).rules).toEqual({ tree: { id: 'n0', kind: 'group', combinator: 'AND', children: [treeOfFilters({ a: '', b: '>1' }).children[1]] }, sort: { key: 'dripUsd', dir: 1 } });
   });
   test('a broken row reads as nothing', () => {
     expect(ownOf({ id: 'own-1', name: 'Demo', rules: {} })).toBeNull();
@@ -40,7 +48,7 @@ describe('syncScreens', () => {
     const state = sheetState(fake.tabs)['fidelity_screens']!;
     expect(state[0]).toEqual(SCREENS_TAB.columns);
     expect(state.slice(1).map((row) => [row[0], row[1], row[3]])).toEqual([['own-1', 'Demo', 'drip,dripUsd'], ['own-2', 'Demo 2', 'drip,dripUsd']]);
-    expect(JSON.parse(String(state[1]![2]))).toEqual({ filters: { dividendAmount: '>0' }, sort: { key: 'dripUsd', dir: 1 } });
+    expect(JSON.parse(String(state[1]![2]))).toEqual({ tree: treeOfFilters({ dividendAmount: '>0' }), sort: { key: 'dripUsd', dir: 1 } });
     expect(store.m.get(SCREENS_SYNCED_KEY)).toBe('book');
   });
   test('a rename updates the row in place, a delete blanks it, nothing else is touched', async () => {

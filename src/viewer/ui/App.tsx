@@ -68,7 +68,7 @@ const panelOpen = (): boolean => { try { return localStorage.getItem(PANEL_KEY) 
 export function App() {
   const theme = useTheme();
   const language = useStore(lang);
-  const pr = usePrefs('accountOrder', 'adpHidden', 'collapsed', 'groupOrder', 'scope', 'tab', 'search', 'filters', 'sort', 'hidden', 'screensOwn', 'screenDrafts');
+  const pr = usePrefs('accountOrder', 'adpHidden', 'collapsed', 'groupOrder', 'scope', 'tab', 'search', 'filters', 'sort', 'hidden', 'screensOwn', 'screenDrafts', 'screenTree');
   const shown = appliedScreen(pr.screensOwn, pr.screenDrafts, pr);
   const { ds: rawDs, error } = useStore(dataset);
   const txns = useStore(transactions);

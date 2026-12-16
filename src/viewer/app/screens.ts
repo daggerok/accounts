@@ -1,18 +1,74 @@
 /// <reference lib="esnext" />
 import type { Prefs } from './prefs';
+import { addRule, newNodeId, parseTree, removeNode, sameTree, setRule, type FilterGroupNode, type FilterNode, type FilterRuleNode } from '../../shared/filter-tree';
+import { COLUMN_RULE, columnRule } from './screen-predicates';
 
 // The ready screens of the 🔍 panel (owner 2026-12-14): each one is a view of the Positions table, a set of filters, a
 // sort and the columns it needs, applied in one press. The rules live here, the panel only draws the buttons
 
 /** the keys of Positions a screen sets */
-export type ScreenView = Pick<Prefs, 'tab' | 'search' | 'filters' | 'sort' | 'hidden'>;
+export type ScreenView = Pick<Prefs, 'tab' | 'search' | 'filters' | 'sort' | 'hidden' | 'screenTree'>;
 
 /** the columns a screen needs shown: they leave the hidden list, every other hidden column stays hidden */
 const shown = (hidden: readonly string[], keys: readonly string[]): string[] => hidden.filter((k) => keys.indexOf(k) < 0);
 
-/** what a screen sets and the owner can edit (owner 2026-12-14: "we should be able to change it"): the filters by column
- * key, the sort and the columns it turns on; the page is always Positions and the search is empty */
-export interface ScreenDef { filters: Record<string, string>; sort: { key: string; dir: 1 | -1 } | null; show: string[] }
+/** what a screen sets and the owner can edit (owner 2026-12-14: "we should be able to change it"): the rules as a tree of
+ * shared/filter-tree.ts (AND, OR, !; a column filter is the leaf `column`, app/screen-predicates.ts), the sort and the columns
+ * it turns on; the page is always Positions and the search is empty */
+export interface ScreenDef { tree: FilterGroupNode; sort: { key: string; dir: 1 | -1 } | null; show: string[] }
+
+/** a screen of plain column filters: one AND root with a column rule per key, in the object's own order (the shape of every
+ * screen before the trees, 2026-12-16) */
+export function treeOfFilters(filters: Record<string, string>): FilterGroupNode {
+  return { id: 'n0', kind: 'group', combinator: 'AND', children: Object.keys(filters).map((k, i) => columnRule(`n${i + 1}`, k, filters[k] ?? '')) };
+}
+
+const isColumn = (n: FilterNode): n is FilterRuleNode => n.kind === 'rule' && n.predicateKey === COLUMN_RULE;
+const exprOf = (r: FilterRuleNode): string => (r.params && r.params.expr !== undefined ? String(r.params.expr) : '');
+const colOf = (r: FilterRuleNode): string => (r.params && r.params.col !== undefined ? String(r.params.col) : '');
+
+function liveGroup(g: FilterGroupNode): FilterGroupNode {
+  const children: FilterNode[] = [];
+  let changed = false;
+  g.children.forEach((c) => {
+    if (isColumn(c) && exprOf(c).trim() === '') { changed = true; return; }
+    const next = c.kind === 'group' ? liveGroup(c) : c;
+    if (next !== c) changed = true;
+    children.push(next);
+  });
+  return changed ? { ...g, children } : g;
+}
+
+/** the tree without the column rules whose expression is empty (a row just added filters nothing), at any depth; groups stay */
+export const liveTree = (tree: FilterGroupNode): FilterGroupNode => liveGroup(tree);
+
+/** a screen as Positions keeps it: the plain column rules on top of an AND root go into the header filters (visible in the
+ * header inputs, one per column), the rest stays a tree (pref `screenTree`, null when nothing is left). Both together say
+ * what the whole tree says (screens.test.ts, "split equals whole") */
+export function splitTree(tree: FilterGroupNode): { filters: Record<string, string>; rest: FilterGroupNode | null } {
+  const t = liveTree(tree);
+  const filters: Record<string, string> = {};
+  if (t.combinator !== 'AND' || t.negated) return { filters, rest: t.children.length ? t : null };
+  const others: FilterNode[] = [];
+  t.children.forEach((c) => {
+    if (isColumn(c) && !c.negated && !Object.prototype.hasOwnProperty.call(filters, colOf(c))) filters[colOf(c)] = exprOf(c);
+    else others.push(c);
+  });
+  return { filters, rest: others.length ? { ...t, children: others } : null };
+}
+
+/** the column rules of a flat screen as `{col: expr}` in order: an AND root, not negated, whose every child is a plain column
+ * rule of its own column (empty expressions allowed); else null (the editor of filter rows draws only these) */
+export function flatFilters(tree: FilterGroupNode): Record<string, string> | null {
+  if (tree.combinator !== 'AND' || tree.negated) return null;
+  const out: Record<string, string> = {};
+  for (let i = 0; i < tree.children.length; i++) {
+    const c = tree.children[i]!;
+    if (!isColumn(c) || c.negated || Object.prototype.hasOwnProperty.call(out, colOf(c))) return null;
+    out[colOf(c)] = exprOf(c);
+  }
+  return out;
+}
 
 /** a screen of the list: a ready one lives in code, an own one (Save as) in the browser */
 export interface Screen { id: string; name: string; own: boolean; def: ScreenDef; alias?: string }
@@ -30,17 +86,25 @@ export const DRIPS_COLUMNS: readonly string[] = ['dripAdjUsd', 'dripAdj'];
  * show"): the securities that pay a dividend and have DRIP money, the smallest DRIP $ first, with the DRIP and DRIP $
  * columns turned on (the adjusted ones; the Dividend filter works on a column that stays as it was)
  */
-export const DRIPS_DEF: ScreenDef = { filters: { dividendAmount: '>0', dripAdjUsd: '>0' }, sort: { key: 'dripAdjUsd', dir: 1 }, show: DRIPS_COLUMNS.slice() };
+export const DRIPS_DEF: ScreenDef = { tree: treeOfFilters({ dividendAmount: '>0', dripAdjUsd: '>0' }), sort: { key: 'dripAdjUsd', dir: 1 }, show: DRIPS_COLUMNS.slice() };
 
 /**
  * Dividends Trap (owner 2026-12-15: "to find bad stocks in our portfolio which we must sell asap"): a high payout rate on a
  * holding that has lost value, the classic trap; starting thresholds the owner edits in the panel: Dist. rate above 8 and
  * Total % below -10, the worst loss first, with those two columns on
  */
-export const TRAP_DEF: ScreenDef = { filters: { distRate: '>8', totalGlPct: '<-10' }, sort: { key: 'totalGlPct', dir: 1 }, show: ['distRate', 'totalGlPct'] };
+export const TRAP_DEF: ScreenDef = { tree: treeOfFilters({ distRate: '>8', totalGlPct: '<-10' }), sort: { key: 'totalGlPct', dir: 1 }, show: ['distRate', 'totalGlPct'] };
 
-/** No Dividends Trap (owner 2026-12-15): the payers that are not a trap, a dividend with Dist. rate up to 8 and Total % from -10, the highest rate first; the opposite of Dividends Trap */
-export const NO_TRAP_DEF: ScreenDef = { filters: { dividendAmount: '>0', distRate: '..8', totalGlPct: '-10..' }, sort: { key: 'distRate', dir: -1 }, show: ['distRate', 'totalGlPct'] };
+/** No Dividends Trap (owner 2026-12-15): the payers that are not a trap, a dividend AND NOT a Dividends Trap (Dist. rate above
+ * 8 and Total % below -10 together), the highest rate first; the exact negation of Dividends Trap among the payers (a holding
+ * with no Total % is neither: it is counted as "no data") */
+export const NO_TRAP_DEF: ScreenDef = {
+  tree: { id: 'n0', kind: 'group', combinator: 'AND', children: [
+    columnRule('n1', 'dividendAmount', '>0'),
+    { id: 'n2', kind: 'group', combinator: 'AND', negated: true, children: [columnRule('n3', 'distRate', '>8'), columnRule('n4', 'totalGlPct', '<-10')] },
+  ] },
+  sort: { key: 'distRate', dir: -1 }, show: ['distRate', 'totalGlPct'],
+};
 
 /** the ready screens in code, in the order of the list */
 export const READY_SCREENS = (): Screen[] => [
@@ -49,19 +113,13 @@ export const READY_SCREENS = (): Screen[] => [
   { id: 'no-trap', name: 'No Dividends Trap', alias: 'NoTrap', own: false, def: NO_TRAP_DEF },
 ];
 
-/** the filters that filter: an empty one (a row just added) filters nothing and is not part of the view */
-export const liveFilters = (filters: Record<string, string>): Record<string, string> => {
-  const out: Record<string, string> = {};
-  Object.keys(filters).forEach((k) => { if ((filters[k] ?? '').trim() !== '') out[k] = filters[k]!; });
-  return out;
-};
-
-/** a screen as the keys of Positions it sets: it replaces the filters and the search (a screen is the whole view), the
- * other hidden columns stay as they are; a screen with no sort (owner 2026-12-15: "we also should be able to remove sort order")
+/** a screen as the keys of Positions it sets: it replaces the filters, the tree and the search (a screen is the whole view;
+ * splitTree puts its plain column rules into the header filters, the rest into `screenTree`), the other hidden columns stay as they are; a screen with no sort (owner 2026-12-15: "we also should be able to remove sort order")
  * leaves the sort of the page alone: `current` is the sort Positions has now */
 export function viewOf(def: ScreenDef, hidden: readonly string[], current: ScreenView['sort']): ScreenView {
   const sort = def.sort ?? current;
-  return { tab: 'positions', search: '', filters: liveFilters(def.filters), sort: { key: sort.key, dir: sort.dir }, hidden: shown(hidden, def.show) };
+  const split = splitTree(def.tree);
+  return { tab: 'positions', search: '', filters: split.filters, screenTree: split.rest, sort: { key: sort.key, dir: sort.dir }, hidden: shown(hidden, def.show) };
 }
 
 const sameSort = (a: ScreenDef['sort'], b: ScreenDef['sort']): boolean => (a === null || b === null ? a === b : a.key === b.key && a.dir === b.dir);
@@ -71,16 +129,18 @@ const sameFilters = (a: Record<string, string>, b: Record<string, string>): bool
   return ka.join('\n') === Object.keys(b).sort().join('\n') && ka.every((k) => a[k] === b[k]);
 };
 
-/** two definitions are the same screen: the same filters (empty rows count for nothing), sort and columns, in any order of the columns */
+/** two definitions are the same screen: the same tree (empty rules count for nothing, ids and order of the parts neither),
+ * sort and columns, in any order of the columns */
 export function sameDef(a: ScreenDef, b: ScreenDef): boolean {
-  return sameFilters(liveFilters(a.filters), liveFilters(b.filters)) && sameSort(a.sort, b.sort)
+  return sameTree(liveTree(a.tree), liveTree(b.tree)) && sameSort(a.sort, b.sort)
     && a.show.length === b.show.length && a.show.every((k) => b.show.indexOf(k) >= 0);
 }
 
-/** the view of Positions is the screen as it was applied: the same page, search, filters and sort, and its columns shown
- * (another hidden column changes nothing); a change by hand turns it off */
+/** the view of Positions is the screen as it was applied: the same page, search, filters, tree and sort, and its columns
+ * shown (another hidden column changes nothing); a change by hand turns it off */
 export function screenApplied(def: ScreenDef, now: ScreenView): boolean {
-  return now.tab === 'positions' && now.search === '' && sameFilters(now.filters, liveFilters(def.filters))
+  const split = splitTree(def.tree);
+  return now.tab === 'positions' && now.search === '' && sameFilters(now.filters, split.filters) && sameTree(now.screenTree, split.rest)
     && (def.sort === null || (now.sort.key === def.sort.key && now.sort.dir === def.sort.dir)) && def.show.every((k) => now.hidden.indexOf(k) < 0);
 }
 
@@ -116,17 +176,18 @@ export function asBefore(v: unknown): ScreenBefore {
   return { on: b.on.filter((x): x is string => typeof x === 'string'), sort: { key: b.sort.key, dir: b.sort.dir } };
 }
 
-/** the keys Clear Filters sets: no search, no filters; with a screen applied also the columns it turned on hidden again and the
+/** the keys Clear Filters sets: no search, no filters, no tree (never the Funds and Stocks of the Positions head card,
+ * `positionsOf`: a view choice, not a filter); with a screen applied also the columns it turned on hidden again and the
  * sort of before (while it is still the screen's own). Without a record (applied before it was kept) the screen's columns that the
  * standard view hides go and the sort becomes the standard one */
-export function clearedView(p: Pick<Prefs, 'screensOwn' | 'screenDrafts' | 'screenBefore' | 'tab' | 'search' | 'filters' | 'sort' | 'hidden'>, standard: Look): Partial<Prefs> {
+export function clearedView(p: Pick<Prefs, 'screensOwn' | 'screenDrafts' | 'screenBefore' | 'tab' | 'search' | 'filters' | 'sort' | 'hidden' | 'screenTree'>, standard: Look): Partial<Prefs> {
   const shown = appliedScreen(p.screensOwn, p.screenDrafts, p);
-  if (!shown) return { search: '', filters: {} };
+  if (!shown) return { search: '', filters: {}, screenTree: null };
   const def = defOf(shown, p.screenDrafts);
   const before = p.screenBefore ?? { on: def.show.filter((k) => standard.hidden.indexOf(k) >= 0), sort: standard.sort };
   const ownSort = def.sort !== null && p.sort.key === def.sort.key && p.sort.dir === def.sort.dir;
   return {
-    search: '', filters: {}, screenBefore: null,
+    search: '', filters: {}, screenTree: null, screenBefore: null,
     hidden: p.hidden.concat(before.on.filter((k) => p.hidden.indexOf(k) < 0)),
     sort: ownSort ? { key: before.sort.key, dir: before.sort.dir } : p.sort,
   };
@@ -151,12 +212,24 @@ export function withDraft(drafts: Record<string, ScreenDef>, screen: Screen, def
   return next;
 }
 
-/** a filter row set (empty text keeps the row while it is typed) */
-export const setFilter = (def: ScreenDef, key: string, value: string): ScreenDef => ({ ...def, filters: { ...def.filters, [key]: value } });
+/** the first column rule of a column on top of the root */
+const rootRule = (tree: FilterGroupNode, key: string): FilterRuleNode | null => {
+  for (let i = 0; i < tree.children.length; i++) {
+    const c = tree.children[i]!;
+    if (isColumn(c) && colOf(c) === key) return c;
+  }
+  return null;
+};
+
+/** a filter row set (empty text keeps the row while it is typed): the root column rule of that column gets the text, else a
+ * new one is added. For flat screens only (flatFilters), until the builder comes */
+export const setFilter = (def: ScreenDef, key: string, value: string): ScreenDef => {
+  const r = rootRule(def.tree, key);
+  return { ...def, tree: r ? setRule(def.tree, r.id, COLUMN_RULE, { col: key, expr: value }) : addRule(def.tree, def.tree.id, columnRule(newNodeId(def.tree), key, value)) };
+};
 export const dropFilter = (def: ScreenDef, key: string): ScreenDef => {
-  const filters = { ...def.filters };
-  delete filters[key];
-  return { ...def, filters };
+  const r = rootRule(def.tree, key);
+  return r ? { ...def, tree: removeNode(def.tree, r.id) } : def;
 };
 /** a column turned on for the screen or taken off it again */
 export const addShown = (def: ScreenDef, key: string): ScreenDef => (def.show.indexOf(key) < 0 ? { ...def, show: def.show.concat(key) } : def);
@@ -171,17 +244,24 @@ export function newOwnId(own: readonly OwnScreen[]): string {
 /** a name the owner typed for Save as: trimmed, empty when nothing is left, cut at 40 characters */
 export const cleanName = (name: string): string => name.trim().slice(0, 40);
 
-/** a saved definition from the browser, cleaned: unknown shapes give null */
+/** a saved definition from the browser or the sheet, cleaned: unknown shapes give null. A tree is read by parseTree (a bad one
+ * drops the screen); a screen saved before the trees has `filters` by column and becomes a flat tree of them */
 export function asDef(v: unknown): ScreenDef | null {
   if (!v || typeof v !== 'object') return null;
-  const d = v as Partial<ScreenDef>;
-  if (!d.filters || typeof d.filters !== 'object' || Array.isArray(d.filters)) return null;
-  const filters: Record<string, string> = {};
-  Object.keys(d.filters).forEach((k) => { const x = (d.filters as Record<string, unknown>)[k]; if (typeof x === 'string') filters[k] = x; });
+  const d = v as { tree?: unknown; filters?: unknown; sort?: unknown; show?: unknown };
+  let tree: FilterGroupNode | null = null;
+  if (d.tree !== undefined) tree = parseTree(d.tree);
+  else if (d.filters && typeof d.filters === 'object' && !Array.isArray(d.filters)) {
+    const raw = d.filters as Record<string, unknown>;
+    const filters: Record<string, string> = {};
+    Object.keys(raw).forEach((k) => { const x = raw[k]; if (typeof x === 'string') filters[k] = x; });
+    tree = treeOfFilters(filters);
+  }
+  if (!tree) return null;
   const s = d.sort as ScreenDef['sort'] | undefined;
   if (s !== null && (!s || typeof s.key !== 'string' || (s.dir !== 1 && s.dir !== -1))) return null;
   const show = Array.isArray(d.show) ? d.show.filter((x): x is string => typeof x === 'string') : [];
-  return { filters, sort: s === null ? null : { key: s.key, dir: s.dir }, show };
+  return { tree, sort: s === null ? null : { key: s.key, dir: s.dir }, show };
 }
 
 export function asDrafts(v: unknown): Record<string, ScreenDef> {

@@ -299,3 +299,14 @@ test('version 18 (plan personal-perf-columns PR 3): the TR columns of the 16 oth
   // a period turned on after version 18: stays on
   expect(load(JSON.stringify({ ...from17, hidden: ['sector', ...TR_18.filter((k) => k !== 'trYtdPct')] })).hidden).not.toContain('trYtdPct');
 });
+
+test('screenTree: the tree part of an applied screen, read by parseTree (plan composable-screener, step 1)', () => {
+  expect(load(null).screenTree).toBeNull();
+  expect(load('{"tab":"positions"}').screenTree).toBeNull();
+  const rule = { id: 'r1', kind: 'rule', predicateKey: 'column', params: { col: 'distRate', expr: '>8' } };
+  const ok = { id: 'n0', kind: 'group', combinator: 'AND', children: [{ id: 'n1', kind: 'group', combinator: 'AND', negated: true, children: [rule] }] };
+  expect<unknown>(load(JSON.stringify({ screenTree: ok })).screenTree).toEqual(ok);
+  // four nested groups are one more than a tree may have: dropped
+  const deep = { id: 'n0', kind: 'group', combinator: 'AND', children: [{ id: 'n1', kind: 'group', combinator: 'AND', children: [{ id: 'n2', kind: 'group', combinator: 'OR', children: [{ id: 'n3', kind: 'group', combinator: 'AND', children: [] }] }] }] };
+  expect(load(JSON.stringify({ screenTree: deep })).screenTree).toBeNull();
+});
