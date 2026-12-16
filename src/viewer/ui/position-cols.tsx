@@ -83,7 +83,7 @@ const FIELD_LABEL = (): Record<string, [string, string]> => ({
   low52Date: [t('Low date'), t('52-week low date: the day the price fell to its 52-week low. From Fidelity')],
   volatility30: [t('Volatility 30D'), volatility(t('Volatility (30 day)'), t('the last 30 days'))],
   volatility250: [t('Volatility 1Y'), volatility(t('Volatility (1 year)'), t('the last 250 trading days, about a year'))],
-  dividendAmount: [t('Dividend'), t('Dividend amount: the latest payment per share Fidelity lists. Times the payments a year and divided by the price it gives the Dist. rate')],
+  dividendAmount: [t('Dividend per share'), t('Dividend per share: the latest payment per share Fidelity lists. Times the payments a year and divided by the price it gives the Dist. rate')],
   peRatio: [t('P/E'), t("P/E ratio: the price divided by the company's earnings per share of the last 12 months: the dollars paid for $1 of a year's profit. Empty when there is no profit. From Fidelity")],
   shortPct: [t('Short %'), t('Short interest as a percent of the float (the shares free to trade): the shares sold short and not yet bought back. High means many bet on a fall. Reported twice a month; from Fidelity')],
   shortInterest: [t('Short interest'), t('The number of shares sold short and not yet bought back. Reported twice a month; from Fidelity')],

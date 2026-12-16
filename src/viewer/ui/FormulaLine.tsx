@@ -6,7 +6,7 @@ import { liveTree } from '../app/screens';
 import { columnLabel } from './position-cols';
 
 // The formula of a screen in one line (plan composable-screener, step 1): its rules by column title, joined by AND and OR,
-// ! for a part turned around, e.g. `Dividend >0 AND !(Dist. rate >8 AND Total % <-10)`; a screen with no rule lists every security
+// ! for a part turned around, e.g. `Dividend per share >0 AND !(Dist. rate >8 AND Total % <-10)`; a screen with no rule lists every security
 export function FormulaLine({ tree }: { tree: FilterGroupNode }) {
   const text = formulaText(liveTree(tree), (r) => ruleLabel(r, columnLabel));
   return (
