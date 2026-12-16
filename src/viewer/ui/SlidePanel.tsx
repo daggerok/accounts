@@ -12,8 +12,8 @@ import { useOutsidePress } from './useOutsidePress';
 // current site ... less blinks and jumps"), so the tabs, the cards and the tables stay where they are and measure nothing
 // again. It takes no room (a sticky box of no height under the navbar), is as tall as its content up to the footer strip
 // and scrolls inside past that. ⚙️, ✕, Esc and a press on the page under it close it. `tools` sit right after the title
-// (the Settings resets, owner 2026-11-24); `end` sits on the right, just before the ✕ (the Screens pills, owner 2026-12-14: "must be located before X", "on the right side"). Above the gutter scrollbars (z 15), under the ⤢ windows (z 50) and the 🔔 popups (z 60), the ladder is ui/layers.ts
-export function SlidePanel({ open, title, icon, onClose, id, children, tools, end }: { open: boolean; title: string; icon?: string; onClose: () => void; id: string; children?: React.ReactNode; tools?: React.ReactNode; end?: React.ReactNode }) {
+// (the Settings resets, owner 2026-11-24). Above the gutter scrollbars (z 15), under the ⤢ windows (z 50) and the 🔔 popups (z 60), the ladder is ui/layers.ts
+export function SlidePanel({ open, title, icon, onClose, id, children, tools }: { open: boolean; title: string; icon?: string; onClose: () => void; id: string; children?: React.ReactNode; tools?: React.ReactNode }) {
   const box = useRef<HTMLElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState<number | undefined>(undefined);
@@ -85,12 +85,9 @@ export function SlidePanel({ open, title, icon, onClose, id, children, tools, en
                 </h2>
                 {tools}
               </div>
-              {/* a phone (owner 2026-11-27, as Zoom): ✕ stays on the title's line at the far end, `end` goes to the next line,
-                  right-aligned; from sm up `end` sits before ✕ on one line. `order` places them, Tab order: tools, end, ✕ */}
-              {end && <div className="order-3 flex w-full items-center justify-end gap-2 sm:order-2 sm:ml-auto sm:w-auto" data-panel-end>{end}</div>}
               {/* the same corner ✕ as the ⤢ windows (owner 2026-12-14: "ugly spacing ... not fixed as i wanted", follow Zoom): its
-                  stroke ends at the head's padding, in line with the chevrons below, and sits a gap from the pills, not a 36 px box; with `end` the pills own the auto margin (two auto margins centred the pills, owner screenshot 2026-12-15) */}
-              <button type="button" className={`${CORNER_BUTTON} order-2 !ml-auto ${end ? 'sm:order-3 sm:!-ml-1' : ''}`} title={t('Close')} aria-label={t('Close')} onClick={onClose}><CloseIcon /></button>
+                  stroke ends at the head's padding, in line with the chevrons below */}
+              <button type="button" className={`${CORNER_BUTTON} order-2 !ml-auto`} title={t('Close')} aria-label={t('Close')} onClick={onClose}><CloseIcon /></button>
             </div>
             {/* its scrollbar runs in the gutter right of the panel, like the page's and the tables' (owner 2026-12-03: "our
                 configuration should be applied to the whole site"), drawn in this layer so the halo does not cover it */}

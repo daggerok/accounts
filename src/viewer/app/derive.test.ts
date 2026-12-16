@@ -7,7 +7,7 @@ import type { Account } from '../../shared/model';
 import { buildDataset } from '../../shared/parse';
 import { kindOf } from '../../shared/security-kind';
 import { sortAccounts } from './account-order';
-import { accountsTotal, asKind, movers, ofKind, positionsIn, securityKind, totalsOf } from './derive';
+import { accountsTotal, asKind, kindCounts, movers, ofKind, positionsIn, securityKind, totalsOf } from './derive';
 
 const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: 't' });
 
@@ -51,6 +51,19 @@ test('ETF or stock by the security type', () => {
   expect(ofKind(ps, 'fund').map((x) => x.symbol)).toEqual(['E', 'M', 'Q']);
   expect(ofKind(ps, 'stock').map((x) => x.symbol)).toEqual(['S']);
   expect(ofKind(ps, 'all')).toHaveLength(4);
+});
+
+test('kindCounts counts the securities of each kind, cash and pending lines are none', () => {
+  const p = positionsIn(ds, ds.accounts)[1]!;
+  const ps = [
+    { ...p, symbol: 'E', kind: 'position' as const, securityType: 'Exchange Traded' },
+    { ...p, symbol: 'S', kind: 'position' as const, securityType: 'Equity' },
+    { ...p, symbol: 'M', kind: 'position' as const, securityType: 'Mutual Fund' },
+    { ...p, symbol: 'C', kind: 'core' as const },
+    { ...p, symbol: '', kind: 'pending' as const },
+  ];
+  expect(kindCounts(ps)).toEqual({ all: 3, fund: 2, stock: 1 });
+  expect(kindCounts([])).toEqual({ all: 0, fund: 0, stock: 0 });
 });
 
 test('both or none of the Funds and Stocks boxes is every security', () => {

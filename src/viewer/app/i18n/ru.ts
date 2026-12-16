@@ -986,7 +986,12 @@ export const RU: Record<string, string> = {
   // 🔍 Screens (ui/ScreensPanel.tsx)
   'Screens': 'Скринеры',
   'Screeners & Filters': 'Скринеры и фильтры',
-  'Screens of': 'Скринеры по',
+  'Positions of': 'Позиции среди',
+  '{n} securities: {funds} funds, {stocks} stocks': 'Бумаг: {n}, фондов: {funds}, акций: {stocks}',
+  'Funds and Stocks choose which securities Positions lists, with any filter or screen. Both on or both off: every security': '«Фонды» и «Акции» выбирают, какие бумаги показывают Позиции, при любом фильтре или скринере. Обе включены или обе выключены: все бумаги',
+  'The card on top has Funds and Stocks on its right: they choose which securities the table lists, with any filter or screen, and Positions keeps this choice for itself. With one of them off the cash lines and the account totals wait, as under a filter, and the table ends with the total of what it lists. Both on or both off: every security': 'В карточке наверху справа стоят «Фонды» и «Акции»: они выбирают, какие бумаги показывает таблица, при любом фильтре или скринере, и Позиции помнят этот выбор отдельно. Когда одна из них выключена, строки денег и итоги счетов ждут, как при фильтре, а таблица заканчивается итогом по показанному. Обе включены или обе выключены: все бумаги',
+  'The shown accounts hold no funds': 'В показанных счетах нет фондов',
+  'The shown accounts hold no stocks': 'В показанных счетах нет акций',
   'DRIPs': 'DRIPs',
   'Dividends Trap': 'Ловушка дивидендов',
   'No Dividends Trap': 'Без ловушки дивидендов',

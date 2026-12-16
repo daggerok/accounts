@@ -29,6 +29,15 @@ test('no saved value or broken JSON gives the defaults', () => {
   expect(load('{broken')).toEqual(DEFAULT_PREFS);
 });
 
+test('positionsOf is the Positions pill choice, the old screensOf is dropped', () => {
+  expect(load(null).positionsOf).toBe('all');
+  (['fund', 'stock', 'none'] as const).forEach((k) => expect(load(`{"positionsOf":"${k}"}`).positionsOf).toBe(k));
+  expect(load('{"positionsOf":"x"}').positionsOf).toBe('all');
+  const old = load('{"screensOf":"stock"}');
+  expect(old.positionsOf).toBe('all');
+  expect('screensOf' in old).toBe(false);
+});
+
 test('scope ids and search must be strings', () => {
   const p = load('{"scope":5,"search":null}');
   expect(p.scope).toEqual(['all']);

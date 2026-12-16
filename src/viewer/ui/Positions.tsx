@@ -3,9 +3,10 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { animate } from './animate';
 import { useFlip } from './useFlip';
 import { ClearFilters } from './ClearFilters';
+import { PositionsHeadCard } from './PositionsHeadCard';
 import { ICON_BUTTON, ResetIcon, SlidersIcon } from './icons';
 import type { Account, Dataset, Position } from '../../shared/model';
-import { positionsIn, securities } from '../app/derive';
+import { isOne, kindCounts, ofKind, positionsIn, securities } from '../app/derive';
 import { cashFound } from '../app/cash-search';
 import { isCandleKey, isRangeKey, positionColumn, sortPositions, trPeriodOf } from '../app/position-columns';
 import { TR_PERIODS, trCloseOn, trIndex, trSymbol, withTr } from '../app/total-return';
@@ -144,7 +145,7 @@ const Cols = memo(function Cols({ cols, phone, needs }: { cols: { key: string; l
 
 // The header table, a child of its own so a scroll of the rows does not draw it again: its props stay the same until the
 // columns (new with the language too), the sort, the filters or the counts change
-const PositionsHead = memo(function PositionsHead({ cols, control, tableWidth, phone, needs, shown, total, on, showCols, colsButton, onCols }: { cols: Col[]; control: TableControl; tableWidth: number; phone: number; needs: Needs; shown: number; total: number; on: number; showCols: boolean; colsButton: React.RefObject<HTMLButtonElement | null>; onCols: (open: boolean) => void }) {
+const PositionsHead = memo(function PositionsHead({ cols, control, tableWidth, phone, needs, shown, total, narrowed, showCols, colsButton, onCols }: { cols: Col[]; control: TableControl; tableWidth: number; phone: number; needs: Needs; shown: number; total: number; narrowed: boolean; showCols: boolean; colsButton: React.RefObject<HTMLButtonElement | null>; onCols: (open: boolean) => void }) {
   const head: HeadColumn[] = [{ key: SYMBOL, label: t('Symbol'), wrap: true }];
   cols.forEach((c) => head.push({ key: c.key, label: c.label, hint: c.hint, full: c.full, noFilter: c.noFilter, center: c.center, choices: c.choices, match: c.match, levels: c.levels, computed: c.computed, examples: c.examples }));
   return (
@@ -155,7 +156,7 @@ const PositionsHead = memo(function PositionsHead({ cols, control, tableWidth, p
           table, it belongs to every column) */}
       <TypedHead control={control} guide="positions"
         cols={head}
-        inputs={{ [SYMBOL]: { placeholder: t('Symbol'), note: on ? `${shown}/${total}` : String(total), noteTitle: on ? t('{n} of {total} positions', { n: shown, total }) : t('{n} positions', { n: total }) } }}
+        inputs={{ [SYMBOL]: { placeholder: t('Symbol'), note: narrowed ? `${shown}/${total}` : String(total), noteTitle: narrowed ? t('{n} of {total} positions', { n: shown, total }) : t('{n} positions', { n: total }) } }}
         extras={{ [SYMBOL]: (
           <span className="-ml-1 flex flex-none items-center">
             {/* an icon, not a word (owner 2026-11-24: "so it will be clear that we are configuring"), at the left, right
@@ -176,7 +177,7 @@ interface Line { key: string; cls: string; cells: () => React.ReactNode }
 // `onAsk`: what a scroll of the rows asks of the page on a phone (app/squash.ts); `layout` changes when the page around
 // the table changed its height, so the table measures its room again
 export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }: { ds: Dataset; accounts: Account[]; onAsk?: (ask: 'squash' | 'open') => void; layout?: unknown }) {
-  const pr = usePrefs('buySeen', 'columns', 'filters', 'hidden', 'merge', 'search', 'grandTotal', 'sort', 'totalAtBottom', 'types');
+  const pr = usePrefs('buySeen', 'columns', 'filters', 'hidden', 'merge', 'positionsOf', 'search', 'grandTotal', 'sort', 'totalAtBottom', 'types');
   // the column names are words: built again on a switch of the language only, not on every draw (~93 columns, ~250 t())
   const language = useStore(lang);
   const [showCols, setShowCols] = useState(false);
@@ -276,13 +277,18 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   // types come from all the securities shown, before any filter, so a filter never changes the type of its own column
   const { types, detected } = useMemo(() => columnTypes(typed, securities(rows), pr.types), [typed, rows, pr.types]);
   const filters = useMemo(() => withFilter(pr.filters, SYMBOL, pr.search), [pr.filters, pr.search]);
-  const filtered = activeFilters(filters) > 0;
+  const on = activeFilters(filters);
+  // a filter or one of Funds and Stocks narrows the table: the cash lines and the totals wait (owner 2026-12-16)
+  const narrowed = on > 0 || isOne(pr.positionsOf);
   // the securities that pass the filters, in the chosen order: filtered and sorted once, then cut by account
   const shown = useMemo(() => {
     const test = rowTest(typed, types, filters);
-    const kept = test ? securities(rows).filter(test) : securities(rows);
+    const pool = ofKind(securities(rows), pr.positionsOf);
+    const kept = test ? pool.filter(test) : pool;
     return sortPositions(kept, pr.sort.key, pr.sort.dir, types[pr.sort.key], keepNa.has(pr.sort.key));
-  }, [rows, typed, types, filters, pr.sort.key, pr.sort.dir, keepNa]);
+  }, [rows, typed, types, filters, pr.sort.key, pr.sort.dir, pr.positionsOf, keepNa]);
+  // every security of the shown accounts: the text of the head card does not change with the pills
+  const counts = useMemo(() => kindCounts(rows), [rows]);
   // the cash lines the Symbol search finds (app/cash-search.ts): a cash line is no security, the filters above skip it
   const cash = useMemo(() => cashFound(rows, filters, t('Cash')), [rows, filters, language]);
   // the quick lists of the enum-like columns (Freq, Qualified, Sector, ...), from every security shown, before the filters;
@@ -298,7 +304,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
 
   const lines = useMemo(() => {
     const out: Line[] = [];
-    const places = totalPlaces(pr.totalAtBottom, accounts.length, filtered, pr.grandTotal);
+    const places = totalPlaces(pr.totalAtBottom, accounts.length, narrowed, pr.grandTotal);
     // the total cells of some positions in the columns of the table: the Account total row, the account's header row and the Grand total
     const totalCells = (of: Position[], accts: Account[]) => cols.map((c) => <td key={c.key}>{c.total ? c.total(of, accts) : ''}</td>);
     const grandLine: Line = { key: 'grand', cls: 'total-row', cells: () => <><td>{t('Grand total')}</td>{totalCells(rows, accounts)}</> };
@@ -313,7 +319,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
     // should not see cash and grand total"): the cash, the pending line and the totals describe the whole account, not
     // the rows found, so they wait until the filters are cleared
     const block = (at: string, own: Position[], secs: Position[], found: Position[]) => {
-      (filtered ? found : own.filter((p) => p.kind === 'core')).forEach((p) => out.push({ key: `${at}-c-${p.symbol}`, cls: 'cash-row', cells: () => <>
+      (narrowed ? found : own.filter((p) => p.kind === 'core')).forEach((p) => out.push({ key: `${at}-c-${p.symbol}`, cls: 'cash-row', cells: () => <>
         {/* a cash line reads like any position (owner 2026-11-25: "SPAXX" on top, "CASH HELD IN MONEY MARKET" under it): the
             ticker in bold, then the word Cash with Fidelity's description; cash with no ticker keeps the word on top */}
         <td><div className="font-semibold">{p.symbol || t('Cash')}</div><CellScroll className="text-xs uppercase text-muted">{p.symbol ? `${t('Cash')} ${p.description}`.trim() : p.description}</CellScroll></td>
@@ -323,17 +329,17 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
         <td><div className="font-semibold"><TickerButton symbol={p.symbol} p={p} /></div><CellScroll className="text-xs text-muted">{p.description}</CellScroll></td>
         {cols.map((c) => <td key={c.key} className={c.center ? '!px-0 !text-center' : undefined}>{c.cell(p)}</td>)}
       </> }));
-      if (!filtered) own.filter((p) => p.kind === 'pending').forEach((p) => out.push({ key: `${at}-p`, cls: '', cells: () => <><td>{t('Pending activity')}</td>{cols.map((c) => <td key={c.key}>{c.key === 'currentValue' ? signedUsd(p.currentValue) : ''}</td>)}</> }));
+      if (!narrowed) own.filter((p) => p.kind === 'pending').forEach((p) => out.push({ key: `${at}-p`, cls: '', cells: () => <><td>{t('Pending activity')}</td>{cols.map((c) => <td key={c.key}>{c.key === 'currentValue' ? signedUsd(p.currentValue) : ''}</td>)}</> }));
     };
     if (places.grand === 'top') out.push(grandLine);
     // merged: no account headers and no account totals, the cash on top as in an account's block; nothing when the
     // filters leave no row, like an account
-    if (merging) { if (!filtered || shown.length || cash.length) block('merged', rows, shown, cash); } else accounts.forEach((a) => {
+    if (merging) { if (!narrowed || shown.length || cash.length) block('merged', rows, shown, cash); } else accounts.forEach((a) => {
       const own = all.filter((p) => p.account === a.number);
       const secs = shown.filter((p) => p.account === a.number);
       // an account with no row left by the filters is not shown
       const acash = cash.filter((p) => p.account === a.number);
-      if (filtered && !secs.length && !acash.length) return;
+      if (narrowed && !secs.length && !acash.length) return;
       const name = <span className="acct-name"><span className="font-semibold">{a.name}</span> <span className="text-xs text-slate-600 dark:text-slate-400" title={a.number}>{maskAccount(a.number)}</span></span>;
       // the account's total in its header row, in the columns of the table (the same cells as the Account total row, one
       // function: totalCells); bottom: the header is the name alone, spanning the table (the name stays in view while the row scrolls sideways)
@@ -341,13 +347,13 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
       else out.push({ key: `${a.number}-h`, cls: 'acct-row', cells: () => <td colSpan={cols.length + 1}>{name}</td> });
       block(a.number, own, secs, acash);
       // filtered: the total of the rows found in this account, when there is more than one to add up
-      if (filtered && secs.length > 1) out.push(foundTotal(`${a.number}-f`, t('Found in the account: {n}', { n: secs.length }), secs, [a]));
+      if (narrowed && secs.length > 1) out.push(foundTotal(`${a.number}-f`, t('Found in the account: {n}', { n: secs.length }), secs, [a]));
       if (places.bottom) out.push({ key: `${a.number}-t`, cls: 'total-row', cells: () => <><td>{t('Account total')}</td>{totalCells(own, [a])}</> });
     });
-    if (filtered && !shown.length && !cash.length) out.push({ key: 'none', cls: '', cells: () => <NoMatch span={cols.length + 1} /> });
+    if (narrowed && !shown.length && !cash.length) out.push({ key: 'none', cls: '', cells: () => <NoMatch span={cols.length + 1} text={on > 0 ? undefined : pr.positionsOf === 'fund' ? t('The shown accounts hold no funds') : t('The shown accounts hold no stocks')} /> });
     // filtered: the total of everything found (owner 2026-11-28: "totals for our searches"), over the positions behind the
     // rows shown: a merged line stands for every account's row of its ticker
-    if (filtered && shown.length) {
+    if (narrowed && shown.length) {
       const picked = merging ? new Set(shown.map((p) => `${p.kind}|${p.symbol}`)) : null;
       out.push(foundTotal('found', t('Found: {n}', { n: shown.length }), picked ? all.filter((p) => picked.has(`${p.kind}|${p.symbol}`)) : shown, accounts));
     }
@@ -355,7 +361,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
     // one symbol twice in an account (review FT5) keeps two lines with two keys
     return uniqueKeys(out);
     // cols follow colKeys; the rest are the inputs of the rows (no lint in this repo)
-  }, [all, rows, shown, cash, accounts, filtered, colKeys, several, merging, types, language, pr.totalAtBottom, pr.grandTotal]);
+  }, [all, rows, shown, cash, accounts, narrowed, colKeys, several, merging, types, language, on, pr.positionsOf, pr.totalAtBottom, pr.grandTotal]);
 
   const box = useRef<HTMLDivElement>(null);
   const headBox = useRef<HTMLDivElement>(null);
@@ -412,7 +418,8 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
     };
   }, []);
   // the table reaches down to the footer and knows its own width (ui/useFill.ts)
-  const { fill, width: boxWidth } = useFill(wrap, layout);
+  const fillKey = [String(layout), language, counts.all, counts.fund, counts.stock].join('|');
+  const { fill, width: boxWidth } = useFill(wrap, fillKey);
   // a phone gets the compact table: a narrow Symbol column and four columns across the box (app/fit.ts)
   const isPhone = useMedia(PHONE_QUERY);
   const phone = isPhone ? phoneColumnWidth(boxWidth || 340) : 0;
@@ -422,7 +429,6 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   const first = win.first;
   const last = Math.min(lines.length, win.end);
   const total = useMemo(() => rows.filter((p) => p.kind !== 'pending').length, [rows]);
-  const on = activeFilters(filters);
   // the widest value of every shown column over ALL the positions, not the filtered ones: a filter being typed must
   // not make the columns jump. What is measured is what the cell SHOWS (a cell that draws plain text gives it; Market
   // cap shows "Mega cap ($857.63B)" while it sorts by the number), and the widest text, not the longest: "Dec-10-2026"
@@ -449,14 +455,19 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   const tableWidth = useMemo(() => symbolWidth(phone) + cols.reduce((sum, _c, i) => sum + colWidth(cols, i, phone, needs), 0), [cols, phone, needs]);
 
   return (
-    <div className="relative flex min-h-0 flex-col gap-3" data-positions>
+    <div className="relative flex min-h-0 flex-col" data-positions>
+      <PositionsHeadCard counts={counts} kind={pr.positionsOf} onChange={(v) => animate(() => setPrefs({ positionsOf: v }))} />
       {/* Clear Filters belongs to every column, not to Symbol, and it must not move the page when it comes or goes (owner
           2026-11-25: "button clear filters should not make our panels jump, it must be on top, like in between two panels
-          ... when we click it should not change structure of our page"): it floats in the middle of the gutter between
-          the tabs panel and the table (16 px, 24 px on a big screen: main's top padding), taking no room; the filters of
-          hidden columns count too. The top gutter bar (Above) runs through the same strip: data-over-bars draws the button over
-          it, so it stays whole and takes its own press while the bar shows, is hovered or dragged (index.css .gutter-bar) */}
-      <ClearFilters on={on} onClear={() => animate(() => setPrefs(clearedView(prefs.get(), DEFAULT_PREFS)))} />
+          ... when we click it should not change structure of our page"): it sits in an anchor of no height right above the
+          table box, so it floats in the middle of the room between the head card and the table (16 px, 24 px on a big
+          screen: the card's own bottom padding), taking no room; the filters of hidden columns count too. A pill of the
+          head card is no filter: no Clear Filters for it. The top gutter bar (Above) runs through the same strip:
+          data-over-bars draws the button over it, so it stays whole and takes its own press while the bar shows, is hovered
+          or dragged (index.css .gutter-bar) */}
+      <div className="relative h-0 flex-none" data-clear-anchor>
+        <ClearFilters on={on} onClear={() => animate(() => setPrefs(clearedView(prefs.get(), DEFAULT_PREFS)))} />
+      </div>
       <Zoom open={showCols} title={t('Columns')} origin={colsButton} onClose={() => setShowCols(false)} tools={<>{csReload}{defaultColumns}</>} focusOn="[data-column-filter]">
         <ColumnPicker cols={every} order={pr.columns} hidden={hiddenNow} onChange={setPrefs} first={ownKeys} />
       </Zoom>
@@ -467,7 +478,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
         <style data-dividers>{dividerCss(ourBorders(cols.map((c) => !!c.ours)))}</style>
         {/* head-scroll: clipped with a mouse, a sideways swipe scrolls it on a touch screen (index.css) */}
         <div ref={headBox} className="head-scroll relative flex-none bg-white dark:bg-[#0f172a]" data-positions-head>
-          <PositionsHead cols={cols} control={control} tableWidth={tableWidth} phone={phone} needs={needs} shown={shown.length + cash.length} total={total} on={on} showCols={showCols} colsButton={colsButton} onCols={setShowCols} />
+          <PositionsHead cols={cols} control={control} tableWidth={tableWidth} phone={phone} needs={needs} shown={shown.length + cash.length} total={total} narrowed={narrowed} showCols={showCols} colsButton={colsButton} onCols={setShowCols} />
         </div>
       <GutterScrollbars box={box} frame={wrap} />
       <div ref={box} className="scrollbar-hidden relative min-h-0 flex-1 overflow-auto" data-rows={lines.length} data-drawn={last - first}>

@@ -5,8 +5,8 @@ import { TwoPills } from './TwoPills';
 
 // Funds and Stocks for any card (owner 2026-11-24: movers, income, ex-dividend dates; no All; the pills of the Accounts
 // order): each pill switches on and off on its own, both on or both off shows every security
-export function KindFilter({ value, label, onChange }: { value: Kind; label: string; onChange: (k: Kind) => void }) {
-  return <TwoPills name="kind" value={value} a={{ key: 'fund', text: t('Funds') }} b={{ key: 'stock', text: t('Stocks') }} label={label} title={t('Both on or both off: every security')} onChange={onChange} />;
+export function KindFilter({ value, label, title, onChange }: { value: Kind; label: string; title?: string; onChange: (k: Kind) => void }) {
+  return <TwoPills name="kind" value={value} a={{ key: 'fund', text: t('Funds') }} b={{ key: 'stock', text: t('Stocks') }} label={label} title={title ?? t('Both on or both off: every security')} onChange={onChange} />;
 }
 
 // Qualified and Ordinary on the reports (owner 2026-12-01): a security by how its dividends are taxed (app/qualified.ts),
