@@ -1,10 +1,11 @@
 /// <reference lib="esnext" />
 import { t } from '../app/i18n';
 import { DEFAULT_PREFS, prefs, setPrefs } from '../app/prefs';
-import { allScreens, cleanName, clearedView, defOf, newOwnId, sameDef, appliedScreen, screenApplied, takeBefore, viewOf, withDraft, type Screen, type ScreenDef } from '../app/screens';
+import { allScreens, cleanName, screenLabel, sharedPatch, clearedView, defOf, newOwnId, sameDef, appliedScreen, screenApplied, takeBefore, viewOf, withDraft, type Screen, type ScreenDef } from '../app/screens';
 import { animate } from './animate';
 import { SCREENS_PANEL } from './IconButtons';
 import { ScreenEditor } from './ScreenEditor';
+import { ScreenImport } from './ScreenImport';
 import { ScreenPills } from './ScreenPills';
 import { ScreenRow } from './ScreenRow';
 import { SlidePanel } from './SlidePanel';
@@ -33,7 +34,7 @@ const without = (id: string): Record<string, ScreenDef> => {
 
 export function ScreensPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   // positionsOf: the Funds and Stocks of the Positions head card narrow the counter of every screen (the panel has none of its own)
-  const pr = usePrefs('screensOwn', 'screenDrafts', 'positionsOf');
+  const pr = usePrefs('screensOwn', 'screenShared', 'screenDrafts', 'positionsOf');
   const view = usePrefs('tab', 'search', 'filters', 'sort', 'hidden', 'screenTree');
   const edit = (s: Screen, def: ScreenDef) => setPrefs({ screenDrafts: withDraft(prefs.get().screenDrafts, s, def) });
   // ▶ and the quick pills: the screen as the list shows it (its draft included); what it turns on is recorded, so Clear Filters undoes
@@ -41,31 +42,38 @@ export function ScreensPanel({ open, onClose }: { open: boolean; onClose: () => 
   const applyScreen = (s: Screen) => {
     const now = prefs.get();
     const def = defOf(s, now.screenDrafts);
-    const before = takeBefore(def, now, appliedScreen(now.screensOwn, now.screenDrafts, now) ? now.screenBefore : null);
+    const before = takeBefore(def, now, appliedScreen(now.screensOwn, now.screenDrafts, now, now.screenShared) ? now.screenBefore : null);
     animate(() => setPrefs({ ...viewOf(def, now.hidden, now.sort), screenBefore: before }));
     onClose();
   };
   const clearScreen = () => { animate(() => setPrefs(clearedView(prefs.get(), DEFAULT_PREFS))); onClose(); };
-  const applied = appliedScreen(pr.screensOwn, pr.screenDrafts, view);
+  const applied = appliedScreen(pr.screensOwn, pr.screenDrafts, view, pr.screenShared);
   return (
     <SlidePanel id={SCREENS_PANEL} open={open} title={t('Screeners & Filters')} icon="🔍" onClose={onClose}>
       {/* the rows run to the panel's edges and keep the head's own side padding, so ▶ stands under 🔍 and the chevron under ✕ (owner
           2026-12-15: "cant u see the problem with spacings?": the body's padding and the row's added up to twice the gutter) */}
-      <ScreenPills screens={pr.screensOwn} appliedId={applied ? applied.id : null} onApply={applyScreen} onClear={clearScreen} />
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1"><ScreenPills screens={pr.screensOwn} shared={pr.screenShared} appliedId={applied ? applied.id : null} onApply={applyScreen} onClear={clearScreen} /></div>
+        <ScreenImport onImport={(s) => setPrefs(sharedPatch(prefs.get().screenDrafts, s))} />
+      </div>
       <ul aria-label={t('Screens')} className="-mx-[var(--panel-pad-x)] -my-2">
-        {allScreens(pr.screensOwn).map((s) => {
+        {allScreens(pr.screensOwn, pr.screenShared).map((s) => {
           const def = defOf(s, pr.screenDrafts);
           return (
-            <ScreenRow key={s.id} id={s.id} name={s.own ? s.name : t(s.name)} hint={s.own ? t('Your screen') : t(HINTS[s.id] ?? '')}
+            <ScreenRow key={s.id} id={s.id} name={screenLabel(s)} hint={s.shared ? t('A screen opened from a link or a file: Save as keeps it, Dismiss drops it') : s.own ? t('Your screen') : t(HINTS[s.id] ?? '')}
               applied={screenApplied(def, view)} onApply={() => applyScreen(s)}>
-              <ScreenEditor id={s.id} def={def} kind={pr.positionsOf} changed={!sameDef(def, s.def)} own={s.own} onChange={(d) => edit(s, d)}
+              <ScreenEditor id={s.id} name={s.shared || s.own ? s.name : t(s.name)} def={def} kind={pr.positionsOf} changed={!sameDef(def, s.def)} own={s.own} shared={!!s.shared} onChange={(d) => edit(s, d)}
                 onReset={() => setPrefs({ screenDrafts: without(s.id) })}
                 onSave={() => setPrefs({ screensOwn: prefs.get().screensOwn.map((o) => (o.id === s.id ? { ...o, def } : o)), screenDrafts: without(s.id) })}
                 onSaveAs={(name) => {
                   const own = prefs.get().screensOwn;
                   const n = cleanName(name);
-                  if (n) setPrefs({ screensOwn: own.concat({ id: newOwnId(own), name: n, def }), screenDrafts: without(s.id) });
+                  if (!n) return;
+                  const kept = { screensOwn: own.concat({ id: newOwnId(own), name: n, def }) };
+                  // a shared screen leaves its place at the top once it is kept
+                  setPrefs(s.shared ? { ...kept, ...sharedPatch(prefs.get().screenDrafts, null) } : { ...kept, screenDrafts: without(s.id) });
                 }}
+                onDismiss={() => setPrefs(sharedPatch(prefs.get().screenDrafts, null))}
                 onDelete={() => setPrefs({ screensOwn: prefs.get().screensOwn.filter((o) => o.id !== s.id), screenDrafts: without(s.id) })} />
             </ScreenRow>
           );

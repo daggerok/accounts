@@ -29,9 +29,10 @@ import { MenuToggle, Slot, Traveler } from './MobileMenu';
 import { Notices } from './Notices';
 import { Positions } from './Positions';
 import { TabText } from './TabText';
-import { appliedScreen, tabAlias } from '../app/screens';
+import { appliedScreen, sharedPatch, tabAlias } from '../app/screens';
 import { ScopeStrip } from './ScopeStrip';
 import { EdgeScrollRow } from './EdgeScrollRow';
+import { SHARED_AT_LOAD } from '../app/screen-share';
 import { ScreensPanel } from './ScreensPanel';
 import { SlidePanel } from './SlidePanel';
 import { TabLine } from './TabLine';
@@ -68,8 +69,8 @@ const panelOpen = (): boolean => { try { return localStorage.getItem(PANEL_KEY) 
 export function App() {
   const theme = useTheme();
   const language = useStore(lang);
-  const pr = usePrefs('accountOrder', 'adpHidden', 'collapsed', 'groupOrder', 'scope', 'tab', 'search', 'filters', 'sort', 'hidden', 'screensOwn', 'screenDrafts', 'screenTree');
-  const shown = appliedScreen(pr.screensOwn, pr.screenDrafts, pr);
+  const pr = usePrefs('accountOrder', 'adpHidden', 'collapsed', 'groupOrder', 'scope', 'tab', 'search', 'filters', 'sort', 'hidden', 'screensOwn', 'screenShared', 'screenDrafts', 'screenTree');
+  const shown = appliedScreen(pr.screensOwn, pr.screenDrafts, pr, pr.screenShared);
   const { ds: rawDs, error } = useStore(dataset);
   const txns = useStore(transactions);
   const adp = useStore(adpHistory);
@@ -153,10 +154,12 @@ export function App() {
       setSettled(true);
       // by themselves the settings slide down only where nothing is set up yet: a phone that shows the sheet has no script
       // and is never "done" (owner 2026-11-27: "we should not do expand if we have some settings at all")
-      if (!setupStarted(setupNow(userscriptVersion(document.documentElement))) && !saidLater()) { autoOpened.current = true; setShowSettings(true); }
+      if (!SHARED_AT_LOAD && !setupStarted(setupNow(userscriptVersion(document.documentElement))) && !saidLater()) { autoOpened.current = true; setShowSettings(true); }
     }, 1500);
     return () => clearTimeout(timer);
   }, []);
+  // a screen the page was opened with (a shared link): kept as the first one of the list and the panel shows it
+  useEffect(() => { if (SHARED_AT_LOAD) { setPrefs(sharedPatch(prefs.get().screenDrafts, SHARED_AT_LOAD)); setShowScreens(true); } }, []);
   useEffect(() => { if (done && autoOpened.current) { autoOpened.current = false; setShowSettings(false); } }, [done]);
   const closeSettings = () => { if (autoOpened.current && !done) laterThisSession(); autoOpened.current = false; rememberPanel(false); setShowSettings(false); };
   const toggleSettings = () => (showSettings ? closeSettings() : (rememberPanel(true), setShowScreens(false), setShowSettings(true)));
