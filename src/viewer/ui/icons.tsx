@@ -35,6 +35,9 @@ export const CheckIcon = () => svg(<path d="M5 12.5l4.5 4.5L19 7.5" />);
 /** settings sliders: a control that configures what a view shows (the positions columns) */
 export const SlidersIcon = () => svg(<><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></>);
 /** a loupe (owner 2026-12-14: "loopa logo"): the 🔍 Screens panel of filters and screeners */
+export const FilterIcon = () => svg(<path d="M3 4h18l-7 8.5V19l-4 2v-8.5z" />);
+export const SortIcon = () => svg(<><path d="M7 4v16" /><path d="M3 16l4 4 4-4" /><path d="M17 20V4" /><path d="M13 8l4-4 4 4" /></>);
+export const ColumnsIcon = () => svg(<><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16M15 4v16" /></>);
 export const SearchIcon = () => svg(<><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></>);
 /** merge, as the road sign (owner 2026-11-26: "replace merge icon with something like road sign"): a diamond sign with a
  * side lane joining the main one (the Positions of several accounts as one line per ticker) */

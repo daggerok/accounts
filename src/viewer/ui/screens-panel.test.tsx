@@ -279,3 +279,21 @@ test('+ Rule lists the ready rules by group before the columns; a picked ready r
   await reset();
   await act(async () => root.unmount());
 });
+
+test('Save as and Reset sit in the same line as Copy share URL and Export, after them; the panel starts under the title', async () => {
+  // the actions live inside the share row, in this order
+  const src = await Bun.file(new URL('./ScreenEditor.tsx', import.meta.url)).text();
+  expect(src.indexOf('<ScreenShareRow')).toBeLessThan(src.indexOf('data-save-as'));
+  expect(src).toContain("t('Columns')");
+  expect(src).not.toContain('Columns shown');
+  // one shared indent: the title row and the panel use the same variable
+  const css = await Bun.file(new URL('../index.css', import.meta.url)).text();
+  expect(css).toContain('--screen-title-x');
+  expect(await Bun.file(new URL('./ScreenEditor.tsx', import.meta.url)).text()).toContain('pl-[var(--screen-title-x)]');
+});
+
+test('value inputs are narrow for numbers and moderate for text', async () => {
+  const { valueWidth } = await import('./ColumnSelect');
+  expect(valueWidth('number')).toContain('w-36');
+  expect(valueWidth('string')).toContain('w-56');
+});

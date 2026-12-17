@@ -1002,7 +1002,6 @@ export const RU: Record<string, string> = {
   'Apply': 'Применить',
   'Filters': 'Фильтры',
   'Sort': 'Сортировка',
-  'Columns shown': 'Показанные колонки',
   'Remove': 'Убрать',
   'Add column': 'Добавить колонку',
   'Sort column': 'Колонка сортировки',
