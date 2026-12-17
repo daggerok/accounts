@@ -32,7 +32,7 @@ export function NodeButtons({ tree, id, onChange }: { tree: FilterGroupNode; id:
   );
 }
 
-// One rule of a group (plan composable-screener, step 2): !, the column and its expression, Duplicate, Wrap in group, remove.
+// One rule of a group (plan composable-screener, step 2): remove first, then !, the column and its expression, Duplicate, Wrap in group.
 // Only draws; the tree changes through the mutators of shared/filter-tree.ts
 export function RuleRow({ tree, rule, onChange }: { tree: FilterGroupNode; rule: FilterRuleNode; onChange: (t: FilterGroupNode) => void }) {
   const column = rule.predicateKey === COLUMN_RULE;
@@ -45,6 +45,7 @@ export function RuleRow({ tree, rule, onChange }: { tree: FilterGroupNode; rule:
   const help = (why ? [why] : []).concat(TYPE_HELP[type].map((l) => t(l))).join('\n');
   return (
     <div className="flex flex-wrap items-center gap-2" data-rule={rule.id}>
+      <RemoveButton label={t('Remove this rule (Reset brings it back)')} onClick={() => onChange(removeNode(tree, rule.id))} />
       <NegateButton on={rule.negated === true} label={NEGATE_HINT()} onToggle={() => onChange(toggleNegate(tree, rule.id))} />
       {column ? (
         <>
@@ -66,7 +67,6 @@ export function RuleRow({ tree, rule, onChange }: { tree: FilterGroupNode; rule:
         );
       })()}
       <NodeButtons tree={tree} id={rule.id} onChange={onChange} />
-      <RemoveButton label={t('Remove this rule (Reset brings it back)')} onClick={() => onChange(removeNode(tree, rule.id))} />
     </div>
   );
 }

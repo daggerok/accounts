@@ -160,7 +160,7 @@ test('fundamental_dividend_trap: signals counted against the needed number, unkn
   expect(run('fundamental_dividend_trap', trap({ dividendGrowth3y: 5, payoutForType: 60, interestCoverage: 2 }, [10, -5])).state).toBe('match');
   // four signs needed: one short is a fail
   expect(run('fundamental_dividend_trap', trap({ dividendGrowth3y: -2, payoutForType: 120, interestCoverage: 10 }, [100, 100]), { minSignals: 4 }).state).toBe('fail');
-  expect(run('fundamental_dividend_trap', FUND)).toEqual(NA);
+  expect(run('fundamental_dividend_trap', FUND)).toEqual({ state: 'fail' }); // a fund is not a fundamental trap
 });
 
 test('the fundamentals rules: labels in the formula, the annual feed as their need', () => {
