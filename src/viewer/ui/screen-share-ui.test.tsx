@@ -45,6 +45,8 @@ test('a shared screen is the first row, Dismiss drops it, Save as keeps it', asy
   expect(prefs.get().screenShared).toBeNull();
   expect(prefs.get().screensOwn.map((o) => o.name)).toEqual(['Demo kept']);
   expect(rows().length).toBe(before + 1); // the own one in place of the shared one
+  // the prefs live as long as the test process: leave them as they were for the next file
+  await act(async () => { setPrefs({ screensOwn: [], screenDrafts: {}, screenShared: null }); });
   await act(async () => { root.unmount(); });
 });
 
