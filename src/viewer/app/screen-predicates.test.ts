@@ -4,7 +4,7 @@ import { beforeAll, expect, test } from 'bun:test';
 import { loadRu } from './i18n';
 import { RU } from './i18n/ru';
 import { buildRegistry, defaultParams, namedRules, ruleLabel, treeNeeds, DIVIDEND_STREAK_YEARS_KEPT, namedRule } from './screen-predicates';
-import { evaluateFilterTree, type FilterParams, type FilterRuleNode } from '../../shared/filter-tree';
+import { evaluateFilterTree, type FilterParams, type FilterRuleNode, type RuleResult } from '../../shared/filter-tree';
 import type { Position } from '../../shared/model';
 import type { SymbolCandles } from '../../shared/price-candles';
 
@@ -85,7 +85,7 @@ test('ruleLabel and the needs of a tree', () => {
 
 test('every rule and param has hints, Russian lines, and defaults for the params that are not optional', () => {
   const rules = namedRules();
-  expect(rules.map((r) => r.key)).toEqual(['drips', 'dividends_trap', 'k1_partnership', 'dividend_growth', 'uptrend_hh_hl', 'downtrend_lh_ll', 'steady_consolidation']);
+  expect(rules.map((r) => r.key)).toEqual(['drips', 'dividends_trap', 'k1_partnership', 'dividend_growth', 'uptrend_hh_hl', 'downtrend_lh_ll', 'steady_consolidation', 'revenue_growth', 'stable_revenue', 'fcf_growth', 'stable_fcf', 'fundamental_dividend_trap']);
   rules.forEach((r) => {
     expect(r.hint.length).toBeGreaterThan(0);
     expect(RU[r.label]).toBeTruthy();
@@ -97,4 +97,81 @@ test('every rule and param has hints, Russian lines, and defaults for the params
   expect(dg.offReason!(50)).toBe('Needs 60 years of dividends from Stocks: later');
   expect(dg.offReason!(25)).toBeNull();
   expect(rules.find((r) => r.key === 'uptrend_hh_hl')!.params[1]!.offReason!('swings')).toBe('Needs the weekly bar files: later');
+});
+
+// ---- the fundamentals rules (step 4): annual numbers newest first, every number made up ----
+
+const nulls = (n: number): null[] => Array.from({ length: n }, () => null);
+/** a stock with these annual columns (newest first); a missing column is nulls as long as the longest */
+const annual = (a: { revenue?: Array<number | null>; fcf?: Array<number | null>; netIncome?: Array<number | null>; debt?: Array<number | null>; cash?: Array<number | null> }, over: Record<string, unknown> = {}): Position => {
+  const n = Math.max(...[a.revenue, a.fcf, a.netIncome, a.debt, a.cash].map((x) => (x ? x.length : 0)));
+  return base({ annual: { end: nulls(n).map((_x, i) => `${2025 - i}-12-31`), revenue: a.revenue ?? nulls(n), fcf: a.fcf ?? nulls(n), netIncome: a.netIncome ?? nulls(n), debt: a.debt ?? nulls(n), cash: a.cash ?? nulls(n) }, ...over });
+};
+const FUND = base({ securityType: 'Exchange Traded', description: 'DEMO FUND ETF', fields: { dividend_amount: 1 } });
+const NA: RuleResult = { state: 'missing', missing: ['Fundamentals: not applicable to funds'] };
+
+test('revenue_growth: 1Y and 3Y growth; a short history is missing that part; a fund is not applicable', () => {
+  expect(run('revenue_growth', annual({ revenue: [133.1, 121, 110, 100] })).state).toBe('match');
+  expect(run('revenue_growth', annual({ revenue: [104, 100, 95, 90] })).state).toBe('fail');
+  expect(run('revenue_growth', annual({ revenue: [110, 100] }))).toEqual({ state: 'missing', missing: ['Revenue 3Y'] });
+  expect(run('revenue_growth', FUND)).toEqual(NA);
+  expect(run('revenue_growth', base())).toEqual({ state: 'missing', missing: ['Annual numbers'] });
+});
+
+test('stable_revenue: no year down by more than the drop; the optional variation', () => {
+  expect(run('stable_revenue', annual({ revenue: [100, 95, 100, 98, 97, 96] })).state).toBe('match');
+  expect(run('stable_revenue', annual({ revenue: [100, 85, 100, 98, 97, 96] })).state).toBe('fail');
+  expect(run('stable_revenue', annual({ revenue: [100, 95, 100, 98, 97] }))).toEqual({ state: 'missing', missing: ['Revenue 5Y'] });
+  expect(run('stable_revenue', annual({ revenue: [100, 95, 100, 98, 97, 96] }), { maxCoeffOfVariationPct: 1 }).state).toBe('fail');
+  expect(run('stable_revenue', annual({ revenue: [100, 95, 100, 98, 97, 96] }), { maxCoeffOfVariationPct: 15 }).state).toBe('match');
+  expect(run('stable_revenue', FUND)).toEqual(NA);
+});
+
+test('fcf_growth: growth from a base at or below zero is false; the optional FCF to net income', () => {
+  const f = [13.31, 12.1, 11, 10];
+  expect(run('fcf_growth', annual({ fcf: f })).state).toBe('match');
+  expect(run('fcf_growth', annual({ fcf: [13.31, -1, 11, 10] })).state).toBe('fail');
+  expect(run('fcf_growth', annual({ fcf: [13.31, 12.1, null, null] }))).toEqual({ state: 'missing', missing: ['FCF 3Y'] });
+  expect(run('fcf_growth', annual({ fcf: f, netIncome: [20, null, null, null] }), { minFcfToNetIncome: 0.8 }).state).toBe('fail');
+  expect(run('fcf_growth', annual({ fcf: f, netIncome: [15, null, null, null] }), { minFcfToNetIncome: 0.8 }).state).toBe('match');
+  expect(run('fcf_growth', annual({ fcf: f }), { minFcfToNetIncome: 0.8 })).toEqual({ state: 'missing', missing: ['Net income'] });
+  expect(run('fcf_growth', FUND)).toEqual(NA);
+});
+
+test('stable_fcf: above 0 every year and a drawdown from the best year within the limit', () => {
+  expect(run('stable_fcf', annual({ fcf: [9, 8, 10, 7, 6] })).state).toBe('match');
+  expect(run('stable_fcf', annual({ fcf: [9, -1, 10, 7, 6] })).state).toBe('fail');
+  expect(run('stable_fcf', annual({ fcf: [4, 8, 10, 7, 6] })).state).toBe('fail');
+  expect(run('stable_fcf', annual({ fcf: [9, 8, 10, 7] }))).toEqual({ state: 'missing', missing: ['FCF 5Y'] });
+  expect(run('stable_fcf', FUND)).toEqual(NA);
+});
+
+test('fundamental_dividend_trap: signals counted against the needed number, unknown ones decide missing', () => {
+  const trap = (f: Record<string, number>, nd: [number, number] | null, dividend = 1): Position => {
+    const p = nd ? annual({ debt: [nd[0] + 50, 0, 0, nd[1] + 50], cash: [50, 0, 0, 50] }) : base();
+    return { ...p, ...buy(f), fields: { dividend_amount: dividend } } as Position;
+  };
+  expect(run('fundamental_dividend_trap', trap({ dividendGrowth3y: -2, payoutForType: 120, interestCoverage: 10 }, [100, 100])).state).toBe('match');
+  expect(run('fundamental_dividend_trap', trap({ dividendGrowth3y: 5, payoutForType: 60, interestCoverage: 10 }, [100, 100])).state).toBe('fail');
+  expect(run('fundamental_dividend_trap', trap({ dividendGrowth3y: -2 }, null))).toEqual({ state: 'missing', missing: ['Payout', 'Interest coverage', 'Net debt 3Y'] });
+  expect(run('fundamental_dividend_trap', trap({ dividendGrowth3y: -2, payoutForType: 120, interestCoverage: 10 }, [100, 100], 0)).state).toBe('fail');
+  // net debt grown 10% or more, or turned from net cash to net debt, is the fourth sign
+  expect(run('fundamental_dividend_trap', trap({ dividendGrowth3y: 5, payoutForType: 60, interestCoverage: 2 }, [110, 100])).state).toBe('match');
+  expect(run('fundamental_dividend_trap', trap({ dividendGrowth3y: 5, payoutForType: 60, interestCoverage: 2 }, [10, -5])).state).toBe('match');
+  // four signs needed: one short is a fail
+  expect(run('fundamental_dividend_trap', trap({ dividendGrowth3y: -2, payoutForType: 120, interestCoverage: 10 }, [100, 100]), { minSignals: 4 }).state).toBe('fail');
+  expect(run('fundamental_dividend_trap', FUND)).toEqual(NA);
+});
+
+test('the fundamentals rules: labels in the formula, the annual feed as their need', () => {
+  const rule = (key: string, params?: FilterParams): FilterRuleNode => ({ id: 'n1', kind: 'rule', predicateKey: key, ...(params ? { params } : {}) });
+  const lab = (r: FilterRuleNode) => ruleLabel(r, (k) => k);
+  expect(lab(rule('revenue_growth'))).toBe('Revenue growth 1Y >= 5%, 3Y >= 5%');
+  expect(lab(rule('fcf_growth', { minYoYGrowthPct: 7 }))).toBe('FCF growth 1Y >= 7%, 3Y >= 5%');
+  expect(lab(rule('stable_revenue', { lookbackYears: 10 }))).toBe('Stable revenue 10Y');
+  expect(lab(rule('stable_fcf'))).toBe('Stable FCF 5Y');
+  expect(lab(rule('fundamental_dividend_trap'))).toBe('Fundamental dividend trap');
+  const group = { id: 'n0', kind: 'group' as const, combinator: 'OR' as const, children: [rule('stable_fcf'), rule('fundamental_dividend_trap')] };
+  expect(treeNeeds(group)).toEqual(['annual', 'criteria']);
+  expect(namedRules().filter((r) => r.group === 'fundamentals').every((r) => r.needs.indexOf('annual') >= 0)).toBe(true);
 });

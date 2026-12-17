@@ -53,6 +53,7 @@ import { criteriaCols } from './criteria-cols';
 import { isComputedKey } from '../../shared/compounder-score';
 import { hasKeepNa, hideNewKeys, isBuyKey } from '../../shared/criteria-columns';
 import { COMPOUNDERS, COMPOUNDERS_CHECK_MS, withCompounders } from '../app/compounders-feed';
+import { ANNUAL, heldStocks, withAnnual } from '../app/annual-feed';
 import { compounderCols } from './compounder-cols';
 import { isCsKey } from '../../shared/compounders';
 import { TickerButton } from './TickerButton';
@@ -230,6 +231,9 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   // columns come back after the cache is gone (the window lists them only once the dataset was read)
   const csTurnedOn = pr.buySeen.some((k) => isCsKey(k) && pr.hidden.indexOf(k) < 0);
   useFeed(COMPOUNDERS, showCols || csTurnedOn || inUse(isCsKey), held, COMPOUNDERS_CHECK_MS, true);
+  // the annual numbers of the held stocks (app/annual-feed.ts): read only while a fundamentals rule is applied or being edited
+  const stocksHeld = useMemo(() => heldStocks(ds.positions), [ds.positions]);
+  const annualState = useFeed(ANNUAL, ruleNeeds.indexOf('annual') >= 0, stocksHeld);
   // ↻ in the columns window reads the compounder data again at once, whatever the version says (owner 2026-12-12)
   const csBusy = useStore(COMPOUNDERS.busy);
   const csNote = useReadNote(COMPOUNDERS.result);
@@ -251,7 +255,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   const closesStore = useStore(closes);
   const closeOf = useMemo(() => trCloseOn(closesStore, trIndexed), [closesStore, trIndexed]);
   const trPeriods = useMemo(() => TR_PERIODS.filter((p) => inUse((k) => trPeriodOf(k) === p)), [colKeys, pr.sort.key, pr.filters]);
-  const all = useMemo(() => withTr(withCompounders(withBuy(candled, buyState, language), csState), trIndexed, (p) => new Set([p.account]), trPeriods, candleToday(), closeOf), [candled, buyState, language, csState, trIndexed, trPeriods, closeOf]);
+  const all = useMemo(() => withTr(withAnnual(withCompounders(withBuy(candled, buyState, language), csState), annualState), trIndexed, (p) => new Set([p.account]), trPeriods, candleToday(), closeOf), [candled, buyState, language, csState, annualState, trIndexed, trPeriods, closeOf]);
   useFeedless(held, rangesState, candlesState);
   const several = accounts.length > 1;
   // the table glows when a new read changed the shown positions (app/pulse.ts)

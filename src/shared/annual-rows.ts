@@ -1,0 +1,62 @@
+/// <reference lib="esnext" />
+// The annual numbers of a stock (plan composable-screener, step 4): the `annual` table of a ticker file of the data repo
+// compounders-scores (`api/tickers/<T>.json`, up to 15 fiscal years, newest first), cut to the columns the fundamentals rules
+// read, and the money formulas over them. Framework free
+
+/** the columns the fundamentals rules read, index 0 the latest fiscal year; a value that is not a number is null */
+export interface AnnualRows { end: string[]; revenue: Array<number | null>; netIncome: Array<number | null>; fcf: Array<number | null>; debt: Array<number | null>; cash: Array<number | null> }
+
+const NUMBER_COLUMNS = ['revenue', 'netIncome', 'fcf', 'debt', 'cash'] as const;
+
+/** `annual` of a compounders-scores ticker file ({fields, rows}); null for another shape or no rows. The columns are found by
+ * name, so a column added or moved in the file changes nothing; a column that is absent is all nulls */
+export function parseAnnual(detail: unknown): AnnualRows | null {
+  const d = detail as { annual?: { fields?: unknown; rows?: unknown } } | null;
+  const a = d && typeof d === 'object' ? d.annual : undefined;
+  if (!a || typeof a !== 'object' || !Array.isArray(a.fields) || !Array.isArray(a.rows)) return null;
+  const fields = a.fields as unknown[];
+  const rows = (a.rows as unknown[]).filter((r): r is unknown[] => Array.isArray(r));
+  if (!rows.length) return null;
+  const at = (name: string): number => fields.indexOf(name);
+  const endAt = at('end');
+  const numbers = (name: string): Array<number | null> => {
+    const i = at(name);
+    return rows.map((r) => {
+      const v = i < 0 ? null : r[i];
+      return typeof v === 'number' && Number.isFinite(v) ? v : null;
+    });
+  };
+  const out = { end: rows.map((r) => (endAt >= 0 && typeof r[endAt] === 'string' ? (r[endAt] as string) : '')) } as AnnualRows;
+  NUMBER_COLUMNS.forEach((c) => { out[c] = numbers(c); });
+  return out;
+}
+
+const known = (v: number | null | undefined): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** growth of one year in percent; null when either is missing or the base is at or below zero */
+export const yoyPct = (now: number | null | undefined, before: number | null | undefined): number | null =>
+  (known(now) && known(before) && before > 0 ? (now / before - 1) * 100 : null);
+
+/** compound growth a year over `years`, in percent; null when either is missing or either is at or below zero */
+export const cagrPct = (now: number | null | undefined, before: number | null | undefined, years: number): number | null =>
+  (known(now) && known(before) && now > 0 && before > 0 && years > 0 ? ((now / before) ** (1 / years) - 1) * 100 : null);
+
+/** the coefficient of variation in percent: the population standard deviation over the mean; null for no values or a mean at or below zero */
+export function covPct(values: number[]): number | null {
+  if (!values.length) return null;
+  const mean = values.reduce((s, v) => s + v, 0) / values.length;
+  if (!(mean > 0)) return null;
+  const variance = values.reduce((s, v) => s + (v - mean) ** 2, 0) / values.length;
+  return (Math.sqrt(variance) / mean) * 100;
+}
+
+/** the largest fall from the best value so far, in percent of that best value, over a series oldest first; 0 when it never falls */
+export function maxDrawdownPct(oldestFirst: number[]): number {
+  let peak = -Infinity;
+  let worst = 0;
+  oldestFirst.forEach((v) => {
+    if (v > peak) peak = v;
+    if (peak > 0) worst = Math.max(worst, ((peak - v) / peak) * 100);
+  });
+  return worst;
+}

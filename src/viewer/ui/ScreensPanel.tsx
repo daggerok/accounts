@@ -17,9 +17,11 @@ import { usePrefs } from './useStore';
 // Save as or Reset
 const HINTS: Record<string, string> = {
   drips: 'DRIPs: shares with a dividend and DRIP $ above 0, without K-1 partnerships, smallest DRIP $ first',
-  trap: 'Dividends Trap: Dist. rate above 8 and Total % below -10, the worst loss first: candidates to sell',
-  'no-trap': 'No Dividends Trap: a dividend, not a Dividends Trap and not a K-1 partnership, the highest rate first',
+  trap: 'Dividends Trap: Dist. rate above 8 and Total % below -10, or a fundamental trap (dividend not growing, payout above 100%, weak interest coverage, rising net debt: 2 of 4): candidates to sell',
+  'no-trap': 'No Dividends Trap: a dividend, no Dividends Trap, no fundamental trap and no K-1 partnership, the highest rate first. Funds have no fundamentals and are left out: remove the rule Fundamental dividend trap to see them',
   k1: 'K-1 in portfolio: held partnerships that send a Schedule K-1, the largest first: candidates to sell',
+  quality: 'Quality Dividend Compounders: a dividend grown 10 years in a row, 5-year growth of 5% and more, payout up to 75%, free cash flow positive 5 years, no trap, no K-1',
+  steady: 'Steady Base & FCF Growth: a steady monthly base (lows hold, range within 15%) and free cash flow growing 5% a year, no K-1',
 };
 
 /** the drafts without one screen's edit */

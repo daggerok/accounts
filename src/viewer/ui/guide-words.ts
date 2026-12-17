@@ -101,6 +101,8 @@ export function guideTopics(): GuideTopic[] {
         t('Too strict and nothing is listed? Remove a rule or a whole group with the remove button on its line: every ready screen can be changed. Your change is kept in this browser as a draft; Save as makes it your own screen, Reset brings the ready one back'),
         t('Ready rules have their numbers right in the line: Dividend growth with 10y, 25y, 50y or your number, Dividends Trap with its two thresholds, Uptrend, Downtrend and Steady consolidation with the timeframe. A greyed choice says what data it waits for'),
         t('K-1 partnership marks partnerships (MLPs, names ending in LP) and commodity pool funds: their holders get a Schedule K-1 in place of a Form 1099. DRIPs and No Dividends Trap leave them out; the screen K-1 in portfolio lists the ones you hold'),
+        t('Fundamentals rules read 15 fiscal years of each held stock from the public data repo compounders-scores, only while such a rule is used: Revenue growth, Stable revenue, FCF growth, Stable FCF and Fundamental dividend trap. Funds have no such numbers and count as no data there'),
+        t('Dividends Trap lists what your two thresholds catch or what the fundamental trap catches. No Dividends Trap leaves both out, so funds drop out of it: remove the rule Fundamental dividend trap in its builder to see funds again'),
       ],
     },
     {

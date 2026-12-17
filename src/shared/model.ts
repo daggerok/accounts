@@ -12,6 +12,7 @@ import { cleanEntry, type SymbolCandles } from './price-candles';
 import { cleanRanges, type SymbolRanges } from './price-ranges';
 import type { BuyEntry } from './criteria';
 import type { CompounderEntry } from './compounders';
+import type { AnnualRows } from './annual-rows';
 
 export const DATASET_VERSION = 1;
 
@@ -86,6 +87,9 @@ export interface Position {
   // the compounder measures of the symbol (shared/compounders.ts, app/compounders-feed.ts withCompounders): put on by the
   // viewer from the data repo compounders-scores, never stored or written to the sheet
   compounder?: CompounderEntry;
+  // the annual numbers of a held stock (shared/annual-rows.ts, app/annual-feed.ts withAnnual): put on by the viewer from the
+  // ticker files of compounders-scores while a fundamentals rule is used, never stored or written to the sheet
+  annual?: AnnualRows;
   // the TR cells of the position by period (plan personal-perf-columns): put on by the viewer (app/total-return.ts
   // withTr), never stored or written to the sheet
   tr?: Partial<Record<string, TrCellLike>>;
