@@ -310,3 +310,12 @@ test('screenTree: the tree part of an applied screen, read by parseTree (plan co
   const deep = { id: 'n0', kind: 'group', combinator: 'AND', children: [{ id: 'n1', kind: 'group', combinator: 'AND', children: [{ id: 'n2', kind: 'group', combinator: 'OR', children: [{ id: 'n3', kind: 'group', combinator: 'AND', children: [] }] }] }] };
   expect(load(JSON.stringify({ screenTree: deep })).screenTree).toBeNull();
 });
+
+test('screenPick and screenOp: the screens selected together and how they join (owner 2026-12-16)', () => {
+  expect(load(null).screenPick).toEqual([]);
+  expect(load(null).screenOp).toBe('AND');
+  expect(load(JSON.stringify({ screenPick: ['drips', 3, 'k1'], screenOp: 'OR' })).screenPick).toEqual(['drips', 'k1']);
+  expect(load(JSON.stringify({ screenPick: ['drips'], screenOp: 'OR' })).screenOp).toBe('OR');
+  expect(load(JSON.stringify({ screenPick: 'x', screenOp: 'XOR' })).screenPick).toEqual([]);
+  expect(load(JSON.stringify({ screenOp: 'XOR' })).screenOp).toBe('AND');
+});
