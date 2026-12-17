@@ -8,13 +8,16 @@ import { createStore } from '../../shared/store';
 import { evaluateFilterTree, type FilterGroupNode, type FilterRegistry } from '../../shared/filter-tree';
 import type { ColumnType, TypedColumn } from '../../shared/typed-columns';
 import { ofKind, type Kind } from './derive';
-import { buildRegistry } from './screen-predicates';
+import { buildRegistry, type Need } from './screen-predicates';
 import { liveTree } from './screens';
 
 export interface ScreenUniverse { rows: Position[]; typed: TypedColumn<Position>[]; types: Record<string, ColumnType> }
 
 /** the securities Positions shows before any filter, with their columns; null while Positions is not on screen */
 export const screenUniverse = createStore<ScreenUniverse | null>(null);
+
+/** the feeds the rules of the tree being edited need (set by ScreenEditor, `[]` on close), so a rule just added can count its securities */
+export const editedNeeds = createStore<Need[]>([]);
 
 export interface TreeCount { matched: number; total: number; noData: Array<{ symbol: string; missing: string[] }> }
 

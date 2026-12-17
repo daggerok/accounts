@@ -1,7 +1,9 @@
 /// <reference lib="esnext" />
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { t } from '../app/i18n';
 import { addShown, dropShown, type ScreenDef } from '../app/screens';
+import { treeNeeds } from '../app/screen-predicates';
+import { editedNeeds } from '../app/screen-universe';
 import type { Kind } from '../app/derive';
 import { TreeBuilder } from './TreeBuilder';
 import { FormulaLine } from './FormulaLine';
@@ -28,6 +30,9 @@ export function ScreenEditor({ id, def, kind, changed, own, onChange, onReset, o
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState('');
   const row = 'grid grid-cols-[5.5rem_1fr] items-center gap-x-4 gap-y-1';
+  // the feeds of the rules being edited are turned on while the row is open (Positions reads editedNeeds), off again on close
+  const needs = treeNeeds(def.tree).join(',');
+  useEffect(() => { editedNeeds.set(needs ? (needs.split(',') as ReturnType<typeof treeNeeds>) : []); return () => editedNeeds.set([]); }, [needs]);
   const left = KEYS().filter((k) => def.show.indexOf(k) < 0);
   return (
     <div id={`screen-${id}-details`} className="px-[var(--panel-pad-x)] pb-3 pl-[calc(var(--panel-pad-x)+2.25rem)] text-xs">

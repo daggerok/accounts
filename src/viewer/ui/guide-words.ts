@@ -99,6 +99,8 @@ export function guideTopics(): GuideTopic[] {
         t('The buttons on top of the panel are the same screens: one press applies, a second press clears'),
         t('Build your own: open a screen with ˅, press + Rule and pick a ready rule or a column, type its filter. ALL (AND) or ANY (OR) says how the rules of a group join; + Sub-group adds a group inside, up to 3 levels. ! before a rule or a group turns it around'),
         t('Too strict and nothing is listed? Remove a rule or a whole group with the remove button on its line: every ready screen can be changed. Your change is kept in this browser as a draft; Save as makes it your own screen, Reset brings the ready one back'),
+        t('Ready rules have their numbers right in the line: Dividend growth with 10y, 25y, 50y or your number, Dividends Trap with its two thresholds, Uptrend, Downtrend and Steady consolidation with the timeframe. A greyed choice says what data it waits for'),
+        t('K-1 partnership marks partnerships (MLPs, names ending in LP) and commodity pool funds: their holders get a Schedule K-1 in place of a Form 1099. DRIPs and No Dividends Trap leave them out; the screen K-1 in portfolio lists the ones you hold'),
       ],
     },
     {

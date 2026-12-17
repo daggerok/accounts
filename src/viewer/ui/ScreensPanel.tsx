@@ -16,9 +16,10 @@ import { usePrefs } from './useStore';
 // details (ui/ScreenRow.tsx, ui/ScreenEditor.tsx). Edits are kept in the browser as drafts (`screenDrafts`) until Save,
 // Save as or Reset
 const HINTS: Record<string, string> = {
-  drips: 'DRIPs: shares with a dividend and DRIP $ above 0, smallest DRIP $ first',
+  drips: 'DRIPs: shares with a dividend and DRIP $ above 0, without K-1 partnerships, smallest DRIP $ first',
   trap: 'Dividends Trap: Dist. rate above 8 and Total % below -10, the worst loss first: candidates to sell',
-  'no-trap': 'No Dividends Trap: a dividend and not a Dividends Trap (Dist. rate above 8 and Total % below -10), the highest rate first',
+  'no-trap': 'No Dividends Trap: a dividend, not a Dividends Trap and not a K-1 partnership, the highest rate first',
+  k1: 'K-1 in portfolio: held partnerships that send a Schedule K-1, the largest first: candidates to sell',
 };
 
 /** the drafts without one screen's edit */

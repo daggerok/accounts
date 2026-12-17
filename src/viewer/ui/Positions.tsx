@@ -25,8 +25,8 @@ import { lang, t } from '../app/i18n';
 import { DEFAULT_PREFS, prefs, setPrefs } from '../app/prefs';
 import { totalPlaces } from '../app/account-total';
 import { clearedView } from '../app/screens';
-import { buildRegistry } from '../app/screen-predicates';
-import { screenRows, screenUniverse } from '../app/screen-universe';
+import { buildRegistry, treeNeeds } from '../app/screen-predicates';
+import { editedNeeds, screenRows, screenUniverse } from '../app/screen-universe';
 import { countRules } from '../../shared/filter-tree';
 import { usePrefs, useStore } from './useStore';
 import { PHONE_QUERY, useMedia } from './useMedia';
@@ -221,9 +221,11 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   const inUse = (is: (key: string) => boolean): boolean => cols.some((c) => is(c.key)) || is(pr.sort.key) || Object.keys(pr.filters).some((k) => is(k) && !!pr.filters[k]!.trim());
   const rangesState = useFeed(RANGES, inUse(isRangeKey), held);
   // the candles (app/price-candles.ts): read the same way, only while a candle column is shown, sorted by or filtered
-  const candlesState = useFeed(CANDLES, inUse(isCandleKey), held);
+  // the named rules of the applied tree and of the one being edited turn their feeds on (plan composable-screener, step 3)
+  const ruleNeeds = treeNeeds(pr.screenTree).concat(useStore(editedNeeds));
+  const candlesState = useFeed(CANDLES, inUse(isCandleKey) || ruleNeeds.indexOf('candles') >= 0, held);
   // the buy criteria: read while a buy column is shown, sorted by or filtered, or while the columns window is open to turn one on
-  useFeed(CRITERIA, showCols || inUse(isBuyKey), held);
+  useFeed(CRITERIA, showCols || inUse(isBuyKey) || ruleNeeds.indexOf('criteria') >= 0, held);
   // the compounder measures: the same rule, for the compounder columns; a column turned on earlier counts too, so the
   // columns come back after the cache is gone (the window lists them only once the dataset was read)
   const csTurnedOn = pr.buySeen.some((k) => isCsKey(k) && pr.hidden.indexOf(k) < 0);

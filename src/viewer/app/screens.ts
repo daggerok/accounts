@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 import type { Prefs } from './prefs';
 import { parseTree, sameTree, type FilterGroupNode, type FilterNode, type FilterRuleNode } from '../../shared/filter-tree';
-import { COLUMN_RULE, columnRule } from './screen-predicates';
+import { COLUMN_RULE, columnRule, namedRule } from './screen-predicates';
 
 // The ready screens of the 🔍 panel (owner 2026-12-14): each one is a view of the Positions table, a set of filters, a
 // sort and the columns it needs, applied in one press. The rules live here, the panel only draws the buttons
@@ -70,34 +70,37 @@ export const DRIPS_COLUMNS: readonly string[] = ['dripAdjUsd', 'dripAdj'];
 
 /**
  * DRIPs (owner 2026-12-14: "all shares with dividends >0 and DRIP $ >0 sort by DRIP $ asc, columns DRIP $ and DRIP must be
- * show"): the securities that pay a dividend and have DRIP money, the smallest DRIP $ first, with the DRIP and DRIP $
- * columns turned on (the adjusted ones; the Dividend filter works on a column that stays as it was)
+ * show"): the securities that pay a dividend and have DRIP money, without K-1 partnerships (step 3), the smallest DRIP $ first, with the
+ * DRIP and DRIP $ columns turned on (the adjusted ones; the Dividend filter works on a column that stays as it was)
  */
-export const DRIPS_DEF: ScreenDef = { tree: treeOfFilters({ dividendAmount: '>0', dripAdjUsd: '>0' }), sort: { key: 'dripAdjUsd', dir: 1 }, show: DRIPS_COLUMNS.slice() };
+export const DRIPS_DEF: ScreenDef = {
+  tree: { id: 'n0', kind: 'group', combinator: 'AND', children: [columnRule('n1', 'dividendAmount', '>0'), columnRule('n2', 'dripAdjUsd', '>0'), namedRule('n3', 'k1_partnership', true)] },
+  sort: { key: 'dripAdjUsd', dir: 1 }, show: DRIPS_COLUMNS.slice(),
+};
 
 /**
  * Dividends Trap (owner 2026-12-15: "to find bad stocks in our portfolio which we must sell asap"): a high payout rate on a
- * holding that has lost value, the classic trap; starting thresholds the owner edits in the panel: Dist. rate above 8 and
- * Total % below -10, the worst loss first, with those two columns on
+ * holding that has lost value, the classic trap, as the named rule `dividends_trap` (starting thresholds Dist. rate above 8 and
+ * Total % below -10, edited inline), the worst loss first, with those two columns on
  */
-export const TRAP_DEF: ScreenDef = { tree: treeOfFilters({ distRate: '>8', totalGlPct: '<-10' }), sort: { key: 'totalGlPct', dir: 1 }, show: ['distRate', 'totalGlPct'] };
+export const TRAP_DEF: ScreenDef = { tree: { id: 'n0', kind: 'group', combinator: 'AND', children: [namedRule('n1', 'dividends_trap')] }, sort: { key: 'totalGlPct', dir: 1 }, show: ['distRate', 'totalGlPct'] };
 
-/** No Dividends Trap (owner 2026-12-15): the payers that are not a trap, a dividend AND NOT a Dividends Trap (Dist. rate above
- * 8 and Total % below -10 together), the highest rate first; the exact negation of Dividends Trap among the payers (a holding
- * with no Total % is neither: it is counted as "no data") */
+/** No Dividends Trap (owner 2026-12-15), also the spec's "No-Trap Income": the payers that are not a trap and not a K-1 partnership, the
+ * highest rate first; the negation of Dividends Trap among the payers (a holding with no Total % is neither: it is counted as "no data") */
 export const NO_TRAP_DEF: ScreenDef = {
-  tree: { id: 'n0', kind: 'group', combinator: 'AND', children: [
-    columnRule('n1', 'dividendAmount', '>0'),
-    { id: 'n2', kind: 'group', combinator: 'AND', negated: true, children: [columnRule('n3', 'distRate', '>8'), columnRule('n4', 'totalGlPct', '<-10')] },
-  ] },
+  tree: { id: 'n0', kind: 'group', combinator: 'AND', children: [columnRule('n1', 'dividendAmount', '>0'), namedRule('n2', 'dividends_trap', true), namedRule('n3', 'k1_partnership', true)] },
   sort: { key: 'distRate', dir: -1 }, show: ['distRate', 'totalGlPct'],
 };
+
+/** K-1 in portfolio (step 3): the held partnerships that send a Schedule K-1, the largest first: candidates to sell */
+export const K1_DEF: ScreenDef = { tree: { id: 'n0', kind: 'group', combinator: 'AND', children: [namedRule('n1', 'k1_partnership')] }, sort: { key: 'currentValue', dir: -1 }, show: [] };
 
 /** the ready screens in code, in the order of the list */
 export const READY_SCREENS = (): Screen[] => [
   { id: 'drips', name: 'DRIPs', alias: 'DRIPs', own: false, def: DRIPS_DEF },
   { id: 'trap', name: 'Dividends Trap', alias: 'DivTrap', own: false, def: TRAP_DEF },
   { id: 'no-trap', name: 'No Dividends Trap', alias: 'NoTrap', own: false, def: NO_TRAP_DEF },
+  { id: 'k1', name: 'K-1 in portfolio', alias: 'K-1', own: false, def: K1_DEF },
 ];
 
 /** a screen as the keys of Positions it sets: it replaces the filters, the tree and the search (a screen is the whole view;
