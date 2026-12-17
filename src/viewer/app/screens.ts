@@ -96,7 +96,7 @@ export const TRAP_DEF: ScreenDef = {
 
 /** No Dividends Trap (owner 2026-12-15), also the spec's "No-Trap Income": the payers that are not a trap, not a fundamental trap
  * (step 4, owner: it excludes that one too and stays tunable) and not a K-1 partnership, the highest rate first. A holding with no
- * Total % is "no data"; so is a fund, which has no fundamentals: the screen lists no fund until its rule n3 is removed in the builder */
+ * Total % is "no data"; a fund is not a fundamental trap, so the screen keeps funds */
 export const NO_TRAP_DEF: ScreenDef = {
   tree: { id: 'n0', kind: 'group', combinator: 'AND', children: [
     columnRule('n1', 'dividendAmount', '>0'), namedRule('n2', 'dividends_trap', true),

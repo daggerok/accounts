@@ -9,8 +9,8 @@ import { RulePicker } from './RulePicker';
 const COMBINATORS = ['AND', 'OR'] as const;
 type Combinator = (typeof COMBINATORS)[number];
 
-// One group of the builder (plan composable-screener, step 2): head with !, ALL (AND) | ANY (OR), + Rule, + Sub-group and, on a
-// sub-group, Duplicate, Wrap in group and remove; the children under it indented, a rule or a group one level deeper.
+// One group of the builder (plan composable-screener, step 2): head with, on a sub-group, remove first, then !, ALL (AND) | ANY (OR), + Rule, + Sub-group and, on a
+// sub-group, Duplicate and Wrap in group; the children under it indented, a rule or a group one level deeper.
 // Only draws and calls the mutators of shared/filter-tree.ts
 export function GroupCard({ tree, node, depth, onChange }: { tree: FilterGroupNode; node: FilterGroupNode; depth: number; onChange: (t: FilterGroupNode) => void }) {
   const root = node.id === tree.id;
@@ -21,6 +21,8 @@ export function GroupCard({ tree, node, depth, onChange }: { tree: FilterGroupNo
   return (
     <div className={`flex flex-col gap-2 rounded-xl p-2 ring-1 ring-inset ${ring}`} data-group={node.id} data-depth={depth}>
       <div className="flex flex-wrap items-center gap-2">
+        {/* remove first, on the left (owner 2026-12-16) */}
+        {!root && <RemoveButton label={t('Remove this group with its rules (Reset brings it back)')} onClick={() => onChange(removeNode(tree, node.id))} />}
         <NegateButton on={node.negated === true} label={NEGATE_HINT()} onToggle={() => onChange(toggleNegate(tree, node.id))} />
         <span title={both}>
           <Pills<Combinator> items={COMBINATORS} value={node.combinator} label={both} labelOf={(c) => (c === 'AND' ? t('ALL (AND)') : t('ANY (OR)'))}
@@ -31,7 +33,6 @@ export function GroupCard({ tree, node, depth, onChange }: { tree: FilterGroupNo
           className={`${roundClass(false)} !w-auto px-3 text-xs font-medium${can ? '' : ' cursor-not-allowed opacity-50'}`}
           onClick={() => { if (can) onChange(addGroup(tree, node.id, { id: newNodeId(tree), kind: 'group', combinator: 'AND', children: [] })); }}>{t('+ Sub-group')}</button>
         {!root && <NodeButtons tree={tree} id={node.id} onChange={onChange} />}
-        {!root && <RemoveButton label={t('Remove this group with its rules (Reset brings it back)')} onClick={() => onChange(removeNode(tree, node.id))} />}
       </div>
       {node.children.length > 0 && (
         <div className="ml-3 flex flex-col gap-2">

@@ -90,3 +90,13 @@ test('Duplicate of group n2 puts a negated copy with new ids right after it; rem
   expect(wrapped.kind === 'group' ? wrapped.children.map((c) => c.id) : []).toEqual(['n1']);
   await act(async () => root.unmount());
 });
+
+test('the remove X is the first button of a rule row and of a sub-group head, and the root has none (owner 2026-12-16)', async () => {
+  const { act, root } = await mount();
+  const firstLabel = (sel: string) => q(sel).querySelector('button')!.getAttribute('aria-label')!;
+  expect(firstLabel('[data-rule="n1"]')).toStartWith('Remove this rule');
+  expect(firstLabel('[data-group="n2"] > div')).toStartWith('Remove this group');
+  expect(document.querySelectorAll('[data-group="n0"] > div:first-child > button[aria-label^="Remove this group"]').length).toBe(0);
+  expect(q('[data-group="n0"] > div').querySelector('button')!.getAttribute('aria-label') ?? '').not.toStartWith('Remove');
+  await act(async () => root.unmount());
+});

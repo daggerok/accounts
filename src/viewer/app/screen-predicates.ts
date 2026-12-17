@@ -262,8 +262,7 @@ export function namedRules(): NamedRule[] {
       ],
       text: () => t('Fundamental dividend trap'),
     }, (p, q) => {
-      const fund = notStock(p);
-      if (fund) return fund;
+      if (kindOf(p) !== 'stock') return { state: 'fail' }; // a fund is not a fundamental trap, so No Dividends Trap keeps it
       const raw = p.fields.dividend_amount;
       const div = typeof raw === 'number' ? raw : Number(raw ?? 0);
       if (!(div > 0)) return { state: 'fail' };

@@ -275,7 +275,7 @@ test('the screener keeps no kind: Clear Filters never returns the Funds and Stoc
 
 // ---- No Dividends Trap and funds (plan composable-screener, step 4); every name and number is made up ----
 
-test('No Dividends Trap leaves funds out as no data; removing its fundamental trap rule brings them back, kept as a draft', () => {
+test('No Dividends Trap keeps funds (a fund is not a fundamental trap); removing its fundamental trap rule changes only the trap row, kept as a draft', () => {
   const row = (symbol: string, over: Record<string, unknown>): Position => ({ account: 'T0000001', kind: 'position', symbol, description: `${symbol} DEMO`, quantity: 1, currentValue: 100, securityType: 'Equity', fields: { dividend_amount: 1 }, distRate: 3, totalGlPct: 5, ...over } as unknown as Position);
   const crit = (f: Record<string, number | string>) => ({ source: 'stocks', fields: f, flags: '', stops: '', tags: '', asOf: '', defs: [], stopDefs: [] });
   const flat = { end: ['2025-12-31', '2024-12-31', '2023-12-31', '2022-12-31'], revenue: [1, 1, 1, 1], netIncome: [1, 1, 1, 1], fcf: [1, 1, 1, 1], debt: [150, 150, 150, 150], cash: [50, 50, 50, 50] };
@@ -287,16 +287,15 @@ test('No Dividends Trap leaves funds out as no data; removing its fundamental tr
   const reg = buildRegistry({ typed, types: u.types, label: (k) => k });
   const states = (tree: FilterGroupNode) => rows.map((p) => `${p.symbol}:${evaluateFilterTree(liveTree(tree), p, reg).state}`);
   const ready = NO_TRAP_DEF.tree;
-  expect(states(ready)).toEqual(['OK:match', 'FT:fail', 'FD:missing']);
-  const NA = [{ symbol: 'FD', missing: ['Fundamentals: not applicable to funds'] }];
-  expect(countTree(ready, u, (k) => k, 'all')).toEqual({ matched: 1, total: 3, noData: NA });
-  // the owner removes the fundamental trap rule: the fund and the fundamental trap are listed again
+  expect(states(ready)).toEqual(['OK:match', 'FT:fail', 'FD:match']);
+  expect(countTree(ready, u, (k) => k, 'all')).toEqual({ matched: 2, total: 3, noData: [] });
+  // the owner removes the fundamental trap rule: the fundamental trap FT is listed too
   const noN3 = removeNode(ready, 'n3');
   expect(states(noN3)).toEqual(['OK:match', 'FT:match', 'FD:match']);
   expect(countTree(noN3, u, (k) => k, 'all')).toEqual({ matched: 3, total: 3, noData: [] });
   // n2 (the Dividends Trap) or n4 (K-1) removed: no change for these rows
-  expect(countTree(removeNode(ready, 'n2'), u, (k) => k, 'all')).toEqual({ matched: 1, total: 3, noData: NA });
-  expect(countTree(removeNode(ready, 'n4'), u, (k) => k, 'all')).toEqual({ matched: 1, total: 3, noData: NA });
+  expect(countTree(removeNode(ready, 'n2'), u, (k) => k, 'all')).toEqual({ matched: 2, total: 3, noData: [] });
+  expect(countTree(removeNode(ready, 'n4'), u, (k) => k, 'all')).toEqual({ matched: 2, total: 3, noData: [] });
   ['n1', 'n2', 'n3', 'n4'].forEach((id) => {
     const t = removeNode(ready, id);
     expect(sameTree(parseTree(serializeTree(t)), t)).toBe(true);
