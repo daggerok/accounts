@@ -1,5 +1,6 @@
 /// <reference lib="esnext" />
 import type { Prefs } from './prefs';
+import { combineScreens } from '../../shared/filter-combine';
 import { parseTree, sameTree, type FilterGroupNode, type FilterNode, type FilterRuleNode } from '../../shared/filter-tree';
 import { t } from './i18n';
 import type { SharedScreen } from './screen-share';
@@ -206,18 +207,51 @@ export function asBefore(v: unknown): ScreenBefore {
  * `positionsOf`: a view choice, not a filter); with a screen applied also the columns it turned on hidden again and the
  * sort of before (while it is still the screen's own). Without a record (applied before it was kept) the screen's columns that the
  * standard view hides go and the sort becomes the standard one */
-export function clearedView(p: Pick<Prefs, 'screensOwn' | 'screenDrafts' | 'screenBefore' | 'tab' | 'search' | 'filters' | 'sort' | 'hidden' | 'screenTree'> & { screenShared?: SharedScreen | null }, standard: Look): Partial<Prefs> {
-  const shown = appliedScreen(p.screensOwn, p.screenDrafts, p, p.screenShared ?? null);
-  if (!shown) return { search: '', filters: {}, screenTree: null };
-  const def = defOf(shown, p.screenDrafts);
+export function clearedView(p: Pick<Prefs, 'screensOwn' | 'screenDrafts' | 'screenBefore' | 'tab' | 'search' | 'filters' | 'sort' | 'hidden' | 'screenTree'> & { screenShared?: SharedScreen | null; screenPick?: string[]; screenOp?: ScreenOp }, standard: Look): Partial<Prefs> {
+  const shown = appliedScreens(p.screensOwn, p.screenDrafts, p, p.screenShared ?? null, p.screenPick ?? [], p.screenOp ?? 'AND');
+  if (!shown) return { search: '', filters: {}, screenTree: null, screenPick: [] };
+  const def = shown.def;
   const before = p.screenBefore ?? { on: def.show.filter((k) => standard.hidden.indexOf(k) >= 0), sort: standard.sort };
   const ownSort = def.sort !== null && p.sort.key === def.sort.key && p.sort.dir === def.sort.dir;
   return {
-    search: '', filters: {}, screenTree: null, screenBefore: null,
+    search: '', filters: {}, screenTree: null, screenBefore: null, screenPick: [],
     hidden: p.hidden.concat(before.on.filter((k) => p.hidden.indexOf(k) < 0)),
     sort: ownSort ? { key: before.sort.key, dir: before.sort.dir } : p.sort,
   };
 }
+
+/** how several selected screens join: ALL (AND) or ANY (OR) */
+export type ScreenOp = 'AND' | 'OR';
+
+/** the screens selected together run as one view (owner 2026-12-16: "run 2 and / or more in the same run"): the trees under one
+ * root with the operator (shared/filter-combine.ts), the sort of the FIRST selected, the columns of all of them in the order of
+ * selection without repeats. One screen is itself. It is a view, never a saved screen */
+export function comboDef(op: ScreenOp, screens: readonly Screen[], drafts: Record<string, ScreenDef>): ScreenDef {
+  const defs = screens.map((s) => defOf(s, drafts));
+  if (defs.length === 1) return defs[0]!;
+  const show: string[] = [];
+  defs.forEach((d) => d.show.forEach((k) => { if (show.indexOf(k) < 0) show.push(k); }));
+  return { tree: combineScreens(op, defs.map((d) => liveTree(d.tree))), sort: defs[0]!.sort, show };
+}
+
+/** what Positions shows now as a pick of screens: two or more selected (`pick`, in the order of selection) that Positions shows
+ * together, or else the one screen it shows (appliedScreen, as before); the screens, their joined definition and the operator */
+export function appliedScreens(own: readonly OwnScreen[], drafts: Record<string, ScreenDef>, now: ScreenView, shared: SharedScreen | null, pick: readonly string[], op: ScreenOp): { screens: Screen[]; def: ScreenDef; op: ScreenOp } | null {
+  if (pick.length > 1) {
+    const all = allScreens(own, shared);
+    const chosen = pick.map((id) => all.find((s) => s.id === id)).filter((s): s is Screen => !!s);
+    if (chosen.length > 1) {
+      const def = comboDef(op, chosen, drafts);
+      if (screenApplied(def, now)) return { screens: chosen, def, op };
+    }
+  }
+  const one = appliedScreen(own, drafts, now, shared);
+  return one ? { screens: [one], def: defOf(one, drafts), op } : null;
+}
+
+/** the Positions tab text of a pick: one screen its alias as before, several the aliases joined with " + " (ALL) or " | " (ANY) */
+export const pickAlias = (screens: readonly Screen[], op: ScreenOp, tr: (text: string) => string): string =>
+  screens.map((s) => tabAlias(s, tr)).join(op === 'AND' ? ' + ' : ' | ');
 
 /** the name of the screen Positions shows now (the first that is applied, by the values the list shows), else null:
  * the Positions tab takes it as its text (owner 2026-12-14: "instead of Positions txt we should see text DRIPs when filter is applied") */

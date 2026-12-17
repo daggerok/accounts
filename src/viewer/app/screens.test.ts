@@ -4,7 +4,7 @@
 import { expect, test } from 'bun:test';
 import { RU } from './i18n/ru';
 const SORT = { key: 'marketCap', dir: -1 } as const; // the sort Positions has when the screen sets none
-import { addShown, allScreens, NO_TRAP_DEF, TRAP_DEF, asDef, clearedView, takeBefore, appliedScreen, asDrafts, asOwn, cleanName, defOf, DRIPS_DEF, K1_DEF, dropShown, liveTree, newOwnId, READY_SCREENS, sameDef, screenApplied, splitTree, tabAlias, type ScreenDef, ALIAS_MAX, treeOfFilters, viewOf, withDraft } from './screens';
+import { addShown, allScreens, appliedScreens, comboDef, pickAlias, NO_TRAP_DEF, TRAP_DEF, asDef, clearedView, takeBefore, appliedScreen, asDrafts, asOwn, cleanName, defOf, DRIPS_DEF, K1_DEF, dropShown, liveTree, newOwnId, READY_SCREENS, sameDef, screenApplied, splitTree, tabAlias, type Screen, type ScreenDef, ALIAS_MAX, treeOfFilters, viewOf, withDraft } from './screens';
 import { buildRegistry, columnRule, treeNeeds } from './screen-predicates';
 import { countTree } from './screen-universe';
 import { positionColumn } from './position-columns';
@@ -147,7 +147,7 @@ test('Clear Filters with a screen applied and no record kept hides the screen co
 
 test('Clear Filters with no screen applied only clears the search and the filters', () => {
   const plain = { tab: 'positions' as const, search: '', filters: { symbol: 'a' }, sort: { key: 'symbol', dir: 1 as const }, hidden: ['beta'], screensOwn: [], screenDrafts: {}, screenBefore: null, screenTree: null };
-  expect(clearedView(plain, std)).toEqual({ search: '', filters: {}, screenTree: null });
+  expect(clearedView(plain, std)).toEqual({ search: '', filters: {}, screenTree: null, screenPick: [] });
 });
 
 test('a screen with no sort leaves the sort of the page alone: applied, compared, cleared (owner 2026-12-15: remove sort order)', () => {
@@ -322,4 +322,52 @@ test('the step 4 screens: Quality Dividend Compounders and Steady Base & FCF Gro
   ['Quality Dividend Compounders', 'QualDiv', 'Steady Base & FCF Growth', 'Steady'].forEach((k) => expect(RU[k]).toBeTruthy());
   expect(RU['QualDiv']).toBe('КачДив');
   expect(RU['Steady']).toBe('База');
+});
+
+// several screens in one run (owner 2026-12-16)
+const byId = (...ids: string[]) => ids.map((id) => READY_SCREENS().find((s) => s.id === id)!);
+
+test('comboDef: the first sort, the columns of all in order without repeats, one screen is itself', () => {
+  const [drips, trap, k1] = byId('drips', 'trap', 'k1') as [Screen, Screen, Screen];
+  expect(comboDef('AND', [drips], {})).toBe(DRIPS_DEF);
+  const two = comboDef('OR', [trap, drips], {});
+  expect(two.sort).toEqual(TRAP_DEF.sort);
+  expect(two.show).toEqual(['distRate', 'totalGlPct', 'dripAdjUsd', 'dripAdj']);
+  expect(two.tree.combinator).toBe('OR');
+  expect(two.tree.children.length).toBe(2);
+  expect(comboDef('AND', [k1, drips], {}).sort).toEqual(K1_DEF.sort);
+  // the edit of a screen is what runs
+  const draft = { ...K1_DEF, sort: null };
+  expect(comboDef('AND', [drips, k1], { k1: draft }).sort).toEqual(DRIPS_DEF.sort);
+});
+
+test('appliedScreens: two selected screens are shown together only while Positions shows their combination; one screen as before; the tab text joins aliases', () => {
+  const ru = (x: string): string => RU[x] ?? x;
+  const picked = byId('drips', 'k1');
+  const def = comboDef('AND', picked, {});
+  const view = viewOf(def, [], SORT);
+  const both = appliedScreens([], {}, view, null, ['drips', 'k1'], 'AND');
+  expect(both?.screens.map((s) => s.id)).toEqual(['drips', 'k1']);
+  expect(pickAlias(both!.screens, 'AND', ru)).toBe('DRIPs + K-1');
+  expect(pickAlias(both!.screens, 'OR', ru)).toBe('DRIPs | K-1');
+  // the other operator is another view
+  expect(appliedScreens([], {}, view, null, ['drips', 'k1'], 'OR')).toBeNull();
+  // one screen: the pick is ignored, the view decides
+  const one = appliedScreens([], {}, viewOf(DRIPS_DEF, [], SORT), null, ['drips'], 'AND');
+  expect(one?.screens.map((s) => s.id)).toEqual(['drips']);
+  expect(one?.def).toBe(DRIPS_DEF);
+  expect(appliedScreens([], {}, { ...view, search: 'x' }, null, ['drips', 'k1'], 'AND')).toBeNull();
+});
+
+test('Clear Filters after a combination turns its columns off again and clears the selection', () => {
+  const picked = byId('drips', 'trap');
+  const def = comboDef('OR', picked, {});
+  const hidden = ['dripAdjUsd', 'dripAdj', 'distRate', 'totalGlPct'];
+  const applied = { ...viewOf(def, hidden, SORT), screensOwn: [], screenDrafts: {}, screenPick: ['drips', 'trap'], screenOp: 'OR' as const, screenBefore: takeBefore(def, { hidden, sort: std.sort }, null) };
+  expect(applied.hidden).toEqual([]);
+  const out = clearedView(applied, std);
+  expect(out.screenPick).toEqual([]);
+  expect(out.screenTree).toBeNull();
+  expect(out.hidden?.slice().sort()).toEqual(hidden.slice().sort());
+  expect(out.sort).toEqual(std.sort);
 });

@@ -167,7 +167,7 @@ test('the counter of a screen follows the Funds and Stocks of the Positions head
 
 const reset = async () => {
   const { setPrefs } = await import('../app/prefs');
-  setPrefs({ tab: 'summary', search: '', filters: {}, screenTree: null, hidden: [], positionsOf: 'all', screenBefore: null, screensOwn: [], screenDrafts: {} });
+  setPrefs({ tab: 'summary', search: '', filters: {}, screenTree: null, hidden: [], positionsOf: 'all', screenBefore: null, screensOwn: [], screenDrafts: {}, screenPick: [], screenOp: 'AND' });
 };
 
 test('the quick pills list the screens; a press applies like the arrow, a second press clears and leaves Funds and Stocks alone', async () => {
@@ -188,6 +188,49 @@ test('the quick pills list the screens; a press applies like the arrow, a second
   expect(prefs.get().filters).toEqual({});
   expect(prefs.get().screenTree).toBeNull();
   expect(prefs.get().positionsOf).toBe('stock');
+  await reset();
+  await act(async () => root.unmount());
+});
+
+test('pills select several screens: a second one joins them with ALL, the switch to ANY gives another view, a press takes one out, Clear Filters clears the pick', async () => {
+  const { prefs } = await import('../app/prefs');
+  await reset();
+  const { act, root, press } = await setup();
+  const pill = (id: string) => document.querySelector(`[data-pill="${id}"]`)!;
+  const op = (label: string) => Array.from(document.querySelectorAll('[data-combinator] [role=radio]')).find((b) => b.textContent === label)!;
+  expect(document.querySelector('[data-combinator]')).toBeNull();
+  await press(pill('drips'));
+  expect(document.querySelector('[data-combinator]')).toBeNull();
+  const one = JSON.stringify([prefs.get().filters, prefs.get().screenTree, prefs.get().sort]);
+  await press(pill('k1'));
+  expect(prefs.get().screenPick).toEqual(['drips', 'k1']);
+  expect(pill('drips').getAttribute('aria-pressed')).toBe('true');
+  expect(pill('k1').getAttribute('aria-pressed')).toBe('true');
+  expect(document.querySelector('[data-apply="k1"]')!.getAttribute('aria-pressed')).toBe('true');
+  expect(document.querySelector('[data-combinator]')).not.toBeNull();
+  expect(prefs.get().screenTree?.combinator).toBe('AND');
+  expect(prefs.get().screenTree?.children.length).toBe(2);
+  expect(prefs.get().sort.key).toBe('dripAdjUsd');
+  await press(op('ANY (OR)'));
+  expect(prefs.get().screenOp).toBe('OR');
+  expect(prefs.get().screenTree?.combinator).toBe('OR');
+  expect(pill('k1').getAttribute('aria-pressed')).toBe('true');
+  // one pressed screen is today's view again
+  await press(pill('k1'));
+  expect(prefs.get().screenPick).toEqual(['drips']);
+  expect(JSON.stringify([prefs.get().filters, prefs.get().screenTree, prefs.get().sort])).toBe(one);
+  expect(document.querySelector('[data-combinator]')).toBeNull();
+  // ▶ replaces the selection
+  await press(pill('trap'));
+  expect(prefs.get().screenPick).toEqual(['drips', 'trap']);
+  await press(document.querySelector('[data-apply="k1"]')!);
+  expect(prefs.get().screenPick).toEqual(['k1']);
+  await press(pill('trap'));
+  const { clearedView } = await import('../app/screens');
+  const { setPrefs, DEFAULT_PREFS } = await import('../app/prefs');
+  await act(async () => { setPrefs(clearedView(prefs.get(), DEFAULT_PREFS)); });
+  expect(prefs.get().screenPick).toEqual([]);
+  expect(prefs.get().screenTree).toBeNull();
   await reset();
   await act(async () => root.unmount());
 });

@@ -29,7 +29,7 @@ import { MenuToggle, Slot, Traveler } from './MobileMenu';
 import { Notices } from './Notices';
 import { Positions } from './Positions';
 import { TabText } from './TabText';
-import { appliedScreen, sharedPatch, tabAlias } from '../app/screens';
+import { appliedScreens, pickAlias, sharedPatch } from '../app/screens';
 import { ScopeStrip } from './ScopeStrip';
 import { EdgeScrollRow } from './EdgeScrollRow';
 import { SHARED_AT_LOAD } from '../app/screen-share';
@@ -69,8 +69,8 @@ const panelOpen = (): boolean => { try { return localStorage.getItem(PANEL_KEY) 
 export function App() {
   const theme = useTheme();
   const language = useStore(lang);
-  const pr = usePrefs('accountOrder', 'adpHidden', 'collapsed', 'groupOrder', 'scope', 'tab', 'search', 'filters', 'sort', 'hidden', 'screensOwn', 'screenShared', 'screenDrafts', 'screenTree');
-  const shown = appliedScreen(pr.screensOwn, pr.screenDrafts, pr, pr.screenShared);
+  const pr = usePrefs('accountOrder', 'adpHidden', 'collapsed', 'groupOrder', 'scope', 'tab', 'search', 'filters', 'sort', 'hidden', 'screensOwn', 'screenShared', 'screenDrafts', 'screenTree', 'screenPick', 'screenOp');
+  const shown = appliedScreens(pr.screensOwn, pr.screenDrafts, pr, pr.screenShared, pr.screenPick, pr.screenOp);
   const { ds: rawDs, error } = useStore(dataset);
   const txns = useStore(transactions);
   const adp = useStore(adpHistory);
@@ -338,7 +338,7 @@ export function App() {
                   {tabList.map((tab, i) => (
                     <button key={tab} id={`tab-${tab}`} type="button" role="tab" aria-selected={open === tab} aria-controls={TAB_PANEL} tabIndex={open === tab || (open === null && i === 0) ? 0 : -1}
                       className={`main-tab flex h-9 items-center ${open === tab ? 'on' : ''}`} style={{ order: tabOrder(i) }} onClick={() => pick(tab)} data-main-tab={tab}>
-                      {tab === 'positions' && shown && !reference ? <TabText name={tabName(tab)} shown={tabAlias(shown, t)} /> : tabName(tab)}
+                      {tab === 'positions' && shown && !reference ? <TabText name={tabName(tab)} shown={pickAlias(shown.screens, shown.op, t)} /> : tabName(tab)}
                     </button>
                   ))}
                 </div>
