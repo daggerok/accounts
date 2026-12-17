@@ -7,6 +7,8 @@ import type { Position } from '../../shared/model';
 import { flattenRules, type FilterGroupNode, type FilterParams, type FilterRegistry, type FilterRuleNode, type PredicateDefinition, type RuleResult, type RuleState } from '../../shared/filter-tree';
 import { isDowntrend, isSteady, isUptrend, threeOf } from '../../shared/candle-structure';
 import { isK1 } from '../../shared/k1';
+import { cagrPct, covPct, maxDrawdownPct as drawdownPct, yoyPct, type AnnualRows } from '../../shared/annual-rows';
+import { kindOf } from '../../shared/security-kind';
 import { rowDripAdjUsd } from './drip';
 import { cellTest, compile, type ColumnType, type TypedColumn } from '../../shared/typed-columns';
 import type { CompiledFilter } from '../../shared/filter-engine';
@@ -20,8 +22,9 @@ export interface PredicateContext { typed: TypedColumn<Position>[]; types: Recor
 /** the leaf of a column filter */
 export const columnRule = (id: string, col: string, expr: string): FilterRuleNode => ({ id, kind: 'rule', predicateKey: COLUMN_RULE, params: { col, expr } });
 
-/** the leaf of a named rule, with its default numbers (no params) */
-export const namedRule = (id: string, key: string, negated = false): FilterRuleNode => ({ id, kind: 'rule', predicateKey: key, ...(negated ? { negated: true } : {}) });
+/** the leaf of a named rule, with its default numbers (no params) or the numbers given */
+export const namedRule = (id: string, key: string, negated = false, params?: FilterParams): FilterRuleNode =>
+  ({ id, kind: 'rule', predicateKey: key, ...(params ? { params } : {}), ...(negated ? { negated: true } : {}) });
 
 const text = (v: string | number | boolean | undefined): string => (v === undefined ? '' : String(v));
 
@@ -74,6 +77,35 @@ const structureParams = (): ParamDef[] => [
   { key: 'basis', label: t('Basis'), hint: t('candles: the 3 candles of the timeframe. swings: swing highs and lows of weekly bars'), kind: 'choice', default: 'candles', choices: ['candles', 'swings'],
     offReason: (v) => (v === 'swings' ? t('Needs the weekly bar files: later') : null) },
 ];
+
+/** the parts of a rule: a false part fails it, else an unknown part (named) makes it missing, else it matches */
+function byParts(parts: Array<[string, boolean | null]>): RuleResult {
+  if (parts.some(([, v]) => v === false)) return { state: 'fail' };
+  const unknown = parts.filter(([, v]) => v === null).map(([name]) => name);
+  return unknown.length ? { state: 'missing', missing: unknown } : { state: 'match' };
+}
+const atLeast = (v: number | null, min: number): boolean | null => (v === null ? null : v >= min);
+const val = (xs: Array<number | null> | undefined, i: number): number | null => {
+  const v = xs ? xs[i] : undefined;
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+};
+/** the first `n` values (index 0 the latest year), null when any is missing */
+const firstN = (xs: Array<number | null>, n: number): number[] | null => {
+  const out: number[] = [];
+  for (let i = 0; i < n; i += 1) { const v = val(xs, i); if (v === null) return null; out.push(v); }
+  return out;
+};
+/** the fundamentals rules read the annual numbers of a stock (plan composable-screener, step 4): a fund has none, a stock
+ * whose ticker file was not read has none yet; both are no data, never a fail */
+const notStock = (p: Position): RuleResult | null => (kindOf(p) === 'stock' ? null : { state: 'missing', missing: [t('Fundamentals: not applicable to funds')] });
+const onAnnual = (p: Position, run: (a: AnnualRows) => RuleResult): RuleResult => notStock(p) ?? (p.annual ? run(p.annual) : { state: 'missing', missing: [t('Annual numbers')] });
+const yearsOf = (v: string | number | boolean | undefined): number => Math.max(1, Math.round(num(v, 5)));
+/** the two growth params of Revenue growth and FCF growth */
+const growthParams = (): ParamDef[] => [
+  { key: 'minYoYGrowthPct', label: t('Growth 1Y at least, %'), hint: t('The last fiscal year against the one before'), kind: 'number', default: 5, unit: '%', step: 1 },
+  { key: 'minCagr3YPct', label: t('Growth 3Y a year at least, %'), hint: t('Compound yearly growth over the last 3 fiscal years'), kind: 'number', default: 5, unit: '%', step: 1 },
+];
+const yearsParam = (): ParamDef => ({ key: 'lookbackYears', label: t('Years'), hint: t('How many fiscal years back to look'), kind: 'number', default: 5, presets: [5, 10], unit: 'y', min: 1, step: 1 });
 
 /** the rules of this step, built on each call so every text follows the language (each text is a literal passed to t, like guideTopics()) */
 export function namedRules(): NamedRule[] {
@@ -154,6 +186,105 @@ export function namedRules(): NamedRule[] {
       { key: 'maxLowDropPct', label: t('Low may drop, %'), hint: t('Each low may be below the one before by at most this'), kind: 'number', default: 2, min: 0, step: 0.5 },
       { key: 'maxRangePct', label: t('Range up to, %'), hint: t('From the lowest low to the highest high of the 3 candles, at most this wide'), kind: 'number', default: 15, presets: [12, 15], min: 0, step: 1 },
     ], (tf) => t('Steady consolidation ({tf})', { tf }), (c, q) => isSteady(c, num(q.maxLowDropPct, 2), num(q.maxRangePct, 15))),
+    // the fundamentals rules (step 4): the annual numbers of compounders-scores, index 0 the latest fiscal year
+    make({
+      key: 'revenue_growth', label: t('Revenue growth'), group: 'fundamentals', needs: ['annual'], params: growthParams(),
+      hint: t('Revenue growth: revenue of the last fiscal year against the year before, and its yearly growth over 3 years'),
+      text: (q) => t('Revenue growth 1Y >= {a}%, 3Y >= {b}%', { a: num(q.minYoYGrowthPct, 5), b: num(q.minCagr3YPct, 5) }),
+    }, (p, q) => onAnnual(p, (a) => byParts([
+      [t('Revenue {n}Y', { n: 1 }), atLeast(yoyPct(val(a.revenue, 0), val(a.revenue, 1)), num(q.minYoYGrowthPct, 5))],
+      [t('Revenue {n}Y', { n: 3 }), atLeast(cagrPct(val(a.revenue, 0), val(a.revenue, 3), 3), num(q.minCagr3YPct, 5))],
+    ]))),
+    make({
+      key: 'stable_revenue', label: t('Stable revenue'), group: 'fundamentals', needs: ['annual'],
+      hint: t('Stable revenue: in none of the last years revenue fell by more than the allowed drop'),
+      params: [
+        yearsParam(),
+        { key: 'maxAnnualDropPct', label: t('Yearly drop up to, %'), hint: t('The largest fall of one year that is still fine'), kind: 'number', default: 10, presets: [5, 10], min: 0, step: 1 },
+        { key: 'maxCoeffOfVariationPct', label: t('Variation up to, %'), hint: t('Also ask that revenue swings around its average by at most this (standard deviation over the mean); off = not asked'), kind: 'optional-number', default: null, onValue: 15, unit: '%', step: 1 },
+      ],
+      text: (q) => t('Stable revenue {n}Y', { n: yearsOf(q.lookbackYears) }),
+    }, (p, q) => onAnnual(p, (a) => {
+      const n = yearsOf(q.lookbackYears);
+      const r = firstN(a.revenue, n + 1);
+      if (!r || r.some((v) => v <= 0)) return { state: 'missing', missing: [t('Revenue {n}Y', { n })] };
+      const drop = num(q.maxAnnualDropPct, 10);
+      for (let i = 0; i < n; i += 1) if ((yoyPct(r[i], r[i + 1]) as number) < -drop) return { state: 'fail' };
+      if (on(q.maxCoeffOfVariationPct)) return { state: (covPct(r.slice(0, n)) ?? Infinity) <= q.maxCoeffOfVariationPct ? 'match' : 'fail' };
+      return { state: 'match' };
+    })),
+    make({
+      key: 'fcf_growth', label: t('FCF growth'), group: 'fundamentals', needs: ['annual'],
+      hint: t('FCF growth: free cash flow (cash from operations minus capital spending) of the last fiscal year against the year before, and its yearly growth over 3 years'),
+      params: growthParams().concat([
+        { key: 'requirePositiveFcf', label: t('FCF above 0'), hint: t('Ask for a positive free cash flow in the last fiscal year'), kind: 'boolean', default: true },
+        { key: 'minFcfToNetIncome', label: t('FCF to net income at least'), hint: t('Also ask that free cash flow is at least this part of net income (0.8 = 80%); off = not asked'), kind: 'optional-number', default: null, onValue: 0.8, step: 0.1 },
+      ]),
+      text: (q) => t('FCF growth 1Y >= {a}%, 3Y >= {b}%', { a: num(q.minYoYGrowthPct, 5), b: num(q.minCagr3YPct, 5) }),
+    }, (p, q) => onAnnual(p, (a) => {
+      const f0 = val(a.fcf, 0), f1 = val(a.fcf, 1), f3 = val(a.fcf, 3);
+      if (f0 === null || f1 === null || f3 === null) return { state: 'missing', missing: [t('FCF {n}Y', { n: 3 })] };
+      // growth from a base at or below zero is a false part, never an unknown one
+      const parts: Array<[string, boolean | null]> = [
+        [t('FCF {n}Y', { n: 1 }), f1 > 0 && (yoyPct(f0, f1) as number) >= num(q.minYoYGrowthPct, 5)],
+        [t('FCF {n}Y', { n: 3 }), f0 > 0 && f3 > 0 && (cagrPct(f0, f3, 3) as number) >= num(q.minCagr3YPct, 5)],
+      ];
+      if (q.requirePositiveFcf !== false) parts.push([t('FCF above 0'), f0 > 0]);
+      if (on(q.minFcfToNetIncome)) {
+        const ni = val(a.netIncome, 0);
+        parts.push([t('Net income'), ni === null ? null : ni > 0 && f0 / ni >= q.minFcfToNetIncome]);
+      }
+      return byParts(parts);
+    })),
+    make({
+      key: 'stable_fcf', label: t('Stable FCF'), group: 'fundamentals', needs: ['annual'],
+      hint: t('Stable FCF: free cash flow above 0 in each of the last years and never down from its best year by more than the allowed drawdown'),
+      params: [
+        yearsParam(),
+        { key: 'maxDrawdownPct', label: t('Drawdown up to, %'), hint: t('The largest fall from the best year so far that is still fine'), kind: 'number', default: 50, min: 0, step: 1 },
+      ],
+      text: (q) => t('Stable FCF {n}Y', { n: yearsOf(q.lookbackYears) }),
+    }, (p, q) => onAnnual(p, (a) => {
+      const n = yearsOf(q.lookbackYears);
+      const f = firstN(a.fcf, n);
+      if (!f) return { state: 'missing', missing: [t('FCF {n}Y', { n })] };
+      return { state: f.every((v) => v > 0) && drawdownPct(f.slice().reverse()) <= num(q.maxDrawdownPct, 50) ? 'match' : 'fail' };
+    })),
+    make({
+      key: 'fundamental_dividend_trap', label: t('Fundamental dividend trap'), group: 'fundamentals', needs: ['criteria', 'annual'],
+      hint: t('Fundamental dividend trap: a dividend payer with at least the chosen number of 4 warning signs: the dividend stopped growing, more is paid out than earned, interest is poorly covered, net debt grows'),
+      params: [
+        { key: 'maxDividendGrowth3YPct', label: t('Dividend growth 3Y up to, %'), hint: t('Sign 1: the 3-year dividend growth of Stocks is at or below this'), kind: 'number', default: 0, unit: '%', step: 1 },
+        { key: 'minPayoutPct', label: t('Payout above, %'), hint: t('Sign 2: dividends take more than this share of free cash flow (of FFO for REITs, of net income for banks, insurers, utilities and BDCs)'), kind: 'number', default: 100, presets: [85, 100], min: 0, step: 1 },
+        { key: 'maxInterestCoverage', label: t('Interest coverage below'), hint: t('Sign 3: EBIT covers the interest expense fewer times than this'), kind: 'number', default: 3, min: 0, step: 0.5 },
+        { key: 'minNetDebtGrowth3YPct', label: t('Net debt growth 3Y from, %'), hint: t('Sign 4: debt minus cash grew by at least this over 3 fiscal years'), kind: 'number', default: 10, unit: '%', step: 1 },
+        { key: 'minSignals', label: t('Signs needed'), hint: t('How many of the 4 signs make a trap'), kind: 'number', default: 2, presets: [1, 2, 3, 4], min: 1, max: 4, step: 1 },
+      ],
+      text: () => t('Fundamental dividend trap'),
+    }, (p, q) => {
+      const fund = notStock(p);
+      if (fund) return fund;
+      const raw = p.fields.dividend_amount;
+      const div = typeof raw === 'number' ? raw : Number(raw ?? 0);
+      if (!(div > 0)) return { state: 'fail' };
+      const sign = (name: string, v: number | undefined | null, test: (x: number) => boolean): [string, boolean | null] => [name, v === undefined || v === null ? null : test(v)];
+      const a = p.annual;
+      const d0 = val(a?.debt, 0), c0 = val(a?.cash, 0), d3 = val(a?.debt, 3), c3 = val(a?.cash, 3);
+      const nd = d0 === null || c0 === null || d3 === null || c3 === null ? null : { now: d0 - c0, before: d3 - c3 };
+      const growth = num(q.minNetDebtGrowth3YPct, 10);
+      const signals = [
+        sign(t('Dividend growth 3Y'), field(p, 'dividendGrowth3y'), (v) => v <= num(q.maxDividendGrowth3YPct, 0)),
+        sign(t('Payout'), field(p, 'payoutForType'), (v) => v > num(q.minPayoutPct, 100)),
+        sign(t('Interest coverage'), field(p, 'interestCoverage'), (v) => v < num(q.maxInterestCoverage, 3)),
+        [t('Net debt 3Y'), nd === null ? null : nd.now > 0 && (nd.before <= 0 || (nd.now / nd.before - 1) * 100 >= growth)] as [string, boolean | null],
+      ];
+      const need = num(q.minSignals, 2);
+      const yes = signals.filter(([, v]) => v === true).length;
+      const unknown = signals.filter(([, v]) => v === null).map(([name]) => name);
+      if (yes >= need) return { state: 'match' };
+      if (yes + unknown.length < need) return { state: 'fail' };
+      return { state: 'missing', missing: unknown };
+    }),
   ];
 }
 

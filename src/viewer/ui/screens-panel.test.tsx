@@ -114,7 +114,7 @@ test('No Dividends Trap: the dividend goes to the header filter, the negated nam
   const { act, root, press, expand } = await setup();
   await expand('no-trap');
   const row = document.querySelector('[data-screen="no-trap"]')!;
-  expect(row.querySelector('[data-formula]')!.textContent).toBe(`${columnLabel('dividendAmount')} >0 AND !Dividends Trap AND !K-1 partnership`);
+  expect(row.querySelector('[data-formula]')!.textContent).toBe(`${columnLabel('dividendAmount')} >0 AND !Dividends Trap AND !Fundamental dividend trap AND !K-1 partnership`);
   expect(row.querySelector('[data-filter]')).toBeNull();
   expect(row.querySelector('[data-matches]')!.textContent).toBe('Matches: open Positions to count');
   await press(document.querySelector('[data-apply="no-trap"]')!);
@@ -175,7 +175,7 @@ test('the quick pills list the screens; a press applies like the arrow, a second
   await reset();
   setPrefs({ positionsOf: 'stock' });
   const { act, root, press } = await setup();
-  expect(Array.from(document.querySelectorAll('[data-pill]')).map((b) => b.textContent)).toEqual(['DRIPs', 'Dividends Trap', 'No Dividends Trap', 'K-1 in portfolio']);
+  expect(Array.from(document.querySelectorAll('[data-pill]')).map((b) => b.textContent)).toEqual(['DRIPs', 'Dividends Trap', 'No Dividends Trap', 'K-1 in portfolio', 'Quality Dividend Compounders', 'Steady Base & FCF Growth']);
   await press(document.querySelector('[data-apply="drips"]')!);
   const viaArrow = prefs.get();
   const keys = (p: typeof viaArrow) => JSON.stringify([p.tab, p.search, p.filters, p.screenTree, p.sort, p.hidden]);
@@ -192,7 +192,7 @@ test('the quick pills list the screens; a press applies like the arrow, a second
   await act(async () => root.unmount());
 });
 
-const NO_TRAP = ['n1', 'n2', 'n3'] as const;
+const NO_TRAP = ['n1', 'n2', 'n3', 'n4'] as const;
 
 test('a ready screen is tuned like an own one: each remove button writes a draft; it survives a reload; Reset brings the nodes back', async () => {
   const { prefs, setPrefs, loadPrefs } = await import('../app/prefs');
@@ -231,6 +231,7 @@ test('removing the named rules of No Dividends Trap: the arrow and the pill appl
   const remove = (id: string) => Array.from(row().querySelectorAll<HTMLButtonElement>(`[data-rule="${id}"] button[aria-label^="Remove this"]`))[0]!;
   await press(remove('n2'));
   await press(remove('n3'));
+  await press(remove('n4'));
   await press(document.querySelector('[data-apply="no-trap"]')!);
   expect(prefs.get().filters).toEqual({ dividendAmount: '>0' });
   expect(prefs.get().screenTree).toBeNull();
@@ -240,6 +241,7 @@ test('removing the named rules of No Dividends Trap: the arrow and the pill appl
   await second.expand('no-trap');
   await second.press(remove('n2'));
   await second.press(remove('n3'));
+  await second.press(remove('n4'));
   await second.press(document.querySelector('[data-pill="no-trap"]')!);
   expect(prefs.get().filters).toEqual({ dividendAmount: '>0' });
   expect(prefs.get().screenTree).toBeNull();
@@ -250,6 +252,7 @@ test('removing the named rules of No Dividends Trap: the arrow and the pill appl
   await third.press(remove('n1'));
   await third.press(remove('n2'));
   await third.press(remove('n3'));
+  await third.press(remove('n4'));
   expect(row().querySelector('[data-formula]')!.textContent).toBe('Every security');
   await reset();
   await third.act(async () => third.root.unmount());
@@ -261,7 +264,7 @@ test('+ Rule lists the ready rules by group before the columns; a picked ready r
   const { act, root, expand } = await setup();
   await expand('drips');
   const select = document.querySelector<HTMLSelectElement>('[data-screen="drips"] [data-group="n0"] [data-rule-picker] select')!;
-  expect(Array.from(select.querySelectorAll('optgroup')).map((g) => g.label)).toEqual(['Ready rules', 'Dividend rules', 'Price structure', 'Columns']);
+  expect(Array.from(select.querySelectorAll('optgroup')).map((g) => g.label)).toEqual(['Ready rules', 'Dividend rules', 'Price structure', 'Fundamentals', 'Columns']);
   expect(Array.from(select.querySelectorAll('option')).some((o) => o.value === 'col:dripAdjUsd')).toBe(true);
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, 'rule:dividend_growth');

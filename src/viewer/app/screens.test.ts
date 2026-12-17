@@ -9,7 +9,8 @@ import { buildRegistry, columnRule, treeNeeds } from './screen-predicates';
 import { countTree } from './screen-universe';
 import { positionColumn } from './position-columns';
 import { columnTypes, rowTest } from '../../shared/typed-columns';
-import { addRule, evaluateFilterTree, newNodeId, removeNode, type FilterGroupNode } from '../../shared/filter-tree';
+import { addRule, evaluateFilterTree, newNodeId, parseTree, removeNode, sameTree, serializeTree, type FilterGroupNode } from '../../shared/filter-tree';
+import { loadPrefs } from './prefs';
 import type { Position } from '../../shared/model';
 
 // a column rule added to the root, as the builder's + Rule does
@@ -67,7 +68,7 @@ test('Save as: an own screen gets the next free id, never one of a deleted scree
   expect(newOwnId([])).toBe('own-1');
   const own = [{ id: 'own-1', name: 'A', def: DRIPS_DEF }, { id: 'own-3', name: 'B', def: DRIPS_DEF }];
   expect(newOwnId(own)).toBe('own-4');
-  expect(allScreens(own).map((s) => [s.id, s.own])).toEqual([['drips', false], ['trap', false], ['no-trap', false], ['k1', false], ['own-1', true], ['own-3', true]]);
+  expect(allScreens(own).map((s) => [s.id, s.own])).toEqual([['drips', false], ['trap', false], ['no-trap', false], ['k1', false], ['quality', false], ['steady', false], ['own-1', true], ['own-3', true]]);
   expect(cleanName('  Mine  ')).toBe('Mine');
   expect(cleanName('x'.repeat(60))).toHaveLength(40);
   expect(cleanName('   ')).toBe('');
@@ -161,9 +162,10 @@ test('a screen with no sort leaves the sort of the page alone: applied, compared
 });
 
 test('the trap screens: Dividends Trap and No Dividends Trap are opposites on Dist. rate and Total %, K-1 in portfolio is the fourth', () => {
-  expect(READY_SCREENS().map((s) => [s.id, s.alias])).toEqual([['drips', 'DRIPs'], ['trap', 'DivTrap'], ['no-trap', 'NoTrap'], ['k1', 'K-1']]);
+  expect(READY_SCREENS().map((s) => [s.id, s.alias])).toEqual([['drips', 'DRIPs'], ['trap', 'DivTrap'], ['no-trap', 'NoTrap'], ['k1', 'K-1'], ['quality', 'QualDiv'], ['steady', 'Steady']]);
   expect(splitTree(TRAP_DEF.tree).filters).toEqual({});
-  expect(splitTree(TRAP_DEF.tree).rest!.children.map((c) => (c as { predicateKey: string }).predicateKey)).toEqual(['dividends_trap']);
+  expect(TRAP_DEF.tree.combinator).toBe('OR');
+  expect(splitTree(TRAP_DEF.tree).rest!.children.map((c) => (c as { predicateKey: string }).predicateKey)).toEqual(['dividends_trap', 'fundamental_dividend_trap']);
   expect(TRAP_DEF.sort).toEqual({ key: 'totalGlPct', dir: 1 });
   expect(splitTree(NO_TRAP_DEF.tree).rest).not.toBeNull(); // a dividend AND NOT the trap AND NOT a K-1: a tree, not plain filters
   expect(splitTree(NO_TRAP_DEF.tree).filters).toEqual({ dividendAmount: '>0' });
@@ -180,14 +182,19 @@ test('the DRIPs screen splits into the two header filters and one negated k1_par
   expect(split.filters).toEqual({ dividendAmount: '>0', dripAdjUsd: '>0' });
   expect(split.rest!.children.map((c) => [(c as { predicateKey: string }).predicateKey, c.negated])).toEqual([['k1_partnership', true]]);
   expect(treeNeeds(split.rest)).toEqual(['criteria']);
-  expect(treeNeeds(TRAP_DEF.tree)).toEqual([]);
+  expect(treeNeeds(TRAP_DEF.tree)).toEqual(['criteria', 'annual']);
   expect(treeNeeds(null)).toEqual([]);
 });
 
 // ---- screens as trees (plan composable-screener, step 1); every symbol and number is made up ----
 
+/** no fundamental trap: dividend growth 5, payout 60, coverage 10, net debt flat over 3 years */
+const SOUND = {
+  buy: { source: 'stocks', fields: { dividendGrowth3y: 5, payoutForType: 60, interestCoverage: 10 }, flags: '', stops: '', tags: '', asOf: '', defs: [], stopDefs: [] },
+  annual: { end: ['2025-12-31', '2024-12-31', '2023-12-31', '2022-12-31'], revenue: [1, 1, 1, 1], netIncome: [1, 1, 1, 1], fcf: [1, 1, 1, 1], debt: [150, 150, 150, 150], cash: [50, 50, 50, 50] },
+} as unknown as Partial<Position>;
 const P = (symbol: string, dividendAmount: number, distRate: number, totalGlPct?: number): Position =>
-  ({ account: 'T0000001', kind: 'position', symbol, description: `${symbol} DEMO`, quantity: 1, currentValue: 100, securityType: 'Equity', fields: { dividend_amount: dividendAmount }, distRate, totalGlPct });
+  ({ account: 'T0000001', kind: 'position', symbol, description: `${symbol} DEMO`, quantity: 1, currentValue: 100, securityType: 'Equity', fields: { dividend_amount: dividendAmount }, distRate, totalGlPct, ...SOUND });
 const ROWS = [P('A', 1, 9, -20), P('B', 1, 9, -5), P('C', 1, 3, -20), P('D', 1, 3, 5), P('E', 0, 9, -20), P('F', 1, 9)];
 const typed = ['dividendAmount', 'distRate', 'totalGlPct'].map((k) => positionColumn(k));
 const types = columnTypes(typed, ROWS, {}).types;
@@ -217,7 +224,7 @@ test('applying a screen: plain column rules on top go to the header filters, the
   expect(noTrap.filters).toEqual({ dividendAmount: '>0' });
   expect(noTrap.screenTree).not.toBeNull();
   expect(noTrap.screenTree!.combinator).toBe('AND');
-  expect(noTrap.screenTree!.children.length).toBe(2);
+  expect(noTrap.screenTree!.children.length).toBe(3);
   expect(noTrap.screenTree!.children.every((c) => c.kind === 'rule' && c.negated === true)).toBe(true);
   expect(screenApplied(NO_TRAP_DEF, noTrap)).toBe(true);
   expect(screenApplied(NO_TRAP_DEF, { ...noTrap, screenTree: null })).toBe(false);
@@ -264,4 +271,56 @@ test('the screener keeps no kind: Clear Filters never returns the Funds and Stoc
   const out = clearedView(applied, std);
   expect('positionsOf' in out).toBe(false);
   expect('screenKind' in out).toBe(false);
+});
+
+// ---- No Dividends Trap and funds (plan composable-screener, step 4); every name and number is made up ----
+
+test('No Dividends Trap leaves funds out as no data; removing its fundamental trap rule brings them back, kept as a draft', () => {
+  const row = (symbol: string, over: Record<string, unknown>): Position => ({ account: 'T0000001', kind: 'position', symbol, description: `${symbol} DEMO`, quantity: 1, currentValue: 100, securityType: 'Equity', fields: { dividend_amount: 1 }, distRate: 3, totalGlPct: 5, ...over } as unknown as Position);
+  const crit = (f: Record<string, number | string>) => ({ source: 'stocks', fields: f, flags: '', stops: '', tags: '', asOf: '', defs: [], stopDefs: [] });
+  const flat = { end: ['2025-12-31', '2024-12-31', '2023-12-31', '2022-12-31'], revenue: [1, 1, 1, 1], netIncome: [1, 1, 1, 1], fcf: [1, 1, 1, 1], debt: [150, 150, 150, 150], cash: [50, 50, 50, 50] };
+  const OK = row('OK', { buy: crit({ name: 'Demo Corp', dividendGrowth3y: 5, payoutForType: 60, interestCoverage: 10 }), annual: flat });
+  const FT = row('FT', { buy: crit({ name: 'Demo Corp', dividendGrowth3y: -2, payoutForType: 120, interestCoverage: 10 }), annual: flat });
+  const FD = row('FD', { securityType: 'Exchange Traded', description: 'Demo Fund', buy: crit({ name: 'Demo Fund' }) });
+  const rows = [OK, FT, FD];
+  const u = { rows, typed, types: columnTypes(typed, rows, {}).types };
+  const reg = buildRegistry({ typed, types: u.types, label: (k) => k });
+  const states = (tree: FilterGroupNode) => rows.map((p) => `${p.symbol}:${evaluateFilterTree(liveTree(tree), p, reg).state}`);
+  const ready = NO_TRAP_DEF.tree;
+  expect(states(ready)).toEqual(['OK:match', 'FT:fail', 'FD:missing']);
+  const NA = [{ symbol: 'FD', missing: ['Fundamentals: not applicable to funds'] }];
+  expect(countTree(ready, u, (k) => k, 'all')).toEqual({ matched: 1, total: 3, noData: NA });
+  // the owner removes the fundamental trap rule: the fund and the fundamental trap are listed again
+  const noN3 = removeNode(ready, 'n3');
+  expect(states(noN3)).toEqual(['OK:match', 'FT:match', 'FD:match']);
+  expect(countTree(noN3, u, (k) => k, 'all')).toEqual({ matched: 3, total: 3, noData: [] });
+  // n2 (the Dividends Trap) or n4 (K-1) removed: no change for these rows
+  expect(countTree(removeNode(ready, 'n2'), u, (k) => k, 'all')).toEqual({ matched: 1, total: 3, noData: NA });
+  expect(countTree(removeNode(ready, 'n4'), u, (k) => k, 'all')).toEqual({ matched: 1, total: 3, noData: NA });
+  ['n1', 'n2', 'n3', 'n4'].forEach((id) => {
+    const t = removeNode(ready, id);
+    expect(sameTree(parseTree(serializeTree(t)), t)).toBe(true);
+  });
+  // the edit is kept as a draft of the ready screen, read back after a reload, and is what the list shows
+  const noTrap = READY_SCREENS().find((x) => x.id === 'no-trap')!;
+  const def = { ...NO_TRAP_DEF, tree: noN3 };
+  const drafts = withDraft({}, noTrap, def);
+  const loaded = loadPrefs({ getItem: () => JSON.stringify({ screenDrafts: drafts }) });
+  expect(sameDef(defOf(noTrap, loaded.screenDrafts), def)).toBe(true);
+  expect(sameDef(defOf(noTrap, loaded.screenDrafts), NO_TRAP_DEF)).toBe(false);
+});
+
+test('the step 4 screens: Quality Dividend Compounders and Steady Base & FCF Growth, their needs and Russian lines', () => {
+  const byId = (id: string) => READY_SCREENS().find((x) => x.id === id)!;
+  const keys = (tree: FilterGroupNode) => tree.children.map((c) => (c.kind === 'rule' ? `${c.negated ? '!' : ''}${c.predicateKey}` : 'group'));
+  expect(keys(byId('quality').def.tree)).toEqual(['column', '!k1_partnership', '!dividends_trap', 'dividend_growth', 'stable_fcf']);
+  expect(byId('quality').def.sort).toEqual({ key: 'distRate', dir: -1 });
+  expect(byId('quality').def.show).toEqual(['distRate']);
+  expect(keys(byId('steady').def.tree)).toEqual(['!k1_partnership', 'steady_consolidation', 'fcf_growth']);
+  expect(byId('steady').def.sort).toBeNull();
+  expect(treeNeeds(byId('steady').def.tree)).toEqual(['criteria', 'candles', 'annual']);
+  expect(treeNeeds(NO_TRAP_DEF.tree)).toEqual(['criteria', 'annual']);
+  ['Quality Dividend Compounders', 'QualDiv', 'Steady Base & FCF Growth', 'Steady'].forEach((k) => expect(RU[k]).toBeTruthy());
+  expect(RU['QualDiv']).toBe('КачДив');
+  expect(RU['Steady']).toBe('База');
 });

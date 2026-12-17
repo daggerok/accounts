@@ -78,22 +78,54 @@ export const DRIPS_DEF: ScreenDef = {
   sort: { key: 'dripAdjUsd', dir: 1 }, show: DRIPS_COLUMNS.slice(),
 };
 
+/** the numbers of the fundamental trap in the ready screens: its defaults, written out so the builder shows them */
+export const FUNDAMENTAL_TRAP_PARAMS = { maxDividendGrowth3YPct: 0, minPayoutPct: 100, maxInterestCoverage: 3, minNetDebtGrowth3YPct: 10, minSignals: 2 };
+
 /**
  * Dividends Trap (owner 2026-12-15: "to find bad stocks in our portfolio which we must sell asap"): a high payout rate on a
  * holding that has lost value, the classic trap, as the named rule `dividends_trap` (starting thresholds Dist. rate above 8 and
- * Total % below -10, edited inline), the worst loss first, with those two columns on
+ * Total % below -10, edited inline), OR a fundamental trap (step 4: 2 of 4 warning signs in the annual numbers and the Stocks
+ * criteria), the worst loss first, with those two columns on
  */
-export const TRAP_DEF: ScreenDef = { tree: { id: 'n0', kind: 'group', combinator: 'AND', children: [namedRule('n1', 'dividends_trap')] }, sort: { key: 'totalGlPct', dir: 1 }, show: ['distRate', 'totalGlPct'] };
+export const TRAP_DEF: ScreenDef = {
+  tree: { id: 'n0', kind: 'group', combinator: 'OR', children: [namedRule('n1', 'dividends_trap'), namedRule('n2', 'fundamental_dividend_trap', false, { ...FUNDAMENTAL_TRAP_PARAMS })] },
+  sort: { key: 'totalGlPct', dir: 1 }, show: ['distRate', 'totalGlPct'],
+};
 
-/** No Dividends Trap (owner 2026-12-15), also the spec's "No-Trap Income": the payers that are not a trap and not a K-1 partnership, the
- * highest rate first; the negation of Dividends Trap among the payers (a holding with no Total % is neither: it is counted as "no data") */
+/** No Dividends Trap (owner 2026-12-15), also the spec's "No-Trap Income": the payers that are not a trap, not a fundamental trap
+ * (step 4, owner: it excludes that one too and stays tunable) and not a K-1 partnership, the highest rate first. A holding with no
+ * Total % is "no data"; so is a fund, which has no fundamentals: the screen lists no fund until its rule n3 is removed in the builder */
 export const NO_TRAP_DEF: ScreenDef = {
-  tree: { id: 'n0', kind: 'group', combinator: 'AND', children: [columnRule('n1', 'dividendAmount', '>0'), namedRule('n2', 'dividends_trap', true), namedRule('n3', 'k1_partnership', true)] },
+  tree: { id: 'n0', kind: 'group', combinator: 'AND', children: [
+    columnRule('n1', 'dividendAmount', '>0'), namedRule('n2', 'dividends_trap', true),
+    namedRule('n3', 'fundamental_dividend_trap', true, { ...FUNDAMENTAL_TRAP_PARAMS }), namedRule('n4', 'k1_partnership', true),
+  ] },
   sort: { key: 'distRate', dir: -1 }, show: ['distRate', 'totalGlPct'],
 };
 
 /** K-1 in portfolio (step 3): the held partnerships that send a Schedule K-1, the largest first: candidates to sell */
 export const K1_DEF: ScreenDef = { tree: { id: 'n0', kind: 'group', combinator: 'AND', children: [namedRule('n1', 'k1_partnership')] }, sort: { key: 'currentValue', dir: -1 }, show: [] };
+
+/** Quality Dividend Compounders (step 4): a dividend grown 10 years in a row by 5% and more over 5 years with a payout up to 75%,
+ * free cash flow positive and steady 5 years, no trap and no K-1, the highest rate first */
+export const QUALITY_DEF: ScreenDef = {
+  tree: { id: 'n0', kind: 'group', combinator: 'AND', children: [
+    columnRule('n1', 'dividendAmount', '>0'), namedRule('n2', 'k1_partnership', true), namedRule('n3', 'dividends_trap', true),
+    namedRule('n4', 'dividend_growth', false, { minConsecutiveYears: 10, minGrowth5YPct: 5, maxPayoutRatioPct: 75 }),
+    namedRule('n5', 'stable_fcf', false, { lookbackYears: 5, maxDrawdownPct: 50 }),
+  ] },
+  sort: { key: 'distRate', dir: -1 }, show: ['distRate'],
+};
+
+/** Steady Base & FCF Growth (step 4): a steady monthly base (lows hold, range within 15%) and free cash flow growing 5% a year, no K-1 */
+export const STEADY_DEF: ScreenDef = {
+  tree: { id: 'n0', kind: 'group', combinator: 'AND', children: [
+    namedRule('n1', 'k1_partnership', true),
+    namedRule('n2', 'steady_consolidation', false, { timeframe: 'M', basis: 'candles', maxLowDropPct: 2, maxRangePct: 15 }),
+    namedRule('n3', 'fcf_growth', false, { minYoYGrowthPct: 5, minCagr3YPct: 5, requirePositiveFcf: true }),
+  ] },
+  sort: null, show: [],
+};
 
 /** the ready screens in code, in the order of the list */
 export const READY_SCREENS = (): Screen[] => [
@@ -101,6 +133,8 @@ export const READY_SCREENS = (): Screen[] => [
   { id: 'trap', name: 'Dividends Trap', alias: 'DivTrap', own: false, def: TRAP_DEF },
   { id: 'no-trap', name: 'No Dividends Trap', alias: 'NoTrap', own: false, def: NO_TRAP_DEF },
   { id: 'k1', name: 'K-1 in portfolio', alias: 'K-1', own: false, def: K1_DEF },
+  { id: 'quality', name: 'Quality Dividend Compounders', alias: 'QualDiv', own: false, def: QUALITY_DEF },
+  { id: 'steady', name: 'Steady Base & FCF Growth', alias: 'Steady', own: false, def: STEADY_DEF },
 ];
 
 /** a screen as the keys of Positions it sets: it replaces the filters, the tree and the search (a screen is the whole view;
