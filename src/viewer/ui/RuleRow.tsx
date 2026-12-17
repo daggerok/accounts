@@ -3,7 +3,7 @@ import { duplicateNode, canWrap, newNodeId, removeNode, setRule, toggleNegate, w
 import { t } from '../app/i18n';
 import { COLUMN_RULE, defaultParams, namedRules } from '../app/screen-predicates';
 import { ParamControl } from './ParamControl';
-import { ColumnSelect, FIELD_CLASS } from './ColumnSelect';
+import { ColumnSelect, FIELD_CLASS, valueWidth } from './ColumnSelect';
 import { DuplicateIcon, WrapIcon } from './icons';
 import { NegateButton } from './NegateButton';
 import { screenUniverse } from '../app/screen-universe';
@@ -50,7 +50,7 @@ export function RuleRow({ tree, rule, onChange }: { tree: FilterGroupNode; rule:
       {column ? (
         <>
           <ColumnSelect label={t('Sort column')} keys={FILTER_KEYS()} value={col} onPick={(k) => onChange(setRule(tree, rule.id, COLUMN_RULE, { col: k, expr }))} />
-          <input className={`${FIELD_CLASS} min-w-0 flex-1`} aria-label={t('Filter of {column}', { column: columnLabel(col) })} title={help} aria-invalid={why ? true : undefined} value={expr}
+          <input className={`${FIELD_CLASS} min-w-0 ${valueWidth(type)}`} aria-label={t('Filter of {column}', { column: columnLabel(col) })} title={help} aria-invalid={why ? true : undefined} value={expr}
             onChange={(e) => onChange(setRule(tree, rule.id, COLUMN_RULE, { col, expr: e.target.value }))} />
         </>
       ) : (() => {

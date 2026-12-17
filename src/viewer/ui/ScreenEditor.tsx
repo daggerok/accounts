@@ -13,11 +13,15 @@ import { columnLabel, COLUMNS } from './position-cols';
 import { pillStyle, roundClass } from './Pills';
 import { ScreenShareRow } from './ScreenShareRow';
 import { RemoveButton } from './RemoveButton';
-import { ArrowDownIcon, ArrowUpIcon } from './icons';
+import { ArrowDownIcon, ArrowUpIcon, ColumnsIcon, FilterIcon, SortIcon } from './icons';
 
 const BTN = 'hit rounded-full bg-slate-100 px-3.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200 disabled:opacity-40 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700';
 const PRIMARY = 'hit rounded-full px-3.5 py-1 text-xs font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40 dark:text-slate-900';
-const LABEL = 'text-[11px] font-semibold uppercase tracking-wider text-slate-400';
+const ROW = 'grid grid-cols-[1.5rem_1fr] items-center gap-x-2 gap-y-1';
+// The label of an editor row: a small icon, the word only as tooltip and aria-label (owner 2026-12-16)
+function RowLabel({ label, top, children }: { label: string; top?: boolean; children: React.ReactNode }) {
+  return <span role="img" aria-label={label} title={label} className={`grid size-6 place-items-center text-slate-400 ${top ? 'self-start mt-1' : ''}`}>{children}</span>;
+}
 const KEYS = (): string[] => COLUMNS().map((c) => c.key);
 
 // The details of a screen, editable (owner 2026-12-14: "expand it to see details/configs, then change it, then save or
@@ -30,24 +34,24 @@ export function ScreenEditor({ id, name: shareName, def, kind, changed, own, sha
 }) {
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState('');
-  const row = 'grid grid-cols-[5.5rem_1fr] items-center gap-x-4 gap-y-1';
+  const row = ROW;
   // the feeds of the rules being edited are turned on while the row is open (Positions reads editedNeeds), off again on close
   const needs = treeNeeds(def.tree).join(',');
   useEffect(() => { editedNeeds.set(needs ? (needs.split(',') as ReturnType<typeof treeNeeds>) : []); return () => editedNeeds.set([]); }, [needs]);
   const left = KEYS().filter((k) => def.show.indexOf(k) < 0);
   return (
-    <div id={`screen-${id}-details`} className="px-[var(--panel-pad-x)] pb-3 pl-[calc(var(--panel-pad-x)+2.25rem)] text-xs">
+    <div id={`screen-${id}-details`} className="px-[var(--panel-pad-x)] pb-3 pl-[var(--screen-title-x)] text-xs">
     <div className="flex flex-col gap-4 rounded-2xl bg-slate-50 p-4 ring-1 ring-inset ring-slate-200/80 dark:bg-slate-800/30 dark:ring-slate-700/60">
       <div className="flex flex-col gap-1">
         <FormulaLine tree={def.tree} />
         <MatchCounter tree={def.tree} kind={kind} />
       </div>
       <div className={row}>
-        <span className={`${LABEL} self-start pt-2`}>{t('Filters')}</span>
+        <RowLabel top label={t('Filters')}><FilterIcon /></RowLabel>
         <TreeBuilder tree={def.tree} onChange={(tree) => onChange({ ...def, tree })} />
       </div>
       <div className={row}>
-        <span className={LABEL}>{t('Sort')}</span>
+        <RowLabel label={t('Sort')}><SortIcon /></RowLabel>
         <div className="flex items-center gap-2">
           {def.sort === null ? (
             <ColumnSelect plus label={t('Add sort')} keys={KEYS()} onPick={(k) => onChange({ ...def, sort: { key: k, dir: 1 } })} />
@@ -70,7 +74,7 @@ export function ScreenEditor({ id, name: shareName, def, kind, changed, own, sha
         </div>
       </div>
       <div className={row}>
-        <span className={`${LABEL} self-start pt-1.5`}>{t('Columns shown')}</span>
+        <RowLabel top label={t('Columns')}><ColumnsIcon /></RowLabel>
         <div className="flex flex-wrap items-center gap-2" data-shown>
           <ColumnSelect plus label={t('Add column')} keys={left} onPick={(k) => onChange(addShown(def, k))} />
           {def.show.map((k) => (
@@ -81,25 +85,22 @@ export function ScreenEditor({ id, name: shareName, def, kind, changed, own, sha
           ))}
         </div>
       </div>
-      <ScreenShareRow screen={{ name: shareName, def }} shared={shared} onDismiss={onDismiss} />
-      {(changed || own || shared) && (
-        <div className="flex flex-wrap items-center gap-2 border-t border-slate-200/80 pt-3 dark:border-slate-700/60" data-screen-actions>
-          {naming ? (
-            <>
-              <input className={`${FIELD_CLASS} min-w-0 flex-1`} aria-label={t('Screen name')} placeholder={t('Screen name')} value={name} maxLength={40} autoFocus onChange={(e) => setName(e.target.value)} />
-              <button type="button" className={PRIMARY} style={pillStyle(true)} disabled={name.trim() === ''} onClick={() => { onSaveAs(name); setNaming(false); setName(''); }}>{t('Save')}</button>
-              <button type="button" className={BTN} onClick={() => setNaming(false)}>{t('Cancel')}</button>
-            </>
-          ) : (
-            <>
-              {(changed || shared) && <button type="button" className={PRIMARY} style={pillStyle(true)} data-save-as onClick={() => setNaming(true)}>{t('Save as')}</button>}
-              {changed && own && <button type="button" className={PRIMARY} style={pillStyle(true)} data-save onClick={onSave}>{t('Save')}</button>}
-              {changed && <button type="button" className={BTN} data-reset onClick={onReset}>{t('Reset')}</button>}
-              {own && <button type="button" className={BTN} data-delete onClick={onDelete}>{t('Delete')}</button>}
-            </>
-          )}
-        </div>
-      )}
+      <ScreenShareRow screen={{ name: shareName, def }} shared={shared} onDismiss={onDismiss}>
+        {naming ? (
+          <>
+            <input className={`${FIELD_CLASS} min-w-0 flex-1`} aria-label={t('Screen name')} placeholder={t('Screen name')} value={name} maxLength={40} autoFocus onChange={(e) => setName(e.target.value)} />
+            <button type="button" className={PRIMARY} style={pillStyle(true)} disabled={name.trim() === ''} onClick={() => { onSaveAs(name); setNaming(false); setName(''); }}>{t('Save')}</button>
+            <button type="button" className={BTN} onClick={() => setNaming(false)}>{t('Cancel')}</button>
+          </>
+        ) : (
+          <>
+            {(changed || shared) && <button type="button" className={PRIMARY} style={pillStyle(true)} data-save-as onClick={() => setNaming(true)}>{t('Save as')}</button>}
+            {changed && own && <button type="button" className={PRIMARY} style={pillStyle(true)} data-save onClick={onSave}>{t('Save')}</button>}
+            {changed && <button type="button" className={BTN} data-reset onClick={onReset}>{t('Reset')}</button>}
+            {own && <button type="button" className={BTN} data-delete onClick={onDelete}>{t('Delete')}</button>}
+          </>
+        )}
+      </ScreenShareRow>
     </div>
     </div>
   );

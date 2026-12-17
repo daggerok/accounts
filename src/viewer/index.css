@@ -34,7 +34,7 @@
 }
 :root { --muted: var(--color-slate-500); }
 /* the panel head's one set of sizes (owner 2026-12-15: "why should be reusing css variables everywhere"): the icon button box, the head's side and top padding; .tb, .panel-head and the SlidePanel title row all read them, so every panel head is the Settings head */
-:root { --tb-size: 2.25rem; --panel-pad-x: 1.5rem; --panel-pad-y: .75rem; }
+:root { --tb-size: 2.25rem; --panel-pad-x: 1.5rem; --panel-pad-y: .75rem; --screen-btn: 1.75rem; --screen-gap: .5rem; --screen-title-x: calc(var(--panel-pad-x) + 2 * var(--screen-btn) + 2 * var(--screen-gap)); }
 :root.dark { --muted: var(--color-slate-400); }
 
 

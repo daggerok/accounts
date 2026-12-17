@@ -6,6 +6,9 @@ import { roundClass } from './Pills';
 // rounded box with a hairline inset ring and a brand ring on focus, no native border
 export const FIELD_CLASS = 'rounded-lg bg-slate-100/80 px-3 py-1.5 text-xs text-slate-800 outline-none ring-1 ring-inset ring-slate-200 transition-shadow placeholder:text-slate-400 hover:ring-slate-300 focus:ring-2 focus:ring-[var(--brand)] dark:bg-slate-800/60 dark:text-slate-100 dark:ring-slate-700 dark:hover:ring-slate-600';
 
+// Width of a rule's value input by its column type (owner 2026-12-16: not stretched to the end of the line): numbers narrow, text moderate; one place
+export const valueWidth = (type: string): string => (type === 'string' ? 'w-56 max-w-full' : 'w-36 max-w-full');
+
 // A pick of a column by its name (the Screens editor, three times: add a filter, the sort column, add a shown column): a
 // native select that shows `placeholder` and calls onPick with the key; with `value` it shows that column instead
 // `plus` draws a round + button instead of the box (owner 2026-12-15: "we should see circled button +"): the select is laid

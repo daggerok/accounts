@@ -13,7 +13,7 @@ export function ScreenRow({ id, name, hint, applied, onApply, children }: { id: 
   const toggle = () => { setSeen(true); setOpen(!open); };
   return (
     <li data-screen={id} className="border-b border-slate-200 last:border-b-0 dark:border-slate-700/50">
-      <div className="flex items-center gap-2 px-[var(--panel-pad-x)] py-2">
+      <div className="flex items-center gap-[var(--screen-gap)] px-[var(--panel-pad-x)] py-2">
         <button type="button" data-apply={id} aria-pressed={applied} aria-label={applied ? t('Applied') : t('Apply')} title={applied ? t('Applied') : t('Apply')}
           className={roundClass(applied)} style={pillStyle(applied)} onClick={onApply}>
           <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 1.5v9l7-4.5z" fill="currentColor" /></svg>
