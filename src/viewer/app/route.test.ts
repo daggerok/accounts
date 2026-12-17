@@ -80,3 +80,8 @@ test('another page adds a step to the history, the same page under another scope
   expect(hashStep({ kind: 'reference', tab: 'summary' }, { kind: 'reference', tab: 'summary' })).toBe('replace');
   expect(hashStep({ kind: 'sitemap' }, page('summary'))).toBe('push');
 });
+
+test('a shared screen after ? opens the page and leaves the scope as it is', () => {
+  expect(parseHash('#positions?s=abc')).toEqual({ kind: 'page', page: 'positions', scope: null });
+  expect(parseHash('#positions/all?s=abc')).toEqual({ kind: 'page', page: 'positions', scope: 'all' });
+});

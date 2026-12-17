@@ -1,6 +1,8 @@
 /// <reference lib="esnext" />
 import type { Prefs } from './prefs';
 import { parseTree, sameTree, type FilterGroupNode, type FilterNode, type FilterRuleNode } from '../../shared/filter-tree';
+import { t } from './i18n';
+import type { SharedScreen } from './screen-share';
 import { COLUMN_RULE, columnRule, namedRule } from './screen-predicates';
 
 // The ready screens of the 🔍 panel (owner 2026-12-14): each one is a view of the Positions table, a set of filters, a
@@ -58,7 +60,7 @@ export function splitTree(tree: FilterGroupNode): { filters: Record<string, stri
 }
 
 /** a screen of the list: a ready one lives in code, an own one (Save as) in the browser */
-export interface Screen { id: string; name: string; own: boolean; def: ScreenDef; alias?: string }
+export interface Screen { id: string; name: string; own: boolean; def: ScreenDef; alias?: string; shared?: boolean }
 
 /** the saved own screens and the edits kept for each screen id (pref `screensOwn` and `screenDrafts`) */
 export type OwnScreen = { id: string; name: string; def: ScreenDef };
@@ -175,7 +177,7 @@ export const ALIAS_MAX = 8;
 /** the short text the Positions tab shows for an applied screen: a ready one has its alias (`tr` translates it, the Russian
  * one is held to the same length by a test), an own one its name cut to ALIAS_MAX letters with an ellipsis */
 export function tabAlias(s: Screen, tr: (text: string) => string): string {
-  if (!s.own) return tr(s.alias ?? s.name);
+  if (!s.own && !s.shared) return tr(s.alias ?? s.name);
   const letters = Array.from(s.name);
   return letters.length <= ALIAS_MAX ? s.name : `${letters.slice(0, ALIAS_MAX - 1).join('').trimEnd()}…`;
 }
@@ -204,8 +206,8 @@ export function asBefore(v: unknown): ScreenBefore {
  * `positionsOf`: a view choice, not a filter); with a screen applied also the columns it turned on hidden again and the
  * sort of before (while it is still the screen's own). Without a record (applied before it was kept) the screen's columns that the
  * standard view hides go and the sort becomes the standard one */
-export function clearedView(p: Pick<Prefs, 'screensOwn' | 'screenDrafts' | 'screenBefore' | 'tab' | 'search' | 'filters' | 'sort' | 'hidden' | 'screenTree'>, standard: Look): Partial<Prefs> {
-  const shown = appliedScreen(p.screensOwn, p.screenDrafts, p);
+export function clearedView(p: Pick<Prefs, 'screensOwn' | 'screenDrafts' | 'screenBefore' | 'tab' | 'search' | 'filters' | 'sort' | 'hidden' | 'screenTree'> & { screenShared?: SharedScreen | null }, standard: Look): Partial<Prefs> {
+  const shown = appliedScreen(p.screensOwn, p.screenDrafts, p, p.screenShared ?? null);
   if (!shown) return { search: '', filters: {}, screenTree: null };
   const def = defOf(shown, p.screenDrafts);
   const before = p.screenBefore ?? { on: def.show.filter((k) => standard.hidden.indexOf(k) >= 0), sort: standard.sort };
@@ -219,15 +221,32 @@ export function clearedView(p: Pick<Prefs, 'screensOwn' | 'screenDrafts' | 'scre
 
 /** the name of the screen Positions shows now (the first that is applied, by the values the list shows), else null:
  * the Positions tab takes it as its text (owner 2026-12-14: "instead of Positions txt we should see text DRIPs when filter is applied") */
-export function appliedScreen(own: readonly OwnScreen[], drafts: Record<string, ScreenDef>, now: ScreenView): Screen | null {
-  return allScreens(own).find((s) => screenApplied(defOf(s, drafts), now)) ?? null;
+export function appliedScreen(own: readonly OwnScreen[], drafts: Record<string, ScreenDef>, now: ScreenView, shared: SharedScreen | null = null): Screen | null {
+  return allScreens(own, shared).find((s) => screenApplied(defOf(s, drafts), now)) ?? null;
 }
 
 /** what the list shows for a screen: the edit kept in the browser, else the saved or ready one */
 export const defOf = (screen: Screen, drafts: Record<string, ScreenDef>): ScreenDef => drafts[screen.id] ?? screen.def;
 
-/** the ready screens, then the own ones, as one list */
-export const allScreens = (own: readonly OwnScreen[]): Screen[] => READY_SCREENS().concat(own.map((o) => ({ id: o.id, name: o.name, own: true, def: o.def })));
+/** the id of the screen opened from a link or a file */
+export const SHARED_ID = 'shared';
+
+/** the screen opened from a link or a file, first in the list: not an own one (screenLabel puts Shared in front of its name) */
+export const sharedScreen = (s: SharedScreen): Screen => ({ id: SHARED_ID, name: s.name, own: false, shared: true, def: s.def });
+
+/** the keys to set when the shared screen is replaced or dropped (null): its edit is dropped with it, a new one starts clean */
+export function sharedPatch(drafts: Record<string, ScreenDef>, shared: SharedScreen | null): Pick<Prefs, 'screenShared' | 'screenDrafts'> {
+  const next = { ...drafts };
+  delete next[SHARED_ID];
+  return { screenShared: shared, screenDrafts: next };
+}
+
+/** the name a screen is drawn with: the ready ones are translated, an own one is its text, a shared one has Shared in front */
+export const screenLabel = (s: Screen): string => (s.shared ? `${t('Shared')}: ${s.name}` : s.own ? s.name : t(s.name));
+
+/** the shared screen (when there is one), the ready screens, then the own ones, as one list */
+export const allScreens = (own: readonly OwnScreen[], shared: SharedScreen | null = null): Screen[] =>
+  (shared ? [sharedScreen(shared)] : []).concat(READY_SCREENS(), own.map((o) => ({ id: o.id, name: o.name, own: true, def: o.def })));
 
 /** the edits of a screen, kept only while they differ from its saved values: an edit changed back disappears */
 export function withDraft(drafts: Record<string, ScreenDef>, screen: Screen, def: ScreenDef): Record<string, ScreenDef> {

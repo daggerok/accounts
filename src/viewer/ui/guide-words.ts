@@ -103,6 +103,7 @@ export function guideTopics(): GuideTopic[] {
         t('K-1 partnership marks partnerships (MLPs, names ending in LP) and commodity pool funds: their holders get a Schedule K-1 in place of a Form 1099. DRIPs and No Dividends Trap leave them out; the screen K-1 in portfolio lists the ones you hold'),
         t('Fundamentals rules read 15 fiscal years of each held stock from the public data repo compounders-scores, only while such a rule is used: Revenue growth, Stable revenue, FCF growth, Stable FCF and Fundamental dividend trap. Funds have no such numbers and count as no data there'),
         t('Dividends Trap lists what your two thresholds catch or what the fundamental trap catches. No Dividends Trap leaves both out, so funds drop out of it: remove the rule Fundamental dividend trap in its builder to see funds again'),
+        t('Share a screen: Copy share URL in its open row copies a link; whoever opens it sees the screen first in the list as Shared and keeps it with Save as. Export saves it as JSON to the clipboard or a file, Import on top of the panel reads it back. A link or a file holds only the rules, never your positions'),
       ],
     },
     {

@@ -11,6 +11,7 @@ import { MatchCounter } from './MatchCounter';
 import { ColumnSelect, FIELD_CLASS } from './ColumnSelect';
 import { columnLabel, COLUMNS } from './position-cols';
 import { pillStyle, roundClass } from './Pills';
+import { ScreenShareRow } from './ScreenShareRow';
 import { RemoveButton } from './RemoveButton';
 import { ArrowDownIcon, ArrowUpIcon } from './icons';
 
@@ -24,8 +25,8 @@ const KEYS = (): string[] => COLUMNS().map((c) => c.key);
 // change goes to `onChange` (kept as a draft); once the values differ from the saved ones `changed` shows Save as and
 // Reset, and for an own screen also Save and Delete. The rules are pure functions of app/screens.ts, this only draws. On top the
 // formula of the screen and how many securities it lists (`kind`: the Funds and Stocks of the Positions head card); the rules are edited in the builder
-export function ScreenEditor({ id, def, kind, changed, own, onChange, onReset, onSave, onSaveAs, onDelete }: {
-  id: string; def: ScreenDef; kind: Kind; changed: boolean; own: boolean; onChange: (d: ScreenDef) => void; onReset: () => void; onSave: () => void; onSaveAs: (name: string) => void; onDelete: () => void;
+export function ScreenEditor({ id, name: shareName, def, kind, changed, own, shared, onChange, onReset, onSave, onSaveAs, onDelete, onDismiss }: {
+  id: string; name: string; def: ScreenDef; kind: Kind; changed: boolean; own: boolean; shared: boolean; onChange: (d: ScreenDef) => void; onReset: () => void; onSave: () => void; onSaveAs: (name: string) => void; onDelete: () => void; onDismiss: () => void;
 }) {
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState('');
@@ -80,7 +81,8 @@ export function ScreenEditor({ id, def, kind, changed, own, onChange, onReset, o
           ))}
         </div>
       </div>
-      {(changed || own) && (
+      <ScreenShareRow screen={{ name: shareName, def }} shared={shared} onDismiss={onDismiss} />
+      {(changed || own || shared) && (
         <div className="flex flex-wrap items-center gap-2 border-t border-slate-200/80 pt-3 dark:border-slate-700/60" data-screen-actions>
           {naming ? (
             <>
@@ -90,7 +92,7 @@ export function ScreenEditor({ id, def, kind, changed, own, onChange, onReset, o
             </>
           ) : (
             <>
-              {changed && <button type="button" className={PRIMARY} style={pillStyle(true)} data-save-as onClick={() => setNaming(true)}>{t('Save as')}</button>}
+              {(changed || shared) && <button type="button" className={PRIMARY} style={pillStyle(true)} data-save-as onClick={() => setNaming(true)}>{t('Save as')}</button>}
               {changed && own && <button type="button" className={PRIMARY} style={pillStyle(true)} data-save onClick={onSave}>{t('Save')}</button>}
               {changed && <button type="button" className={BTN} data-reset onClick={onReset}>{t('Reset')}</button>}
               {own && <button type="button" className={BTN} data-delete onClick={onDelete}>{t('Delete')}</button>}

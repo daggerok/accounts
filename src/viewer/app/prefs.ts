@@ -20,6 +20,7 @@ import { ADP, ROOT, migrateFolded, oldScopeIds } from './scope-tree';
 import { ACCOUNT_SORTS, type AccountSort } from './account-order';
 import { DEFAULT_DIV_SORTS, asDivSize, asDivSorts, asDivWhen, asDivWindow, asPastWindow, type DivSize, type DivSort, type DivWhen, type DivWindow, type PastWindow } from './dividends';
 import { asKind, type Kind } from './derive';
+import { asShared, type SharedScreen } from './screen-share';
 import { asBefore, asDrafts, asOwn, type OwnScreen, type ScreenBefore, type ScreenDef } from './screens';
 import { parseTree, type FilterGroupNode } from '../../shared/filter-tree';
 import { oneOf } from '../../shared/one-of';
@@ -66,6 +67,7 @@ export interface Prefs {
   screensOwn: OwnScreen[]; // the screens saved with Save as (app/screens.ts): name and values, ids own-1, own-2...
   screenBefore: ScreenBefore; // what the applied screen turned on and the sort of before it, so Clear Filters undoes only that (owner 2026-12-15)
   screenDrafts: Record<string, ScreenDef>; // the edits of a screen kept in the browser until Save or Reset, by screen id
+  screenShared: SharedScreen | null; // a screen opened from a link or a file, first in the list until Save as or Dismiss (app/screen-share.ts)
   screenTree: FilterGroupNode | null; // the part of the applied screen that is not plain header filters (app/screens.ts splitTree): its groups, ! and OR; null without one
   dividendsWindow: DivWindow; // how far the upcoming dividends look ahead
   dividendsWhen: DivWhen; // the dividends card: upcoming or paid
@@ -115,7 +117,7 @@ export interface Prefs {
   totalAtBottom: boolean; // Positions: the account total as a row under each account; off (default) = in the account's header row (app/account-total.ts)
 }
 
-export const DEFAULT_PREFS: Prefs = { scope: [ROOT], tab: 'summary', navV: 2, sort: { key: 'marketCap', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), buySeen: [], columnsV: 18, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', positionsOf: 'all', screensOwn: [], screenBefore: null, screenDrafts: {}, screenTree: null, activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'MTD', dividendsWhen: 'upcoming', dividendsPastWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', mixPeriod: '1Y', balanceChart: {}, summaryView: 'combined', adpActivityPeriod: asActivityPeriod(undefined), fundamentalsView: 'page', fundamentalsIntervals: ['D'], fundamentalsBefore: [], fundamentalsSplit: {}, tvShield: true, noticesAt: 'top-right', fundamentalsOpen: '', fundamentalsStock: false, taxYear: '', noticesFilter: 'all', columnGroupsClosed: [], sweepNotices: false, trCheck: false, totalAtBottom: false, grandTotal: 'bottom' };
+export const DEFAULT_PREFS: Prefs = { scope: [ROOT], tab: 'summary', navV: 2, sort: { key: 'marketCap', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), buySeen: [], columnsV: 18, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', positionsOf: 'all', screensOwn: [], screenBefore: null, screenDrafts: {}, screenShared: null, screenTree: null, activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'MTD', dividendsWhen: 'upcoming', dividendsPastWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', mixPeriod: '1Y', balanceChart: {}, summaryView: 'combined', adpActivityPeriod: asActivityPeriod(undefined), fundamentalsView: 'page', fundamentalsIntervals: ['D'], fundamentalsBefore: [], fundamentalsSplit: {}, tvShield: true, noticesAt: 'top-right', fundamentalsOpen: '', fundamentalsStock: false, taxYear: '', noticesFilter: 'all', columnGroupsClosed: [], sweepNotices: false, trCheck: false, totalAtBottom: false, grandTotal: 'bottom' };
 const KEY = 'accounts.prefs';
 
 /** the navigation of the scope tree (owner 2026-12-03); prefs kept before it are moved over once */
@@ -176,6 +178,7 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
       screensOwn: asOwn(p.screensOwn),
       screenBefore: asBefore(p.screenBefore),
       screenDrafts: asDrafts(p.screenDrafts),
+      screenShared: asShared(p.screenShared),
       screenTree: parseTree(p.screenTree),
       reportOf: Object.fromEntries(REPORTS.map((r) => [r, asKind((p.reportOf as Record<string, unknown> | undefined)?.[r])])),
       reportTax: Object.fromEntries(REPORTS.map((r) => [r, asPair((p.reportTax as Record<string, unknown> | undefined)?.[r], 'qualified', 'ordinary')])),
