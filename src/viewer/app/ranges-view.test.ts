@@ -104,9 +104,9 @@ test('rangeDistance: from the high or the low, in % or in $, -- without a range'
   expect(rangeDistance({ ...p, low52: undefined }, 'high', 'pct')).toBe('--');
 });
 
-test('cardDistance: the card distance is in parentheses, -- stays bare', () => {
+test('cardDistance: the % distance is in parentheses, dollars and -- stay bare', () => {
   const p = { ...positionsIn(ds, ds.accounts)[1]!, lastPrice: 55, low52: 40, high52: 60 };
   expect(cardDistance(p, 'high', 'pct')).toBe('(-8.33%)');
-  expect(cardDistance(p, 'low', 'usd')).toBe('(+$15.00)');
+  expect(cardDistance(p, 'low', 'usd')).toBe('+$15.00');
   expect(cardDistance({ ...p, low52: undefined }, 'high', 'pct')).toBe('--');
 });
