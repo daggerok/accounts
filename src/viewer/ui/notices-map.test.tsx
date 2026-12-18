@@ -66,6 +66,7 @@ test('the map draws every kind, the seen ones first with their lines; the filter
   const { setPrefs } = await import('../app/prefs');
   const { NoticesMap } = await import('./NoticesMap');
   setPrefs({ noticesFilter: 'all' });
+  ownNoticeLog.set({}); // the log is shared by the test files of the run: a notice noted elsewhere would be one row too many
   const failed = noticeOf('error', jobFailed('betas', new Error('made-up failure')), Date.UTC(2026, 0, 2, 15), 'fidelity');
   const read = noticeOf('ok', positionsRead(3, 40, true), Date.UTC(2026, 0, 2, 14), 'fidelity');
   scriptNoticeLog.set({ [noticeKind(failed)]: failed, [noticeKind(read)]: read });

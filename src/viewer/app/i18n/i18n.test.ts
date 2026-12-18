@@ -4,7 +4,7 @@
 import { beforeAll, expect, test } from 'bun:test';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { lang, loadRu, ruPlural, setLang, t } from '.';
+import { lang, loadRu, ruPlural, setLang, t, withLang } from '.';
 import { THEME_MODES, themeTitle } from '../../../shared/theme';
 import { RU } from './ru';
 
@@ -39,23 +39,20 @@ test('every t() text in src has a Russian line, and no key is built at run time'
 
 test('placeholders are filled in both languages; a missing Russian line falls back to English', () => {
   RU['Beat {cmp} in {n}'] = 'Лучше {cmp} в {n}';
-  lang.set('en');
-  expect(t('Beat {cmp} in {n}', { cmp: 'SPY', n: 3 })).toBe('Beat SPY in 3');
-  lang.set('ru');
-  expect(t('Beat {cmp} in {n}', { cmp: 'SPY', n: 3 })).toBe('Лучше SPY в 3');
-  expect(t('no such line')).toBe('no such line');
-  lang.set('en');
+  // withLang does not switch the page store, so a component of another test file still mounted cannot be woken
+  expect(withLang('en', () => t('Beat {cmp} in {n}', { cmp: 'SPY', n: 3 }))).toBe('Beat SPY in 3');
+  expect(withLang('ru', () => t('Beat {cmp} in {n}', { cmp: 'SPY', n: 3 }))).toBe('Лучше SPY в 3');
+  expect(withLang('ru', () => t('no such line'))).toBe('no such line');
   delete RU['Beat {cmp} in {n}'];
 });
 
 test('Russian plural forms: 1 выплата, 2 выплаты, 5 выплат', () => {
   expect([1, 2, 4, 5, 11, 12, 14, 21, 22, 25, 101, 111, 0].map(ruPlural)).toEqual([0, 1, 1, 2, 2, 2, 2, 0, 1, 2, 0, 2, 2]);
-  lang.set('ru');
-  expect(t('{n} payouts', { n: 1 })).toBe('1 выплата');
-  expect(t('{n} payouts', { n: 2 })).toBe('2 выплаты');
-  expect(t('{n} payouts', { n: 5 })).toBe('5 выплат');
-  lang.set('en');
-  expect(t('{n} payouts', { n: 3 })).toBe('3 payouts');
+  const ru = (n: number) => withLang('ru', () => t('{n} payouts', { n }));
+  expect(ru(1)).toBe('1 выплата');
+  expect(ru(2)).toBe('2 выплаты');
+  expect(ru(5)).toBe('5 выплат');
+  expect(withLang('en', () => t('{n} payouts', { n: 3 }))).toBe('3 payouts');
 });
 
 test('the theme button titles of shared/theme have Russian lines', () => {
