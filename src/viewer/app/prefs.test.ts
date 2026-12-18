@@ -76,8 +76,9 @@ test('period aliases and junk', () => {
 });
 
 test('junk choices fall back to the defaults', () => {
-  const p = load('{"moversOf":"junk","accountSort":"junk","tab":"junk"}');
+  const p = load('{"moversOf":"junk","rangeOf":"junk","accountSort":"junk","tab":"junk"}');
   expect(p.moversOf).toBe('all');
+  expect(p.rangeOf).toBe('all');
   expect(p.accountSort).toBe('mine');
   expect(p.tab).toBe('summary');
 });

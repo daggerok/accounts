@@ -62,6 +62,7 @@ Live: https://daggerok.github.io/accounts/
 - Combined or Separate view when Fidelity and the 401k are both ticked
 - TR check on Summary, hidden by default (switch it on with Show TR check in Settings, User preferences): the tickers' dollars add up to the account's result by Fidelity's own balances and deposits; an account that does not add up marks its TR numbers with ≈; when the dollars add up but the share moved in or out differ from Fidelity's own value, the red cell shows that difference instead of a zero
 - ⤢ opens any card or chart big
+- The 52-week window has its own Funds and Stocks chips (its own choice; both on or both off shows every security)
 - The 52-week high and low card and its window share one % | $ switch: each ticker on the card shows its distance from the high or the low, the window columns show the same, as a percent or as dollars (price minus the 52-week high or low), filters and sorts follow it
 - In the big windows the table rows glide, fade in and fade out when a sort, a filter or a switch (% and $, Funds and Stocks, a period) changes them
 - A page you open fades in with a light lift, without waiting for its data; not on the first load, and not when the system asks for reduced motion
