@@ -32,13 +32,22 @@ const COLS = (): (TypedColumn<BetaRow> & HeadColumn)[] => [
 
 /** the table of the window: totals in words on top, then one row per position (those without a beta last) */
 function BetaBreakdownTable({ breakdown }: { breakdown: BetaBreakdown }) {
+  // a row keeps its key when its value changes, so the number counts to the new one instead of the row being rebuilt;
+  // a symbol listed twice gets its place number so two rows never share a key
+  const keys = new Map<BetaRow, string>();
+  const seen = new Map<string, number>();
+  breakdown.rows.forEach((r) => {
+    const n = (seen.get(r.symbol) ?? 0) + 1;
+    seen.set(r.symbol, n);
+    keys.set(r, n === 1 ? r.symbol : `${r.symbol}#${n}`);
+  });
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       <p className="text-sm text-muted" data-beta-totals>
         {t('Beta {beta}, covers {pct} of the value; positions without a beta: {n}', { beta: betaNumber(breakdown.beta), pct: pct(breakdown.coverage * 100), n: breakdown.missing })}
       </p>
       <ZoomTable cols={COLS()} rows={breakdown.rows} name="beta-breakdown" className="w-full whitespace-nowrap text-sm" row={(r) => (
-        <tr key={`${r.symbol}|${r.value}`} className="border-t border-slate-100 dark:border-slate-800 [&>td]:px-2 [&>td]:py-1.5" data-beta-row={r.beta ? r.beta.source : 'none'}>
+        <tr key={keys.get(r) ?? r.symbol}className="border-t border-slate-100 dark:border-slate-800 [&>td]:px-2 [&>td]:py-1.5" data-beta-row={r.beta ? r.beta.source : 'none'}>
           <td className="font-semibold"><TickerButton symbol={r.symbol} /></td>
           <td className="max-w-[18rem] truncate text-xs text-muted" title={r.description}>{r.description}</td>
           <td className="num text-right">{usd(r.value)}</td>

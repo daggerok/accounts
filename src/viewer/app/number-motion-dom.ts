@@ -36,7 +36,7 @@ export function startNumberMotion(root: Node = document.body): () => void {
     run.last = now;
     if (run.raf) { cancelAnimationFrame(run.raf); run.raf = 0; }
     const el = node.parentElement;
-    const motion = stream || reduced() || !el || el.closest(SKIP) ? null : motionOf(from, to);
+    const motion = stream || reduced() || !el || el.closest(SKIP) ? null : motionOf(from, to, el.closest('.num') !== null);
     if (!motion || !el) { run.shown = null; return; }
     flash(el, motion.dir);
     const t0 = now;
