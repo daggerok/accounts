@@ -71,7 +71,7 @@ export function holdingOf(group: readonly Position[]): Holding {
 
 /**
  * The big 52-week table (owner 2026-11-24: "more info here"): one row per symbol over the shown accounts, shares, value
- * and total gain summed; where the price sits in the range and how far it is from the high and the low, in %
+ * and total gain summed; where the price sits in the range and how far it is from the high and the low, in % and in $
  */
 export interface RangeRow extends Holding { low52: number; high52: number; lastPrice: number; pos: number; fromHigh: number; fromLow: number; fromHighUsd: number; fromLowUsd: number }
 

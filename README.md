@@ -63,7 +63,8 @@ Live: https://daggerok.github.io/accounts/
 - TR check on Summary, hidden by default (switch it on with Show TR check in Settings, User preferences): the tickers' dollars add up to the account's result by Fidelity's own balances and deposits; an account that does not add up marks its TR numbers with ≈; when the dollars add up but the share moved in or out differ from Fidelity's own value, the red cell shows that difference instead of a zero
 - ⤢ opens any card or chart big
 - The 52-week high and low window has a % | $ switch: the distances from the high and the low show as a percent or as dollars (price minus the 52-week high or low), filters and sorts follow it
-- In the big windows the table rows glide, fade in and fade out when a sort, a filter or a switch (% and $, Funds and Stocks, Upcoming and Past, a period) changes them
+- In the big windows the table rows glide, fade in and fade out when a sort, a filter or a switch (% and $, Funds and Stocks, a period) changes them
+- A page you open fades in with a light lift, without waiting for its data; not on the first load, and not when the system asks for reduced motion
 - A number that changes (new data from Google Sheets, another period) counts from the old value to the new one with a short green or red glow behind it; sorting the Accounts rows glides them to their new places; both stay still when the system asks for reduced motion
 
 **Positions**
@@ -136,8 +137,9 @@ Live: https://daggerok.github.io/accounts/
 - Вид Combined или Separate, когда отмечены и Fidelity, и 401k
 - Проверка TR на сводке, по умолчанию скрыта (включается переключателем «Показывать проверку TR» в Настройках, Пользовательские настройки): доллары тикеров сходятся с результатом счёта по балансам и пополнениям Fidelity; счёт, который не сходится, помечает свои числа TR знаком ≈; когда доллары сходятся, но переведённые бумаги отличаются от оценки Fidelity, красная ячейка показывает эту разницу, а не ноль
 - ⤢ открывает любую карточку или график на весь экран
-- В окне «у максимума или минимума 52 недель» есть переключатель % | $: расстояния до максимума и минимума показываются в процентах или в долларах (цена минус максимум или минимум за 52 недели), фильтры и сортировка следуют за ним
-- В больших окнах строки таблиц плавно перемещаются, появляются и исчезают, когда их меняют сортировка, фильтр или переключатель (% и $, Фонды и Акции, Предстоящие и Прошедшие, период)
+- В окне «Рядом с 52-недельным максимумом или минимумом» есть переключатель % | $: расстояния до максимума и минимума показываются в процентах или в долларах (цена минус максимум или минимум за 52 недели), фильтры и сортировка следуют за ним
+- В больших окнах строки таблиц плавно перемещаются, появляются и исчезают, когда их меняют сортировка, фильтр или переключатель (% и $, Фонды и Акции, период)
+- Открытая страница плавно появляется с лёгким подъёмом, не дожидаясь данных; не при первой загрузке и не при reduced motion в системе
 - Число, которое меняется (новые данные из Google Sheets, другой период), плавно пересчитывается от старого значения к новому с коротким зелёным или красным свечением; сортировка строк Accounts плавно переставляет их; при reduced motion в системе всё остаётся без движения
 
 **Позиции**

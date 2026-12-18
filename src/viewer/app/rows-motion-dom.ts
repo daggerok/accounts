@@ -5,7 +5,8 @@ import { ENTER_MS, ENTER_RISE, LEAVE_MS, MOVE_MS, ROWS_EASING, planRows } from '
 const SKIP = '[data-no-motion]';
 const ROW_ATTR = 'data-row-key';
 
-interface Seen { top: number; clone: HTMLElement; widths: number[]; table: HTMLElement }
+/** `el` is kept as it was drawn: React detaches it with its content when the row leaves, and only then it is cloned */
+interface Seen { top: number; height: number; el: HTMLElement; widths: number[]; table: HTMLElement }
 
 export interface RowsMotion {
   /** call after every draw of the box: plays what the rows did since the draw before */
@@ -13,6 +14,9 @@ export interface RowsMotion {
   /** the box goes away: no ghost stays in the DOM */
   stop(): void;
 }
+
+/** the cells that give the widths: a tr's own, or the first row of a keyed tbody */
+const cellsOf = (el: HTMLElement): HTMLCollection => (el instanceof HTMLTableSectionElement ? el.rows[0]?.children ?? el.children : el.children);
 
 const reduced = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -32,17 +36,16 @@ export function createRowsMotion(box: HTMLElement): RowsMotion {
   // transform-proof places: offsetTop ignores a row that is still moving
   const rowTop = (tr: HTMLElement, table: HTMLElement) => table.offsetTop + tr.offsetTop;
 
+  // only rows whose old or new place is inside the visible part of the box animate (a sort of 500 rows starts a few)
+  const visible = (top: number, height: number) => top + height >= box.scrollTop - 40 && top <= box.scrollTop + box.clientHeight + 40;
+
   const snapshot = (): Map<string, Seen> => {
     const out = new Map<string, Seen>();
     for (const el of box.querySelectorAll<HTMLElement>(`[${ROW_ATTR}]`)) {
       const key = el.getAttribute(ROW_ATTR);
       const table = el.closest('table');
       if (!key || !table || el.closest(SKIP) || out.has(key)) continue;
-      const clone = el.cloneNode(true) as HTMLElement;
-      clone.removeAttribute(ROW_ATTR);
-      for (const inner of clone.querySelectorAll(`[${ROW_ATTR}]`)) inner.removeAttribute(ROW_ATTR);
-      clone.removeAttribute('id');
-      out.set(key, { top: rowTop(el, table), clone, widths: [...el.children].map((c) => (c as HTMLElement).offsetWidth), table });
+      out.set(key, { top: rowTop(el, table), height: el.offsetHeight, el, widths: [...cellsOf(el)].map((c) => (c as HTMLElement).offsetWidth), table });
     }
     return out;
   };
@@ -53,10 +56,18 @@ export function createRowsMotion(box: HTMLElement): RowsMotion {
     g.setAttribute('aria-hidden', 'true');
     g.setAttribute('data-row-ghost', '');
     Object.assign(g.style, { position: 'absolute', top: `${s.top}px`, left: `${s.table.offsetLeft}px`, width: `${s.table.offsetWidth}px`, tableLayout: 'fixed', pointerEvents: 'none' });
-    [...s.clone.children].forEach((c, i) => { (c as HTMLElement).style.width = `${s.widths[i] ?? 0}px`; });
-    const body = document.createElement('tbody');
-    body.append(s.clone);
-    g.append(body);
+    g.inert = true;
+    const clone = s.el.cloneNode(true) as HTMLElement;
+    clone.removeAttribute(ROW_ATTR);
+    for (const inner of clone.querySelectorAll(`[${ROW_ATTR}]`)) inner.removeAttribute(ROW_ATTR);
+    clone.removeAttribute('id');
+    [...cellsOf(clone)].forEach((c, i) => { (c as HTMLElement).style.width = `${s.widths[i] ?? 0}px`; });
+    if (clone instanceof HTMLTableSectionElement) g.append(clone);
+    else {
+      const body = document.createElement('tbody');
+      body.append(clone);
+      g.append(body);
+    }
     box.append(g);
     ghosts.add(g);
     const done = () => { ghosts.delete(g); g.remove(); };
@@ -80,7 +91,10 @@ export function createRowsMotion(box: HTMLElement): RowsMotion {
         if (key && !rows.has(key)) rows.set(key, el);
       }
       for (const [key, motion] of plan) {
-        if (motion.kind === 'leave') { const s = prev.get(key); if (s) ghost(s); continue; }
+        if (motion.kind === 'leave') { const s = prev.get(key); if (s && visible(s.top, s.height)) ghost(s); continue; }
+        const was = prev.get(key);
+        const now = next.get(key);
+        if (!now || !(visible(now.top, now.height) || (was && visible(was.top, was.height)))) continue;
         const el = rows.get(key);
         if (!el) continue;
         if (motion.kind === 'move') {

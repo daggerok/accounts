@@ -305,7 +305,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
 
       {/* under Income (owner 2026-12-02: "move Near a 52-week high or low below Income") */}
       <Card id="near52" pulse={mark(n52.highs.map((p) => p.symbol), n52.lows.map((p) => p.symbol))} title={t('Near a 52-week high or low')}
-        tools={<Toggle value={pr.rangeBy} label={t('Range distance in')} a={{ value: 'pct', text: '%', title: t('Range distance in %') }} b={{ value: 'usd', text: '$', title: t('Range distance in $') }}
+        bigTools={<Toggle value={pr.rangeBy} label={t('Range distance in')} a={{ value: 'pct', text: '%', title: t('Range distance in %') }} b={{ value: 'usd', text: '$', title: t('Range distance in $') }}
           onChange={(v) => animate(() => setPrefs({ rangeBy: v }))} />} expand={<RangeTable highs={n52.highs} lows={n52.lows} by={pr.rangeBy} />}>
         {n52.highs.length || n52.lows.length ? (
           <div className="flex flex-col gap-2 text-sm">
