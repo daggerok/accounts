@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
-import { beforeEach, describe, expect, test } from 'bun:test';
+import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { SheetsClient } from '../../shared/sheets/client';
 import { fakeSheets, sheetState } from '../../shared/sheets/fake-sheets';
 import { SECTOR_PE_TAB } from '../../shared/sector-pe';
@@ -99,11 +99,21 @@ describe('syncSectorPe', () => {
 
 describe('autoSectorPe and the notices', () => {
   beforeEach(() => { resetSectorPeThrottle(); notices.set([]); notifyOn.set(true); });
+  // the stores are shared by every test file of the run: a popup left in `notices` takes the first Esc of the next file
+  // that draws the App (ui/Notices.tsx), so the guide test's Esc did not close its window on CI (2026-12-18)
+  let ownStorage: unknown = null;
+  afterAll(() => {
+    notices.set([]);
+    notifyOn.set(false);
+    const g = globalThis as { localStorage?: unknown };
+    if (ownStorage && g.localStorage === ownStorage) delete g.localStorage;
+  });
   test('the feed is asked at most every 5 minutes and one run at a time', async () => {
     const { client, store } = setup();
     let asked = 0;
     const fetcher = async () => { asked += 1; return new Response('{}', { status: 404 }); };
-    (globalThis as { localStorage?: unknown }).localStorage ??= store;
+    const g = globalThis as { localStorage?: unknown };
+    if (g.localStorage == null) { g.localStorage = store; ownStorage = store; }
     const seen: string[] = [];
     await Promise.all([autoSectorPe(() => client, (r) => seen.push(r.kind), 1_000_000, fetcher), autoSectorPe(() => client, (r) => seen.push(r.kind), 1_000_000, fetcher)]);
     await autoSectorPe(() => client, (r) => seen.push(r.kind), 1_000_000 + 60_000, fetcher);

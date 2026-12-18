@@ -1,7 +1,10 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
-import { expect, test } from 'bun:test';
+import { afterAll, expect, test } from 'bun:test';
 import { gutterSides, parseSides, saveSides, toggleSide } from './gutter-sides';
+
+// the store is shared by every test file of the run: leave the default sides behind, not the empty choice of the last test
+afterAll(() => gutterSides.set(parseSides(null)));
 
 test('right and bottom by default, an empty choice means no bars, unknown words are dropped', () => {
   expect(parseSides(null)).toEqual(['right', 'bottom']);

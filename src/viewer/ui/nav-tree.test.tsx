@@ -168,11 +168,12 @@ test('the app: Work in the tree once Workforce is read; Work alone shows only Ta
 test('the app with nothing read: #notices still shows the map (a first setup has notices too)', async () => {
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
-  const { adpHistory, workforce } = await import('../app/data');
+  const { adpHistory, workforce, dataset } = await import('../app/data');
   const { routeView } = await import('../app/route');
   const { App } = await import('./App');
   adpHistory.set(null);
   workforce.set(null);
+  dataset.set({ ds: null, source: null, error: null }); // "nothing read" means no Fidelity copy left by another file either
   routeView.set({ kind: 'notices' });
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
