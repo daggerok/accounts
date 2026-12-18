@@ -3,6 +3,7 @@
 import type { Position } from '../../shared/model';
 import { windowRange, type RangeWindow } from '../../shared/price-ranges';
 import { bySymbol, near, securities } from './derive';
+import { signedPct, signedUsd } from './format';
 
 /** where a price sits between a low and a high, 0..1, or null (a missing end, or no room between them) */
 export const posIn = (last?: number, low?: number, high?: number): number | null =>
@@ -42,6 +43,17 @@ export function range52Pct(p: Position): { fromLow: number; fromHigh: number } |
 export function range52Usd(p: Position): { fromLow: number; fromHigh: number } | null {
   if (rangePos(p) === null) return null;
   return { fromLow: p.lastPrice! - p.low52!, fromHigh: p.lastPrice! - p.high52! };
+}
+
+/**
+ * The distance a ticker shows on the 52-week card and in the window columns: `high` = from the 52-week high, `low` =
+ * from the low, as a signed % or as signed dollars; "--" without a range
+ */
+export function rangeDistance(p: Position, side: 'high' | 'low', by: 'pct' | 'usd'): string {
+  const d = by === 'usd' ? range52Usd(p) : range52Pct(p);
+  if (!d) return signedPct(null);
+  const n = side === 'high' ? d.fromHigh : d.fromLow;
+  return by === 'usd' ? signedUsd(n) : signedPct(n);
 }
 
 /** near a 52-week high or low (within `within` of the range) */

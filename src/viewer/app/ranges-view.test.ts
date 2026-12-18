@@ -9,7 +9,7 @@ import { positionColumn, sortPositions } from './position-columns';
 import { allocation, positionsIn } from './derive';
 import { payoutTotal, upcomingDividends } from './dividends';
 import { payoutParts } from './drip';
-import { near52, posIn, range52Pct, range52Usd, rangePos, rangeRows, windowOf, windowPct, windowPos } from './ranges-view';
+import { near52, posIn, rangeDistance, range52Pct, range52Usd, rangePos, rangeRows, windowOf, windowPct, windowPos } from './ranges-view';
 
 const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: 't' });
 
@@ -93,4 +93,13 @@ test('a range column in percent (52W range % = the 1Y window): where the last pr
   expect(windowPct({ ...p, lastPrice: 25 }, '1W')).toBe(0);
   expect(windowPct({ ...p, lastPrice: 24 }, '1W')).toBe(0);
   expect(windowPct({ ...p, lastPrice: 27.5 }, '1W')).toBeCloseTo(50);
+});
+
+test('rangeDistance: from the high or the low, in % or in $, -- without a range', () => {
+  const p = { ...positionsIn(ds, ds.accounts)[1]!, lastPrice: 55, low52: 40, high52: 60 };
+  expect(rangeDistance(p, 'high', 'usd')).toBe('-$5.00');
+  expect(rangeDistance(p, 'low', 'usd')).toBe('+$15.00');
+  expect(rangeDistance(p, 'high', 'pct')).toBe('-8.33%');
+  expect(rangeDistance(p, 'low', 'pct')).toBe('+37.50%');
+  expect(rangeDistance({ ...p, low52: undefined }, 'high', 'pct')).toBe('--');
 });
