@@ -5,7 +5,7 @@ import { expect, test } from 'bun:test';
 import { ROWS, SIDEBAR } from '../../shared/fixtures/grid';
 import type { Account } from '../../shared/model';
 import { buildDataset } from '../../shared/parse';
-import { groupsOf, moveAccount, moveChip, moveGroup, orderAccounts, sortAccounts, stepMove } from './account-order';
+import { glLastOf, groupsOf, moveAccount, moveChip, moveGroup, orderAccounts, sortAccounts, stepMove } from './account-order';
 
 const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: 't' });
 
@@ -60,4 +60,13 @@ test('a chip moved on the strip as the owner\'s order: accounts within their gro
   expect(moveChip(d, 'fidelity:B', 'fidelity:A')).toEqual({ accountOrder: ['B', 'A', 'R1'] });
   expect(moveChip(d, 'group:fidelity/Retirement', 'group:fidelity/Investment')).toEqual({ groupOrder: ['Retirement', 'Investment'] });
   expect(moveChip(d, 'fidelity:A', 'group:fidelity/Retirement')).toBeNull();
+});
+
+test('glLastOf: the sorted unit of a gain column goes last, % otherwise', () => {
+  expect(glLastOf('todayUsd', 'daily')).toBe('usd');
+  expect(glLastOf('todayUsd', 'total')).toBe('pct');
+  expect(glLastOf('totalUsd', 'total')).toBe('usd');
+  expect(glLastOf('todayPct', 'daily')).toBe('pct');
+  expect(glLastOf('value', 'daily')).toBe('pct');
+  expect(glLastOf('beta', 'total')).toBe('pct');
 });

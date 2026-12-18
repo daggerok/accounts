@@ -8,7 +8,7 @@ const said = (names: string[], site?: 'fidelity' | 'adp') => lines(updateWords(n
 
 test('a heading, then one line a card (owner 2026-12-09: "where is our list items?")', () => {
   expect(said(['Movers', 'Income'], 'fidelity')).toEqual(['Updated on this page:', 'Movers', 'Income']);
-  const six = ['Accounts', 'Sector allocation', 'Security type allocation', 'Your top and bottom movers', 'Near a 52-week high or low', 'Income'];
+  const six = ['Accounts', 'Sector allocation', 'Security type allocation', 'Top & bottom movers', 'Near a 52-week high or low', 'Income'];
   expect(said(['Fidelity', ...six], 'fidelity')).toHaveLength(1 + 6);
 });
 

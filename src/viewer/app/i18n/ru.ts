@@ -195,7 +195,7 @@ export const RU: Record<string, string> = {
   'Cost basis': 'Себестоимость',
   'Cash (core)': 'Кэш (core)',
   'Pending activity': 'Операции в обработке',
-  'Your top and bottom movers': 'Лидеры роста и падения',
+  'Top & bottom movers': 'Лидеры роста и падения',
   'No price changes yet today': 'Сегодня цены ещё не менялись',
   Income: 'Доход',
   'Estimated annual income': 'Ожидаемый годовой доход',
