@@ -11,9 +11,9 @@ import { useOutsidePress } from './useOutsidePress';
 // page (owner 2026-12-03: "do not move whole page content when we open settings ... slide down like now, but on top of
 // current site ... less blinks and jumps"), so the tabs, the cards and the tables stay where they are and measure nothing
 // again. It takes no room (a sticky box of no height under the navbar), is as tall as its content up to the footer strip
-// and scrolls inside past that. ⚙️, ✕, Esc and a press on the page under it close it. `tools` sit right after the title
+// and scrolls inside past that. ⚙️, ✕, Esc and a press on the page under it close it. `tools` sit right after the title, `endTools` right before the ✕
 // (the Settings resets, owner 2026-11-24). Above the gutter scrollbars (z 15), under the ⤢ windows (z 50) and the 🔔 popups (z 60), the ladder is ui/layers.ts
-export function SlidePanel({ open, title, icon, onClose, id, children, tools }: { open: boolean; title: string; icon?: string; onClose: () => void; id: string; children?: React.ReactNode; tools?: React.ReactNode }) {
+export function SlidePanel({ open, title, icon, onClose, id, children, tools, endTools }: { open: boolean; title: string; icon?: string; onClose: () => void; id: string; children?: React.ReactNode; tools?: React.ReactNode; endTools?: React.ReactNode }) {
   const box = useRef<HTMLElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState<number | undefined>(undefined);
@@ -87,7 +87,10 @@ export function SlidePanel({ open, title, icon, onClose, id, children, tools }: 
               </div>
               {/* the same corner ✕ as the ⤢ windows (owner 2026-12-14: "ugly spacing ... not fixed as i wanted", follow Zoom): its
                   stroke ends at the head's padding, in line with the chevrons below */}
-              <button type="button" className={`${CORNER_BUTTON} order-2 !ml-auto`} title={t('Close')} aria-label={t('Close')} onClick={onClose}><CloseIcon /></button>
+              <div className="order-2 !ml-auto flex items-center gap-3">
+                {endTools}
+                <button type="button" className={CORNER_BUTTON} title={t('Close')} aria-label={t('Close')} onClick={onClose}><CloseIcon /></button>
+              </div>
             </div>
             {/* its scrollbar runs in the gutter right of the panel, like the page's and the tables' (owner 2026-12-03: "our
                 configuration should be applied to the whole site"), drawn in this layer so the halo does not cover it */}

@@ -70,7 +70,7 @@ export interface Prefs {
   screenDrafts: Record<string, ScreenDef>; // the edits of a screen kept in the browser until Save or Reset, by screen id
   screenShared: SharedScreen | null; // a screen opened from a link or a file, first in the list until Save as or Dismiss (app/screen-share.ts)
   screenPick: string[]; // the screens selected together in the Screens panel, in the order of selection (owner 2026-12-16)
-  screenOp: ScreenOp; // how they join: ALL (AND) or ANY (OR)
+  screenOp: ScreenOp; // how they join: AND or OR
   screenTree: FilterGroupNode | null; // the part of the applied screen that is not plain header filters (app/screens.ts splitTree): its groups, ! and OR; null without one
   dividendsWindow: DivWindow; // how far the upcoming dividends look ahead
   dividendsWhen: DivWhen; // the dividends card: upcoming or paid

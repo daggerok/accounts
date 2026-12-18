@@ -220,7 +220,7 @@ export function clearedView(p: Pick<Prefs, 'screensOwn' | 'screenDrafts' | 'scre
   };
 }
 
-/** how several selected screens join: ALL (AND) or ANY (OR) */
+/** how several selected screens join: AND or OR */
 export type ScreenOp = 'AND' | 'OR';
 
 /** the screens selected together run as one view (owner 2026-12-16: "run 2 and / or more in the same run"): the trees under one
