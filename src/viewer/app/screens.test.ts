@@ -4,7 +4,7 @@
 import { expect, test } from 'bun:test';
 import { RU } from './i18n/ru';
 const SORT = { key: 'marketCap', dir: -1 } as const; // the sort Positions has when the screen sets none
-import { addShown, allScreens, appliedScreens, comboDef, pickAlias, NO_TRAP_DEF, TRAP_DEF, asDef, clearedView, takeBefore, appliedScreen, asDrafts, asOwn, cleanName, defOf, DRIPS_DEF, K1_DEF, dropShown, liveTree, newOwnId, READY_SCREENS, sameDef, screenApplied, splitTree, tabAlias, type Screen, type ScreenDef, ALIAS_MAX, treeOfFilters, viewOf, withDraft } from './screens';
+import { canResetPills, resetPills, addShown, allScreens, appliedScreens, comboDef, pickAlias, NO_TRAP_DEF, TRAP_DEF, asDef, clearedView, takeBefore, appliedScreen, asDrafts, asOwn, cleanName, defOf, DRIPS_DEF, K1_DEF, dropShown, liveTree, newOwnId, READY_SCREENS, sameDef, screenApplied, splitTree, tabAlias, type Screen, type ScreenDef, ALIAS_MAX, treeOfFilters, viewOf, withDraft } from './screens';
 import { buildRegistry, columnRule, treeNeeds } from './screen-predicates';
 import { countTree } from './screen-universe';
 import { positionColumn } from './position-columns';
@@ -370,4 +370,13 @@ test('Clear Filters after a combination turns its columns off again and clears t
   expect(out.screenTree).toBeNull();
   expect(out.hidden?.slice().sort()).toEqual(hidden.slice().sort());
   expect(out.sort).toEqual(std.sort);
+});
+
+test('the reset button: off with nothing selected, one press empties a selection of one or of several', () => {
+  const all = READY_SCREENS();
+  expect(canResetPills([])).toBe(false);
+  expect(canResetPills(all.slice(0, 1))).toBe(true);
+  expect(resetPills(all.slice(0, 1))).toEqual([]);
+  expect(canResetPills(all.slice(0, 3))).toBe(true);
+  expect(resetPills(all.slice(0, 3))).toEqual([]);
 });

@@ -223,6 +223,11 @@ export function clearedView(p: Pick<Prefs, 'screensOwn' | 'screenDrafts' | 'scre
 /** how several selected screens join: AND or OR */
 export type ScreenOp = 'AND' | 'OR';
 
+/** The ↺ button of the panel head (owner 2026-12-18): it takes every selected screen out at once. Nothing selected: nothing to
+ * reset, the button is off. The reset is the same as taking the last pill out by hand (Positions goes back through clearedView) */
+export const canResetPills = (selected: readonly Screen[]): boolean => selected.length > 0;
+export const resetPills = (_selected: readonly Screen[]): Screen[] => [];
+
 /** the screens selected together run as one view (owner 2026-12-16: "run 2 and / or more in the same run"): the trees under one
  * root with the operator (shared/filter-combine.ts), the sort of the FIRST selected, the columns of all of them in the order of
  * selection without repeats. One screen is itself. It is a view, never a saved screen */
