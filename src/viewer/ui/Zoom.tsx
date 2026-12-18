@@ -4,6 +4,7 @@ import { finePointer, openingFocus, trapIndex } from '../app/focus';
 import { t } from '../app/i18n';
 import { frameKeys } from './frameKeys';
 import { CORNER_BUTTON, CloseIcon } from './icons';
+import { GutterScrollbars } from './GutterScrollbars';
 import { Z } from './layers';
 
 // A card or a chart drawn big on top of the page (owner 2026-11-23: maximize and minimize for every plate where it makes
@@ -64,6 +65,7 @@ export function Zoom({ open, title, onClose, children, tools, origin, heading, f
   const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   useEffect(() => { if (open) { setMounted(true); setOpened(true); } }, [open]);
   useLayoutEffect(() => {
     const p = panel.current;
@@ -166,7 +168,9 @@ export function Zoom({ open, title, onClose, children, tools, origin, heading, f
             <button ref={closeButton} type="button" className={`${CORNER_BUTTON} order-2 !ml-auto ${!tools ? '' : flow ? 'sm:order-3' : 'sm:order-3 sm:!-ml-1'}`} title={t('Close')} aria-label={t('Close')} onClick={onClose}><CloseIcon /></button>
           )}
         </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto" data-zoom-body>{children}</div>
+        {/* the body's own bars are hidden and drawn in the window's gutters like every table's (ui/GutterScrollbars.tsx) */}
+        <GutterScrollbars box={body} frame={panel} />
+        <div ref={body} className="scrollbar-hidden flex min-h-0 flex-1 flex-col gap-3 overflow-auto" data-zoom-body>{children}</div>
       </div>
     </div>
   ), document.body);

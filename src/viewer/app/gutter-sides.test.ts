@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { afterAll, expect, test } from 'bun:test';
-import { gutterSides, parseSides, saveSides, toggleSide } from './gutter-sides';
+import { gutterSides, parseSides, saveSides, showsBar, toggleSide } from './gutter-sides';
 
 // the store is shared by every test file of the run: leave the default sides behind, not the empty choice of the last test
 afterAll(() => gutterSides.set(parseSides(null)));
@@ -29,4 +29,16 @@ test('a choice is shown at once and kept as the sides joined by commas', () => {
   saveSides([], { setItem: (k, v) => { kept[k] = v; } });
   expect(kept['accounts.scrollbars']).toBe('');
   expect(parseSides(kept['accounts.scrollbars'])).toEqual([]);
+});
+
+test('showsBar: a pinned box keeps its own side while any down-scrolling side is on, bottom and top follow the sides', () => {
+  const dflt = parseSides(null); // right, bottom
+  expect([showsBar(dflt, 'v'), showsBar(dflt, 'l'), showsBar(dflt, 'h'), showsBar(dflt, 't')]).toEqual([true, false, true, false]);
+  // the left list of Movers: its bar is the left one even though the left side is off; the right list keeps the right one
+  expect([showsBar(dflt, 'l', 'left'), showsBar(dflt, 'v', 'left')]).toEqual([true, false]);
+  expect([showsBar(dflt, 'v', 'right'), showsBar(dflt, 'l', 'right')]).toEqual([true, false]);
+  // no side scrolls down: nothing pinned is drawn; bottom still follows the sides
+  expect(showsBar(['bottom'], 'l', 'left')).toBe(false);
+  expect(showsBar([], 'v', 'right')).toBe(false);
+  expect(showsBar(['bottom'], 'h', 'left')).toBe(true);
 });

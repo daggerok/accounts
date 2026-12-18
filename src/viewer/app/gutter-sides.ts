@@ -29,3 +29,16 @@ export function saveSides(sides: GutterSide[], to: Pick<Storage, 'setItem'> | un
   gutterSides.set(sides);
   try { to?.setItem(SIDES_KEY, sides.join(',')); } catch { /* private window */ }
 }
+
+/**
+ * Whether the bar of one direction is drawn. `pin` keeps a down-scrolling box on one side whatever the sides say (the two
+ * lists of the Movers window: the left list's bar stands in the left gutter, the right one's in the right gutter, never
+ * between the columns); it still goes away when no side scrolls down at all (all off, or only bottom and top)
+ */
+export type BarDir = 'v' | 'l' | 'h' | 't';
+const BAR_SIDE: Record<BarDir, GutterSide> = { v: 'right', l: 'left', h: 'bottom', t: 'top' };
+export function showsBar(sides: readonly GutterSide[], dir: BarDir, pin?: 'left' | 'right'): boolean {
+  if (!pin || dir === 'h' || dir === 't') return sides.indexOf(BAR_SIDE[dir]) >= 0;
+  if (dir !== (pin === 'left' ? 'l' : 'v')) return false;
+  return sides.indexOf('left') >= 0 || sides.indexOf('right') >= 0;
+}
