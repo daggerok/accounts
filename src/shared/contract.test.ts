@@ -5,7 +5,7 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { CLAUSES, brokenProblems, checkBalanceHistory, checkTransactions, checkGridRows, checkPage, describe, findingsOf, mergeReport, shouldStore, type Finding } from './contract';
+import { CLAUSES, brokenProblems, checkBalanceHistory, checkTransactions, checkGridRows, checkPage, describe, findingsOf, leftOutFindings, mergeReport, shouldStore, type Finding } from './contract';
 import { ROWS } from './fixtures/grid';
 
 beforeAll(() => GlobalRegistrator.register({ url: 'https://digital.fidelity.com/ftgw/digital/portfolio/positions' }));
@@ -100,4 +100,12 @@ test('shouldStore: a lost field or a changed percent unit stops the store, a mis
   expect(shouldStore(checkGridRows(overview))).toBe(true);
   expect(shouldStore(checkGridRows(clone()))).toBe(true);
   expect(shouldStore([{ id: 'grid.view', level: 'error', problem: 'x' }, { id: 'grid.fields', level: 'warning', problem: 'y' }])).toBe(true);
+});
+
+test('places the page reader left out as the grid\'s own objects make one warning that names them, and never block the store', () => {
+  expect(leftOutFindings(undefined)).toEqual([]);
+  expect(leftOutFindings([])).toEqual([]);
+  const f = leftOutFindings(['lots.params', 'grid', 7, '']);
+  expect(f).toEqual([{ id: 'grid.api', level: 'warning', problem: "left out of the rows as the grid's own objects, not data: lots.params, grid" }]);
+  expect(shouldStore(f)).toBe(true);
 });
