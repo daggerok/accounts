@@ -2,6 +2,8 @@
 /// <reference lib="esnext" />
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { brokenProblems, checkGridRows } from '../shared/contract';
+import { fidelityChanged } from '../shared/notice-words';
 import { PAGE_TAG, askGrid, pageReader } from './inject';
 
 beforeAll(() => { GlobalRegistrator.register({ url: 'https://digital.fidelity.com/ftgw/digital/portfolio/positions' }); });
@@ -133,4 +135,83 @@ test('a field of a row that leads back to the row goes alone, the row and its ot
   expect(back.after).toBe('kept');
   expect(back.deep).toEqual({ a: { b: { c: { d: { e: { f: {} } } } } } });
   expect(answer.left).toEqual(['node', 'deep.a.b.c.d.e.f.g']);
+});
+
+// The Closed positions view of the same page (owner 2026-12-18: the toast "Fidelity changed something this script reads:
+// no ACCOUNT rows; POSITION.qty is gone; POSITION.lstPrc is gone; POSITION.curVal is gone"). Its grid in the shape seen
+// live that day (made-up accounts and amounts): an account group node without a row kind, rows of realized gains whose
+// money cells are cstBasCloPos, proceedsAmt, stGL, ltGL, totGLCloPos, an empty one { val: '', disp: '--' }
+const money = (val: number | '', disp: string) => ({ val, disp });
+const closedGrid = (): Array<Record<string, unknown>> => [
+  { actNum: 'Z11111111', actNam: 'Demo', eligible: true, stGL: money('', '--'), ltGL: money(1.5, '+$1.50'), totGLCloPos: money(1.5, '+$1.50'), meta: { acctType: 'Brokerage' } },
+  {
+    rowType: 'POSITION', actNum: 'Z11111111', actNam: 'Demo', sym: { name: 'DEMO', desc: 'DEMO INC', cusip: '000000000' },
+    meta: { isEligibleForLots: true, acctType: 'Brokerage', isTradable: true, rowId: 'r1' },
+    cstBasCloPos: money(10, '$10.00'), proceedsAmt: money(11.5, '$11.50'), stGL: money('', '--'), ltGL: money(1.5, '+$1.50'), totGLCloPos: money(1.5, '+$1.50'),
+  },
+  { rowType: 'ACCOUNT_TOTAL', actNum: 'Z11111111', actNam: 'Demo', cstBasCloPos: money(10, '$10.00'), proceedsAmt: money(11.5, '$11.50'), stGL: money('', '--'), ltGL: money(1.5, '+$1.50'), totGLCloPos: money(1.5, '+$1.50') },
+  { rowType: 'NO_CLOSED_POSITIONS', actNum: 'Z22221111', actNam: 'Demo 2' },
+  { rowType: 'SPACER' },
+  { rowType: 'GRAND_TOTAL', stGL: money('', '--'), ltGL: money(1.5, '+$1.50'), totGLCloPos: money(1.5, '+$1.50') },
+];
+const positionsGrid = (): Array<Record<string, unknown>> => [
+  { rowType: 'ACCOUNT', actNum: 'Z11111111', actNam: 'Demo', meta: { acctType: 'Brokerage' } },
+  { rowType: 'POSITION', actNum: 'Z11111111', sym: { name: 'DEMO', desc: 'DEMO INC' }, qty: money(2, '2'), lstPrc: money(5, '$5.00'), curVal: money(10, '$10.00') },
+];
+
+test('the cause: rows of the Closed positions view, read as positions, make exactly the toast the owner saw', () => {
+  const lines = fidelityChanged(brokenProblems(checkGridRows(closedGrid())));
+  expect(lines.slice(1, -1).map((w) => w.params?.error)).toEqual(['no ACCOUNT rows', 'POSITION.qty is gone', 'POSITION.lstPrc is gone', 'POSITION.curVal is gone']);
+});
+
+// what the reader answers when asked: the row kinds of a grid it read, and the views it named instead
+async function answer(): Promise<{ kinds: Array<string | undefined> | null; views: string[] }> {
+  let json: string | null = null;
+  const views: string[] = [];
+  let done: () => void = () => {};
+  const fenced = new Promise<void>((r) => { done = r; });
+  const on = (e: MessageEvent) => {
+    if (!e.data) return;
+    if (e.data.source === PAGE_TAG && e.data.type === 'grid') json = e.data.json as string;
+    else if (e.data.source === PAGE_TAG && e.data.type === 'view') views.push(String(e.data.view));
+    else if (e.data.source === `${PAGE_TAG}-ask`) window.postMessage({ source: FENCE }, location.origin);
+    else if (e.data.source === FENCE) done();
+  };
+  window.addEventListener('message', on);
+  askGrid();
+  await fenced;
+  window.removeEventListener('message', on);
+  // every reader started by the tests above listens too, so each view is named once per reader: kept once
+  return { kinds: json === null ? null : (JSON.parse(json) as Array<{ rowType?: string }>).map((r) => r.rowType), views: Array.from(new Set(views)) };
+}
+
+test('the Closed positions grid alone is never read: no rows go out (no alarm, nothing written), only the view is named', async () => {
+  document.body.innerHTML = '';
+  gridRow(closedGrid());
+  pageReader(PAGE_TAG);
+  expect(await answer()).toEqual({ kinds: null, views: ['closed'] });
+  // a view with no closed position at all is known by its NO_CLOSED_POSITIONS rows
+  document.body.innerHTML = '';
+  gridRow([{ rowType: 'NO_CLOSED_POSITIONS', actNum: 'Z11111111' }, { rowType: 'SPACER' }]);
+  expect((await answer()).kinds).toBeNull();
+});
+
+test('next to the Closed positions grid the positions grid is the one read', async () => {
+  document.body.innerHTML = '';
+  gridRow(closedGrid());
+  gridRow(positionsGrid());
+  pageReader(PAGE_TAG);
+  expect(await answer()).toEqual({ kinds: ['ACCOUNT', 'POSITION'], views: [] });
+});
+
+test('a real change of the positions grid still goes out and is still caught as "Fidelity changed"', async () => {
+  document.body.innerHTML = '';
+  const changed = positionsGrid();
+  delete changed[1]!.qty; // Fidelity renames or drops a field we read
+  gridRow(changed);
+  pageReader(PAGE_TAG);
+  expect((await answer()).kinds).toEqual(['ACCOUNT', 'POSITION']);
+  const problems = brokenProblems(checkGridRows(changed));
+  expect(problems).toContain('POSITION.qty is gone');
+  expect(problems).not.toContain('no ACCOUNT rows');
 });
