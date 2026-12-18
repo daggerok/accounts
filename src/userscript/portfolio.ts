@@ -26,7 +26,7 @@ import { betaRequest, betasDue, readBetas } from './beta-sync';
 import { feedlessOf, rangesDue, rangesRequest, readRanges } from './ranges-sync';
 import { closesDue, closesRequest, readCloses } from './closes-sync';
 import { parseClosesStore, sameCloses, trackedSymbols } from '../shared/closes';
-import { brokenProblems, checkBalanceHistory, checkGridRows, checkPage, checkTransactions, findingsOf, shouldStore, type Finding } from '../shared/contract';
+import { brokenProblems, checkBalanceHistory, checkGridRows, checkPage, checkTransactions, findingsOf, leftOutFindings, shouldStore, type Finding } from '../shared/contract';
 import { FORCE_READ_MS, WATCH_KEY, WATCH_REFRESH_MS, acceptRead, findRefreshButton, sheetsDue } from './watch';
 import { DUE_TICK_MS, historyDue, taxDue, txnsPlan } from './schedule';
 import { READS_KEY, accountsHere, markRead, oldestRead, readsOf, type ReadKind } from './here';
@@ -582,7 +582,7 @@ export function onPortfolio(): void {
       // the rows of each account against its total (review FT5): a warning, the read is still stored
       const gaps = reconcile(ds);
       ds.warnings.push(...gaps);
-      const r = report(GRID_CHECKS, checkGridRows(rows).concat(checkPage(document, onPositions()), gaps.map((problem): Finding => ({ id: 'grid.total', level: 'warning', problem }))));
+      const r = report(GRID_CHECKS, checkGridRows(rows).concat(leftOutFindings(e.data.left), checkPage(document, onPositions()), gaps.map((problem): Finding => ({ id: 'grid.total', level: 'warning', problem }))));
       // only what this read checked: a finding of another page (an old sign-in one) is not a change of the grid
       const mine = findingsOf(r.findings, GRID_CHECKS);
       // Fidelity's own outage banner on the page: a temporary problem of the source, never "Fidelity changed"

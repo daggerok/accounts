@@ -42,6 +42,54 @@ export function pageReader(tag: string): void {
     }
     return best;
   };
+  // The copy that goes out holds data only (owner 2026-12-18, the Closed positions view: "Page read failed: TypeError:
+  // Converting circular structure to JSON ... property 'context' -> object with constructor 'zr' --- property 'beans'
+  // closes the circle"): a row there carried a piece of ag-grid itself, its beans whose context points back to them.
+  // Fidelity's rows come from its JSON answers, and JSON has no circles: an object on a circle is the page's machinery,
+  // left out whole (the first object of the circle under the row: the beans, not only the field that closes it), and so
+  // is anything deeper than DEEP levels. Each place left out is named in `left`, so nothing is dropped unseen. The rest
+  // goes as JSON.stringify writes it: own fields, functions and undefined left out, a Date as its JSON text. Data sits
+  // 5 levels deep at most (meta.distributionEvents.dividend.exDate.val); parse.ts flattens 4 levels of objects
+  const DEEP = 8;
+  type Walk = { left: string[]; bad: object[]; path: object[]; cut: object | null };
+  const note = (w: Walk, at: string) => { if (w.left.indexOf(at) < 0 && w.left.length < 20) w.left.push(at); };
+  const copy = (v: unknown, at: string, depth: number, w: Walk): unknown => {
+    if (v === null || typeof v === 'string' || typeof v === 'boolean') return v;
+    if (typeof v === 'number') return isFinite(v) ? v : null;
+    if (typeof v !== 'object') return undefined; // a function, undefined, a symbol: JSON leaves them out too
+    const json = (v as { toJSON?: () => unknown }).toJSON;
+    if (typeof json === 'function') return copy(json.call(v), at, depth, w);
+    if (w.bad.indexOf(v) >= 0 || depth >= DEEP) { note(w, at); return undefined; }
+    // a circle: unwind to the object it comes back to, everything on the way is machinery
+    if (w.path.indexOf(v) >= 0) { w.cut = v; return undefined; }
+    w.path.push(v);
+    const list = Array.isArray(v);
+    const keys = list ? null : Object.keys(v);
+    const n = list ? (v as unknown[]).length : keys!.length;
+    const out: unknown[] | Record<string, unknown> = list ? [] : {};
+    for (let i = 0; i < n; i++) {
+      const k = list ? '' : keys![i]!;
+      const place = list ? at : at ? `${at}.${k}` : k;
+      const c = copy(list ? (v as unknown[])[i] : (v as Record<string, unknown>)[k], place, depth + 1, w);
+      // a field of the row that leads back to the row: only that field goes, the row stays
+      if (w.cut === v && depth === 0) { note(w, place); w.cut = null; continue; }
+      if (w.cut) break;
+      if (list) (out as unknown[]).push(c === undefined ? null : c);
+      else if (c !== undefined) (out as Record<string, unknown>)[k] = c;
+    }
+    w.path.pop();
+    if (!w.cut) return out;
+    w.bad.push(v);
+    if (w.cut === v) { w.cut = null; note(w, at); }
+    return undefined;
+  };
+  /** the rows as plain data, and the places left out as machinery */
+  const plain = (rows: Array<Record<string, Cell>>): { rows: unknown[]; left: string[] } => {
+    const w: Walk = { left: [], bad: [], path: [], cut: null };
+    const out: unknown[] = [];
+    rows.forEach((r) => { const c = copy(r, '', 0, w); if (c !== undefined) out.push(c); });
+    return { rows: out, left: w.left };
+  };
   const filled = (c: Cell) => !!c && c.val !== undefined && c.val !== null && c.val !== '--';
   const signature = (rows: Array<Record<string, Cell>>): string => {
     let value = 0;
@@ -63,7 +111,8 @@ export function pageReader(tag: string): void {
       if (!force && (sig !== seen || sig === posted)) { seen = sig; return; }
       seen = sig;
       posted = sig;
-      window.postMessage({ source: tag, type: 'grid', json: JSON.stringify(rows), forced: force }, location.origin);
+      const data = plain(rows);
+      window.postMessage({ source: tag, type: 'grid', json: JSON.stringify(data.rows), left: data.left, forced: force }, location.origin);
     } catch (e) {
       window.postMessage({ source: tag, type: 'error', message: String(e).slice(0, 300) }, location.origin);
     }

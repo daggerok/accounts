@@ -144,6 +144,13 @@ const FATAL_CHECKS = ['grid.api', 'grid.rowTypes', 'grid.fields', 'grid.percents
 /** false when a read has an error of a check in FATAL_CHECKS (a renamed field would blank the stored copy); warnings and the other checks never stop a store */
 export const shouldStore = (findings: readonly Finding[]): boolean => !findings.some((f) => f.level === 'error' && FATAL_CHECKS.indexOf(f.id) >= 0);
 
+/** the places of the grid rows the page reader left out as ag-grid's own objects (inject.ts `left`): one warning for
+ * ⚙️, so a field that goes missing that way is seen; nothing when none was left out */
+export function leftOutFindings(left: unknown): Finding[] {
+  const names = Array.isArray(left) ? left.filter((x): x is string => typeof x === 'string' && x !== '') : [];
+  return names.length ? [{ id: 'grid.api', level: 'warning', problem: `left out of the rows as the grid's own objects, not data: ${names.join(', ')}` }] : [];
+}
+
 /** a stored report for the viewer and the panel */
 export interface Report { at: string; checked: string[]; findings: Finding[] }
 
