@@ -3,7 +3,7 @@ import { ENTER_MS, ENTER_RISE, LEAVE_MS, MOVE_MS, ROWS_EASING, planRows } from '
 
 /** where rows never move: anything marked data-no-motion */
 const SKIP = '[data-no-motion]';
-const KEY = 'data-row-key';
+const ROW_ATTR = 'data-row-key';
 
 interface Seen { top: number; clone: HTMLElement; widths: number[]; table: HTMLElement }
 
@@ -34,13 +34,13 @@ export function createRowsMotion(box: HTMLElement): RowsMotion {
 
   const snapshot = (): Map<string, Seen> => {
     const out = new Map<string, Seen>();
-    for (const el of box.querySelectorAll<HTMLElement>(`[${KEY}]`)) {
-      const key = el.getAttribute(KEY);
+    for (const el of box.querySelectorAll<HTMLElement>(`[${ROW_ATTR}]`)) {
+      const key = el.getAttribute(ROW_ATTR);
       const table = el.closest('table');
       if (!key || !table || el.closest(SKIP) || out.has(key)) continue;
       const clone = el.cloneNode(true) as HTMLElement;
-      clone.removeAttribute(KEY);
-      for (const inner of clone.querySelectorAll(`[${KEY}]`)) inner.removeAttribute(KEY);
+      clone.removeAttribute(ROW_ATTR);
+      for (const inner of clone.querySelectorAll(`[${ROW_ATTR}]`)) inner.removeAttribute(ROW_ATTR);
       clone.removeAttribute('id');
       out.set(key, { top: rowTop(el, table), clone, widths: [...el.children].map((c) => (c as HTMLElement).offsetWidth), table });
     }
@@ -75,8 +75,8 @@ export function createRowsMotion(box: HTMLElement): RowsMotion {
       const plan = planRows(new Map([...prev].map(([k, v]) => [k, v.top])), new Map([...next].map(([k, v]) => [k, v.top])));
       if (plan.size === 0) return;
       const rows = new Map<string, HTMLElement>();
-      for (const el of box.querySelectorAll<HTMLElement>(`[${KEY}]`)) {
-        const key = el.getAttribute(KEY);
+      for (const el of box.querySelectorAll<HTMLElement>(`[${ROW_ATTR}]`)) {
+        const key = el.getAttribute(ROW_ATTR);
         if (key && !rows.has(key)) rows.set(key, el);
       }
       for (const [key, motion] of plan) {
