@@ -47,7 +47,7 @@ function BetaBreakdownTable({ breakdown }: { breakdown: BetaBreakdown }) {
         {t('Beta {beta}, covers {pct} of the value; positions without a beta: {n}', { beta: betaNumber(breakdown.beta), pct: pct(breakdown.coverage * 100), n: breakdown.missing })}
       </p>
       <ZoomTable cols={COLS()} rows={breakdown.rows} name="beta-breakdown" className="w-full whitespace-nowrap text-sm" row={(r) => (
-        <tr key={keys.get(r) ?? r.symbol}className="border-t border-slate-100 dark:border-slate-800 [&>td]:px-2 [&>td]:py-1.5" data-beta-row={r.beta ? r.beta.source : 'none'}>
+        <tr key={keys.get(r) ?? r.symbol} data-row-key={keys.get(r) ?? r.symbol} className="border-t border-slate-100 dark:border-slate-800 [&>td]:px-2 [&>td]:py-1.5" data-beta-row={r.beta ? r.beta.source : 'none'}>
           <td className="font-semibold"><TickerButton symbol={r.symbol} /></td>
           <td className="max-w-[18rem] truncate text-xs text-muted" title={r.description}>{r.description}</td>
           <td className="num text-right">{usd(r.value)}</td>
@@ -82,7 +82,7 @@ function AccountsBetaTable({ mix }: { mix: AccountsBeta }) {
         {t('Beta {beta}, covers {pct} of the value; accounts without a beta: {n}', { beta: betaNumber(mix.beta), pct: pct(mix.coverage * 100), n: mix.missing })}
       </p>
       <ZoomTable cols={ACCOUNT_COLS()} rows={mix.rows} name="accounts-beta" className="w-full whitespace-nowrap text-sm" row={(r) => (
-        <tr key={r.account} className="border-t border-slate-100 dark:border-slate-800 [&>td]:px-2 [&>td]:py-1.5" data-beta-row={r.beta === null ? 'none' : 'account'}>
+        <tr key={r.account} data-row-key={r.account} className="border-t border-slate-100 dark:border-slate-800 [&>td]:px-2 [&>td]:py-1.5" data-beta-row={r.beta === null ? 'none' : 'account'}>
           <td className="font-semibold" title={r.account}>{r.name}</td>
           <td className="num text-right">{usd(r.value)}</td>
           <td className="num text-right">{r.weight === null ? DASH : pct(r.weight * 100)}</td>

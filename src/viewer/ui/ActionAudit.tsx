@@ -43,7 +43,7 @@ export function ActionAudit({ tree, ticked, open }: { tree: ScopeNode | null; ti
   return (
     <ZoomTable cols={cols} rows={rows} name="action-audit" sort={{ key: 'when', dir: -1 }} className="w-full text-sm"
       row={(r) => (
-        <tr key={`${r.action}|${r.scope}`} className="border-t border-slate-100 align-top dark:border-slate-800 [&>td]:px-2 [&>td]:py-1.5">
+        <tr key={`${r.action}|${r.scope}`} data-row-key={`${r.action}|${r.scope}`} className="border-t border-slate-100 align-top dark:border-slate-800 [&>td]:px-2 [&>td]:py-1.5">
           <td className="num whitespace-nowrap">{whenText(r.at)}</td>
           <td className="num whitespace-nowrap text-right">{agoText(now - r.at)}</td>
           <td className="whitespace-nowrap">{r.page}</td>

@@ -1,8 +1,9 @@
 /// <reference lib="esnext" />
-import { Suspense } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
 import type { Account, Dataset } from '../../shared/model';
 import type { AdpStore } from '../../shared/adp/mykplan';
 import type { TxnStore } from '../../shared/transactions';
+import { pageName, playsPageFade } from '../app/page-motion';
 import type { Page, RefTab } from '../app/pages';
 import type { Prefs } from '../app/prefs';
 import type { ScopeNode } from '../app/scope-tree';
@@ -41,8 +42,13 @@ const hintOf = (a: Account | null | undefined): string | undefined => (a ? [a.ty
 /** the page that is open: the notifications map, the site map, a reference copy or a page of the tree (was a seven-level ternary in App; review RE5) */
 export function PageSwitch(p: PageSwitchProps) {
   const { kind, page, reference, ds, adp, txns, accounts, refAccounts, facts, adpHidden, today } = p;
+  // another page fades in with a light lift (index.css .page-in, still under reduced motion); it does not wait for data
+  const name = pageName(kind, page, reference);
+  const before = useRef<string | null>(null);
+  const play = playsPageFade(before.current, name);
+  useEffect(() => { before.current = name; }, [name]);
   // a page whose chunk is still coming shows nothing for that moment (the tabs and the footer stay)
-  return <Suspense fallback={null}>{body()}</Suspense>;
+  return <div key={name} className={play ? 'flex flex-col page-in' : 'flex flex-col'}><Suspense fallback={null}>{body()}</Suspense></div>;
 
   function body() {
     if (kind === 'notices') return <NoticesMap />;

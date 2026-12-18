@@ -211,7 +211,7 @@ function IncomeTable({ view }: { view: TaxPageView }) {
   return (
     <ZoomTable cols={cols} rows={view.rows} name="tax-income-table" className="w-full whitespace-nowrap text-sm"
       row={(r) => (
-        <tr key={r.key} className={`border-t border-slate-100 dark:border-slate-800 [&>td]:px-2 [&>td]:py-1.5 ${r.total === 0 ? QUIET : ''}`} title={words[r.key].hint}>
+        <tr key={r.key} data-row-key={r.key} className={`border-t border-slate-100 dark:border-slate-800 [&>td]:px-2 [&>td]:py-1.5 ${r.total === 0 ? QUIET : ''}`} title={words[r.key].hint}>
           <td className={r.sub ? '!pl-6' : ''}>{words[r.key].name}</td>
           {r.byAccount.map((v, i) => <td key={i} className="num text-right">{usd(v)}</td>)}
           <td className="num text-right font-semibold">{usd(r.total)}</td>

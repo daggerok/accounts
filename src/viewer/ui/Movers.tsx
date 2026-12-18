@@ -15,7 +15,7 @@ import { TickerButton } from './TickerButton';
 // the bottom line up too. The $ and the (%) are two columns, each right-aligned, the one the movers are sorted by last
 // (owner 2026-12-17: "if we sort by $ then ... (+4.86%) +$3651.39")
 const MoverRow = ({ p, at, by }: { p: Position; at: 'card' | 'big'; by: 'pct' | 'usd' }) => (
-  <tr data-fit-row style={{ viewTransitionName: `mv-${at}-${p.symbol.replace(/\W/g, '_')}` } as React.CSSProperties}>
+  <tr data-fit-row data-row-key={p.symbol} style={{ viewTransitionName: `mv-${at}-${p.symbol.replace(/\W/g, '_')}` } as React.CSSProperties}>
     <td className="whitespace-nowrap py-1 pr-2 align-baseline font-semibold"><TickerButton symbol={p.symbol} p={p} /></td>
     <td className="w-full max-w-0 truncate py-1 align-baseline text-xs text-muted" title={p.description}>{p.description}</td>
     <GainLossParts as="td" usd={p.todayGl} pct={p.todayGlPct} last={by} classes={['py-1 pl-3 align-baseline', 'py-1 pl-1 align-baseline']} />

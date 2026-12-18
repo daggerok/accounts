@@ -35,6 +35,15 @@ export function range52Pct(p: Position): { fromLow: number; fromHigh: number } |
   return { fromLow: p.low52! > 0 ? (p.lastPrice! / p.low52! - 1) * 100 : 0, fromHigh: (p.lastPrice! / p.high52! - 1) * 100 };
 }
 
+/**
+ * The same distances in dollars: `fromLow` = last price - low (0 at the low, else positive), `fromHigh` = last price -
+ * high (0 at the high, else negative); null without a range
+ */
+export function range52Usd(p: Position): { fromLow: number; fromHigh: number } | null {
+  if (rangePos(p) === null) return null;
+  return { fromLow: p.lastPrice! - p.low52!, fromHigh: p.lastPrice! - p.high52! };
+}
+
 /** near a 52-week high or low (within `within` of the range) */
 export function near52(ps: Position[], within = 0.03): { highs: Position[]; lows: Position[] } {
   const s = securities(ps);
@@ -62,13 +71,13 @@ export function holdingOf(group: readonly Position[]): Holding {
 
 /**
  * The big 52-week table (owner 2026-11-24: "more info here"): one row per symbol over the shown accounts, shares, value
- * and total gain summed; where the price sits in the range and how far it is from the high and the low, in %
+ * and total gain summed; where the price sits in the range and how far it is from the high and the low, in % and in $
  */
-export interface RangeRow extends Holding { low52: number; high52: number; lastPrice: number; pos: number; fromHigh: number; fromLow: number }
+export interface RangeRow extends Holding { low52: number; high52: number; lastPrice: number; pos: number; fromHigh: number; fromLow: number; fromHighUsd: number; fromLowUsd: number }
 
 export function rangeRows(ps: Position[]): RangeRow[] {
   return bySymbol(ps.filter((p) => rangePos(p) !== null)).map((g) => {
     const p = g[0]!;
-    return { ...holdingOf(g), low52: p.low52!, high52: p.high52!, lastPrice: p.lastPrice!, pos: rangePos(p)!, ...range52Pct(p)! };
+    return { ...holdingOf(g), low52: p.low52!, high52: p.high52!, lastPrice: p.lastPrice!, pos: rangePos(p)!, ...range52Pct(p)!, fromHighUsd: range52Usd(p)!.fromHigh, fromLowUsd: range52Usd(p)!.fromLow };
   });
 }

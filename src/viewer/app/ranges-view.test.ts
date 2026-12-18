@@ -9,7 +9,7 @@ import { positionColumn, sortPositions } from './position-columns';
 import { allocation, positionsIn } from './derive';
 import { payoutTotal, upcomingDividends } from './dividends';
 import { payoutParts } from './drip';
-import { near52, posIn, range52Pct, rangePos, rangeRows, windowOf, windowPct, windowPos } from './ranges-view';
+import { near52, posIn, range52Pct, range52Usd, rangePos, rangeRows, windowOf, windowPct, windowPos } from './ranges-view';
 
 const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: 't' });
 
@@ -32,6 +32,10 @@ test('allocation, dividends, 52-week, sort and search', () => {
   expect(range52Pct(at(55, 40, 60))!.fromHigh).toBeCloseTo(-8.333, 2);
   expect(range52Pct(at(70, 10, 90))!.fromLow).toBeCloseTo(600);
   expect(range52Pct(at(70, 10, 90))!.fromHigh).toBeCloseTo(-22.222, 2);
+  expect(range52Usd(at(55, 40, 60))).toEqual({ fromLow: 15, fromHigh: -5 });
+  expect(range52Usd(at(90, 10, 90))).toEqual({ fromLow: 80, fromHigh: 0 });
+  expect(range52Usd({ ...ps[1]!, low52: undefined })).toBeNull();
+  expect(rangeRows([at(55, 40, 60)])[0]!.fromHighUsd).toBe(-5);
   expect(range52Pct(at(5, 0, 10))!.fromLow).toBe(0); // no low above 0: nothing to measure from
   expect(range52Pct({ ...ps[1]!, high52: undefined })).toBeNull();
   expect(near52(ps, 0.1).highs.map((p) => p.symbol)).toEqual(['AAAA']);
