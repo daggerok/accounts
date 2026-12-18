@@ -61,7 +61,7 @@ export function DividendsTable({ rows, ps, accounts }: { rows: Upcoming[]; ps: P
             </tbody>
             {shown.map(({ u: r, parts, drip, one, tax }) => (
               <tbody key={r.symbol} className="border-t border-slate-100 dark:border-slate-800">
-                <tr>
+                <tr data-row-key={r.symbol}>
                   <td><span className="font-semibold"><TickerButton symbol={r.symbol} /></span> <span className="inline-block max-w-[22rem] truncate align-bottom text-xs text-muted" title={r.description}>{r.description}</span></td>
                   <td className="text-slate-600 dark:text-slate-300">{one ? one.name : t('{n} accounts', { n: parts.length })}</td>
                   <td className="num">{siteDate(r.exDate)}</td>

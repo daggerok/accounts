@@ -59,6 +59,7 @@ export interface Prefs {
   summaryView: SummaryView; // Summary under a mix of Fidelity and the 401k: Combined (first, the owner's pick 2026-12-03) or Separate
   views: Record<string, 'bars' | 'pie'>; // each allocation card its own view (owner 2026-11-23: not one global switch)
   moversBy: 'pct' | 'usd'; // top and bottom movers by % or $
+  rangeBy: 'pct' | 'usd'; // the 52-week table's distances from the high and the low in % or $
   moversOf: Kind; // the movers of every security, only ETFs or only stocks
   incomeOf: Kind; // the income of every security, only ETFs or only stocks
   incomeSpans: Span[]; // the Income card's MTD QTD YTD shown (owner 2026-12-01, app/spans.ts)
@@ -119,7 +120,7 @@ export interface Prefs {
   totalAtBottom: boolean; // Positions: the account total as a row under each account; off (default) = in the account's header row (app/account-total.ts)
 }
 
-export const DEFAULT_PREFS: Prefs = { scope: [ROOT], tab: 'summary', navV: 2, sort: { key: 'marketCap', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), buySeen: [], columnsV: 18, columns: [], period: '1Y', views: {}, moversBy: 'pct', moversOf: 'all', incomeOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', positionsOf: 'all', screensOwn: [], screenBefore: null, screenDrafts: {}, screenShared: null, screenPick: [], screenOp: 'AND', screenTree: null, activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'MTD', dividendsWhen: 'upcoming', dividendsPastWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', mixPeriod: '1Y', balanceChart: {}, summaryView: 'combined', adpActivityPeriod: asActivityPeriod(undefined), fundamentalsView: 'page', fundamentalsIntervals: ['D'], fundamentalsBefore: [], fundamentalsSplit: {}, tvShield: true, noticesAt: 'top-right', fundamentalsOpen: '', fundamentalsStock: false, taxYear: '', noticesFilter: 'all', columnGroupsClosed: [], sweepNotices: false, trCheck: false, totalAtBottom: false, grandTotal: 'bottom' };
+export const DEFAULT_PREFS: Prefs = { scope: [ROOT], tab: 'summary', navV: 2, sort: { key: 'marketCap', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), buySeen: [], columnsV: 18, columns: [], period: '1Y', views: {}, moversBy: 'pct', rangeBy: 'pct', moversOf: 'all', incomeOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', positionsOf: 'all', screensOwn: [], screenBefore: null, screenDrafts: {}, screenShared: null, screenPick: [], screenOp: 'AND', screenTree: null, activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'MTD', dividendsWhen: 'upcoming', dividendsPastWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', mixPeriod: '1Y', balanceChart: {}, summaryView: 'combined', adpActivityPeriod: asActivityPeriod(undefined), fundamentalsView: 'page', fundamentalsIntervals: ['D'], fundamentalsBefore: [], fundamentalsSplit: {}, tvShield: true, noticesAt: 'top-right', fundamentalsOpen: '', fundamentalsStock: false, taxYear: '', noticesFilter: 'all', columnGroupsClosed: [], sweepNotices: false, trCheck: false, totalAtBottom: false, grandTotal: 'bottom' };
 const KEY = 'accounts.prefs';
 
 /** the navigation of the scope tree (owner 2026-12-03); prefs kept before it are moved over once */
@@ -173,6 +174,7 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
       summaryView: p.summaryView === 'separate' ? 'separate' : 'combined',
       views: p.views && typeof p.views === 'object' && !Array.isArray(p.views) ? p.views : {},
       moversBy: p.moversBy === 'usd' ? 'usd' : 'pct',
+      rangeBy: p.rangeBy === 'usd' ? 'usd' : 'pct',
       moversOf: asKind(p.moversOf),
       incomeOf: asKind(p.incomeOf),
       dividendsOf: asKind(p.dividendsOf),

@@ -62,7 +62,7 @@ const SLICE_COLS = (noted: boolean): (TypedColumn<Slice> & HeadColumn)[] => [
 function AllocationTable({ slices }: { slices: Slice[] }) {
   return (
     <ZoomTable cols={SLICE_COLS(slices.some((s) => !!s.note))} rows={slices} name="allocation-table" className="w-full text-sm [&_td]:px-2"
-      row={(s) => <tr key={s.name} className="border-b border-slate-100 dark:border-slate-800"><td className="py-1.5">{s.name}</td>{slices.some((x) => !!x.note) && <td className={`py-1.5 ${noteClass(s)}`}>{s.note ?? ''}</td>}<td className="num py-1.5 text-right">{usd(s.value)}</td><td className="num py-1.5 text-right text-muted">{pct(s.pct)}</td></tr>} />
+      row={(s) => <tr key={s.name} data-row-key={s.name} className="border-b border-slate-100 dark:border-slate-800"><td className="py-1.5">{s.name}</td>{slices.some((x) => !!x.note) && <td className={`py-1.5 ${noteClass(s)}`}>{s.note ?? ''}</td>}<td className="num py-1.5 text-right">{usd(s.value)}</td><td className="num py-1.5 text-right text-muted">{pct(s.pct)}</td></tr>} />
   );
 }
 
