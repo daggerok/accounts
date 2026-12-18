@@ -31,7 +31,7 @@ test('movers by % or $: the worst loser last; accounts sorted by the chosen meas
   expect(movers(ps, 2, 'pct').bottom.map((x) => x.symbol)).toEqual(['LOSS2', 'LOSS1']); // -2% then -9% at the very bottom
   expect(movers(ps, 2, 'usd').bottom.map((x) => x.symbol)).toEqual(['LOSS1', 'LOSS2']); // -$1 then -$20 at the very bottom
   // the big window passes Infinity: every gainer and every loser, none cut off
-  expect(movers(ps, Infinity, 'pct').top.map((x) => x.symbol)).toEqual(['BIGPCT', 'BIGUSD', 'MID']);
+  expect(movers(ps, Infinity, 'pct').top.map((x) => x.symbol)).toEqual(['BIGPCT', 'MID', 'BIGUSD']);
   expect(movers(ps, Infinity, 'pct').bottom.map((x) => x.symbol)).toEqual(['LOSS2', 'LOSS1']);
   const accs = [{ number: '1', name: 'a', group: 'g', balance: 10, todayGl: 5, todayGlPct: 50, totalGl: -1, totalGlPct: -10, asOf: 't' }, { number: '2', name: 'b', group: 'g', balance: 20, todayGl: 1, todayGlPct: 5, totalGl: 3, totalGlPct: 15, asOf: 't' }];
   expect(sortAccounts(accs, 'value').map((a) => a.number)).toEqual(['2', '1']);
