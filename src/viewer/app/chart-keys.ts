@@ -34,6 +34,22 @@ export function chartKey(e: KeyLike): ChartKey | null {
   }
 }
 
+/** the share of the way to the goal a glide frame covers: about ten frames (a sixth of a second) end to end */
+export const GLIDE_RATE = 0.28;
+
+/**
+ * One frame of the glide of a window toward its goal: each end moves a share of its way (at least one item, so it always
+ * arrives); the result stays a whole-item window, never shorter than one item
+ */
+export function glideToward(from: { from: number; to: number }, goal: { from: number; to: number }): { from: number; to: number } {
+  const move = (a: number, b: number): number => {
+    const d = b - a;
+    return d === 0 ? a : a + Math.sign(d) * Math.min(Math.abs(d), Math.max(1, Math.round(Math.abs(d) * GLIDE_RATE)));
+  };
+  const f = move(from.from, goal.from);
+  return { from: f, to: Math.max(f, move(from.to, goal.to)) };
+}
+
 /** a field takes the keys for itself */
 export function typing(target: EventTarget | null): boolean {
   const el = target as { tagName?: string; isContentEditable?: boolean } | null;
