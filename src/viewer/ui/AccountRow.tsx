@@ -3,7 +3,8 @@ import { t } from '../app/i18n';
 import { usd } from '../app/format';
 import type { AccountSort } from '../app/account-order';
 import { CardTitle } from './CardHead';
-import { GainLoss } from './GainLoss';
+import type { GlUnit } from '../app/gain-loss-parts';
+import { GainLossParts } from './GainLossParts';
 import { TRACK, radioKeys, segmentClass } from './Pills';
 
 type Num = number | undefined | null;
@@ -12,7 +13,10 @@ type Num = number | undefined | null;
 // (7 accounts)" at the bottom; the head row was dropped 2026-12-09, owner: "remove it, not needed, overwhelming", the sort pills name the columns): AccountsTable holds the columns, AccountRow is one account or the
 // grand total; AccountsHead is the column head row: the card's title and the sort options, each over its column. The columns follow the card's width, not the screen's (two Summary columns make a narrow card on a wide
 // screen): from 36rem every row is a subgrid of one table, so the columns line up from row to row; narrower, the Daily and
-// Total lines go under the name and the value with their names in front, so the name keeps its room
+// Total lines go under the name and the value with their names in front, so the name keeps its room.
+// Wide, the $ and the (%) of a gain are two sub-columns, each right-aligned, so both line up from row to row and the
+// head's options end at the right edge of the column they sort (owner 2026-12-17: "fix allignments"); the columns have no
+// gap of their own, each cell pads its left side: 8 px between columns, a space's 4 px between the $ and the (%)
 const cell = 'text-right whitespace-nowrap';
 const label = 'mr-1.5 text-muted @xl:hidden';
 
@@ -23,7 +27,7 @@ const label = 'mr-1.5 text-muted @xl:hidden';
 export function AccountsTable({ children }: { children: ReactNode }) {
   return (
     <div className="@container">
-      <div className="grid grid-cols-1 gap-x-3 @xl:gap-x-2 divide-y divide-slate-100 @xl:divide-y-0 @xl:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto] dark:divide-slate-800" data-accounts-table>{children}</div>
+      <div className="grid grid-cols-1 gap-x-3 @xl:gap-x-0 divide-y divide-slate-100 @xl:divide-y-0 @xl:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto_auto_auto] dark:divide-slate-800" data-accounts-table>{children}</div>
     </div>
   );
 }
@@ -41,18 +45,21 @@ export function AccountName({ name, mask, hint }: { name: string; mask: string; 
   );
 }
 
-// `side`: the beta cell, of an account or of all the shown accounts
-export function AccountRow({ name, balance, todayGl, todayGlPct, totalGl, totalGlPct, side, total }: {
-  name: ReactNode; balance: Num; todayGl: Num; todayGlPct: Num; totalGl: Num; totalGlPct: Num; side?: ReactNode; total?: boolean;
+// `side`: the beta cell, of an account or of all the shown accounts; `dayLast`, `totalLast`: the unit each gain column
+// shows last, the one the card is sorted by (app/account-order.ts glLastOf)
+export function AccountRow({ name, balance, todayGl, todayGlPct, totalGl, totalGlPct, side, total, dayLast = 'pct', totalLast = 'pct' }: {
+  name: ReactNode; balance: Num; todayGl: Num; todayGlPct: Num; totalGl: Num; totalGlPct: Num; side?: ReactNode; total?: boolean; dayLast?: GlUnit; totalLast?: GlUnit;
 }) {
-  const gain = `col-span-2 col-start-1 justify-self-end text-xs @xl:col-span-1 @xl:row-start-1 @xl:text-sm ${cell}`;
+  // narrow: one line under the name, its word in front; wide: the box steps aside (contents) and its two parts are cells
+  const gain = 'col-span-2 col-start-1 flex items-baseline justify-self-end whitespace-nowrap text-xs @xl:contents @xl:text-sm';
+  const parts = (first: string, last: string): [string, string] => [`@xl:row-start-1 @xl:pl-2 ${first}`, `pl-1 @xl:row-start-1 ${last}`];
   return (
-    <div className={`grid grid-cols-[minmax(0,1fr)_auto_2.75rem] items-center gap-x-3 py-2 @xl:gap-x-2 @xl:py-1 text-sm @xl:col-span-full @xl:grid-cols-subgrid ${total ? 'font-semibold @xl:mt-3' : ''}`} data-account-row={total ? 'total' : 'account'}>
+    <div className={`grid grid-cols-[minmax(0,1fr)_auto_2.75rem] items-center gap-x-3 py-2 @xl:gap-x-0 @xl:py-1 text-sm @xl:col-span-full @xl:grid-cols-subgrid ${total ? 'font-semibold @xl:mt-3' : ''}`} data-account-row={total ? 'total' : 'account'}>
       <div className={`col-start-1 row-start-1 min-w-0 ${total ? '' : 'font-medium'}`} data-account-name>{name}</div>
-      <div className={`num col-start-2 row-start-1 ${cell}`}>{usd(balance)}</div>
-      <div className={`row-start-2 @xl:col-start-3 ${gain}`} title={t("Today's gain/loss")} data-gl="day"><span className={label}>{t('Daily')}</span><GainLoss usd={todayGl} pct={todayGlPct} /></div>
-      <div className={`row-start-3 @xl:col-start-4 ${gain}`} title={t('Total gain/loss')} data-gl="total"><span className={label}>{t('Total')}</span><GainLoss usd={totalGl} pct={totalGlPct} /></div>
-      <div className={`col-start-3 row-span-3 row-start-1 @xl:col-start-5 @xl:row-span-1 ${cell}`} data-beta-cell>{side}</div>
+      <div className={`num col-start-2 row-start-1 @xl:pl-2 ${cell}`}>{usd(balance)}</div>
+      <div className={`row-start-2 ${gain}`} title={t("Today's gain/loss")} data-gl="day"><span className={label}>{t('Daily')}</span><GainLossParts usd={todayGl} pct={todayGlPct} last={dayLast} classes={parts('@xl:col-start-3', '@xl:col-start-4')} /></div>
+      <div className={`row-start-3 ${gain}`} title={t('Total gain/loss')} data-gl="total"><span className={label}>{t('Total')}</span><GainLossParts usd={totalGl} pct={totalGlPct} last={totalLast} classes={parts('@xl:col-start-5', '@xl:col-start-6')} /></div>
+      <div className={`col-start-3 row-span-3 row-start-1 @xl:col-start-7 @xl:row-span-1 @xl:pl-2 ${cell}`} data-beta-cell>{side}</div>
     </div>
   );
 }
@@ -63,6 +70,9 @@ export type AccountColumn = (typeof ACCOUNT_COLUMNS)[number];
 
 // which column head shows which sort option; placement only, the order itself is app/account-order.ts sortAccounts
 const COLUMN_OF: Record<AccountSort, AccountColumn> = { mine: 'name', value: 'value', todayUsd: 'daily', todayPct: 'daily', totalUsd: 'total', totalPct: 'total', beta: 'beta' };
+// where a column's options stand in the wide table: over the grid columns of that column (a gain takes two, its $ and its
+// (%)), their right edge on the column's right edge (owner 2026-12-17: "chip value should stay on the right side of column")
+const HEAD_PLACE: Record<AccountColumn, string> = { name: '@xl:col-start-1', value: '@xl:col-start-2', daily: '@xl:col-start-3 @xl:col-span-2', total: '@xl:col-start-5 @xl:col-span-2', beta: '@xl:col-start-7' };
 
 /** the sort options grouped under the column heads they sit in, left to right, each group in the order of `items`; the
  * name column always (it carries the title), another column only with an option */
@@ -89,18 +99,22 @@ export function AccountsHead({ title, items, value, label, labelOf, shortOf, onC
     return short ? <><span className="@min-[38rem]:hidden">{short}</span><span className="hidden @min-[38rem]:inline">{labelOf(k)}</span></> : labelOf(k);
   };
   const track = (column: AccountColumn, keys: AccountSort[]) => keys.length > 0 && (
-    <div className={`flex w-fit ${TRACK}`} data-head-column={column}>
+    <div className={`flex w-fit ${TRACK} ${column === 'name' ? '' : `${HEAD_PLACE[column]} @xl:ml-1 @xl:justify-self-end`}`} data-head-column={column}>
       {keys.map((k) => (
         <button key={k} type="button" role="radio" aria-checked={k === value} tabIndex={order.indexOf(k) === stop ? 0 : -1} onClick={() => onChange(k)} aria-label={labelOf(k)} className={segmentClass(k === value)}>{nameOf(k)}</button>
       ))}
     </div>
   );
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-3 @xl:col-span-full" role="radiogroup" aria-label={label} onKeyDown={onKeyDown} data-accounts-head>
-      <CardTitle title={title} className="shrink-0" />
-      {/* My order in the middle between the title and Value (owner 2026-12-10: "like in a middle and it would be fine") */}
-      <div className="flex flex-1 justify-center">{track('name', columns.find((c) => c.column === 'name')?.items ?? [])}</div>
-      <div className="flex flex-wrap items-center justify-end gap-2">
+    // wide: a row of the table's grid, each option over its column; narrow: the title's line, the options wrap at its right
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-3 @xl:col-span-full @xl:grid @xl:grid-cols-subgrid @xl:gap-x-0" role="radiogroup" aria-label={label} onKeyDown={onKeyDown} data-accounts-head>
+      <div className={`flex grow flex-wrap items-center gap-x-3 gap-y-2 @xl:gap-x-2 ${HEAD_PLACE.name}`}>
+        <CardTitle title={title} className="shrink-0" />
+        {/* My order in the middle between the title and Value (owner 2026-12-10: "like in a middle and it would be fine"),
+            wide at the right edge of the names' column (owner 2026-12-17: "My also should be aligned by right side") */}
+        <div className="flex flex-1 justify-center @xl:justify-end">{track('name', columns.find((c) => c.column === 'name')?.items ?? [])}</div>
+      </div>
+      <div className="flex flex-wrap items-center justify-end gap-2 @xl:contents">
         {columns.filter((c) => c.column !== 'name').map(({ column, items: keys }) => <Fragment key={column}>{track(column, keys)}</Fragment>)}
       </div>
     </div>

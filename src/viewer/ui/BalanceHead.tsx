@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { t } from '../app/i18n';
 import type { returnFacts } from '../app/pnl';
 import { GainLoss } from './GainLoss';
+import { GainLossParts } from './GainLossParts';
 import { signedUsd, tone, usd } from '../app/format';
 
 // The head of a balance card, one look for Fidelity Summary and ADP Summary (owner 2026-11-30: "why we have so different
@@ -37,12 +38,13 @@ export function FactRow({ name, children, hint, strong }: { name: string; childr
   );
 }
 
-/** one line under the balance: the change in dollars and percent, then its words (Today, 3M balance change, All-time gain) */
+/** one line under the balance: the change in dollars and percent, then its words (Today, 3M balance change, All-time gain);
+ * the $ and the (%) in cells of their own, each right-aligned, so they line up from line to line (owner 2026-12-17) */
 // `hint`: how its percent is worked out, a tooltip on the words
 export function ChangeRow({ usd, pct, text, period, hint }: { usd: number | undefined; pct: number | null | undefined; text: string; period?: boolean; hint?: string }) {
   return (
     <tr data-period-change={period ? '' : undefined}>
-      <td className="whitespace-nowrap pr-3 align-top"><GainLoss usd={usd} pct={pct} /></td>
+      <GainLossParts as="td" usd={usd} pct={pct} classes={['align-top', 'pl-1 pr-3 align-top']} />
       <td className="text-muted" title={hint}>{text}</td>
     </tr>
   );

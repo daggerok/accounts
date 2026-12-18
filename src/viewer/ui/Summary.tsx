@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 import type { Account, Dataset, Position } from '../../shared/model';
 import { Tickers } from './Tickers';
-import { ACCOUNT_SORTS, sortAccounts, type AccountSort } from '../app/account-order';
+import { ACCOUNT_SORTS, glLastOf, sortAccounts, type AccountSort } from '../app/account-order';
 import { accountsTotal, movers, ofKind } from '../app/derive';
 import { payoutTotal, sortDividends, yieldNote, DIV_CHIPS, DIV_WINDOWS, DIV_WHEN, PAST_WINDOWS, windowStart, divChips, divSizeOf, setDivSize, toggleDivChip, type DivChip } from '../app/dividends';
 import { type MedianSpan } from '../app/income';
@@ -166,13 +166,13 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
 
       {/* the Funds Stocks chips in the middle, the % $ switch by ⤢: a choice of one and a set of chips stand apart, the
           same on Upcoming dividends (owner 2026-12-01: "separate options and multiselections", "switch these buttons groups") */}
-      <Card id="movers" pulse={mark(m.top.map((p) => [p.symbol, p.lastPrice]), m.bottom.map((p) => [p.symbol, p.lastPrice]))} title={t('Your top and bottom movers')}
+      <Card id="movers" pulse={mark(m.top.map((p) => [p.symbol, p.lastPrice]), m.bottom.map((p) => [p.symbol, p.lastPrice]))} title={t('Top & bottom movers')}
         lead={<HeadGroup place="middle" name="movers-of"><KindFilter value={pr.moversOf} label={t('Movers of')} onChange={(v) => animate(() => setPrefs({ moversOf: v }))} /></HeadGroup>}
         tools={<Toggle value={pr.moversBy} label={t('Sort movers by')} a={{ value: 'pct', text: '%', title: t('Movers by %') }} b={{ value: 'usd', text: '$', title: t('Movers by $') }}
           onChange={(v) => animate(() => setPrefs({ moversBy: v }))} />} expand={(
         <div className="grid gap-6 md:grid-cols-2"><div><h3 className="mb-1 text-sm font-semibold gain">{t('Top')}</h3><MoversBig list={mBig.top} by={pr.moversBy} /></div><div><h3 className="mb-1 text-sm font-semibold loss">{t('Bottom')}</h3><MoversBig list={mBig.bottom} by={pr.moversBy} /></div></div>
       )}>
-        <div ref={moversBox}>{m.top.length || m.bottom.length ? <Movers lists={[m.top, m.bottom]} at="card" /> : <Empty text={t('No price changes yet today')} />}</div>
+        <div ref={moversBox}>{m.top.length || m.bottom.length ? <Movers lists={[m.top, m.bottom]} at="card" by={pr.moversBy} /> : <Empty text={t('No price changes yet today')} />}</div>
       </Card>
 
       {/* the order options are the table's column heads, each over the column it sorts, the title at the left (owner
@@ -186,12 +186,12 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
           {shownAccounts.map((a) => (
             <AccountRow key={a.number} name={<AccountName name={a.name} mask={maskAccount(a.number)} hint={[a.number, a.group, a.type].filter(Boolean).join(' · ')} />}
               balance={a.balance} todayGl={a.todayGl} todayGlPct={a.todayGlPct} totalGl={a.totalGl} totalGlPct={a.totalGlPct}
-              side={<AccountBeta name={a.name} breakdown={betas.get(a.number)!} />} />
+              dayLast={glLastOf(pr.accountSort, 'daily')} totalLast={glLastOf(pr.accountSort, 'total')} side={<AccountBeta name={a.name} breakdown={betas.get(a.number)!} />} />
           ))}
           {/* the shown accounts together at the bottom, whatever the order (owner 2026-12-08: "lets use Grand Total on bottom") */}
           {allAccounts && <AccountRow total name={<>{t('Total')} <span className="font-normal text-muted">{t('{n} accounts', { n: accounts.length })}</span></>} balance={allAccounts.balance}
             todayGl={allAccounts.todayGl} todayGlPct={allAccounts.todayGlPct} totalGl={allAccounts.totalGl} totalGlPct={allAccounts.totalGlPct}
-            side={allBeta && <AccountsBetaCell name={t('Total')} mix={allBeta} />} />}
+            dayLast={glLastOf(pr.accountSort, 'daily')} totalLast={glLastOf(pr.accountSort, 'total')} side={allBeta && <AccountsBetaCell name={t('Total')} mix={allBeta} />} />}
         </AccountsTable>
       </Card>}
 

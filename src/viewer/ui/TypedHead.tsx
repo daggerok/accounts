@@ -25,7 +25,8 @@ import { rangeHint, rangeRules, type RangeList } from '../../shared/named-ranges
 // `levels`: a criterion column (ui/LevelButtons.tsx): the one-click levels and the N/A switch under its filter; `examples`: the
 // filter examples of its tooltip, one a line, in place of the column type's own
 // `full`: the column's full name where the head shows a short one (F -> F (Fundamentals)), what a jump into the Guide searches
-export interface HeadColumn { key: string; label: string; hint?: string; full?: string; wrap?: boolean; choices?: readonly string[]; match?: ChoiceMatch; noFilter?: boolean; center?: boolean; levels?: boolean; computed?: boolean; examples?: readonly string[] }
+// `span`: the cells a column takes in each row (the movers' change is its $ and its (%) in two cells)
+export interface HeadColumn { key: string; label: string; span?: number; hint?: string; full?: string; wrap?: boolean; choices?: readonly string[]; match?: ChoiceMatch; noFilter?: boolean; center?: boolean; levels?: boolean; computed?: boolean; examples?: readonly string[] }
 
 /** what a table hands its head: the state and what a click or typing does to it (useTypedTable, or Positions from prefs) */
 export interface TableControl {
@@ -161,7 +162,7 @@ export function TypedHead({ cols, control, className, th = '', filterTh = '', ex
         {cols.map((c) => {
           const dir = control.sort && control.sort.key === c.key ? control.sort.dir : 0;
           return (
-            <th key={c.key} className={th} aria-sort={dir === 1 ? 'ascending' : dir === -1 ? 'descending' : undefined} data-col={c.key}>
+            <th key={c.key} colSpan={c.span} className={th} aria-sort={dir === 1 ? 'ascending' : dir === -1 ? 'descending' : undefined} data-col={c.key}>
               {/* every name starts at the left edge of its column, like Symbol, its lines aligned left like Fidelity ("Est.
                   annual" / "income"), and may take two lines; the type badge lives in the filter input under it (owner
                   2026-11-28, it stood at the right of the name since 2026-11-25) */}
@@ -192,7 +193,7 @@ export function TypedHead({ cols, control, className, th = '', filterTh = '', ex
       </tr>
       <tr data-filter-row>
         {cols.map((c) => (
-          <th key={c.key} className={filterTh} data-col={c.key}>
+          <th key={c.key} colSpan={c.span} className={filterTh} data-col={c.key}>
             {!c.noFilter && <FilterInput name={c.key} label={c.label} hint={c.hint} examples={c.examples} value={control.filters[c.key] ?? ''} type={control.types[c.key] ?? 'string'} onChange={(v) => control.onFilter(c.key, v)} {...inputs[c.key]}
               badge={<TypeBadge type={control.types[c.key] ?? 'string'} detected={control.detected[c.key] ?? 'string'} onClick={(reset) => control.onType(c.key, reset)} />} />}
             {!c.noFilter && c.levels && <LevelButtons name={c.key} only={c.computed} value={control.filters[c.key] ?? ''} onChange={(v) => control.onFilter(c.key, v)} />}

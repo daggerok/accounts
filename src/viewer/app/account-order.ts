@@ -2,6 +2,7 @@
 // The owner's order of accounts and groups, and the Accounts card sorts (split from derive.ts, review TS8)
 import type { Account, Dataset } from '../../shared/model';
 import { FIDELITY, fidelityLeaf, groupAccounts, groupId } from './scope-tree';
+import type { GlUnit } from './gain-loss-parts';
 
 export interface Group { name: string; accounts: Account[]; balance: number }
 
@@ -72,6 +73,12 @@ export function stepMove(order: string[], id: string, step: -1 | 1): [moved: str
 export const ACCOUNT_SORTS = ['mine', 'value', 'todayUsd', 'todayPct', 'totalUsd', 'totalPct', 'beta'] as const;
 
 export type AccountSort = (typeof ACCOUNT_SORTS)[number];
+
+/** the unit a gain column shows last, at its right edge (app/gain-loss-parts.ts): the sorted one when the card is sorted
+ * by that column's $ or %, else the usual "$ (%)" (owner 2026-12-17: "if we sort by $ then ... (+4.86%) +$3651.39") */
+export function glLastOf(sort: AccountSort, column: 'daily' | 'total'): GlUnit {
+  return sort === (column === 'daily' ? 'todayUsd' : 'totalUsd') ? 'usd' : 'pct';
+}
 
 /**
  * The Accounts card order (owner 2026-11-23): by value, or by today's or total P&L in $ or %; largest first. By beta
