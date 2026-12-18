@@ -30,9 +30,12 @@ function read(text: string): { shape: string; nums: Num[] } {
 }
 
 /** the text counts only when it looks like money, a percent, a beta or a decimal: a count or a date stays put */
-function isMeasure(text: string, nums: Num[]): boolean {
-  return /[$%β]/.test(text) || nums.some((n) => n.decimals > 0);
+function isMeasure(text: string, nums: Num[], count: boolean): boolean {
+  return /[$%β]/.test(text) || nums.some((n) => n.decimals > 0) || (count && WHOLE.test(text));
 }
+
+// a text that is one whole number and nothing else ("1,250", "-3"): a share count in a number cell, never a date or a name
+const WHOLE = /^\s*[+\-−]?\d[\d,]*\s*$/;
 
 export interface Motion {
   /** the text at progress p (0 = the old text, 1 = the new one) */
@@ -45,11 +48,11 @@ export interface Motion {
  * The motion between two texts, or null when there is none: another shape (other words, other count of numbers, a
  * unit switched), no measure in it, a version, or no number changed
  */
-export function motionOf(from: string, to: string): Motion | null {
+export function motionOf(from: string, to: string, count = false): Motion | null {
   if (from === to || VERSION.test(to) || VERSION.test(from)) return null;
   const a = read(from);
   const b = read(to);
-  if (a.nums.length === 0 || a.nums.length !== b.nums.length || a.shape !== b.shape || !isMeasure(to, b.nums)) return null;
+  if (a.nums.length === 0 || a.nums.length !== b.nums.length || a.shape !== b.shape || !isMeasure(to, b.nums, count)) return null;
   const first = b.nums.findIndex((n, i) => n.value !== a.nums[i]!.value);
   if (first < 0) return null;
   return {

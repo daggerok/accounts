@@ -39,3 +39,14 @@ test('a minus that rounds to zero is written without a sign', () => {
   const m = motionOf('-$0.01', '$0.01')!;
   expect(m.at(0.206)).toBe('$0.00');
 });
+
+test('a whole number counts only in a number cell, and only when it is one number and nothing else', () => {
+  expect(motionOf('10', '12')).toBeNull();
+  const m = motionOf('1,000', '1,250', true)!;
+  expect(m.dir).toBe('up');
+  expect(m.at(1)).toBe('1,250');
+  expect(m.at(0.5)).toMatch(/^1,\d{3}$/);
+  // a date or a name with digits in a number cell stays put
+  expect(motionOf('Dec 18, 2026', 'Dec 19, 2026', true)).toBeNull();
+  expect(motionOf('AB 10', 'AB 12', true)).toBeNull();
+});
