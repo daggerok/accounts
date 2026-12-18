@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 import type { Account, Dataset, Position } from '../../shared/model';
 import { Tickers } from './Tickers';
-import { rangeDistance } from '../app/ranges-view';
+import { cardDistance } from '../app/ranges-view';
 import { ACCOUNT_SORTS, glLastOf, sortAccounts, type AccountSort } from '../app/account-order';
 import { accountsTotal, movers, ofKind } from '../app/derive';
 import { payoutTotal, sortDividends, yieldNote, DIV_CHIPS, DIV_WINDOWS, DIV_WHEN, PAST_WINDOWS, windowStart, divChips, divSizeOf, setDivSize, toggleDivChip, type DivChip } from '../app/dividends';
@@ -311,8 +311,8 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
         {n52.highs.length || n52.lows.length ? (
           <div className="flex flex-col gap-2 text-sm">
             {/* no High: and Low: words (owner 2026-11-24): the tickers near a high are green, near a low red */}
-            {n52.highs.length > 0 && <Tickers ps={n52.highs} tone="gain" title={t('Near its 52-week high')} after={(p) => <span className="num ml-1 text-xs gain" title={t('From the high')}>{rangeDistance(p, 'high', pr.rangeBy)}</span>} />}
-            {n52.lows.length > 0 && <Tickers ps={n52.lows} tone="loss" title={t('Near its 52-week low')} after={(p) => <span className="num ml-1 text-xs loss" title={t('From the low')}>{rangeDistance(p, 'low', pr.rangeBy)}</span>} />}
+            {n52.highs.length > 0 && <Tickers ps={n52.highs} tone="gain" title={t('Near its 52-week high')} after={(p) => <span className="num ml-1 text-xs gain" title={t('From the high')}>{cardDistance(p, 'high', pr.rangeBy)}</span>} />}
+            {n52.lows.length > 0 && <Tickers ps={n52.lows} tone="loss" title={t('Near its 52-week low')} after={(p) => <span className="num ml-1 text-xs loss" title={t('From the low')}>{cardDistance(p, 'low', pr.rangeBy)}</span>} />}
           </div>
         ) : <Empty text={t('Nothing within 3% of its 52-week high or low')} />}
       </Card>

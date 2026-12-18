@@ -1,4 +1,5 @@
 /// <reference lib="esnext" />
+import { useState } from 'react';
 import { t } from '../app/i18n';
 import { DEFAULT_PREFS, prefs, setPrefs } from '../app/prefs';
 import { allScreens, cleanName, screenLabel, sharedPatch, clearedView, defOf, newOwnId, sameDef, appliedScreens, comboDef, screenApplied, takeBefore, viewOf, withDraft, type Screen, type ScreenDef, type ScreenOp } from '../app/screens';
@@ -7,7 +8,9 @@ import { SCREENS_PANEL } from './IconButtons';
 import { ScreenEditor } from './ScreenEditor';
 import { ScreenImport } from './ScreenImport';
 import { ScreenPills } from './ScreenPills';
+import { matchesScreenQuery } from '../app/screen-search';
 import { ScreenRow } from './ScreenRow';
+import { ScreenSearch } from './ScreenSearch';
 import { SlidePanel } from './SlidePanel';
 import { usePrefs } from './useStore';
 
@@ -58,10 +61,11 @@ export function ScreensPanel({ open, onClose }: { open: boolean; onClose: () => 
     if (next.length === 0) clearScreen(); else run(next, now.screenOp, false);
   };
   const setOp = (op: ScreenOp) => { const cur = shown()?.screens ?? []; if (cur.length > 1) run(cur, op, false); else setPrefs({ screenOp: op }); };
+  const [query, setQuery] = useState('');
   const pressed = shown();
   const pressedIds = pressed ? pressed.screens.map((x) => x.id) : [];
   return (
-    <SlidePanel id={SCREENS_PANEL} open={open} title={t('Screeners & Filters')} icon="🔍" onClose={onClose}>
+    <SlidePanel id={SCREENS_PANEL} open={open} title={t('Screeners & Filters')} icon="🔍" onClose={onClose} tools={<ScreenSearch query={query} onQuery={setQuery} />}>
       {/* the rows run to the panel's edges and keep the head's own side padding, so ▶ stands under 🔍 and the chevron under ✕ (owner
           2026-12-15: "cant u see the problem with spacings?": the body's padding and the row's added up to twice the gutter) */}
       <div className="flex items-start justify-between gap-2">
@@ -71,8 +75,10 @@ export function ScreensPanel({ open, onClose }: { open: boolean; onClose: () => 
       <ul aria-label={t('Screens')} className="-mx-[var(--panel-pad-x)] -my-2">
         {allScreens(pr.screensOwn, pr.screenShared).map((s) => {
           const def = defOf(s, pr.screenDrafts);
+          const hint = s.shared ? t('A screen opened from a link or a file: Save as keeps it, Dismiss drops it') : s.own ? t('Your screen') : t(HINTS[s.id] ?? '');
+          if (!matchesScreenQuery(screenLabel(s), hint, query)) return null;
           return (
-            <ScreenRow key={s.id} id={s.id} name={screenLabel(s)} hint={s.shared ? t('A screen opened from a link or a file: Save as keeps it, Dismiss drops it') : s.own ? t('Your screen') : t(HINTS[s.id] ?? '')}
+            <ScreenRow key={s.id} id={s.id} name={screenLabel(s)} hint={hint}
               applied={pressedIds.length > 1 ? pressedIds.indexOf(s.id) >= 0 : screenApplied(def, view)} onApply={() => applyScreen(s)}>
               <ScreenEditor id={s.id} name={s.shared || s.own ? s.name : t(s.name)} def={def} kind={pr.positionsOf} changed={!sameDef(def, s.def)} own={s.own} shared={!!s.shared} onChange={(d) => edit(s, d)}
                 onReset={() => setPrefs({ screenDrafts: without(s.id) })}
