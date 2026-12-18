@@ -5,6 +5,7 @@ import { t } from '../app/i18n';
 import { frameKeys } from './frameKeys';
 import { CORNER_BUTTON, CloseIcon } from './icons';
 import { GutterScrollbars } from './GutterScrollbars';
+import { ZOOM_SETTLED } from '../app/gutter-bars';
 import { Z } from './layers';
 
 // A card or a chart drawn big on top of the page (owner 2026-11-23: maximize and minimize for every plate where it makes
@@ -90,7 +91,7 @@ export function Zoom({ open, title, onClose, children, tools, origin, heading, f
     let done = false;
     grow.onfinish = () => {
       done = true;
-      if (open) { grow.cancel(); dim.cancel(); return; }
+      if (open) { grow.cancel(); dim.cancel(); document.dispatchEvent(new Event(ZOOM_SETTLED)); return; }
       // a kept window hides before its animation lets go of the shrunk look, so it never flashes back full size
       if (root.current) root.current.style.visibility = 'hidden';
       grow.cancel();

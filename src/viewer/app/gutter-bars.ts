@@ -99,3 +99,6 @@ export function scrollMoves(target: unknown, box: { contains(n: unknown): boolea
   if (t.nodeType === 9) return true; // the document: the page scrolls
   return (t as unknown) !== box && typeof t.contains === 'function' && t.contains(box);
 }
+
+/** a window finished opening: its box stands where it will stay, the bars measure again (Web Animations fire no animationend) */
+export const ZOOM_SETTLED = 'accounts:zoom-settled';

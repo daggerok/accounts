@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { gutterBars, movedAxes, sameBars, scrollFor, scrollMoves, scrollOf, type Bar, type VirtualScroll } from '../app/gutter-bars';
+import { ZOOM_SETTLED, gutterBars, movedAxes, sameBars, scrollFor, scrollMoves, scrollOf, type Bar, type VirtualScroll } from '../app/gutter-bars';
 import { gutterSides, showsBar, type GutterSide } from '../app/gutter-sides';
 import { shownMs } from '../app/scroll-shown';
 import { useStore } from './useStore';
@@ -69,6 +69,7 @@ export function GutterScrollbars({ box, frame, virtual, pin }: { box: React.RefO
     document.addEventListener('scroll', onOther, { capture: true, passive: true });
     document.addEventListener('transitionend', soon, true);
     document.addEventListener('animationend', soon, true);
+    document.addEventListener(ZOOM_SETTLED, soon);
     window.addEventListener('resize', soon);
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(soon);
     ro?.observe(el);
@@ -84,6 +85,7 @@ export function GutterScrollbars({ box, frame, virtual, pin }: { box: React.RefO
       document.removeEventListener('scroll', onOther, { capture: true });
       document.removeEventListener('transitionend', soon, true);
       document.removeEventListener('animationend', soon, true);
+      document.removeEventListener(ZOOM_SETTLED, soon);
       window.removeEventListener('resize', soon);
       ro?.disconnect();
     };
