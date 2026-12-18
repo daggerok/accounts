@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { panDays, sameWin, zoomDays, type Span, type Win } from '../../shared/viewport';
 import type { Placing } from '../app/chart-frame';
-import { chartKey, typing } from '../app/chart-keys';
+import { chartKey, glideToward, typing } from '../app/chart-keys';
 
 /** where the items stand along the time axis, set by the chart on every render (app/chart-frame.ts timeSlots or timePlaces) */
 type ChartPlacing = Pick<Placing, 'at' | 'days' | 'perPx' | 'dayAt'>;
@@ -85,7 +85,7 @@ export function useChartWindow(box: React.RefObject<HTMLDivElement | null>, o: C
       const i = Number.isFinite(clientX) ? placing.current?.at(left(clientX)) : undefined;
       return i !== undefined && Number.isFinite(i) ? i : null;
     };
-    const send = (next: Win) => {
+    const push = (next: Win) => {
       if (sameWin(next, cur.current)) return;
       cur.current = next;
       if (frame.current) return;
@@ -93,6 +93,26 @@ export function useChartWindow(box: React.RefObject<HTMLDivElement | null>, o: C
         frame.current = 0;
         opts.current.onWin(cur.current);
       });
+    };
+    // a key's window is not jumped to: the drawn window glides toward the goal, a few frames; any gesture takes over at once
+    let goal: Win | null = null;
+    let glideFrame = 0;
+    const stopGlide = () => {
+      goal = null;
+      if (glideFrame) { cancelAnimationFrame(glideFrame); glideFrame = 0; }
+    };
+    const send = (next: Win) => { stopGlide(); push(next); };
+    const glideStep = () => {
+      glideFrame = 0;
+      if (!goal) return;
+      push(glideToward(cur.current, goal));
+      if (sameWin(cur.current, goal)) goal = null;
+      else glideFrame = requestAnimationFrame(glideStep);
+    };
+    const glideTo = (next: Win) => {
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { send(next); return; }
+      goal = next;
+      if (!glideFrame) glideFrame = requestAnimationFrame(glideStep);
     };
     const zoom = (from: Win, anchor: number, factor: number): Win => {
       const days = placing.current?.days;
@@ -256,18 +276,21 @@ export function useChartWindow(box: React.RefObject<HTMLDivElement | null>, o: C
       if (!act) return;
       e.preventDefault();
       if (act.kind === 'reset') { onDouble(); return; }
-      if (act.kind === 'latest') { send(pan(cur.current, Infinity, 1)); return; }
+      // a key press builds on the goal still gliding, so a held key keeps going instead of restarting
+      const base = goal ?? cur.current;
+      if (act.kind === 'latest') { glideTo(pan(base, Infinity, 1)); return; }
       if (act.kind === 'zoom') {
-        const anchor = (overX === null ? null : dayAt(overX)) ?? midDay(cur.current);
-        send(zoom(cur.current, anchor, act.factor));
+        const anchor = (overX === null ? null : dayAt(overX)) ?? midDay(base);
+        glideTo(zoom(base, anchor, act.factor));
         return;
       }
       const days = placing.current?.days;
       if (!days) return;
-      send(panDays(days, cur.current, act.share * (days[cur.current.to]! - days[cur.current.from]!)));
+      glideTo(panDays(days, base, act.share * (days[base.to]! - days[base.from]!)));
     };
 
     const onDouble = () => {
+      stopGlide();
       if (frame.current) { cancelAnimationFrame(frame.current); frame.current = 0; }
       opts.current.onWin(null);
     };
@@ -286,6 +309,7 @@ export function useChartWindow(box: React.RefObject<HTMLDivElement | null>, o: C
     document.addEventListener('keydown', onKey);
     return () => {
       clearTimer();
+      stopGlide();
       if (frame.current) { cancelAnimationFrame(frame.current); frame.current = 0; }
       el.removeEventListener('pointerdown', onDown);
       el.removeEventListener('pointermove', onMove);

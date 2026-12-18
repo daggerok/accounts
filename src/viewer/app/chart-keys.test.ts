@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { chartKey, KEY_PAN, KEY_PAN_BIG, KEY_ZOOM, typing } from './chart-keys';
+import { chartKey, glideToward, KEY_PAN, KEY_PAN_BIG, KEY_ZOOM, typing } from './chart-keys';
 
 const k = (key: string, mods: Partial<{ shiftKey: boolean; ctrlKey: boolean; metaKey: boolean; altKey: boolean }> = {}) =>
   chartKey({ key, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...mods });
@@ -27,6 +27,22 @@ test('Ctrl, Cmd and Alt keep the browser meaning, other keys are not ours', () =
   for (const mod of ['ctrlKey', 'metaKey', 'altKey'] as const) expect(k('+', { [mod]: true })).toBeNull();
   expect(k('a')).toBeNull();
   expect(k('Escape')).toBeNull();
+});
+
+test('a glide moves each end part of the way, always arrives, never inverts the window', () => {
+  const a = glideToward({ from: 0, to: 99 }, { from: 50, to: 99 });
+  expect(a.from).toBeGreaterThan(0);
+  expect(a.from).toBeLessThan(50);
+  expect(a.to).toBe(99);
+  // far from the goal in steps: converges and ends exactly on it
+  let w = { from: 0, to: 400 };
+  for (let i = 0; i < 100 && (w.from !== 120 || w.to !== 130); i++) w = glideToward(w, { from: 120, to: 130 });
+  expect(w).toEqual({ from: 120, to: 130 });
+  // a last item away still moves
+  expect(glideToward({ from: 5, to: 9 }, { from: 6, to: 9 })).toEqual({ from: 6, to: 9 });
+  // the goal's from past the moved end never inverts the window
+  const g = glideToward({ from: 0, to: 2 }, { from: 10, to: 12 });
+  expect(g.to).toBeGreaterThanOrEqual(g.from);
 });
 
 test('a field takes the keys', () => {
