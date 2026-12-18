@@ -31,3 +31,17 @@ export function planRows(prev: ReadonlyMap<string, number>, next: ReadonlyMap<st
   for (const key of prev.keys()) if (!next.has(key)) plan.set(key, { kind: 'leave' });
   return plan;
 }
+
+/**
+ * Inline style of one ghost cell: the width of the real cell, and the class limits of the real one (`max-w-0` of a
+ * truncating Name cell, `w-full`) switched off, so the ghost cell measures exactly what the real cell measured
+ */
+export function ghostCellStyle(width: number): { width: string; minWidth: string; maxWidth: string } {
+  const w = `${Math.max(0, Math.round(width))}px`;
+  return { width: w, minWidth: w, maxWidth: 'none' };
+}
+
+/** inline style of the ghost table: placed like the real one, columns fixed by the first row */
+export function ghostTableStyle(top: number, left: number, width: number): Record<string, string> {
+  return { position: 'absolute', top: `${top}px`, left: `${left}px`, width: `${width}px`, minWidth: `${width}px`, maxWidth: 'none', tableLayout: 'fixed', pointerEvents: 'none' };
+}

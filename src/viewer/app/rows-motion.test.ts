@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { planRows } from './rows-motion';
+import { ghostCellStyle, ghostTableStyle, planRows } from './rows-motion';
 
 const m = (o: Record<string, number>) => new Map(Object.entries(o));
 
@@ -27,5 +27,16 @@ describe('planRows', () => {
   test('all rows gone: every one leaves', () => {
     const plan = planRows(m({ A: 10, B: 40 }), m({}));
     expect([...plan.values()].map((p) => p.kind)).toEqual(['leave', 'leave']);
+  });
+});
+
+describe('ghost styles', () => {
+  test('a cell keeps its measured width and drops the max-w-0 limit of a truncating cell', () => {
+    expect(ghostCellStyle(715)).toEqual({ width: '715px', minWidth: '715px', maxWidth: 'none' });
+    expect(ghostCellStyle(104.4).width).toBe('104px');
+    expect(ghostCellStyle(-3).minWidth).toBe('0px');
+  });
+  test('the table is fixed-layout, placed and as wide as the real one', () => {
+    expect(ghostTableStyle(10, 4, 967)).toMatchObject({ top: '10px', left: '4px', width: '967px', minWidth: '967px', tableLayout: 'fixed', position: 'absolute' });
   });
 });

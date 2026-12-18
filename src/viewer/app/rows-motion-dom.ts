@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-import { ENTER_MS, ENTER_RISE, LEAVE_MS, MOVE_MS, ROWS_EASING, planRows } from './rows-motion';
+import { ENTER_MS, ENTER_RISE, LEAVE_MS, MOVE_MS, ROWS_EASING, ghostCellStyle, ghostTableStyle, planRows } from './rows-motion';
 
 /** where rows never move: anything marked data-no-motion */
 const SKIP = '[data-no-motion]';
@@ -55,13 +55,13 @@ export function createRowsMotion(box: HTMLElement): RowsMotion {
     g.className = s.table.className;
     g.setAttribute('aria-hidden', 'true');
     g.setAttribute('data-row-ghost', '');
-    Object.assign(g.style, { position: 'absolute', top: `${s.top}px`, left: `${s.table.offsetLeft}px`, width: `${s.table.offsetWidth}px`, tableLayout: 'fixed', pointerEvents: 'none' });
+    Object.assign(g.style, ghostTableStyle(s.top, s.table.offsetLeft, s.table.offsetWidth));
     g.inert = true;
     const clone = s.el.cloneNode(true) as HTMLElement;
     clone.removeAttribute(ROW_ATTR);
     for (const inner of clone.querySelectorAll(`[${ROW_ATTR}]`)) inner.removeAttribute(ROW_ATTR);
     clone.removeAttribute('id');
-    [...cellsOf(clone)].forEach((c, i) => { (c as HTMLElement).style.width = `${s.widths[i] ?? 0}px`; });
+    [...cellsOf(clone)].forEach((c, i) => Object.assign((c as HTMLElement).style, ghostCellStyle(s.widths[i] ?? 0)));
     if (clone instanceof HTMLTableSectionElement) g.append(clone);
     else {
       const body = document.createElement('tbody');
