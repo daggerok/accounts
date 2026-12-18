@@ -22,7 +22,17 @@ export function pageReader(tag: string): void {
   // positions one (82 rows ... fields acctNum, amtDetail, brokerageDetail": an activity table), and nothing is read
   // on another page: Fidelity changes pages without a reload, so the reader lives on after Positions is left
   const POSITION_FIELDS = ['actNum', 'sym', 'curVal', 'qty'];
+  // The Closed positions view of the same page (owner 2026-12-18, a toast "Fidelity changed something this script
+  // reads: no ACCOUNT rows; POSITION.qty is gone; ..." while that view was open) is an ag-grid too, its rows say their
+  // kind (POSITION, ACCOUNT_TOTAL, NO_CLOSED_POSITIONS, SPACER, GRAND_TOTAL) but carry realized gains, not holdings:
+  // cost cstBasCloPos, proceedsAmt, totGLCloPos and no qty, lstPrc or curVal. Such a grid is never read as positions;
+  // when it is the only one, nothing goes out but one 'view' note, so no false alarm and nothing is written
+  const CLOSED_FIELDS = ['cstBasCloPos', 'proceedsAmt', 'totGLCloPos'];
+  const isClosed = (rows: Array<Record<string, Cell>>) => rows.some((r) => (r as Record<string, unknown>).rowType === 'NO_CLOSED_POSITIONS' || CLOSED_FIELDS.some((f) => f in r));
+  let closedSeen = false;
+  let closedTold = false;
   const read = (): Array<Record<string, Cell>> | null => {
+    closedSeen = false;
     if (location.pathname.indexOf('/portfolio/positions') < 0) return null;
     const apis: Api[] = [];
     document.querySelectorAll('.ag-row').forEach((row) => {
@@ -36,6 +46,7 @@ export function pageReader(tag: string): void {
     for (let i = 0; i < apis.length; i++) {
       const rows: Array<Record<string, Cell>> = [];
       apis[i]!.forEachNode!((n) => { if (n && n.data) rows.push(n.data); });
+      if (isClosed(rows)) { closedSeen = true; continue; }
       if (rows.some((r) => typeof (r as Record<string, unknown>).rowType === 'string')) return rows;
       const alike = rows.some((r) => POSITION_FIELDS.some((f) => f in r));
       if (alike && (!best || rows.length > best.length)) best = rows;
@@ -105,7 +116,13 @@ export function pageReader(tag: string): void {
   const tick = (force: boolean) => {
     try {
       const rows = read();
-      if (!rows || !rows.length) return;
+      if (!rows || !rows.length) {
+        // told once each time the page turns to that view (and again when asked), so the panel can say why nothing is read
+        if (closedSeen && (force || !closedTold)) window.postMessage({ source: tag, type: 'view', view: 'closed' }, location.origin);
+        closedTold = closedSeen;
+        return;
+      }
+      closedTold = false;
       const sig = signature(rows);
       // post once the copy is stable for two ticks, and again only when it changes
       if (!force && (sig !== seen || sig === posted)) { seen = sig; return; }

@@ -568,6 +568,11 @@ export function onPortfolio(): void {
       announce('error', jobFailed('page', String(e.data.message)));
       return;
     }
+    // the Closed positions view of the page (inject.ts): realized gains, not holdings, so nothing is read, checked or written
+    if (e.data.type === 'view' && e.data.view === 'closed') {
+      badge.status(`Fidelity shows Closed positions: nothing read, open the Positions view to read${back}`);
+      return;
+    }
     if (e.data.type !== 'grid' || typeof e.data.json !== 'string') return;
     const now = Date.now();
     const wasAsked = asked || e.data.forced === true;
