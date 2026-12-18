@@ -184,7 +184,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
           {/* the account's beta from its positions' sizes, the right-most column (owner 2026-11-25); 1.17β with the covered
               share under it instead of the word Beta (owner 2026-11-26), a click opens where it comes from */}
           {shownAccounts.map((a) => (
-            <AccountRow key={a.number} name={<AccountName name={a.name} mask={maskAccount(a.number)} hint={[a.number, a.group, a.type].filter(Boolean).join(' · ')} />}
+            <AccountRow key={a.number} id={a.number} name={<AccountName name={a.name} mask={maskAccount(a.number)} hint={[a.number, a.group, a.type].filter(Boolean).join(' · ')} />}
               balance={a.balance} todayGl={a.todayGl} todayGlPct={a.todayGlPct} totalGl={a.totalGl} totalGlPct={a.totalGlPct}
               dayLast={glLastOf(pr.accountSort, 'daily')} totalLast={glLastOf(pr.accountSort, 'total')} side={<AccountBeta name={a.name} breakdown={betas.get(a.number)!} />} />
           ))}

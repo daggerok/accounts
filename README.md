@@ -62,6 +62,7 @@ Live: https://daggerok.github.io/accounts/
 - Combined or Separate view when Fidelity and the 401k are both ticked
 - TR check on Summary, hidden by default (switch it on with Show TR check in Settings, User preferences): the tickers' dollars add up to the account's result by Fidelity's own balances and deposits; an account that does not add up marks its TR numbers with ≈; when the dollars add up but the share moved in or out differ from Fidelity's own value, the red cell shows that difference instead of a zero
 - ⤢ opens any card or chart big
+- A number that changes (new data from Google Sheets, another period) counts from the old value to the new one with a short green or red glow behind it; sorting the Accounts rows glides them to their new places; both stay still when the system asks for reduced motion
 
 **Positions**
 - A head card on top: how many securities, funds and stocks the shown accounts hold, and Funds and Stocks on its right, which choose what the table lists, with any filter or screen; Positions keeps this choice for itself, and with one of them off the cash lines and the totals wait as under a filter
@@ -133,6 +134,7 @@ Live: https://daggerok.github.io/accounts/
 - Вид Combined или Separate, когда отмечены и Fidelity, и 401k
 - Проверка TR на сводке, по умолчанию скрыта (включается переключателем «Показывать проверку TR» в Настройках, Пользовательские настройки): доллары тикеров сходятся с результатом счёта по балансам и пополнениям Fidelity; счёт, который не сходится, помечает свои числа TR знаком ≈; когда доллары сходятся, но переведённые бумаги отличаются от оценки Fidelity, красная ячейка показывает эту разницу, а не ноль
 - ⤢ открывает любую карточку или график на весь экран
+- Число, которое меняется (новые данные из Google Sheets, другой период), плавно пересчитывается от старого значения к новому с коротким зелёным или красным свечением; сортировка строк Accounts плавно переставляет их; при reduced motion в системе всё остаётся без движения
 
 **Позиции**
 - Карточка наверху: сколько бумаг, фондов и акций в показанных счетах, и справа «Фонды» и «Акции», которые выбирают, что показывает таблица, при любом фильтре или скринере; Позиции помнят этот выбор отдельно, а когда одна из них выключена, строки денег и итоги ждут, как при фильтре

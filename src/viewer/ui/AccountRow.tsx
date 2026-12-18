@@ -47,14 +47,16 @@ export function AccountName({ name, mask, hint }: { name: string; mask: string; 
 
 // `side`: the beta cell, of an account or of all the shown accounts; `dayLast`, `totalLast`: the unit each gain column
 // shows last, the one the card is sorted by (app/account-order.ts glLastOf)
-export function AccountRow({ name, balance, todayGl, todayGlPct, totalGl, totalGlPct, side, total, dayLast = 'pct', totalLast = 'pct' }: {
-  name: ReactNode; balance: Num; todayGl: Num; todayGlPct: Num; totalGl: Num; totalGlPct: Num; side?: ReactNode; total?: boolean; dayLast?: GlUnit; totalLast?: GlUnit;
+// `id`: what names the row for the view transition, so a sort glides the row to its new place (as the movers' rows do;
+// ui/animate.ts, owner 2026-12-18: "even if its order of the same block")
+export function AccountRow({ name, balance, todayGl, todayGlPct, totalGl, totalGlPct, side, total, dayLast = 'pct', totalLast = 'pct', id }: {
+  name: ReactNode; balance: Num; todayGl: Num; todayGlPct: Num; totalGl: Num; totalGlPct: Num; side?: ReactNode; total?: boolean; dayLast?: GlUnit; totalLast?: GlUnit; id?: string;
 }) {
   // narrow: one line under the name, its word in front; wide: the box steps aside (contents) and its two parts are cells
   const gain = 'col-span-2 col-start-1 flex items-baseline justify-self-end whitespace-nowrap text-xs @xl:contents @xl:text-sm';
   const parts = (first: string, last: string): [string, string] => [`@xl:row-start-1 @xl:pl-2 ${first}`, `pl-1 @xl:row-start-1 ${last}`];
   return (
-    <div className={`grid grid-cols-[minmax(0,1fr)_auto_2.75rem] items-center gap-x-3 py-2 @xl:gap-x-0 @xl:py-1 text-sm @xl:col-span-full @xl:grid-cols-subgrid ${total ? 'font-semibold @xl:mt-3' : ''}`} data-account-row={total ? 'total' : 'account'}>
+    <div className={`grid grid-cols-[minmax(0,1fr)_auto_2.75rem] items-center gap-x-3 py-2 @xl:gap-x-0 @xl:py-1 text-sm @xl:col-span-full @xl:grid-cols-subgrid ${total ? 'font-semibold @xl:mt-3' : ''}`} data-account-row={total ? 'total' : 'account'} style={id ? { viewTransitionName: `acct-${id.replace(/\W/g, '_')}` } as React.CSSProperties : undefined}>
       <div className={`col-start-1 row-start-1 min-w-0 ${total ? '' : 'font-medium'}`} data-account-name>{name}</div>
       <div className={`num col-start-2 row-start-1 @xl:pl-2 ${cell}`}>{usd(balance)}</div>
       <div className={`row-start-2 ${gain}`} title={t("Today's gain/loss")} data-gl="day"><span className={label}>{t('Daily')}</span><GainLossParts usd={todayGl} pct={todayGlPct} last={dayLast} classes={parts('@xl:col-start-3', '@xl:col-start-4')} /></div>
