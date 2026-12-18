@@ -7,6 +7,10 @@ import { useTypedTable } from './useTypedTable';
 export const ZOOM_HEAD = 'bg-surface text-xs text-muted';
 // in the full screen window the table box scrolls itself under the window's head, its head row stays on top
 const ZOOM_STICKY = `sticky top-0 z-10 ${ZOOM_HEAD}`;
+// The table text lines up with the window's title and ends where its head ends (owner 2026-12-18: the cells' own px-2 or
+// px-3 pushed it in from the border): the outer cells lose their outer padding, the box grows into the window's gutter by
+// as much and keeps it as its own padding, so the scrollbar sits in the gutter, not on the text
+const ZOOM_BOX = 'min-h-0 flex-1 overflow-auto -mx-3 px-3 [&_td:first-child]:pl-0 [&_th:first-child]:pl-0 [&_td:last-child]:pr-0 [&_th:last-child]:pr-0';
 const ZOOM_TH = 'px-2 pt-2 pb-1 align-bottom font-medium';
 const ZOOM_FILTER_TH = 'min-w-[6.5rem] px-2 pb-2 font-normal';
 
@@ -34,7 +38,7 @@ export function ZoomTable<T>({ cols, rows, name, sort = null, className = 'w-ful
   return (
     // the box takes the room the window leaves (Zoom's body is a flex column) and scrolls both ways; in a box of its own
     // height (two lists side by side) it is as tall as the table and the window's body scrolls instead
-    <div className="min-h-0 flex-1 overflow-auto" data-zoom-table>
+    <div className={ZOOM_BOX} data-zoom-table>
       <table className={className} {...{ [`data-${name}`]: true }}>
         <TypedHead cols={cols} control={table.control} className={head} th={th} filterTh={filterTh} />
         {'row' in draw ? <tbody>{table.rows.map(draw.row)}{noMatch}</tbody> : draw.body(table.rows, noMatch)}
