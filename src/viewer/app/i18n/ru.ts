@@ -183,6 +183,7 @@ export const RU: Record<string, string> = {
   'MTD / M': 'Мес.',
   'Columns: choose what the table shows': 'Колонки: что показывать в таблице',
   'Movers of': 'Лидеры среди',
+  '52-week window of': 'Окно 52 недель: бумаги',
   'Income of': 'Доход от',
   All: 'Все',
   None: 'Ничего',

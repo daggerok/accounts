@@ -73,7 +73,7 @@ const INCOME_TILE = (): Record<MedianSpan, IncomeWords> => ({
 export const Summary = memo(function Summary({ ds, accounts, title, titleHint, today, rest }: { ds: Dataset; accounts: Account[]; title: string; titleHint?: string; today: string; rest?: boolean }) {
   // the words follow the language on their own: App drawing again no longer draws this
   useStore(lang);
-  const pr = usePrefs('accountSort', 'dividendsOf', 'dividendsPastWindow', 'dividendsSize', 'dividendsSort', 'dividendsWhen', 'dividendsWindow', 'incomeOf', 'incomeSpans', 'moversBy', 'moversOf', 'rangeBy', 'trCheck');
+  const pr = usePrefs('accountSort', 'dividendsOf', 'dividendsPastWindow', 'dividendsSize', 'dividendsSort', 'dividendsWhen', 'dividendsWindow', 'incomeOf', 'incomeSpans', 'moversBy', 'moversOf', 'rangeBy', 'rangeOf', 'trCheck');
   const txns = useStore(transactions);
   const { tot, ps, n52, sectors, types, balance } = useMemo(() => summaryBase(ds, accounts), [ds, accounts]);
   // the money put in or taken out of the shown accounts, and the head's facts: Total return = the all-time P&L,
@@ -247,8 +247,6 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
         ) : <Empty text={t('No ex-dividend dates until {date}', { date: siteDate(divsUntil) })} />}
       </Card>
 
-      {!rest && <Card id="sector" pulse={mark(sectors.map((x) => [x.name, x.value]))} title={t('Sector allocation')} tools={<ViewSwitch id="sector" />} expand={<AllocationBig id="sector" slices={sectors} />}><Allocation id="sector" slices={sectors} /></Card>}
-      {!rest && <Card id="type" pulse={mark(types.map((x) => [x.name, x.value]))} title={t('Security type allocation')} tools={<ViewSwitch id="type" />} expand={<AllocationBig id="type" slices={types} />}><Allocation id="type" slices={types} /></Card>}
       {/* MTD / M | QTD / Q | YTD / Y, the shortest first (owner 2026-11-30: "use proper order MTD QTD YTD All time"): each is meant to show received so far / the total of the current
           calendar year, quarter and month (received and still to come), with a bar of the received share. Received so far
           is `--` and the bar an empty track until the transactions history is read; the total is the dividends from each
@@ -304,10 +302,14 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
         )}
       </Card>
 
+      {!rest && <Card id="sector" pulse={mark(sectors.map((x) => [x.name, x.value]))} title={t('Sector allocation')} tools={<ViewSwitch id="sector" />} expand={<AllocationBig id="sector" slices={sectors} />}><Allocation id="sector" slices={sectors} /></Card>}
+      {!rest && <Card id="type" pulse={mark(types.map((x) => [x.name, x.value]))} title={t('Security type allocation')} tools={<ViewSwitch id="type" />} expand={<AllocationBig id="type" slices={types} />}><Allocation id="type" slices={types} /></Card>}
+
       {/* under Income (owner 2026-12-02: "move Near a 52-week high or low below Income") */}
       <Card id="near52" pulse={mark(n52.highs.map((p) => p.symbol), n52.lows.map((p) => p.symbol))} title={t('Near a 52-week high or low')}
         tools={<Toggle value={pr.rangeBy} label={t('Range distance in')} a={{ value: 'pct', text: '%', title: t('Range distance in %') }} b={{ value: 'usd', text: '$', title: t('Range distance in $') }}
-          onChange={(v) => animate(() => setPrefs({ rangeBy: v }))} />} expand={<RangeTable highs={n52.highs} lows={n52.lows} by={pr.rangeBy} />}>
+          onChange={(v) => animate(() => setPrefs({ rangeBy: v }))} />} bigTools={<KindFilter value={pr.rangeOf} label={t('52-week window of')} onChange={(v) => animate(() => setPrefs({ rangeOf: v }))} />}
+        expand={<RangeTable highs={ofKind(n52.highs, pr.rangeOf)} lows={ofKind(n52.lows, pr.rangeOf)} by={pr.rangeBy} />}>
         {n52.highs.length || n52.lows.length ? (
           <div className="flex flex-col gap-2 text-sm">
             {/* no High: and Low: words (owner 2026-11-24): the tickers near a high are green, near a low red */}
