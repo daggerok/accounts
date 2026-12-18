@@ -1,8 +1,8 @@
 /// <reference lib="esnext" />
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { gutterBars, movedAxes, sameBars, scrollFor, scrollMoves, scrollOf, type Bar, type VirtualScroll } from '../app/gutter-bars';
-import { gutterSides, type GutterSide } from '../app/gutter-sides';
+import { ZOOM_SETTLED, gutterBars, movedAxes, sameBars, scrollFor, scrollMoves, scrollOf, type Bar, type VirtualScroll } from '../app/gutter-bars';
+import { gutterSides, showsBar, type GutterSide } from '../app/gutter-sides';
 import { shownMs } from '../app/scroll-shown';
 import { useStore } from './useStore';
 
@@ -11,7 +11,7 @@ import { useStore } from './useStore';
 // They show while the box scrolls and the seconds chosen in ⚙️ Settings after (app/scroll-shown.ts; only the bars of the
 // way it moved: a scroll down shows no sideways bar), and while the pointer is over them; the thumb drags, a press on the
 // track moves the thumb there. A control that floats in a gutter (data-over-bars) is drawn over the bars and takes its
-// own press (index.css .gutter-bar). `frame`: the card around the box (default: the closest .card). `virtual`: a box whose
+// own press (index.css .gutter-bar). `frame`: the card around the box (default: the closest .card). `pin`: the box's down bar stays on one side (app/gutter-sides.ts showsBar). `virtual`: a box whose
 // scroll down is not only its element's (app/gutter-bars.ts VirtualScroll); the object must keep its identity between draws
 type Dir = 'v' | 'l' | 'h' | 't'; // the right and left gutters scroll down, the bottom and top ones sideways
 const across = (d: Dir): boolean => d === 'h' || d === 't';
@@ -19,7 +19,7 @@ const across = (d: Dir): boolean => d === 'h' || d === 't';
 const SIDE: Record<Dir, GutterSide> = { v: 'right', l: 'left', h: 'bottom', t: 'top' };
 const HIT = 12; // the width a pointer can catch, the thumb itself is thinner (index.css .gutter-bar)
 
-export function GutterScrollbars({ box, frame, virtual }: { box: React.RefObject<HTMLElement | null>; frame?: React.RefObject<HTMLElement | null>; virtual?: VirtualScroll }) {
+export function GutterScrollbars({ box, frame, virtual, pin }: { box: React.RefObject<HTMLElement | null>; frame?: React.RefObject<HTMLElement | null>; virtual?: VirtualScroll; pin?: 'left' | 'right' }) {
   const [bars, setBars] = useState<{ v: Bar | null; l: Bar | null; h: Bar | null; t: Bar | null }>({ v: null, l: null, h: null, t: null });
   // which bars are shown: those that scroll down (right, left) and those that scroll sideways (bottom, top)
   const [shown, setShown] = useState({ down: false, across: false });
@@ -69,6 +69,7 @@ export function GutterScrollbars({ box, frame, virtual }: { box: React.RefObject
     document.addEventListener('scroll', onOther, { capture: true, passive: true });
     document.addEventListener('transitionend', soon, true);
     document.addEventListener('animationend', soon, true);
+    document.addEventListener(ZOOM_SETTLED, soon);
     window.addEventListener('resize', soon);
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(soon);
     ro?.observe(el);
@@ -84,6 +85,7 @@ export function GutterScrollbars({ box, frame, virtual }: { box: React.RefObject
       document.removeEventListener('scroll', onOther, { capture: true });
       document.removeEventListener('transitionend', soon, true);
       document.removeEventListener('animationend', soon, true);
+      document.removeEventListener(ZOOM_SETTLED, soon);
       window.removeEventListener('resize', soon);
       ro?.disconnect();
     };
@@ -119,7 +121,7 @@ export function GutterScrollbars({ box, frame, virtual }: { box: React.RefObject
   };
   const up = (): void => { const d = drag.current; drag.current = null; if (d && !across(d.dir)) virtual?.hold?.(false); };
 
-  const on = (d: Dir): Bar | null => (sides.indexOf(SIDE[d]) >= 0 ? bars[d] : null);
+  const on = (d: Dir): Bar | null => (showsBar(sides, d, pin) ? bars[d] : null);
   if (!host || (!on('v') && !on('l') && !on('h') && !on('t'))) return null;
   const track = (dir: Dir, b: Bar) => {
     const v = !across(dir);

@@ -36,7 +36,7 @@ export function Movers({ lists, at, by }: { lists: Position[][]; at: 'card' | 'b
 }
 
 // one list of the big movers window with the shared head: the change sorts and filters by what the % and $ switch shows
-export function MoversBig({ list, by }: { list: Position[]; by: 'pct' | 'usd' }) {
+export function MoversBig({ list, by, pin }: { list: Position[]; by: 'pct' | 'usd'; pin?: 'left' | 'right' }) {
   const cols: (TypedColumn<Position> & HeadColumn)[] = [
     { key: 'symbol', label: t('Symbol'), text: (p) => p.symbol },
     { key: 'name', label: t('Name'), text: (p) => p.description },
@@ -44,5 +44,5 @@ export function MoversBig({ list, by }: { list: Position[]; by: 'pct' | 'usd' })
       ? { key: 'today', label: t("Today's"), span: 2, text: (p) => signedUsd(p.todayGl), value: (p) => p.todayGl }
       : { key: 'today', label: t("Today's"), span: 2, text: (p) => signedPct(p.todayGlPct), value: (p) => p.todayGlPct },
   ];
-  return <ZoomTable cols={cols} rows={list} name="movers" row={(p) => <MoverRow key={p.symbol} p={p} at="big" by={by} />} />;
+  return <ZoomTable cols={cols} rows={list} name="movers" pin={pin} row={(p) => <MoverRow key={p.symbol} p={p} at="big" by={by} />} />;
 }

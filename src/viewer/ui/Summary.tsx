@@ -1,6 +1,7 @@
 /// <reference lib="esnext" />
 import type { Account, Dataset, Position } from '../../shared/model';
 import { Tickers } from './Tickers';
+import { rangeDistance } from '../app/ranges-view';
 import { ACCOUNT_SORTS, glLastOf, sortAccounts, type AccountSort } from '../app/account-order';
 import { accountsTotal, movers, ofKind } from '../app/derive';
 import { payoutTotal, sortDividends, yieldNote, DIV_CHIPS, DIV_WINDOWS, DIV_WHEN, PAST_WINDOWS, windowStart, divChips, divSizeOf, setDivSize, toggleDivChip, type DivChip } from '../app/dividends';
@@ -170,7 +171,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
         lead={<HeadGroup place="middle" name="movers-of"><KindFilter value={pr.moversOf} label={t('Movers of')} onChange={(v) => animate(() => setPrefs({ moversOf: v }))} /></HeadGroup>}
         tools={<Toggle value={pr.moversBy} label={t('Sort movers by')} a={{ value: 'pct', text: '%', title: t('Movers by %') }} b={{ value: 'usd', text: '$', title: t('Movers by $') }}
           onChange={(v) => animate(() => setPrefs({ moversBy: v }))} />} expand={(
-        <div className="grid min-h-0 flex-1 gap-6 md:grid-cols-2 md:grid-rows-[minmax(0,1fr)]"><div className="flex min-h-0 flex-col"><h3 className="mb-1 text-sm font-semibold gain">{t('Top')}</h3><MoversBig list={mBig.top} by={pr.moversBy} /></div><div className="flex min-h-0 flex-col"><h3 className="mb-1 text-sm font-semibold loss">{t('Bottom')}</h3><MoversBig list={mBig.bottom} by={pr.moversBy} /></div></div>
+        <div className="grid min-h-0 flex-1 gap-6 md:grid-cols-2 md:grid-rows-[minmax(0,1fr)]"><div className="flex min-h-0 flex-col"><h3 className="mb-1 text-sm font-semibold gain">{t('Top')}</h3><MoversBig list={mBig.top} by={pr.moversBy} pin="left" /></div><div className="flex min-h-0 flex-col"><h3 className="mb-1 text-sm font-semibold loss">{t('Bottom')}</h3><MoversBig list={mBig.bottom} by={pr.moversBy} pin="right" /></div></div>
       )}>
         <div ref={moversBox}>{m.top.length || m.bottom.length ? <Movers lists={[m.top, m.bottom]} at="card" by={pr.moversBy} /> : <Empty text={t('No price changes yet today')} />}</div>
       </Card>
@@ -305,13 +306,13 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
 
       {/* under Income (owner 2026-12-02: "move Near a 52-week high or low below Income") */}
       <Card id="near52" pulse={mark(n52.highs.map((p) => p.symbol), n52.lows.map((p) => p.symbol))} title={t('Near a 52-week high or low')}
-        bigTools={<Toggle value={pr.rangeBy} label={t('Range distance in')} a={{ value: 'pct', text: '%', title: t('Range distance in %') }} b={{ value: 'usd', text: '$', title: t('Range distance in $') }}
+        tools={<Toggle value={pr.rangeBy} label={t('Range distance in')} a={{ value: 'pct', text: '%', title: t('Range distance in %') }} b={{ value: 'usd', text: '$', title: t('Range distance in $') }}
           onChange={(v) => animate(() => setPrefs({ rangeBy: v }))} />} expand={<RangeTable highs={n52.highs} lows={n52.lows} by={pr.rangeBy} />}>
         {n52.highs.length || n52.lows.length ? (
           <div className="flex flex-col gap-2 text-sm">
             {/* no High: and Low: words (owner 2026-11-24): the tickers near a high are green, near a low red */}
-            {n52.highs.length > 0 && <Tickers ps={n52.highs} tone="gain" title={t('Near its 52-week high')} />}
-            {n52.lows.length > 0 && <Tickers ps={n52.lows} tone="loss" title={t('Near its 52-week low')} />}
+            {n52.highs.length > 0 && <Tickers ps={n52.highs} tone="gain" title={t('Near its 52-week high')} after={(p) => <span className="num ml-1 text-xs gain" title={t('From the high')}>{rangeDistance(p, 'high', pr.rangeBy)}</span>} />}
+            {n52.lows.length > 0 && <Tickers ps={n52.lows} tone="loss" title={t('Near its 52-week low')} after={(p) => <span className="num ml-1 text-xs loss" title={t('From the low')}>{rangeDistance(p, 'low', pr.rangeBy)}</span>} />}
           </div>
         ) : <Empty text={t('Nothing within 3% of its 52-week high or low')} />}
       </Card>

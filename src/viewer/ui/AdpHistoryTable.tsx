@@ -38,6 +38,9 @@ export const COLS = (rows: AdpRow[]): (TypedColumn<AdpRow> & HeadColumn)[] => {
 };
 const RIGHT = ['quantity', 'price', 'net'];
 
+// in a ⤢ window (no `box`) the text lines up with the window's title like every ZoomTable, and the box stays inside the
+// window's body: a negative margin made the body scroll sideways for nothing
+const WINDOW_EDGES = '[&_td:first-child]:pl-0 [&_th:first-child]:pl-0 [&_td:last-child]:pr-0 [&_th:last-child]:pr-0';
 export function AdpHistoryTable({ rows, resetKey, head, box, maxHeight, name = 'adp-table' }: { rows: AdpRow[]; resetKey: string; head?: (shown: AdpRow[]) => ReactNode; box?: RefObject<HTMLDivElement | null>; maxHeight?: number; name?: string }) {
   const own = useRef<HTMLDivElement>(null);
   const scroller = box ?? own;
@@ -53,7 +56,7 @@ export function AdpHistoryTable({ rows, resetKey, head, box, maxHeight, name = '
     <>
       {head?.(table.rows)}
       <GutterScrollbars box={scroller} />
-      <div ref={scroller} className="scrollbar-hidden -mx-2 min-h-0 overflow-auto" style={{ maxHeight }}>
+      <div ref={scroller} className={`scrollbar-hidden min-h-0 overflow-auto ${box ? '-mx-2' : WINDOW_EDGES}`} style={{ maxHeight }}>
         <table className="w-full text-sm" {...{ [`data-${name}`]: true }}>
           <TypedHead cols={cols} guide="adpActivity" control={table.control} className={`${ZOOM_HEAD} sticky top-0 z-[1]`} th="px-2 pt-2 pb-1 align-bottom font-medium" filterTh="min-w-[6.5rem] px-2 pb-2 font-normal" />
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
