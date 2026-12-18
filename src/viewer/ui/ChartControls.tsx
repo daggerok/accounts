@@ -34,7 +34,7 @@ export function ChartControls({ pick, state, onPick, progress, zoomed, onReset }
           a={{ value: 'return', text: '%', title: t('Return: a unit price from 100, the money put in and taken out set aside') }} b={{ value: 'balance', text: '$', title: t('Balance in dollars') }}
           disabled={!!state.off} hint={state.off ? supportHint(state.off.support, state.off.interval, progress) : undefined}
           onChange={(mode) => onPick({ mode })} />
-        <button type="button" className={`${ICON_BUTTON} -mx-1`} disabled={!zoomed} onClick={onReset} title={t('Reset zoom')} aria-label={t('Reset zoom')} data-zoom-reset><ResetIcon /></button>
+        <button type="button" className={`${ICON_BUTTON} -mx-1`} disabled={!zoomed} onClick={onReset} title={t('Reset zoom (0 or Home). Keys in ⤢: + - zoom, arrows move, End latest day')} aria-label={t('Reset zoom')} data-zoom-reset><ResetIcon /></button>
       </span>
     </div>
   );

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { panDays, sameWin, zoomDays, type Span, type Win } from '../../shared/viewport';
 import type { Placing } from '../app/chart-frame';
+import { chartKey, typing } from '../app/chart-keys';
 
 /** where the items stand along the time axis, set by the chart on every render (app/chart-frame.ts timeSlots or timePlaces) */
 type ChartPlacing = Pick<Placing, 'at' | 'days' | 'perPx' | 'dayAt'>;
@@ -67,9 +68,15 @@ export function useChartWindow(box: React.RefObject<HTMLDivElement | null>, o: C
     let zoomAcc = 0;
     let panAcc = 0;
     let touchShown = false;
+    // the pointer's x while it hovers the chart (null = away): a key zoom keeps that day in place
+    let overX: number | null = null;
 
     const left = (clientX: number) => clientX - el.getBoundingClientRect().left;
     const lastDay = (w: Win): number => placing.current?.days[w.to] ?? 0;
+    const midDay = (w: Win): number => {
+      const days = placing.current?.days;
+      return days ? ((days[w.from] ?? 0) + (days[w.to] ?? 0)) / 2 : 0;
+    };
     const dayAt = (clientX: number): number | null => {
       const d = Number.isFinite(clientX) ? placing.current?.dayAt(left(clientX)) : undefined;
       return d !== undefined && Number.isFinite(d) ? d : null;
@@ -158,6 +165,7 @@ export function useChartWindow(box: React.RefObject<HTMLDivElement | null>, o: C
         return;
       }
       // a mouse over the chart: the crosshair follows it
+      if (e.pointerType !== 'touch') overX = e.clientX;
       if (!p && e.pointerType !== 'touch') showAt(e.clientX);
     };
 
@@ -187,6 +195,7 @@ export function useChartWindow(box: React.RefObject<HTMLDivElement | null>, o: C
     };
 
     const onLeave = (e: PointerEvent) => {
+      overX = null;
       // a finger lifted leaves the chart too: a tapped crosshair stays until a tap elsewhere
       if (e.pointerType === 'touch' || mode === 'pan') return;
       setHover(null);
@@ -240,6 +249,24 @@ export function useChartWindow(box: React.RefObject<HTMLDivElement | null>, o: C
       if ((mode === 'pan' || mode === 'pinch' || mode === 'cross') && e.cancelable) e.preventDefault();
     };
 
+    // hotkeys, only in the ⤢ window (a card shares its page with other charts, so no key could say which one it means)
+    const onKey = (e: KeyboardEvent) => {
+      if (!opts.current.plainWheel || e.defaultPrevented || typing(e.target)) return;
+      const act = chartKey(e);
+      if (!act) return;
+      e.preventDefault();
+      if (act.kind === 'reset') { onDouble(); return; }
+      if (act.kind === 'latest') { send(pan(cur.current, Infinity, 1)); return; }
+      if (act.kind === 'zoom') {
+        const anchor = (overX === null ? null : dayAt(overX)) ?? midDay(cur.current);
+        send(zoom(cur.current, anchor, act.factor));
+        return;
+      }
+      const days = placing.current?.days;
+      if (!days) return;
+      send(panDays(days, cur.current, act.share * (days[cur.current.to]! - days[cur.current.from]!)));
+    };
+
     const onDouble = () => {
       if (frame.current) { cancelAnimationFrame(frame.current); frame.current = 0; }
       opts.current.onWin(null);
@@ -256,6 +283,7 @@ export function useChartWindow(box: React.RefObject<HTMLDivElement | null>, o: C
     el.addEventListener('gesturechange', onGestureChange);
     el.addEventListener('dblclick', onDouble);
     document.addEventListener('pointerdown', onOutside);
+    document.addEventListener('keydown', onKey);
     return () => {
       clearTimer();
       if (frame.current) { cancelAnimationFrame(frame.current); frame.current = 0; }
@@ -270,6 +298,7 @@ export function useChartWindow(box: React.RefObject<HTMLDivElement | null>, o: C
       el.removeEventListener('gesturechange', onGestureChange);
       el.removeEventListener('dblclick', onDouble);
       document.removeEventListener('pointerdown', onOutside);
+      document.removeEventListener('keydown', onKey);
     };
   }, [box]);
 
