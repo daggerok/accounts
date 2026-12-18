@@ -58,8 +58,18 @@ export function rangeDistance(p: Position, side: 'high' | 'low', by: 'pct' | 'us
 
 /** The % distance on the 52-week card sits in parentheses, "(-8.33%)"; dollars and "--" stay bare */
 export function cardDistance(p: Position, side: 'high' | 'low', by: 'pct' | 'usd'): string {
-  const s = rangeDistance(p, side, by);
+  return parenPct(rangeDistance(p, side, by), by);
+}
+
+/** the one rule of the parentheses: a % text gets them, dollars and "--" stay bare */
+export function parenPct(s: string, by: 'pct' | 'usd'): string {
   return by === 'usd' || s === signedPct(null) ? s : `(${s})`;
+}
+
+/** the same distance for a row of the ⤢ 52-week table, in the card's form: "(-8.33%)", "+$15.00" */
+export function rowDistance(r: RangeRow, side: 'high' | 'low', by: 'pct' | 'usd'): string {
+  const n = by === 'usd' ? (side === 'high' ? r.fromHighUsd : r.fromLowUsd) : (side === 'high' ? r.fromHigh : r.fromLow);
+  return parenPct(by === 'usd' ? signedUsd(n) : signedPct(n), by);
 }
 
 /** near a 52-week high or low (within `within` of the range) */

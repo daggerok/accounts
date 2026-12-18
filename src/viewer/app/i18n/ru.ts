@@ -1056,6 +1056,7 @@ export const RU: Record<string, string> = {
   'Invert (NOT): list what this rule or group does not match. A security with no data stays out': 'Инверсия (NOT): вывести то, что это правило или группа не ловит. Бумага без данных не выводится',
   'AND (only)': 'AND (только)',
   'OR (any)': 'OR (любой)',
+  'Clear the selected screens': 'Сними выбор со всех выбранных скринеров',
   'Select two or more screens to join them': 'Выбери два скринера или больше, чтобы объединить их',
   'Switch to AND (only): what every one passes': 'Переключить на AND (только): то, что проходит каждый',
   'Switch to OR (any): what at least one passes': 'Переключить на OR (любой): то, что проходит хотя бы один',

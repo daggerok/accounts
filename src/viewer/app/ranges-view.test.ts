@@ -9,7 +9,7 @@ import { positionColumn, sortPositions } from './position-columns';
 import { allocation, positionsIn } from './derive';
 import { payoutTotal, upcomingDividends } from './dividends';
 import { payoutParts } from './drip';
-import { cardDistance, near52, posIn, rangeDistance, range52Pct, range52Usd, rangePos, rangeRows, windowOf, windowPct, windowPos } from './ranges-view';
+import { cardDistance, rowDistance, near52, posIn, rangeDistance, range52Pct, range52Usd, rangePos, rangeRows, windowOf, windowPct, windowPos } from './ranges-view';
 
 const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: 't' });
 
@@ -109,4 +109,14 @@ test('cardDistance: the % distance is in parentheses, dollars and -- stay bare',
   expect(cardDistance(p, 'high', 'pct')).toBe('(-8.33%)');
   expect(cardDistance(p, 'low', 'usd')).toBe('+$15.00');
   expect(cardDistance({ ...p, low52: undefined }, 'high', 'pct')).toBe('--');
+});
+
+test('rowDistance: the ⤢ table shows the same form as the card, % in parentheses, dollars and -- bare', () => {
+  const p = { ...positionsIn(ds, ds.accounts)[1]!, lastPrice: 55, low52: 40, high52: 60 };
+  const r = rangeRows([p])[0]!;
+  expect(rowDistance(r, 'high', 'pct')).toBe(cardDistance(p, 'high', 'pct'));
+  expect(rowDistance(r, 'high', 'pct')).toBe('(-8.33%)');
+  expect(rowDistance(r, 'low', 'pct')).toBe('(+37.50%)');
+  expect(rowDistance(r, 'low', 'usd')).toBe('+$15.00');
+  expect(rowDistance(r, 'high', 'usd')).toBe('-$5.00');
 });

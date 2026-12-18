@@ -340,3 +340,35 @@ test('value inputs are narrow for numbers and moderate for text', async () => {
   expect(valueWidth('number')).toContain('w-36');
   expect(valueWidth('string')).toContain('w-56');
 });
+
+test('↺ in the head: off with nothing selected, one press takes one or several selected screens out, AND | OR goes grey', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { ScreensPanel } = await import('./ScreensPanel');
+  const { prefs, setPrefs } = await import('../app/prefs');
+  setPrefs({ screenPick: [], screenOp: 'AND', filters: {}, search: '' });
+  document.body.innerHTML = '<div id="root2"></div>';
+  const root = createRoot(document.getElementById('root2')!);
+  await act(async () => { root.render(<ScreensPanel open={true} onClose={() => {}} />); });
+  const reset = () => document.querySelector<HTMLButtonElement>('[data-screens-reset]')!;
+  const pill = (id: string) => document.querySelector<HTMLButtonElement>(`[data-pill="${id}"]`)!;
+  const click = async (el: Element) => { await act(async () => { (el as HTMLElement).click(); }); };
+  const off = () => document.querySelector('[data-combinator]')!.getAttribute('data-combinator') === 'off';
+  expect(reset().disabled).toBe(true);
+  expect(reset().getAttribute('aria-label')).toBe('Clear the selected screens');
+  await click(pill('drips'));
+  expect(reset().disabled).toBe(false);
+  await click(reset());
+  expect(prefs.get().screenPick).toEqual([]);
+  expect(reset().disabled).toBe(true);
+  await click(pill('drips'));
+  await click(pill('k1'));
+  await click(pill('trap'));
+  expect(prefs.get().screenPick.length).toBe(3);
+  expect(off()).toBe(false);
+  await click(reset());
+  expect(prefs.get().screenPick).toEqual([]);
+  expect(off()).toBe(true);
+  expect(reset().disabled).toBe(true);
+  await act(async () => { root.unmount(); });
+});

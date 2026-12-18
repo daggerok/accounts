@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { t } from '../app/i18n';
 import { DEFAULT_PREFS, prefs, setPrefs } from '../app/prefs';
-import { allScreens, cleanName, screenLabel, sharedPatch, clearedView, defOf, newOwnId, sameDef, appliedScreens, comboDef, screenApplied, takeBefore, viewOf, withDraft, type Screen, type ScreenDef, type ScreenOp } from '../app/screens';
+import { allScreens, cleanName, screenLabel, sharedPatch, clearedView, canResetPills, resetPills, defOf, newOwnId, sameDef, appliedScreens, comboDef, screenApplied, takeBefore, viewOf, withDraft, type Screen, type ScreenDef, type ScreenOp } from '../app/screens';
 import { animate } from './animate';
 import { SCREENS_PANEL } from './IconButtons';
 import { ScreenEditor } from './ScreenEditor';
@@ -10,6 +10,7 @@ import { CombinatorSwitch } from './CombinatorSwitch';
 import { ScreenImport } from './ScreenImport';
 import { ScreenPills } from './ScreenPills';
 import { matchesScreenQuery } from '../app/screen-search';
+import { ScreensReset } from './ScreensReset';
 import { ScreenRow } from './ScreenRow';
 import { ScreenSearch } from './ScreenSearch';
 import { SlidePanel } from './SlidePanel';
@@ -63,13 +64,16 @@ export function ScreensPanel({ open, onClose }: { open: boolean; onClose: () => 
     if (next.length === 0) clearScreen(); else run(next, cur.length < 2 ? 'AND' : now.screenOp, false);
   };
   const setOp = (op: ScreenOp) => { const cur = shown()?.screens ?? []; if (cur.length > 1) run(cur, op, false); else setPrefs({ screenOp: op }); };
+  // ↺: every selected screen out at once; the same road as taking the last pill out by hand
+  const resetAll = () => { if (resetPills(shown()?.screens ?? []).length === 0) clearScreen(); };
   const [query, setQuery] = useState('');
   const pressed = shown();
   const pressedIds = pressed ? pressed.screens.map((x) => x.id) : [];
   return (
     <SlidePanel id={SCREENS_PANEL} open={open} title={t('Screeners & Filters')} icon="🔍" onClose={onClose} tools={<ScreenSearch query={query} onQuery={setQuery} />}
       endTools={<><ScreenImport onImport={(s) => setPrefs(sharedPatch(prefs.get().screenDrafts, s))} />
-        <CombinatorSwitch value={pr.screenOp} onChange={setOp} off={pressedIds.length < 2} offHint={t('Select two or more screens to join them')} hint={t('Screens run together: AND keeps what every selected screen shows, OR what at least one shows. Sort: the first selected; columns: all of them, in the order of selection')} /></>}>
+        <CombinatorSwitch value={pr.screenOp} onChange={setOp} off={pressedIds.length < 2} offHint={t('Select two or more screens to join them')} hint={t('Screens run together: AND keeps what every selected screen shows, OR what at least one shows. Sort: the first selected; columns: all of them, in the order of selection')} />
+        <ScreensReset enabled={canResetPills(pressed?.screens ?? [])} onReset={resetAll} /></>}>
       {/* the rows run to the panel's edges and keep the head's own side padding, so ▶ stands under 🔍 and the chevron under ✕ (owner
           2026-12-15: "cant u see the problem with spacings?": the body's padding and the row's added up to twice the gutter) */}
       <div className="flex items-start justify-between gap-2">

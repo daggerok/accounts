@@ -1,13 +1,13 @@
 /// <reference lib="esnext" />
 import type { Position } from '../../shared/model';
 import type { TypedColumn } from '../../shared/typed-columns';
-import { rangeRows, type RangeRow } from '../app/ranges-view';
+import { rangeRows, rowDistance, type RangeRow } from '../app/ranges-view';
 import { t } from '../app/i18n';
 import { HOLDING_ROW, HoldingCells, LastPriceCell, SymbolCell, holdingCols, lastPriceCol, symbolCol } from './HoldingCells';
 import { RangeBar } from './RangeBar';
 import type { HeadColumn } from './TypedHead';
 import { ZoomTable } from './ZoomTable';
-import { pct, signedPct, signedUsd, usd } from '../app/format';
+import { pct, usd } from '../app/format';
 
 // the big 52-week table (owner 2026-11-24: "more info here"): highs and lows apart, where the price sits in its range,
 // how far from the high and the low, today's move and what is held in the shown accounts. One head for both parts: a
@@ -17,12 +17,8 @@ const RANGE_COLS = (by: 'pct' | 'usd'): (TypedColumn<RangeLine> & HeadColumn)[] 
   symbolCol<RangeLine>(),
   { key: 'pos', label: t('52-week range'), text: (r) => pct(r.pos * 100), value: (r) => r.pos * 100 },
   lastPriceCol<RangeLine>(),
-  by === 'usd'
-    ? { key: 'fromHigh', label: t('From the high'), text: (r) => signedUsd(r.fromHighUsd), value: (r) => r.fromHighUsd }
-    : { key: 'fromHigh', label: t('From the high'), text: (r) => signedPct(r.fromHigh), value: (r) => r.fromHigh },
-  by === 'usd'
-    ? { key: 'fromLow', label: t('From the low'), text: (r) => signedUsd(r.fromLowUsd), value: (r) => r.fromLowUsd }
-    : { key: 'fromLow', label: t('From the low'), text: (r) => signedPct(r.fromLow), value: (r) => r.fromLow },
+  { key: 'fromHigh', label: t('From the high'), text: (r) => rowDistance(r, 'high', by), value: (r) => (by === 'usd' ? r.fromHighUsd : r.fromHigh) },
+  { key: 'fromLow', label: t('From the low'), text: (r) => rowDistance(r, 'low', by), value: (r) => (by === 'usd' ? r.fromLowUsd : r.fromLow) },
   ...holdingCols<RangeLine>(),
 ];
 
@@ -43,8 +39,8 @@ export function RangeTable({ highs, lows, by = 'pct' }: { highs: Position[]; low
             </div>
           </td>
           <LastPriceCell r={r} />
-          <td className="num text-right">{by === 'usd' ? signedUsd(r.fromHighUsd) : signedPct(r.fromHigh)}</td>
-          <td className="num text-right">{by === 'usd' ? signedUsd(r.fromLowUsd) : signedPct(r.fromLow)}</td>
+          <td className="num text-right">{rowDistance(r, 'high', by)}</td>
+          <td className="num text-right">{rowDistance(r, 'low', by)}</td>
           <HoldingCells r={r} />
         </tr>
       ))}
