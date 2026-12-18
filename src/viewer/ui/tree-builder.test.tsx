@@ -36,11 +36,10 @@ const mount = async () => {
 };
 const q = <T extends Element = HTMLButtonElement>(sel: string) => document.querySelector<T>(sel)!;
 
-test('ALL | ANY: a press on the root ANY segment makes the root OR', async () => {
+test('AND | OR: a press on the root switch makes the root OR', async () => {
   const { act, root, click, tree } = await mount();
   expect(tree().combinator).toBe('AND');
-  const any = Array.from(q('[data-group="n0"] [role=radiogroup]').querySelectorAll('button')).find((b) => b.textContent === 'OR')!;
-  await click(any);
+  await click(q('[data-group="n0"] [data-combinator] button'));
   expect(tree().combinator).toBe('OR');
   await act(async () => root.unmount());
 });

@@ -21,7 +21,7 @@ export function ScreenPills({ screens, shared = null, drafts, picked, op, onTogg
             className={`${pillClass(on)}${off ? ' cursor-not-allowed opacity-50' : ''}`} style={pillStyle(on)} onClick={() => { if (!off) onToggle(s); }}>{name}</button>
         );
       })}
-      {picked.length > 1 && <CombinatorSwitch value={op} onChange={onOp} hint={t('Screens run together: AND keeps what every selected screen shows, OR what at least one shows. Sort: the first selected; columns: all of them, in the order of selection')} />}
+      <CombinatorSwitch value={op} onChange={onOp} off={picked.length < 2} offHint={t('Select two or more screens to join them')} hint={t('Screens run together: AND keeps what every selected screen shows, OR what at least one shows. Sort: the first selected; columns: all of them, in the order of selection')} />
     </div>
   );
 }

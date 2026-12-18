@@ -197,21 +197,21 @@ test('pills select several screens: a second one joins them with ALL, the switch
   await reset();
   const { act, root, press } = await setup();
   const pill = (id: string) => document.querySelector(`[data-pill="${id}"]`)!;
-  const op = (label: string) => Array.from(document.querySelectorAll('[data-combinator] [role=radio]')).find((b) => b.textContent === label)!;
-  expect(document.querySelector('[data-combinator]')).toBeNull();
+  const sw = () => document.querySelector('[data-combinator]')!;
+  expect(sw().getAttribute('data-combinator')).toBe('off');
   await press(pill('drips'));
-  expect(document.querySelector('[data-combinator]')).toBeNull();
+  expect(sw().getAttribute('data-combinator')).toBe('off');
   const one = JSON.stringify([prefs.get().filters, prefs.get().screenTree, prefs.get().sort]);
   await press(pill('k1'));
   expect(prefs.get().screenPick).toEqual(['drips', 'k1']);
   expect(pill('drips').getAttribute('aria-pressed')).toBe('true');
   expect(pill('k1').getAttribute('aria-pressed')).toBe('true');
   expect(document.querySelector('[data-apply="k1"]')!.getAttribute('aria-pressed')).toBe('true');
-  expect(document.querySelector('[data-combinator]')).not.toBeNull();
+  expect(sw().getAttribute('data-combinator')).toBe('AND');
   expect(prefs.get().screenTree?.combinator).toBe('AND');
   expect(prefs.get().screenTree?.children.length).toBe(2);
   expect(prefs.get().sort.key).toBe('dripAdjUsd');
-  await press(op('OR'));
+  await press(sw().querySelector('button')!);
   expect(prefs.get().screenOp).toBe('OR');
   expect(prefs.get().screenTree?.combinator).toBe('OR');
   expect(pill('k1').getAttribute('aria-pressed')).toBe('true');
@@ -219,7 +219,7 @@ test('pills select several screens: a second one joins them with ALL, the switch
   await press(pill('k1'));
   expect(prefs.get().screenPick).toEqual(['drips']);
   expect(JSON.stringify([prefs.get().filters, prefs.get().screenTree, prefs.get().sort])).toBe(one);
-  expect(document.querySelector('[data-combinator]')).toBeNull();
+  expect(sw().getAttribute('data-combinator')).toBe('off');
   // ▶ replaces the selection
   await press(pill('trap'));
   expect(prefs.get().screenPick).toEqual(['drips', 'trap']);
