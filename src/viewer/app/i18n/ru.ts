@@ -990,6 +990,9 @@ export const RU: Record<string, string> = {
   // 🔍 Screens (ui/ScreensPanel.tsx)
   'Screens': 'Скринеры',
   'Screeners & Filters': 'Скринеры и фильтры',
+  'Search screens': 'Поиск по скринерам',
+  'Search screens…': 'Поиск по скринерам…',
+  'Close search': 'Закрыть поиск',
   'Positions of': 'Позиции среди',
   '{n} securities: {funds} funds, {stocks} stocks': 'Бумаг: {n}, фондов: {funds}, акций: {stocks}',
   'Funds and Stocks choose which securities Positions lists, with any filter or screen. Both on or both off: every security': '«Фонды» и «Акции» выбирают, какие бумаги показывают Позиции, при любом фильтре или скринере. Обе включены или обе выключены: все бумаги',
