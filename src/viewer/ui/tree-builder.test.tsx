@@ -39,7 +39,7 @@ const q = <T extends Element = HTMLButtonElement>(sel: string) => document.query
 test('ALL | ANY: a press on the root ANY segment makes the root OR', async () => {
   const { act, root, click, tree } = await mount();
   expect(tree().combinator).toBe('AND');
-  const any = Array.from(q('[data-group="n0"] [role=radiogroup]').querySelectorAll('button')).find((b) => b.textContent === 'ANY (OR)')!;
+  const any = Array.from(q('[data-group="n0"] [role=radiogroup]').querySelectorAll('button')).find((b) => b.textContent === 'OR')!;
   await click(any);
   expect(tree().combinator).toBe('OR');
   await act(async () => root.unmount());

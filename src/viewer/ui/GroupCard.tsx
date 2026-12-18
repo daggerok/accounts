@@ -7,7 +7,7 @@ import { RemoveButton } from './RemoveButton';
 import { NEGATE_HINT, NodeButtons, RuleRow } from './RuleRow';
 import { RulePicker } from './RulePicker';
 
-// One group of the builder (plan composable-screener, step 2): head with, on a sub-group, remove first, then !, ALL (AND) | ANY (OR), + Rule, + Sub-group and, on a
+// One group of the builder (plan composable-screener, step 2): head with, on a sub-group, remove first, then !, AND | OR, + Rule, + Sub-group and, on a
 // sub-group, Duplicate and Wrap in group; the children under it indented, a rule or a group one level deeper.
 // Only draws and calls the mutators of shared/filter-tree.ts
 export function GroupCard({ tree, node, depth, onChange }: { tree: FilterGroupNode; node: FilterGroupNode; depth: number; onChange: (t: FilterGroupNode) => void }) {

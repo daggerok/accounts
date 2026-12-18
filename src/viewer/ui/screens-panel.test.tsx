@@ -211,7 +211,7 @@ test('pills select several screens: a second one joins them with ALL, the switch
   expect(prefs.get().screenTree?.combinator).toBe('AND');
   expect(prefs.get().screenTree?.children.length).toBe(2);
   expect(prefs.get().sort.key).toBe('dripAdjUsd');
-  await press(op('ANY (OR)'));
+  await press(op('OR'));
   expect(prefs.get().screenOp).toBe('OR');
   expect(prefs.get().screenTree?.combinator).toBe('OR');
   expect(pill('k1').getAttribute('aria-pressed')).toBe('true');
