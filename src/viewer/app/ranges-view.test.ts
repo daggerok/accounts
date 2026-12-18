@@ -9,7 +9,7 @@ import { positionColumn, sortPositions } from './position-columns';
 import { allocation, positionsIn } from './derive';
 import { payoutTotal, upcomingDividends } from './dividends';
 import { payoutParts } from './drip';
-import { near52, posIn, rangeDistance, range52Pct, range52Usd, rangePos, rangeRows, windowOf, windowPct, windowPos } from './ranges-view';
+import { cardDistance, near52, posIn, rangeDistance, range52Pct, range52Usd, rangePos, rangeRows, windowOf, windowPct, windowPos } from './ranges-view';
 
 const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: 't' });
 
@@ -102,4 +102,11 @@ test('rangeDistance: from the high or the low, in % or in $, -- without a range'
   expect(rangeDistance(p, 'high', 'pct')).toBe('-8.33%');
   expect(rangeDistance(p, 'low', 'pct')).toBe('+37.50%');
   expect(rangeDistance({ ...p, low52: undefined }, 'high', 'pct')).toBe('--');
+});
+
+test('cardDistance: the card distance is in parentheses, -- stays bare', () => {
+  const p = { ...positionsIn(ds, ds.accounts)[1]!, lastPrice: 55, low52: 40, high52: 60 };
+  expect(cardDistance(p, 'high', 'pct')).toBe('(-8.33%)');
+  expect(cardDistance(p, 'low', 'usd')).toBe('(+$15.00)');
+  expect(cardDistance({ ...p, low52: undefined }, 'high', 'pct')).toBe('--');
 });

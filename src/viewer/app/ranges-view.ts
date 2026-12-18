@@ -56,6 +56,12 @@ export function rangeDistance(p: Position, side: 'high' | 'low', by: 'pct' | 'us
   return by === 'usd' ? signedUsd(n) : signedPct(n);
 }
 
+/** The distance on the 52-week card sits in parentheses, "(-8.33%)"; "--" stays bare */
+export function cardDistance(p: Position, side: 'high' | 'low', by: 'pct' | 'usd'): string {
+  const s = rangeDistance(p, side, by);
+  return s === signedPct(null) ? s : `(${s})`;
+}
+
 /** near a 52-week high or low (within `within` of the range) */
 export function near52(ps: Position[], within = 0.03): { highs: Position[]; lows: Position[] } {
   const s = securities(ps);
