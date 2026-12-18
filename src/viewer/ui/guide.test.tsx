@@ -37,6 +37,8 @@ const open = async () => {
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { App } = await import('./App');
+  // no popup of another test file: a popup takes the first Esc (ui/Notices.tsx), the Esc below must reach the Guide
+  (await import('../app/data')).notices.set([]);
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
   await (await import('./lazyPages')).loadPages(); // the pages are chunks of their own (review PERF1)

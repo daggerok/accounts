@@ -6,11 +6,16 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 
 beforeAll(() => GlobalRegistrator.register({ url: 'https://daggerok.github.io/accounts/' }));
 // the stores are shared by every test file of the run: leave them empty, else the next file that draws the whole App
-// sees this file's copy (a slow runner timed out the guide and nav-tree tests that way, 2026-12-18)
+// sees this file's copy (a slow runner timed out the guide and nav-tree tests that way, 2026-12-18). The popup of the last
+// test too: a popup left in `notices` takes the first Esc of the next App (ui/Notices.tsx), so the guide test's Esc did
+// not close its window on CI
 afterAll(async () => {
-  const { dataset, transactions } = await import('./data');
+  const { dataset, transactions, notices, notifyOn, sheetPin } = await import('./data');
   dataset.set({ ds: null, source: null, error: null });
   transactions.set(null);
+  notices.set([]);
+  notifyOn.set(false);
+  sheetPin.set(null);
   GlobalRegistrator.unregister();
 });
 
