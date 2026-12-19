@@ -23,7 +23,7 @@ export const squashed = (s: { phone: boolean; settings: boolean; asked: boolean;
  * pages of a phone the whole page scrolls (`flow`, ui/App.tsx); there the Activity head stuck to a box that never
  * scrolled and went away with the first screen
  */
-export const OWN_SCROLL_PAGES: readonly string[] = ['positions', 'activity', 'adpActivity'];
+export const OWN_SCROLL_PAGES: readonly string[] = ['positions', 'closed', 'activity', 'adpActivity'];
 
 /** the whole page scrolls: a phone with data on a page that has no table scrolling by itself */
 export const pageFlows = (phone: boolean, open: string | null, have: boolean): boolean => phone && have && OWN_SCROLL_PAGES.indexOf(open ?? '') < 0;

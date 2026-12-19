@@ -11,9 +11,9 @@ import { ADP, FIDELITY, leafNodes, nodeOf, shownLeaves, tickedOf, type ScopeNode
 interface MapPage { page: Page; scopes: ScopeWord[] }
 
 /** the pages of the tree with their scopes; a page with no data under any scope is left out */
-export function mapPages(root: ScopeNode, have: { taxYears: boolean }): MapPage[] {
+export function mapPages(root: ScopeNode, have: { taxYears: boolean; closed?: ReadonlySet<string> }): MapPage[] {
   const words: ScopeWord[] = (['all', 'fidelity', 'adp'] as const).filter((w) => w === 'all' || !!nodeOf(root, w === 'fidelity' ? FIDELITY : ADP));
-  const shown = new Map(words.map((w) => [w, shownPages(pageFacts(leafNodes(root, shownLeaves(root, tickedOf(root, [scopeIdOf(w)])))), have)] as [ScopeWord, Page[]]));
+  const shown = new Map(words.map((w) => [w, shownPages(pageFacts(leafNodes(root, shownLeaves(root, tickedOf(root, [scopeIdOf(w)]))), have.closed), have)] as [ScopeWord, Page[]]));
   return PAGES.map((page) => ({ page, scopes: words.filter((w) => shown.get(w)!.indexOf(page) >= 0) })).filter((p) => p.scopes.length > 0);
 }
 

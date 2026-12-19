@@ -49,7 +49,7 @@ function groups(): Group[] {
   return [
     ...byGroup,
     { id: 'activity', title: `${pageName('activity')}: ${t('Fidelity')}`, entries: activityCols([]).map((c) => entry('activity', c)) },
-    { id: 'adpActivity', title: `${pageName('activity')}: ${t('ADP 401k')}`, entries: adpCols([]).map((c) => entry('adpActivity', c)) },
+    { id: 'adpActivity', title: `${t('Activity')}: ${t('ADP 401k')}`, entries: adpCols([]).map((c) => entry('adpActivity', c)) },
   ];
 }
 

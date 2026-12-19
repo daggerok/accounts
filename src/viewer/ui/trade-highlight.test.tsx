@@ -2,7 +2,7 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 // Positions bought or sold today (owner 2026-12-19): the row tint, the B / S chips with their tooltip, the merged line and
-// the Traded today switch with the Found totals. Every name and number is made up (Demo, X00001111, X00002222, AAAA)
+// the Last trading day switch with the Found totals. Every name and number is made up (Demo, X00001111, X00002222, AAAA)
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import type { Dataset, Position } from '../../shared/model';
@@ -38,9 +38,10 @@ const mount = async (merge: boolean, tradedToday = false) => {
   const { transactions } = await import('../app/data');
   const { setPrefs } = await import('../app/prefs');
   const { nyDay } = await import('../../shared/dates');
+  const { tradeWindow } = await import('../../shared/trades-today');
   const { loadRu } = await import('../app/i18n');
   await loadRu();
-  const day = nyDay(new Date());
+  const day = tradeWindow(nyDay(new Date())).from; // the first day of the window: Friday on a weekend, today on a weekday
   const row = (o: Partial<Txn> & { account: string; symbol: string; mnemonic: string; qty: number }): Txn => ({ date: day, cat: '', sub: '', dir: '', net: 0, desc: '', cancelled: false, ...o });
   transactions.set({ version: 1, at: '2026-12-19T10:00:00Z', synced: {}, rows: [
     row({ account: 'X00001111', symbol: 'AAAA', mnemonic: 'BOT', qty: 0.5, price: 10 }),
@@ -74,7 +75,7 @@ test('the tooltip opens on the pointer and names the day numbers', async () => {
   const chip = rowOf('BBBB').querySelector<HTMLElement>('[data-trade-chips]')!;
   await act(async () => { chip.dispatchEvent(new PointerEvent('pointerover', { bubbles: true })); chip.dispatchEvent(new PointerEvent('pointerenter')); });
   const tip = document.querySelector('[role="tooltip"]');
-  expect(tip?.textContent).toContain('Sold today: 0.2 shares');
+  expect(tip?.textContent).toContain('Sold: 0.2 shares');
   expect(tip?.textContent).toContain('$20.00');
   await act(async () => { root.unmount(); });
 });
@@ -86,7 +87,7 @@ test('merged: one line per ticker carries the sum of the shown accounts', async 
   await act(async () => { root.unmount(); });
 });
 
-test('Traded today keeps only the rows traded today and says how many were found', async () => {
+test('Last trading day keeps only the rows traded in it and says how many were found', async () => {
   const { act, root } = await mount(false, true);
   expect(rowOf('CCCC')).toBeUndefined();
   expect(rowOf('AAAA')).toBeDefined();

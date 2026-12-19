@@ -5,7 +5,7 @@ import { moveChip, orderAccounts } from '../app/account-order';
 import { localToday } from '../../shared/dates';
 import { ADP_SOURCES } from '../app/adp-sources';
 import { FIDELITY_LEAF, LEAF_401K, ROOT, buildTree, leafNodes, scopeOf, scopeTitle, scopeWord, shownLeaves, tickedOf, toggleFolded, treeWords } from '../app/scope-tree';
-import { adpHistory, autoWatch, dataset, loginSaved, sheetPin, transactions, watchChosen, watching, workforce } from '../app/data';
+import { adpHistory, autoWatch, dataset, loginSaved, realized, sheetPin, transactions, watchChosen, watching, workforce } from '../app/data';
 import { config, connectGoogle, sheets } from '../app/google';
 import { lang, t } from '../app/i18n';
 import { fundWindow, held, heldBySymbol, reopenFundamentals } from '../app/fund-window';
@@ -16,6 +16,7 @@ import { rovingIndex } from '../app/focus';
 import { SCREENS_ORDER, mergeOrder, tabOrder } from '../app/tab-order';
 import { pageFlows, squashed } from '../app/squash';
 import { taxYears } from '../app/taxes-page';
+import { closedAccounts } from '../app/closed-page';
 import { hasPay } from '../app/pay-taxes';
 import { APP_VERSION } from '../app/version';
 import { ScriptUpdateBubble } from './ScriptUpdateBubble';
@@ -86,7 +87,10 @@ export function App() {
   useSweepNotice(rawDs);
   // a browser with only the 401k (or only the Workforce pay) read shows it too (the scope tree plan: "a 401k-only browser works")
   const have = !!ds || !!adp || pay;
-  const { words, k401, tree, ticked, auditScope, leaves, facts, accounts, fidTree, fidTicked, refAccounts, adpTree, adpTicked } = useScopeModel(ds, adp, pay, pr, language);
+  // the Fidelity accounts with a closed position in the realized store: the Closed page is shown for them (app/closed-page.ts)
+  const realizedStore = useStore(realized);
+  const closedBy = useMemo(() => closedAccounts(realizedStore), [realizedStore]);
+  const { words, k401, tree, ticked, auditScope, leaves, facts, accounts, fidTree, fidTicked, refAccounts, adpTree, adpTicked } = useScopeModel(ds, adp, pay, pr, language, closedBy);
   const tabs = useMemo(() => shownPages(facts, { taxYears: taxYearsRead }), [facts, taxYearsRead]);
   // the page in the address (app/route.ts): a hash wins on load, a page click writes it, so Back works; a reference copy of
   // a page of before the tree and the site map are drawn by their address only, never saved
@@ -379,7 +383,7 @@ export function App() {
             <main id={TAB_PANEL} role="tabpanel" aria-labelledby={open ? `tab-${open}` : undefined} aria-label={open ? undefined : view.kind === 'notices' ? t('Notifications map') : t('Site map')} className="flex flex-col pt-4 lg:pt-6" data-tab={open ?? view.kind} data-view={view.kind}>
               <ErrorBoundary resetKey={`${ds?.builtAt ?? ''}|${adp?.at ?? ''}|${view.kind}|${open ?? ''}`}>
               <PageSwitch kind={view.kind} page={page} reference={reference} ds={ds} adp={adp} txns={txns} tree={tree} accounts={accounts} refAccounts={refAccounts} facts={facts}
-                taxYearsRead={taxYearsRead} adpHidden={pr.adpHidden} title={title} fidelityTitle={fidelityTitle} refTitle={refTitle} one={one} today={today} flat={flat} onAsk={onAsk} />
+                taxYearsRead={taxYearsRead} closedBy={closedBy} adpHidden={pr.adpHidden} title={title} fidelityTitle={fidelityTitle} refTitle={refTitle} one={one} today={today} flat={flat} onAsk={onAsk} />
               </ErrorBoundary>
             </main>
           </div>

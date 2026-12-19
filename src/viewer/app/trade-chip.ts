@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-// The chips of a position bought or sold today (shared/trades-today.ts) as text: `B +0.5`, `S -0.2`, in the app's own
+// The chips of a position bought or sold on the last trading day (shared/trades-today.ts) as text: `B +0.5`, `S -0.2`, in the app's own
 // number format (app/format.ts). One place for the text, so the cell, its width and the tests read the same words
 import { signedQty } from './format';
 import { tradeChips, type DayTrade } from '../../shared/trades-today';

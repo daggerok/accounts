@@ -45,7 +45,7 @@ export function guideTopics(): GuideTopic[] {
       id: 'pages',
       title: t('Pages'),
       body: [
-        t('The panel under the navbar holds the pages Summary, Positions, Activity, Watchlists and Taxes, only those with data under what the strip shows: Positions and Watchlists for Fidelity, Activity for Fidelity or the 401k, Taxes for a taxable Fidelity account once Fidelity has a tax summary of a year, and for the ADP Workforce pay'),
+        t('The panel under the navbar holds the pages Summary, Positions, Closed, Interest, Taxes and Watchlists, only those with data under what the strip shows: Positions and Watchlists for Fidelity, Closed for Fidelity accounts with closed positions, Interest for Fidelity or the 401k, Taxes for a taxable Fidelity account once Fidelity has a tax summary of a year, and for the ADP Workforce pay'),
         t('The address keeps the page and the scope (#summary/all, #activity/adp), so Back works; the logo goes back to the Summary of All. On a phone the buttons of the navbar fold under ☰'),
         t('Click a ticker, on any page, to open its charts in a window over the page; Esc or ✕ closes it and you stay where you were. A stock also has its Stocks ticker page under the charts. Cash is plain text'),
         t('The site map, next to the copyright at the bottom, lists every page, the notifications map and the reference copies of the pages of before (Fidelity Summary, Fidelity Positions, Fidelity Activity, Fidelity Watchlists, Fidelity Taxes, ADP Summary, ADP Activity), kept as they were to compare the numbers of the new pages with them'),
@@ -108,8 +108,15 @@ export function guideTopics(): GuideTopic[] {
       ],
     },
     {
+      id: 'closed',
+      title: t('Closed'),
+      body: [
+        t('The positions you closed in the period, one line each with its account, the dates and its lots when you open it (the arrow before the ticker): acquired, sold, quantity, cost, proceeds, gain and short or long term. The numbers are Fidelity\'s closed positions as they are, never recomputed. Period Today, Month or Year, and the year when more than one is read; sort and filter every column, the totals under the head follow the filters. Shown for Fidelity accounts with closed positions, a Roth too'),
+      ],
+    },
+    {
       id: 'activity',
-      title: t('Activity'),
+      title: t('Interest'),
       body: [
         t("The dividends and the interest of the shown Fidelity accounts, one line a payment, with what it bought by DRIP beside it. Periods 1M, 3M, YTD, 1Y, then 2Y, 3Y, 5Y and 10Y once the history read covers them in full, and All; the totals follow the filters and show only the parts that are not zero. The Qualified column says how each payment is taxed; a payment Fidelity's tax info does not list yet is Likely qualified or Likely ordinary as the last earlier marked payment of the ticker in the same account, until its own mark is read. With the 401k shown its own table follows (see ADP 401k)"),
       ],

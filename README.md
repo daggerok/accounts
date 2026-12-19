@@ -1,6 +1,6 @@
 # accounts
 
-Your own viewer of your accounts and your own Google Sheet: Fidelity pages (Summary, Positions, Activity, Watchlists, Taxes) and the ADP 401k with pay statements. A Tampermonkey script reads the sites read only in your logged-in browser, the viewer on GitHub Pages shows the data. No server, no API keys, $0. Not affiliated with Fidelity or ADP
+Your own viewer of your accounts and your own Google Sheet: Fidelity pages (Summary, Positions, Closed, Interest, Taxes, Watchlists) and the ADP 401k with pay statements. A Tampermonkey script reads the sites read only in your logged-in browser, the viewer on GitHub Pages shows the data. No server, no API keys, $0. Not affiliated with Fidelity or ADP
 
 Live: https://daggerok.github.io/accounts/
 
@@ -26,7 +26,7 @@ Live: https://daggerok.github.io/accounts/
    - Установи Tampermonkey, в Chrome включи Allow User Scripts, разреши сайты `digital.fidelity.com` и `daggerok.github.io` (для ADP ещё `mykplan.adp.com`, `online.adp.com`, `workforcenow.adp.com`, `sorry.adp.com`), поставь скрипт из шага «Начало работы»
    - Необязательно: сохранённые логины Fidelity и ADP в настройках; одноразовый код вводишь сам
 2. Нажми 👀 - откроется Fidelity, скрипт прочитает позиции в твою таблицу, а страница покажет их
-3. Выбирай счета в полосе навбара и страницы под ними: Сводка, Позиции, Операции, Списки наблюдения, Налоги, ADP; на Позициях кнопки «Фонды» и «Акции» в карточке над таблицей выбирают, какие бумаги показывать
+3. Выбирай счета в полосе навбара и страницы под ними: Сводка, Позиции, Закрытые, Проценты, Налоги, Списки наблюдения, ADP; на Позициях кнопки «Фонды» и «Акции» в карточке над таблицей выбирают, какие бумаги показывать
 4. 📖 в навбаре открывает Гайд: как всё работает и справочник всех столбцов таблиц, с поиском
 5. 🔍 в панели вкладок открывает скринеры: ▶ применяет готовый или свой скринер к Позициям, «Сбросить фильтры» возвращает всё как было; в раскрытой строке видны формула скринера и сколько бумаг под неё подходит; «Фонды» и «Акции» над таблицей Позиций сужают и результат скринера; «Скопировать ссылку» даёт ссылку на скринер, «Экспорт» и «Импорт» переносят его как JSON; в ссылке и файле только правила; кнопки наверху панели применяют скринер одним нажатием; в раскрытой строке собери свой: + Правило, ВСЕ (AND) или ЛЮБОЕ (OR), + Подгруппа, ! переворачивает правило, лишнее убирается кнопкой удаления, «Сохранить как» сохраняет; готовые правила: DRIPs, Ловушка дивидендов, Партнёрство K-1, Рост дивидендов, тренды и Ровная консолидация; скринер «K-1 в портфеле» показывает партнёрства, которые присылают Schedule K-1; фундаментальные правила (выручка, FCF, фундаментальная ловушка) считаются по годовым числам акций; «Без ловушки дивидендов» по умолчанию без фондов: убери правило «Фундаментальная ловушка», чтобы их вернуть
 6. Пока 👀 включён, вкладки ADP сами держат сессию и входят заново сохранённым логином; всё, что сделал скрипт, видно в ⚙️ Настройки -> Script audit
@@ -78,13 +78,16 @@ Live: https://daggerok.github.io/accounts/
 - Total return columns (headers like YTD TR % and All TR $): your own total return per ticker in % and $ for the 17 periods of Summary (WTD, 1W, MTD, 1M, QTD, 1Q, 6MTD/2QTD, 6M/2Q, 9MTD/3QTD, 9M/3Q, YTD, 1Y, 2Y, 3Y, 5Y, 10Y, All) from your transactions (buys, sales, dividends, DRIP, fees) and daily closes; a period longer than you hold the ticker counts from the first buy; shares that came from a merger keep the buys of the shares they replaced; a stock split changes nothing (shares moved in or out before it are priced at the split-adjusted close); all are off until you turn them on in the columns window
 - Compounder criteria, measures and scores per ticker with a breakdown window and a Bad filter
 - One line per ticker over several accounts (merge icon right after the Positions tab)
-- Positions bought or sold today (New York day, from the transactions history) get a light row tint in the theme colour and a `B +0.5` / `S -0.2` chip in the Symbol cell with a tooltip; the merged line carries the sum; the All | Traded today switch of the head card keeps only those rows, with the Found totals
+- Positions bought or sold on the last trading day (New York, from the transactions history; Friday's stay lit on the weekend and drop on Monday, market holidays are not known) get a light row tint in the theme colour and a `B +0.5` / `S -0.2` chip in the Symbol cell with a tooltip; the merged line carries the sum; the All | Last trading day switch of the head card keeps only those rows, with the Found totals
 - Positions animates a change between two states, in both directions (a search or filter, Clear Filters, the Columns window): rows and columns that leave fade out, new ones rise in one by one with a short glow, the rest glide to their place; only rows near the viewport move, and with the system setting "reduce motion" it all changes at once; the timing lives in one object, `FLIP` in `src/viewer/ui/flip.ts`
 - Sort and filter every column: AND, OR, NOT, empty, column types
 - Take profit notice when a held position closes back below a swept high
 - Qualified column and market cap size pick list
 
-**Activity**
+**Closed**
+- Positions you closed in the period (Today, Month, Year, and the year when more than one is read), the table of the Realized gains card of Taxes as a page of its own: account, sold date, quantity, cost, proceeds, short-term, long-term and total, each row opens its lots; sort, filters and totals that follow them; shown for every Fidelity account with closed positions, a Roth too
+
+**Interest** (the page id and address stay `activity`)
 - Dividends and interest, one line a payment: DRIP bought, cash left, foreign tax and ADR fee
 - Pending dividends are muted with a slate bar on the left; the paid lines of the newest day (today or the latest day with data) are bold on a light tint, older ones plain
 - Qualified, non-qualified, tax-free, tax-deferred marks, totals line, periods and filters
@@ -156,13 +159,16 @@ Live: https://daggerok.github.io/accounts/
 - Столбцы итогового дохода (в заголовках, например, YTD TR % и Все TR $): твой собственный итоговый доход по тикеру в % и $ за 17 периодов сводки (WTD, 1W, MTD, 1M, QTD, 1Q, 6MTD/2QTD, 6M/2Q, 9MTD/3QTD, 9M/3Q, YTD, 1Y, 2Y, 3Y, 5Y, 10Y, Все) по твоим операциям (покупки, продажи, дивиденды, DRIP, комиссии) и дневным ценам закрытия; период длиннее, чем ты держишь тикер, считается с первой покупки; бумаги, пришедшие от слияния, сохраняют покупки бумаг, которые они заменили; сплит ничего не меняет (бумаги, переведённые до него, оцениваются по закрытию с поправкой на сплит); все выключены, пока ты не включишь их в окне колонок
 - Критерии, показатели и оценка компаундера по тикеру, окно разбора и фильтр «Плохо»
 - Одна строка на тикер по нескольким счетам (значок слияния сразу после вкладки «Позиции»)
-- Позиции, купленные или проданные сегодня (по дню Нью-Йорка, из истории транзакций), получают лёгкую подсветку строки цветом темы и метку `B +0.5` / `S -0.2` в ячейке Symbol с подсказкой; в объединённой строке сумма; переключатель «All | Traded today» в карточке отбирает только такие строки, с итогами «Найдено»
+- Позиции, купленные или проданные в последний торговый день (по Нью-Йорку, из истории транзакций; пятничные остаются подсвеченными на выходных и гаснут в понедельник, праздники биржи не учитываются), получают лёгкую подсветку строки цветом темы и метку `B +0.5` / `S -0.2` в ячейке Symbol с подсказкой; в объединённой строке сумма; переключатель «All | Last trading day» в карточке отбирает только такие строки, с итогами «Найдено»
 - Positions плавно показывает смену между двумя состояниями, в обе стороны (поиск или фильтр, «Сбросить фильтры», окно колонок): уходящие строки и колонки гаснут, новые по одной появляются с коротким свечением, остальные скользят на свои места; двигаются только строки возле видимой области, а при системной настройке «уменьшить движение» всё меняется сразу; тайминг в одном объекте `FLIP` в `src/viewer/ui/flip.ts`
 - Сортировка и фильтр каждой колонки: И, ИЛИ, НЕ, пусто, типы колонок
 - Уведомление о фиксации прибыли, когда позиция закрылась ниже смахнутого максимума
 - Колонка Qualified и список размеров капитализации
 
-**Операции**
+**Закрытые**
+- Позиции, закрытые за период (Сегодня, Месяц, Год, и год, когда прочитано больше одного): таблица карточки «Реализованная прибыль» Налогов как отдельная страница: счёт, дата продажи, количество, стоимость, выручка, краткосрочная, долгосрочная и итог, строка раскрывает свои лоты; сортировка, фильтры и итоги, которые им следуют; для каждого счёта Fidelity с закрытыми позициями, Roth тоже
+
+**Проценты** (id страницы и адрес остаются `activity`)
 - Дивиденды и проценты, одна строка на выплату: купленное по DRIP, остаток наличными, иностранный налог и сбор ADR
 - Ожидаемые дивиденды приглушены, слева серая полоса; выплаченные строки новейшего дня (сегодня или последнего дня с данными) жирные на лёгком фоне, старые обычные
 - Отметки qualified, non-qualified, tax-free, tax-deferred, строка итогов, периоды и фильтры

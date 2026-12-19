@@ -4,6 +4,7 @@ import { lazyPage } from './lazyPage';
 // Summary and Positions come with the app; the other pages, the Guide and ⚙️ Settings are chunks of their own, loaded the
 // first time they are shown (review PERF1, 2026-12-08: one 975 KB file was parsed before the first paint)
 const load = {
+  closed: () => import('./Closed'),
   activity: () => import('./Activity'),
   adpActivity: () => import('./AdpActivity'),
   reports: () => import('./Reports'),
@@ -15,6 +16,7 @@ const load = {
   settings: () => import('./SettingsPanel'),
 };
 
+export const Closed = lazyPage(() => load.closed().then((m) => m.Closed));
 export const Activity = lazyPage(() => load.activity().then((m) => m.Activity));
 export const AdpActivity = lazyPage(() => load.adpActivity().then((m) => m.AdpActivity));
 export const Reports = lazyPage(() => load.reports().then((m) => m.Reports));

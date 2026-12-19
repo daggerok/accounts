@@ -19,14 +19,15 @@ const scopeName = (w: ScopeWord): string => ({ all: t('All'), fidelity: t('Fidel
 const shownWhen = (p: Page): string => ({
   summary: t('Shown for any account: the balance, the accounts and the cards of what is ticked'),
   positions: t('Shown for Fidelity accounts: the positions held'),
+  closed: t('Shown for Fidelity accounts with closed positions: what you sold, with its lots'),
   activity: t('Shown for Fidelity transactions or the 401k history'),
   reports: t('Shown for Fidelity accounts: Watchlist, Investments, Dividends, DRIPs'),
   taxes: t('Shown for a taxable Fidelity account once its tax summary is read, and for the ADP Workforce pay'),
   salary: t('Shown for ADP Workforce, once it is read'),
 })[p];
 
-export function SiteMap({ root, have }: { root: ScopeNode; have: { fidelity: boolean; adp: boolean; taxYears: boolean } }) {
-  const pages = useMemo(() => mapPages(root, have), [root, have.taxYears]);
+export function SiteMap({ root, have }: { root: ScopeNode; have: { fidelity: boolean; adp: boolean; taxYears: boolean; closed?: ReadonlySet<string> } }) {
+  const pages = useMemo(() => mapPages(root, have), [root, have.taxYears, have.closed]);
   const refs = useMemo(() => mapReferences(have), [have.fidelity, have.adp, have.taxYears]);
   return (
     <div className="-mb-4 gap-4 md:columns-2 lg:-mb-6 lg:gap-6" data-sitemap>
