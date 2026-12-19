@@ -88,7 +88,7 @@ test('📖 sits right before ⚙️ (owner 2026-12-05) and opens the Guide: the 
   expect(keys.filter((k) => !k.startsWith('positions:'))).toEqual([...activity([]).map((c) => `activity:${c.key}`), ...adp([]).map((c) => `adpActivity:${c.key}`)]);
   // named by the pages of the scope tree (no source prefix); the two tables of Activity by their source
   expect(document.querySelector('[data-guide-group="positions-1"] h4')!.textContent).toBe('Positions: Our DRIP 8');
-  expect(document.querySelector('[data-guide-group="activity"] h4')!.textContent).toStartWith('Interest: Fidelity');
+  expect(document.querySelector('[data-guide-group="activity"] h4')!.textContent).toStartWith('Income: Fidelity');
   expect(document.querySelector('[data-guide-group="adpActivity"] h4')!.textContent).toStartWith('Activity: ADP 401k');
   // the full name and the hint the table shows on its header
   expect(document.querySelector('[data-guide-column="positions:estAnnualIncome"]')!.textContent).toStartWith("Est. incomeEst. annual income: Fidelity's estimate");
@@ -179,7 +179,7 @@ test('the Guide speaks Russian with the page', async () => {
 test('the topics speak of the pages of the scope tree; the pages of before only as the reference copies of the site map', async () => {
   const { guideTopics } = await import('./guide-words');
   const all = guideTopics();
-  expect(all.map((x) => x.title)).toEqual(['What this app is', 'Get started', 'Fresh numbers: 👀 and a reload', 'Accounts in the navbar', 'Pages', 'Summary and the big view', 'Positions', 'Sort and filter any table', 'Screens: 🔍 Screeners & Filters', 'Closed', 'Interest', 'Watchlists', 'Taxes', 'ADP 401k', 'Settings, language, theme', 'Not investment advice']);
+  expect(all.map((x) => x.title)).toEqual(['What this app is', 'Get started', 'Fresh numbers: 👀 and a reload', 'Accounts in the navbar', 'Pages', 'Summary and the big view', 'Positions', 'Sort and filter any table', 'Screens: 🔍 Screeners & Filters', 'Closed', 'Income', 'Watchlists', 'Taxes', 'ADP 401k', 'Settings, language, theme', 'Not investment advice']);
   // the Positions topic starts with the block line, then the head card line (owner 2026-12-16)
   const positions = all.find((x) => x.id === 'positions')!.body;
   expect(positions.length).toBe(10);

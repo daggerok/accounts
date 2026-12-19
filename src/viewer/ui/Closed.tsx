@@ -36,15 +36,15 @@ export const Closed = memo(function Closed({ accounts, today }: { accounts: Acco
     : rows.length ? null : view.rows.length ? t('No position matches the search')
       : view.pending ? t('Closed positions are not read yet: open Fidelity Positions once') : t('No closed positions in this timeframe');
   return (
-    <div className="relative flex min-h-0 flex-col" data-closed>
-      <div className={`relative ${Z.over}`}>{/* the Timeframe panel hangs over the table box below */}
+    <section className="card flex min-h-0 flex-col gap-3" data-closed>
+      <div className={`relative flex flex-col gap-3 ${Z.over}`}>{/* the Timeframe panel hangs over the table box below */}
       <ClosedHeadCard count={rows.length} totals={totals} query={query} onQuery={setQuery} frame={frame} from={pr.closedFrom} to={pr.closedTo} today={today}
         onFrame={(f) => animate(() => setPrefs({ closedFrame: f }))} onRange={(a, b) => animate(() => setPrefs({ closedFrame: 'custom', closedFrom: a, closedTo: b }))}
         onExport={() => saveFile(closedFile(frame, today), closedCsv(rows), 'text/csv')} />
       </div>
-      <div ref={wrap} className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200 px-3 dark:border-slate-700" style={{ height: fill ?? '70vh' }} data-closed-box>
+      <div ref={wrap} className="flex min-h-0 flex-col overflow-hidden" style={{ height: fill ?? '70vh' }} data-closed-box>
         {empty ? <div className="py-3"><Empty text={empty} name="closed" /></div> : <ClosedTable rows={rows} />}
       </div>
-    </div>
+    </section>
   );
 });

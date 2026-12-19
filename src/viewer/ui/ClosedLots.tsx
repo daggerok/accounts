@@ -6,7 +6,8 @@ import { ArrowDownIcon, ArrowUpIcon, CloseIcon } from './icons';
 
 // The nested "Lots" table of a Closed row (Trader+): Date Sold, Date Acquired, Quantity, $ Cost, $ Proceeds, $ Short-term
 // G/L, $ Long-term G/L, Avg Cost, Avg Proceeds. Date Sold and Date Acquired sort (the arrow on the sorted one, Date Sold
-// newest first to begin with); a close X on its head shuts it. About three rows show, the rest scroll
+// newest first to begin with); a close X on its head shuts it. Every lot shows (owner 2026-12-19: "we must see all records
+// if we have expanded a position"): no box of its own to scroll, the table of Closed scrolls
 const num = 'num px-2 py-0.5 text-right whitespace-nowrap';
 const Gl = ({ v }: { v: number }) => <td className={`${num} ${tone(v)}`}>{usd(v)}</td>;
 
@@ -27,9 +28,9 @@ export function ClosedLots({ row, onClose }: { row: ClosedRow; onClose: () => vo
         <span>{t('Lots')}</span>
         <button type="button" className="h-4 w-4 text-muted hover:text-slate-900 dark:hover:text-white" title={t('Close')} aria-label={t('Close')} onClick={onClose} data-lots-close><CloseIcon /></button>
       </div>
-      <div className="scrollbar-hidden max-h-[7.25rem] overflow-y-auto">
+      <div>
         <table className="w-full text-xs">
-          <thead className="sticky top-0 bg-surface text-muted">
+          <thead className="text-muted">
             <tr>{th('sold', t('Date Sold'))}{th('acquired', t('Date Acquired'))}
               <th className={r}>{t('Quantity')}</th><th className={r}>{t('$ Cost')}</th><th className={r}>{t('$ Proceeds')}</th><th className={r}>{t('$ Short-term G/L')}</th><th className={r}>{t('$ Long-term G/L')}</th><th className={r}>{t('Avg Cost')}</th><th className={r}>{t('Avg Proceeds')}</th></tr>
           </thead>
