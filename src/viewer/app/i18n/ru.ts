@@ -1227,6 +1227,15 @@ export const RU: Record<string, string> = {
   'pending': 'ожидается',
   'Found: {n}': 'Найдено: {n}',
   'Found in the account: {n}': 'Найдено в счёте: {n}',
+  // Positions bought or sold today (ui/TradeChips.tsx, ui/PositionsHeadCard.tsx)
+  'Traded today': 'Сделки сегодня',
+  'Traded today: {symbol}': 'Сегодня торговал: {symbol}',
+  'Bought today: {n} shares': 'Куплено сегодня: {n} шт.',
+  'Sold today: {n} shares': 'Продано сегодня: {n} шт.',
+  'Price of the last trade: {price}': 'Цена последней сделки: {price}',
+  'No position was bought or sold today': 'Сегодня ты ничего не покупал и не продавал в показанных счетах',
+  'Showing every position. Click to list only the positions bought or sold today': 'Показаны все позиции. Нажми, чтобы оставить только купленные или проданные сегодня',
+  'Showing only the positions bought or sold today. Click to list every position': 'Показаны только купленные или проданные сегодня. Нажми, чтобы показать все позиции',
   // Realized gains of Fidelity Taxes (ui/RealizedGains.tsx, app/realized-view.ts)
   'Realized gains': 'Реализованная прибыль',
   "What you closed in the year: Fidelity's closed positions and their lots": 'Что ты закрыл за год: закрытые позиции Fidelity и их лоты',
