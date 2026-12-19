@@ -2,7 +2,9 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { pagePost, readHistory } from './history-sync';
+import { pagePost, pagePostText, readHistory } from './history-sync';
+import { CLOSED_LOTS_URL, CLOSED_POSITIONS_URL } from '../shared/realized';
+import { TAX_SUMMARY_URL } from '../shared/tax-summary';
 
 test('3Y for an account without points, 1M for one with points, a failure skips that account only', async () => {
   const asked: Array<{ url: string; body: { range: string; acctList: Array<{ acctNum: string; acctType: string }> } }> = [];
@@ -44,4 +46,68 @@ test('the tax info summary is one of the allowed reads: a same-origin POST of it
   expect(asked[0]!.init.credentials).toBe('include');
   expect(asked[0]!.init.headers).toEqual({ 'content-type': 'application/json', accept: 'application/json' });
   expect(JSON.parse(String(asked[0]!.init.body))).toEqual({ returnGainLoss: true, acctDetails: [{ acctNum: 'X1' }], taxYear: 2026 });
+});
+
+// a fake fetch for the closed positions reads: records each call, answers the given body and status
+async function withFetch(answer: string, status: number, run: (asked: Array<{ url: string; init: RequestInit }>) => Promise<void>): Promise<void> {
+  const real = globalThis.fetch;
+  const asked: Array<{ url: string; init: RequestInit }> = [];
+  const fake = async (url: string, init: RequestInit) => { asked.push({ url, init }); return new Response(answer, { status }); };
+  globalThis.fetch = fake as unknown as typeof fetch;
+  try {
+    await run(asked);
+  } finally {
+    globalThis.fetch = real;
+  }
+}
+
+test('the closed positions and lots are allowed reads: JSON and HTML, same origin, with the session', async () => {
+  await withFetch('{"a":1}', 200, async (asked) => {
+    expect(await pagePost(CLOSED_POSITIONS_URL, { a: 1 })).toEqual({ a: 1 });
+    expect(asked.length).toBe(1);
+    expect(asked[0]!.url).toBe(CLOSED_POSITIONS_URL);
+    expect([asked[0]!.init.method, asked[0]!.init.credentials, asked[0]!.init.body]).toEqual(['POST', 'include', '{"a":1}']);
+    expect(asked[0]!.init.headers).toEqual({ 'content-type': 'application/json', accept: 'application/json' });
+  });
+  await withFetch('<table></table>', 200, async (asked) => {
+    expect(await pagePostText(CLOSED_LOTS_URL, { a: 1 })).toBe('<table></table>');
+    expect(asked.length).toBe(1);
+    expect([asked[0]!.url, asked[0]!.init.method, asked[0]!.init.credentials, asked[0]!.init.body]).toEqual([CLOSED_LOTS_URL, 'POST', 'include', '{"a":1}']);
+    expect(asked[0]!.init.headers).toEqual({ 'content-type': 'application/json', accept: 'text/html' });
+  });
+});
+
+test('no other URL, not even the page\'s own state save or an order, and no fetch for a refused one', async () => {
+  await withFetch('{}', 200, async (asked) => {
+    const save = '/ftgw/digital/positions/poswebex/api/state/save';
+    await expect(pagePostText(save, {})).rejects.toThrow(`not allowed: ${save}`);
+    await expect(pagePost(save, {})).rejects.toThrow(`not allowed: ${save}`);
+    await expect(pagePostText('/ftgw/digital/trade/api/order', {})).rejects.toThrow('not allowed');
+    expect(asked.length).toBe(0);
+  });
+});
+
+test('the request token: added only to the two closed reads, never empty, never another header', async () => {
+  await withFetch('{}', 200, async (asked) => {
+    await pagePost(CLOSED_POSITIONS_URL, { a: 1 }, { 'x-csrf-token': 'csrf-demo' });
+    await pagePostText(CLOSED_LOTS_URL, { a: 1 }, { 'x-csrf-token': 'csrf-demo' });
+    expect(asked.map((a) => a.init.headers)).toEqual([
+      { 'content-type': 'application/json', accept: 'application/json', 'x-csrf-token': 'csrf-demo' },
+      { 'content-type': 'application/json', accept: 'text/html', 'x-csrf-token': 'csrf-demo' },
+    ]);
+  });
+  await withFetch('{}', 200, async (asked) => {
+    await expect(pagePost(CLOSED_POSITIONS_URL, {}, { authorization: 'x' })).rejects.toThrow('header not allowed: authorization');
+    await expect(pagePost(CLOSED_POSITIONS_URL, {}, { 'x-csrf-token': '' })).rejects.toThrow('header not allowed: x-csrf-token');
+    await expect(pagePost(TAX_SUMMARY_URL, {}, { 'x-csrf-token': 'csrf-demo' })).rejects.toThrow('header not allowed: x-csrf-token');
+    expect(asked.length).toBe(0);
+  });
+});
+
+test('a refused token is an error with the status only, never the token', async () => {
+  await withFetch('', 403, async () => {
+    const err = await pagePost(CLOSED_POSITIONS_URL, {}, { 'x-csrf-token': 'csrf-demo' }).catch((e: unknown) => e as Error);
+    expect((err as Error).message).toBe('closedpositions 403');
+    expect((err as Error).message).not.toContain('csrf-demo');
+  });
 });

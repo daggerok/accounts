@@ -39,3 +39,10 @@ test('the tax summary keeps its own read time, read back from storage', () => {
   expect(oldestRead(reads, mine, 'taxSummary')).toBe(at);
   expect(oldestRead(reads, mine, 'tax')).toBeUndefined();
 });
+
+test('the closed positions keep their own read time, read back from storage', () => {
+  const at = '2026-12-18T15:00:00.000Z';
+  const reads = readsOf(JSON.parse(JSON.stringify(markRead({}, mine, 'realized', at))));
+  expect(oldestRead(reads, mine, 'realized')).toBe(at);
+  expect(oldestRead(reads, mine, 'taxSummary')).toBeUndefined();
+});

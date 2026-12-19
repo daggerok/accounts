@@ -5,6 +5,7 @@
 // break a read)
 import type { PerfRow } from '../performance';
 import type { TaxSummaryRow } from '../tax-summary';
+import type { Term } from '../realized';
 import { snakeCase } from '../snake';
 import { BETA_SOURCES, type BetaSource } from '../beta';
 import { RANGE_WINDOWS, type RangeWindow } from '../price-ranges';
@@ -349,6 +350,44 @@ export const TAX_SUMMARY = defineTab<TaxSummaryRow>('fidelity_tax_summary', [
   { key: 'asOf', as: 'as_of', kind: 'text' },
 ], (r) => key(r.account, r.year, r.form, r.box));
 
+// Fidelity's closed positions of a tax year (shared/realized.ts): one row per closed position and one account_total row
+// per account read (an account with nothing closed too), rewritten as a whole after each read. The gains are Fidelity's
+// raw columns, protected accounts too; the disallowed (wash sale) losses only on account_total rows
+export interface ClosedPositionRow { year: string; account: string; rowKind: 'position' | 'account_total'; symbol: string; description: string; cusip: string; cost: number | null; proceeds: number | null; shortTerm: number | null; longTerm: number | null; total: number | null; washShort: number | null; washLong: number | null; lotsEligible: boolean }
+export const CLOSED_POSITIONS = defineTab<ClosedPositionRow>('fidelity_closed_positions', [
+  { key: 'year', as: 'tax_year', kind: 'text' },
+  { key: 'account', as: 'account_number', kind: 'text' },
+  { key: 'rowKind', as: 'row_kind', kind: 'text', values: ['position', 'account_total'] },
+  { key: 'symbol', as: 'symbol_name', kind: 'text' },
+  { key: 'description', as: 'symbol_description', kind: 'text' },
+  { key: 'cusip', as: 'symbol_cusip', kind: 'text' },
+  { key: 'cost', as: 'cost_basis', kind: 'num', optional: true },
+  { key: 'proceeds', kind: 'num', optional: true },
+  { key: 'shortTerm', as: 'short_term_gain', kind: 'num', optional: true },
+  { key: 'longTerm', as: 'long_term_gain', kind: 'num', optional: true },
+  { key: 'total', as: 'total_gain', kind: 'num', optional: true },
+  { key: 'washShort', as: 'short_term_disallowed_loss', kind: 'num', optional: true },
+  { key: 'washLong', as: 'long_term_disallowed_loss', kind: 'num', optional: true },
+  { key: 'lotsEligible', as: 'lots_eligible', kind: 'bool' },
+], (r) => key(r.year, r.account, r.rowKind, r.cusip || r.symbol));
+
+// the lots of the closed positions, one row per lot (two equal lots are two rows); per share values are not kept
+export interface ClosedLotRow { year: string; account: string; cusip: string; symbol: string; acquired: string; sold: string; quantity: number; cost: number; proceeds: number; gain: number; term: Term }
+export const CLOSED_LOTS = defineTab<ClosedLotRow>('fidelity_closed_lots', [
+  { key: 'year', as: 'tax_year', kind: 'text' },
+  { key: 'account', as: 'account_number', kind: 'text' },
+  { key: 'cusip', as: 'symbol_cusip', kind: 'text' },
+  { key: 'symbol', as: 'symbol_name', kind: 'text' },
+  { key: 'acquired', as: 'acquired_date', kind: 'text' },
+  { key: 'sold', as: 'sold_date', kind: 'text' },
+  { key: 'quantity', kind: 'num' },
+  { key: 'cost', as: 'cost_basis', kind: 'num' },
+  { key: 'proceeds', kind: 'num' },
+  { key: 'gain', kind: 'num' },
+  { key: 'term', kind: 'text', values: ['short', 'long'] },
+], (r) => key(r.year, r.account, r.cusip, r.acquired, r.sold));
+CLOSED_LOTS.repeats = true;
+
 // the ADP 401k history from mykplan (shared/adp/mykplan.ts), rewritten as a whole after each read; the tab names of
 // another source start with it (owner 2026-11-30: "adp_mykplan_*"), the columns use the words of the other tabs
 export const ADP_TRANSACTIONS = defineTab<AdpTxn>('adp_mykplan_transactions', [
@@ -425,4 +464,4 @@ export const UPDATES = defineTab<UpdateRow>('fidelity_updates', [
 // rows and script_version (review FT3) were read by no code (2026-12-09)
 UPDATES.previous = [UPDATES.columns.concat(['rows', 'script_version'])];
 
-export const TAB_NAMES = [ACCOUNTS.name, POSITIONS.name, BALANCES.name, TRANSACTIONS.name, TXN_SYNCED.name, BETAS.name, PRICE_RANGES.name, PRICE_CANDLES.name, PERFORMANCE.name, TAX_SUMMARY.name, UPDATES.name, ADP_TRANSACTIONS.name, ADP_BALANCES.name, ADP_DAILY.name, WORKFORCE_PAY.name, WORKFORCE_W2.name, PRICE_CLOSES.name];
+export const TAB_NAMES = [ACCOUNTS.name, POSITIONS.name, BALANCES.name, TRANSACTIONS.name, TXN_SYNCED.name, BETAS.name, PRICE_RANGES.name, PRICE_CANDLES.name, PERFORMANCE.name, TAX_SUMMARY.name, UPDATES.name, ADP_TRANSACTIONS.name, ADP_BALANCES.name, ADP_DAILY.name, WORKFORCE_PAY.name, WORKFORCE_W2.name, PRICE_CLOSES.name, CLOSED_POSITIONS.name, CLOSED_LOTS.name];

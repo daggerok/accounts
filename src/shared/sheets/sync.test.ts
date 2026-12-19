@@ -13,6 +13,9 @@ import { sheetFields } from '../position-fields';
 import { addDays } from '../dates';
 import { taxSummaryRows, type TaxSummary } from '../tax-summary';
 import type { TxnStore } from '../transactions';
+import { mergeRealized, parseClosedPositions, realizedFromRows } from '../realized';
+import { CLOSED_POSITIONS } from '../fixtures/closed-positions';
+import { REALIZED_STORE } from '../fixtures/realized-store';
 
 const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: 'As of Nov-20-2026 4:01 p.m. ET', builtAt: '2026-11-21T02:00:00.000Z' });
 
@@ -273,7 +276,7 @@ test('daily closes round-trip through fidelity_price_closes, print without the r
   expect(PRICE_CLOSES.columns).toEqual(['symbol_name', 'first_date', 'as_of', 'day_offsets', 'closes']);
   expect(TAB_NAMES).toContain('fidelity_price_closes');
   expect(SET_TABS.closes).toEqual(['fidelity_price_closes']);
-  expect(DATA_SETS[DATA_SETS.length - 1]).toBe('closes');
+  expect(DATA_SETS.indexOf('closes')).toBe(DATA_SETS.length - 2); // realized came after it (2026-12-18)
   // by symbol, the offsets and closes as JSON cells
   expect(closeRows(closes).map((r) => r.symbol)).toEqual(['DEMB', 'DEMO']);
   expect(PRICE_CLOSES.toRow(closeRows(closes)[1]!)).toEqual(['DEMO', '2026-01-02', '2026-01-06', '[0,3,4]', '[10,10.5,10.25]']);
@@ -400,4 +403,32 @@ test('an old tab row with extra keys in fields still reads with both keys', () =
   const row = POSITIONS.toRow(positionRows(slim({ volume: 10 }))[0]!);
   row[row.length - 1] = '{"volume":10,"meta_row_id":7}';
   expect(POSITIONS.fromRow(row)!.fields).toEqual({ volume: 10, meta_row_id: 7 });
+});
+
+test('closed positions: the realized set is the last, writes its two tabs, prints without the run time and reads back', async () => {
+  // made-up accounts, symbols and amounts (public repo)
+  expect(DATA_SETS[DATA_SETS.length - 1]).toBe('realized');
+  expect(SET_TABS.realized).toEqual(['fidelity_closed_positions', 'fidelity_closed_lots']);
+  expect(TAB_NAMES.slice(-2)).toEqual(['fidelity_closed_positions', 'fidelity_closed_lots']);
+  const print = fingerprint('realized', { ds: null, store: null, realized: REALIZED_STORE })!;
+  expect(fingerprint('realized', { ds: null, store: null, realized: { ...REALIZED_STORE, at: '2026-12-19T21:00:00.000Z' } })).toBe(print);
+  expect(fingerprint('realized', { ds: null, store: null, realized: { ...REALIZED_STORE, years: {} } })).not.toBe(print);
+  expect(fingerprint('realized', { ds: null, store: null })).toBeNull();
+  // the store of the parsed fixture (no lots yet): 3 positions and 3 account totals, no lot rows
+  const bare = mergeRealized(null, '2026', parseClosedPositions(CLOSED_POSITIONS, ['X00001111', 'X00002222', 'X00003333']).accounts, 'T1');
+  const writes: Array<[string, number]> = [];
+  const lines: string[] = [];
+  const counting = { writeAll: async (spec: { name: string }, rows: unknown[]) => { writes.push([spec.name, rows.length]); return { written: rows.length }; } } as unknown as SheetsClient;
+  const { pushRealized } = await import('./sync');
+  await pushRealized(counting, bare, (l) => lines.push(l));
+  expect(writes).toEqual([['fidelity_closed_positions', 6], ['fidelity_closed_lots', 0]]);
+  expect(lines).toEqual(['fidelity_closed_positions: 6 rows', 'fidelity_closed_lots: 0 rows']);
+  // written and read back through a sheet
+  const fake = fakeSheets();
+  const client = new SheetsClient({ fetch: fake.fetch, getToken: async () => 'tok', spreadsheetId: 'sheet' });
+  await pushRealized(client, REALIZED_STORE, () => undefined);
+  const back = await readSets(client, ['realized']);
+  expect(realizedFromRows(back.realizedPositions!, back.realizedLots!, REALIZED_STORE.at)).toEqual(REALIZED_STORE);
+  const missing = many({ readRows: async <T,>(spec: { name: string }): Promise<T[]> => { throw new SheetsError(`Google Sheets 400 on read ${spec.name}`, 400); } });
+  expect(await readSets(missing, ['realized'])).toEqual({ realizedPositions: [], realizedLots: [] });
 });

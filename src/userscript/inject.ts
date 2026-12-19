@@ -2,7 +2,8 @@
 // The positions grid (ag-grid) keeps the raw row objects of Fidelity's own positions answer in the page's JavaScript
 // world, not in the DOM, so a tiny reader runs in the page: it only READS the grid's row data (forEachNode) and posts
 // a copy to the content side when it changed and stayed the same for one more tick (quotes columns fill a little
-// after the rows), or at once when asked. It sends no request and touches nothing on the page.
+// after the rows), or at once when asked. It sends no request and touches nothing on the page; the context watcher next
+// to it (contextWatcher) looks at the page's own requests and changes none of them.
 // GM_addElement puts it in the page past the site's CSP (twitter 2.2.4 lesson); GM_* through typeof in try/catch
 export const PAGE_TAG = 'accounts-page';
 
@@ -140,8 +141,85 @@ export function pageReader(tag: string): void {
   setInterval(() => tick(false), 3000);
 }
 
+/**
+ * page world: tells the script the pico and externalCustId of the page's own poswebex POSTs; changes no request.
+ * The closed positions reads (shared/realized.ts) need the values the page sends with its own requests under
+ * /ftgw/digital/positions/poswebex/api/: pico and externalCustId of the body and the x-csrf-token header (step 0 of plan
+ * closed-positions: no place in the page state holds the first two; the token, when a request carries none, is
+ * window.ap126216PWE.ctoken). Each wrapper does its own work inside try and ALWAYS calls the original with the same
+ * this and arguments and returns its result. Nothing is logged or kept beyond the last values posted
+ */
+export function contextWatcher(tag: string): void {
+  type Xhr = XMLHttpRequest & Record<string, unknown>;
+  const proto = window.XMLHttpRequest.prototype as unknown as Xhr;
+  if (Object.prototype.hasOwnProperty.call(proto, '__accountsContext')) return; // installed once
+  try { Object.defineProperty(proto, '__accountsContext', { value: true }); } catch { return; }
+  const POSWEB = '/ftgw/digital/positions/poswebex/api/';
+  const TOKEN = 'x-csrf-token';
+  const urls = new WeakMap<object, string>();
+  const tokens = new WeakMap<object, string>();
+  let last = '';
+  const pageToken = (): string => {
+    try {
+      const t = ((window as unknown as Record<string, { ctoken?: unknown } | undefined>).ap126216PWE ?? {}).ctoken;
+      return typeof t === 'string' ? t : '';
+    } catch {
+      return '';
+    }
+  };
+  // the token of a fetch's own headers: a Headers object, a list of pairs or a plain object, the name in any case
+  const headerToken = (h: unknown): string => {
+    if (!h) return '';
+    if (typeof Headers !== 'undefined' && h instanceof Headers) return h.get(TOKEN) ?? '';
+    const pairs: unknown[] = Array.isArray(h) ? h : Object.keys(h as object).map((k) => [k, (h as Record<string, unknown>)[k]]);
+    const hit = pairs.find((p) => Array.isArray(p) && String(p[0]).toLowerCase() === TOKEN) as unknown[] | undefined;
+    return hit && typeof hit[1] === 'string' ? hit[1] : '';
+  };
+  const seen = (url: unknown, body: unknown, token: string): void => {
+    if (typeof body !== 'string' || url === undefined || url === null) return;
+    if (new URL(String(url), location.href).pathname.indexOf(POSWEB) !== 0) return;
+    let o: unknown;
+    try { o = JSON.parse(body); } catch { return; }
+    if (!o || typeof o !== 'object') return;
+    const pico = (o as Record<string, unknown>).pico;
+    if (typeof pico !== 'string' || !pico) return;
+    const ext = (o as Record<string, unknown>).externalCustId;
+    const externalCustId = typeof ext === 'string' ? ext : '';
+    const csrf = token || pageToken();
+    const key = JSON.stringify([pico, externalCustId, csrf]);
+    if (key === last) return;
+    last = key;
+    window.postMessage({ source: tag, type: 'context', pico, externalCustId, csrf }, location.origin);
+  };
+  const open = proto.open;
+  const setRequestHeader = proto.setRequestHeader;
+  const send = proto.send;
+  proto.open = function (this: object) {
+    try { urls.set(this, String(arguments[1])); tokens.delete(this); } catch { /* the page's request goes on */ }
+    return Reflect.apply(open, this, arguments);
+  };
+  proto.setRequestHeader = function (this: object) {
+    try { if (String(arguments[0]).toLowerCase() === TOKEN && typeof arguments[1] === 'string') tokens.set(this, arguments[1]); } catch { /* as above */ }
+    return Reflect.apply(setRequestHeader, this, arguments);
+  };
+  proto.send = function (this: object) {
+    try { seen(urls.get(this), arguments[0], tokens.get(this) ?? ''); } catch { /* as above */ }
+    return Reflect.apply(send, this, arguments);
+  };
+  const pageFetch = window.fetch;
+  window.fetch = function (this: unknown) {
+    try {
+      const input = arguments[0] as unknown;
+      const init = arguments[1] as { body?: unknown; headers?: unknown } | undefined;
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : (input as { url?: string } | undefined)?.url;
+      seen(url, init?.body, headerToken(init?.headers));
+    } catch { /* as above */ }
+    return Reflect.apply(pageFetch, this, arguments);
+  } as unknown as typeof fetch;
+}
+
 export function injectPageReader(doc: Document = document): 'gm' | 'script' | 'failed' {
-  const code = `(${pageReader.toString()})(${JSON.stringify(PAGE_TAG)});`;
+  const code = `(${pageReader.toString()})(${JSON.stringify(PAGE_TAG)});(${contextWatcher.toString()})(${JSON.stringify(PAGE_TAG)});`;
   try {
     if (typeof GM_addElement === 'function') { GM_addElement('script', { textContent: code }); return 'gm'; }
   } catch { /* fall back below */ }

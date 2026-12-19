@@ -8,6 +8,7 @@
 // month with no activity yet answers without the table. Framework-free: the userscript posts and
 // stores, the viewer shows
 import { addDays, isoFromUs } from '../dates';
+import { cellsOf, decodeHtml as decode } from '../html-cells';
 import { monthWindows } from '../transactions';
 
 const MYKPLAN_BASE = '/ParticipantSecure_Net/';
@@ -96,9 +97,6 @@ export function num(text: string): number {
   const n = Number(t.replace(/[()-]/g, ''));
   return t === '' || !Number.isFinite(n) ? NaN : neg ? -n : n;
 }
-
-const decode = (s: string): string => s.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
-const cellsOf = (row: string): string[] => (row.match(/<td[\s\S]*?(?=<td|<\/tr|$)/gi) ?? []).map((c) => decode(c.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim());
 
 /** the hidden fields of a form page (the view state the post must carry back) */
 export function hiddenFields(html: string): Record<string, string> {

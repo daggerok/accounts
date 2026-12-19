@@ -2,7 +2,7 @@
 /// <reference lib="esnext" />
 import { describe, expect, test } from 'bun:test';
 import { freshNotice, makeNotice } from './notice';
-import { NOTICE_KEYS, NOTICE_LINES, NO_POSITIONS, NO_READER, SHEETS_WAITING, adpDaysDone, adpDaysStart, adpRead, adpSiteDown, workforceRead, balancesRead, loginNotForm, loginTooSoon, perfRead, taxSummaryRead, betasFailed, betasRead, closesFailed, closesRead, rangesFailed, rangesRead, fidelityChanged, jobFailed, lines, positionsRead, say, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, wordsOf } from './notice-words';
+import { NOTICE_KEYS, NOTICE_LINES, NO_POSITIONS, NO_READER, REALIZED_NO_TOKEN, REALIZED_WAITING, SHEETS_WAITING, adpDaysDone, adpDaysStart, adpRead, adpSiteDown, workforceRead, balancesRead, loginNotForm, loginTooSoon, perfRead, realizedRead, taxSummaryRead, betasFailed, betasRead, closesFailed, closesRead, rangesFailed, rangesRead, fidelityChanged, jobFailed, lines, positionsRead, say, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, wordsOf } from './notice-words';
 import { RU } from '../viewer/app/i18n/ru';
 
 describe('notification words', () => {
@@ -42,6 +42,12 @@ describe('notification words', () => {
     expect(lines(closesRead(4, 5, false))).toEqual(['Daily closes updated', 'Found: 4 of 5']);
     expect(lines(closesFailed(3, 5, ['closes.chart']))).toEqual(['Daily closes update failed', 'Found: 3 of 5', 'Failed: closes.chart']);
     expect(lines(jobFailed('closes', new Error('HTTP 500')))).toEqual(['Daily closes read failed', 'HTTP 500']);
+    expect(lines(realizedRead(12, 9, 3, true))).toEqual(['Google Sheets updated', 'Closed positions: 12 read, lots of 9', 'Closed positions: lots of 3 more at the next read']);
+    expect(lines(realizedRead(12, 9, 0, false))).toEqual(['Closed positions: 12 read, lots of 9']);
+    expect(lines(realizedRead(12, 0, 0, false))).toEqual(['Closed positions: nothing new']);
+    expect(lines(jobFailed('realized', new Error('closedpositions 403')))).toEqual(['Closed positions', 'closedpositions 403']);
+    expect(lines(REALIZED_WAITING)).toEqual(["Closed positions: waiting for Fidelity's page to request them. Open the Closed positions view in this tab and press Refresh"]);
+    expect(lines(REALIZED_NO_TOKEN)).toEqual(["Closed positions: Fidelity's page gave no request token, nothing is read"]);
     expect(lines(jobFailed('positions', new Error('no grid')))).toEqual(['Positions update failed', 'no grid']);
     expect(say(sheetsFailed('x'.repeat(500))).length).toBeLessThan(260);
     expect(lines(sheetsFailed(new Error('403 forbidden')))).toEqual(['Google Sheets update failed', '403 forbidden']);
