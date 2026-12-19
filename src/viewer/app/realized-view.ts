@@ -43,7 +43,7 @@ export function periodRange(period: RealizedPeriod, year: string, today: string)
 /** month and today only exist for the current year: the dates of the lots decide them */
 export const periodOff = (period: RealizedPeriod, year: string, today: string): boolean => period !== 'year' && year !== today.slice(0, 4);
 
-const lotRow = (l: RealizedLot, shelter: Shelter | null): LotRow => {
+export const lotRow = (l: RealizedLot, shelter: Shelter | null): LotRow => {
   const dates = shelter === null ? longByDates(l.acquired, l.sold) : null;
   return {
     acquired: l.acquired, sold: l.sold, quantity: l.quantity, cost: l.cost, proceeds: l.proceeds,
