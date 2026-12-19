@@ -6,15 +6,15 @@ import type { TaxSummary } from '../../shared/tax-summary';
 import type { TypedColumn } from '../../shared/typed-columns';
 import { realized } from '../app/data';
 import { DASH, maskAccount, qty, signedUsd, siteDate, tone, usd } from '../app/format';
-import { t } from '../app/i18n';
+import { lang, t } from '../app/i18n';
 import { setPrefs } from '../app/prefs';
 import type { PulseMark } from '../app/pulse';
-import { REALIZED_PERIODS, periodOff, realizedTotals, realizedView, type LotRow, type RealizedPeriod, type RealizedRow, type RealizedView } from '../app/realized-view';
+import { realizedTotals, realizedView, type LotRow, type RealizedRow, type RealizedView } from '../app/realized-view';
 import { animate } from './animate';
 import { Card } from './Card';
 import { Empty } from './Empty';
-import { Pills } from './Pills';
 import { QualifiedTag } from './QualifiedTag';
+import { RealizedPeriodPills, realizedEmpty } from './realized-parts';
 import type { HeadColumn } from './TypedHead';
 import { usePrefs, useStore } from './useStore';
 import { ZoomTable } from './ZoomTable';
@@ -24,11 +24,8 @@ import { ZoomTable } from './ZoomTable';
 // account, checked against Fidelity's tax summary; ⤢ opens every closed position with its lots. The numbers come from
 // app/realized-view.ts; this file only draws
 
-// the script that reads the closed positions (userscript 0.1.150)
-export const SCRIPT_WITH_REALIZED = '0.1.150';
 const QUIET = 'text-slate-500 dark:text-slate-400';
 const WARN = 'text-[var(--warn)]';
-const PERIOD_WORDS = (p: RealizedPeriod): string => (p === 'year' ? t('Year') : p === 'month' ? t('Month') : t('Today'));
 const termWord = (term: 'short' | 'long'): string => (term === 'short' ? t('Short-term') : t('Long-term'));
 const shelterWord = (s: Shelter | null): string => (s === null ? t('Taxable') : s === 'free' ? t('Tax-free') : t('Tax-deferred'));
 const SHELTER_HINT = (): string => t('Gains inside this account are not taxed when you sell. Fidelity\'s short-term and long-term split means nothing here');
@@ -41,15 +38,8 @@ export function RealizedCard({ accounts, year, today, summary, mark }: { account
   const store = useStore(realized);
   const { realizedPeriod } = usePrefs('realizedPeriod');
   const view = useMemo(() => realizedView(store, accounts, year, realizedPeriod, today, summary), [store, accounts, year, realizedPeriod, today, summary]);
-  const pills = (
-    <Pills items={REALIZED_PERIODS} value={view.period} label={t('Period')} labelOf={PERIOD_WORDS}
-      disabledOf={(p) => (periodOff(p, year, today) ? t('Only for the current year') : null)}
-      onChange={(p) => animate(() => setPrefs({ realizedPeriod: p }))} />
-  );
-  const empty = view.state === 'no-store' ? t('Update the script to {version} and open Fidelity Positions once', { version: SCRIPT_WITH_REALIZED })
-    : view.state === 'not-read' ? t('Closed positions of {year} are not read yet: open Fidelity Positions once', { year })
-      : view.state === 'empty' ? (view.period === 'month' ? t('Nothing sold this month') : view.period === 'today' ? t('Nothing sold today') : t('No closed positions in {year}', { year }))
-        : null;
+  const pills = <RealizedPeriodPills value={view.period} year={year} today={today} onChange={(p) => animate(() => setPrefs({ realizedPeriod: p }))} />;
+  const empty = realizedEmpty(view, year);
   return (
     <Card id="tax-realized" title={t('Realized gains')} titleHint={t('What you closed in the year: Fidelity\'s closed positions and their lots')}
       pulse={mark(view.taxable.total, view.sheltered.total, view.rows.length)} tools={pills} expand={<RealizedTable view={view} />}>
@@ -157,7 +147,8 @@ const REALIZED_COLS = (rows: RealizedRow[]): (TypedColumn<RealizedRow> & HeadCol
 /** ⤢: every closed position of the period, the totals on top following the filters, a click opens its lots */
 export function RealizedTable({ view }: { view: RealizedView }) {
   const [open, setOpen] = useState<Set<string>>(() => new Set());
-  const cols = useMemo(() => REALIZED_COLS(view.rows), [view.rows]);
+  const language = useStore(lang); // the head names follow the language chosen while the table is open
+  const cols = useMemo(() => REALIZED_COLS(view.rows), [view.rows, language]);
   const toggle = (key: string): void => setOpen((s) => { const n = new Set(s); if (n.has(key)) n.delete(key); else n.add(key); return n; });
   const cell = 'num text-right';
   return (

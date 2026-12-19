@@ -12,7 +12,7 @@ import { Positions } from './Positions';
 import { ScopeSummary } from './ScopeSummary';
 import { SiteMap } from './SiteMap';
 import { Summary } from './Summary';
-import { Activity, AdpActivity, NoticesMap, PayTaxes, Reports, Taxes } from './lazyPages';
+import { Activity, AdpActivity, Closed, NoticesMap, PayTaxes, Reports, Taxes } from './lazyPages';
 
 export interface PageSwitchProps {
   kind: 'page' | 'reference' | 'sitemap' | 'notices';
@@ -26,6 +26,8 @@ export interface PageSwitchProps {
   refAccounts: Account[];
   facts: { fidelity: boolean; taxable: boolean; roth: boolean; k401: boolean; pay: boolean };
   taxYearsRead: boolean;
+  /** the numbers of the Fidelity accounts with closed positions (app/closed-page.ts) */
+  closedBy: ReadonlySet<string>;
   adpHidden: Prefs['adpHidden'];
   title: string;
   fidelityTitle: string;
@@ -52,7 +54,7 @@ export function PageSwitch(p: PageSwitchProps) {
 
   function body() {
     if (kind === 'notices') return <NoticesMap />;
-    if (kind === 'sitemap') return <SiteMap root={p.tree} have={{ fidelity: !!ds?.accounts.length, adp: !!adp, taxYears: p.taxYearsRead }} />;
+    if (kind === 'sitemap') return <SiteMap root={p.tree} have={{ fidelity: !!ds?.accounts.length, adp: !!adp, taxYears: p.taxYearsRead, closed: p.closedBy }} />;
     if (reference) {
       // a reference copy: the page exactly as it was before the tree, on the same data and settings
       if (reference === 'adpSummary') return adp ? <AdpSummary store={adp} hidden={adpHidden} today={today} /> : null;
@@ -79,6 +81,7 @@ export function PageSwitch(p: PageSwitchProps) {
     if (page === 'taxes') return ds && accounts.length && facts.taxable && p.taxYearsRead ? <Taxes ds={ds} accounts={accounts} pay={facts.pay} today={today} /> : facts.pay ? <PayTaxes ds={ds} accounts={accounts} /> : null;
     if (!ds || !accounts.length) return null;
     if (page === 'reports') return <Reports ds={ds} accounts={accounts} title={p.fidelityTitle} today={today} />;
+    if (page === 'closed') return <Closed accounts={accounts} today={today} />;
     if (page === 'positions') return <Positions ds={ds} accounts={accounts} onAsk={p.onAsk} layout={p.flat} />;
     return null;
   }

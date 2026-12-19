@@ -60,7 +60,7 @@ import { TickerButton } from './TickerButton';
 import { TradeChips } from './TradeChips';
 import { chipRoom } from '../app/trade-chip';
 import { nyDay } from '../../shared/dates';
-import { tradeOf, tradedOn } from '../../shared/trades-today';
+import { tradeOf, tradeWindow, tradedIn } from '../../shared/trades-today';
 
 // Positions: the columns of Fidelity's "My View", sortable, one block per account with its cash and its total, and a
 // grand total when several accounts are shown (merged: one line per ticker over them, app/merge.ts). Our own columns come first (owner 2026-11-24: DRIP and DRIP $), then
@@ -263,7 +263,10 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   useFeedless(held, rangesState, candlesState);
   const several = accounts.length > 1;
   // the positions bought or sold today by the New York day (shared/trades-today.ts), from the same transactions as the TR cells
-  const trades = useMemo(() => tradedOn(txns?.rows ?? [], nyDay(new Date())), [txns]);
+  // the window is the last trading day (tradeWindow: Friday's trades stay on the weekend); the New York day is in the deps, so
+  // the tint drops on the next trading day when the page draws again after midnight there
+  const tradeDay = nyDay(new Date());
+  const trades = useMemo(() => tradedIn(txns?.rows ?? [], tradeWindow(tradeDay)), [txns, tradeDay]);
   // the table glows when a new read changed the shown positions (app/pulse.ts)
   const pulseOn = usePulse({ key: useMemo(() => pulseKey(all.map((p) => [p.account, p.symbol, p.quantity, p.lastPrice])), [all]), version: ds.builtAt, site: 'fidelity' }, t('Positions'));
   // merge (owner 2026-11-25): with several accounts shown and the switch next to the Positions tab on, one line per
@@ -302,7 +305,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   // sorted once, then cut by account
   const shown = useMemo(() => {
     const found = screenRows(securities(rows), pr.positionsOf, rowTest(typed, types, filters), pr.screenTree, registry);
-    // Traded today: only the rows bought or sold today (a merged line: in any shown account)
+    // Last trading day: only the rows bought or sold in it (a merged line: in any shown account)
     const kept = pr.tradedToday ? found.filter((p) => tradeOf(trades, p)) : found;
     return sortPositions(kept, pr.sort.key, pr.sort.dir, types[pr.sort.key], keepNa.has(pr.sort.key));
   }, [rows, typed, types, filters, pr.sort.key, pr.sort.dir, pr.positionsOf, pr.tradedToday, trades, pr.screenTree, registry, keepNa]);
@@ -373,7 +376,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
       if (narrowed && secs.length > 1) out.push(foundTotal(`${a.number}-f`, t('Found in the account: {n}', { n: secs.length }), secs, [a]));
       if (places.bottom) out.push({ key: `${a.number}-t`, cls: 'total-row', cells: () => <><td>{t('Account total')}</td>{totalCells(own, [a])}</> });
     });
-    if (narrowed && !shown.length && !cash.length) out.push({ key: 'none', cls: '', cells: () => <NoMatch span={cols.length + 1} text={on > 0 ? undefined : pr.tradedToday ? t('No position was bought or sold today') : pr.positionsOf === 'fund' ? t('The shown accounts hold no funds') : t('The shown accounts hold no stocks')} /> });
+    if (narrowed && !shown.length && !cash.length) out.push({ key: 'none', cls: '', cells: () => <NoMatch span={cols.length + 1} text={on > 0 ? undefined : pr.tradedToday ? t('No position was bought or sold on the last trading day') : pr.positionsOf === 'fund' ? t('The shown accounts hold no funds') : t('The shown accounts hold no stocks')} /> });
     // filtered: the total of everything found (owner 2026-11-28: "totals for our searches"), over the positions behind the
     // rows shown: a merged line stands for every account's row of its ticker
     if (narrowed && shown.length) {

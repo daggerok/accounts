@@ -18,7 +18,7 @@ export const accountsOf = (accounts: Account[], leaves: ReadonlySet<string>): Ac
  * words in the chosen language, the kept scope as ticked leaves, the pages with data under it, and the three strips
  * (the tree, the Fidelity part of a reference copy, the money sources of the 401k). Moved out of App (review RE5).
  */
-export function useScopeModel(ds: Dataset | null, adp: AdpStore | null, pay: boolean, pr: Pick<Prefs, 'scope' | 'adpHidden'>, language: string) {
+export function useScopeModel(ds: Dataset | null, adp: AdpStore | null, pay: boolean, pr: Pick<Prefs, 'scope' | 'adpHidden'>, language: string, closed?: ReadonlySet<string>) {
   const words = useMemo(() => treeWords(), [language]);
   const k401 = !!adp;
   // All -> ADP -> 401k, Work once the Workforce pay is read (the plan: "with Workforce pay it becomes ADP -> 401k, Pay")
@@ -29,7 +29,7 @@ export function useScopeModel(ds: Dataset | null, adp: AdpStore | null, pay: boo
   const leaves = useMemo(() => shownLeaves(tree, ticked), [tree, ticked]);
   const leafKey = leaves.join(',');
   // the pages with data under the scope, in the table's order (app/pages.ts)
-  const facts = useMemo(() => pageFacts(leafNodes(tree, leaves)), [tree, leafKey]);
+  const facts = useMemo(() => pageFacts(leafNodes(tree, leaves), closed), [tree, leafKey, closed]);
   // nothing ticked shows the same as everything ticked (owner 2026-11-24): the boxes stay clear, the numbers are all.
   // Kept from draw to draw, so a new list does not make Summary and Positions work every number out again
   const shownSet = useMemo(() => new Set(leaves), [leafKey]);
