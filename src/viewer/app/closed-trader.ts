@@ -112,8 +112,6 @@ export function searchClosed(rows: readonly ClosedRow[], query: string): ClosedR
 
 export type LotSort = { by: 'sold' | 'acquired'; dir: 1 | -1 };
 export const DEFAULT_LOT_SORT: LotSort = { by: 'sold', dir: -1 };
-/** a click on a lots header: the other column starts descending, the same one flips */
-export const nextLotSort = (cur: LotSort, by: LotSort['by']): LotSort => (cur.by === by ? { by, dir: cur.dir === 1 ? -1 : 1 } : { by, dir: -1 });
 /** the lots by the date sold or acquired (the other date breaks a tie), a new array */
 export function sortLots(lots: readonly LotRow[], s: LotSort): LotRow[] {
   const other = s.by === 'sold' ? 'acquired' : 'sold';

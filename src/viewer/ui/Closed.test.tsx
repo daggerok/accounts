@@ -5,7 +5,7 @@
 // choice, the table of the closed positions of every shown account (a Roth too), its own saved period, the lots of a row
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
-import type { Account } from '../../shared/model';
+import type { Account, Position } from '../../shared/model';
 import type { TaxSummary, TaxYtd } from '../../shared/tax-summary';
 
 beforeAll(() => {
@@ -40,7 +40,7 @@ test('the page: totals line, the Trader+ columns, a chevron opens the lots, time
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
   roots.push(root);
-  await act(async () => root.render(<Closed accounts={[a1111, a2222]} today="2026-12-19" />));
+  await act(async () => root.render(<Closed accounts={[a1111, a2222]} positions={[]} today="2026-12-19" />));
   expect(q('[data-closed-count]')?.textContent).toBe('Positions: 3');
   expect(q('[data-closed-total]')?.textContent).toBe('+$37.75');
   expect(q('[data-closed-short]')?.textContent).toBe('+$5.50');
@@ -58,7 +58,9 @@ test('the page: totals line, the Trader+ columns, a chevron opens the lots, time
   await act(async () => { q('[data-realized-row="AAAA"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
   await act(async () => { q('[data-realized-row="CCCC"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
   expect(document.querySelectorAll('[data-closed-lots]').length).toBe(2);
-  expect(q('[data-lot-arrow]')?.getAttribute('data-lot-arrow')).toBe('down');
+  // the lots carry the typed head of the other tables: sorted by Date Sold with its mark, a filter box under every name
+  expect(document.querySelectorAll('[data-closed-lots] [data-filter]').length).toBeGreaterThan(0);
+  expect(q('[data-closed-lots] [data-sort="sold"]')?.textContent).toContain('▼');
   expect(document.querySelectorAll('[data-realized-lot]').length).toBe(3);
   await act(async () => { q('[data-lots-close]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
   expect(document.querySelectorAll('[data-closed-lots]').length).toBe(1);
@@ -92,7 +94,7 @@ test('a custom range through the From and To fields and Done', async () => {
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
   roots.push(root);
-  await act(async () => root.render(<Closed accounts={[a1111, a2222]} today="2026-12-19" />));
+  await act(async () => root.render(<Closed accounts={[a1111, a2222]} positions={[]} today="2026-12-19" />));
   await act(async () => { q('[data-timeframe-button]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
   const setValue = (sel: string, v: string) => { const el = q(sel) as HTMLInputElement; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); };
   await act(async () => { setValue('[data-custom-from]', '2026-02-01'); setValue('[data-custom-to]', '2026-03-31'); });
@@ -106,4 +108,27 @@ test('a custom range through the From and To fields and Done', async () => {
   expect(q('[data-closed-count]')?.textContent).toBe('Positions: 1');
   expect(q('[data-closed-total]')?.textContent).toBe('-$5.00');
   expect(q('[data-closed-total]')?.className).toContain('loss');
+});
+
+test('Funds and Stocks chips: the kind of a symbol comes from Positions, a ticker no account holds has none', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { REALIZED_STORE } = await import('../../shared/fixtures/realized-store');
+  const { realized } = await import('../app/data');
+  const { setPrefs } = await import('../app/prefs');
+  const { Closed } = await import('./Closed');
+  realized.set(REALIZED_STORE);
+  setPrefs({ closedFrame: 'ytd', closedFrom: '', closedTo: '', closedOf: 'all' });
+  const held = [{ kind: 'position', symbol: 'BBBB', securityType: 'Equity' }] as unknown as Position[];
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  roots.push(root);
+  await act(async () => root.render(<Closed accounts={[a1111, a2222]} positions={held} today="2026-12-19" />));
+  expect(q('[data-closed-count]')?.textContent).toBe('Positions: 3');
+  await act(async () => setPrefs({ closedOf: 'stock' }));
+  expect(q('[data-closed-count]')?.textContent).toBe('Positions: 1'); // BBBB only
+  await act(async () => setPrefs({ closedOf: 'fund' }));
+  expect(q('[data-closed-count]')?.textContent).toBe('Positions: 0');
+  await act(async () => setPrefs({ closedOf: 'all' }));
+  expect(q('[data-closed-count]')?.textContent).toBe('Positions: 3');
 });
