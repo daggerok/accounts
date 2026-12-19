@@ -9,13 +9,13 @@
 import type { Shelter } from '../../shared/tax';
 import { t } from './i18n';
 
-// the order of the tabs (owner 2026-12-19: Closed before Interest, Watchlists after Taxes); `activity` is the page of the
-// dividends and the interest, its page id, its address and the saved choices keep the old name and show as Interest
+// the order of the tabs (owner 2026-12-19: Closed before Income, Watchlists after Taxes); `activity` is the page of the
+// dividends and the interest, its page id, its address and the saved choices keep the old name and show as Income
 export const PAGES = ['summary', 'positions', 'closed', 'activity', 'taxes', 'reports', 'salary'] as const;
 export type Page = (typeof PAGES)[number];
 
 /** the name of a page in the tabs (no source in it: the strip says which accounts are shown) */
-export const pageName = (page: Page): string => ({ summary: t('Summary'), positions: t('Positions'), closed: t('Closed'), activity: t('Interest'), reports: t('Watchlists'), taxes: t('Taxes'), salary: t('Salary') })[page];
+export const pageName = (page: Page): string => ({ summary: t('Summary'), positions: t('Positions'), closed: t('Closed'), activity: t('Income'), reports: t('Watchlists'), taxes: t('Taxes'), salary: t('Salary') })[page];
 
 // leaf ids of the scope tree: a Fidelity account by its number, the ADP 401k, the ADP Workforce pay (later)
 export const LEAF_401K = 'adp:401k';

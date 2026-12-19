@@ -1,6 +1,6 @@
 # accounts
 
-Your own viewer of your accounts and your own Google Sheet: Fidelity pages (Summary, Positions, Closed, Interest, Taxes, Watchlists) and the ADP 401k with pay statements. A Tampermonkey script reads the sites read only in your logged-in browser, the viewer on GitHub Pages shows the data. No server, no API keys, $0. Not affiliated with Fidelity or ADP
+Your own viewer of your accounts and your own Google Sheet: Fidelity pages (Summary, Positions, Closed, Income, Taxes, Watchlists) and the ADP 401k with pay statements. A Tampermonkey script reads the sites read only in your logged-in browser, the viewer on GitHub Pages shows the data. No server, no API keys, $0. Not affiliated with Fidelity or ADP
 
 Live: https://daggerok.github.io/accounts/
 
@@ -26,7 +26,7 @@ Live: https://daggerok.github.io/accounts/
    - Установи Tampermonkey, в Chrome включи Allow User Scripts, разреши сайты `digital.fidelity.com` и `daggerok.github.io` (для ADP ещё `mykplan.adp.com`, `online.adp.com`, `workforcenow.adp.com`, `sorry.adp.com`), поставь скрипт из шага «Начало работы»
    - Необязательно: сохранённые логины Fidelity и ADP в настройках; одноразовый код вводишь сам
 2. Нажми 👀 - откроется Fidelity, скрипт прочитает позиции в твою таблицу, а страница покажет их
-3. Выбирай счета в полосе навбара и страницы под ними: Сводка, Позиции, Закрытые, Проценты, Налоги, Списки наблюдения, ADP; на Позициях кнопки «Фонды» и «Акции» в карточке над таблицей выбирают, какие бумаги показывать
+3. Выбирай счета в полосе навбара и страницы под ними: Сводка, Позиции, Закрытые, Доход, Налоги, Списки наблюдения, ADP; на Позициях кнопки «Фонды» и «Акции» в карточке над таблицей выбирают, какие бумаги показывать
 4. 📖 в навбаре открывает Гайд: как всё работает и справочник всех столбцов таблиц, с поиском
 5. 🔍 в панели вкладок открывает скринеры: ▶ применяет готовый или свой скринер к Позициям, «Сбросить фильтры» возвращает всё как было; в раскрытой строке видны формула скринера и сколько бумаг под неё подходит; «Фонды» и «Акции» над таблицей Позиций сужают и результат скринера; «Скопировать ссылку» даёт ссылку на скринер, «Экспорт» и «Импорт» переносят его как JSON; в ссылке и файле только правила; кнопки наверху панели применяют скринер одним нажатием; в раскрытой строке собери свой: + Правило, ВСЕ (AND) или ЛЮБОЕ (OR), + Подгруппа, ! переворачивает правило, лишнее убирается кнопкой удаления, «Сохранить как» сохраняет; готовые правила: DRIPs, Ловушка дивидендов, Партнёрство K-1, Рост дивидендов, тренды и Ровная консолидация; скринер «K-1 в портфеле» показывает партнёрства, которые присылают Schedule K-1; фундаментальные правила (выручка, FCF, фундаментальная ловушка) считаются по годовым числам акций; «Без ловушки дивидендов» по умолчанию без фондов: убери правило «Фундаментальная ловушка», чтобы их вернуть
 6. Пока 👀 включён, вкладки ADP сами держат сессию и входят заново сохранённым логином; всё, что сделал скрипт, видно в ⚙️ Настройки -> Script audit
@@ -87,7 +87,7 @@ Live: https://daggerok.github.io/accounts/
 **Closed**
 - Positions you closed in the period (Today, Month, Year, and the year when more than one is read), the table of the Realized gains card of Taxes as a page of its own: account, sold date, quantity, cost, proceeds, short-term, long-term and total, each row opens its lots; sort, filters and totals that follow them; shown for every Fidelity account with closed positions, a Roth too
 
-**Interest** (the page id and address stay `activity`)
+**Income** (the page id and address stay `activity`)
 - Dividends and interest, one line a payment: DRIP bought, cash left, foreign tax and ADR fee
 - Pending dividends are muted with a slate bar on the left; the paid lines of the newest day (today or the latest day with data) are bold on a light tint, older ones plain
 - Qualified, non-qualified, tax-free, tax-deferred marks, totals line, periods and filters
@@ -168,7 +168,7 @@ Live: https://daggerok.github.io/accounts/
 **Закрытые**
 - Позиции, закрытые за период (Сегодня, Месяц, Год, и год, когда прочитано больше одного): таблица карточки «Реализованная прибыль» Налогов как отдельная страница: счёт, дата продажи, количество, стоимость, выручка, краткосрочная, долгосрочная и итог, строка раскрывает свои лоты; сортировка, фильтры и итоги, которые им следуют; для каждого счёта Fidelity с закрытыми позициями, Roth тоже
 
-**Проценты** (id страницы и адрес остаются `activity`)
+**Доход** (id страницы и адрес остаются `activity`)
 - Дивиденды и проценты, одна строка на выплату: купленное по DRIP, остаток наличными, иностранный налог и сбор ADR
 - Ожидаемые дивиденды приглушены, слева серая полоса; выплаченные строки новейшего дня (сегодня или последнего дня с данными) жирные на лёгком фоне, старые обычные
 - Отметки qualified, non-qualified, tax-free, tax-deferred, строка итогов, периоды и фильтры

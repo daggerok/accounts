@@ -48,7 +48,7 @@ test('the wanted page opens while it has data, else the first one that has, else
 });
 
 test('every page has a name without a source', () => {
-  expect(PAGES.map(pageName)).toEqual(['Summary', 'Positions', 'Closed', 'Interest', 'Taxes', 'Watchlists', 'Salary']);
+  expect(PAGES.map(pageName)).toEqual(['Summary', 'Positions', 'Closed', 'Income', 'Taxes', 'Watchlists', 'Salary']);
 });
 
 test('today\'s seven pages, in today\'s order, each with its source and its new page', () => {
