@@ -63,3 +63,17 @@ test('Friday trades count on the weekend and not on Monday; older days never', (
   // Thursday's row counts on Thursday only
   expect(tradedIn(ROWS, tradeWindow('2026-12-17')).size).toBe(1);
 });
+
+test('rows with an empty mnemonic count by category IA and sub BY or SL (Fidelity leaves BOT and SLD empty on some days)', () => {
+  const win = { from: '2026-12-18', to: '2026-12-19' };
+  const rows = [
+    row({ account: 'X00001111', symbol: 'DDDD', mnemonic: '', cat: 'IA', sub: 'SL', qty: -1.5, price: 10 }),
+    row({ account: 'X00001111', symbol: 'DDDD', mnemonic: '', cat: 'IA', sub: 'SL', qty: -0.5, price: 11 }),
+    row({ account: 'X00001111', symbol: 'EEEE', mnemonic: '', cat: 'IA', sub: 'BY', qty: 2, price: 5 }),
+    row({ account: 'X00001111', symbol: 'FFFF', mnemonic: '', cat: 'DV', sub: 'VP', qty: 0 }),
+  ];
+  const m = tradedIn(rows, win);
+  expect(m.get('X00001111|DDDD')).toMatchObject({ sold: 2, bought: 0, last: 'S' });
+  expect(m.get('X00001111|EEEE')).toMatchObject({ bought: 2, sold: 0, last: 'B' });
+  expect(m.has('X00001111|FFFF')).toBe(false);
+});

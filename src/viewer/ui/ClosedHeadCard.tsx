@@ -1,7 +1,9 @@
 import { signedUsd, tone } from '../app/format';
+import type { Kind } from '../app/derive';
 import { t } from '../app/i18n';
 import type { ClosedTotals } from '../app/closed-trader';
 import { CardHead } from './CardHead';
+import { KindFilter } from './KindFilter';
 import { ExportIcon, FilterIcon, SearchIcon } from './icons';
 import { TimeframeMenu } from './TimeframeMenu';
 
@@ -10,8 +12,8 @@ import { TimeframeMenu } from './TimeframeMenu';
 // Timeframe dropdown (ui/TimeframeMenu.tsx) and Export at the right end. It only draws
 const Money = ({ label, v, attr }: { label: string; v: number; attr: string }) => <span>{label} <span className={`num font-medium ${tone(v)}`} {...{ [attr]: true }}>{signedUsd(v)}</span></span>;
 
-export function ClosedHeadCard({ count, totals, query, onQuery, frame, from, to, today, onFrame, onRange, onExport }: {
-  count: number; totals: ClosedTotals; query: string; onQuery: (q: string) => void;
+export function ClosedHeadCard({ count, totals, kind, onKind, query, onQuery, frame, from, to, today, onFrame, onRange, onExport }: {
+  count: number; totals: ClosedTotals; kind: Kind; onKind: (k: Kind) => void; query: string; onQuery: (q: string) => void;
   frame: string; from: string; to: string; today: string; onFrame: (f: string) => void; onRange: (from: string, to: string) => void; onExport: () => void;
 }) {
   return (
@@ -24,6 +26,7 @@ export function ClosedHeadCard({ count, totals, query, onQuery, frame, from, to,
       </p>
       <div className="flex flex-wrap items-center gap-3" data-closed-toolbar>
         <span className="h-4 w-4 text-muted" aria-hidden><FilterIcon /></span>
+        <KindFilter value={kind} label={t('Closed of')} title={t('Funds and Stocks choose which closed securities are listed; the kind comes from Positions, so a security no account holds any more shows only with both chips on or both off')} onChange={onKind} />
         <label className="flex items-center gap-1.5 rounded-md border border-slate-300 px-2 py-1 text-xs dark:border-slate-600">
           <span className="h-3.5 w-3.5 text-muted" aria-hidden><SearchIcon /></span>
           <input type="search" value={query} onChange={(e) => onQuery(e.target.value)} placeholder={t('Search')} aria-label={t('Search')} className="tap-text w-32 bg-transparent outline-none" data-closed-search />

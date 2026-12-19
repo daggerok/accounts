@@ -1,7 +1,9 @@
 /// <reference lib="esnext" />
 import { memo, useMemo, useRef, useState } from 'react';
-import type { Account } from '../../shared/model';
+import type { Account, Position } from '../../shared/model';
 import { realized } from '../app/data';
+import { securityKinds } from '../app/activity';
+import { isOne } from '../app/derive';
 import { asClosedFrame, closedCsv, closedFile, closedTotals, closedView, frameRange, searchClosed } from '../app/closed-trader';
 import { lang, t } from '../app/i18n';
 import { setPrefs } from '../app/prefs';
@@ -20,25 +22,28 @@ import { usePrefs, useStore } from './useStore';
 // account and symbol with its lots under a chevron (ui/ClosedTable.tsx), the Totals row at the bottom. The rows are the
 // sums of the lots sold inside the timeframe (app/closed-trader.ts) over the accounts the navbar shows, so the account
 // choice of Trader+ is the navbar's own. Its own saved timeframe (closedFrame, closedFrom, closedTo), apart from Taxes
-export const Closed = memo(function Closed({ accounts, today }: { accounts: Account[]; today: string }) {
+export const Closed = memo(function Closed({ accounts, positions, today }: { accounts: Account[]; positions: ReadonlyArray<Position>; today: string }) {
   useStore(lang); // the words follow the language chosen while the page is open (the page is memoised)
   const store = useStore(realized);
-  const pr = usePrefs('closedFrame', 'closedFrom', 'closedTo');
+  const pr = usePrefs('closedFrame', 'closedFrom', 'closedTo', 'closedOf');
   const frame = asClosedFrame(pr.closedFrame);
   const [query, setQuery] = useState('');
   const { from, to } = frameRange(frame, today, pr.closedFrom, pr.closedTo);
   const view = useMemo(() => closedView(store, accounts, from, to), [store, accounts, from, to]);
-  const rows = useMemo(() => searchClosed(view.rows, query), [view.rows, query]);
+  const kinds = useMemo(() => securityKinds(positions), [positions]);
+  // Funds and Stocks (owner 2026-12-19): the kind of a symbol comes from Positions, a fully closed ticker has none and is hidden once a chip is on
+  const ofKind = useMemo(() => (isOne(pr.closedOf) ? view.rows.filter((r) => kinds.get(r.symbol) === pr.closedOf) : view.rows), [view.rows, kinds, pr.closedOf]);
+  const rows = useMemo(() => searchClosed(ofKind, query), [ofKind, query]);
   const totals = useMemo(() => closedTotals(rows), [rows]);
   const wrap = useRef<HTMLDivElement>(null);
   const { fill } = useFill(wrap, `${frame}|${from}|${to}|${rows.length}`);
   const empty = !store ? t('Update the script to {version} and open Fidelity Positions once', { version: SCRIPT_WITH_REALIZED })
-    : rows.length ? null : view.rows.length ? t('No position matches the search')
+    : rows.length ? null : view.rows.length ? t('No position matches the search or the Funds and Stocks chips')
       : view.pending ? t('Closed positions are not read yet: open Fidelity Positions once') : t('No closed positions in this timeframe');
   return (
     <section className="card flex min-h-0 flex-col gap-3" data-closed>
       <div className={`relative flex flex-col gap-3 ${Z.over}`}>{/* the Timeframe panel hangs over the table box below */}
-      <ClosedHeadCard count={rows.length} totals={totals} query={query} onQuery={setQuery} frame={frame} from={pr.closedFrom} to={pr.closedTo} today={today}
+      <ClosedHeadCard count={rows.length} totals={totals} kind={pr.closedOf} onKind={(k) => animate(() => setPrefs({ closedOf: k }))} query={query} onQuery={setQuery} frame={frame} from={pr.closedFrom} to={pr.closedTo} today={today}
         onFrame={(f) => animate(() => setPrefs({ closedFrame: f }))} onRange={(a, b) => animate(() => setPrefs({ closedFrame: 'custom', closedFrom: a, closedTo: b }))}
         onExport={() => saveFile(closedFile(frame, today), closedCsv(rows), 'text/csv')} />
       </div>

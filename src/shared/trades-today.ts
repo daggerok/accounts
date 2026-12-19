@@ -34,14 +34,25 @@ export function tradeWindow(today: string): { from: string; to: string } {
 /** one pair: the account and the ticker without Fidelity's marks (`DEMO*`) */
 export const tradeKey = (account: string, symbol: string): string => `${account}|${closeSymbol(symbol)}`;
 
+/**
+ * The side of a trade row. Fidelity gives the mnemonic BOT or SLD on some rows and leaves it empty on others (owner's store,
+ * 2026-12-18: every sale of that Friday had an empty mnemonic, category IA, sub SL, the text "YOU SOLD ..."; buys the same
+ * with sub BY), so the category and sub code count too
+ */
+export function sideOf(r: Pick<Txn, 'mnemonic' | 'cat' | 'sub'>): 'B' | 'S' | null {
+  if (r.mnemonic === 'BOT' || (!r.mnemonic && r.cat === 'IA' && r.sub === 'BY')) return 'B';
+  if (r.mnemonic === 'SLD' || (!r.mnemonic && r.cat === 'IA' && r.sub === 'SL')) return 'S';
+  return null;
+}
+
 /** the buys and sales dated inside the window (`tradeWindow`), by account + symbol; cancelled rows count for nothing */
 export function tradedIn(rows: readonly Txn[], win: { from: string; to: string }): Map<string, DayTrade> {
   const out = new Map<string, DayTrade>();
   rows.forEach((r) => {
-    if (r.cancelled || r.date < win.from || r.date > win.to || (r.mnemonic !== 'BOT' && r.mnemonic !== 'SLD') || !closeSymbol(r.symbol)) return;
+    const side = sideOf(r);
+    if (r.cancelled || r.date < win.from || r.date > win.to || !side || !closeSymbol(r.symbol)) return;
     const key = tradeKey(r.account, r.symbol);
     const cur = out.get(key) ?? { bought: 0, sold: 0, price: null, last: 'B' as const, day: r.date };
-    const side = r.mnemonic === 'BOT' ? 'B' : 'S';
     if (side === 'B') cur.bought += Math.abs(r.qty); else cur.sold += Math.abs(r.qty);
     cur.last = side;
     cur.day = r.date;
