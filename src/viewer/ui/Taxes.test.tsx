@@ -39,7 +39,7 @@ test('three cards with the tax, the room and the income; a year with no summary 
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
   const data = ds();
-  await act(async () => root.render(<Taxes ds={data} accounts={[A, B]} />));
+  await act(async () => root.render(<Taxes ds={data} accounts={[A, B]} today="2026-12-18" />));
   const q = (sel: string) => document.querySelector<HTMLElement>(sel);
   // the newest year first; the numbers of app/taxes-page.test.ts: 120 federal + 99.45 NJ
   expect(q('[data-taxes]')?.dataset.taxes).toBe('2026');
@@ -53,14 +53,14 @@ test('three cards with the tax, the room and the income; a year with no summary 
   expect(q('[data-income-line="foreignTax"]')?.hasAttribute('data-zero')).toBe(true);
   expect(q('[data-income-line="qualified"]')?.textContent).toContain('$600.00');
   // two years: the year pills; 2025 has none of A's numbers and only B's ten dollars
-  const pills = Array.from(document.querySelectorAll<HTMLButtonElement>('[role=radio]'));
+  const pills = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-card="tax-added"] [role=radio]'));
   expect(pills.map((p) => p.textContent)).toEqual(['2026', '2025']);
-  await act(async () => root.render(<Taxes ds={data} accounts={[A]} />));
+  await act(async () => root.render(<Taxes ds={data} accounts={[A]} today="2026-12-18" />));
   await act(async () => pills[1]!.click());
   expect(q('[data-taxes]')?.dataset.taxes).toBe('2025');
-  expect(document.querySelectorAll('[data-card]').length).toBe(3);
+  expect(document.querySelectorAll('[data-card]').length).toBe(4);
   expect(q('[data-empty="tax-added"]')?.textContent).toBe("Fidelity's tax summary of 2025 has none of the shown accounts yet: open Fidelity Positions once");
-  expect(document.querySelectorAll('[role=radio]').length).toBe(2); // the controls stay
+  expect(document.querySelectorAll('[role=radio]').length).toBe(5); // the controls stay: two years and the three periods of Realized gains
   await act(async () => root.unmount());
   setPrefs({ taxYear: '' });
 });
@@ -157,9 +157,9 @@ test('the Total Tax Summary under Work: first card, YTD and Full year, owed or r
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
   const data = ds();
-  await act(async () => root.render(<Taxes ds={data} accounts={[A, B]} pay />));
+  await act(async () => root.render(<Taxes ds={data} accounts={[A, B]} pay today="2026-12-18" />));
   const cards = Array.from(document.querySelectorAll('[data-card]')).map((el) => el.getAttribute('data-card'));
-  expect(cards).toEqual(['tax-total', 'tax-added', 'tax-room', 'tax-income', 'tax-pay']);
+  expect(cards).toEqual(['tax-total', 'tax-added', 'tax-room', 'tax-income', 'tax-realized', 'tax-pay']);
   const page = taxPage(data, [A, B], '2026', settings);
   const c = totalCard(RULES_2026, settings, store, '2026', page.income, localToday());
   const cell = (line: string, col: 1 | 2) => document.querySelector(`[data-total-line="${line}"]`)!.children[col]!.textContent;
@@ -175,7 +175,7 @@ test('the Total Tax Summary under Work: first card, YTD and Full year, owed or r
   expect(document.querySelector('[data-total-left-out]')!.textContent).toContain('2 children under 17');
   // no pay of the chosen year: the card keeps its head and says why
   await act(async () => workforce.set({ ...store, years: [{ ...store.years[0]!, year: '2025' }] }));
-  await act(async () => root.render(<Taxes ds={data} accounts={[A, B]} pay />));
+  await act(async () => root.render(<Taxes ds={data} accounts={[A, B]} pay today="2026-12-18" />));
   expect(document.querySelector('[data-empty="tax-total"]')!.textContent).toBe('No ADP pay statement of 2026 yet: the total needs its withholding');
   await act(async () => root.unmount());
   workforce.set(null);

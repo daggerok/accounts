@@ -17,6 +17,7 @@ import { Empty } from './Empty';
 import { FillBar } from './FillBar';
 import { DASH, maskAccount, pct, rate, siteDate, usd, usd0 } from '../app/format';
 import { PayCard } from './PayTaxes';
+import { RealizedCard } from './RealizedGains';
 import { noteText } from './taxNotes';
 import { TotalTaxCard } from './TotalTax';
 import { Pills } from './Pills';
@@ -35,7 +36,7 @@ const SCRIPT_WITH_SUMMARY = '0.1.89';
 
 // `pay`: while the scope tree shows the Work leaf, the Total Tax Summary first (ui/TotalTax.tsx) and the ADP Workforce pay
 // of the same year as the last card (ui/PayTaxes.tsx); the reference copy of Fidelity Taxes never passes it
-export const Taxes = memo(function Taxes({ ds, accounts, pay }: { ds: Dataset; accounts: Account[]; pay?: boolean }) {
+export const Taxes = memo(function Taxes({ ds, accounts, pay, today }: { ds: Dataset; accounts: Account[]; pay?: boolean; today: string }) {
   const pr = usePrefs('taxYear');
   const h = useStore(household);
   const years = useMemo(() => taxYears(ds.taxSummary), [ds.taxSummary]);
@@ -75,6 +76,7 @@ export const Taxes = memo(function Taxes({ ds, accounts, pay }: { ds: Dataset; a
         <IncomeList view={view} />
         {check && <QualifiedLine check={check} />}
       </Card>
+      <RealizedCard accounts={accounts} year={year} today={today} summary={ds.taxSummary} mark={mark} />
       {pay && <PayCard year={year} />}
     </div>
   );

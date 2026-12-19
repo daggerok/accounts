@@ -163,6 +163,9 @@ test('the tax year of Fidelity Taxes: a four-digit year, else the newest one', (
   expect(load('{"taxYear":"2025"}').taxYear).toBe('2025');
   expect(load('{"taxYear":"25"}').taxYear).toBe('');
   expect(load('{"taxYear":2025}').taxYear).toBe('');
+  expect(load('{"realizedPeriod":"month"}').realizedPeriod).toBe('month');
+  expect(load('{"realizedPeriod":"week"}').realizedPeriod).toBe('year');
+  expect(load('{}').realizedPeriod).toBe('year');
   expect(load('{"tab":"taxes"}').tab).toBe('taxes');
 });
 

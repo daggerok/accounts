@@ -9,13 +9,15 @@ import { mountBadge, type Badge } from './badge';
 import { act, audited } from './audit';
 import { SCOPE_FIDELITY, fidelityScope } from '../shared/action-log';
 import { COMMAND_KEY, SYNC_AT_KEY, freshCommand, syncAllowed } from './command';
-import { DATASET_KEY, FEEDLESS_KEY, RUN_KEY, SHEETS_KEY, VIEW_NOTICE_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, TXNS_PARSER_KEY, CLOSES_CHECKED_KEY, CLOSES_KEY, gmDelete, gmGet, gmSet, gmWatch } from './gm';
+import { DATASET_KEY, FEEDLESS_KEY, RUN_KEY, SHEETS_KEY, VIEW_NOTICE_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, TXNS_PARSER_KEY, CLOSES_CHECKED_KEY, CLOSES_KEY, REALIZED_KEY, gmDelete, gmGet, gmSet, gmWatch } from './gm';
 import { POSITIONS_URL } from './header';
 import { SUMMARY_URL } from '../shared/sites';
 import { type RunState } from '../shared/bridge';
 import { REACHED_POSITIONS, toPositions } from './entry';
 import { PAGE_TAG, askGrid, injectPageReader } from './inject';
-import { pagePost, readHistory } from './history-sync';
+import { pagePost, pagePostText, readHistory } from './history-sync';
+import { readRealized } from './realized-sync';
+import { contextReady, lotsToRead, parseRealizedStore, realizedDue, sameRealized, type PageContext } from '../shared/realized';
 import { PERF_FLOW_URL, parsePerf, perfDue, perfRequest } from '../shared/performance';
 import { TAX_SUMMARY_URL, parseTaxSummary, taxSummaryDue, taxSummaryRequest, taxYearsToRead, withTaxYear } from '../shared/tax-summary';
 import { mergeHistory } from '../shared/history';
@@ -35,7 +37,7 @@ import { NOTIFY_KEY, type NoticeLevel } from '../shared/notice';
 import { outageText, sourceSide } from '../shared/site-trouble';
 import { readAsOf, readSidebar } from './read';
 import { GOOGLE_KEY, gmFetch, handoffSheet, usableHandoff, setsAfterRead, trimNote, writeKept, type KeptPrints } from './sheets-gm';
-import { NO_POSITIONS, NO_READER, OUTAGE_NOTICE_GAP_MS, VIEW_MISSING, VIEW_NOTICE_GAP_MS, siteOutage, SHEETS_WAITING, balancesRead, betasFailed, betasRead, rangesFailed, rangesRead, closesFailed, closesRead, fidelityChanged, perfRead, taxSummaryRead, jobFailed, positionsRead, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
+import { NO_POSITIONS, NO_READER, OUTAGE_NOTICE_GAP_MS, VIEW_MISSING, VIEW_NOTICE_GAP_MS, siteOutage, SHEETS_WAITING, balancesRead, betasFailed, betasRead, rangesFailed, rangesRead, closesFailed, closesRead, fidelityChanged, perfRead, taxSummaryRead, realizedRead, REALIZED_NO_TOKEN, REALIZED_WAITING, say, jobFailed, positionsRead, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
 import { PIN_KEY, allowPin, declinePin, idTail, readPin, type PinStep } from './pin';
 import { DATA_SETS, type DataSet } from '../shared/sheets/sync';
 import { memoByRaw } from './memo';
@@ -79,6 +81,12 @@ export function onPortfolio(): void {
   const storedTax = () => taxMemo.get(gmGet<string>(TAX_KEY, ''));
   const closesMemo = memoByRaw(parseClosesStore);
   const storedCloses = () => closesMemo.get(gmGet<string>(CLOSES_KEY, ''));
+  // the positions closed in a tax year and their lots (shared/realized.ts), kept under their own key like the closes
+  const realizedMemo = memoByRaw((raw: string) => parseRealizedStore(raw || null));
+  const storedRealized = () => realizedMemo.get(gmGet<string>(REALIZED_KEY, ''));
+  // the pico, externalCustId and request token of the page's own poswebex requests (inject.ts contextWatcher): this
+  // tab's memory only, never stored, logged, shown or sent anywhere but the two closed positions reads
+  let pageContext: PageContext | null = null;
   // the stored closes with the time of their last run: the store's or a later run that changed nothing (as txnsAt)
   const closesNow = () => { const c = storedCloses(); const at = c ? lastTxnsRead(c, gmGet<unknown>(CLOSES_CHECKED_KEY, null)) : ''; return c && at !== c.at ? { ...c, at } : c; };
   // the transactions with the qualified marks of the stored tax info put on (shared/tax.ts): every fresh read comes
@@ -204,7 +212,7 @@ export function onPortfolio(): void {
       // the store goes out with the time of the last read, as it did when every read stored the whole store again
       const store = storedTxns();
       const at = txnsAt();
-      const data = { ds: storedDataset(), store: store && at !== store.at ? { ...store, at } : store, closes: storedCloses() };
+      const data = { ds: storedDataset(), store: store && at !== store.at ? { ...store, at } : store, closes: storedCloses(), realized: storedRealized() };
       // prints belong to one spreadsheet: a new one gets every set (writeKept)
       const done = await writeKept(sets, data, g, gmFetch(GM_xmlhttpRequest), { get: () => gmGet<KeptPrints | null>(PRINTS_KEY, null), set: (k) => { gmSet(PRINTS_KEY, k); } });
       // the viewer is told only when something new is in the sheet
@@ -232,7 +240,7 @@ export function onPortfolio(): void {
   const readAt = (kind: ReadKind) => oldestRead(readsOf(gmGet<unknown>(READS_KEY, null)), here(), kind);
   // each account read is a line of its own in the audit (owner 2026-12-07: "accounts row which will be specifying what
   // acount data is related to"), a failed one with its reason; its number stays in this browser, the viewer names it
-  const READ_ACTIONS: Partial<Record<ReadKind, string>> = { history: 'daily values', txns: 'transactions', tax: 'qualified dividends', taxSummary: 'tax summary' };
+  const READ_ACTIONS: Partial<Record<ReadKind, string>> = { history: 'daily values', txns: 'transactions', tax: 'qualified dividends', taxSummary: 'tax summary', realized: 'closed positions' };
   const wasRead = (accounts: Account[], kind: ReadKind, failed: Record<string, string> = {}) => {
     gmSet(READS_KEY, markRead(readsOf(gmGet<unknown>(READS_KEY, null)), accounts, kind, new Date().toISOString()));
     const action = READ_ACTIONS[kind];
@@ -517,6 +525,58 @@ export function onPortfolio(): void {
     return taxSummaryDue(last || null, Number.isNaN(grid) ? null : grid, Date.now());
   };
 
+  // the positions closed in each tax year and their lots (realized-sync.ts): every account of this login, protected ones
+  // too, with the context the page's own requests carried. Due like the tax summary, and every 5 minutes while lots
+  // are left for the next run (realizedDue). Without a context nothing is asked and nothing is marked read
+  const realizedMine = () => here().map((a) => a.number);
+  const REALIZED_CHECKS = ['closed-positions-shape', 'closed-positions-money', 'closed-account-sum', 'closed-lots-shape', 'closed-lots-sum', 'closed-context-token'];
+  let tokenReported = false; // closed-context-token: once a page load
+  const realizedNext = (): boolean => {
+    const at = oldestRead(readsOf(gmGet<unknown>(READS_KEY, null)), here(), 'realized');
+    const last = at ? Date.parse(at) : NaN;
+    const grid = Date.parse(storedDataset()?.builtAt ?? '');
+    const stored = storedRealized();
+    const mine = realizedMine();
+    const pending = contextReady(pageContext) && !!stored && Object.keys(stored.years).some((y) => lotsToRead(stored, y, mine).length > 0);
+    return realizedDue(Number.isNaN(last) ? null : last, Number.isNaN(grid) ? null : grid, pending, Date.now());
+  };
+  const syncRealized = async () => {
+    const ctx = pageContext;
+    // the page sent its pico and customer id but no request token (step 0 of the plan: both reads answer 403 without it)
+    const noToken = !!ctx && !!ctx.pico && !!ctx.externalCustId && !ctx.csrf;
+    if (!contextReady(ctx)) {
+      if (noToken && !tokenReported) {
+        tokenReported = true;
+        report(['closed-context-token'], [{ id: 'closed-context-token', level: 'warning', problem: 'the page sent no x-csrf-token and keeps no window.ap126216PWE.ctoken' }]);
+      }
+      badge.status(say(noToken ? REALIZED_NO_TOKEN : REALIZED_WAITING));
+      return;
+    }
+    try {
+      badge.status('closed positions: reading…');
+      const prev = storedRealized();
+      const mine = here();
+      const run = await readRealized(prev, mine.map((a) => a.number), ctx, nyDay(new Date()), new Date().toISOString(), { postJson: pagePost, postText: pagePostText, wait: (ms) => new Promise<void>((r) => setTimeout(r, ms)) });
+      report(REALIZED_CHECKS, run.problems);
+      const changed = !sameRealized(prev, run.store);
+      if (changed) {
+        const raw = JSON.stringify(run.store);
+        gmSet(REALIZED_KEY, raw);
+        realizedMemo.prime(raw, run.store);
+      }
+      wasRead(mine, 'realized');
+      const failed = run.problems.some((p) => p.level === 'error');
+      badge.status(`${failed ? '!' : ''}closed positions: ${run.positions} of ${run.years.join(', ')}, lots of ${run.lotsRead}${run.lotsLeft ? `, ${run.lotsLeft} left` : ''}${failedIds(run.problems)} · ${time()}`);
+      const saved = await saveSets(['realized']);
+      if (changed || !prev) announce('ok', realizedRead(run.positions, run.lotsRead, run.lotsLeft, saved));
+    } catch (err) {
+      // a refused token (closedpositions 403) is not sent again: the next request of the page brings a fresh context
+      pageContext = null;
+      badge.status(`!closed positions: ${err instanceof Error ? err.message : String(err)}`);
+      failJob('realized', err);
+    }
+  };
+
   // the API reads, one after the other when schedule.ts says they are due: on any portfolio page (they need no grid),
   // a few seconds after it opens, after each read of the grid and every 5 minutes while the page stays open
   let dueBusy = false;
@@ -539,6 +599,7 @@ export function onPortfolio(): void {
       if (Date.now() - closesTried >= HOUR_MS && closesDue(closesNow(), closesTracked(), new Date())) { closesTried = Date.now(); await syncCloses(); }
       if (perfDue(storedDataset(), new Date())) await perfJob.run();
       if (taxSummaryMine().length && taxSummaryNext()) await taxSummaryJob.run();
+      if (realizedNext()) await syncRealized();
     } finally {
       dueBusy = false;
     }
@@ -569,6 +630,13 @@ export function onPortfolio(): void {
       return;
     }
     // the Closed positions view of the page (inject.ts): realized gains, not holdings, so nothing is read, checked or written
+    // the context of the page's own poswebex requests (inject.ts contextWatcher): kept in memory only, nothing else here
+    if (e.data.type === 'context') {
+      const { pico, externalCustId, csrf } = e.data as { pico?: unknown; externalCustId?: unknown; csrf?: unknown };
+      if (typeof pico !== 'string' || !pico || typeof externalCustId !== 'string' || typeof csrf !== 'string') return;
+      pageContext = { pico, externalCustId: externalCustId || pageContext?.externalCustId || '', csrf: csrf || pageContext?.csrf || '' };
+      return;
+    }
     if (e.data.type === 'view' && e.data.view === 'closed') {
       badge.status(`Fidelity shows Closed positions: nothing read, open the Positions view to read${back}`);
       return;

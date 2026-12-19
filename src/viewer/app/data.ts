@@ -7,6 +7,7 @@ import { parseWorkforceStore, type WorkforceStore } from '../../shared/adp/workf
 import { mergeHistory } from '../../shared/history';
 import { parseTxnStore, type TxnStore } from '../../shared/transactions';
 import { parseClosesStore, type ClosesStore } from '../../shared/closes';
+import { parseRealizedStore, sameRealized, type RealizedStore } from '../../shared/realized';
 import { parseDataset, type Dataset } from '../../shared/model';
 import { createStore } from '../../shared/store';
 import type { Report } from '../../shared/contract';
@@ -95,6 +96,7 @@ const TXNS_CACHE_KEY = 'transactions';
 const ADP_CACHE_KEY = 'adp';
 const WORKFORCE_CACHE_KEY = 'workforce';
 const CLOSES_CACHE_KEY = 'closes';
+const REALIZED_CACHE_KEY = 'realized';
 
 // the ADP Workforce pay statements and W-2 list (shared/adp/workforce.ts), from the sheet's adp_workforce_* tabs, kept
 // in IndexedDB too: Settings -> Taxes and the Taxes page take the wages and the pre-tax money of the year from it
@@ -143,6 +145,19 @@ export function acceptCloses(input: string | ClosesStore, fromCache = false): vo
   if (!fromCache) void cacheSet(CLOSES_CACHE_KEY, typeof input === 'string' ? input : JSON.stringify(store));
 }
 
+// the positions closed in a tax year with their lots (shared/realized.ts), from the sheet's fidelity_closed_positions and
+// fidelity_closed_lots, kept in IndexedDB too like the daily closes: the Realized gains card of the Taxes page
+export const realized = createStore<RealizedStore | null>(null);
+export function acceptRealized(input: string | RealizedStore, fromCache = false): void {
+  const json = typeof input === 'string' ? input : JSON.stringify(input);
+  const store = parseRealizedStore(json);
+  if (!store) return;
+  const cur = realized.get();
+  if (cur && cur.at > store.at) return;
+  realized.set(store);
+  if (!fromCache && !sameRealized(cur, store)) void cacheSet(REALIZED_CACHE_KEY, json);
+}
+
 /**
  * a new copy replaces the shown one unless it is older. `input`: JSON (the cache), checked here; or a dataset already
  * checked by parseDataset (the sheet: datasetFromTabs), taken as it is, so a load no longer writes it to JSON and reads it
@@ -179,8 +194,10 @@ export function clearData(): void {
   adpHistory.set(null);
   workforce.set(null);
   closes.set(null);
+  realized.set(null);
   void cacheSet(WORKFORCE_CACHE_KEY, null);
   void cacheSet(CLOSES_CACHE_KEY, null);
+  void cacheSet(REALIZED_CACHE_KEY, null);
   void cacheSet(CACHE_KEY, null);
   void cacheSet(TXNS_CACHE_KEY, null);
   void cacheSet(ADP_CACHE_KEY, null);
@@ -221,6 +238,7 @@ export function startData(): void {
     cacheGet(ADP_CACHE_KEY).then((json) => { if (json && !adpHistory.get()) acceptAdp(json, true); }),
     cacheGet(WORKFORCE_CACHE_KEY).then((json) => { if (json && !workforce.get()) acceptWorkforce(json, true); }),
     cacheGet(CLOSES_CACHE_KEY).then((json) => { if (json && !closes.get()) acceptCloses(json, true); }),
+    cacheGet(REALIZED_CACHE_KEY).then((json) => { if (json && !realized.get()) acceptRealized(json, true); }),
   ]).then(() => undefined, () => undefined);
   // an IndexedDB that never answers must not hold the Google connection: after RESTORE_WAIT_MS it goes on without the cache
   restored = Promise.race([restore, new Promise<void>((resolve) => { setTimeout(resolve, RESTORE_WAIT_MS); })]);

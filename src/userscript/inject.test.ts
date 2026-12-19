@@ -4,7 +4,7 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { brokenProblems, checkGridRows } from '../shared/contract';
 import { fidelityChanged } from '../shared/notice-words';
-import { PAGE_TAG, askGrid, pageReader } from './inject';
+import { PAGE_TAG, askGrid, contextWatcher, pageReader } from './inject';
 
 beforeAll(() => { GlobalRegistrator.register({ url: 'https://digital.fidelity.com/ftgw/digital/portfolio/positions' }); });
 afterAll(async () => { await GlobalRegistrator.unregister(); });
@@ -214,4 +214,123 @@ test('a real change of the positions grid still goes out and is still caught as 
   const problems = brokenProblems(checkGridRows(changed));
   expect(problems).toContain('POSITION.qty is gone');
   expect(problems).not.toContain('no ACCOUNT rows');
+});
+
+// ---- the context watcher (plan closed-positions): made-up pico, customer id and token values only
+
+const CLOSED = '/ftgw/digital/positions/poswebex/api/closedpositions';
+const LOTS = '/ftgw/digital/positions/poswebex/api/closedlots';
+type Seen = { source: string; type: string; pico: string; externalCustId: string; csrf: string };
+// a page XMLHttpRequest that records what reaches it; a fresh class per test, so each test installs its own watcher
+class PageXhr {
+  calls: unknown[][] = [];
+  open(...a: unknown[]): void { this.calls.push(['open', ...a]); }
+  setRequestHeader(...a: unknown[]): void { this.calls.push(['header', ...a]); }
+  send(...a: unknown[]): string { this.calls.push(['send', ...a]); return 'sent'; }
+}
+// the page's window as a bag of names (window exists only once happy-dom is registered)
+const win = (): Record<string, unknown> => window as unknown as Record<string, unknown>;
+
+// a fresh page (its own XMLHttpRequest class and fetch), the watcher installed `times` times, the messages heard in run
+async function onPage(times: number, run: (page: { Xhr: typeof PageXhr; fetched: unknown[][] }) => unknown): Promise<Seen[]> {
+  const realXhr = win().XMLHttpRequest;
+  const realFetch = window.fetch;
+  const Xhr = class extends PageXhr {};
+  const fetched: unknown[][] = [];
+  win().XMLHttpRequest = Xhr;
+  window.fetch = ((...a: unknown[]) => { fetched.push(a); return Promise.resolve(new Response('ok')); }) as unknown as typeof fetch;
+  const got: Seen[] = [];
+  const fence = `${PAGE_TAG}-context-fence`;
+  let done: () => void = () => {};
+  const fenced = new Promise<void>((r) => { done = r; });
+  const on = (e: MessageEvent) => {
+    if (!e.data) return;
+    if (e.data.source === PAGE_TAG && e.data.type === 'context') got.push(e.data as Seen);
+    else if (e.data.source === fence) done();
+  };
+  window.addEventListener('message', on);
+  try {
+    for (let i = 0; i < times; i++) contextWatcher(PAGE_TAG);
+    await run({ Xhr, fetched });
+    window.postMessage({ source: fence }, location.origin);
+    await fenced;
+  } finally {
+    window.removeEventListener('message', on);
+    win().XMLHttpRequest = realXhr;
+    window.fetch = realFetch;
+    delete win().ap126216PWE;
+  }
+  return got;
+}
+const xhrPost = (Xhr: typeof PageXhr, url: string, body: unknown, token?: string): PageXhr => {
+  const x = new (win().XMLHttpRequest as typeof PageXhr)();
+  x.open('POST', url, true);
+  if (token !== undefined) x.setRequestHeader('X-CSRF-Token', token);
+  expect(x.send(body)).toBe('sent');
+  expect(x instanceof Xhr).toBe(true);
+  return x;
+};
+const ctx = (pico: string, externalCustId: string, csrf: string): Seen => ({ source: PAGE_TAG, type: 'context', pico, externalCustId, csrf });
+const BODY_1 = '{"pico":"pico-demo-1","externalCustId":"cust-demo-1","accts":["X00001111"]}';
+
+test('the watcher tells the pico, customer id and token of the page\'s own POST, which goes on unchanged', async () => {
+  let sent: unknown[][] = [];
+  const got = await onPage(1, ({ Xhr }) => { sent = xhrPost(Xhr, CLOSED, BODY_1, 'csrf-demo-1').calls; });
+  expect(got).toEqual([ctx('pico-demo-1', 'cust-demo-1', 'csrf-demo-1')]);
+  expect(sent).toEqual([['open', 'POST', CLOSED, true], ['header', 'X-CSRF-Token', 'csrf-demo-1'], ['send', BODY_1]]);
+});
+
+test('the same values are told once; a new pico or a new token is told again', async () => {
+  const got = await onPage(1, ({ Xhr }) => {
+    xhrPost(Xhr, CLOSED, BODY_1, 'csrf-demo-1');
+    xhrPost(Xhr, CLOSED, BODY_1, 'csrf-demo-1');
+    xhrPost(Xhr, CLOSED, BODY_1.replace('pico-demo-1', 'pico-demo-2'), 'csrf-demo-1');
+    xhrPost(Xhr, CLOSED, BODY_1.replace('pico-demo-1', 'pico-demo-2'), 'csrf-demo-9');
+  });
+  expect(got).toEqual([ctx('pico-demo-1', 'cust-demo-1', 'csrf-demo-1'), ctx('pico-demo-2', 'cust-demo-1', 'csrf-demo-1'), ctx('pico-demo-2', 'cust-demo-1', 'csrf-demo-9')]);
+});
+
+test('a fetch of the page is watched too and the caller gets the page fetch\'s own promise', async () => {
+  const got = await onPage(1, async ({ fetched }) => {
+    const init = { method: 'POST', body: '{"pico":"pico-demo-3"}' };
+    const answer = await window.fetch(LOTS, init);
+    expect(await answer.text()).toBe('ok');
+    expect(fetched).toEqual([[LOTS, init]]);
+  });
+  expect(got).toEqual([ctx('pico-demo-3', '', '')]);
+});
+
+test('other paths and bodies without a pico are let through untold, without an exception', async () => {
+  const sent: unknown[][][] = [];
+  const got = await onPage(1, ({ Xhr }) => {
+    sent.push(xhrPost(Xhr, '/ftgw/digital/trade/api/order', '{"pico":"pico-demo-1"}').calls);
+    ['{', '{"pico":""}', '{"pico":5}', new FormData()].forEach((b) => sent.push(xhrPost(Xhr, CLOSED, b).calls));
+  });
+  expect(got).toEqual([]);
+  expect(sent.map((c) => c[c.length - 1]![0])).toEqual(['send', 'send', 'send', 'send', 'send']);
+});
+
+test('installed twice, the watcher wraps once', async () => {
+  const got = await onPage(2, ({ Xhr }) => { xhrPost(Xhr, CLOSED, BODY_1, 'csrf-demo-1'); });
+  expect(got.length).toBe(1);
+});
+
+test('without a token in the request, the page\'s own ctoken; without both, empty; a throwing page object breaks nothing', async () => {
+  expect(await onPage(1, ({ Xhr }) => { win().ap126216PWE = { ctoken: 'csrf-demo-2' }; xhrPost(Xhr, CLOSED, BODY_1); })).toEqual([ctx('pico-demo-1', 'cust-demo-1', 'csrf-demo-2')]);
+  expect(await onPage(1, ({ Xhr }) => { xhrPost(Xhr, CLOSED, BODY_1); })).toEqual([ctx('pico-demo-1', 'cust-demo-1', '')]);
+  let sent: unknown[][] = [];
+  const got = await onPage(1, ({ Xhr }) => {
+    Object.defineProperty(window, 'ap126216PWE', { configurable: true, get: () => { throw new Error('page'); } });
+    sent = xhrPost(Xhr, CLOSED, BODY_1).calls;
+  });
+  expect(got).toEqual([ctx('pico-demo-1', 'cust-demo-1', '')]);
+  expect(sent[sent.length - 1]).toEqual(['send', BODY_1]);
+});
+
+test('the token of a fetch: Headers, a plain object in any case, a list of pairs', async () => {
+  const headers: unknown[] = [new Headers({ 'x-csrf-token': 'csrf-demo-3' }), { 'X-CSRF-TOKEN': 'csrf-demo-3' }, [['x-csrf-token', 'csrf-demo-3']]];
+  for (let i = 0; i < headers.length; i++) {
+    const got = await onPage(1, async () => { await window.fetch(CLOSED, { method: 'POST', body: BODY_1, headers: headers[i] as HeadersInit }); });
+    expect(got).toEqual([ctx('pico-demo-1', 'cust-demo-1', 'csrf-demo-3')]);
+  }
 });
