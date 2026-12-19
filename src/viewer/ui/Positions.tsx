@@ -57,6 +57,10 @@ import { ANNUAL, heldStocks, withAnnual } from '../app/annual-feed';
 import { compounderCols } from './compounder-cols';
 import { isCsKey } from '../../shared/compounders';
 import { TickerButton } from './TickerButton';
+import { TradeChips } from './TradeChips';
+import { chipRoom } from '../app/trade-chip';
+import { nyDay } from '../../shared/dates';
+import { tradeOf, tradedOn } from '../../shared/trades-today';
 
 // Positions: the columns of Fidelity's "My View", sortable, one block per account with its cash and its total, and a
 // grand total when several accounts are shown (merged: one line per ticker over them, app/merge.ts). Our own columns come first (owner 2026-11-24: DRIP and DRIP $), then
@@ -133,18 +137,18 @@ const MONEY: string[] = ['currency', 'percent'];
 // (owner 2026-11-25: "we need to fix spacing here as well"); a cell has 8 px of its own, the edge columns get the rest
 const EDGE = 16;
 /** what the widths follow besides the names: the width of each column's widest value, and the sorted column */
-type Needs = { widest: Record<string, number>; sorted: string };
-const NO_NEEDS: Needs = { widest: {}, sorted: '' };
+type Needs = { widest: Record<string, number>; sorted: string; chips: number };
+const NO_NEEDS: Needs = { widest: {}, sorted: '', chips: 0 };
 const TOTAL_ROOM = 22; // two more digits and a comma at 14 px
 const colWidth = (cols: { key: string; label: string; noFilter?: boolean; levels?: boolean; ours?: boolean }[], i: number, phone = 0, needs: Needs = NO_NEEDS): number =>
   width(cols[i]!, phone, needs.widest[cols[i]!.key], needs.sorted === cols[i]!.key) + (i === cols.length - 1 ? (phone ? PHONE_EDGE : EDGE) : 0);
 /** the line on the left of each shown column that starts the other side (ours / Fidelity), in the head and the rows; +2: Symbol is the first cell, nth-child counts from 1 */
 const dividerCss = (starts: number[]): string =>
   (starts.length ? `${starts.map((i) => `[data-positions-box] .pos-table tr>:nth-child(${i + 2})`).join(',')}{box-shadow:inset 1px 0 0 var(--pos-divide)}` : '');
-const symbolWidth = (phone: number): number => (phone ? PHONE_SYMBOL_W + PHONE_EDGE : SYMBOL_W + EDGE);
+const symbolWidth = (phone: number, chips = 0): number => (phone ? PHONE_SYMBOL_W + PHONE_EDGE : SYMBOL_W + EDGE) + chips;
 /** the column widths both tables share: Symbol, then every chosen column (memo: the widths measure the names in a canvas) */
 const Cols = memo(function Cols({ cols, phone, needs }: { cols: { key: string; label: string; levels?: boolean }[]; phone: number; needs: Needs }) {
-  return <colgroup><col style={{ width: symbolWidth(phone) }} />{cols.map((c, i) => <col key={c.key} style={{ width: colWidth(cols, i, phone, needs) }} />)}</colgroup>;
+  return <colgroup><col style={{ width: symbolWidth(phone, needs.chips) }} />{cols.map((c, i) => <col key={c.key} style={{ width: colWidth(cols, i, phone, needs) }} />)}</colgroup>;
 });
 
 // The header table, a child of its own so a scroll of the rows does not draw it again: its props stay the same until the
@@ -181,7 +185,7 @@ interface Line { key: string; cls: string; cells: () => React.ReactNode }
 // `onAsk`: what a scroll of the rows asks of the page on a phone (app/squash.ts); `layout` changes when the page around
 // the table changed its height, so the table measures its room again
 export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }: { ds: Dataset; accounts: Account[]; onAsk?: (ask: 'squash' | 'open') => void; layout?: unknown }) {
-  const pr = usePrefs('buySeen', 'columns', 'filters', 'hidden', 'merge', 'positionsOf', 'screenTree', 'search', 'grandTotal', 'sort', 'totalAtBottom', 'types');
+  const pr = usePrefs('buySeen', 'columns', 'filters', 'hidden', 'merge', 'positionsOf', 'tradedToday', 'screenTree', 'search', 'grandTotal', 'sort', 'totalAtBottom', 'types');
   // the column names are words: built again on a switch of the language only, not on every draw (~93 columns, ~250 t())
   const language = useStore(lang);
   const [showCols, setShowCols] = useState(false);
@@ -258,6 +262,8 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   const all = useMemo(() => withTr(withAnnual(withCompounders(withBuy(candled, buyState, language), csState), annualState), trIndexed, (p) => new Set([p.account]), trPeriods, candleToday(), closeOf), [candled, buyState, language, csState, annualState, trIndexed, trPeriods, closeOf]);
   useFeedless(held, rangesState, candlesState);
   const several = accounts.length > 1;
+  // the positions bought or sold today by the New York day (shared/trades-today.ts), from the same transactions as the TR cells
+  const trades = useMemo(() => tradedOn(txns?.rows ?? [], nyDay(new Date())), [txns]);
   // the table glows when a new read changed the shown positions (app/pulse.ts)
   const pulseOn = usePulse({ key: useMemo(() => pulseKey(all.map((p) => [p.account, p.symbol, p.quantity, p.lastPrice])), [all]), version: ds.builtAt, site: 'fidelity' }, t('Positions'));
   // merge (owner 2026-11-25): with several accounts shown and the switch next to the Positions tab on, one line per
@@ -291,13 +297,15 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   // the header filters and the rules of an applied screen's tree: Clear Filters counts both, never the head card
   const on = activeFilters(filters) + (pr.screenTree ? countRules(pr.screenTree) : 0);
   // a filter or one of Funds and Stocks narrows the table: the cash lines and the totals wait (owner 2026-12-16)
-  const narrowed = on > 0 || isOne(pr.positionsOf);
+  const narrowed = on > 0 || isOne(pr.positionsOf) || pr.tradedToday;
   // the securities that pass the head card, the filters and the tree of an applied screen, in the chosen order: filtered and
   // sorted once, then cut by account
   const shown = useMemo(() => {
-    const kept = screenRows(securities(rows), pr.positionsOf, rowTest(typed, types, filters), pr.screenTree, registry);
+    const found = screenRows(securities(rows), pr.positionsOf, rowTest(typed, types, filters), pr.screenTree, registry);
+    // Traded today: only the rows bought or sold today (a merged line: in any shown account)
+    const kept = pr.tradedToday ? found.filter((p) => tradeOf(trades, p)) : found;
     return sortPositions(kept, pr.sort.key, pr.sort.dir, types[pr.sort.key], keepNa.has(pr.sort.key));
-  }, [rows, typed, types, filters, pr.sort.key, pr.sort.dir, pr.positionsOf, pr.screenTree, registry, keepNa]);
+  }, [rows, typed, types, filters, pr.sort.key, pr.sort.dir, pr.positionsOf, pr.tradedToday, trades, pr.screenTree, registry, keepNa]);
   // the rows a screen is counted on in the 🔍 panel (app/screen-universe.ts): every security shown, before any filter;
   // nothing while Positions is not on screen
   useEffect(() => { screenUniverse.set({ rows: securities(rows), typed, types }); }, [rows, typed, types]);
@@ -340,10 +348,10 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
         <td><div className="font-semibold">{p.symbol || t('Cash')}</div><CellScroll className="text-xs uppercase text-muted">{p.symbol ? `${t('Cash')} ${p.description}`.trim() : p.description}</CellScroll></td>
         {cols.map((c) => <td key={c.key}>{c.key === 'currentValue' ? usd(p.currentValue) : c.key === 'secYield' || c.key === 'distRate' ? c.cell(p) : ''}</td>)}
       </> }));
-      secs.forEach((p) => out.push({ key: `${at}-${p.symbol}`, cls: '', cells: () => <>
-        <td><div className="font-semibold"><TickerButton symbol={p.symbol} p={p} /></div><CellScroll className="text-xs text-muted">{p.description}</CellScroll></td>
+      secs.forEach((p) => { const trade = tradeOf(trades, p); out.push({ key: `${at}-${p.symbol}`, cls: trade ? 'traded-today' : '', cells: () => <>
+        <td><div className="flex items-center gap-1 font-semibold"><TickerButton symbol={p.symbol} p={p} className="min-w-0 truncate" />{trade && <TradeChips trade={trade} symbol={p.symbol} />}</div><CellScroll className="text-xs text-muted">{p.description}</CellScroll></td>
         {cols.map((c) => <td key={c.key} className={c.center ? '!px-0 !text-center' : undefined}>{c.cell(p)}</td>)}
-      </> }));
+      </> }); });
       if (!narrowed) own.filter((p) => p.kind === 'pending').forEach((p) => out.push({ key: `${at}-p`, cls: '', cells: () => <><td>{t('Pending activity')}</td>{cols.map((c) => <td key={c.key}>{c.key === 'currentValue' ? signedUsd(p.currentValue) : ''}</td>)}</> }));
     };
     if (places.grand === 'top') out.push(grandLine);
@@ -365,7 +373,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
       if (narrowed && secs.length > 1) out.push(foundTotal(`${a.number}-f`, t('Found in the account: {n}', { n: secs.length }), secs, [a]));
       if (places.bottom) out.push({ key: `${a.number}-t`, cls: 'total-row', cells: () => <><td>{t('Account total')}</td>{totalCells(own, [a])}</> });
     });
-    if (narrowed && !shown.length && !cash.length) out.push({ key: 'none', cls: '', cells: () => <NoMatch span={cols.length + 1} text={on > 0 ? undefined : pr.positionsOf === 'fund' ? t('The shown accounts hold no funds') : t('The shown accounts hold no stocks')} /> });
+    if (narrowed && !shown.length && !cash.length) out.push({ key: 'none', cls: '', cells: () => <NoMatch span={cols.length + 1} text={on > 0 ? undefined : pr.tradedToday ? t('No position was bought or sold today') : pr.positionsOf === 'fund' ? t('The shown accounts hold no funds') : t('The shown accounts hold no stocks')} /> });
     // filtered: the total of everything found (owner 2026-11-28: "totals for our searches"), over the positions behind the
     // rows shown: a merged line stands for every account's row of its ticker
     if (narrowed && shown.length) {
@@ -376,7 +384,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
     // one symbol twice in an account (review FT5) keeps two lines with two keys
     return uniqueKeys(out);
     // cols follow colKeys; the rest are the inputs of the rows (no lint in this repo)
-  }, [all, rows, shown, cash, accounts, narrowed, colKeys, several, merging, types, language, on, pr.positionsOf, pr.totalAtBottom, pr.grandTotal]);
+  }, [all, rows, shown, cash, accounts, narrowed, colKeys, several, merging, types, language, on, pr.positionsOf, pr.tradedToday, trades, pr.totalAtBottom, pr.grandTotal]);
 
   const box = useRef<HTMLDivElement>(null);
   const headBox = useRef<HTMLDivElement>(null);
@@ -465,13 +473,15 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
     });
     return widest;
   }, [rows, cols, keepNa]);
+  // the room the chips of today's trades need in the Symbol column: the widest pair of chips among the rows shown
+  const chipsAll = useMemo(() => chipRoom(securities(rows).map((p) => tradeOf(trades, p)), valueWidth), [rows, trades]);
   // a sort click changes only which head holds the arrow: the measured widths above are kept
-  const needs = useMemo((): Needs => ({ widest: widestAll, sorted: pr.sort.key }), [widestAll, pr.sort.key]);
-  const tableWidth = useMemo(() => symbolWidth(phone) + cols.reduce((sum, _c, i) => sum + colWidth(cols, i, phone, needs), 0), [cols, phone, needs]);
+  const needs = useMemo((): Needs => ({ widest: widestAll, sorted: pr.sort.key, chips: chipsAll }), [widestAll, pr.sort.key, chipsAll]);
+  const tableWidth = useMemo(() => symbolWidth(phone, needs.chips) + cols.reduce((sum, _c, i) => sum + colWidth(cols, i, phone, needs), 0), [cols, phone, needs]);
 
   return (
     <div className="relative flex min-h-0 flex-col" data-positions>
-      <PositionsHeadCard counts={counts} kind={pr.positionsOf} onChange={(v) => animate(() => setPrefs({ positionsOf: v }))} />
+      <PositionsHeadCard counts={counts} kind={pr.positionsOf} onChange={(v) => animate(() => setPrefs({ positionsOf: v }))} tradedToday={pr.tradedToday} onTradedToday={(v) => animate(() => setPrefs({ tradedToday: v }))} />
       {/* Clear Filters belongs to every column, not to Symbol, and it must not move the page when it comes or goes (owner
           2026-11-25: "button clear filters should not make our panels jump, it must be on top, like in between two panels
           ... when we click it should not change structure of our page"): it sits in an anchor of no height right above the

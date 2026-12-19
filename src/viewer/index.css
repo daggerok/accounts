@@ -288,6 +288,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text}
 .pos-table tr>th:first-child,.pos-table tr>td:first-child{padding-left:1.5rem}
 .pos-table tr>th:last-child,.pos-table tr>td:last-child{padding-right:1.5rem}
 .pos-table tr.pos-spacer td{padding:0;border:0}
+/* a position bought or sold today (owner 2026-12-19): a light fill in the theme colour, opaque so the pinned first cell hides what scrolls under it; never green or red, those mean profit and loss */
+.pos-table tr.traded-today>td{background:color-mix(in srgb,var(--brand) 13%,var(--card-bg))}
 /* an account's name stays at the left edge while its row scrolls sideways (the cell spans the whole table) */
 .pos-table .acct-name{position:sticky;left:1.5rem;display:inline-block}
 /* a clipping cell would be the box the name sticks in: this one must not clip */
