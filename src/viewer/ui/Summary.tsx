@@ -84,6 +84,8 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
   const exact = useMemo(() => fidelityPnl(ds.performance, numbers), [ds.performance, numbers]);
   const facts = useMemo(() => fidelityFacts(ds.performance, numbers) ?? returnFacts(periodGain(balance, flows, 'All'), paidIn(txns, numbers, today)), [ds.performance, balance, flows, txns, numbers, today]);
   const moverPs = useMemo(() => ofKind(ps, pr.moversOf), [ps, pr.moversOf]);
+  // the Funds Stocks chips of the 52-week card filter the card and its window alike (owner 2026-12-19: chips in the head like Movers and Dividends)
+  const near = useMemo(() => ({ highs: ofKind(n52.highs, pr.rangeOf), lows: ofKind(n52.lows, pr.rangeOf) }), [n52, pr.rangeOf]);
   // on a big screen the movers and the dividends show as many rows as fit above the footer (useFitRows)
   const [moversBox, moversN] = useFitRows(5, MOVERS_MAX, 2, `${pr.moversBy}-${pr.moversOf}-${moverPs.length}`, 2);
   const m = useMemo(() => movers(moverPs, moversN, pr.moversBy), [moverPs, moversN, pr.moversBy]);
@@ -306,15 +308,16 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
       {!rest && <Card id="type" pulse={mark(types.map((x) => [x.name, x.value]))} title={t('Security type allocation')} tools={<ViewSwitch id="type" />} expand={<AllocationBig id="type" slices={types} />}><Allocation id="type" slices={types} /></Card>}
 
       {/* under Income (owner 2026-12-02: "move Near a 52-week high or low below Income") */}
-      <Card id="near52" pulse={mark(n52.highs.map((p) => p.symbol), n52.lows.map((p) => p.symbol))} title={t('Near a 52-week high or low')}
+      <Card id="near52" pulse={mark(near.highs.map((p) => p.symbol), near.lows.map((p) => p.symbol))} title={t('Near a 52-week high or low')}
+        lead={<HeadGroup place="middle" name="range-of"><KindFilter value={pr.rangeOf} label={t('52-week window of')} onChange={(v) => animate(() => setPrefs({ rangeOf: v }))} /></HeadGroup>}
         tools={<Toggle value={pr.rangeBy} label={t('Range distance in')} a={{ value: 'pct', text: '%', title: t('Range distance in %') }} b={{ value: 'usd', text: '$', title: t('Range distance in $') }}
-          onChange={(v) => animate(() => setPrefs({ rangeBy: v }))} />} bigTools={<KindFilter value={pr.rangeOf} label={t('52-week window of')} onChange={(v) => animate(() => setPrefs({ rangeOf: v }))} />}
-        expand={<RangeTable highs={ofKind(n52.highs, pr.rangeOf)} lows={ofKind(n52.lows, pr.rangeOf)} by={pr.rangeBy} />}>
-        {n52.highs.length || n52.lows.length ? (
+          onChange={(v) => animate(() => setPrefs({ rangeBy: v }))} />}
+        expand={<RangeTable highs={near.highs} lows={near.lows} by={pr.rangeBy} />}>
+        {near.highs.length || near.lows.length ? (
           <div className="flex flex-col gap-2 text-sm">
             {/* no High: and Low: words (owner 2026-11-24): the tickers near a high are green, near a low red */}
-            {n52.highs.length > 0 && <Tickers ps={n52.highs} tone="gain" title={t('Near its 52-week high')} after={(p) => <span className="num ml-1 text-xs gain" title={t('From the high')}>{cardDistance(p, 'high', pr.rangeBy)}</span>} />}
-            {n52.lows.length > 0 && <Tickers ps={n52.lows} tone="loss" title={t('Near its 52-week low')} after={(p) => <span className="num ml-1 text-xs loss" title={t('From the low')}>{cardDistance(p, 'low', pr.rangeBy)}</span>} />}
+            {near.highs.length > 0 && <Tickers ps={near.highs} tone="gain" title={t('Near its 52-week high')} after={(p) => <span className="num ml-1 text-xs gain" title={t('From the high')}>{cardDistance(p, 'high', pr.rangeBy)}</span>} />}
+            {near.lows.length > 0 && <Tickers ps={near.lows} tone="loss" title={t('Near its 52-week low')} after={(p) => <span className="num ml-1 text-xs loss" title={t('From the low')}>{cardDistance(p, 'low', pr.rangeBy)}</span>} />}
           </div>
         ) : <Empty text={t('Nothing within 3% of its 52-week high or low')} />}
       </Card>
