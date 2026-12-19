@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { DEFAULT_LOT_SORT, lotDate, nextLotSort, sortLots, type ClosedRow, type LotSort } from '../app/closed-trader';
 import { qty, tone, usd } from '../app/format';
 import { t } from '../app/i18n';
-import { ArrowDownIcon, ArrowUpIcon, CloseIcon } from './icons';
+import { CloseIcon } from './icons';
 
 // The nested "Lots" table of a Closed row (Trader+): Date Sold, Date Acquired, Quantity, $ Cost, $ Proceeds, $ Short-term
 // G/L, $ Long-term G/L, Avg Cost, Avg Proceeds. Date Sold and Date Acquired sort (the arrow on the sorted one, Date Sold
@@ -16,8 +16,8 @@ export function ClosedLots({ row, onClose }: { row: ClosedRow; onClose: () => vo
   const lots = useMemo(() => sortLots(row.lots, sort), [row.lots, sort]);
   const th = (by: LotSort['by'], words: string) => (
     <th className="px-2 py-1 text-left font-medium">
-      <button type="button" className="inline-flex items-center gap-0.5 hover:text-slate-900 dark:hover:text-white" onClick={() => setSort(nextLotSort(sort, by))} data-lot-sort={by} aria-sort={sort.by === by ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
-        {sort.by === by && <span className="h-3 w-3 text-brand" data-lot-arrow={sort.dir === 1 ? 'up' : 'down'}>{sort.dir === 1 ? <ArrowUpIcon /> : <ArrowDownIcon />}</span>}{words}
+      <button type="button" className="hover:text-slate-900 dark:hover:text-white" onClick={() => setSort(nextLotSort(sort, by))} data-lot-sort={by} aria-sort={sort.by === by ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
+        {words}{sort.by === by && <span data-lot-arrow={sort.dir === 1 ? 'up' : 'down'}>{sort.dir === 1 ? ' ▲' : ' ▼'}</span>}
       </button>
     </th>
   );
