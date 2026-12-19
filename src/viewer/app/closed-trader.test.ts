@@ -3,7 +3,7 @@
 import { expect, test } from 'bun:test';
 import type { Account } from '../../shared/model';
 import { REALIZED_STORE } from '../../shared/fixtures/realized-store';
-import { asClosedDate, asClosedFrame, closedCsv, closedTotals, closedView, frameRange, lastBusinessDay, lotDate, nextLotSort, previousYears, searchClosed, sortLots, DEFAULT_LOT_SORT } from './closed-trader';
+import { asClosedDate, asClosedFrame, closedCsv, closedTotals, closedView, frameRange, lastBusinessDay, lotDate, previousYears, searchClosed, sortLots, DEFAULT_LOT_SORT } from './closed-trader';
 
 const acc = (number: string, name: string): Account => ({ number, name, group: 'G', type: 'Brokerage', asOf: '2026-12-01T00:00:00Z' });
 const A = acc('X00001111', 'Demo');
@@ -68,8 +68,6 @@ test('search by symbol, description or account; lots sort by date sold or acquir
   const lots = rows[0]!.lots;
   expect(sortLots(lots, DEFAULT_LOT_SORT).map((l) => l.acquired)).toEqual(['2026-11-20', '2025-01-05']); // same sold date: the acquired one breaks it, newest first
   expect(sortLots(lots, { by: 'acquired', dir: 1 }).map((l) => l.acquired)).toEqual(['2025-01-05', '2026-11-20']);
-  expect(nextLotSort(DEFAULT_LOT_SORT, 'sold')).toEqual({ by: 'sold', dir: 1 });
-  expect(nextLotSort(DEFAULT_LOT_SORT, 'acquired')).toEqual({ by: 'acquired', dir: -1 });
   expect(lotDate('2026-05-06')).toBe('May-6-2026');
   expect(lotDate('2026-12-18')).toBe('Dec-18-2026');
 });

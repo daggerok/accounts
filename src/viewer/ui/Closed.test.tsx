@@ -58,7 +58,9 @@ test('the page: totals line, the Trader+ columns, a chevron opens the lots, time
   await act(async () => { q('[data-realized-row="AAAA"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
   await act(async () => { q('[data-realized-row="CCCC"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
   expect(document.querySelectorAll('[data-closed-lots]').length).toBe(2);
-  expect(q('[data-lot-arrow]')?.getAttribute('data-lot-arrow')).toBe('down');
+  // the lots carry the typed head of the other tables: sorted by Date Sold with its mark, a filter box under every name
+  expect(document.querySelectorAll('[data-closed-lots] [data-filter]').length).toBeGreaterThan(0);
+  expect(q('[data-closed-lots] [data-sort="sold"]')?.textContent).toContain('▼');
   expect(document.querySelectorAll('[data-realized-lot]').length).toBe(3);
   await act(async () => { q('[data-lots-close]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
   expect(document.querySelectorAll('[data-closed-lots]').length).toBe(1);
