@@ -166,8 +166,9 @@ test('the tax year of Fidelity Taxes: a four-digit year, else the newest one', (
   expect(load('{"realizedPeriod":"month"}').realizedPeriod).toBe('month');
   expect(load('{"realizedPeriod":"week"}').realizedPeriod).toBe('year');
   expect(load('{}').realizedPeriod).toBe('year');
-  expect(load('{"closedPeriod":"today","closedYear":"2025"}')).toMatchObject({ closedPeriod: 'today', closedYear: '2025' });
-  expect(load('{"closedPeriod":"week","closedYear":"x"}')).toMatchObject({ closedPeriod: 'year', closedYear: '' });
+  expect(load('{"closedFrame":"year:2025","closedFrom":"2026-01-02","closedTo":"2026-02-03"}')).toMatchObject({ closedFrame: 'year:2025', closedFrom: '2026-01-02', closedTo: '2026-02-03' });
+  expect(load('{"closedFrame":"week","closedFrom":"x","closedTo":5}')).toMatchObject({ closedFrame: 'ytd', closedFrom: '', closedTo: '' });
+  expect(load('{"closedPeriod":"today"}').closedFrame).toBe('ytd'); // the old saved choice is dropped
   expect(load('{"tab":"taxes"}').tab).toBe('taxes');
 });
 

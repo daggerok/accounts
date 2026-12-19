@@ -1,24 +1,37 @@
+import { signedUsd, tone } from '../app/format';
 import { t } from '../app/i18n';
-import type { RealizedPeriod } from '../app/realized-view';
+import type { ClosedTotals } from '../app/closed-trader';
 import { Card } from './Card';
-import { Pills } from './Pills';
-import { RealizedPeriodPills } from './realized-parts';
+import { ExportIcon, FilterIcon, SearchIcon } from './icons';
+import { TimeframeMenu } from './TimeframeMenu';
 
-// The head card of Closed (owner 2026-12-19, like PositionsHeadCard): the title, how many positions the period closed, and
-// on the right the period choice Today | Month | Year and, only when the store holds more than one year, the year. It only
-// draws: Card and .card give the padding, the height and the sizes
-export function ClosedHeadCard({ count, period, year, years, today, onPeriod, onYear }: {
-  count: number; period: RealizedPeriod; year: string; years: readonly string[]; today: string;
-  onPeriod: (p: RealizedPeriod) => void; onYear: (y: string) => void;
+// The head card of Closed (owner 2026-12-19, like Trader+ Closed Positions): the title and how many positions the timeframe
+// closed, the line "Total realized G/L, Short-term G/L, Long-term G/L" in green or red, and the toolbar: a search box, the
+// Timeframe dropdown (ui/TimeframeMenu.tsx) and Export at the right end. It only draws
+const Money = ({ label, v, attr }: { label: string; v: number; attr: string }) => <span>{label} <span className={`num font-medium ${tone(v)}`} {...{ [attr]: true }}>{signedUsd(v)}</span></span>;
+
+export function ClosedHeadCard({ count, totals, query, onQuery, frame, from, to, today, onFrame, onRange, onExport }: {
+  count: number; totals: ClosedTotals; query: string; onQuery: (q: string) => void;
+  frame: string; from: string; to: string; today: string; onFrame: (f: string) => void; onRange: (from: string, to: string) => void; onExport: () => void;
 }) {
   return (
-    <Card id="closed-head" title={t('Closed')}
-      lead={<span className="text-sm text-muted" data-closed-count>{t('Positions: {n}', { n: count })}</span>}
-      tools={<>
-        <RealizedPeriodPills value={period} year={year} today={today} onChange={onPeriod} />
-        {years.length > 1 && <Pills items={years} value={year} label={t('Year')} labelOf={(y) => y} onChange={onYear} />}
-      </>}>
-      {null}
+    <Card id="closed-head" title={t('Closed')} lead={<span className="text-sm text-muted" data-closed-count>{t('Positions: {n}', { n: count })}</span>}>
+      <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm" data-closed-line>
+        <Money label={t('Total realized G/L')} v={totals.total} attr="data-closed-total" />
+        <Money label={t('Short-term G/L')} v={totals.shortTerm} attr="data-closed-short" />
+        <Money label={t('Long-term G/L')} v={totals.longTerm} attr="data-closed-long" />
+      </p>
+      <div className="flex flex-wrap items-center gap-3" data-closed-toolbar>
+        <span className="h-4 w-4 text-muted" aria-hidden><FilterIcon /></span>
+        <label className="flex items-center gap-1.5 rounded-md border border-slate-300 px-2 py-1 text-xs dark:border-slate-600">
+          <span className="h-3.5 w-3.5 text-muted" aria-hidden><SearchIcon /></span>
+          <input type="search" value={query} onChange={(e) => onQuery(e.target.value)} placeholder={t('Search')} aria-label={t('Search')} className="tap-text w-32 bg-transparent outline-none" data-closed-search />
+        </label>
+        <TimeframeMenu frame={frame} from={from} to={to} today={today} onFrame={onFrame} onRange={onRange} />
+        <button type="button" className="ml-auto flex items-center gap-1 text-xs text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white" onClick={onExport} title={t('Export: the rows as a CSV file')} data-closed-export>
+          <span className="h-4 w-4"><ExportIcon /></span>{t('Export')}
+        </button>
+      </div>
     </Card>
   );
 }
