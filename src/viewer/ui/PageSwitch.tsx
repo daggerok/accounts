@@ -61,7 +61,7 @@ export function PageSwitch(p: PageSwitchProps) {
       if (reference === 'summary') return <Summary ds={ds} accounts={refAccounts} title={p.refTitle} titleHint={hintOf(p.one)} today={today} />;
       if (reference === 'activity') return <Activity ds={ds} accounts={refAccounts} store={txns} today={today} />;
       if (reference === 'reports') return <Reports ds={ds} accounts={refAccounts} title={p.refTitle} today={today} />;
-      if (reference === 'taxes') return <Taxes ds={ds} accounts={refAccounts} />;
+      if (reference === 'taxes') return <Taxes ds={ds} accounts={refAccounts} today={today} />;
       return <Positions ds={ds} accounts={refAccounts} onAsk={p.onAsk} layout={p.flat} />;
     }
     if (page === 'summary') return <ScopeSummary ds={ds} accounts={accounts} adp={facts.k401 ? adp : null} hidden={adpHidden} title={p.title} fidelityTitle={p.fidelityTitle} titleHint={hintOf(p.one)} today={today} />;
@@ -76,7 +76,7 @@ export function PageSwitch(p: PageSwitchProps) {
     }
     // Taxes: the Fidelity Taxes cards for the taxable accounts shown (with the pay as a fourth card under the Work leaf),
     // or only the pay when the Work leaf is shown without them (app/pages.ts shownPages)
-    if (page === 'taxes') return ds && accounts.length && facts.taxable && p.taxYearsRead ? <Taxes ds={ds} accounts={accounts} pay={facts.pay} /> : facts.pay ? <PayTaxes ds={ds} accounts={accounts} /> : null;
+    if (page === 'taxes') return ds && accounts.length && facts.taxable && p.taxYearsRead ? <Taxes ds={ds} accounts={accounts} pay={facts.pay} today={today} /> : facts.pay ? <PayTaxes ds={ds} accounts={accounts} /> : null;
     if (!ds || !accounts.length) return null;
     if (page === 'reports') return <Reports ds={ds} accounts={accounts} title={p.fidelityTitle} today={today} />;
     if (page === 'positions') return <Positions ds={ds} accounts={accounts} onAsk={p.onAsk} layout={p.flat} />;

@@ -45,7 +45,7 @@ describe('notification words', () => {
     expect(lines(realizedRead(12, 9, 3, true))).toEqual(['Google Sheets updated', 'Closed positions: 12 read, lots of 9', 'Closed positions: lots of 3 more at the next read']);
     expect(lines(realizedRead(12, 9, 0, false))).toEqual(['Closed positions: 12 read, lots of 9']);
     expect(lines(realizedRead(12, 0, 0, false))).toEqual(['Closed positions: nothing new']);
-    expect(lines(jobFailed('realized', new Error('closedpositions 403')))).toEqual(['Closed positions', 'closedpositions 403']);
+    expect(lines(jobFailed('realized', new Error('closedpositions 403')))).toEqual(['Closed positions read failed', 'closedpositions 403']);
     expect(lines(REALIZED_WAITING)).toEqual(["Closed positions: waiting for Fidelity's page to request them. Open the Closed positions view in this tab and press Refresh"]);
     expect(lines(REALIZED_NO_TOKEN)).toEqual(["Closed positions: Fidelity's page gave no request token, nothing is read"]);
     expect(lines(jobFailed('positions', new Error('no grid')))).toEqual(['Positions update failed', 'no grid']);

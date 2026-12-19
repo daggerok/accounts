@@ -83,7 +83,7 @@ const K = {
   realizedLeft: 'Closed positions: lots of {left} more at the next read',
   realizedWaiting: 'Closed positions: waiting for Fidelity\'s page to request them. Open the Closed positions view in this tab and press Refresh',
   realizedNoToken: 'Closed positions: Fidelity\'s page gave no request token, nothing is read',
-  failRealized: 'Closed positions',
+  failRealized: 'Closed positions read failed',
   betasFailed: 'Betas update failed',
   found: 'Found: {found} of {held}',
   failedParts: 'Failed: {parts}',

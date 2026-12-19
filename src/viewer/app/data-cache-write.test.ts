@@ -27,3 +27,19 @@ test('restoring from the cache writes nothing back; the sheet writes', async () 
   acceptTxns({ version: 1, at: '2026-11-26T10:00:00Z', synced: {}, rows: [] });
   expect(writes).toEqual(['dataset', 'transactions']);
 });
+
+test('the closed positions: a restored copy writes nothing back, a new read writes once, the same read again nothing, an older copy is ignored', async () => {
+  const { acceptRealized, realized } = (await import(FRESH)) as typeof import('./data');
+  const { REALIZED_STORE } = await import('../../shared/fixtures/realized-store');
+  const before = writes.length;
+  const json = JSON.stringify(REALIZED_STORE);
+  acceptRealized(json, true);
+  expect(realized.get()).toEqual(REALIZED_STORE);
+  expect(writes.length).toBe(before);
+  acceptRealized({ ...REALIZED_STORE, at: '2026-12-19T00:00:00.000Z', years: { '2025': {} } });
+  expect(writes.slice(before)).toEqual(['realized']);
+  acceptRealized({ ...REALIZED_STORE, at: '2026-12-19T00:00:00.000Z', years: { '2025': {} } });
+  expect(writes.slice(before)).toEqual(['realized']);
+  acceptRealized(REALIZED_STORE);
+  expect(Object.keys(realized.get()!.years)).toEqual(['2025']);
+});

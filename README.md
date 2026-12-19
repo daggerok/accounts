@@ -44,6 +44,7 @@ Live: https://daggerok.github.io/accounts/
 - Optional saved logins for Fidelity and ADP, kept only in the script's storage
 - Data comes from your sheet by itself, no server
 - Once a day the script reads the daily closes of every ticker in your transactions from Fidelity's price history (read only) into the sheet tab `fidelity_price_closes`, and the viewer loads them with the other tabs
+- Fidelity closed positions and their lots are read into the tabs fidelity_closed_positions and fidelity_closed_lots
 
 **Navbar**
 - One scope tree: All -> Fidelity -> groups -> accounts, All -> ADP -> 401k (money-source chips) and Work (pay)
@@ -93,6 +94,7 @@ Live: https://daggerok.github.io/accounts/
 
 **Taxes**
 - Fidelity tax summary per taxable account; the income tax split shows on Summary, tax settings are in Settings
+- Realized gains: closed positions of the year with their lots, short-term and long-term per taxable account, Roth and other sheltered accounts as one not-taxable number, checked against Fidelity's tax summary
 
 **ADP 401k**
 - Summary: balance and chart, gain against contributions, contributions by source, earnings, fund held, tax and fund allocation, contribution rates
@@ -120,6 +122,7 @@ Live: https://daggerok.github.io/accounts/
 - Необязательные сохранённые логины Fidelity и ADP, только в хранилище скрипта
 - Данные приходят из твоей таблицы сами, без сервера
 - Раз в день скрипт читает дневные цены закрытия каждого тикера из твоих транзакций из истории цен Fidelity (только чтение) во вкладку таблицы `fidelity_price_closes`, и страница загружает их вместе с остальными вкладками
+- Закрытые позиции Fidelity и их лоты читаются во вкладки fidelity_closed_positions и fidelity_closed_lots
 
 **Навбар**
 - Одно дерево охвата: All -> Fidelity -> группы -> счета, All -> ADP -> 401k (чипы источников денег) и Work (зарплата)
@@ -168,6 +171,7 @@ Live: https://daggerok.github.io/accounts/
 
 **Налоги**
 - Налоговая сводка Fidelity по налогооблагаемым счетам; разбор дохода по налогам виден на Сводке, налоговые настройки - в настройках
+- Реализованная прибыль: закрытые позиции за год с лотами, краткосрочная и долгосрочная по каждому счёту с налогом, Roth и другие защищённые счета одним числом без налога, сверка с налоговой сводкой Fidelity
 
 **ADP 401k**
 - Сводка: баланс и график, прибыль относительно взносов, взносы по источникам, доходы, фонд, распределение по налогам и фондам, ставки взносов

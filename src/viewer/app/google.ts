@@ -9,7 +9,8 @@ import { GoogleAuth, accountEmail, authFailed, hintOf, loadConfig, parseSpreadsh
 import { DATA_SETS, changedSets, closesFromRows, datasetFromTabs, readMarks, readSets, txnStoreFromTabs, type DataSet, type Marks } from '../../shared/sheets/sync';
 import { createStore } from '../../shared/store';
 import { postToScript, readScriptMessage } from '../../shared/bridge';
-import { accept, acceptAdp, acceptCloses, acceptTxns, acceptWorkforce, cacheRestored, clearData, dataset, requestSync } from './data';
+import { realizedFromRows } from '../../shared/realized';
+import { accept, acceptAdp, acceptCloses, acceptRealized, acceptTxns, acceptWorkforce, cacheRestored, clearData, dataset, requestSync } from './data';
 import { adpStoreFromRows } from '../../shared/adp/mykplan';
 import { workforceFromRows } from '../../shared/adp/workforce';
 import { t } from './i18n';
@@ -271,6 +272,7 @@ export async function loadFromSheets(sets: readonly DataSet[] = DATA_SETS): Prom
     if (tabs.txns && tabs.synced) { const store = txnStoreFromTabs(tabs.txns, tabs.synced); if (store) acceptTxns(store); }
     if (tabs.workforcePay) { const wf = workforceFromRows(tabs.workforcePay, tabs.workforceW2 ?? [], marks.workforce ?? new Date().toISOString()); if (wf) acceptWorkforce(wf); }
     if (tabs.closes?.length) acceptCloses({ version: 1, at: marks.closes ?? new Date().toISOString(), symbols: closesFromRows(tabs.closes), asked: {} });
+    if (tabs.realizedPositions?.length) acceptRealized(realizedFromRows(tabs.realizedPositions, tabs.realizedLots ?? [], marks.realized ?? new Date().toISOString()));
     if (tabs.adp) { const adp = adpStoreFromRows(tabs.adp, marks.adp ?? new Date().toISOString(), tabs.adpBalances ?? [], tabs.adpDaily ?? []); if (adp) acceptAdp(adp); }
     sets.forEach((d) => { if (marks[d]) seen[d] = marks[d]; });
     saveSeen();
