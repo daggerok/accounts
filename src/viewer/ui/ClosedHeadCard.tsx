@@ -1,7 +1,7 @@
 import { signedUsd, tone } from '../app/format';
 import { t } from '../app/i18n';
 import type { ClosedTotals } from '../app/closed-trader';
-import { Card } from './Card';
+import { CardHead } from './CardHead';
 import { ExportIcon, FilterIcon, SearchIcon } from './icons';
 import { TimeframeMenu } from './TimeframeMenu';
 
@@ -15,7 +15,8 @@ export function ClosedHeadCard({ count, totals, query, onQuery, frame, from, to,
   frame: string; from: string; to: string; today: string; onFrame: (f: string) => void; onRange: (from: string, to: string) => void; onExport: () => void;
 }) {
   return (
-    <Card id="closed-head" title={t('Closed')} lead={<span className="text-sm text-muted" data-closed-count>{t('Positions: {n}', { n: count })}</span>}>
+    <>
+      <CardHead title={t('Closed')} lead={<span className="text-sm text-muted" data-closed-count>{t('Positions: {n}', { n: count })}</span>} />
       <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm" data-closed-line>
         <Money label={t('Total realized G/L')} v={totals.total} attr="data-closed-total" />
         <Money label={t('Short-term G/L')} v={totals.shortTerm} attr="data-closed-short" />
@@ -32,6 +33,6 @@ export function ClosedHeadCard({ count, totals, query, onQuery, frame, from, to,
           <span className="h-4 w-4"><ExportIcon /></span>{t('Export')}
         </button>
       </div>
-    </Card>
+    </>
   );
 }
