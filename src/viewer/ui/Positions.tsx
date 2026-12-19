@@ -483,7 +483,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   const tableWidth = useMemo(() => symbolWidth(phone, needs.chips) + cols.reduce((sum, _c, i) => sum + colWidth(cols, i, phone, needs), 0), [cols, phone, needs]);
 
   return (
-    <div className="relative flex min-h-0 flex-col" data-positions>
+    <section className="card relative flex min-h-0 flex-col gap-3" data-positions>
       <PositionsHeadCard counts={counts} kind={pr.positionsOf} onChange={(v) => animate(() => setPrefs({ positionsOf: v }))} tradedToday={pr.tradedToday} onTradedToday={(v) => animate(() => setPrefs({ tradedToday: v }))} />
       {/* Clear Filters belongs to every column, not to Symbol, and it must not move the page when it comes or goes (owner
           2026-11-25: "button clear filters should not make our panels jump, it must be on top, like in between two panels
@@ -501,7 +501,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
       </Zoom>
       {/* one rounded box: the header table on top, the rows below it in their own scroll box; both tables share the column
           widths and neither has a scrollbar of its own (they line up), the rows' bars lie in the gutters (GutterScrollbars) */}
-      <div ref={wrap} data-pulse={pulseOn ? 'on' : undefined} className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700" style={{ height: fill ?? '70vh' }} data-positions-box>
+      <div ref={wrap} data-pulse={pulseOn ? 'on' : undefined} className="flex min-h-0 flex-col overflow-hidden" style={{ height: fill ?? '70vh' }} data-positions-box>
         {/* the one divider where our columns meet the Fidelity ones, in both tables (app/columns.ts ourBorders) */}
         <style data-dividers>{dividerCss(ourBorders(cols.map((c) => !!c.ours)))}</style>
         {/* head-scroll: clipped with a mouse, a sideways swipe scrolls it on a touch screen (index.css) */}
@@ -520,6 +520,6 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
         </table>
       </div>
       </div>
-    </div>
+    </section>
   );
 });
