@@ -253,6 +253,21 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
           calendar year, quarter and month (received and still to come), with a bar of the received share. Received so far
           is `--` and the bar an empty track until the transactions history is read; the total is the dividends from each
           position's pay date stepped by its frequency (incomeIn); Fidelity's own annual estimate in the bottom line */}
+      {/* above Income (owner 2026-12-19: "move near 52w plate above income"; before that under Income, owner 2026-12-02: "move Near a 52-week high or low below Income") */}
+      <Card id="near52" pulse={mark(near.highs.map((p) => p.symbol), near.lows.map((p) => p.symbol))} title={t('Near a 52-week high or low')}
+        lead={<HeadGroup place="middle" name="range-of"><KindFilter value={pr.rangeOf} label={t('52-week window of')} onChange={(v) => animate(() => setPrefs({ rangeOf: v }))} /></HeadGroup>}
+        tools={<Toggle value={pr.rangeBy} label={t('Range distance in')} a={{ value: 'pct', text: '%', title: t('Range distance in %') }} b={{ value: 'usd', text: '$', title: t('Range distance in $') }}
+          onChange={(v) => animate(() => setPrefs({ rangeBy: v }))} />}
+        expand={<RangeTable highs={near.highs} lows={near.lows} by={pr.rangeBy} />}>
+        {near.highs.length || near.lows.length ? (
+          <div className="flex flex-col gap-2 text-sm">
+            {/* no High: and Low: words (owner 2026-11-24): the tickers near a high are green, near a low red */}
+            {near.highs.length > 0 && <Tickers ps={near.highs} tone="gain" title={t('Near its 52-week high')} after={(p) => <span className="num ml-1 text-xs gain" title={t('From the high')}>{cardDistance(p, 'high', pr.rangeBy)}</span>} />}
+            {near.lows.length > 0 && <Tickers ps={near.lows} tone="loss" title={t('Near its 52-week low')} after={(p) => <span className="num ml-1 text-xs loss" title={t('From the low')}>{cardDistance(p, 'low', pr.rangeBy)}</span>} />}
+          </div>
+        ) : <Empty text={t('Nothing within 3% of its 52-week high or low')} />}
+      </Card>
+
       {/* which of the three show: the span chips on their own in the middle between the title and Funds Stocks (owner
           2026-12-01: "Multiselections MTD/M QTD/Q YTD/Y chips so we will control what we wanna see", "these should be
           viewed separately ... in a middle"); on a phone a line of their own under the title's, at the right edge like
@@ -306,21 +321,6 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
 
       {!rest && <Card id="sector" pulse={mark(sectors.map((x) => [x.name, x.value]))} title={t('Sector allocation')} tools={<ViewSwitch id="sector" />} expand={<AllocationBig id="sector" slices={sectors} />}><Allocation id="sector" slices={sectors} /></Card>}
       {!rest && <Card id="type" pulse={mark(types.map((x) => [x.name, x.value]))} title={t('Security type allocation')} tools={<ViewSwitch id="type" />} expand={<AllocationBig id="type" slices={types} />}><Allocation id="type" slices={types} /></Card>}
-
-      {/* under Income (owner 2026-12-02: "move Near a 52-week high or low below Income") */}
-      <Card id="near52" pulse={mark(near.highs.map((p) => p.symbol), near.lows.map((p) => p.symbol))} title={t('Near a 52-week high or low')}
-        lead={<HeadGroup place="middle" name="range-of"><KindFilter value={pr.rangeOf} label={t('52-week window of')} onChange={(v) => animate(() => setPrefs({ rangeOf: v }))} /></HeadGroup>}
-        tools={<Toggle value={pr.rangeBy} label={t('Range distance in')} a={{ value: 'pct', text: '%', title: t('Range distance in %') }} b={{ value: 'usd', text: '$', title: t('Range distance in $') }}
-          onChange={(v) => animate(() => setPrefs({ rangeBy: v }))} />}
-        expand={<RangeTable highs={near.highs} lows={near.lows} by={pr.rangeBy} />}>
-        {near.highs.length || near.lows.length ? (
-          <div className="flex flex-col gap-2 text-sm">
-            {/* no High: and Low: words (owner 2026-11-24): the tickers near a high are green, near a low red */}
-            {near.highs.length > 0 && <Tickers ps={near.highs} tone="gain" title={t('Near its 52-week high')} after={(p) => <span className="num ml-1 text-xs gain" title={t('From the high')}>{cardDistance(p, 'high', pr.rangeBy)}</span>} />}
-            {near.lows.length > 0 && <Tickers ps={near.lows} tone="loss" title={t('Near its 52-week low')} after={(p) => <span className="num ml-1 text-xs loss" title={t('From the low')}>{cardDistance(p, 'low', pr.rangeBy)}</span>} />}
-          </div>
-        ) : <Empty text={t('Nothing within 3% of its 52-week high or low')} />}
-      </Card>
     </div>
   );
 });
