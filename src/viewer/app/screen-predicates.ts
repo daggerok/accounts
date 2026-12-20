@@ -7,7 +7,7 @@ import type { Position } from '../../shared/model';
 import { flattenRules, type FilterGroupNode, type FilterParams, type FilterRegistry, type FilterRuleNode, type PredicateDefinition, type RuleResult, type RuleState } from '../../shared/filter-tree';
 import { isDowntrend, isSteady, isUptrend, threeOf } from '../../shared/candle-structure';
 import { isK1 } from '../../shared/k1';
-import { cagrPct, covPct, maxDrawdownPct as drawdownPct, netDebtToCapitalPct, roeAvgPct, yoyPct, type AnnualRows } from '../../shared/annual-rows';
+import { cagrPct, covPct, maxDrawdownPct as drawdownPct, netDebtToCapitalPct, roeAvgPct, roicPct, yoyPct, type AnnualRows } from '../../shared/annual-rows';
 import { kindOf } from '../../shared/security-kind';
 import { rowDripAdjUsd } from './drip';
 import { cellTest, compile, type ColumnType, type TypedColumn } from '../../shared/typed-columns';
@@ -366,6 +366,12 @@ export function namedRules(): NamedRule[] {
       const avg = roeAvgPct(a, n);
       return byParts([[t('ROE {n}Y', { n }), atLeast(avg, num(q.minRoePct, 12))]]);
     })),
+    make({
+      key: 'roic_min', label: t('ROIC at least'), group: 'fundamentals', needs: ['annual'],
+      hint: t('ROIC at least: the operating income after tax over debt plus equity less cash, of the latest fiscal year, is at least this; a stock with a gap or no capital is no data'),
+      params: [{ key: 'minRoicPct', label: t('ROIC at least, %'), hint: t('Return on the capital the business runs on: 10 is a good business, 15 is a strong one'), kind: 'number', default: 10, presets: [10, 15], unit: '%', step: 1 }],
+      text: (q) => t('ROIC >= {n}%', { n: num(q.minRoicPct, 10) }),
+    }, (p, q) => onAnnual(p, (a) => byParts([[t('ROIC'), atLeast(roicPct(a), num(q.minRoicPct, 10))]]))),
     make({
       key: 'market_cap_min', label: t('Market cap at least'), group: 'fundamentals', needs: ['criteria'],
       hint: t('Market cap at least: the company is worth at least this many billions of dollars (Stocks), a stand-in for a large and mid cap index such as the Russell 1000'),

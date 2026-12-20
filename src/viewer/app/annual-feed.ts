@@ -115,13 +115,14 @@ function rowsFromCache(x: unknown): AnnualRows | null {
   if (!d || typeof d !== 'object' || !Array.isArray(d.end)) return null;
   const end = strings(d.end);
   if (end.length !== d.end.length) return null;
+  const operatingIncome = numbers(d.operatingIncome, end.length), taxRate = numbers(d.taxRate, end.length);
   const revenue = numbers(d.revenue, end.length), netIncome = numbers(d.netIncome, end.length), fcf = numbers(d.fcf, end.length);
   const debt = numbers(d.debt, end.length), cash = numbers(d.cash, end.length), equity = numbers(d.equity, end.length);
-  return revenue && netIncome && fcf && debt && cash && equity ? { end, revenue, netIncome, fcf, debt, cash, equity } : null;
+  return revenue && netIncome && fcf && debt && cash && equity && operatingIncome && taxRate ? { end, revenue, netIncome, fcf, debt, cash, equity, operatingIncome, taxRate } : null;
 }
 
-/** 2 since the equity column (owner 2026-12-20, ROE average and Low debt): an older cache has no equity, so it is read again at once */
-export const ANNUAL_CACHE_V = 2;
+/** 3 since the operating income and tax rate columns (owner 2026-12-20, High ROIC), 2 since the equity column: an older cache lacks them, so it is read again at once */
+export const ANNUAL_CACHE_V = 3;
 export const annualToJson = (s: AnnualState): string => JSON.stringify({ v: ANNUAL_CACHE_V, ...s });
 export function annualFromJson(text: string | null): AnnualState | null {
   try {

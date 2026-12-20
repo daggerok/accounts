@@ -4,9 +4,9 @@
 // read, and the money formulas over them. Framework free
 
 /** the columns the fundamentals rules read, index 0 the latest fiscal year; a value that is not a number is null */
-export interface AnnualRows { end: string[]; revenue: Array<number | null>; netIncome: Array<number | null>; fcf: Array<number | null>; debt: Array<number | null>; cash: Array<number | null>; equity: Array<number | null> }
+export interface AnnualRows { end: string[]; revenue: Array<number | null>; netIncome: Array<number | null>; fcf: Array<number | null>; debt: Array<number | null>; cash: Array<number | null>; equity: Array<number | null>; operatingIncome: Array<number | null>; taxRate: Array<number | null> }
 
-const NUMBER_COLUMNS = ['revenue', 'netIncome', 'fcf', 'debt', 'cash', 'equity'] as const;
+const NUMBER_COLUMNS = ['revenue', 'netIncome', 'fcf', 'debt', 'cash', 'equity', 'operatingIncome', 'taxRate'] as const;
 
 /** `annual` of a compounders-scores ticker file ({fields, rows}); null for another shape or no rows. The columns are found by
  * name, so a column added or moved in the file changes nothing; a column that is absent is all nulls */
@@ -82,4 +82,14 @@ export function roeAvgPct(a: AnnualRows, years: number): number | null {
     sum += (ni / e) * 100;
   }
   return sum / years;
+}
+
+/** the return on invested capital of the latest fiscal year in percent: the operating income after tax (the tax rate is a fraction of
+ * 0 to 1 in the file, clamped to it) over the invested capital, debt plus equity less cash; null when a value is missing or the capital
+ * is at or below zero */
+export function roicPct(a: AnnualRows | undefined): number | null {
+  const oi = a?.operatingIncome[0], tax = a?.taxRate[0], d = a?.debt[0], e = a?.equity[0], c = a?.cash[0];
+  if (!known(oi) || !known(tax) || !known(d) || !known(e) || !known(c)) return null;
+  const capital = d + e - c;
+  return capital > 0 ? ((oi * (1 - Math.min(1, Math.max(0, tax)))) / capital) * 100 : null;
 }
