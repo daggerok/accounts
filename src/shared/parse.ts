@@ -139,6 +139,22 @@ export function positionOf(row: GridRow): Position | null {
   };
 }
 
+/**
+ * The cost basis and Total G/L of an account counted from its rows, like Fidelity Trader+ does (owner 2026-12-20: "do
+ * recommended"). The web total row leaves out the rows that have a cost basis but no Total G/L (a few ETFs and stocks), so
+ * its basis and Total G/L are short by those rows: the basis here is the sum of every row's cost basis, Total G/L is the
+ * web figure plus value minus basis of the rows the web left out, the percent is Total G/L over that basis. An account
+ * with no basis in its rows, or no web Total G/L, keeps the web numbers
+ */
+export function basisFromRows(a: Pick<Account, 'totalGl' | 'costBasis'>, own: readonly Position[]): Pick<Account, 'totalGl' | 'totalGlPct' | 'costBasis'> {
+  const held = own.filter((p) => p.kind !== 'core' && p.kind !== 'pending' && p.costBasisTotal !== undefined);
+  if (!held.length || a.totalGl === undefined) return {};
+  const left = held.filter((p) => p.totalGl === undefined && p.currentValue !== undefined);
+  const costBasis = held.reduce((s, p) => s + (p.costBasisTotal ?? 0), 0);
+  const totalGl = a.totalGl + left.reduce((s, p) => s + (p.currentValue ?? 0) - (p.costBasisTotal ?? 0), 0);
+  return { costBasis, totalGl, totalGlPct: costBasis > 0 ? (totalGl / costBasis) * 100 : undefined };
+}
+
 /** Grid rows + the sidebar list -> Dataset. Accounts come from the sidebar (groups, balances) and are completed by
  * the grid's ACCOUNT and ACCOUNT_TOTAL rows; an account seen only in the grid lands in group "Other" */
 export function buildDataset(input: { rows: GridRow[]; sidebar: SidebarAccount[]; asOf: string | null; builtAt: string }): Dataset {
@@ -178,7 +194,7 @@ export function buildDataset(input: { rows: GridRow[]; sidebar: SidebarAccount[]
     const own = positions.filter((p) => p.account === n);
     const cash = own.filter((p) => p.kind === 'core').reduce((s, p) => s + (p.currentValue ?? 0), 0);
     const pending = own.filter((p) => p.kind === 'pending').reduce((s, p) => s + (p.currentValue ?? 0), 0);
-    accounts.set(n, { ...a, cash: own.some((p) => p.kind === 'core') ? cash : a.cash, pending: own.some((p) => p.kind === 'pending') ? pending : a.pending });
+    accounts.set(n, { ...a, ...basisFromRows(a, own), cash: own.some((p) => p.kind === 'core') ? cash : a.cash, pending: own.some((p) => p.kind === 'pending') ? pending : a.pending });
   });
   if (!input.rows.length) warnings.push('the positions grid had no rows');
   else if (!hasViewColumns(positions)) warnings.push('the positions view has no Sector, Ex-date or Dist. yield columns');

@@ -3,7 +3,7 @@
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
 import { ROWS, SIDEBAR } from './fixtures/grid';
-import { buildDataset, flatten, isoDate, money, positionOf, reconcile, type GridRow } from './parse';
+import { basisFromRows, buildDataset, flatten, isoDate, money, positionOf, reconcile, type GridRow } from './parse';
 
 test('dates and money as the site shows them', () => {
   expect(isoDate('Dec-12-2026')).toBe('2026-12-12');
@@ -79,4 +79,15 @@ test('positions that add up to the account total pass; a dropped row and a doubl
   expect(reconcile(doubled)).toEqual(['account 0002: its positions add up to 1600.00, its total is 800.00']);
   // an account with no positions in this read is not judged
   expect(reconcile({ accounts: ok.accounts, positions: ok.positions.filter((p) => p.account !== '200000002') })).toEqual([]);
+});
+
+test('basisFromRows: the basis is every row, Total G/L takes in the rows the web total left out (made-up numbers)', () => {
+  const row = (symbol: string, kind: 'security' | 'core', currentValue: number, costBasisTotal: number | undefined, totalGl: number | undefined) => ({ account: 'X1', symbol, kind, currentValue, costBasisTotal, totalGl }) as unknown as Parameters<typeof basisFromRows>[1][number];
+  const own = [row('AAAA', 'security', 110, 100, 10), row('BBBB', 'security', 48, 50, undefined), row('CASH', 'core', 20, undefined, undefined)];
+  const r = basisFromRows({ totalGl: 10, costBasis: 100 }, own);
+  expect(r.costBasis).toBe(150);
+  expect(r.totalGl).toBe(8); // 10 from the web, BBBB 48 - 50 = -2 on top
+  expect(r.totalGlPct).toBeCloseTo(5.333, 2);
+  expect(basisFromRows({ totalGl: undefined }, own)).toEqual({}); // no web Total G/L: nothing to correct
+  expect(basisFromRows({ totalGl: 5 }, [row('CASH', 'core', 20, undefined, undefined)])).toEqual({});
 });
