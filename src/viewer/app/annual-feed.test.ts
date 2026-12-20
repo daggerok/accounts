@@ -10,7 +10,7 @@ const BASE = 'https://demo.test/compounders-scores/api/';
 const INDEX = { schemaVersion: 1, dataset: 'compounders-scores', generatedAt: '2026-12-01T00:00:00Z', asOf: {}, key: 'ticker', counts: { rows: 0 }, bytes: 0, budget: 0, parts: [], meta: {}, details: { dir: 'tickers', files: 3, bytes: 1 } };
 const ticker = (key: string, revenue: number) => ({
   schemaVersion: 1, dataset: 'compounders-scores', detail: 'tickers', key,
-  annual: { fields: ['end', 'revenue', 'netIncome', 'fcf', 'debt', 'cash', 'equity'], rows: [['2025-12-31', revenue, 10, 8, 50, 20, 80], ['2024-12-31', revenue - 10, 9, 7, 45, 25, 75]] },
+  annual: { fields: ['end', 'revenue', 'netIncome', 'fcf', 'debt', 'cash', 'equity', 'operatingIncome', 'taxRate'], rows: [['2025-12-31', revenue, 10, 8, 50, 20, 80, 12, 0.2], ['2024-12-31', revenue - 10, 9, 7, 45, 25, 75, 11, 0.2]] },
 });
 /** a fetcher over files by address; it counts every ask and the most asks open at once */
 function files(answers: Record<string, unknown>) {
@@ -90,7 +90,7 @@ test('the cache text reads back to the same state and refuses a broken one or a 
   expect(annualFromJson(annualToJson(s))).toEqual(s);
   expect(annualFromJson('not json')).toBeNull();
   expect(annualFromJson(null)).toBeNull();
-  const bad = annualFromJson(JSON.stringify({ v: 2, loadedAt: 1, asked: ['DEMA'], entries: { DEMA: { end: ['x'], revenue: [1, 2] } } }))!;
+  const bad = annualFromJson(JSON.stringify({ v: 3, loadedAt: 1, asked: ['DEMA'], entries: { DEMA: { end: ['x'], revenue: [1, 2] } } }))!;
   expect(bad.entries).toEqual({});
 });
 

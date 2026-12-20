@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 // The annual numbers and their formulas (plan composable-screener, step 4); every number is made up
 import { expect, test } from 'bun:test';
-import { cagrPct, covPct, maxDrawdownPct, netDebtToCapitalPct, parseAnnual, roeAvgPct, yoyPct, type AnnualRows } from './annual-rows';
+import { cagrPct, covPct, maxDrawdownPct, netDebtToCapitalPct, parseAnnual, roeAvgPct, roicPct, yoyPct, type AnnualRows } from './annual-rows';
 
 test('yoyPct: growth of one year, none from a base at or below zero', () => {
   expect(yoyPct(110, 100)).toBeCloseTo(10, 9);
@@ -46,7 +46,7 @@ test('parseAnnual: columns by name, newest first, a missing column is nulls, ano
   expect(b.equity).toEqual([null, null]);
 });
 
-const rows = (over: Partial<AnnualRows>): AnnualRows => ({ end: [], revenue: [], netIncome: [], fcf: [], debt: [], cash: [], equity: [], ...over });
+const rows = (over: Partial<AnnualRows>): AnnualRows => ({ end: [], revenue: [], netIncome: [], fcf: [], debt: [], cash: [], equity: [], operatingIncome: [], taxRate: [], ...over });
 
 test('netDebtToCapitalPct: net debt over net debt plus equity of the latest year; no capital or a missing value is null', () => {
   expect(netDebtToCapitalPct(rows({ debt: [60], cash: [10], equity: [100] }))).toBeCloseTo(33.33, 2);
@@ -61,4 +61,12 @@ test('roeAvgPct: the average of net income over year-end equity; equity at or be
   expect(roeAvgPct(rows({ netIncome: [12, 14, 10], equity: [100, 0, 100] }), 3)).toBeNull();
   expect(roeAvgPct(rows({ netIncome: [12, 14], equity: [100, 100] }), 3)).toBeNull();
   expect(roeAvgPct(rows({ netIncome: [12], equity: [100] }), 0)).toBeNull();
+});
+
+test('roicPct: operating income after tax over debt plus equity less cash; a gap or capital at or below 0 is null', () => {
+  expect(roicPct(rows({ operatingIncome: [50], taxRate: [0.2], debt: [150], equity: [100], cash: [50] }))).toBeCloseTo(20, 5);
+  expect(roicPct(rows({ operatingIncome: [50], taxRate: [-0.5], debt: [150], equity: [100], cash: [50] }))).toBeCloseTo(25, 5);
+  expect(roicPct(rows({ operatingIncome: [50], taxRate: [null], debt: [150], equity: [100], cash: [50] }))).toBeNull();
+  expect(roicPct(rows({ operatingIncome: [50], taxRate: [0.2], debt: [0], equity: [-100], cash: [10] }))).toBeNull();
+  expect(roicPct(undefined)).toBeNull();
 });
