@@ -16,6 +16,10 @@ import { FEED_GAP_MS, FEED_RETRY_MS, getJson, type Fetcher } from './feeds';
 export const STOCKS_CRITERIA_URL = `${STOCKS_URL}api/stocks/criteria.json`;
 export const ETFS_CRITERIA_URL = `${ETFS_URL}api/criteria/etfs.json`;
 export const CRITERIA_CACHE_KEY = 'buy-criteria';
+/** the fund whose dividend yield the rule Dividend yield vs SPY compares with: read from the ETFs file whether held or not */
+export const BENCHMARK_SYMBOL = 'SPY';
+/** 2 since the SPY entry (owner 2026-12-20): an older cache lacks it, so both files are read again at once */
+export const CRITERIA_CACHE_V = 2;
 
 /** one file: its definitions and the entries of the held symbols */
 export interface CriteriaSource { criteriaVersion: number; generatedAt: string; asOf: { feed: string; price: string | null }; defs: CriteriaDef[]; stops: CriteriaStop[]; entries: Record<string, CriteriaEntry> }
@@ -39,7 +43,7 @@ export function sourceOf(json: unknown, symbols: readonly string[]): CriteriaSou
 export async function loadCriteria(symbols: string[], fetcher: Fetcher, now: number, prev: CriteriaState | null): Promise<CriteriaState> {
   const [s, e] = await Promise.all([getJson(STOCKS_CRITERIA_URL, fetcher), getJson(ETFS_CRITERIA_URL, fetcher)]);
   const stocks = s === undefined ? null : sourceOf(s, symbols);
-  const etfs = e === undefined ? null : sourceOf(e, symbols);
+  const etfs = e === undefined ? null : sourceOf(e, symbols.indexOf(BENCHMARK_SYMBOL) < 0 ? symbols.concat(BENCHMARK_SYMBOL) : symbols);
   const failed = [stocks ? '' : STOCKS_CRITERIA_URL, etfs ? '' : ETFS_CRITERIA_URL].filter(Boolean);
   const keep = (next: CriteriaSource | null, before: CriteriaSource | null | undefined): CriteriaSource | null => next ?? before ?? null;
   const loadedAt = stocks || etfs ? now : now - FEED_GAP_MS + FEED_RETRY_MS;
@@ -65,11 +69,11 @@ function sourceFromCache(x: unknown): CriteriaSource | null {
   Object.keys(x.entries).forEach((k) => { const v = (x.entries as Record<string, unknown>)[k]; if (isObject(v)) entries[k] = v; });
   return { criteriaVersion: rebuilt.criteriaVersion, generatedAt: rebuilt.generatedAt, asOf: rebuilt.asOf, defs: rebuilt.defs, stops: rebuilt.stops, entries };
 }
-export const criteriaToJson = (s: CriteriaState): string => JSON.stringify({ v: 1, ...s });
+export const criteriaToJson = (s: CriteriaState): string => JSON.stringify({ v: CRITERIA_CACHE_V, ...s });
 export function criteriaFromJson(text: string | null): CriteriaState | null {
   try {
     const d = JSON.parse(text ?? '') as Record<string, unknown> | null;
-    if (!d || d.v !== 1 || typeof d.loadedAt !== 'number' || !Number.isFinite(d.loadedAt)) return null;
+    if (!d || d.v !== CRITERIA_CACHE_V || typeof d.loadedAt !== 'number' || !Number.isFinite(d.loadedAt)) return null;
     return { loadedAt: d.loadedAt, asked: strings(d.asked), failed: strings(d.failed), stocks: sourceFromCache(d.stocks), etfs: sourceFromCache(d.etfs) };
   } catch {
     return null;
@@ -106,6 +110,8 @@ export const CRITERIA = createCriteriaFeed();
  */
 export function withBuy(ps: Position[], state: CriteriaState | null, locale: Locale): Position[] {
   if (!state || (!state.stocks && !state.etfs)) return ps;
+  const spyRaw = state.etfs?.entries[BENCHMARK_SYMBOL]?.dividendYield;
+  const spyYield = typeof spyRaw === 'number' && Number.isFinite(spyRaw) && spyRaw > 0 ? spyRaw : undefined;
   let changed = false;
   const out = ps.map((p) => {
     if (p.kind !== 'position') return p;
@@ -113,7 +119,7 @@ export function withBuy(ps: Position[], state: CriteriaState | null, locale: Loc
     let buy: BuyEntry | undefined;
     for (const [source, s] of src) {
       const e = s?.entries[p.symbol];
-      if (s && e) { buy = { source, fields: e, flags: flagsText(e, s.defs, locale), stops: stopsText(e, s.stops, locale), tags: Array.isArray(e.tags) ? e.tags.filter((x) => typeof x === 'string').join('; ') : '', asOf: s.asOf.price ?? s.asOf.feed, defs: s.defs, stopDefs: s.stops }; break; }
+      if (s && e) { buy = { source, fields: e, flags: flagsText(e, s.defs, locale), stops: stopsText(e, s.stops, locale), tags: Array.isArray(e.tags) ? e.tags.filter((x) => typeof x === 'string').join('; ') : '', asOf: s.asOf.price ?? s.asOf.feed, defs: s.defs, stopDefs: s.stops, ...(spyYield === undefined ? {} : { spyYield }) }; break; }
     }
     if (!buy && !p.buy) return p;
     changed = true;

@@ -85,7 +85,7 @@ test('ruleLabel and the needs of a tree', () => {
 
 test('every rule and param has hints, Russian lines, and defaults for the params that are not optional', () => {
   const rules = namedRules();
-  expect(rules.map((r) => r.key)).toEqual(['drips', 'dividends_trap', 'k1_partnership', 'dividend_growth', 'uptrend_hh_hl', 'downtrend_lh_ll', 'steady_consolidation', 'revenue_growth', 'stable_revenue', 'fcf_growth', 'stable_fcf', 'fundamental_dividend_trap']);
+  expect(rules.map((r) => r.key)).toEqual(['drips', 'dividends_trap', 'k1_partnership', 'dividend_growth', 'uptrend_hh_hl', 'downtrend_lh_ll', 'steady_consolidation', 'revenue_growth', 'stable_revenue', 'fcf_growth', 'stable_fcf', 'fundamental_dividend_trap', 'dividend_yield_vs_spy', 'dividend_growth_5y', 'chowder_number', 'fcf_covers_dividend', 'low_debt', 'roe_avg', 'market_cap_min']);
   rules.forEach((r) => {
     expect(r.hint.length).toBeGreaterThan(0);
     expect(RU[r.label]).toBeTruthy();
@@ -103,9 +103,9 @@ test('every rule and param has hints, Russian lines, and defaults for the params
 
 const nulls = (n: number): null[] => Array.from({ length: n }, () => null);
 /** a stock with these annual columns (newest first); a missing column is nulls as long as the longest */
-const annual = (a: { revenue?: Array<number | null>; fcf?: Array<number | null>; netIncome?: Array<number | null>; debt?: Array<number | null>; cash?: Array<number | null> }, over: Record<string, unknown> = {}): Position => {
-  const n = Math.max(...[a.revenue, a.fcf, a.netIncome, a.debt, a.cash].map((x) => (x ? x.length : 0)));
-  return base({ annual: { end: nulls(n).map((_x, i) => `${2025 - i}-12-31`), revenue: a.revenue ?? nulls(n), fcf: a.fcf ?? nulls(n), netIncome: a.netIncome ?? nulls(n), debt: a.debt ?? nulls(n), cash: a.cash ?? nulls(n) }, ...over });
+const annual = (a: { revenue?: Array<number | null>; fcf?: Array<number | null>; netIncome?: Array<number | null>; debt?: Array<number | null>; cash?: Array<number | null>; equity?: Array<number | null> }, over: Record<string, unknown> = {}): Position => {
+  const n = Math.max(...[a.revenue, a.fcf, a.netIncome, a.debt, a.cash, a.equity].map((x) => (x ? x.length : 0)));
+  return base({ annual: { end: nulls(n).map((_x, i) => `${2025 - i}-12-31`), revenue: a.revenue ?? nulls(n), fcf: a.fcf ?? nulls(n), netIncome: a.netIncome ?? nulls(n), debt: a.debt ?? nulls(n), cash: a.cash ?? nulls(n), equity: a.equity ?? nulls(n) }, ...over });
 };
 const FUND = base({ securityType: 'Exchange Traded', description: 'DEMO FUND ETF', fields: { dividend_amount: 1 } });
 const NA: RuleResult = { state: 'missing', missing: ['Fundamentals: not applicable to funds'] };
@@ -173,5 +173,76 @@ test('the fundamentals rules: labels in the formula, the annual feed as their ne
   expect(lab(rule('fundamental_dividend_trap'))).toBe('Fundamental dividend trap');
   const group = { id: 'n0', kind: 'group' as const, combinator: 'OR' as const, children: [rule('stable_fcf'), rule('fundamental_dividend_trap')] };
   expect(treeNeeds(group)).toEqual(['annual', 'criteria']);
-  expect(namedRules().filter((r) => r.group === 'fundamentals').every((r) => r.needs.indexOf('annual') >= 0)).toBe(true);
+  // Market cap at least reads only the criteria file, it is in this group for the picker
+  expect(namedRules().filter((r) => r.group === 'fundamentals' && r.key !== 'market_cap_min').every((r) => r.needs.indexOf('annual') >= 0)).toBe(true);
+});
+
+// ---- the Hamlin dividend growth rules (owner 2026-12-20), every number made up ----
+
+const spyBuy = (fields: Record<string, string | number>, spyYield?: number): Partial<Position> =>
+  ({ buy: { source: 'stocks', fields, flags: '', stops: '', tags: '', asOf: '', defs: [], stopDefs: [], ...(spyYield === undefined ? {} : { spyYield }) } as unknown as Position['buy'] });
+
+test('dividend_yield_vs_spy: at least the multiple of SPY, at most the cap, a REIT above the cap when allowed', () => {
+  const y = (dividendYield: number, spy?: number, businessType = 'regular') => base(spyBuy({ dividendYield, businessType }, spy));
+  expect(run('dividend_yield_vs_spy', y(3, 1.2)).state).toBe('match');
+  expect(run('dividend_yield_vs_spy', y(2.2, 1.2)).state).toBe('fail');
+  expect(run('dividend_yield_vs_spy', y(6, 1.2)).state).toBe('fail');
+  expect(run('dividend_yield_vs_spy', y(6, 1.2, 'reit')).state).toBe('match');
+  expect(run('dividend_yield_vs_spy', y(6, 1.2, 'reit'), { reitNoMax: false }).state).toBe('fail');
+  expect(run('dividend_yield_vs_spy', y(6, 1.2), { maxYieldPct: null as unknown as number }).state).toBe('match');
+  expect(run('dividend_yield_vs_spy', y(2.2, 1.2), { minSpyMultiple: 1.5 }).state).toBe('match');
+  expect(run('dividend_yield_vs_spy', y(3))).toEqual({ state: 'missing', missing: ['SPY dividend yield'] });
+  expect(run('dividend_yield_vs_spy', y(7))).toEqual({ state: 'fail' }); // above the cap fails even without SPY
+  expect(run('dividend_yield_vs_spy', base())).toEqual({ state: 'missing', missing: ['Dividend yield'] });
+});
+
+test('dividend_growth_5y, chowder_number, fcf_covers_dividend and market_cap_min read one criteria field each', () => {
+  const f = (fields: Record<string, number>) => base(buy(fields));
+  expect(run('dividend_growth_5y', f({ dividendGrowth5y: 3 })).state).toBe('match');
+  expect(run('dividend_growth_5y', f({ dividendGrowth5y: 2.9 })).state).toBe('fail');
+  expect(run('dividend_growth_5y', f({ dividendGrowth5y: 5 }), { minGrowth5YPct: 6 }).state).toBe('fail');
+  expect(run('dividend_growth_5y', base())).toEqual({ state: 'missing', missing: ['Dividend growth 5Y'] });
+  expect(run('chowder_number', f({ chowder5y: 10 })).state).toBe('match');
+  expect(run('chowder_number', f({ chowder5y: 11 }), { minChowder: 12 }).state).toBe('fail');
+  expect(run('chowder_number', base())).toEqual({ state: 'missing', missing: ['Chowder number'] });
+  expect(run('fcf_covers_dividend', f({ payoutForType: 60 })).state).toBe('match');
+  expect(run('fcf_covers_dividend', f({ payoutForType: 70 })).state).toBe('fail');
+  expect(run('fcf_covers_dividend', f({ payoutForType: 45 }), { minCoverage: 2 }).state).toBe('match');
+  expect(run('fcf_covers_dividend', base())).toEqual({ state: 'missing', missing: ['Payout for the business type'] });
+  expect(run('market_cap_min', f({ marketCap: 6e9 })).state).toBe('match');
+  expect(run('market_cap_min', f({ marketCap: 4e9 })).state).toBe('fail');
+  expect(run('market_cap_min', f({ marketCap: 4e9 }), { minMarketCapB: 2 }).state).toBe('match');
+  expect(run('market_cap_min', base())).toEqual({ state: 'missing', missing: ['Market cap'] });
+});
+
+test('low_debt: either net debt / EBITDA or net debt / capital is enough; a fund is not applicable', () => {
+  const ld = (ndEbitda: number | null, debt: number | null, cash: number | null, equity: number | null) =>
+    annual({ debt: [debt], cash: [cash], equity: [equity] }, ndEbitda === null ? {} : buy({ netDebtToEbitda: ndEbitda }));
+  expect(run('low_debt', ld(1.5, null, null, null)).state).toBe('match');
+  expect(run('low_debt', ld(3, 60, 10, 100)).state).toBe('match'); // 50 / 150 = 33%
+  expect(run('low_debt', ld(3, 210, 10, 100)).state).toBe('fail'); // 200 / 300 = 67%
+  expect(run('low_debt', ld(null, 60, 10, 100)).state).toBe('match');
+  expect(run('low_debt', ld(null, 210, 10, 100))).toEqual({ state: 'missing', missing: ['Net debt / EBITDA'] }); // no part true, one unknown
+  expect(run('low_debt', ld(2, 210, 10, 100)).state).toBe('fail'); // both known and both too high
+  expect(run('low_debt', ld(3, null, null, null))).toEqual({ state: 'missing', missing: ['Net debt / capital'] });
+  expect(run('low_debt', ld(3, 60, 10, 100), { maxNetDebtToCapitalPct: null as unknown as number }).state).toBe('fail');
+  expect(run('low_debt', FUND)).toEqual(NA);
+});
+
+test('roe_avg: the average of net income over year-end equity; equity at or below 0 leaves no value', () => {
+  expect(run('roe_avg', annual({ netIncome: [13, 12, 14, 11, 10], equity: [100, 100, 100, 100, 100] })).state).toBe('match'); // 12%
+  expect(run('roe_avg', annual({ netIncome: [13, 12, 14, 11, 10], equity: [100, 100, 100, 100, 100] }), { minRoePct: 13 }).state).toBe('fail');
+  expect(run('roe_avg', annual({ netIncome: [13, 12, 14, 11, 10], equity: [100, -5, 100, 100, 100] }))).toEqual({ state: 'missing', missing: ['ROE 5Y'] });
+  expect(run('roe_avg', annual({ netIncome: [13, 12, 14], equity: [100, 100, 100] }), { lookbackYears: 3 }).state).toBe('match');
+  expect(run('roe_avg', FUND)).toEqual(NA);
+});
+
+test('the labels of the Hamlin rules carry their numbers', () => {
+  const lab = (key: string, params?: FilterParams) => ruleLabel({ id: 'n1', kind: 'rule', predicateKey: key, ...(params ? { params } : {}) }, (k) => k);
+  expect(lab('dividend_yield_vs_spy')).toBe('Yield >= 2× SPY, <= 5%');
+  expect(lab('dividend_yield_vs_spy', { maxYieldPct: null as unknown as number })).toBe('Yield >= 2× SPY');
+  expect(lab('low_debt')).toBe('Net debt / EBITDA < 2 or / capital < 50%');
+  expect(lab('roe_avg')).toBe('ROE 5Y avg >= 12%');
+  expect(lab('market_cap_min', { minMarketCapB: 10 })).toBe('Market cap >= $10B');
+  expect(treeNeeds({ id: 'n0', kind: 'group', combinator: 'AND', children: [namedRule('n1', 'low_debt'), namedRule('n2', 'roe_avg')] })).toEqual(['criteria', 'annual']);
 });

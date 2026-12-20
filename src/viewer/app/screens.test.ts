@@ -191,7 +191,7 @@ test('the DRIPs screen splits into the two header filters and one negated k1_par
 /** no fundamental trap: dividend growth 5, payout 60, coverage 10, net debt flat over 3 years */
 const SOUND = {
   buy: { source: 'stocks', fields: { dividendGrowth3y: 5, payoutForType: 60, interestCoverage: 10 }, flags: '', stops: '', tags: '', asOf: '', defs: [], stopDefs: [] },
-  annual: { end: ['2025-12-31', '2024-12-31', '2023-12-31', '2022-12-31'], revenue: [1, 1, 1, 1], netIncome: [1, 1, 1, 1], fcf: [1, 1, 1, 1], debt: [150, 150, 150, 150], cash: [50, 50, 50, 50] },
+  annual: { end: ['2025-12-31', '2024-12-31', '2023-12-31', '2022-12-31'], revenue: [1, 1, 1, 1], netIncome: [1, 1, 1, 1], fcf: [1, 1, 1, 1], debt: [150, 150, 150, 150], cash: [50, 50, 50, 50], equity: [100, 100, 100, 100] },
 } as unknown as Partial<Position>;
 const P = (symbol: string, dividendAmount: number, distRate: number, totalGlPct?: number): Position =>
   ({ account: 'T0000001', kind: 'position', symbol, description: `${symbol} DEMO`, quantity: 1, currentValue: 100, securityType: 'Equity', fields: { dividend_amount: dividendAmount }, distRate, totalGlPct, ...SOUND });
@@ -278,7 +278,7 @@ test('the screener keeps no kind: Clear Filters never returns the Funds and Stoc
 test('No Dividends Trap keeps funds (a fund is not a fundamental trap); removing its fundamental trap rule changes only the trap row, kept as a draft', () => {
   const row = (symbol: string, over: Record<string, unknown>): Position => ({ account: 'T0000001', kind: 'position', symbol, description: `${symbol} DEMO`, quantity: 1, currentValue: 100, securityType: 'Equity', fields: { dividend_amount: 1 }, distRate: 3, totalGlPct: 5, ...over } as unknown as Position);
   const crit = (f: Record<string, number | string>) => ({ source: 'stocks', fields: f, flags: '', stops: '', tags: '', asOf: '', defs: [], stopDefs: [] });
-  const flat = { end: ['2025-12-31', '2024-12-31', '2023-12-31', '2022-12-31'], revenue: [1, 1, 1, 1], netIncome: [1, 1, 1, 1], fcf: [1, 1, 1, 1], debt: [150, 150, 150, 150], cash: [50, 50, 50, 50] };
+  const flat = { end: ['2025-12-31', '2024-12-31', '2023-12-31', '2022-12-31'], revenue: [1, 1, 1, 1], netIncome: [1, 1, 1, 1], fcf: [1, 1, 1, 1], debt: [150, 150, 150, 150], cash: [50, 50, 50, 50], equity: [100, 100, 100, 100] };
   const OK = row('OK', { buy: crit({ name: 'Demo Corp', dividendGrowth3y: 5, payoutForType: 60, interestCoverage: 10 }), annual: flat });
   const FT = row('FT', { buy: crit({ name: 'Demo Corp', dividendGrowth3y: -2, payoutForType: 120, interestCoverage: 10 }), annual: flat });
   const FD = row('FD', { securityType: 'Exchange Traded', description: 'Demo Fund', buy: crit({ name: 'Demo Fund' }) });

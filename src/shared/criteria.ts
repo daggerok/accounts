@@ -166,7 +166,9 @@ export function naReason(def: CriteriaDef, entry: CriteriaEntry, locale: Locale)
 }
 
 /** what a Position carries of the criteria: the values of its row by field name, with the texts of the stops and red flags made for the locale of the page */
-export interface BuyEntry { source: 'stocks' | 'etfs'; fields: CriteriaEntry; flags: string; stops: string; tags: string; asOf: string; defs: CriteriaDef[]; stopDefs: CriteriaStop[] }
+export interface BuyEntry { source: 'stocks' | 'etfs'; fields: CriteriaEntry; flags: string; stops: string; tags: string; asOf: string; defs: CriteriaDef[]; stopDefs: CriteriaStop[];
+  /** the dividend yield of SPY from the ETFs file, the bar of the rule Dividend yield vs SPY; absent when the file has none */
+  spyYield?: number }
 
 /** the red flags of an entry as text, worst first as the file lists them: "💰 P/E -3; 🔪 ..." */
 export function flagsText(entry: CriteriaEntry, defs: readonly CriteriaDef[], locale: Locale): string {
