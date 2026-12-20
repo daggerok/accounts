@@ -175,7 +175,11 @@ test('the quick pills list the screens; a press applies like the arrow, a second
   await reset();
   setPrefs({ positionsOf: 'stock' });
   const { act, root, press } = await setup();
-  expect(Array.from(document.querySelectorAll('[data-pill]')).map((b) => b.textContent)).toEqual(['DRIPs', 'Dividends Trap', 'No Dividends Trap', 'K-1 in portfolio', 'Quality Dividend Compounders', 'Steady Base & FCF Growth']);
+  expect(Array.from(document.querySelectorAll('[data-pill]')).map((b) => b.textContent)).toEqual(['DRIPs', 'Dividends Trap', 'No Dividends Trap', 'K-1 in portfolio', 'Quality Dividend Compounders', 'Steady Base & FCF Growth',
+    'Dividend yield vs SPY', 'Dividend growth 5Y', 'Chowder number', 'FCF covers dividend', 'Low debt', 'ROE average', 'Market cap at least',
+    'Meaningful yield', 'Dividend streak', 'Dividend growth rate', 'Safe payout', 'Conservative leverage', 'Interest coverage', 'Low beta', '1099 only']);
+  // the atoms stand in a row of their own per method, the ready ones in the first row with no caption
+  expect(Array.from(document.querySelectorAll('[data-pill-group]')).map((g) => [g.getAttribute('data-pill-group'), g.querySelectorAll('[data-pill]').length])).toEqual([['ready', 6], ['hamlin', 7], ['bahnsen', 8]]);
   await press(document.querySelector('[data-apply="drips"]')!);
   const viaArrow = prefs.get();
   const keys = (p: typeof viaArrow) => JSON.stringify([p.tab, p.search, p.filters, p.screenTree, p.sort, p.hidden]);

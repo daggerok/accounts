@@ -90,6 +90,8 @@ export interface Position {
   // the annual numbers of a held stock (shared/annual-rows.ts, app/annual-feed.ts withAnnual): put on by the viewer from the
   // ticker files of compounders-scores while a fundamentals rule is used, never stored or written to the sheet
   annual?: AnnualRows;
+  // the beta of the symbol (Dataset.betas, app/beta-of.ts withBeta): put on by the viewer for the Low beta rule, never stored
+  beta?: number;
   // the TR cells of the position by period (plan personal-perf-columns): put on by the viewer (app/total-return.ts
   // withTr), never stored or written to the sheet
   tr?: Partial<Record<string, TrCellLike>>;

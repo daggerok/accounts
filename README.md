@@ -44,6 +44,7 @@ Live: https://daggerok.github.io/accounts/
 8. Сохрани: изменение - лишь черновик в этом браузере. «Сохранить как» даёт ему твоё имя, «Сброс» возвращает готовый скринер, «Удалить» убирает твои скринеры
 9. Поделись: «Скопировать ссылку» кладёт ссылку в буфер, «Экспорт» сохраняет скринер как JSON, «Импорт» загружает его. Передаются только правила, не твои числа
 10. Прочитай результат: «no data: N» значит, что правило не смогло проверить N бумаг (наведи, чтобы увидеть тикеры). «Фонды» и «Акции» над таблицей Позиций сужают любой результат ещё сильнее
+11. Рецепты: плашки Hamlin и Бансена стоят в своих рядах, по плашке на условие. Hamlin: нажми 7 плашек Dividend yield vs SPY, Dividend growth 5Y, Chowder number, FCF covers dividend, Low debt, ROE average и Market cap at least, переключатель ВСЕ. База Бансена: нажми Meaningful yield, Dividend streak, Dividend growth rate, FCF covers dividend, Safe payout, Conservative leverage и 1099 only, ВСЕ. Переключи на ЛЮБОЕ, чтобы увидеть всё, что подходит хотя бы под одну нажатую плашку. Бумага, которую плашка не может проверить, считается «нет данных», а не совпадением
 
 [к оглавлению](#toc)
 
@@ -62,6 +63,7 @@ Live: https://daggerok.github.io/accounts/
 8. Save: a change is only a draft in this browser. Save as gives it your own name, Reset brings the ready screen back, Delete removes your own screens
 9. Share: Copy share URL puts a link on the clipboard, Export saves the screen as JSON, Import loads one. Only the rules travel, never your numbers
 10. Read the result: no data: N means the rule could not check N securities (hover it to see the symbols). Funds and Stocks above the Positions table narrow every result further
+11. Recipes: the Hamlin and Bahnsen pills stand in their own rows, one pill per condition. Hamlin: press the 7 pills Dividend yield vs SPY, Dividend growth 5Y, Chowder number, FCF covers dividend, Low debt, ROE average and Market cap at least, with the switch on ALL. Bahnsen base: press Meaningful yield, Dividend streak, Dividend growth rate, FCF covers dividend, Safe payout, Conservative leverage and 1099 only, with ALL. Switch to ANY to list what fits at least one pressed pill. A security a pill cannot check counts as no data, never as a match
 
 **Setup and sync**
 - Guided Get started in Settings: Google client, Google connection, a sheet created for you or your own, the script

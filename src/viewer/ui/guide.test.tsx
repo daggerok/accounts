@@ -112,11 +112,11 @@ test('one search finds in the topics and the columns; nothing found says so', as
   // the screens topic (plan composable-screener, step 1) explains "no data"
   await search('no data');
   expect(topics()).toContain('screens');
-  // the step by step how-to is found by its own words and reads in order (1. ... 10.)
+  // the step by step how-to is found by its own words and reads in order (1. ... 11.)
   await search('chowder');
   expect(topics()).toContain('screens-howto');
   const howto = Array.from(document.querySelectorAll('[data-guide-topic="screens-howto"] p')).map((p) => p.textContent ?? '');
-  expect(howto.length).toBe(10);
+  expect(howto.length).toBe(11);
   howto.forEach((line, i) => expect(line.startsWith(`${i + 1}. `)).toBe(true));
   await search('');
   expect(topics().length).toBe(17);
