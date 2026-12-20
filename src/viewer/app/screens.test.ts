@@ -382,19 +382,19 @@ test('the reset button: off with nothing selected, one press empties a selection
 });
 
 // the atoms: one ready screen per criterion (Hamlin 7, Bahnsen 9), made-up rows AAA, BBB, CCC
-const ATOM_IDS = ['h-yield', 'h-growth', 'h-chowder', 'h-fcf', 'h-debt', 'h-roe', 'h-cap', 'b-yield', 'b-streak', 'b-growth', 'b-payout', 'b-leverage', 'b-coverage', 'b-roic', 'b-beta', 'b-1099'];
+const ATOM_IDS = ['h-yield', 'h-growth', 'h-chowder', 'h-fcf', 'h-debt', 'h-roe', 'h-cap', 'b-yield', 'b-streak', 'b-growth', 'b-payout', 'b-leverage', 'b-coverage', 'b-roic', 'b-pe', 'b-beta', 'b-1099'];
 const atomOf = (id: string) => READY_SCREENS().find((s) => s.id === id)!;
 const crit = (fields: Record<string, number>) => ({ buy: { source: 'stocks', fields, flags: '', stops: '', tags: '', asOf: '', defs: [], stopDefs: [] } });
-const AAA = { ...P('AAA', 1, 3), ...crit({ dividendStreak: 6, dividendGrowth5y: 5, payoutRatio: 50, netDebtToEbitda: 1, interestCoverage: 9 }), beta: 0.6 } as unknown as Position;
-const BBB = { ...P('BBB', 1, 1), ...crit({ dividendStreak: 2, dividendGrowth5y: 2, payoutRatio: 90, netDebtToEbitda: 5, interestCoverage: 2 }), beta: 1.3 } as unknown as Position;
+const AAA = { ...P('AAA', 1, 3), ...crit({ dividendStreak: 6, dividendGrowth5y: 5, payoutRatio: 50, netDebtToEbitda: 1, interestCoverage: 9, forwardPe: 15 }), beta: 0.6 } as unknown as Position;
+const BBB = { ...P('BBB', 1, 1), ...crit({ dividendStreak: 2, dividendGrowth5y: 2, payoutRatio: 90, netDebtToEbitda: 5, interestCoverage: 2, forwardPe: 30 }), beta: 1.3 } as unknown as Position;
 const CCC = { ...P('CCC', 1, 3), ...crit({ dividendStreak: 8, dividendGrowth5y: 6, payoutRatio: 40, netDebtToEbitda: 2 }), description: 'CCC PARTNERS LP' } as unknown as Position;
 const atomHits = (id: string): string[] => [AAA, BBB, CCC].filter((p) => evaluateFilterTree(liveTree(atomOf(id).def.tree), p, registry).matched).map((p) => p.symbol);
 
-test('16 atoms: 7 of Hamlin then 9 of Bahnsen, each an AND group with one rule, no sort, no columns, alias within the limit', () => {
+test('17 atoms: 7 of Hamlin then 10 of Bahnsen, each an AND group with one rule, no sort, no columns, alias within the limit', () => {
   const atoms = READY_SCREENS().slice(6);
   expect(atoms.map((s) => s.id)).toEqual(ATOM_IDS);
   expect(atoms.filter((s) => s.group === 'hamlin')).toHaveLength(7);
-  expect(atoms.filter((s) => s.group === 'bahnsen')).toHaveLength(9);
+  expect(atoms.filter((s) => s.group === 'bahnsen')).toHaveLength(10);
   atoms.forEach((s) => {
     expect(s.def.tree.combinator).toBe('AND');
     expect(s.def.tree.children).toHaveLength(1);
@@ -424,6 +424,7 @@ test('atoms on AAA, BBB, CCC: a single atom, two joined with AND, two with OR', 
   expect(atomHits('b-streak')).toEqual(['AAA', 'CCC']);
   expect(atomHits('b-payout')).toEqual(['AAA', 'CCC']);
   expect(atomHits('b-beta')).toEqual(['AAA']); // CCC has no beta: no data, not a match
+  expect(atomHits('b-pe')).toEqual(['AAA']); // BBB 30 fails, CCC has no forward P/E: no data
   expect(atomHits('b-1099')).toEqual(['AAA', 'BBB']);
   expect(atomHits('b-yield')).toEqual(['AAA', 'CCC']);
   const pick = [atomOf('b-streak'), atomOf('b-1099')];
