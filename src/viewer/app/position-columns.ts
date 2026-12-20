@@ -6,7 +6,7 @@ import type { Position } from '../../shared/model';
 import { MARKET_CAP_RANGES } from '../../shared/named-ranges';
 import { parseCellValue } from '../../shared/filter-engine';
 import { columnTypes, sortRows, type ColumnType, type TypedColumn } from '../../shared/typed-columns';
-import { DASH, bigNum, bigUsd, pct, qty, signedPct, signedQty, signedUsd, signedUsdPct, siteDate, usd } from './format';
+import { DASH, bigNum, bigUsd, capMoney, pct, qty, signedPct, signedQty, signedUsd, signedUsdPct, siteDate, usd } from './format';
 import { dripMin, dripMinAdj, dripMinAdjUsd, rowDrip, rowDripAdj, rowDripAdjUsd } from './drip';
 import { rangePos, windowPct } from './ranges-view';
 import { RANGE_WINDOWS, type RangeWindow } from '../../shared/price-ranges';
@@ -239,8 +239,6 @@ const num = (f: (p: Position) => number | undefined, text: (n: number | undefine
  * 2026-12-05 on Dist. rate: "all zeroes and -- have same meaning"); the ascending order starts with them */
 const none0 = (f: (p: Position) => number | undefined, text: (n: number | undefined) => string): Cell => ({ text: (p) => text(f(p)), value: (p) => f(p) ?? 0 });
 
-/** "Large cap ($234.93B)" -> "$234.93B": the money inside Fidelity's market cap words */
-const capMoney = (text: string | undefined): string => /\$\s*[\d,.]+\s*[KMBT]?/i.exec(text ?? '')?.[0].replace(/\s/g, '') ?? '';
 const inRange = (p: Position): number | undefined => { const r = rangePos(p); return r === null ? undefined : r * 100; };
 const inWindow = (w: RangeWindow) => (p: Position): number | undefined => windowPct(p, w) ?? undefined;
 

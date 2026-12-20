@@ -49,6 +49,8 @@ export const readTime = (iso: string | number, lang: Lang): string =>
 /** the hour and minute alone in the app's language (the last read of 👀) */
 export const clockTime = (iso: string | number, lang: Lang): string =>
   new Date(iso).toLocaleTimeString(LOCALES[lang], { hour: '2-digit', minute: '2-digit' });
+/** "Large cap ($234.93B)" -> "$234.93B": the money inside Fidelity's market cap words */
+export const capMoney = (text: string | undefined): string => /\$\s*[\d,.]+\s*[KMBT]?/i.exec(text ?? '')?.[0].replace(/\s/g, '') ?? '';
 /** $234.93B style for market caps */
 export const bigUsd = (n: number | undefined | null): string => {
   if (typeof n !== 'number' || !Number.isFinite(n)) return DASH;

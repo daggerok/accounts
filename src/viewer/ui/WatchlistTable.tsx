@@ -1,7 +1,8 @@
 /// <reference lib="esnext" />
 import { useMemo } from 'react';
 import { MARKET_CAP_RANGES } from '../../shared/named-ranges';
-import type { TypedColumn } from '../../shared/typed-columns';
+import { parseCellValue, type TypedColumn } from '../../shared/typed-columns';
+import { bigUsd, capMoney } from '../app/format';
 import { lang, t } from '../app/i18n';
 import type { WatchRow } from '../app/watchlist';
 import { QualifiedTag } from './QualifiedTag';
@@ -25,7 +26,7 @@ const COLS = (): Col[] => {
   return [
     { key: 'symbol', label: t('Symbol'), hint: t('The ticker; a click opens its window'), text: (v) => v.row.symbol },
     { key: 'name', label: t('Name'), hint: t('The name of the security'), text: (v) => v.row.name },
-    { key: 'marketCap', label: t('Market cap'), hint: t('Market capitalization, from Fidelity; empty when it gives none, often for funds'), text: (v) => v.row.marketCapText ?? '', value: (v) => v.row.marketCap, namedRanges: MARKET_CAP_RANGES },
+    { key: 'marketCap', label: t('Market cap'), hint: t('Market capitalization, from Fidelity; empty when it gives none, often for funds'), text: (v) => (v.row.marketCap !== undefined ? bigUsd(v.row.marketCap) : capMoney(v.row.marketCapText)), value: (v) => v.row.marketCap ?? parseCellValue(capMoney(v.row.marketCapText), 'currency'), namedRanges: MARKET_CAP_RANGES },
     { key: 'dividends', label: t('Dividends'), hint: t('How the dividends of the ticker are taxed'), text: (v) => v.tax?.text ?? '' },
     { key: 'type', label: t('Type'), hint: t('ETF, stock or other, by the security type of Fidelity'), text: (v) => type[v.row.kind], allowed: ['string'] },
     { key: 'accounts', label: t('Accounts'), hint: t('The shown accounts that hold the ticker'), text: (v) => v.row.accounts.join(', ') },
