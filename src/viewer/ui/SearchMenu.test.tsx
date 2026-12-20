@@ -106,3 +106,21 @@ test('the popover is drawn into <body>, not into the editor that holds the butto
   expect(document.querySelector('[data-search-menu]')).toBeNull();
   await act(async () => root.unmount());
 });
+
+test('menu: the search field has the keyboard focus once the box is placed, also when the + button held it (typing right after opening works)', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { SearchMenu } = await import('./SearchMenu');
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  await act(async () => root.render(<SearchMenu label="Add" groups={groups} onPick={() => undefined} />));
+  const btn = document.querySelector<HTMLButtonElement>('button')!;
+  btn.focus();
+  expect(document.activeElement).toBe(btn);
+  await act(async () => btn.click());
+  const box = document.querySelector<HTMLElement>('[data-search-menu]')!;
+  // placed (not the hidden first draw) and focused
+  expect(box.style.visibility).not.toBe('hidden');
+  expect(document.activeElement).toBe(box.querySelector('input'));
+  await act(async () => root.unmount());
+});

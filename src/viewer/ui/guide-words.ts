@@ -109,6 +109,22 @@ export function guideTopics(): GuideTopic[] {
       ],
     },
     {
+      id: 'screens-howto',
+      title: t('Screeners: from zero to your own rule'),
+      body: [
+        t('1. Open it: press 🔍 next to Summary in the tab strip. ✕ or Esc closes the panel'),
+        t('2. Try a ready screen: press ▶ on DRIPs. Positions now lists only what fits, and the row says Matches: n / total. Clear Filters next to Symbol brings everything back'),
+        t('3. Look inside: press the chevron ˅ next to a screen\'s name. You see its formula line and Matches'),
+        t('4. Add a rule: press the round + in the AND/OR row. A search box opens: click into it, type a part of a name or of a group (chow finds Chowder number, spy finds Dividend yield vs SPY, fund lists the group Fundamentals), then press Enter or click the rule. Arrows move the highlight, Esc closes'),
+        t('5. Set its numbers in the rule\'s own line. Every ready rule starts with a default: Dividend yield vs SPY at least 2x the SPY yield and at most 5%, Dividend growth 5Y from 3%, Chowder number from 10, FCF covers dividend from 1.5x, Low debt net debt/EBITDA below 2 or net debt/capital below 50%, ROE average 5y from 12%, Market cap at least $5B'),
+        t('6. Join rules: ALL (AND) wants every rule to fit, ANY (OR) wants one. + Sub-group adds a group inside, ! turns a rule around, the remove button deletes it. Example, dividend payers with a Chowder number from 10 and low debt: open a screen with ˅, press + and pick Dividend yield vs SPY (or any dividend rule), press + and pick Chowder number (keep 10), press + and pick Low debt, keep ALL (AND), read Matches'),
+        t('7. Sort and columns: the round + next to the sort arrows adds a sort, the round + next to the column chips adds a column, ✕ on a sort or a chip removes it'),
+        t('8. Save: a change is only a draft in this browser. Save as gives it your own name, Reset brings the ready screen back, Delete removes your own screens'),
+        t('9. Share: Copy share URL puts a link on the clipboard, Export saves the screen as JSON, Import loads one. Only the rules travel, never your numbers'),
+        t('10. Read the result: no data: N means the rule could not check N securities (hover it to see the symbols). Funds and Stocks above the Positions table narrow every result further'),
+      ],
+    },
+    {
       id: 'closed',
       title: t('Closed'),
       body: [
