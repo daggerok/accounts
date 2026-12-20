@@ -306,13 +306,18 @@ test('+ Rule lists the ready rules by group before the columns; a picked ready r
   await reset();
   const { act, root, expand } = await setup();
   await expand('drips');
-  const select = document.querySelector<HTMLSelectElement>('[data-screen="drips"] [data-group="n0"] [data-rule-picker] select')!;
-  expect(Array.from(select.querySelectorAll('optgroup')).map((g) => g.label)).toEqual(['Ready rules', 'Dividend rules', 'Price structure', 'Fundamentals', 'Columns']);
-  expect(Array.from(select.querySelectorAll('option')).some((o) => o.value === 'col:dripAdjUsd')).toBe(true);
+  const plus = document.querySelector<HTMLButtonElement>('[data-screen="drips"] [data-group="n0"] [data-rule-picker] button')!;
+  await act(async () => { plus.click(); });
+  const menu = document.querySelector('[data-search-menu]')!;
+  expect(Array.from(menu.querySelectorAll('[role="group"]')).map((g) => g.getAttribute('aria-label'))).toEqual(['Ready rules', 'Dividend rules', 'Price structure', 'Fundamentals', 'Columns']);
+  expect(menu.querySelector('[data-value="col:dripAdjUsd"]')).not.toBeNull();
+  const input = menu.querySelector<HTMLInputElement>('input')!;
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, 'rule:dividend_growth');
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'dividend growth');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
   });
+  await act(async () => { menu.querySelector<HTMLElement>('[data-value="rule:dividend_growth"]')!.click(); });
+  expect(document.querySelector('[data-search-menu]')).toBeNull();
   const draft = prefs.get().screenDrafts.drips!.tree;
   const added = draft.children[draft.children.length - 1]!;
   expect(added.kind === 'rule' && added.predicateKey === 'dividend_growth' && added.params).toEqual({ minConsecutiveYears: 10 });

@@ -1306,6 +1306,7 @@ export const RU: Record<string, string> = {
   'Short-term G/L': 'Краткосрочная прибыль',
   'Long-term G/L': 'Долгосрочная прибыль',
   'Search': 'Поиск',
+  'No match': 'Ничего не найдено',
   'Export: the rows as a CSV file': 'Экспорт: строки в файл CSV',
   'Lots': 'Лоты',
   'Date Sold': 'Дата продажи',

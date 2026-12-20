@@ -1,7 +1,7 @@
 import type { FilterParams } from '../../shared/filter-tree';
 import { t } from '../app/i18n';
 import { COLUMN_RULE, defaultParams, namedRules, type NamedRule } from '../app/screen-predicates';
-import { roundClass } from './Pills';
+import { SearchMenu, type MenuGroup } from './SearchMenu';
 import { columnLabel, COLUMNS } from './position-cols';
 
 /** the columns a rule can filter */
@@ -22,23 +22,9 @@ export function RulePicker({ onPick }: { onPick: (rule: PickedRule) => void }) {
     else { const r = rules.find((x) => x.key === v.slice(5)); if (r && r.supported) onPick({ predicateKey: r.key, params: defaultParams(r) }); }
   };
   const hint = t('Add a rule to this group: a ready rule or the filter of a column');
-  return (
-    <span className={`relative ${roundClass(false)}`} title={hint} data-rule-picker>
-      <svg viewBox="0 0 12 12" width="14" height="14" aria-hidden="true"><path d="M6 2v8M2 6h8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
-      <select aria-label={label} title={hint} className="absolute inset-0 h-full w-full cursor-pointer rounded-full opacity-0" value="" onChange={(e) => { if (e.target.value) pick(e.target.value); }}>
-        <option value="" disabled hidden>{label}</option>
-        {GROUPS().map(([g, title]) => {
-          const list = rules.filter((r) => r.group === g);
-          return list.length === 0 ? null : (
-            <optgroup key={g} label={title}>
-              {list.map((r) => <option key={r.key} value={`rule:${r.key}`} title={r.supported ? r.hint : r.reason ?? r.label} disabled={!r.supported}>{r.label}</option>)}
-            </optgroup>
-          );
-        })}
-        <optgroup label={t('Columns')}>
-          {FILTER_KEYS().map((k) => <option key={k} value={`col:${k}`}>{columnLabel(k)}</option>)}
-        </optgroup>
-      </select>
-    </span>
-  );
+  const groups: MenuGroup[] = [
+    ...GROUPS().map(([g, title]) => ({ label: title, items: rules.filter((r) => r.group === g).map((r) => ({ value: `rule:${r.key}`, label: r.label, title: r.supported ? r.hint : r.reason ?? r.label, disabled: !r.supported })) })).filter((g) => g.items.length > 0),
+    { label: t('Columns'), items: FILTER_KEYS().map((k) => ({ value: `col:${k}`, label: columnLabel(k) })) },
+  ];
+  return <span data-rule-picker className="inline-flex"><SearchMenu label={label} hint={hint} groups={groups} onPick={pick} /></span>;
 }

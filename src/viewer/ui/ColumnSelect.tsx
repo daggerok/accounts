@@ -1,6 +1,7 @@
 /// <reference lib="esnext" />
 import { columnLabel } from './position-cols';
-import { roundClass } from './Pills';
+import { t } from '../app/i18n';
+import { SearchMenu } from './SearchMenu';
 
 // The look of every field of the Screens editor (owner 2026-12-15: "very non modern styled", "very low quality"): a soft filled
 // rounded box with a hairline inset ring and a brand ring on focus, no native border
@@ -11,20 +12,10 @@ export const valueWidth = (type: string): string => (type === 'string' ? 'w-56 m
 
 // A pick of a column by its name (the Screens editor, three times: add a filter, the sort column, add a shown column): a
 // native select that shows `placeholder` and calls onPick with the key; with `value` it shows that column instead
-// `plus` draws a round + button instead of the box (owner 2026-12-15: "we should see circled button +"): the select is laid
-// over it with no color, so a click still opens the native list of columns and the label is its tooltip and name
+// `plus` draws a round + button instead of the box (owner 2026-12-15: "we should see circled button +") that opens a searchable
+// list of columns (SearchMenu)
 export function ColumnSelect({ label, hint, keys, value, placeholder, plus, onPick }: { label: string; hint?: string; keys: readonly string[]; value?: string; placeholder?: string; plus?: boolean; onPick: (key: string) => void }) {
-  if (plus) {
-    return (
-      <span className={`relative ${roundClass(false)}`} title={hint ?? label}>
-        <svg viewBox="0 0 12 12" width="14" height="14" aria-hidden="true"><path d="M6 2v8M2 6h8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
-        <select aria-label={label} title={hint ?? label} className="absolute inset-0 h-full w-full cursor-pointer rounded-full opacity-0" value="" onChange={(e) => { if (e.target.value) onPick(e.target.value); }}>
-          <option value="" disabled hidden>{label}</option>
-          {keys.map((k) => <option key={k} value={k}>{columnLabel(k)}</option>)}
-        </select>
-      </span>
-    );
-  }
+  if (plus) return <SearchMenu label={label} hint={hint} groups={[{ label: t('Columns'), items: keys.map((k) => ({ value: k, label: columnLabel(k) })) }]} onPick={onPick} />;
   // the native arrow is dropped for one that matches the theme
   return (
     <span className="relative inline-flex items-center">
