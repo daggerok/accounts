@@ -4,9 +4,9 @@
 // read, and the money formulas over them. Framework free
 
 /** the columns the fundamentals rules read, index 0 the latest fiscal year; a value that is not a number is null */
-export interface AnnualRows { end: string[]; revenue: Array<number | null>; netIncome: Array<number | null>; fcf: Array<number | null>; debt: Array<number | null>; cash: Array<number | null> }
+export interface AnnualRows { end: string[]; revenue: Array<number | null>; netIncome: Array<number | null>; fcf: Array<number | null>; debt: Array<number | null>; cash: Array<number | null>; equity: Array<number | null> }
 
-const NUMBER_COLUMNS = ['revenue', 'netIncome', 'fcf', 'debt', 'cash'] as const;
+const NUMBER_COLUMNS = ['revenue', 'netIncome', 'fcf', 'debt', 'cash', 'equity'] as const;
 
 /** `annual` of a compounders-scores ticker file ({fields, rows}); null for another shape or no rows. The columns are found by
  * name, so a column added or moved in the file changes nothing; a column that is absent is all nulls */
@@ -59,4 +59,27 @@ export function maxDrawdownPct(oldestFirst: number[]): number {
     if (peak > 0) worst = Math.max(worst, ((peak - v) / peak) * 100);
   });
   return worst;
+}
+
+/** net debt over capital (net debt plus equity) of the latest fiscal year, in percent; at or below 0 when cash covers the debt;
+ * null when a value is missing or the capital is at or below zero (equity eaten by losses or buybacks leaves no capital to compare) */
+export function netDebtToCapitalPct(a: AnnualRows | undefined): number | null {
+  const d = a?.debt[0], c = a?.cash[0], e = a?.equity[0];
+  if (!known(d) || !known(c) || !known(e)) return null;
+  const nd = d - c;
+  const capital = nd + e;
+  return capital > 0 ? (nd / capital) * 100 : null;
+}
+
+/** the average ROE of the last `years` fiscal years in percent: net income over the year-end equity of each year; null when a
+ * value is missing or any equity is at or below zero */
+export function roeAvgPct(a: AnnualRows, years: number): number | null {
+  if (years < 1) return null;
+  let sum = 0;
+  for (let i = 0; i < years; i += 1) {
+    const ni = a.netIncome[i], e = a.equity[i];
+    if (!known(ni) || !known(e) || e <= 0) return null;
+    sum += (ni / e) * 100;
+  }
+  return sum / years;
 }

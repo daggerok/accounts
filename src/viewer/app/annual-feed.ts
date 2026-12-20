@@ -116,15 +116,17 @@ function rowsFromCache(x: unknown): AnnualRows | null {
   const end = strings(d.end);
   if (end.length !== d.end.length) return null;
   const revenue = numbers(d.revenue, end.length), netIncome = numbers(d.netIncome, end.length), fcf = numbers(d.fcf, end.length);
-  const debt = numbers(d.debt, end.length), cash = numbers(d.cash, end.length);
-  return revenue && netIncome && fcf && debt && cash ? { end, revenue, netIncome, fcf, debt, cash } : null;
+  const debt = numbers(d.debt, end.length), cash = numbers(d.cash, end.length), equity = numbers(d.equity, end.length);
+  return revenue && netIncome && fcf && debt && cash && equity ? { end, revenue, netIncome, fcf, debt, cash, equity } : null;
 }
 
-export const annualToJson = (s: AnnualState): string => JSON.stringify({ v: 1, ...s });
+/** 2 since the equity column (owner 2026-12-20, ROE average and Low debt): an older cache has no equity, so it is read again at once */
+export const ANNUAL_CACHE_V = 2;
+export const annualToJson = (s: AnnualState): string => JSON.stringify({ v: ANNUAL_CACHE_V, ...s });
 export function annualFromJson(text: string | null): AnnualState | null {
   try {
     const d = JSON.parse(text ?? '') as Record<string, unknown> | null;
-    if (!d || d.v !== 1 || typeof d.loadedAt !== 'number' || !Number.isFinite(d.loadedAt)) return null;
+    if (!d || d.v !== ANNUAL_CACHE_V || typeof d.loadedAt !== 'number' || !Number.isFinite(d.loadedAt)) return null;
     const entries: Record<string, AnnualRows> = {};
     const raw = d.entries && typeof d.entries === 'object' && !Array.isArray(d.entries) ? (d.entries as Record<string, unknown>) : {};
     Object.keys(raw).forEach((k) => { const a = rowsFromCache(raw[k]); if (a) entries[k] = a; });

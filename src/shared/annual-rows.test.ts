@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 // The annual numbers and their formulas (plan composable-screener, step 4); every number is made up
 import { expect, test } from 'bun:test';
-import { cagrPct, covPct, maxDrawdownPct, parseAnnual, yoyPct } from './annual-rows';
+import { cagrPct, covPct, maxDrawdownPct, netDebtToCapitalPct, parseAnnual, roeAvgPct, yoyPct, type AnnualRows } from './annual-rows';
 
 test('yoyPct: growth of one year, none from a base at or below zero', () => {
   expect(yoyPct(110, 100)).toBeCloseTo(10, 9);
@@ -32,8 +32,9 @@ test('maxDrawdownPct: the largest fall from the best so far', () => {
 });
 
 test('parseAnnual: columns by name, newest first, a missing column is nulls, another shape is null', () => {
-  const a = parseAnnual({ annual: { fields: ['end', 'revenue', 'netIncome', 'fcf', 'debt', 'cash'], rows: [['2025-12-31', 110, 10, 8, 50, 20], ['2024-12-31', 100, 9, 7, 45, 25]] } })!;
+  const a = parseAnnual({ annual: { fields: ['end', 'revenue', 'netIncome', 'fcf', 'debt', 'cash', 'equity'], rows: [['2025-12-31', 110, 10, 8, 50, 20, 80], ['2024-12-31', 100, 9, 7, 45, 25, 75]] } })!;
   expect(a.revenue).toEqual([110, 100]);
+  expect(a.equity).toEqual([80, 75]);
   expect(a.fcf).toEqual([8, 7]);
   expect(a.end).toEqual(['2025-12-31', '2024-12-31']);
   expect(parseAnnual({ quarters: {} })).toBeNull();
@@ -42,4 +43,22 @@ test('parseAnnual: columns by name, newest first, a missing column is nulls, ano
   const b = parseAnnual({ annual: { fields: ['end', 'revenue', 'grossProfit'], rows: [['2025-12-31', 'x', 1], ['2024-12-31', null, 2]] } })!;
   expect(b.revenue).toEqual([null, null]);
   expect(b.cash).toEqual([null, null]);
+  expect(b.equity).toEqual([null, null]);
+});
+
+const rows = (over: Partial<AnnualRows>): AnnualRows => ({ end: [], revenue: [], netIncome: [], fcf: [], debt: [], cash: [], equity: [], ...over });
+
+test('netDebtToCapitalPct: net debt over net debt plus equity of the latest year; no capital or a missing value is null', () => {
+  expect(netDebtToCapitalPct(rows({ debt: [60], cash: [10], equity: [100] }))).toBeCloseTo(33.33, 2);
+  expect(netDebtToCapitalPct(rows({ debt: [10], cash: [60], equity: [100] }))).toBeCloseTo(-100, 5); // net cash: -50 / 50
+  expect(netDebtToCapitalPct(rows({ debt: [60], cash: [10], equity: [-80] }))).toBeNull();
+  expect(netDebtToCapitalPct(rows({ debt: [60], cash: [null], equity: [100] }))).toBeNull();
+  expect(netDebtToCapitalPct(undefined)).toBeNull();
+});
+
+test('roeAvgPct: the average of net income over year-end equity; equity at or below 0 or a gap is null', () => {
+  expect(roeAvgPct(rows({ netIncome: [12, 14, 10], equity: [100, 100, 100] }), 3)).toBeCloseTo(12, 5);
+  expect(roeAvgPct(rows({ netIncome: [12, 14, 10], equity: [100, 0, 100] }), 3)).toBeNull();
+  expect(roeAvgPct(rows({ netIncome: [12, 14], equity: [100, 100] }), 3)).toBeNull();
+  expect(roeAvgPct(rows({ netIncome: [12], equity: [100] }), 0)).toBeNull();
 });

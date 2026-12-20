@@ -7,7 +7,7 @@ import type { Position } from '../../shared/model';
 import { flattenRules, type FilterGroupNode, type FilterParams, type FilterRegistry, type FilterRuleNode, type PredicateDefinition, type RuleResult, type RuleState } from '../../shared/filter-tree';
 import { isDowntrend, isSteady, isUptrend, threeOf } from '../../shared/candle-structure';
 import { isK1 } from '../../shared/k1';
-import { cagrPct, covPct, maxDrawdownPct as drawdownPct, yoyPct, type AnnualRows } from '../../shared/annual-rows';
+import { cagrPct, covPct, maxDrawdownPct as drawdownPct, netDebtToCapitalPct, roeAvgPct, yoyPct, type AnnualRows } from '../../shared/annual-rows';
 import { kindOf } from '../../shared/security-kind';
 import { rowDripAdjUsd } from './drip';
 import { cellTest, compile, type ColumnType, type TypedColumn } from '../../shared/typed-columns';
@@ -283,6 +283,93 @@ export function namedRules(): NamedRule[] {
       if (yes >= need) return { state: 'match' };
       if (yes + unknown.length < need) return { state: 'fail' };
       return { state: 'missing', missing: unknown };
+    }),
+    // the Hamlin dividend growth conditions (owner 2026-12-20), one rule each, to be joined in a screen as the owner likes
+    make({
+      key: 'dividend_yield_vs_spy', label: t('Dividend yield vs SPY'), group: 'dividends', needs: ['criteria'],
+      hint: t('Dividend yield vs SPY: the dividend yield is at least the chosen multiple of the SPY yield (the ETFs hub) and at most the upper limit, which catches yield traps; a REIT may go above the limit'),
+      params: [
+        { key: 'minSpyMultiple', label: t('Times SPY at least'), hint: t('The yield must be at least this many times the SPY dividend yield'), kind: 'number', default: 2, presets: [1.5, 2], unit: '×', min: 0, step: 0.1 },
+        { key: 'maxYieldPct', label: t('Yield up to, %'), hint: t('Also ask that the yield is at most this: a very high yield is often a trap; off = not asked'), kind: 'optional-number', default: 5, onValue: 5, unit: '%', step: 0.5 },
+        { key: 'reitNoMax', label: t('REIT above the limit'), hint: t('A REIT pays out most of its income by law, so its yield may be above the upper limit'), kind: 'boolean', default: true },
+      ],
+      text: (q) => {
+        const s = t('Yield >= {n}× SPY', { n: num(q.minSpyMultiple, 2) });
+        return on(q.maxYieldPct) ? s + t(', <= {n}%', { n: q.maxYieldPct }) : s;
+      },
+    }, (p, q) => {
+      const y = field(p, 'dividendYield');
+      if (y === undefined) return { state: 'missing', missing: [t('Dividend yield')] };
+      const spy = p.buy?.spyYield;
+      const parts: Array<[string, boolean | null]> = [[t('SPY dividend yield'), spy === undefined ? null : y >= num(q.minSpyMultiple, 2) * spy]];
+      const capped = on(q.maxYieldPct) && !(fieldText(p, 'businessType') === 'reit' && q.reitNoMax !== false);
+      if (capped) parts.push([t('Dividend yield'), y <= (q.maxYieldPct as number)]);
+      return byParts(parts);
+    }),
+    make({
+      key: 'dividend_growth_5y', label: t('Dividend growth 5Y'), group: 'dividends', needs: ['criteria'],
+      hint: t('Dividend growth 5Y: the dividend per share grew at least this much a year over 5 years (Stocks), at least the inflation'),
+      params: [{ key: 'minGrowth5YPct', label: t('Growth 5Y at least, %'), hint: t('Yearly dividend growth over 5 years: 3 is about the inflation, 6 to 9 is the ideal'), kind: 'number', default: 3, presets: [3, 6], unit: '%', step: 0.5 }],
+      text: (q) => t('Dividend growth 5Y >= {n}%', { n: num(q.minGrowth5YPct, 3) }),
+    }, (p, q) => byParts([[t('Dividend growth 5Y'), atLeast(field(p, 'dividendGrowth5y') ?? null, num(q.minGrowth5YPct, 3))]])),
+    make({
+      key: 'chowder_number', label: t('Chowder number'), group: 'dividends', needs: ['criteria'],
+      hint: t('Chowder number: the dividend yield plus the 5-year dividend growth (Stocks) is at least this, for example 3% yield and 7% growth make 10'),
+      params: [{ key: 'minChowder', label: t('Chowder at least'), hint: t('Yield plus 5-year dividend growth, in points: 10 is the bar, 12 and more is better'), kind: 'number', default: 10, presets: [10, 12], step: 0.5 }],
+      text: (q) => t('Chowder >= {n}', { n: num(q.minChowder, 10) }),
+    }, (p, q) => byParts([[t('Chowder number'), atLeast(field(p, 'chowder5y') ?? null, num(q.minChowder, 10))]])),
+    make({
+      key: 'fcf_covers_dividend', label: t('FCF covers dividend'), group: 'dividends', needs: ['criteria'],
+      hint: t('FCF covers dividend: free cash flow is at least this many times the dividends, so 1.5x means at most 67% of it is paid out. Stocks judges each business by its own payout: net income for banks, insurers, utilities and BDCs, FFO for REITs'),
+      params: [{ key: 'minCoverage', label: t('Covered at least, times'), hint: t('Cash flow over the dividends: 1.5 leaves a margin for growth and bad years'), kind: 'number', default: 1.5, presets: [1.5, 2], unit: '×', min: 0.1, step: 0.1 }],
+      text: (q) => t('FCF covers dividend >= {n}×', { n: num(q.minCoverage, 1.5) }),
+    }, (p, q) => {
+      const payout = field(p, 'payoutForType');
+      return byParts([[t('Payout for the business type'), payout === undefined ? null : payout > 0 && 100 / payout >= num(q.minCoverage, 1.5)]]);
+    }),
+    make({
+      key: 'low_debt', label: t('Low debt'), group: 'fundamentals', needs: ['criteria', 'annual'],
+      hint: t('Low debt: net debt to EBITDA below the first number (Stocks) or net debt to capital below the second (the last fiscal year: debt minus cash over that plus equity); either one is enough, for banks and insurers often only the second exists'),
+      params: [
+        { key: 'maxNetDebtToEbitda', label: t('Net debt / EBITDA below'), hint: t('Years of EBITDA that would repay the net debt'), kind: 'number', default: 2, presets: [1, 2], unit: '×', min: 0, step: 0.5 },
+        { key: 'maxNetDebtToCapitalPct', label: t('Net debt / capital below, %'), hint: t('Also pass when net debt is below this share of net debt plus equity; off = not asked'), kind: 'optional-number', default: 50, onValue: 50, unit: '%', step: 5 },
+      ],
+      text: (q) => {
+        const s = t('Net debt / EBITDA < {n}', { n: num(q.maxNetDebtToEbitda, 2) });
+        return on(q.maxNetDebtToCapitalPct) ? s + t(' or / capital < {n}%', { n: q.maxNetDebtToCapitalPct }) : s;
+      },
+    }, (p, q) => {
+      const na = notStock(p);
+      if (na) return na;
+      const ebitda = field(p, 'netDebtToEbitda');
+      const parts: Array<[string, boolean | null]> = [[t('Net debt / EBITDA'), ebitda === undefined ? null : ebitda < num(q.maxNetDebtToEbitda, 2)]];
+      if (on(q.maxNetDebtToCapitalPct)) { const cap = netDebtToCapitalPct(p.annual); parts.push([t('Net debt / capital'), cap === null ? null : cap < q.maxNetDebtToCapitalPct]); }
+      // either part is enough: a true part matches, else an unknown part leaves it missing, else it fails
+      if (parts.some(([, v]) => v === true)) return { state: 'match' };
+      const unknown = parts.filter(([, v]) => v === null).map(([name]) => name);
+      return unknown.length ? { state: 'missing', missing: unknown } : { state: 'fail' };
+    }),
+    make({
+      key: 'roe_avg', label: t('ROE average'), group: 'fundamentals', needs: ['annual'],
+      hint: t('ROE average: net income over the equity at the end of each of the last fiscal years, averaged, is at least this; a year with equity at or below 0 leaves it without a value'),
+      params: [
+        yearsParam(),
+        { key: 'minRoePct', label: t('ROE at least, %'), hint: t('Low teens or higher is a sign of a good business: 12 or 13'), kind: 'number', default: 12, presets: [12, 15], unit: '%', step: 1 },
+      ],
+      text: (q) => t('ROE {n}Y avg >= {m}%', { n: yearsOf(q.lookbackYears), m: num(q.minRoePct, 12) }),
+    }, (p, q) => onAnnual(p, (a) => {
+      const n = yearsOf(q.lookbackYears);
+      const avg = roeAvgPct(a, n);
+      return byParts([[t('ROE {n}Y', { n }), atLeast(avg, num(q.minRoePct, 12))]]);
+    })),
+    make({
+      key: 'market_cap_min', label: t('Market cap at least'), group: 'fundamentals', needs: ['criteria'],
+      hint: t('Market cap at least: the company is worth at least this many billions of dollars (Stocks), a stand-in for a large and mid cap index such as the Russell 1000'),
+      params: [{ key: 'minMarketCapB', label: t('Market cap at least, $B'), hint: t('Market value of all shares in billions of dollars'), kind: 'number', default: 5, presets: [2, 5, 10], unit: '$B', min: 0, step: 1 }],
+      text: (q) => t('Market cap >= ${n}B', { n: num(q.minMarketCapB, 5) }),
+    }, (p, q) => {
+      const cap = field(p, 'marketCap');
+      return byParts([[t('Market cap'), cap === undefined ? null : cap >= num(q.minMarketCapB, 5) * 1e9]]);
     }),
   ];
 }

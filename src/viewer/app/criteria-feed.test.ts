@@ -61,3 +61,15 @@ test('withBuy puts the entry and the texts of the page language on held position
   expect(withBuy(ps, s, 'ru')[0]!.buy!.stops).toBe('🪤 Демо-стоп');
   expect(en[2]!.buy).toBeUndefined();
 });
+
+test('SPY of the ETFs file is read whether held or not and its dividend yield goes on every entry (rule Dividend yield vs SPY)', async () => {
+  const etfs = { ...FILE, fields: ['ticker', 'dividendYield'], rows: [['SPY', 1.2], ['DEMOETF', 3]] };
+  const s = await loadCriteria(['Demo'], fetcher({ [STOCKS_CRITERIA_URL]: FILE, [ETFS_CRITERIA_URL]: etfs }), 1000, null);
+  expect(Object.keys(s.etfs!.entries)).toEqual(['SPY']);
+  expect(s.asked).toEqual(['Demo']);
+  const out = withBuy([pos('Demo')], s, 'en');
+  expect(out[0]!.buy!.spyYield).toBe(1.2);
+  const noSpy = await loadCriteria(['Demo'], fetcher({ [STOCKS_CRITERIA_URL]: FILE }), 1000, null);
+  expect(withBuy([pos('Demo')], noSpy, 'en')[0]!.buy!.spyYield).toBeUndefined();
+  expect(criteriaFromJson(criteriaToJson(s).replace('"v":2', '"v":1'))).toBeNull(); // an older cache has no SPY: read again
+});
