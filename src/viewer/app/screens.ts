@@ -246,18 +246,18 @@ export function asBefore(v: unknown): ScreenBefore {
   return { on: b.on.filter((x): x is string => typeof x === 'string'), sort: { key: b.sort.key, dir: b.sort.dir } };
 }
 
-/** the keys Clear Filters sets: no search, no filters, no tree (never the Funds and Stocks of the Positions head card,
+/** the keys Clear Filters sets: no search, no filters, no tree, no pick and the AND mode again (an OR left over joined the next pick as a union) (never the Funds and Stocks of the Positions head card,
  * `positionsOf`: a view choice, not a filter); with a screen applied also the columns it turned on hidden again and the
  * sort of before (while it is still the screen's own). Without a record (applied before it was kept) the screen's columns that the
  * standard view hides go and the sort becomes the standard one */
 export function clearedView(p: Pick<Prefs, 'screensOwn' | 'screenDrafts' | 'screenBefore' | 'tab' | 'search' | 'filters' | 'sort' | 'hidden' | 'screenTree'> & { screenShared?: SharedScreen | null; screenPick?: string[]; screenOp?: ScreenOp }, standard: Look): Partial<Prefs> {
   const shown = appliedScreens(p.screensOwn, p.screenDrafts, p, p.screenShared ?? null, p.screenPick ?? [], p.screenOp ?? 'AND');
-  if (!shown) return { search: '', filters: {}, screenTree: null, screenPick: [] };
+  if (!shown) return { search: '', filters: {}, screenTree: null, screenPick: [], screenOp: 'AND' };
   const def = shown.def;
   const before = p.screenBefore ?? { on: def.show.filter((k) => standard.hidden.indexOf(k) >= 0), sort: standard.sort };
   const ownSort = def.sort !== null && p.sort.key === def.sort.key && p.sort.dir === def.sort.dir;
   return {
-    search: '', filters: {}, screenTree: null, screenBefore: null, screenPick: [],
+    search: '', filters: {}, screenTree: null, screenBefore: null, screenPick: [], screenOp: 'AND',
     hidden: p.hidden.concat(before.on.filter((k) => p.hidden.indexOf(k) < 0)),
     sort: ownSort ? { key: before.sort.key, dir: before.sort.dir } : p.sort,
   };

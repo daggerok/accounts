@@ -235,6 +235,7 @@ test('pills select several screens: a second one joins them with ALL, the switch
   await act(async () => { setPrefs(clearedView(prefs.get(), DEFAULT_PREFS)); });
   expect(prefs.get().screenPick).toEqual([]);
   expect(prefs.get().screenTree).toBeNull();
+  expect(prefs.get().screenOp).toBe('AND');
   await reset();
   await act(async () => root.unmount());
 });

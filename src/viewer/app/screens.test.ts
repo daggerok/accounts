@@ -147,7 +147,7 @@ test('Clear Filters with a screen applied and no record kept hides the screen co
 
 test('Clear Filters with no screen applied only clears the search and the filters', () => {
   const plain = { tab: 'positions' as const, search: '', filters: { symbol: 'a' }, sort: { key: 'symbol', dir: 1 as const }, hidden: ['beta'], screensOwn: [], screenDrafts: {}, screenBefore: null, screenTree: null };
-  expect(clearedView(plain, std)).toEqual({ search: '', filters: {}, screenTree: null, screenPick: [] });
+  expect(clearedView(plain, std)).toEqual({ search: '', filters: {}, screenTree: null, screenPick: [], screenOp: 'AND' });
 });
 
 test('a screen with no sort leaves the sort of the page alone: applied, compared, cleared (owner 2026-12-15: remove sort order)', () => {
@@ -441,4 +441,11 @@ test('pillGroups: ready first, then Hamlin, then Bahnsen; own and shared screens
   expect(groups[2]!.screens.map((s) => s.id)).toEqual(ATOM_IDS.slice(7));
   expect(pillGroups(READY_SCREENS().filter((s) => s.group === 'bahnsen')).map((g) => g.group)).toEqual(['bahnsen']);
   expect(pillGroups([])).toEqual([]);
+});
+
+test('Clear Filters brings the join mode back to AND, with or without a screen applied', () => {
+  const plain = { tab: 'positions' as const, search: '', filters: {}, sort: { key: 'symbol', dir: 1 as const }, hidden: [], screensOwn: [], screenDrafts: {}, screenBefore: null, screenTree: null, screenOp: 'OR' as const };
+  expect(clearedView(plain, std).screenOp).toBe('AND');
+  const applied = { ...viewOf(DRIPS_DEF, [], SORT), screensOwn: [], screenDrafts: {}, screenBefore: null, screenOp: 'OR' as const };
+  expect(clearedView(applied, std).screenOp).toBe('AND');
 });
