@@ -9,7 +9,7 @@ import { TimeframeMenu } from './TimeframeMenu';
 
 // The head card of Closed (owner 2026-12-19, like Trader+ Closed Positions): the title and how many positions the timeframe
 // closed, and in the one head line (owner 2026-12-19) the filter icon, the search box, the Timeframe dropdown (ui/TimeframeMenu.tsx) and
-// the count right after the title, Funds and Stocks and Export at the right end; the line "Total realized G/L, Short-term
+// the count right after the title, Export and then Funds and Stocks at the right end; the line "Total realized G/L, Short-term
 // G/L, Long-term G/L" in green or red comes under it. It only draws
 const Money = ({ label, v, attr }: { label: string; v: number; attr: string }) => <span>{label} <span className={`num font-medium ${tone(v)}`} {...{ [attr]: true }}>{signedUsd(v)}</span></span>;
 
@@ -30,10 +30,10 @@ export function ClosedHeadCard({ count, totals, kind, onKind, query, onQuery, fr
           <span className="text-sm text-muted" data-closed-count>{t('Positions: {n}', { n: count })}</span>
         </>}
         tools={<>
-          <KindFilter value={kind} label={t('Closed of')} title={t('Funds and Stocks choose which closed securities are listed; the kind comes from Positions, so a security no account holds any more shows only with both chips on or both off')} onChange={onKind} />
           <button type="button" className="flex items-center gap-1 text-xs text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white" onClick={onExport} title={t('Export: the rows as a CSV file')} data-closed-export>
             <span className="h-4 w-4"><ExportIcon /></span>{t('Export')}
           </button>
+          <KindFilter value={kind} label={t('Closed of')} title={t('Funds and Stocks choose which closed securities are listed; the kind comes from Positions, so a security no account holds any more shows only with both chips on or both off')} onChange={onKind} />
         </>} />
       <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm" data-closed-line>
         <Money label={t('Total realized G/L')} v={totals.total} attr="data-closed-total" />
