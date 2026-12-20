@@ -13,7 +13,7 @@ import { TICKER_ALIASES } from '../../shared/ticker-forms';
 const WATCHLIST_SKIP = ['SPAXX*', 'SGOV'];
 export const skipped = (symbol: string): boolean => WATCHLIST_SKIP.some((r) => (r.endsWith('*') ? symbol.startsWith(r.slice(0, -1)) : symbol === r));
 
-interface WatchRow { symbol: string; name: string; kind: 'etf' | 'stock' | 'other'; marketCap?: number; marketCapText?: string; accounts: string[] }
+export interface WatchRow { symbol: string; name: string; kind: 'etf' | 'stock' | 'other'; marketCap?: number; marketCapText?: string; accounts: string[] }
 
 /** the watchlist of the shown accounts: a row per ticker with the accounts holding it, the largest market cap first */
 export function watchlist(ps: readonly Position[], accounts: readonly Account[], kind: Kind): WatchRow[] {

@@ -94,6 +94,7 @@ Live: https://daggerok.github.io/accounts/
 
 **Watchlists**
 - Reports Watchlist, Investments, Dividends, DRIPs with ETFs, Stocks, Qualified and Ordinary chips
+- The Watchlist table is typed like Positions: sort by a click on a name, a filter box under every name, market cap classes
 - ⬇ Export of the watchlist as text, TradingView list, CSV or clipboard
 
 **Taxes**
@@ -175,6 +176,7 @@ Live: https://daggerok.github.io/accounts/
 
 **Списки наблюдения**
 - Отчёты Watchlist, Investments, Dividends, DRIPs с чипами ETFs, Stocks, Qualified и Ordinary
+- Таблица Watchlist как Positions: сортировка кликом по названию, поле фильтра под каждым названием, классы капитализации
 - ⬇ Экспорт списка: текст, список TradingView, CSV или буфер обмена
 
 **Налоги**
