@@ -406,6 +406,12 @@ export function namedRules(): NamedRule[] {
       text: (q) => t('Interest coverage >= {n}×', { n: num(q.minInterestCoverage, 5) }),
     }, (p, q) => { const v = interestCoverageOf(p); return byParts([[t('Interest coverage'), v === undefined ? null : v >= num(q.minInterestCoverage, 5)]]); }),
     make({
+      key: 'forward_pe_max', label: t('Forward P/E up to'), group: 'fundamentals', needs: ['criteria'],
+      hint: t('Forward P/E up to: the price over the earnings expected next year (Stocks) is at most this; a fund, a stock without the number or with a loss (no positive P/E) is no data'),
+      params: [{ key: 'maxForwardPe', label: t('Forward P/E up to'), hint: t('Price over the expected earnings: 18 is a fair price for a steady business'), kind: 'number', default: 18, presets: [18, 25], unit: '×', min: 0, step: 1 }],
+      text: (q) => t('Forward P/E <= {n}', { n: num(q.maxForwardPe, 18) }),
+    }, (p, q) => { const v = field(p, 'forwardPe'); return byParts([[t('Forward P/E'), v === undefined || v <= 0 ? null : v <= num(q.maxForwardPe, 18)]]); }),
+    make({
       key: 'low_beta', label: t('Low beta'), group: 'fundamentals', needs: [],
       hint: t('Low beta: the beta of the security (the betas read once a day from Fidelity) is at most this; a row without a beta is no data'),
       params: [{ key: 'maxBeta', label: t('Beta up to'), hint: t('Below 1 moves less than the market: 0.85 is a calm holding'), kind: 'number', default: 0.85, presets: [0.85, 1], min: 0, step: 0.05 }],

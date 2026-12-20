@@ -85,7 +85,7 @@ test('ruleLabel and the needs of a tree', () => {
 
 test('every rule and param has hints, Russian lines, and defaults for the params that are not optional', () => {
   const rules = namedRules();
-  expect(rules.map((r) => r.key)).toEqual(['drips', 'dividends_trap', 'k1_partnership', 'dividend_growth', 'uptrend_hh_hl', 'downtrend_lh_ll', 'steady_consolidation', 'revenue_growth', 'stable_revenue', 'fcf_growth', 'stable_fcf', 'fundamental_dividend_trap', 'dividend_yield_vs_spy', 'dividend_growth_5y', 'chowder_number', 'fcf_covers_dividend', 'low_debt', 'roe_avg', 'roic_min', 'market_cap_min', 'payout_ratio_max', 'net_debt_to_ebitda_max', 'interest_coverage_min', 'low_beta']);
+  expect(rules.map((r) => r.key)).toEqual(['drips', 'dividends_trap', 'k1_partnership', 'dividend_growth', 'uptrend_hh_hl', 'downtrend_lh_ll', 'steady_consolidation', 'revenue_growth', 'stable_revenue', 'fcf_growth', 'stable_fcf', 'fundamental_dividend_trap', 'dividend_yield_vs_spy', 'dividend_growth_5y', 'chowder_number', 'fcf_covers_dividend', 'low_debt', 'roe_avg', 'roic_min', 'market_cap_min', 'payout_ratio_max', 'net_debt_to_ebitda_max', 'interest_coverage_min', 'forward_pe_max', 'low_beta']);
   rules.forEach((r) => {
     expect(r.hint.length).toBeGreaterThan(0);
     expect(RU[r.label]).toBeTruthy();
@@ -174,7 +174,7 @@ test('the fundamentals rules: labels in the formula, the annual feed as their ne
   const group = { id: 'n0', kind: 'group' as const, combinator: 'OR' as const, children: [rule('stable_fcf'), rule('fundamental_dividend_trap')] };
   expect(treeNeeds(group)).toEqual(['annual', 'criteria']);
   // Market cap at least reads only the criteria file, it is in this group for the picker
-  expect(namedRules().filter((r) => r.group === 'fundamentals' && !['market_cap_min', 'net_debt_to_ebitda_max', 'interest_coverage_min', 'low_beta'].includes(r.key)).every((r) => r.needs.indexOf('annual') >= 0)).toBe(true);
+  expect(namedRules().filter((r) => r.group === 'fundamentals' && !['market_cap_min', 'net_debt_to_ebitda_max', 'interest_coverage_min', 'forward_pe_max', 'low_beta'].includes(r.key)).every((r) => r.needs.indexOf('annual') >= 0)).toBe(true);
 });
 
 // ---- the Hamlin dividend growth rules (owner 2026-12-20), every number made up ----
@@ -194,6 +194,15 @@ test('dividend_yield_vs_spy: at least the multiple of SPY, at most the cap, a RE
   expect(run('dividend_yield_vs_spy', y(3))).toEqual({ state: 'missing', missing: ['SPY dividend yield'] });
   expect(run('dividend_yield_vs_spy', y(7))).toEqual({ state: 'fail' }); // above the cap fails even without SPY
   expect(run('dividend_yield_vs_spy', base())).toEqual({ state: 'missing', missing: ['Dividend yield'] });
+});
+
+test('forward_pe_max reads forwardPe from the buy fields; none, a fund or a loss is no data', () => {
+  const f = (fields: Record<string, number>) => base(buy(fields));
+  expect(run('forward_pe_max', f({ forwardPe: 18 })).state).toBe('match');
+  expect(run('forward_pe_max', f({ forwardPe: 18.5 })).state).toBe('fail');
+  expect(run('forward_pe_max', f({ forwardPe: 22 }), { maxForwardPe: 25 }).state).toBe('match');
+  expect(run('forward_pe_max', f({ forwardPe: -4 }))).toEqual({ state: 'missing', missing: ['Forward P/E'] });
+  expect(run('forward_pe_max', base())).toEqual({ state: 'missing', missing: ['Forward P/E'] });
 });
 
 test('dividend_growth_5y, chowder_number, fcf_covers_dividend and market_cap_min read one criteria field each', () => {
@@ -253,6 +262,7 @@ test('the labels of the Hamlin rules carry their numbers', () => {
   expect(lab('low_debt')).toBe('Net debt / EBITDA < 2 or / capital < 50%');
   expect(lab('roe_avg')).toBe('ROE 5Y avg >= 12%');
   expect(lab('roic_min')).toBe('ROIC >= 10%');
+  expect(lab('forward_pe_max')).toBe('Forward P/E <= 18');
   expect(lab('market_cap_min', { minMarketCapB: 10 })).toBe('Market cap >= $10B');
   expect(treeNeeds({ id: 'n0', kind: 'group', combinator: 'AND', children: [namedRule('n1', 'low_debt'), namedRule('n2', 'roe_avg')] })).toEqual(['criteria', 'annual']);
 });
