@@ -1,7 +1,8 @@
 /// <reference lib="esnext" />
 import { useMemo } from 'react';
 import { MARKET_CAP_RANGES } from '../../shared/named-ranges';
-import { parseCellValue, type TypedColumn } from '../../shared/typed-columns';
+import { parseCellValue } from '../../shared/filter-engine';
+import type { TypedColumn } from '../../shared/typed-columns';
 import { bigUsd, capMoney } from '../app/format';
 import { lang, t } from '../app/i18n';
 import type { WatchRow } from '../app/watchlist';
