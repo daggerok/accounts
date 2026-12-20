@@ -35,16 +35,19 @@ export function TimeframeMenu({ frame, from, to, today, onFrame, onRange }: {
     </button>
   );
   return (
-    <div ref={box} className="relative flex items-center gap-1.5" data-timeframe onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false); } }}>
-      <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} data-timeframe-button
-        className="rounded-full border border-slate-300 px-3 py-1 text-xs hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-800">
-        {frameWords(frame, from, to, today)} <span aria-hidden>{open ? '⌃' : '⌄'}</span>
-      </button>
-      {frame !== DEFAULT_FRAME && (
-        <button type="button" className="grid h-5 w-5 place-items-center rounded-full bg-brand text-white dark:text-slate-900" title={t('Back to YTD')} aria-label={t('Back to YTD')} onClick={() => pick(DEFAULT_FRAME)} data-timeframe-clear>
-          <span className="h-3 w-3"><CloseIcon /></span>
+    <div ref={box} className="relative" data-timeframe onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false); } }}>
+      {/* one pill: the words and the arrow, and with a frame other than the default a quiet X inside the same pill (owner 2026-12-19: the round blue clear button beside it "looks just ugly") */}
+      <div className={`flex items-center rounded-full border text-xs ${frame === DEFAULT_FRAME ? 'border-slate-300 dark:border-slate-600' : 'border-brand'}`}>
+        <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} data-timeframe-button
+          className={`rounded-full py-1 pl-3 hover:bg-slate-100 dark:hover:bg-slate-800 ${frame === DEFAULT_FRAME ? 'pr-3' : 'pr-1.5'}`}>
+          {frameWords(frame, from, to, today)} <span aria-hidden>{open ? '⌃' : '⌄'}</span>
         </button>
-      )}
+        {frame !== DEFAULT_FRAME && (
+          <button type="button" className="mr-1 grid h-5 w-5 place-items-center rounded-full text-muted hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white" title={t('Back to YTD')} aria-label={t('Back to YTD')} onClick={() => pick(DEFAULT_FRAME)} data-timeframe-clear>
+            <span className="h-3 w-3"><CloseIcon /></span>
+          </button>
+        )}
+      </div>
       {open && (
         <div role="menu" className={`absolute left-0 top-full ${Z.over} mt-1 w-52 rounded-lg border border-slate-200 bg-white p-2 shadow-lg dark:border-slate-600 dark:bg-slate-800`} data-timeframe-panel>
           <div className="mb-1 flex items-center justify-between px-1 text-xs font-medium">
