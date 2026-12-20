@@ -4,7 +4,7 @@
 import { expect, test } from 'bun:test';
 import { RU } from './i18n/ru';
 const SORT = { key: 'marketCap', dir: -1 } as const; // the sort Positions has when the screen sets none
-import { canResetPills, resetPills, addShown, allScreens, appliedScreens, comboDef, pickAlias, NO_TRAP_DEF, TRAP_DEF, asDef, clearedView, takeBefore, appliedScreen, asDrafts, asOwn, cleanName, defOf, DRIPS_DEF, K1_DEF, dropShown, liveTree, newOwnId, READY_SCREENS, sameDef, screenApplied, splitTree, tabAlias, type Screen, type ScreenDef, ALIAS_MAX, treeOfFilters, viewOf, withDraft } from './screens';
+import { pillGroups, canResetPills, resetPills, addShown, allScreens, appliedScreens, comboDef, pickAlias, NO_TRAP_DEF, TRAP_DEF, asDef, clearedView, takeBefore, appliedScreen, asDrafts, asOwn, cleanName, defOf, DRIPS_DEF, K1_DEF, dropShown, liveTree, newOwnId, READY_SCREENS, sameDef, screenApplied, splitTree, tabAlias, type Screen, type ScreenDef, ALIAS_MAX, treeOfFilters, viewOf, withDraft } from './screens';
 import { buildRegistry, columnRule, treeNeeds } from './screen-predicates';
 import { countTree } from './screen-universe';
 import { positionColumn } from './position-columns';
@@ -68,7 +68,7 @@ test('Save as: an own screen gets the next free id, never one of a deleted scree
   expect(newOwnId([])).toBe('own-1');
   const own = [{ id: 'own-1', name: 'A', def: DRIPS_DEF }, { id: 'own-3', name: 'B', def: DRIPS_DEF }];
   expect(newOwnId(own)).toBe('own-4');
-  expect(allScreens(own).map((s) => [s.id, s.own])).toEqual([['drips', false], ['trap', false], ['no-trap', false], ['k1', false], ['quality', false], ['steady', false], ['own-1', true], ['own-3', true]]);
+  expect(allScreens(own).slice(0, 6).concat(allScreens(own).slice(-2)).map((s) => [s.id, s.own])).toEqual([['drips', false], ['trap', false], ['no-trap', false], ['k1', false], ['quality', false], ['steady', false], ['own-1', true], ['own-3', true]]);
   expect(cleanName('  Mine  ')).toBe('Mine');
   expect(cleanName('x'.repeat(60))).toHaveLength(40);
   expect(cleanName('   ')).toBe('');
@@ -95,7 +95,7 @@ test('the Positions tab takes the name of the applied screen: the ready one, an 
   expect(appliedScreen([], drafts, viewOf(drafts.drips, [], SORT))?.name).toBe('DRIPs');
   expect(appliedScreen([], drafts, view)).toBeNull();
   // Clear Filters empties the filters: no screen is applied, the tab says Positions again
-  expect(appliedScreen([], {}, { ...view, filters: {} })).toBeNull();
+  expect(appliedScreen([], {}, { ...view, filters: {}, screenTree: null })).toBeNull();
 });
 
 test('the tab text of a screen is short in both languages: a ready alias, an own name cut with an ellipsis', () => {
@@ -162,7 +162,7 @@ test('a screen with no sort leaves the sort of the page alone: applied, compared
 });
 
 test('the trap screens: Dividends Trap and No Dividends Trap are opposites on Dist. rate and Total %, K-1 in portfolio is the fourth', () => {
-  expect(READY_SCREENS().map((s) => [s.id, s.alias])).toEqual([['drips', 'DRIPs'], ['trap', 'DivTrap'], ['no-trap', 'NoTrap'], ['k1', 'K-1'], ['quality', 'QualDiv'], ['steady', 'Steady']]);
+  expect(READY_SCREENS().slice(0, 6).map((s) => [s.id, s.alias])).toEqual([['drips', 'DRIPs'], ['trap', 'DivTrap'], ['no-trap', 'NoTrap'], ['k1', 'K-1'], ['quality', 'QualDiv'], ['steady', 'Steady']]);
   expect(splitTree(TRAP_DEF.tree).filters).toEqual({});
   expect(TRAP_DEF.tree.combinator).toBe('OR');
   expect(splitTree(TRAP_DEF.tree).rest!.children.map((c) => (c as { predicateKey: string }).predicateKey)).toEqual(['dividends_trap', 'fundamental_dividend_trap']);
@@ -379,4 +379,59 @@ test('the reset button: off with nothing selected, one press empties a selection
   expect(resetPills(all.slice(0, 1))).toEqual([]);
   expect(canResetPills(all.slice(0, 3))).toBe(true);
   expect(resetPills(all.slice(0, 3))).toEqual([]);
+});
+
+// the atoms: one ready screen per criterion (Hamlin 7, Bahnsen 8), made-up rows AAA, BBB, CCC
+const ATOM_IDS = ['h-yield', 'h-growth', 'h-chowder', 'h-fcf', 'h-debt', 'h-roe', 'h-cap', 'b-yield', 'b-streak', 'b-growth', 'b-payout', 'b-leverage', 'b-coverage', 'b-beta', 'b-1099'];
+const atomOf = (id: string) => READY_SCREENS().find((s) => s.id === id)!;
+const crit = (fields: Record<string, number>) => ({ buy: { source: 'stocks', fields, flags: '', stops: '', tags: '', asOf: '', defs: [], stopDefs: [] } });
+const AAA = { ...P('AAA', 1, 3), ...crit({ dividendStreak: 6, dividendGrowth5y: 5, payoutRatio: 50, netDebtToEbitda: 1, interestCoverage: 9 }), beta: 0.6 } as unknown as Position;
+const BBB = { ...P('BBB', 1, 1), ...crit({ dividendStreak: 2, dividendGrowth5y: 2, payoutRatio: 90, netDebtToEbitda: 5, interestCoverage: 2 }), beta: 1.3 } as unknown as Position;
+const CCC = { ...P('CCC', 1, 3), ...crit({ dividendStreak: 8, dividendGrowth5y: 6, payoutRatio: 40, netDebtToEbitda: 2 }), description: 'CCC PARTNERS LP' } as unknown as Position;
+const atomHits = (id: string): string[] => [AAA, BBB, CCC].filter((p) => evaluateFilterTree(liveTree(atomOf(id).def.tree), p, registry).matched).map((p) => p.symbol);
+
+test('15 atoms: 7 of Hamlin then 8 of Bahnsen, each an AND group with one rule, no sort, no columns, alias within the limit', () => {
+  const atoms = READY_SCREENS().slice(6);
+  expect(atoms.map((s) => s.id)).toEqual(ATOM_IDS);
+  expect(atoms.filter((s) => s.group === 'hamlin')).toHaveLength(7);
+  expect(atoms.filter((s) => s.group === 'bahnsen')).toHaveLength(8);
+  atoms.forEach((s) => {
+    expect(s.def.tree.combinator).toBe('AND');
+    expect(s.def.tree.children).toHaveLength(1);
+    expect(s.def.sort).toBeNull();
+    expect(s.def.show).toEqual([]);
+    expect(RU[s.name]).toBeTruthy();
+    expect(RU[s.alias!]).toBeTruthy();
+  });
+});
+
+test('the reused rules carry the numbers of the plan', () => {
+  const one = (id: string) => atomOf(id).def.tree.children[0] as { predicateKey: string; params?: Record<string, unknown>; negated?: boolean };
+  expect(one('b-streak')).toMatchObject({ predicateKey: 'dividend_growth', params: { minConsecutiveYears: 5 } });
+  expect(one('b-growth')).toMatchObject({ predicateKey: 'dividend_growth_5y', params: { minGrowth5YPct: 4 } });
+  expect(one('b-1099')).toMatchObject({ predicateKey: 'k1_partnership', negated: true });
+  expect(one('b-yield')).toMatchObject({ predicateKey: 'column', params: { col: 'distRate', expr: '>=2.5' } });
+});
+
+test('atoms on AAA, BBB, CCC: a single atom, two joined with AND, two with OR', () => {
+  expect(atomHits('b-streak')).toEqual(['AAA', 'CCC']);
+  expect(atomHits('b-payout')).toEqual(['AAA', 'CCC']);
+  expect(atomHits('b-beta')).toEqual(['AAA']); // CCC has no beta: no data, not a match
+  expect(atomHits('b-1099')).toEqual(['AAA', 'BBB']);
+  expect(atomHits('b-yield')).toEqual(['AAA', 'CCC']);
+  const pick = [atomOf('b-streak'), atomOf('b-1099')];
+  const run2 = (op: 'AND' | 'OR') => [AAA, BBB, CCC].filter((p) => evaluateFilterTree(liveTree(comboDef(op, pick, {}).tree), p, registry).matched).map((p) => p.symbol);
+  expect(run2('AND')).toEqual(['AAA']);
+  expect(run2('OR')).toEqual(['AAA', 'BBB', 'CCC']);
+});
+
+test('pillGroups: ready first, then Hamlin, then Bahnsen; own and shared screens sit with the ready ones; the order inside a row is kept', () => {
+  const own = [{ id: 'own-1', name: 'Mine', def: DRIPS_DEF }];
+  const groups = pillGroups(allScreens(own, null));
+  expect(groups.map((g) => g.group)).toEqual(['ready', 'hamlin', 'bahnsen']);
+  expect(groups[0]!.screens.map((s) => s.id)).toEqual(['drips', 'trap', 'no-trap', 'k1', 'quality', 'steady', 'own-1']);
+  expect(groups[1]!.screens.map((s) => s.id)).toEqual(ATOM_IDS.slice(0, 7));
+  expect(groups[2]!.screens.map((s) => s.id)).toEqual(ATOM_IDS.slice(7));
+  expect(pillGroups(READY_SCREENS().filter((s) => s.group === 'bahnsen')).map((g) => g.group)).toEqual(['bahnsen']);
+  expect(pillGroups([])).toEqual([]);
 });

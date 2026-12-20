@@ -61,7 +61,19 @@ export function splitTree(tree: FilterGroupNode): { filters: Record<string, stri
 }
 
 /** a screen of the list: a ready one lives in code, an own one (Save as) in the browser */
-export interface Screen { id: string; name: string; own: boolean; def: ScreenDef; alias?: string; shared?: boolean }
+export interface Screen { id: string; name: string; own: boolean; def: ScreenDef; alias?: string; shared?: boolean; group?: ScreenGroup }
+
+/** the row of pills a screen sits in (owner 2026-12-20): the first ready screens and the own ones, then the atoms of each method */
+export type ScreenGroup = 'ready' | 'hamlin' | 'bahnsen';
+const GROUP_ORDER: readonly ScreenGroup[] = ['ready', 'hamlin', 'bahnsen'];
+/** the muted caption of a row (the caller translates it) */
+export const GROUP_LABEL: Record<ScreenGroup, string> = { ready: 'Ready screens', hamlin: 'Hamlin', bahnsen: 'Bahnsen' };
+
+/** the screens split into the rows of pills in the order ready, Hamlin, Bahnsen, the order inside a row kept; an own or shared screen
+ * has no group and sits with the ready ones; a row with no screen is left out */
+export function pillGroups(screens: readonly Screen[]): { group: ScreenGroup; label: string; screens: Screen[] }[] {
+  return GROUP_ORDER.map((group) => ({ group, label: GROUP_LABEL[group], screens: screens.filter((s) => (s.group ?? 'ready') === group) })).filter((g) => g.screens.length > 0);
+}
 
 /** the saved own screens and the edits kept for each screen id (pref `screensOwn` and `screenDrafts`) */
 export type OwnScreen = { id: string; name: string; def: ScreenDef };
@@ -130,6 +142,34 @@ export const STEADY_DEF: ScreenDef = {
   sort: null, show: [],
 };
 
+/** an atom: a ready screen of one rule, the whole screen is an AND group with that single child, no sort, no columns (owner 2026-12-20:
+ * "stuff like these for each and individual piece, so I could combine them ... AND or ANY") */
+const atom = (rule: FilterRuleNode): ScreenDef => ({ tree: { id: 'n0', kind: 'group', combinator: 'AND', children: [rule] }, sort: null, show: [] });
+
+/** the seven conditions of Hamlin, each a named rule with its default numbers */
+const HAMLIN_ATOMS: Screen[] = [
+  { id: 'h-yield', name: 'Dividend yield vs SPY', alias: 'YieldSPY', rule: 'dividend_yield_vs_spy' },
+  { id: 'h-growth', name: 'Dividend growth 5Y', alias: 'DivGr5Y', rule: 'dividend_growth_5y' },
+  { id: 'h-chowder', name: 'Chowder number', alias: 'Chowder', rule: 'chowder_number' },
+  { id: 'h-fcf', name: 'FCF covers dividend', alias: 'FCFCover', rule: 'fcf_covers_dividend' },
+  { id: 'h-debt', name: 'Low debt', alias: 'LowDebt', rule: 'low_debt' },
+  { id: 'h-roe', name: 'ROE average', alias: 'ROEavg', rule: 'roe_avg' },
+  { id: 'h-cap', name: 'Market cap at least', alias: 'MCap', rule: 'market_cap_min' },
+].map(({ rule, ...s }) => ({ ...s, own: false, group: 'hamlin' as const, def: atom(namedRule('n1', rule)) }));
+
+/** the eight conditions of Bahnsen the data allows: Meaningful yield is a column rule (Dist. rate), the streak and the growth rate reuse
+ * the dividend rules with their numbers, 1099 only is a K-1 rule turned around; the rest are the new named rules */
+const BAHNSEN_ATOMS: Screen[] = [
+  { id: 'b-yield', name: 'Meaningful yield', alias: 'Yield', rule: columnRule('n1', 'distRate', '>=2.5') },
+  { id: 'b-streak', name: 'Dividend streak', alias: 'Streak', rule: namedRule('n1', 'dividend_growth', false, { minConsecutiveYears: 5 }) },
+  { id: 'b-growth', name: 'Dividend growth rate', alias: 'GrowRate', rule: namedRule('n1', 'dividend_growth_5y', false, { minGrowth5YPct: 4 }) },
+  { id: 'b-payout', name: 'Safe payout', alias: 'SafePay', rule: namedRule('n1', 'payout_ratio_max') },
+  { id: 'b-leverage', name: 'Conservative leverage', alias: 'Leverage', rule: namedRule('n1', 'net_debt_to_ebitda_max') },
+  { id: 'b-coverage', name: 'Interest coverage', alias: 'IntCov', rule: namedRule('n1', 'interest_coverage_min') },
+  { id: 'b-beta', name: 'Low beta', alias: 'LowBeta', rule: namedRule('n1', 'low_beta') },
+  { id: 'b-1099', name: '1099 only', alias: '1099', rule: namedRule('n1', 'k1_partnership', true) },
+].map(({ rule, ...s }) => ({ ...s, own: false, group: 'bahnsen' as const, def: atom(rule) }));
+
 /** the ready screens in code, in the order of the list */
 export const READY_SCREENS = (): Screen[] => [
   { id: 'drips', name: 'DRIPs', alias: 'DRIPs', own: false, def: DRIPS_DEF },
@@ -138,6 +178,8 @@ export const READY_SCREENS = (): Screen[] => [
   { id: 'k1', name: 'K-1 in portfolio', alias: 'K-1', own: false, def: K1_DEF },
   { id: 'quality', name: 'Quality Dividend Compounders', alias: 'QualDiv', own: false, def: QUALITY_DEF },
   { id: 'steady', name: 'Steady Base & FCF Growth', alias: 'Steady', own: false, def: STEADY_DEF },
+  ...HAMLIN_ATOMS,
+  ...BAHNSEN_ATOMS,
 ];
 
 /** a screen as the keys of Positions it sets: it replaces the filters, the tree and the search (a screen is the whole view;

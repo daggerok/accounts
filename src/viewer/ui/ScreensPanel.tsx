@@ -28,6 +28,21 @@ const HINTS: Record<string, string> = {
   k1: 'K-1 in portfolio: held partnerships that send a Schedule K-1, the largest first: candidates to sell',
   quality: 'Quality Dividend Compounders: a dividend grown 10 years in a row, 5-year growth of 5% and more, payout up to 75%, free cash flow positive 5 years, no trap, no K-1',
   steady: 'Steady Base & FCF Growth: a steady monthly base (lows hold, range within 15%) and free cash flow growing 5% a year, no K-1',
+  'h-yield': 'Dividend yield vs SPY (Hamlin): the yield is at least 2 times the SPY yield and at most 5%, a REIT may go above',
+  'h-growth': 'Dividend growth 5Y (Hamlin): the dividend grew at least 3% a year over 5 years',
+  'h-chowder': 'Chowder number (Hamlin): the dividend yield plus the 5-year dividend growth is at least 10',
+  'h-fcf': 'FCF covers dividend (Hamlin): free cash flow is at least 1.5 times the dividends',
+  'h-debt': 'Low debt (Hamlin): net debt to EBITDA below 2 or net debt to capital below 50%',
+  'h-roe': 'ROE average (Hamlin): the average return on equity of 5 years is at least 12%',
+  'h-cap': 'Market cap at least (Hamlin): the company is worth at least $5B',
+  'b-yield': 'Meaningful yield (Bahnsen): Dist. rate of at least 2.5%',
+  'b-streak': 'Dividend streak (Bahnsen): the dividend grew 5 years in a row',
+  'b-growth': 'Dividend growth rate (Bahnsen): the dividend grew at least 4% a year over 5 years',
+  'b-payout': 'Safe payout (Bahnsen): dividends take at most 75% of net income',
+  'b-leverage': 'Conservative leverage (Bahnsen): net debt to EBITDA of at most 3',
+  'b-coverage': 'Interest coverage (Bahnsen): EBIT covers the interest at least 5 times',
+  'b-beta': 'Low beta (Bahnsen): the beta is at most 0.85; a row without a beta is no data',
+  'b-1099': '1099 only (Bahnsen): no K-1 partnerships, only holdings that send a 1099',
 };
 
 /** the drafts without one screen's edit */
