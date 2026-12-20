@@ -54,6 +54,7 @@ import { isComputedKey } from '../../shared/compounder-score';
 import { hasKeepNa, hideNewKeys, isBuyKey } from '../../shared/criteria-columns';
 import { COMPOUNDERS, COMPOUNDERS_CHECK_MS, withCompounders } from '../app/compounders-feed';
 import { ANNUAL, heldStocks, withAnnual } from '../app/annual-feed';
+import { withBeta } from '../app/beta-of';
 import { compounderCols } from './compounder-cols';
 import { isCsKey } from '../../shared/compounders';
 import { TickerButton } from './TickerButton';
@@ -259,7 +260,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   const closesStore = useStore(closes);
   const closeOf = useMemo(() => trCloseOn(closesStore, trIndexed), [closesStore, trIndexed]);
   const trPeriods = useMemo(() => TR_PERIODS.filter((p) => inUse((k) => trPeriodOf(k) === p)), [colKeys, pr.sort.key, pr.filters]);
-  const all = useMemo(() => withTr(withAnnual(withCompounders(withBuy(candled, buyState, language), csState), annualState), trIndexed, (p) => new Set([p.account]), trPeriods, candleToday(), closeOf), [candled, buyState, language, csState, annualState, trIndexed, trPeriods, closeOf]);
+  const all = useMemo(() => withTr(withBeta(withAnnual(withCompounders(withBuy(candled, buyState, language), csState), annualState), ds.betas), trIndexed, (p) => new Set([p.account]), trPeriods, candleToday(), closeOf), [candled, buyState, language, csState, annualState, ds.betas, trIndexed, trPeriods, closeOf]);
   useFeedless(held, rangesState, candlesState);
   const several = accounts.length > 1;
   // the positions bought or sold today by the New York day (shared/trades-today.ts), from the same transactions as the TR cells

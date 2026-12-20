@@ -52,6 +52,10 @@ export const defaultParams = (r: NamedRule): FilterParams => {
   return out;
 };
 
+/** the fundamentals read from a criteria field; one place each, shared by the rules that ask for the same number */
+const netDebtToEbitdaOf = (p: Position): number | undefined => field(p, 'netDebtToEbitda');
+const interestCoverageOf = (p: Position): number | undefined => field(p, 'interestCoverage');
+
 /** a criteria field as a finite number */
 const field = (p: Position, name: string): number | undefined => {
   const v = p.buy?.fields[name];
@@ -274,7 +278,7 @@ export function namedRules(): NamedRule[] {
       const signals = [
         sign(t('Dividend growth 3Y'), field(p, 'dividendGrowth3y'), (v) => v <= num(q.maxDividendGrowth3YPct, 0)),
         sign(t('Payout'), field(p, 'payoutForType'), (v) => v > num(q.minPayoutPct, 100)),
-        sign(t('Interest coverage'), field(p, 'interestCoverage'), (v) => v < num(q.maxInterestCoverage, 3)),
+        sign(t('Interest coverage'), interestCoverageOf(p), (v) => v < num(q.maxInterestCoverage, 3)),
         [t('Net debt 3Y'), nd === null ? null : nd.now > 0 && (nd.before <= 0 || (nd.now / nd.before - 1) * 100 >= growth)] as [string, boolean | null],
       ];
       const need = num(q.minSignals, 2);
@@ -341,7 +345,7 @@ export function namedRules(): NamedRule[] {
     }, (p, q) => {
       const na = notStock(p);
       if (na) return na;
-      const ebitda = field(p, 'netDebtToEbitda');
+      const ebitda = netDebtToEbitdaOf(p);
       const parts: Array<[string, boolean | null]> = [[t('Net debt / EBITDA'), ebitda === undefined ? null : ebitda < num(q.maxNetDebtToEbitda, 2)]];
       if (on(q.maxNetDebtToCapitalPct)) { const cap = netDebtToCapitalPct(p.annual); parts.push([t('Net debt / capital'), cap === null ? null : cap < q.maxNetDebtToCapitalPct]); }
       // either part is enough: a true part matches, else an unknown part leaves it missing, else it fails
@@ -371,6 +375,36 @@ export function namedRules(): NamedRule[] {
       const cap = field(p, 'marketCap');
       return byParts([[t('Market cap'), cap === undefined ? null : cap >= num(q.minMarketCapB, 5) * 1e9]]);
     }),
+    // the atoms of the Bahnsen method (owner 2026-12-20): one rule each, a ready screen per rule (app/screens.ts)
+    make({
+      key: 'payout_ratio_max', label: t('Payout ratio up to'), group: 'dividends', needs: ['criteria'],
+      hint: t('Payout ratio up to: dividends take at most this share of net income (Stocks); no value = no data, never a fail'),
+      params: [{ key: 'maxPayoutPct', label: t('Payout up to, %'), hint: t('Dividends take at most this share of net income (Stocks): 75 leaves a margin'), kind: 'number', default: 75, presets: [60, 75], unit: '%', min: 0, step: 1 }],
+      text: (q) => t('Payout <= {n}%', { n: num(q.maxPayoutPct, 75) }),
+    }, (p, q) => { const v = field(p, 'payoutRatio'); return byParts([[t('Payout ratio'), v === undefined ? null : v <= num(q.maxPayoutPct, 75)]]); }),
+    make({
+      key: 'net_debt_to_ebitda_max', label: t('Net debt / EBITDA up to'), group: 'fundamentals', needs: ['criteria'],
+      hint: t('Net debt / EBITDA up to: years of EBITDA that would repay the net debt (Stocks) are at most this; a fund has none, a stock without the number is no data'),
+      params: [{ key: 'maxNetDebtToEbitda', label: t('Net debt / EBITDA up to'), hint: t('Years of EBITDA that would repay the net debt: 3 is conservative'), kind: 'number', default: 3, presets: [2, 3], unit: '×', min: 0, step: 0.5 }],
+      text: (q) => t('Net debt / EBITDA <= {n}', { n: num(q.maxNetDebtToEbitda, 3) }),
+    }, (p, q) => {
+      const na = notStock(p);
+      if (na) return na;
+      const v = netDebtToEbitdaOf(p);
+      return byParts([[t('Net debt / EBITDA'), v === undefined ? null : v <= num(q.maxNetDebtToEbitda, 3)]]);
+    }),
+    make({
+      key: 'interest_coverage_min', label: t('Interest coverage at least'), group: 'fundamentals', needs: ['criteria'],
+      hint: t('Interest coverage at least: EBIT covers the interest expense at least this many times (Stocks); a stock without the number is no data'),
+      params: [{ key: 'minInterestCoverage', label: t('Interest coverage at least'), hint: t('EBIT over the interest expense, in times: 5 is a safe margin'), kind: 'number', default: 5, presets: [3, 5], unit: '×', min: 0, step: 0.5 }],
+      text: (q) => t('Interest coverage >= {n}×', { n: num(q.minInterestCoverage, 5) }),
+    }, (p, q) => { const v = interestCoverageOf(p); return byParts([[t('Interest coverage'), v === undefined ? null : v >= num(q.minInterestCoverage, 5)]]); }),
+    make({
+      key: 'low_beta', label: t('Low beta'), group: 'fundamentals', needs: [],
+      hint: t('Low beta: the beta of the security (the betas read once a day from Fidelity) is at most this; a row without a beta is no data'),
+      params: [{ key: 'maxBeta', label: t('Beta up to'), hint: t('Below 1 moves less than the market: 0.85 is a calm holding'), kind: 'number', default: 0.85, presets: [0.85, 1], min: 0, step: 0.05 }],
+      text: (q) => t('Beta <= {n}', { n: num(q.maxBeta, 0.85) }),
+    }, (p, q) => byParts([[t('Beta'), p.beta === undefined ? null : p.beta <= num(q.maxBeta, 0.85)]])),
   ];
 }
 

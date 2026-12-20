@@ -85,7 +85,7 @@ test('ruleLabel and the needs of a tree', () => {
 
 test('every rule and param has hints, Russian lines, and defaults for the params that are not optional', () => {
   const rules = namedRules();
-  expect(rules.map((r) => r.key)).toEqual(['drips', 'dividends_trap', 'k1_partnership', 'dividend_growth', 'uptrend_hh_hl', 'downtrend_lh_ll', 'steady_consolidation', 'revenue_growth', 'stable_revenue', 'fcf_growth', 'stable_fcf', 'fundamental_dividend_trap', 'dividend_yield_vs_spy', 'dividend_growth_5y', 'chowder_number', 'fcf_covers_dividend', 'low_debt', 'roe_avg', 'market_cap_min']);
+  expect(rules.map((r) => r.key)).toEqual(['drips', 'dividends_trap', 'k1_partnership', 'dividend_growth', 'uptrend_hh_hl', 'downtrend_lh_ll', 'steady_consolidation', 'revenue_growth', 'stable_revenue', 'fcf_growth', 'stable_fcf', 'fundamental_dividend_trap', 'dividend_yield_vs_spy', 'dividend_growth_5y', 'chowder_number', 'fcf_covers_dividend', 'low_debt', 'roe_avg', 'market_cap_min', 'payout_ratio_max', 'net_debt_to_ebitda_max', 'interest_coverage_min', 'low_beta']);
   rules.forEach((r) => {
     expect(r.hint.length).toBeGreaterThan(0);
     expect(RU[r.label]).toBeTruthy();
@@ -174,7 +174,7 @@ test('the fundamentals rules: labels in the formula, the annual feed as their ne
   const group = { id: 'n0', kind: 'group' as const, combinator: 'OR' as const, children: [rule('stable_fcf'), rule('fundamental_dividend_trap')] };
   expect(treeNeeds(group)).toEqual(['annual', 'criteria']);
   // Market cap at least reads only the criteria file, it is in this group for the picker
-  expect(namedRules().filter((r) => r.group === 'fundamentals' && r.key !== 'market_cap_min').every((r) => r.needs.indexOf('annual') >= 0)).toBe(true);
+  expect(namedRules().filter((r) => r.group === 'fundamentals' && !['market_cap_min', 'net_debt_to_ebitda_max', 'interest_coverage_min', 'low_beta'].includes(r.key)).every((r) => r.needs.indexOf('annual') >= 0)).toBe(true);
 });
 
 // ---- the Hamlin dividend growth rules (owner 2026-12-20), every number made up ----
@@ -245,4 +245,36 @@ test('the labels of the Hamlin rules carry their numbers', () => {
   expect(lab('roe_avg')).toBe('ROE 5Y avg >= 12%');
   expect(lab('market_cap_min', { minMarketCapB: 10 })).toBe('Market cap >= $10B');
   expect(treeNeeds({ id: 'n0', kind: 'group', combinator: 'AND', children: [namedRule('n1', 'low_debt'), namedRule('n2', 'roe_avg')] })).toEqual(['criteria', 'annual']);
+});
+
+test('payout_ratio_max: at most the share, no value is missing, the number is the param', () => {
+  expect(run('payout_ratio_max', base(buy({ payoutRatio: 60 }))).state).toBe('match');
+  expect(run('payout_ratio_max', base(buy({ payoutRatio: 75 }))).state).toBe('match');
+  expect(run('payout_ratio_max', base(buy({ payoutRatio: 80 }))).state).toBe('fail');
+  expect(run('payout_ratio_max', base(buy({ payoutRatio: 80 })), { maxPayoutPct: 90 }).state).toBe('match');
+  expect(run('payout_ratio_max', base())).toEqual({ state: 'missing', missing: ['Payout ratio'] });
+});
+
+test('net_debt_to_ebitda_max: at most 3 by default, a fund is not applicable, no number is missing', () => {
+  expect(run('net_debt_to_ebitda_max', base(buy({ netDebtToEbitda: 3 }))).state).toBe('match');
+  expect(run('net_debt_to_ebitda_max', base(buy({ netDebtToEbitda: 3.5 }))).state).toBe('fail');
+  expect(run('net_debt_to_ebitda_max', base(buy({ netDebtToEbitda: 3.5 })), { maxNetDebtToEbitda: 4 }).state).toBe('match');
+  expect(run('net_debt_to_ebitda_max', base())).toEqual({ state: 'missing', missing: ['Net debt / EBITDA'] });
+  expect(run('net_debt_to_ebitda_max', FUND).state).toBe('missing');
+});
+
+test('interest_coverage_min: at least 5 by default; the fundamental trap still reads the same number', () => {
+  expect(run('interest_coverage_min', base(buy({ interestCoverage: 5 }))).state).toBe('match');
+  expect(run('interest_coverage_min', base(buy({ interestCoverage: 4 }))).state).toBe('fail');
+  expect(run('interest_coverage_min', base())).toEqual({ state: 'missing', missing: ['Interest coverage'] });
+  // the trap: a payer with coverage 2 (below 3) and a payout above 100 is two signs
+  const weak = base({ fields: { dividend_amount: 1 }, ...buy({ interestCoverage: 2, payoutForType: 120 }) });
+  expect(run('fundamental_dividend_trap', weak).state).toBe('match');
+});
+
+test('low_beta: at most 0.85 by default; a row without a beta is no data', () => {
+  expect(run('low_beta', base({ beta: 0.85 })).state).toBe('match');
+  expect(run('low_beta', base({ beta: 1.2 })).state).toBe('fail');
+  expect(run('low_beta', base({ beta: 1.2 }), { maxBeta: 1.5 }).state).toBe('match');
+  expect(run('low_beta', base())).toEqual({ state: 'missing', missing: ['Beta'] });
 });
