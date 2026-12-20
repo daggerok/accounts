@@ -122,6 +122,7 @@ export function guideTopics(): GuideTopic[] {
         t('8. Save: a change is only a draft in this browser. Save as gives it your own name, Reset brings the ready screen back, Delete removes your own screens'),
         t('9. Share: Copy share URL puts a link on the clipboard, Export saves the screen as JSON, Import loads one. Only the rules travel, never your numbers'),
         t('10. Read the result: no data: N means the rule could not check N securities (hover it to see the symbols). Funds and Stocks above the Positions table narrow every result further'),
+        t('11. Recipes: the Hamlin and Bahnsen pills stand in their own rows, one pill per condition. Hamlin: press the 7 pills Dividend yield vs SPY, Dividend growth 5Y, Chowder number, FCF covers dividend, Low debt, ROE average and Market cap at least, with the switch on ALL. Bahnsen base: press Meaningful yield, Dividend streak, Dividend growth rate, FCF covers dividend, Safe payout, Conservative leverage and 1099 only, with ALL. Switch to ANY to list what fits at least one pressed pill. A security a pill cannot check counts as no data, never as a match'),
       ],
     },
     {
