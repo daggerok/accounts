@@ -16,13 +16,13 @@ import { Card } from './Card';
 import { KindFilter, TaxFilter } from './KindFilter';
 import { MenuButton, type MenuItem } from './MenuButton';
 import { CheckIcon, ExportIcon } from './icons';
-import { spread } from './spread';
 import { pulseKey } from '../app/pulse';
 import { GROUP_GAP } from './Pills';
 import { QualifiedTag } from './QualifiedTag';
 import { usePrefs } from './useStore';
 import { useSymbolTax, useTaxSide } from './useSymbolTax';
 import { TickerButton } from './TickerButton';
+import { WatchlistTable, type WatchView } from './WatchlistTable';
 
 // Fidelity Reports (owner 2026-12-01: the reports of fidelity-reports, built from the positions this viewer already has,
 // no files): Watchlist, Investments, Dividends, DRIPs. The navbar's account chips choose the accounts; every report has its own Funds
@@ -78,8 +78,8 @@ function WatchlistReport({ ps, accounts, name, today, version, tools }: Props) {
     if (k === 'csv') saveFile(watchlistFile(name, today, 'csv'), watchlistCsv(rows), 'text/csv');
     if (k === 'copy') void copy(watchlistTxt(rows));
   };
-  const type = { etf: t('ETF'), stock: t('Stock'), other: t('Other') } as const;
   const bySymbol = useMemo(() => new Map(ps.map((p) => [p.symbol, p] as [string, Position])), [ps]);
+  const views = useMemo((): WatchView[] => rows.map((row) => { const p = bySymbol.get(row.symbol); return { row, tax: p ? taxOf(p) : null }; }), [rows, bySymbol, taxOf]);
   return (
     // how many tickers and what is left out, right after the title (owner 2026-12-01)
     <Card id="watchlist" pulse={{ key: pulseKey(rows.map((r) => [r.symbol, r.marketCap])), version }} title={t('Watchlist')} titleHint={name}
@@ -93,35 +93,7 @@ function WatchlistReport({ ps, accounts, name, today, version, tools }: Props) {
           { key: 'copy', label: t('Copy the tickers'), hint: t('One ticker a line, into the clipboard') },
         ]} />,
     )}>
-      <div className="-mx-2 overflow-x-auto">
-        <table className="w-full whitespace-nowrap text-sm" data-watchlist>
-          {/* Market cap before Type (owner 2026-12-01: "switch Type and Market cap columns positions"), then the kind of
-              the dividends, named Dividends, before Type (owner: "switch columns Type and Qualified, rename Qualified into
-              Dividends") */}
-          {/* even gaps between the columns (ui/spread.tsx) */}
-          <thead><tr className={`text-xs text-muted [&>th]:px-2 [&>th]:pb-1 [&>th]:font-medium`}>
-            {spread([<th key="s" className="text-left">{t('Symbol')}</th>, <th key="n" className="text-left">{t('Name')}</th>, <th key="c" className="text-right">{t('Market cap')}</th>, <th key="d" className="text-left">{t('Dividends')}</th>, <th key="t" className="text-left">{t('Type')}</th>, <th key="a" className="text-right">{t('Accounts')}</th>], true)}
-          </tr></thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-            {rows.map((r) => {
-              const p = bySymbol.get(r.symbol);
-              return (
-                <tr key={r.symbol} className={`[&>td]:px-2 [&>td]:py-1.5`}>
-                  {spread([
-                    <td key="s" className="font-semibold"><TickerButton symbol={r.symbol} /></td>,
-                    <td key="n" className="max-w-[24rem] truncate text-slate-600 dark:text-slate-300" title={r.name}>{r.name}</td>,
-                    <td key="c" className="num text-right">{r.marketCapText ?? ''}</td>,
-                    <td key="d">{p ? <QualifiedTag {...taxOf(p)} /> : ''}</td>,
-                    <td key="t">{type[r.kind]}</td>,
-                    // the last column ends at the card's right edge, so the table reads across the whole width (owner 2026-12-01)
-                    <td key="a" className="text-right text-slate-600 dark:text-slate-300">{r.accounts.join(', ')}</td>,
-                  ])}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <WatchlistTable rows={views} />
     </Card>
   );
 }
