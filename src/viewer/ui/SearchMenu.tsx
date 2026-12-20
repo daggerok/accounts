@@ -51,6 +51,7 @@ export function SearchMenu({ label, hint, groups, onPick }: { label: string; hin
   const [active, setActive] = useState<string | undefined>(undefined);
   const btn = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
   const [spot, setSpot] = useState<ReturnType<typeof menuSpot> | null>(null);
   const shown = filterMenu(groups, query);
   const values = enabledValues(shown);
@@ -72,6 +73,8 @@ export function SearchMenu({ label, hint, groups, onPick }: { label: string; hin
     window.addEventListener('resize', close);
     return () => { window.removeEventListener('scroll', scrolled, true); window.removeEventListener('resize', close); };
   }, [open]);
+  // the box is drawn hidden until it is placed, and a hidden field takes no focus (autoFocus fired then and did nothing): focus it once it is placed
+  useEffect(() => { if (open && spot) field.current?.focus(); }, [open, spot !== null]);
   useEffect(() => { pop.current?.querySelector('[data-active="true"]')?.scrollIntoView?.({ block: 'nearest' }); }, [current, open]);
 
   const onKey = (e: React.KeyboardEvent): void => {
@@ -87,7 +90,7 @@ export function SearchMenu({ label, hint, groups, onPick }: { label: string; hin
       </button>
       {open && createPortal(
         <div ref={pop} data-search-menu onKeyDown={onKey} style={spot ? { ...spot, width: MENU_WIDTH } : { visibility: 'hidden' }} className={`fixed ${Z.tip} flex max-w-[calc(100vw-16px)] flex-col gap-1 glass rounded-xl border border-slate-200 p-2 text-xs shadow-lg dark:border-slate-700`}>
-          <input autoFocus type="text" role="combobox" aria-expanded aria-label={t('Search')} placeholder={t('Search')} value={query} className={`${FIELD_CLASS} w-full`} onChange={(e) => { setQuery(e.target.value); setActive(undefined); }} />
+          <input ref={field} type="text" role="combobox" aria-expanded aria-label={t('Search')} placeholder={t('Search')} value={query} className={`${FIELD_CLASS} w-full`} onChange={(e) => { setQuery(e.target.value); setActive(undefined); }} />
           <div role="listbox" className="min-h-0 flex-1 overflow-auto">
             {shown.length === 0 && <div className="px-2 py-1.5 text-slate-500 dark:text-slate-400">{t('No match')}</div>}
             {shown.map((g) => (

@@ -28,14 +28,40 @@ Live: https://daggerok.github.io/accounts/
 2. Нажми 👀 - откроется Fidelity, скрипт прочитает позиции в твою таблицу, а страница покажет их
 3. Выбирай счета в полосе навбара и страницы под ними: Сводка, Позиции, Закрытые, Доход, Налоги, Списки наблюдения, ADP; на Позициях кнопки «Фонды» и «Акции» в карточке над таблицей выбирают, какие бумаги показывать
 4. 📖 в навбаре открывает Гайд: как всё работает и справочник всех столбцов таблиц, с поиском
-5. 🔍 в панели вкладок открывает скринеры: ▶ применяет готовый или свой скринер к Позициям, «Сбросить фильтры» возвращает всё как было; в раскрытой строке видны формула скринера и сколько бумаг под неё подходит; «Фонды» и «Акции» над таблицей Позиций сужают и результат скринера; «Скопировать ссылку» даёт ссылку на скринер, «Экспорт» и «Импорт» переносят его как JSON; в ссылке и файле только правила; кнопки наверху панели применяют скринер одним нажатием; в раскрытой строке собери свой: + Правило, ВСЕ (AND) или ЛЮБОЕ (OR), + Подгруппа, ! переворачивает правило, лишнее убирается кнопкой удаления, «Сохранить как» сохраняет; готовые правила: DRIPs, Ловушка дивидендов, Партнёрство K-1, Рост дивидендов, тренды и Ровная консолидация; скринер «K-1 в портфеле» показывает партнёрства, которые присылают Schedule K-1; фундаментальные правила (выручка, FCF, фундаментальная ловушка) считаются по годовым числам акций; «Без ловушки дивидендов» по умолчанию без фондов: убери правило «Фундаментальная ловушка», чтобы их вернуть
+5. 🔍 в панели вкладок открывает скринеры (Screeners & Filters): готовые и свои правила для Позиций. Шаги от первого нажатия до своего правила - в разделе «Скринеры: с нуля до своего правила» ниже и в 📖 Гайде; полный список возможностей - в Возможностях
 6. Пока 👀 включён, вкладки ADP сами держат сессию и входят заново сохранённым логином; всё, что сделал скрипт, видно в ⚙️ Настройки -> Script audit
 7. Безопасность: скрипт только читает, ничего не покупает и не переводит; данные идут из твоего браузера в твою таблицу и больше никуда. Если Fidelity меняет страницу, скрипт сверяет данные с `src/shared/contract.ts` и показывает поломку в панели
+
+### Скринеры: с нуля до своего правила
+
+1. Открой: нажми 🔍 рядом со Сводкой в полосе вкладок. ✕ или Esc закрывает панель
+2. Попробуй готовый скринер: нажми ▶ у DRIPs. Позиции покажут только подходящие, а в строке будет «Подходит: n / всего». «Сбросить фильтры» рядом с Symbol возвращает всё
+3. Загляни внутрь: нажми шеврон ˅ рядом с названием скринера. Видны строка формулы и «Подходит»
+4. Добавь правило: нажми круглую + в строке ВСЕ/ЛЮБОЕ. Откроется поиск: щёлкни в него, набери часть названия или группы (chow найдёт Chowder number, spy найдёт Dividend yield vs SPY, fund покажет группу Fundamentals), затем Enter или щелчок по правилу. Стрелки двигают выбор, Esc закрывает
+5. Задай числа в строке самого правила. У каждого готового правила есть значение по умолчанию: Dividend yield vs SPY не меньше 2x доходности SPY и не больше 5%, Dividend growth 5Y от 3%, Chowder number от 10, FCF covers dividend от 1.5x, Low debt: чистый долг/EBITDA ниже 2 или чистый долг/капитал ниже 50%, ROE average 5y от 12%, Market cap не меньше $5B
+6. Соедини правила: ВСЕ (AND) требует, чтобы подошли все правила, ЛЮБОЕ (OR) - хотя бы одно. + Подгруппа добавляет группу внутрь, ! переворачивает правило, кнопка удаления убирает его. Пример, плательщики дивидендов с Chowder number от 10 и малым долгом: открой скринер через ˅, нажми + и выбери Dividend yield vs SPY (или любое дивидендное правило), нажми + и выбери Chowder number (оставь 10), нажми + и выбери Low debt, оставь ВСЕ (AND), смотри «Подходит»
+7. Сортировка и колонки: круглая + рядом со стрелками сортировки добавляет сортировку, круглая + рядом с чипами колонок добавляет колонку, ✕ на сортировке или чипе убирает её
+8. Сохрани: изменение - лишь черновик в этом браузере. «Сохранить как» даёт ему твоё имя, «Сброс» возвращает готовый скринер, «Удалить» убирает твои скринеры
+9. Поделись: «Скопировать ссылку» кладёт ссылку в буфер, «Экспорт» сохраняет скринер как JSON, «Импорт» загружает его. Передаются только правила, не твои числа
+10. Прочитай результат: «no data: N» значит, что правило не смогло проверить N бумаг (наведи, чтобы увидеть тикеры). «Фонды» и «Акции» над таблицей Позиций сужают любой результат ещё сильнее
 
 [к оглавлению](#toc)
 
 <a id="features"></a>
 ## Features
+
+### Screeners: from zero to your own rule
+
+1. Open it: press 🔍 next to Summary in the tab strip. ✕ or Esc closes the panel
+2. Try a ready screen: press ▶ on DRIPs. Positions now lists only what fits, and the row says Matches: n / total. Clear Filters next to Symbol brings everything back
+3. Look inside: press the chevron ˅ next to a screen's name. You see its formula line and Matches
+4. Add a rule: press the round + in the AND/OR row. A search box opens: click into it, type a part of a name or of a group (chow finds Chowder number, spy finds Dividend yield vs SPY, fund lists the group Fundamentals), then press Enter or click the rule. Arrows move the highlight, Esc closes
+5. Set its numbers in the rule's own line. Every ready rule starts with a default: Dividend yield vs SPY at least 2x the SPY yield and at most 5%, Dividend growth 5Y from 3%, Chowder number from 10, FCF covers dividend from 1.5x, Low debt net debt/EBITDA below 2 or net debt/capital below 50%, ROE average 5y from 12%, Market cap at least $5B
+6. Join rules: ALL (AND) wants every rule to fit, ANY (OR) wants one. + Sub-group adds a group inside, ! turns a rule around, the remove button deletes it. Example, dividend payers with a Chowder number from 10 and low debt: open a screen with ˅, press + and pick Dividend yield vs SPY (or any dividend rule), press + and pick Chowder number (keep 10), press + and pick Low debt, keep ALL (AND), read Matches
+7. Sort and columns: the round + next to the sort arrows adds a sort, the round + next to the column chips adds a column, ✕ on a sort or a chip removes it
+8. Save: a change is only a draft in this browser. Save as gives it your own name, Reset brings the ready screen back, Delete removes your own screens
+9. Share: Copy share URL puts a link on the clipboard, Export saves the screen as JSON, Import loads one. Only the rules travel, never your numbers
+10. Read the result: no data: N means the rule could not check N securities (hover it to see the symbols). Funds and Stocks above the Positions table narrow every result further
 
 **Setup and sync**
 - Guided Get started in Settings: Google client, Google connection, a sheet created for you or your own, the script
