@@ -4,7 +4,7 @@
 // The searchable + menu: its pure rules and the open, type, pick path. Made-up items only
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
-import { enabledValues, filterMenu, moveHighlight, type MenuGroup } from './SearchMenu';
+import { enabledValues, filterMenu, menuSpot, moveHighlight, type MenuGroup } from './SearchMenu';
 
 beforeAll(() => {
   GlobalRegistrator.register({ url: 'http://localhost:1246/' });
@@ -75,5 +75,34 @@ test('menu: open, type, Enter picks the first match; Escape and outside click cl
   await act(async () => btn().click());
   await act(async () => { document.getElementById('out')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
   expect(menu()).toBeNull();
+  await act(async () => root.unmount());
+});
+
+test('menuSpot: under the button, flips above when the room below is short, capped to the free space, kept inside the window', () => {
+  const view = { width: 1000, height: 800 };
+  expect(menuSpot({ left: 100, top: 100, bottom: 120 }, view)).toEqual({ left: 100, top: 124, maxHeight: 320 });
+  const flipped = menuSpot({ left: 100, top: 700, bottom: 720 }, view);
+  expect(flipped.top).toBeUndefined();
+  expect(flipped.bottom).toBe(104);
+  expect(flipped.maxHeight).toBe(320);
+  expect(menuSpot({ left: 990, top: 100, bottom: 120 }, view).left).toBe(1000 - 256 - 8);
+  expect(menuSpot({ left: 10, top: 20, bottom: 40 }, { width: 1000, height: 200 }).maxHeight).toBeLessThanOrEqual(152);
+});
+
+test('the popover is drawn into <body>, not into the editor that holds the button, and a scroll outside closes it', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { SearchMenu } = await import('./SearchMenu');
+  document.body.innerHTML = '<div id="editor" style="overflow:hidden"></div>';
+  const editor = document.getElementById('editor')!;
+  const root = createRoot(editor);
+  await act(async () => root.render(<SearchMenu label="Add" groups={groups} onPick={() => undefined} />));
+  await act(async () => editor.querySelector('button')!.click());
+  const menu = document.querySelector('[data-search-menu]')!;
+  expect(menu.parentElement).toBe(document.body);
+  expect(editor.contains(menu)).toBe(false);
+  expect(menu.className).toContain('fixed');
+  await act(async () => { document.dispatchEvent(new Event('scroll')); window.dispatchEvent(new Event('scroll')); });
+  expect(document.querySelector('[data-search-menu]')).toBeNull();
   await act(async () => root.unmount());
 });

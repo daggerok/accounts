@@ -1,11 +1,27 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { t } from '../app/i18n';
 import { FIELD_CLASS } from './ColumnSelect';
 import { Z } from './layers';
 import { roundClass } from './Pills';
+import { useOutsidePress } from './useOutsidePress';
 
 export type MenuItem = { value: string; label: string; title?: string; disabled?: boolean };
 export type MenuGroup = { label: string; items: MenuItem[] };
+
+export const MENU_WIDTH = 256;
+export const MENU_MAX = 320;
+const EDGE = 8;
+const GAP = 4;
+
+/** where the fixed popover goes: under the button, left aligned and kept inside the window; above it when the room below is less than the list needs and the room above is bigger; the height is capped to the free space */
+export function menuSpot(anchor: { left: number; top: number; bottom: number }, view: { width: number; height: number }, need = MENU_MAX): { left: number; top?: number; bottom?: number; maxHeight: number } {
+  const left = Math.round(Math.max(EDGE, Math.min(anchor.left, view.width - MENU_WIDTH - EDGE)));
+  const below = view.height - anchor.bottom - GAP - EDGE;
+  const above = anchor.top - GAP - EDGE;
+  if (below < need && above > below) return { left, bottom: Math.round(view.height - anchor.top + GAP), maxHeight: Math.round(Math.min(MENU_MAX, above)) };
+  return { left, top: Math.round(anchor.bottom + GAP), maxHeight: Math.round(Math.min(MENU_MAX, Math.max(below, 0))) };
+}
 
 /** the typed text keeps the items whose label or group label contains it (case-insensitive); groups left empty are dropped, the order stays */
 export function filterMenu(groups: readonly MenuGroup[], query: string): MenuGroup[] {
@@ -33,20 +49,30 @@ export function SearchMenu({ label, hint, groups, onPick }: { label: string; hin
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState<string | undefined>(undefined);
-  const wrap = useRef<HTMLSpanElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  const [spot, setSpot] = useState<ReturnType<typeof menuSpot> | null>(null);
   const shown = filterMenu(groups, query);
   const values = enabledValues(shown);
   const current = active !== undefined && values.includes(active) ? active : values[0];
   const close = (): void => { setOpen(false); setQuery(''); setActive(undefined); };
   const pick = (v: string): void => { close(); onPick(v); };
 
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent): void => { if (wrap.current && !wrap.current.contains(e.target as Node)) close(); };
-    document.addEventListener('mousedown', away);
-    return () => document.removeEventListener('mousedown', away);
+  useOutsidePress([btn, pop], close, open, 'mouse');
+  // a fixed box in <body> is not cut by the editor's overflow: it is placed from the button and follows nothing, so a scroll or a resize closes it
+  useLayoutEffect(() => {
+    if (!open) { setSpot(null); return; }
+    const b = btn.current?.getBoundingClientRect();
+    if (b) setSpot(menuSpot(b, { width: window.innerWidth, height: window.innerHeight }));
   }, [open]);
-  useEffect(() => { wrap.current?.querySelector('[data-active="true"]')?.scrollIntoView?.({ block: 'nearest' }); }, [current, open]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const scrolled = (e: Event): void => { if (!pop.current?.contains(e.target as Node)) close(); };
+    window.addEventListener('scroll', scrolled, true);
+    window.addEventListener('resize', close);
+    return () => { window.removeEventListener('scroll', scrolled, true); window.removeEventListener('resize', close); };
+  }, [open]);
+  useEffect(() => { pop.current?.querySelector('[data-active="true"]')?.scrollIntoView?.({ block: 'nearest' }); }, [current, open]);
 
   const onKey = (e: React.KeyboardEvent): void => {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
@@ -55,12 +81,12 @@ export function SearchMenu({ label, hint, groups, onPick }: { label: string; hin
   };
 
   return (
-    <span ref={wrap} className="relative inline-flex" onKeyDown={open ? onKey : undefined}>
-      <button type="button" aria-label={label} aria-haspopup="listbox" aria-expanded={open} title={hint ?? label} className={`${roundClass(false)} outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]`} onClick={() => (open ? close() : setOpen(true))}>
+    <span className="relative inline-flex">
+      <button ref={btn} type="button" aria-label={label} aria-haspopup="listbox" aria-expanded={open} title={hint ?? label} className={`${roundClass(false)} outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]`} onClick={() => (open ? close() : setOpen(true))}>
         <svg viewBox="0 0 12 12" width="14" height="14" aria-hidden="true"><path d="M6 2v8M2 6h8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
       </button>
-      {open && (
-        <div data-search-menu className={`absolute left-0 top-full ${Z.tip} mt-1 flex max-h-80 w-64 max-w-[80vw] flex-col gap-1 glass rounded-xl border border-slate-200 p-2 text-xs shadow-lg dark:border-slate-700`}>
+      {open && createPortal(
+        <div ref={pop} data-search-menu onKeyDown={onKey} style={spot ? { ...spot, width: MENU_WIDTH } : { visibility: 'hidden' }} className={`fixed ${Z.tip} flex max-w-[calc(100vw-16px)] flex-col gap-1 glass rounded-xl border border-slate-200 p-2 text-xs shadow-lg dark:border-slate-700`}>
           <input autoFocus type="text" role="combobox" aria-expanded aria-label={t('Search')} placeholder={t('Search')} value={query} className={`${FIELD_CLASS} w-full`} onChange={(e) => { setQuery(e.target.value); setActive(undefined); }} />
           <div role="listbox" className="min-h-0 flex-1 overflow-auto">
             {shown.length === 0 && <div className="px-2 py-1.5 text-slate-500 dark:text-slate-400">{t('No match')}</div>}
@@ -77,7 +103,8 @@ export function SearchMenu({ label, hint, groups, onPick }: { label: string; hin
               </div>
             ))}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </span>
   );
