@@ -64,6 +64,7 @@ test('a mix: Combined first with every check passing, then Fidelity only and the
   await act(async () => (document.querySelector('[data-summary-view] [role="radio"]:nth-child(2)') as HTMLElement).click());
   expect(prefs.get().summaryView).toBe('separate');
   expect(box().getAttribute('data-scope-summary')).toBe('separate');
+  expect(document.querySelector('[data-summary-words]')).toBeNull(); // no explaining line under Separate (owner 2026-12-21)
   expect(document.querySelectorAll('[data-source-head]').length).toBe(0);
   expect(document.querySelector('[data-adp-summary]')).not.toBeNull();
   expect(document.querySelector('[data-summary] [data-card="balance"]')).not.toBeNull();
