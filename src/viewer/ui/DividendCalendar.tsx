@@ -80,7 +80,7 @@ export const DividendCalendar = memo(function DividendCalendar({ ds, accounts, s
   const legend = <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted" data-cal-legend>{STATUSES.map((s) => <span key={s} className="flex items-center gap-1"><span className={`size-2.5 rounded-sm ${BAR[s]}`} />{statusName(s)}</span>)}</div>;
   return (
     <div data-dividend-calendar>
-      <CardRow cols="lg:grid-cols-[minmax(14rem,1fr)_3fr]" page="cal-top">
+      <CardRow cols="lg:grid-cols-[minmax(14rem,1fr)_minmax(0,3fr)]" page="cal-top">
       <Card id="cal-stats" title={t('Dividend income')} titleHint={t("Fidelity's estimated annual income of the shown accounts, as a month and as a day; Yet to receive is what the period still has to come, declared and estimated")}>
         {st.annual > 0 ? (
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-1">

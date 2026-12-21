@@ -41,7 +41,7 @@ test('leaf ids of the 401k and the pay, in tree-only use', () => {
   // the ADP source: the 401k pages and the salary and taxes pages
   const adp = toggleNode(both, set(), ADP);
   expect(sorted(adp)).toEqual(['adp:401k', 'adp:pay']);
-  expect(visiblePages(pageFacts(shownLeaves(both, adp).map((id) => ({ id, shelter: nodeOf(both, id)!.shelter }))))).toEqual(['summary', 'activity', 'taxes', 'salary']);
+  expect(visiblePages(pageFacts(shownLeaves(both, adp).map((id) => ({ id, shelter: nodeOf(both, id)!.shelter }))))).toEqual(['summary', 'taxes', 'activity', 'salary']);
 });
 
 test('the five traces of the plan', () => {

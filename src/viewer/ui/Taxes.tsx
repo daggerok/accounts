@@ -24,6 +24,8 @@ import { Pills } from './Pills';
 import type { HeadColumn } from './TypedHead';
 import { usePrefs, useStore } from './useStore';
 import { ZoomTable } from './ZoomTable';
+import { Placed, SummaryColumns } from './SummaryColumns';
+import { TAX_COLUMN_ENDS } from '../app/summary-columns';
 
 // Fidelity Taxes (owner 2026-12-03: "I have a buffer about [amount] but this is exactly info what I want to
 // see on line and constantly updating / calculation on my viewer"): for the year chosen and the taxable accounts of the
@@ -63,21 +65,23 @@ export const Taxes = memo(function Taxes({ ds, accounts, pay, today }: { ds: Dat
     : undefined;
   return (
     // the space between cards equals the space from the screen edge to the navbar, as on Summary
-    <div className="-mb-4 gap-4 md:columns-2 lg:-mb-6 lg:gap-6 xl:columns-3" data-taxes={year}>
-      {pay && <TotalTaxCard ds={ds} accounts={accounts} year={year} />}
-      <Card id="tax-added" pulse={mark(view.tax?.total, view.tax?.nextDollar.shortTerm)} title={t('Tax added by the investments')} tools={yearPills}>
+    <div data-taxes={year}>
+    <SummaryColumns ends={TAX_COLUMN_ENDS} page="tax-columns">
+      {pay && <Placed id="total"><TotalTaxCard ds={ds} accounts={accounts} year={year} /></Placed>}
+      <Placed id="added"><Card id="tax-added" pulse={mark(view.tax?.total, view.tax?.nextDollar.shortTerm)} title={t('Tax added by the investments')} tools={yearPills}>
         {empty ? <Empty text={empty} name="tax-added" /> : <TaxAdded view={view} />}
-      </Card>
-      <Card id="tax-room" pulse={mark(view.room.map((r) => r.left))} title={t('Room before the next rate')}>
+      </Card></Placed>
+      <Placed id="room"><Card id="tax-room" pulse={mark(view.room.map((r) => r.left))} title={t('Room before the next rate')}>
         {empty ? <Empty text={empty} name="tax-room" /> : <Room rows={view.room} />}
-      </Card>
-      <Card id="tax-income" pulse={mark(view.rows.map((r) => r.total))} title={t('Income')} expand={<IncomeTable view={view} />}>
+      </Card></Placed>
+      <Placed id="income"><Card id="tax-income" pulse={mark(view.rows.map((r) => r.total))} title={t('Income')} expand={<IncomeTable view={view} />}>
         {empty && <Empty text={empty} name="tax-income" />}
         <IncomeList view={view} />
         {check && <QualifiedLine check={check} />}
-      </Card>
-      <RealizedCard accounts={accounts} year={year} today={today} summary={ds.taxSummary} mark={mark} />
-      {pay && <PayCard year={year} />}
+      </Card></Placed>
+      <Placed id="realized"><RealizedCard accounts={accounts} year={year} today={today} summary={ds.taxSummary} mark={mark} /></Placed>
+      {pay && <Placed id="pay"><PayCard year={year} /></Placed>}
+    </SummaryColumns>
     </div>
   );
 });

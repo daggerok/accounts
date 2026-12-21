@@ -33,8 +33,8 @@ export function HoldingsMap({ tiles, view, name }: { tiles: readonly Tile[]; vie
     );
   }
   return (
-    <div>
-      <div className="relative w-full overflow-hidden rounded-md" style={{ aspectRatio: '100 / 60' }} data-holdings-map={name}>
+    <div className="flex flex-1 flex-col">
+      <div className="relative w-full flex-auto overflow-hidden rounded-md" style={{ aspectRatio: '100 / 60' }} data-holdings-map={name}>
         {rects.map((r) => {
           const x = byKey.get(r.key)!;
           const big = r.w > 9 && r.h > 9;

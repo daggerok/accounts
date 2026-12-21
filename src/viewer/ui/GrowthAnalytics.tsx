@@ -65,7 +65,7 @@ export const GrowthAnalytics = memo(function GrowthAnalytics({ ds, accounts, sto
   const noHistory = t('Needs the balance history: update the script (the button in the navbar), then open Fidelity once');
   const top = years.reduce((m, y) => Math.max(m, Math.abs(y.pct)), 0) || 1;
   return (
-    <div className="grid items-start gap-x-4 lg:grid-cols-2 lg:gap-x-6" data-growth-analytics>
+    <div className="grid items-stretch gap-x-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-x-6" data-growth-analytics>
       <div data-growth-col="left">
       <Card id="growth-returns" title={t('Dynamics of portfolio returns')} titleHint={t('The time-weighted return of each calendar year, from the first balance of the history; the first year and the year not over yet are partial')}>
         {years.length ? (
@@ -96,11 +96,12 @@ export const GrowthAnalytics = memo(function GrowthAnalytics({ ds, accounts, sto
         ) : <Empty text={noHistory} name="growth-performance" />}
       </Card>
       </div>
-      <div data-growth-col="right">
+      {/* the map column is as tall as the left one: its slot and card grow, and the treemap fills the card (owner 2026-12-21: "heatmap must be drawn stretched to the bottom") */}
+      <div className="flex flex-col [&>[data-card-slot]]:flex-1" data-growth-col="right">
       <Card id="growth-map" title={t('Holdings performance')} titleHint={t('A tile a holding or group: its size the current value, its colour the result against -15% to +15%. Total is the value over the cost basis, Today the change of the day. Cash is left out; a holding with no cost basis is grey')}
         lead={<Pills items={MAP_PERIODS} value={mapPeriod} label={t('Period')} labelOf={mapPeriodName} onChange={save('growth-map-period')} />}
         tools={<Pills items={MAP_VIEWS} value={view} label={t('Show')} labelOf={viewName} onChange={save('growth-map-view')} />}>
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-1 flex-col gap-4">
           <Pills items={GROUPS} value={group} label={t('Group by')} labelOf={groupName} onChange={save('growth-map-group')} />
           {mapTiles.length ? <HoldingsMap tiles={mapTiles} view={view} name="growth-map" /> : <Empty text={t('No positions to group')} name="growth-map" />}
         </div>

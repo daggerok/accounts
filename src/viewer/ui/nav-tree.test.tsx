@@ -119,7 +119,7 @@ test('the app: Work in the tree once Workforce is read; Work alone shows only Ta
   expect([label('adp:401k'), label('adp:pay')]).toEqual(['401k', 'Work']);
   expect(document.querySelector('[data-scope="adp:pay"]')!.getAttribute('title')).toContain('ADP Workforce');
   // All: the 401k pages and Taxes for the pay
-  expect(tabs()).toEqual(['summary', 'activity', 'taxes']);
+  expect(tabs()).toEqual(['summary', 'taxes', 'activity']);
   // a click on Work: only it, only Taxes, the pay card of its year
   await act(async () => { (document.querySelector('[data-scope="adp:pay"]') as HTMLElement).click(); });
   expect(tabs()).toEqual(['taxes']);

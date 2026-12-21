@@ -9,9 +9,9 @@
 import type { Shelter } from '../../shared/tax';
 import { t } from './i18n';
 
-// the order of the tabs (owner 2026-12-19: Closed before Income, Watchlists after Taxes; 2026-12-21: Categories before Positions); `activity` is the page of the
+// the order of the tabs (owner 2026-12-19: Closed before Income, Watchlists after Taxes; 2026-12-21: Summary, Categories, Growth analytics, Dividends analytics, Dividend calendar and Taxes are one scrolling page (app/page-chain.ts) and stand before Positions); `activity` is the page of the
 // dividends and the interest, its page id, its address and the saved choices keep the old name and show as Income
-export const PAGES = ['summary', 'categories', 'positions', 'closed', 'activity', 'dividends', 'calendar', 'growth', 'dip', 'taxes', 'reports', 'salary'] as const;
+export const PAGES = ['summary', 'categories', 'growth', 'dividends', 'calendar', 'taxes', 'positions', 'closed', 'activity', 'dip', 'reports', 'salary'] as const;
 export type Page = (typeof PAGES)[number];
 
 /** the name of a page in the tabs (no source in it: the strip says which accounts are shown) */

@@ -79,3 +79,12 @@ test('two columns: returns, value, performance on the left, only the map on the 
   expect(Array.from(axis.children).map((c) => c.getAttribute('data-axis'))).toEqual(['hi', 'lo']);
   expect(q('[data-two-lines="growth-value"] > div:first-child')!.contains(axis)).toBe(true);
 });
+
+test('the map column stretches to the bottom of the left one and the map fills its card (no layout in happy-dom: the classes that do it)', async () => {
+  await draw(make(history));
+  expect(q('[data-growth-analytics]')!.className).toContain('items-stretch');
+  expect(q('[data-growth-analytics]')!.className).not.toContain('items-start');
+  expect(q('[data-growth-col="right"]')!.className).toContain('[&>[data-card-slot]]:flex-1');
+  expect(q('[data-holdings-map]')!.className).toContain('flex-auto');
+  expect(q('[data-holdings-map]')!.parentElement!.className).toContain('flex-1');
+});

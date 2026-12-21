@@ -6,11 +6,14 @@
 // after dividends; 1 column: everything in the order of the page. A card that is not shown leaves its place to nobody.
 export type ColumnCount = 1 | 2 | 3;
 
-export const COLUMN_ENDS: Record<ColumnCount, string[]> = { 1: [], 2: ['dividends'], 3: ['movers', 'dividends'] };
+export type ColumnEnds = Record<ColumnCount, string[]>;
+export const COLUMN_ENDS: ColumnEnds = { 1: [], 2: ['dividends'], 3: ['movers', 'dividends'] };
+/** the Taxes cards, placed the same way (owner 2026-12-21: columns must not jump when the tax year is switched): the left ends after the tax added, the middle after Income */
+export const TAX_COLUMN_ENDS: ColumnEnds = { 1: [], 2: ['room'], 3: ['added', 'income'] };
 
 // `ids`: the cards shown, in the order of the page; the result has `count` columns (an empty one when nothing falls in it)
-export function summaryColumns(ids: string[], count: ColumnCount): string[][] {
-  const ends = COLUMN_ENDS[count];
+export function summaryColumns(ids: string[], count: ColumnCount, columnEnds: ColumnEnds = COLUMN_ENDS): string[][] {
+  const ends = columnEnds[count];
   const out: string[][] = [[]];
   for (const id of ids) {
     out[out.length - 1].push(id);

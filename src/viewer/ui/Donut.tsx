@@ -11,6 +11,9 @@ interface DonutSlice { name: string; value: number; pct: number; note?: string; 
 
 const SLOTS = 7;
 
+// The widths never come from the legend (owner 2026-12-21: "columns and donut charts are not jumping when we switch", "height can be different, but width of elements/columns must be the same"): the grid tracks are fixed by the card (side tracks 1fr from 0, the donut's track its own 140 px (DONUT_PX, written out in the class so Tailwind sees it), the stacked one a single 0-based track), so a longer or shorter legend moves the donut nowhere
+export const DONUT_PX = 140;
+
 export function foldSlices(slices: DonutSlice[], otherName: string): DonutSlice[] {
   if (slices.length <= SLOTS + 1) return slices;
   const head = slices.slice(0, SLOTS);
@@ -55,8 +58,8 @@ export function Donut({ slices, otherName, big }: { slices: DonutSlice[]; otherN
     // the donut stands in the middle and its legend, the one list of the slices, on its left (owner 2026-12-21: "our donut
     // must be located in a middle and legend of that donut located on the left side"); on a narrow card the donut comes
     // first and the legend under it (container query, the card's width, not the screen's)
-    <div className={big ? 'flex flex-col items-center gap-4' : '@container grid items-center gap-4 @md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]'} data-donut>
-      <svg viewBox="0 0 140 140" width={big ? undefined : 140} height={big ? undefined : 140} className={big ? 'aspect-square h-auto flex-none' : 'flex-none justify-self-center @md:col-start-2 @md:row-start-1'}
+    <div className={big ? 'flex flex-col items-center gap-4' : '@container grid grid-cols-[minmax(0,1fr)] items-center gap-4 @md:grid-cols-[minmax(0,1fr)_140px_minmax(0,1fr)]'} data-donut>
+      <svg viewBox="0 0 140 140" width={big ? undefined : DONUT_PX} height={big ? undefined : DONUT_PX} className={big ? 'aspect-square h-auto flex-none' : 'flex-none justify-self-center @md:col-start-2 @md:row-start-1'}
         style={big ? { width: bigDonutWidth(list.length) } : undefined} onPointerLeave={() => setHover(null)}>
         {shapes.map(({ d, i }) => (
           <path key={i} d={d} fill={color(i, list.length, folded)} stroke="var(--card-bg)" strokeWidth="2"

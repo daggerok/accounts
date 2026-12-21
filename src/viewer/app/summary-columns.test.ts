@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { columnCountFor, summaryColumns } from './summary-columns';
+import { columnCountFor, summaryColumns, TAX_COLUMN_ENDS } from './summary-columns';
 
 const ALL = ['balance', 'movers', 'accounts', 'trcheck', 'dividends', 'near52', 'income', 'allocation'];
 
@@ -35,4 +35,12 @@ test('always as many columns as asked, empty ones included', () => {
 
 test('the column count follows the width', () => {
   expect([500, 767, 768, 1279, 1280, 1900].map(columnCountFor)).toEqual([1, 1, 2, 2, 3, 3]);
+});
+
+test('the Taxes cards stand by id: the tax year or a missing pay card moves nothing between columns', () => {
+  const ids = ['total', 'added', 'room', 'income', 'realized', 'pay'];
+  expect(summaryColumns(ids, 3, TAX_COLUMN_ENDS)).toEqual([['total', 'added'], ['room', 'income'], ['realized', 'pay']]);
+  expect(summaryColumns(ids.filter((i) => i !== 'total' && i !== 'pay'), 3, TAX_COLUMN_ENDS)).toEqual([['added'], ['room', 'income'], ['realized']]);
+  expect(summaryColumns(ids, 2, TAX_COLUMN_ENDS)).toEqual([['total', 'added', 'room'], ['income', 'realized', 'pay']]);
+  expect(summaryColumns(ids, 1, TAX_COLUMN_ENDS)).toEqual([ids]);
 });
