@@ -170,8 +170,8 @@ export function App() {
   useEffect(() => { if (done && autoOpened.current) { autoOpened.current = false; setShowSettings(false); } }, [done]);
   const closeSettings = () => { if (autoOpened.current && !done) laterThisSession(); autoOpened.current = false; rememberPanel(false); setShowSettings(false); };
   const toggleSettings = () => (showSettings ? closeSettings() : (rememberPanel(true), setShowScreens(false), setShowSettings(true)));
-  // opening the screens on another page opens Positions with them (owner 2026-12-14: the 🔍 is part of Positions, like merge)
-  const toggleScreens = () => { if (!showScreens && showSettings) closeSettings(); if (!showScreens && open !== 'positions' && tabList.indexOf('positions') >= 0) pick('positions'); setShowScreens(!showScreens); };
+  // opening the screens on another page opens Positions with them (owner 2026-12-14: the 🔍 is part of Positions, like merge); on Top dividend stocks the 🔍 holds the Thresholds of that page (owner 2026-12-21)
+  const toggleScreens = () => { if (!showScreens && showSettings) closeSettings(); if (!showScreens && open !== 'positions' && open !== 'rating' && tabList.indexOf('positions') >= 0) pick('positions'); setShowScreens(!showScreens); };
   const openSetup = () => { setShowSettings(true); setExpandSetup((n) => n + 1); };
   // Enter in a setup field (owner 2026-11-23): the panel slides up and the app shows
   const onSettingsKey = (e: React.KeyboardEvent) => {
@@ -366,7 +366,7 @@ export function App() {
             </div>
             {/* 🔍 Screens slide down under the tabs panel and over the cards, so 🔍 stays in sight to close them again; the
                 negative margins undo the page gutter, the panel brings its own */}
-            <div className="-mx-4 lg:-mx-6"><ScreensPanel open={showScreens && !flat} onClose={() => setShowScreens(false)} /></div>
+            <div className="-mx-4 lg:-mx-6"><ScreensPanel open={showScreens && !flat} rating={open === 'rating'} onClose={() => setShowScreens(false)} /></div>
             </div>
           )}
 

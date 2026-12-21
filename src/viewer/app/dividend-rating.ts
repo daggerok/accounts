@@ -65,11 +65,19 @@ export function derivedOf(v: Record<string, number | null>): { fcfYield: number 
 export const CRITERIA_FIELDS = Array.from(new Set(RATING_SPECS.filter((s) => s.source === 'criteria').map((s) => s.field)));
 export const COMPOUNDERS_FIELDS = Array.from(new Set(RATING_SPECS.filter((s) => s.source === 'compounders').map((s) => s.field)));
 
-/** the tunable numbers: a border per criterion id (the owner's or the median is the default), the yellow width and the dark-green share */
-export interface RatingParams { borders: Record<string, number>; yellow: number; dark: number }
+/** the tunable numbers: a border per criterion id (the owner's or the median is the default), the yellow width and the dark-green share
+ *  (shares 0 to 1) and the three cuts of the rating badge colour (0 to 100: dark green from `toneDark`, light green from `toneLight`, yellow from `toneYellow`, red below) */
+export interface RatingParams { borders: Record<string, number>; yellow: number; dark: number; toneDark: number; toneLight: number; toneYellow: number }
+// every default lives here (owner 2026-12-21: "all that must be configurable ... later we can change defaults"): change a number once and the app, the Thresholds boxes and the tests follow
 export const DEFAULT_YELLOW = 0.2;
 export const DEFAULT_DARK = 0.25;
-export const DEFAULT_PARAMS: RatingParams = { borders: {}, yellow: DEFAULT_YELLOW, dark: DEFAULT_DARK };
+export const DEFAULT_TONE_DARK = 75;
+export const DEFAULT_TONE_LIGHT = 50;
+export const DEFAULT_TONE_YELLOW = 30;
+export const DEFAULT_PARAMS: RatingParams = { borders: {}, yellow: DEFAULT_YELLOW, dark: DEFAULT_DARK, toneDark: DEFAULT_TONE_DARK, toneLight: DEFAULT_TONE_LIGHT, toneYellow: DEFAULT_TONE_YELLOW };
+/** the share fields (kept as 0 to 1, shown and typed as percent) and the badge cuts (kept as typed) */
+export type ShareKey = 'yellow' | 'dark';
+export type ToneKey = 'toneDark' | 'toneLight' | 'toneYellow';
 
 const finite = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 /** the saved params as stored: only finite numbers survive, the shares stay inside 0 to 1 */
@@ -79,11 +87,28 @@ export function asRatingParams(v: unknown): RatingParams {
   const borders: Record<string, number> = {};
   Object.keys(b).forEach((k) => { if (RATING_SPECS.some((s) => s.id === k) && finite(b[k])) borders[k] = b[k] as number; });
   const share = (x: unknown, d: number): number => (finite(x) && x >= 0 && x <= 1 ? x : d);
-  return { borders, yellow: share(o.yellow, DEFAULT_YELLOW), dark: share(o.dark, DEFAULT_DARK) };
+  const cut = (x: unknown, d: number): number => (finite(x) && x >= 0 && x <= 100 ? x : d);
+  let toneDark = cut(o.toneDark, DEFAULT_TONE_DARK);
+  let toneLight = cut(o.toneLight, DEFAULT_TONE_LIGHT);
+  let toneYellow = cut(o.toneYellow, DEFAULT_TONE_YELLOW);
+  // an old save has none of the cuts, and cuts out of order (dark above light above yellow) read as the defaults
+  if (!(toneDark >= toneLight && toneLight >= toneYellow)) { toneDark = DEFAULT_TONE_DARK; toneLight = DEFAULT_TONE_LIGHT; toneYellow = DEFAULT_TONE_YELLOW; }
+  return { borders, yellow: share(o.yellow, DEFAULT_YELLOW), dark: share(o.dark, DEFAULT_DARK), toneDark, toneLight, toneYellow };
 }
 
+/** the params with one border set (null: back to the default of the criterion) */
+export function withBorder(p: RatingParams, id: string, n: number | null): RatingParams {
+  const borders = { ...p.borders };
+  if (n === null) delete borders[id]; else borders[id] = n;
+  return { ...p, borders };
+}
+/** the params with a share set from a typed percent (null: back to the default; anything is kept inside 0 to 100 percent) */
+export const withShare = (p: RatingParams, key: ShareKey, percent: number | null): RatingParams => ({ ...p, [key]: percent === null ? DEFAULT_PARAMS[key] : Math.min(1, Math.max(0, percent / 100)) });
+/** the params with a badge cut set (null: back to the default; kept inside 0 to 100) */
+export const withTone = (p: RatingParams, key: ToneKey, n: number | null): RatingParams => ({ ...p, [key]: n === null ? DEFAULT_PARAMS[key] : Math.min(100, Math.max(0, n)) });
+
 /** one stock of the universe with the fields the rating reads */
-export interface RatingStock { ticker: string; name: string; sector: string; country: string; values: Record<string, number | null> }
+export interface RatingStock { ticker: string; name: string; sector: string; values: Record<string, number | null> }
 
 /** the stocks out of a parsed criteria.json plus the compounders rows (by ticker); a field a file lacks reads as no data */
 export function stocksOf(criteriaJson: unknown, compounders: { fields: string[]; rows: unknown[][] } | null): RatingStock[] {
@@ -104,7 +129,7 @@ export function stocksOf(criteriaJson: unknown, compounders: { fields: string[];
     const values: Record<string, number | null> = {};
     cols.forEach(({ s, i }) => { const row = s.source === 'criteria' ? r : x; const v = i >= 0 && row ? row[i] : null; values[s.field] = finite(v) && !(v === 0 && ZERO_IS_NO_DATA.has(s.field)) ? v : null; });
     Object.assign(values, derivedOf(values));
-    out.push({ ticker, name: str(r, 'name'), sector: str(r, 'sector'), country: str(r, 'country'), values });
+    out.push({ ticker, name: str(r, 'name'), sector: str(r, 'sector'), values });
   });
   return out;
 }
@@ -167,12 +192,12 @@ export function rate(stock: RatingStock, stats: readonly Stat[], params: RatingP
 
 export const rateAll = (stocks: readonly RatingStock[], params: RatingParams = DEFAULT_PARAMS): RatedStock[] => { const stats = statsOf(stocks, params); return stocks.map((s) => rate(s, stats, params)); };
 
-export type SortKey = 'rating' | 'company' | 'country' | 'sector' | 'dividendYield' | 'dividendGrowth5y' | 'dividendStreak';
+export type SortKey = 'rating' | 'company' | 'sector' | 'dividendYield' | 'dividendGrowth5y' | 'dividendStreak';
 /** the table order: a missing number goes last whichever way; ties by ticker */
 export function sortRated(rows: readonly RatedStock[], key: SortKey, dir: 1 | -1): RatedStock[] {
-  const text = (r: RatedStock): string => (key === 'company' ? r.ticker : key === 'country' ? r.country : r.sector).toLowerCase();
+  const text = (r: RatedStock): string => (key === 'company' ? r.ticker : r.sector).toLowerCase();
   const num = (r: RatedStock): number | null => (key === 'rating' ? r.rating : r.values[key] ?? null);
-  const textual = key === 'company' || key === 'country' || key === 'sector';
+  const textual = key === 'company' || key === 'sector';
   return rows.slice().sort((a, b) => {
     if (textual) { const c = text(a).localeCompare(text(b)) * dir; return c || a.ticker.localeCompare(b.ticker); }
     const x = num(a); const y = num(b);
@@ -181,17 +206,17 @@ export function sortRated(rows: readonly RatedStock[], key: SortKey, dir: 1 | -1
   });
 }
 
-/** the rows left by the search (ticker or name) and the Country and Sector choices ('' = all; a missing one is '-') */
-export function filterRated(rows: readonly RatedStock[], f: { search: string; country: string; sector: string }): RatedStock[] {
+/** the rows left by the search (ticker or name) and the Sector choice ('' = all; a missing one is '-') */
+export function filterRated(rows: readonly RatedStock[], f: { search: string; sector: string }): RatedStock[] {
   const q = f.search.trim().toLowerCase();
-  return rows.filter((r) => (!q || r.ticker.toLowerCase().includes(q) || r.name.toLowerCase().includes(q)) && (!f.country || (r.country || '-') === f.country) && (!f.sector || (r.sector || '-') === f.sector));
+  return rows.filter((r) => (!q || r.ticker.toLowerCase().includes(q) || r.name.toLowerCase().includes(q)) && (!f.sector || (r.sector || '-') === f.sector));
 }
 
-/** the distinct values of a field, '-' for a missing one, sorted */
-export const distinct = (rows: readonly RatedStock[], key: 'country' | 'sector'): string[] => Array.from(new Set(rows.map((r) => r[key] || '-'))).sort((a, b) => a.localeCompare(b));
+/** the distinct sectors, '-' for a missing one, sorted */
+export const distinctSectors = (rows: readonly RatedStock[]): string[] => Array.from(new Set(rows.map((r) => r.sector || '-'))).sort((a, b) => a.localeCompare(b));
 
-/** the colour of the rating badge: the same four steps (our variant: 75, 50 and 30 are the cuts) */
-export const ratingTone = (r: number): Cell => (r >= 75 ? 'dark' : r >= 50 ? 'light' : r >= 30 ? 'yellow' : 'red');
+/** the colour of the rating badge: the same four steps, cut by the params (defaults 75, 50 and 30) */
+export const ratingTone = (r: number, params: RatingParams = DEFAULT_PARAMS): Cell => (r >= params.toneDark ? 'dark' : r >= params.toneLight ? 'light' : r >= params.toneYellow ? 'yellow' : 'red');
 
-/** does any stock carry a country? The Country column and filter show only then, so they come back by themselves when the feed gets the field (owner 2026-12-21: "do not use Country column if we have no data") */
-export const hasCountry = (rows: ReadonlyArray<{ country: string }>): boolean => rows.some((r) => r.country.trim() !== '');
+/** a number for a cell or a box: two decimals at most, with the unit sign of % and x, `--` without a value */
+export const ratingNum = (x: number | null | undefined, unit = ''): string => (typeof x === 'number' && Number.isFinite(x) ? `${(Math.round(x * 100) / 100).toLocaleString('en-US')}${unit === '%' ? '%' : unit === 'x' ? 'x' : ''}` : '--');

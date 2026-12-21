@@ -11,6 +11,7 @@ import { ScreenImport } from './ScreenImport';
 import { ScreenPills } from './ScreenPills';
 import { matchesScreenQuery } from '../app/screen-search';
 import { ScreensReset } from './ScreensReset';
+import { RatingThresholds } from './RatingThresholds';
 import { ScreenRow } from './ScreenRow';
 import { ScreenSearch } from './ScreenSearch';
 import { SlidePanel } from './SlidePanel';
@@ -56,7 +57,7 @@ const without = (id: string): Record<string, ScreenDef> => {
   return drafts;
 };
 
-export function ScreensPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function ScreensPanel({ open, rating = false, onClose }: { open: boolean; rating?: boolean; onClose: () => void }) {
   // positionsOf: the Funds and Stocks of the Positions head card narrow the counter of every screen (the panel has none of its own)
   const pr = usePrefs('screensOwn', 'screenShared', 'screenDrafts', 'positionsOf', 'screenPick', 'screenOp');
   const view = usePrefs('tab', 'search', 'filters', 'sort', 'hidden', 'screenTree');
@@ -89,10 +90,11 @@ export function ScreensPanel({ open, onClose }: { open: boolean; onClose: () => 
   const pressed = shown();
   const pressedIds = pressed ? pressed.screens.map((x) => x.id) : [];
   return (
-    <SlidePanel id={SCREENS_PANEL} open={open} title={t('Screeners & Filters')} icon="🔍" onClose={onClose} tools={<ScreenSearch query={query} onQuery={setQuery} />}
-      endTools={<><ScreenImport onImport={(s) => setPrefs(sharedPatch(prefs.get().screenDrafts, s))} />
+    <SlidePanel id={SCREENS_PANEL} open={open} title={rating ? t('Thresholds') : t('Screeners & Filters')} icon="🔍" onClose={onClose} tools={rating ? undefined : <ScreenSearch query={query} onQuery={setQuery} />}
+      endTools={rating ? undefined : <><ScreenImport onImport={(s) => setPrefs(sharedPatch(prefs.get().screenDrafts, s))} />
         <CombinatorSwitch value={pr.screenOp} onChange={setOp} off={pressedIds.length < 2} offHint={t('Select two or more screens to join them')} hint={t('Screens run together: AND keeps what every selected screen shows, OR what at least one shows. Sort: the first selected; columns: all of them, in the order of selection')} />
         <ScreensReset enabled={canResetPills(pressed?.screens ?? [])} onReset={resetAll} /></>}>
+      {rating ? <RatingThresholds /> : <>
       {/* the rows run to the panel's edges and keep the head's own side padding, so ▶ stands under 🔍 and the chevron under ✕ (owner
           2026-12-15: "cant u see the problem with spacings?": the body's padding and the row's added up to twice the gutter) */}
       <div className="flex items-start justify-between gap-2">
@@ -123,6 +125,7 @@ export function ScreensPanel({ open, onClose }: { open: boolean; onClose: () => 
           );
         })}
       </ul>
+      </>}
     </SlidePanel>
   );
 }
