@@ -71,5 +71,5 @@ test('SPY of the ETFs file is read whether held or not and its dividend yield go
   expect(out[0]!.buy!.spyYield).toBe(1.2);
   const noSpy = await loadCriteria(['Demo'], fetcher({ [STOCKS_CRITERIA_URL]: FILE }), 1000, null);
   expect(withBuy([pos('Demo')], noSpy, 'en')[0]!.buy!.spyYield).toBeUndefined();
-  expect(criteriaFromJson(criteriaToJson(s).replace('"v":2', '"v":1'))).toBeNull(); // an older cache has no SPY: read again
+  expect(criteriaFromJson(criteriaToJson(s).replace('"v":3', '"v":2'))).toBeNull(); // an older cache has no shareholderYield column: read again
 });

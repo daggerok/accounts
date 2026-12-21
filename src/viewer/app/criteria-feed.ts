@@ -18,8 +18,8 @@ export const ETFS_CRITERIA_URL = `${ETFS_URL}api/criteria/etfs.json`;
 export const CRITERIA_CACHE_KEY = 'buy-criteria';
 /** the fund whose dividend yield the rule Dividend yield vs SPY compares with: read from the ETFs file whether held or not */
 export const BENCHMARK_SYMBOL = 'SPY';
-/** 2 since the SPY entry (owner 2026-12-20): an older cache lacks it, so both files are read again at once */
-export const CRITERIA_CACHE_V = 2;
+/** 3 since the shareholderYield column (2026-12-21: a cache read before it had no such field, so the Shareholder yield pill saw no data for any held stock); 2 since the SPY entry (owner 2026-12-20). An older cache is dropped and both files are read again at once */
+export const CRITERIA_CACHE_V = 3;
 
 /** one file: its definitions and the entries of the held symbols */
 export interface CriteriaSource { criteriaVersion: number; generatedAt: string; asOf: { feed: string; price: string | null }; defs: CriteriaDef[]; stops: CriteriaStop[]; entries: Record<string, CriteriaEntry> }
