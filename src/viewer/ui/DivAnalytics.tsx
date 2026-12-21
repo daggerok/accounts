@@ -9,6 +9,7 @@ import { PERIODS, METRICS, comparisons, futureByMonth, growthBySymbol, holdings,
 import { pct, signedPct, usd } from '../app/format';
 import { lang, t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
+import { hashOf } from '../app/route';
 import { animate } from './animate';
 import { BarRows } from './BarRows';
 import { Card } from './Card';
@@ -105,6 +106,7 @@ export const DivAnalytics = memo(function DivAnalytics({ ds, accounts, store, to
           <div className="flex flex-col gap-4">
             <DivStat name="future" label={t('Next 12 months')} value={usd(future.total)} sub={t('Each pay date stepped by its frequency, the dividend per share times the shares held now: an estimate')} />
             <MonthBars name="divan-future" bars={future.months} />
+            <a className="self-start text-sm underline decoration-dotted underline-offset-2 hover:decoration-solid" href={hashOf({ kind: 'page', page: 'calendar', scope: null })} data-divan-calendar-link>{t('Open the Dividend calendar')}</a>
           </div>
         ) : <Empty text={t('No upcoming payments known: Fidelity gives a pay date and a frequency for the securities that pay')} name="divan-future" />}
       </Card>

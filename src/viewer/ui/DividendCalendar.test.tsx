@@ -1,0 +1,71 @@
+/// <reference types="bun" />
+/// <reference types="node" />
+/// <reference lib="esnext" />
+// The Dividend calendar page on made-up data (account Demo, tail 1111): bars by status, the month calendar, the list, the filter, the arrows
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import type { Account, Dataset, Position } from '../../shared/model';
+
+beforeAll(() => {
+  GlobalRegistrator.register({ url: 'http://localhost:1241/' });
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+});
+const roots: Array<{ unmount: () => void }> = [];
+afterAll(async () => {
+  const { act } = await import('react');
+  await act(async () => { roots.forEach((r) => r.unmount()); });
+  GlobalRegistrator.unregister();
+});
+
+const demo: Account = { number: 'X00001111', name: 'Demo', group: 'Investment', type: 'Brokerage', asOf: '2026-12-01T00:00:00Z' };
+const pos = (symbol: string, extra: Partial<Position>): Position => ({ account: demo.number, kind: 'position', symbol, description: `Demo ${symbol}`, fields: {}, securityType: 'Equity', ...extra });
+const ds = { version: 1, builtAt: 't', asOf: null, accounts: [demo], positions: [
+  pos('AAAA', { quantity: 10, dividendAmount: 1, paymentFrequency: 'Quarterly', payDate: '2026-12-30', lastPrice: 100, currentValue: 1000, estAnnualIncome: 40 }),
+  pos('BBBB', { quantity: 100, paymentFrequency: 'Monthly', payDate: '2027-01-05', currentValue: 2000, estAnnualIncome: 120 }),
+] } as unknown as Dataset;
+const q = (sel: string) => document.querySelector<HTMLElement>(sel);
+const click = async (el: HTMLElement) => { const { act } = await import('react'); await act(async () => el.click()); };
+
+async function draw(extra: Record<string, string> = {}) {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { setPrefs } = await import('../app/prefs');
+  const { DividendCalendar } = await import('./DividendCalendar');
+  roots.splice(0).forEach((r) => r.unmount());
+  await act(async () => { setPrefs({ allocTab: extra }); });
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  roots.push(root);
+  await act(async () => root.render(<DividendCalendar ds={ds} accounts={[demo]} store={null} today="2026-12-21" />));
+}
+
+test('left stats, the bars of twelve months and the tile of the declared payment on its day', async () => {
+  await draw();
+  expect(q('[data-div-stat="cal-annual"]')!.textContent).toContain('$160.00');
+  expect(q('[data-div-stat="cal-monthly"]')!.textContent).toContain('$13.33');
+  expect(document.querySelectorAll('[data-month-bars="cal-year"] [data-month]').length).toBe(12);
+  expect(q('[data-month="2026-12"] [data-part="declared"]')).not.toBeNull();
+  expect(q('[data-month="2027-01"] [data-part="estimated"]')).not.toBeNull();
+  const tile = q('[data-day="2026-12-30"] [data-tile="AAAA"]')!;
+  expect(tile.getAttribute('data-status')).toBe('declared');
+  expect(tile.textContent).toContain('$10.00');
+  expect(tile.textContent).toContain('Demo AAAA');
+  expect(q('[data-day="2026-12-30"]')!.textContent).toContain('$10.00');
+});
+
+test('the month arrow opens the next month, the period arrow moves the year, the list shows the payments as rows', async () => {
+  await draw();
+  await click(q('[data-stepper="cal-month"] [data-step="next"]')!);
+  expect(q('[data-day="2027-01-05"] [data-tile="BBBB"]')!.getAttribute('data-status')).toBe('estimated');
+  await click(Array.from(document.querySelectorAll<HTMLElement>('[data-card="cal-month"] button')).find((b) => b.textContent === 'List')!);
+  expect(Array.from(document.querySelectorAll('[data-cal-list] tbody tr')).map((r) => r.getAttribute('data-row-key'))).toEqual(['2027-01-05BBBBestimated']);
+  await click(q('[data-stepper="cal-period"] [data-step="next"]')!);
+  expect(q('[data-month-bars="cal-year"] [data-month]')!.getAttribute('data-month')).toBe('2027-01');
+});
+
+test('the Status filter keeps only the chosen status', async () => {
+  await draw({ 'cal-status': 'declared' });
+  expect(q('[data-tile="AAAA"]')).not.toBeNull();
+  expect(q('[data-tile="BBBB"]')).toBeNull();
+  expect(q('[data-month="2027-01"] [data-part="estimated"]')).toBeNull();
+});

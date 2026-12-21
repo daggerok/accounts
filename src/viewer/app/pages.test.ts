@@ -25,11 +25,11 @@ test('a page shows only where the scope has data for it (the owner\'s tree of 20
   // All: every page
   expect(pages(taxable, roth, k401, pay)).toEqual(PAGES.slice());
   // Fidelity alone: today's Fidelity pages
-  expect(pages(taxable, roth)).toEqual(['summary', 'positions', 'categories', 'closed', 'activity', 'dividends', 'growth', 'dip', 'taxes', 'reports']);
+  expect(pages(taxable, roth)).toEqual(['summary', 'positions', 'categories', 'closed', 'activity', 'dividends', 'calendar', 'growth', 'dip', 'taxes', 'reports']);
   // only the Roth IRAs: nothing is taxed, so no Taxes
-  expect(pages(roth)).toEqual(['summary', 'positions', 'categories', 'closed', 'activity', 'dividends', 'growth', 'dip', 'reports']);
+  expect(pages(roth)).toEqual(['summary', 'positions', 'categories', 'closed', 'activity', 'dividends', 'calendar', 'growth', 'dip', 'reports']);
   // a traditional IRA: no Taxes either (taxed when taken out)
-  expect(pages(ira)).toEqual(['summary', 'positions', 'categories', 'closed', 'activity', 'dividends', 'growth', 'dip', 'reports']);
+  expect(pages(ira)).toEqual(['summary', 'positions', 'categories', 'closed', 'activity', 'dividends', 'calendar', 'growth', 'dip', 'reports']);
   // the 401k alone: Summary, Activity and Taxes (its pre-tax contributions)
   expect(pages(k401)).toEqual(['summary', 'activity', 'taxes']);
   // only ADP Workforce: only the salary and the taxes
@@ -48,7 +48,7 @@ test('the wanted page opens while it has data, else the first one that has, else
 });
 
 test('every page has a name without a source', () => {
-  expect(PAGES.map(pageName)).toEqual(['Summary', 'Positions', 'Categories', 'Closed', 'Income', 'Dividends analytics', 'Growth analytics', 'Find the Dip', 'Taxes', 'Watchlists', 'Salary']);
+  expect(PAGES.map(pageName)).toEqual(['Summary', 'Positions', 'Categories', 'Closed', 'Income', 'Dividends analytics', 'Dividend calendar', 'Growth analytics', 'Find the Dip', 'Taxes', 'Watchlists', 'Salary']);
 });
 
 test('today\'s seven pages, in today\'s order, each with its source and its new page', () => {
@@ -68,10 +68,10 @@ test('today\'s tabs: the ADP pages once the 401k is read, the Fidelity ones once
 
 test('the tabs drawn now: Taxes for a taxable account with a tax year read, or for the ADP Workforce pay; no Salary page yet', () => {
   const tabs = (have: boolean, ...leaves: Array<{ id: string; shelter?: 'free' | 'deferred' | null }>) => shownPages(pageFacts(leaves, EVERY_CLOSED), { taxYears: have });
-  expect(tabs(true, taxable, roth, k401, pay)).toEqual(['summary', 'positions', 'categories', 'closed', 'activity', 'dividends', 'growth', 'dip', 'taxes', 'reports']);
-  expect(tabs(false, taxable, k401)).toEqual(['summary', 'positions', 'categories', 'closed', 'activity', 'dividends', 'growth', 'dip', 'reports']);
+  expect(tabs(true, taxable, roth, k401, pay)).toEqual(['summary', 'positions', 'categories', 'closed', 'activity', 'dividends', 'calendar', 'growth', 'dip', 'taxes', 'reports']);
+  expect(tabs(false, taxable, k401)).toEqual(['summary', 'positions', 'categories', 'closed', 'activity', 'dividends', 'calendar', 'growth', 'dip', 'reports']);
   expect(tabs(true, k401)).toEqual(['summary', 'activity']);
-  expect(tabs(true, roth)).toEqual(['summary', 'positions', 'categories', 'closed', 'activity', 'dividends', 'growth', 'dip', 'reports']);
+  expect(tabs(true, roth)).toEqual(['summary', 'positions', 'categories', 'closed', 'activity', 'dividends', 'calendar', 'growth', 'dip', 'reports']);
 });
 
 test('the Work leaf (ADP Workforce pay): alone only Taxes; it brings Taxes to any scope, with or without a Fidelity tax year', () => {
@@ -82,8 +82,8 @@ test('the Work leaf (ADP Workforce pay): alone only Taxes; it brings Taxes to an
   // the ADP group: the 401k pages and Taxes
   expect(tabs(false, k401, pay)).toEqual(['summary', 'activity', 'taxes']);
   // no taxable Fidelity account or no tax year read: Taxes stays for the pay
-  expect(tabs(true, roth, pay)).toEqual(['summary', 'positions', 'categories', 'closed', 'activity', 'dividends', 'growth', 'dip', 'taxes', 'reports']);
-  expect(tabs(false, taxable, k401, pay)).toEqual(['summary', 'positions', 'categories', 'closed', 'activity', 'dividends', 'growth', 'dip', 'taxes', 'reports']);
+  expect(tabs(true, roth, pay)).toEqual(['summary', 'positions', 'categories', 'closed', 'activity', 'dividends', 'calendar', 'growth', 'dip', 'taxes', 'reports']);
+  expect(tabs(false, taxable, k401, pay)).toEqual(['summary', 'positions', 'categories', 'closed', 'activity', 'dividends', 'calendar', 'growth', 'dip', 'taxes', 'reports']);
   expect(openPage('positions', tabs(true, pay))).toBe('taxes');
 });
 

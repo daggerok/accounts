@@ -11,11 +11,11 @@ import { t } from './i18n';
 
 // the order of the tabs (owner 2026-12-19: Closed before Income, Watchlists after Taxes); `activity` is the page of the
 // dividends and the interest, its page id, its address and the saved choices keep the old name and show as Income
-export const PAGES = ['summary', 'positions', 'categories', 'closed', 'activity', 'dividends', 'growth', 'dip', 'taxes', 'reports', 'salary'] as const;
+export const PAGES = ['summary', 'positions', 'categories', 'closed', 'activity', 'dividends', 'calendar', 'growth', 'dip', 'taxes', 'reports', 'salary'] as const;
 export type Page = (typeof PAGES)[number];
 
 /** the name of a page in the tabs (no source in it: the strip says which accounts are shown) */
-export const pageName = (page: Page): string => ({ summary: t('Summary'), positions: t('Positions'), categories: t('Categories'), closed: t('Closed'), activity: t('Income'), dividends: t('Dividends analytics'), growth: t('Growth analytics'), dip: t('Find the Dip'), reports: t('Watchlists'), taxes: t('Taxes'), salary: t('Salary') })[page];
+export const pageName = (page: Page): string => ({ summary: t('Summary'), positions: t('Positions'), categories: t('Categories'), closed: t('Closed'), activity: t('Income'), dividends: t('Dividends analytics'), calendar: t('Dividend calendar'), growth: t('Growth analytics'), dip: t('Find the Dip'), reports: t('Watchlists'), taxes: t('Taxes'), salary: t('Salary') })[page];
 
 // leaf ids of the scope tree: a Fidelity account by its number, the ADP 401k, the ADP Workforce pay (later)
 export const LEAF_401K = 'adp:401k';
@@ -49,7 +49,7 @@ export function pageFacts(leaves: ReadonlyArray<{ id: string; shelter?: Shelter 
  * Fidelity, Closed for Fidelity accounts with closed positions, Interest (activity) for Fidelity or the 401k, Taxes for a taxable account, the 401k or the pay, Salary for the pay only
  */
 export function visiblePages(f: PageFacts): Page[] {
-  const on: Record<Page, boolean> = { summary: f.fidelity || f.k401, positions: f.fidelity, categories: f.fidelity, closed: f.closed, activity: f.fidelity || f.k401, dividends: f.fidelity, growth: f.fidelity, dip: f.fidelity, reports: f.fidelity, taxes: f.taxable || f.k401 || f.pay, salary: f.pay };
+  const on: Record<Page, boolean> = { summary: f.fidelity || f.k401, positions: f.fidelity, categories: f.fidelity, closed: f.closed, activity: f.fidelity || f.k401, dividends: f.fidelity, calendar: f.fidelity, growth: f.fidelity, dip: f.fidelity, reports: f.fidelity, taxes: f.taxable || f.k401 || f.pay, salary: f.pay };
   return PAGES.filter((p) => on[p]);
 }
 
