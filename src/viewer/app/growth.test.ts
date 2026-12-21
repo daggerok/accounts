@@ -54,3 +54,12 @@ test('the return of each calendar year: from the year before\'s last point; the 
   expect(y.map((r) => [r.year, Math.round(r.pct * 100) / 100, r.partial])).toEqual([['2024', 20, true], ['2025', 25, false], ['2026', -10, true]]);
   expect(yearReturns([])).toEqual([]);
 });
+
+test('the gain percent is the gain over the money put in, and null with no base', async () => {
+  const { gainPct } = await import('./growth');
+  expect(gainPct(50, 200)).toBe(25);
+  expect(gainPct(-10, 200)).toBe(-5);
+  expect(gainPct(null, 200)).toBeNull();
+  expect(gainPct(50, 0)).toBeNull();
+  expect(gainPct(50, undefined)).toBeNull();
+});

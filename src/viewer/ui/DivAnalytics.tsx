@@ -13,6 +13,7 @@ import { hashOf } from '../app/route';
 import { animate } from './animate';
 import { BarRows } from './BarRows';
 import { Card } from './Card';
+import { CardRow } from './CardRow';
 import { DivStat } from './DivStat';
 import { Empty } from './Empty';
 import { HoldingsDonut } from './HoldingsDonut';
@@ -59,7 +60,7 @@ export const DivAnalytics = memo(function DivAnalytics({ ds, accounts, store, to
   const top = (xs: number[]) => xs.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
   const none = t('No dividend-paying positions');
   return (
-    <div className="grid items-start gap-x-4 lg:grid-cols-2 lg:gap-x-6" data-div-analytics>
+    <CardRow cols="lg:grid-cols-2" page="div-analytics">
       <Card id="divan-yield" title={t('Yield')}>
         {figures.income > 0 ? (
           <div className="grid grid-cols-3 gap-4">
@@ -122,6 +123,6 @@ export const DivAnalytics = memo(function DivAnalytics({ ds, accounts, store, to
           </div>
         )}
       </Card>
-    </div>
+    </CardRow>
   );
 });

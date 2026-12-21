@@ -7,7 +7,7 @@ import { pickTab } from '../app/alloc-tab';
 import { positionsIn } from '../app/derive';
 import { signedPct, usd } from '../app/format';
 import { GROUPS, MAP_PERIODS, MAP_VIEWS, tiles, type Group, type MapPeriod, type MapView } from '../app/growth-map';
-import { GROWTH_PERIODS, coveredPeriods, growthIndex, growthStart, indexChange, investedLine, pointsFrom, rebase, yearReturns, type GrowthPeriod } from '../app/growth';
+import { GROWTH_PERIODS, gainPct, coveredPeriods, growthIndex, growthStart, indexChange, investedLine, pointsFrom, rebase, yearReturns, type GrowthPeriod } from '../app/growth';
 import { lang, t } from '../app/i18n';
 import { fidelityFlows } from '../app/pnl';
 import { prefs, setPrefs } from '../app/prefs';
@@ -66,6 +66,12 @@ export const GrowthAnalytics = memo(function GrowthAnalytics({ ds, accounts, sto
   const top = years.reduce((m, y) => Math.max(m, Math.abs(y.pct)), 0) || 1;
   return (
     <div className="grid items-start gap-x-4 lg:grid-cols-2 lg:gap-x-6" data-growth-analytics>
+      <div data-growth-col="left">
+      <Card id="growth-returns" title={t('Dynamics of portfolio returns')} titleHint={t('The time-weighted return of each calendar year, from the first balance of the history; the first year and the year not over yet are partial')}>
+        {years.length ? (
+          <BarRows name="growth-returns" rows={years.slice().reverse().map((y) => ({ key: y.year, label: y.year, note: y.partial ? t('Partial year') : undefined, text: <span className={y.pct < 0 ? 'loss' : 'gain'}>{signedPct(y.pct)}{y.partial ? ' *' : ''}</span>, pct: (Math.abs(y.pct) / top) * 100, negative: y.pct < 0 }))} />
+        ) : <Empty text={noHistory} name="growth-returns" />}
+      </Card>
       <Card id="growth-value" title={t('Portfolio value')} titleHint={t('The daily balance of the shown accounts against the money you put in (deposits minus withdrawals, the first balance counts as put in): the gap is the market result. There is no S&P 500 line: the app keeps no daily history of the index')}
         lead={covered.length ? <Pills items={covered} value={valuePeriod} label={t('Period')} labelOf={periodName} onChange={save('growth-value-period')} /> : undefined}>
         {shownValue.length > 1 ? (
@@ -73,7 +79,7 @@ export const GrowthAnalytics = memo(function GrowthAnalytics({ ds, accounts, sto
             <div className="grid grid-cols-3 gap-4">
               <DivStat name="value" label={t('Value')} value={usd(shownValue[shownValue.length - 1]!.value)} />
               <DivStat name="invested" label={t('Invested')} value={usd(shownInvested[shownInvested.length - 1]!.value)} />
-              <DivStat name="result" label={t('Gain')} value={<GainLoss usd={gain} pct={null} />} />
+              <DivStat name="result" label={t('Gain')} value={<GainLoss usd={gain} pct={gainPct(gain, shownInvested[shownInvested.length - 1]?.value)} />} />
             </div>
             <TwoLines main={shownValue} other={shownInvested} name="growth-value" />
             <div className="flex gap-4 text-xs text-muted"><span><span className="mr-1 inline-block h-0.5 w-4 align-middle" style={{ background: 'var(--brand)' }} />{t('Value')}</span><span><span className="mr-1 inline-block w-4 border-t-2 border-dashed align-middle" style={{ borderColor: 'var(--muted)' }} />{t('Invested')}</span></div>
@@ -89,11 +95,8 @@ export const GrowthAnalytics = memo(function GrowthAnalytics({ ds, accounts, sto
           </div>
         ) : <Empty text={noHistory} name="growth-performance" />}
       </Card>
-      <Card id="growth-returns" title={t('Dynamics of portfolio returns')} titleHint={t('The time-weighted return of each calendar year, from the first balance of the history; the first year and the year not over yet are partial')}>
-        {years.length ? (
-          <BarRows name="growth-returns" rows={years.slice().reverse().map((y) => ({ key: y.year, label: y.year, note: y.partial ? t('Partial year') : undefined, text: <span className={y.pct < 0 ? 'loss' : 'gain'}>{signedPct(y.pct)}{y.partial ? ' *' : ''}</span>, pct: (Math.abs(y.pct) / top) * 100, negative: y.pct < 0 }))} />
-        ) : <Empty text={noHistory} name="growth-returns" />}
-      </Card>
+      </div>
+      <div data-growth-col="right">
       <Card id="growth-map" title={t('Holdings performance')} titleHint={t('A tile a holding or group: its size the current value, its colour the result against -15% to +15%. Total is the value over the cost basis, Today the change of the day. Cash is left out; a holding with no cost basis is grey')}
         lead={<Pills items={MAP_PERIODS} value={mapPeriod} label={t('Period')} labelOf={mapPeriodName} onChange={save('growth-map-period')} />}
         tools={<Pills items={MAP_VIEWS} value={view} label={t('Show')} labelOf={viewName} onChange={save('growth-map-view')} />}>
@@ -102,6 +105,7 @@ export const GrowthAnalytics = memo(function GrowthAnalytics({ ds, accounts, sto
           {mapTiles.length ? <HoldingsMap tiles={mapTiles} view={view} name="growth-map" /> : <Empty text={t('No positions to group')} name="growth-map" />}
         </div>
       </Card>
+      </div>
     </div>
   );
 });

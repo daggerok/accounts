@@ -67,3 +67,15 @@ test('with no balance history the three history cards say what they need and the
   ['growth-value', 'growth-performance', 'growth-returns'].forEach((id) => expect(q(`[data-empty="${id}"]`)).not.toBeNull());
   expect(q('[data-tile="AAAA"]')).not.toBeNull();
 });
+
+test('two columns: returns, value, performance on the left, only the map on the right; Gain has a percent; the axis labels stand on the left', async () => {
+  await draw(make(history));
+  const ids = (col: string) => Array.from(document.querySelectorAll(`[data-growth-col="${col}"] [data-card]`)).map((c) => c.getAttribute('data-card'));
+  expect(ids('left')).toEqual(['growth-returns', 'growth-value', 'growth-performance']);
+  expect(ids('right')).toEqual(['growth-map']);
+  expect(q('[data-div-stat="result"]')!.textContent).toMatch(/\([+-]\d+\.\d{2}%\)/);
+  expect(q('[data-div-stat="result"]')!.textContent).not.toContain('(--)');
+  const axis = q('[data-two-lines="growth-value"] [data-axis-y]')!;
+  expect(Array.from(axis.children).map((c) => c.getAttribute('data-axis'))).toEqual(['hi', 'lo']);
+  expect(q('[data-two-lines="growth-value"] > div:first-child')!.contains(axis)).toBe(true);
+});

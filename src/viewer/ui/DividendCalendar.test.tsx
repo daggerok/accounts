@@ -69,3 +69,14 @@ test('the Status filter keeps only the chosen status', async () => {
   expect(q('[data-tile="BBBB"]')).toBeNull();
   expect(q('[data-month="2027-01"] [data-part="estimated"]')).toBeNull();
 });
+
+test('Dividend income and Dividend calendar stand in one stretched row', async () => {
+  await draw();
+  const row = q('[data-cal-top]')!;
+  expect(row.className).toContain('items-stretch');
+  ['cal-stats', 'cal-year'].forEach((id) => {
+    const card = q(`[data-card="${id}"]`)!;
+    expect(card.parentElement!.parentElement).toBe(row);
+    expect(card.className).toContain('flex-1');
+  });
+});

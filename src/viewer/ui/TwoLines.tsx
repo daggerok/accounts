@@ -19,12 +19,14 @@ export function TwoLines({ main, other, name }: { main: readonly Point[]; other:
   const line = (ps: readonly Point[]) => ps.map((p) => `${x(p).toFixed(1)},${y(p).toFixed(1)}`).join(' ');
   return (
     <div data-two-lines={name}>
-      <div className="flex justify-between text-xs text-muted"><span className="num">{shortUsd(hi)}</span><span className="num">{shortUsd(lo)}</span></div>
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-44 w-full" role="img">
+      <div className="flex gap-2">
+      <div className="flex flex-none flex-col justify-between text-xs text-muted" data-axis-y><span className="num" data-axis="hi">{shortUsd(hi)}</span><span className="num" data-axis="lo">{shortUsd(lo)}</span></div>
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-44 min-w-0 flex-1" role="img">
         <polyline points={line(other)} fill="none" stroke="var(--muted)" strokeWidth="2" strokeDasharray="6 5" vectorEffect="non-scaling-stroke" data-line="other" />
         <polyline points={line(main)} fill="none" stroke="var(--brand)" strokeWidth="2.5" vectorEffect="non-scaling-stroke" data-line="main" />
       </svg>
-      <div className="flex justify-between text-xs text-muted"><span>{siteDate(main[0]!.date)}</span><span>{siteDate(main[main.length - 1]!.date)}</span></div>
+      </div>
+      <div className="flex justify-between pl-12 text-xs text-muted"><span>{siteDate(main[0]!.date)}</span><span>{siteDate(main[main.length - 1]!.date)}</span></div>
     </div>
   );
 }

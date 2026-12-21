@@ -83,3 +83,6 @@ export function yearReturns(index: readonly Point[]): YearReturn[] {
     return { year, pct: (end / base) * 100 - 100, partial: year === first || (year === lastYear && lastDay < `${year}-12-25`) };
   });
 }
+
+/** the gain over the money put in, in percent; null when nothing is put in (no base to divide by) */
+export const gainPct = (gain: number | null, invested: number | null | undefined): number | null => (gain !== null && typeof invested === 'number' && invested > 0 ? (gain / invested) * 100 : null);
