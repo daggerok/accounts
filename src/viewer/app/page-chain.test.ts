@@ -4,12 +4,13 @@ import { describe, expect, test } from 'bun:test';
 import { activePart, CHAIN, chainOf, easeOut, TAB_SCROLL_MS } from './page-chain';
 
 describe('chainOf', () => {
-  test('the chain is Summary, Categories, Growth, Top dividend stocks, Dividends, Calendar and Taxes', () => expect(CHAIN).toEqual(['summary', 'categories', 'growth', 'rating', 'dividends', 'calendar', 'taxes']));
+  test('the chain is Summary, Metrics, Categories, Growth, Top dividend stocks, Dividends, Calendar and Taxes', () => expect(CHAIN).toEqual(['summary', 'metrics', 'categories', 'growth', 'rating', 'dividends', 'calendar', 'taxes']));
   test('keeps the parts that have data, in the order of the chain', () => {
     expect(chainOf(['categories', 'positions', 'summary'])).toEqual(['summary', 'categories']);
     expect(chainOf(['summary', 'positions'])).toEqual(['summary']);
     expect(chainOf(['taxes', 'positions', 'calendar', 'growth', 'summary', 'dividends'])).toEqual(['summary', 'growth', 'dividends', 'calendar', 'taxes']);
     expect(chainOf(['rating', 'dividends', 'growth', 'summary'])).toEqual(['summary', 'growth', 'rating', 'dividends']);
+    expect(chainOf(['categories', 'metrics', 'summary', 'dip'])).toEqual(['summary', 'metrics', 'categories']);
     expect(chainOf(['positions'])).toEqual([]);
   });
 });

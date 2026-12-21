@@ -1,12 +1,12 @@
 /// <reference lib="esnext" />
 // Pages that are ONE page (owner 2026-12-21: "we simply change tabs but page is the same", "by clicking on summary or
 // categories we just jumping into specific page location", "single page and these are only like href"): Summary with
-// Categories, Growth analytics, Top dividend stocks, Dividends analytics, Dividend calendar and Taxes right below it, in the same scroll box. The tabs are anchors: they follow the part on screen and a click on
+// Metrics, Categories, Growth analytics, Top dividend stocks, Dividends analytics, Dividend calendar and Taxes right below it, in the same scroll box. The tabs are anchors: they follow the part on screen and a click on
 // one scrolls to its part. CHAIN is the one list of them, in the order of the tabs; more pages are added by adding their
 // ids here.
 import type { Page } from './pages';
 
-export const CHAIN: readonly Page[] = ['summary', 'categories', 'growth', 'rating', 'dividends', 'calendar', 'taxes'];
+export const CHAIN: readonly Page[] = ['summary', 'metrics', 'categories', 'growth', 'rating', 'dividends', 'calendar', 'taxes'];
 
 /** the parts of the one page that have data, in the order of the chain */
 export const chainOf = (visible: readonly Page[], chain: readonly Page[] = CHAIN): Page[] => chain.filter((p) => visible.indexOf(p) >= 0);
