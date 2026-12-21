@@ -1,6 +1,6 @@
 # accounts
 
-Your own viewer of your accounts and your own Google Sheet: Fidelity pages (Summary, Categories, Growth analytics, Dividends analytics, Dividend calendar, Taxes, Positions, Closed, Income, Find the Dip, Top dividend stocks, Watchlists) and the ADP 401k with pay statements. A Tampermonkey script reads the sites read only in your logged-in browser, the viewer on GitHub Pages shows the data. No server, no API keys, $0. Not affiliated with Fidelity or ADP
+Your own viewer of your accounts and your own Google Sheet: Fidelity pages (Summary, Categories, Growth analytics, Dividends analytics, Dividend calendar, Taxes, Positions, Closed, Income, Find the Dip, Top dividend stocks, Metrics, Watchlists) and the ADP 401k with pay statements. A Tampermonkey script reads the sites read only in your logged-in browser, the viewer on GitHub Pages shows the data. No server, no API keys, $0. Not affiliated with Fidelity or ADP
 
 Live: https://daggerok.github.io/accounts/
 
@@ -132,6 +132,9 @@ Live: https://daggerok.github.io/accounts/
 
 **Top dividend stocks**
 - Every stock of the Stocks app judged by the criteria of your screens as a rating from 0 to 100 (passed over counted criteria; a criterion with no data for a stock is not passed, one no stock has data for is left out), with "checked N of M" next to it: a table of company, country, sector, rating, dividend yield, 5 year dividend growth and growth streak, sorted by rating, searchable, narrowed by country and sector, with a "Search result: N, rows displayed: M" line; a click on a row shows each criterion with its value, its border and one of four colors (red does not meet, yellow almost meets, light green meets, dark green beats, only the greens pass); every border, the yellow width and the dark-green share are editable in the Thresholds card (our variant where the screens give no number)
+
+**Metrics**
+- Five cards from what the app already has, each a number, a word and a scale with the portfolio's mark. Portfolio TWR: the time-weighted return over the period (the pills), the money put in or taken out is no result; the S&P 500 (the price change of SPY) and the difference stand beside it only when the app stores the closes of SPY for the whole period, otherwise the card says there is no series. Portfolio P/E: the P/E of your stocks averaged by value on a 0x to 70x scale, "N of M positions" counts the stocks with a positive P/E, the rest are left out. Volatility: the portfolio beta (the Total line of the Accounts card) on a 0 to 2 scale with the Market at 1. Sharpe and Sortino: the last year of daily returns of the balance, annualised with the root of 252; Sharpe = (mean daily excess return x 252) / (std x sqrt 252), Sortino divides by the downside deviation (target 0); the risk-free rate is the SEC yield of the first SPAXX position (0 without one); under 200 daily returns in the year the cards say there is not enough data; the words Poor to Excellent are our bands at 0, 1, 2 and 3. Shown for every Fidelity account
 
 **Closed**
 - Positions you closed in the period (Today, Month, Year, and the year when more than one is read), the table of the Realized gains card of Taxes as a page of its own: account, sold date, quantity, cost, proceeds, short-term, long-term and total, each row opens its lots; sort, filters and totals that follow them; shown for every Fidelity account with closed positions, a Roth too

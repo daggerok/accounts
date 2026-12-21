@@ -1,6 +1,7 @@
 /// <reference lib="esnext" />
 import { addMonths } from '../../shared/dates';
 import type { Point } from '../../shared/history';
+import { t } from './i18n';
 import type { Flow } from './pnl';
 
 // The Growth analytics page (owner 2026-12-21, after Snowball): the rules of its charts, pure. Everything comes from the
@@ -8,6 +9,8 @@ import type { Flow } from './pnl';
 
 export const GROWTH_PERIODS = ['1m', '3m', '6m', 'ytd', '1y', 'all'] as const;
 export type GrowthPeriod = (typeof GROWTH_PERIODS)[number];
+/** the pill text of a period (Growth analytics and Metrics) */
+export const periodName = (p: GrowthPeriod): string => (p === 'ytd' ? t('YTD') : p === 'all' ? t('All') : p.toUpperCase());
 
 /** the first day a period shows, counted back from the last point (YTD: January 1 of its year); `all` = the first point */
 export function growthStart(period: GrowthPeriod, last: string, first: string): string {
