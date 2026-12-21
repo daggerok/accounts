@@ -1,0 +1,175 @@
+/// <reference lib="esnext" />
+// Top dividend stocks by rating (owner 2026-12-21): every stock of the Stocks universe is judged by the criteria of the
+// owner's screens. Pure rules, no DOM; ui/DividendRating.tsx draws them.
+// - a criterion is a field, a direction and a border: the owner's threshold, or "our variant" (the median of the stocks that
+//   have the field: the better half passes) where the screens gave none
+// - four colours per cell: red fails, yellow almost (within `yellow` of the border on the failing side), light green meets,
+//   dark green beats (in the better `dark` share of all stocks); no data = no colour. Only light and dark green pass
+// - rating = 100 * passed / counted criteria; a criterion with no data for the stock counts as not passed; a criterion no
+//   stock has data for is left out of the count altogether (automatic)
+import { parseCriteria } from '../../shared/criteria';
+
+export type Dir = 'above' | 'below';
+export type Cell = 'red' | 'yellow' | 'light' | 'dark';
+/** where a field is read: the Stocks `criteria.json`, or the `values` part of compounders-scores */
+export type Source = 'criteria' | 'compounders';
+
+/** `border`: the owner's threshold, null for "our variant" (the median of the universe) */
+export interface RatingSpec { id: string; name: string; field: string; source: Source; dir: Dir; border: number | null; unit: '%' | 'x' | '' }
+
+// the criteria of the plan table that have a ready field readable from the browser; a number in `border` is the owner's (screens and the "Metric / Goal" minimal goals, 2026-12-21), null is our variant
+export const RATING_SPECS: readonly RatingSpec[] = [
+  { id: 'debtToEquity', name: 'Debt to Equity', field: 'debtToEquity', source: 'criteria', dir: 'below', border: 2, unit: 'x' },
+  { id: 'payoutRatio', name: 'Dividend Payout Ratio', field: 'payoutRatio', source: 'criteria', dir: 'below', border: 60, unit: '%' },
+  { id: 'epsGrowthNextYear', name: 'EPS Growth next year', field: 'epsGrowthNextYearEst', source: 'criteria', dir: 'above', border: 7, unit: '%' },
+  { id: 'revenueGrowth', name: 'Revenue Growth TTM', field: 'revenueGrowth', source: 'criteria', dir: 'above', border: 5, unit: '%' },
+  { id: 'epsGrowth5y', name: 'EPS Growth past 5 years', field: 'epsGrowth5y', source: 'criteria', dir: 'above', border: 7, unit: '%' },
+  { id: 'grossMargin', name: 'Gross Margin TTM', field: 'grossMargin', source: 'criteria', dir: 'above', border: 40, unit: '%' },
+  { id: 'fcfMargin', name: 'Free Cash Flow Margin TTM', field: 'fcfMargin', source: 'criteria', dir: 'above', border: 10, unit: '%' },
+  { id: 'roce', name: 'Return on Capital TTM', field: 'roce', source: 'compounders', dir: 'above', border: 20, unit: '%' },
+  { id: 'capexToRevenue5y', name: 'CAPEX / Sales 5 years', field: 'capexToRevenue5y', source: 'compounders', dir: 'below', border: 5, unit: '%' },
+  { id: 'yieldVsAvg5y', name: 'Dividend Yield above its average', field: 'yieldVsAvg5y', source: 'criteria', dir: 'above', border: 1, unit: 'x' },
+  { id: 'pePct5y', name: 'P/E below its average', field: 'pePct5y', source: 'criteria', dir: 'below', border: 50, unit: '%' },
+  { id: 'pctFromAth', name: '% off the high', field: 'pctFromAth', source: 'criteria', dir: 'below', border: -15, unit: '%' },
+  { id: 'roe', name: 'ROE', field: 'roe', source: 'criteria', dir: 'above', border: 20, unit: '%' },
+  { id: 'roic', name: 'ROIC', field: 'roic', source: 'criteria', dir: 'above', border: 20, unit: '%' },
+  { id: 'netDebtToEbitda', name: 'Net Debt to EBITDA', field: 'netDebtToEbitda', source: 'criteria', dir: 'below', border: 3, unit: 'x' },
+  { id: 'dividendYield', name: 'Current Dividend', field: 'dividendYield', source: 'criteria', dir: 'above', border: null, unit: '%' },
+  { id: 'dividendGrowth', name: 'Dividend Growth', field: 'dividendGrowth', source: 'criteria', dir: 'above', border: null, unit: '%' },
+  { id: 'dividendStreak', name: '# of Years of Dividend Growth', field: 'dividendStreak', source: 'criteria', dir: 'above', border: null, unit: '' },
+  { id: 'chowder5y', name: 'Chowder Rule', field: 'chowder5y', source: 'criteria', dir: 'above', border: null, unit: '' },
+  { id: 'dividendGrowth5y', name: 'Average Dividend Growth', field: 'dividendGrowth5y', source: 'criteria', dir: 'above', border: null, unit: '%' },
+  { id: 'pFcfPct5y', name: 'Price/FCF against its 5 years', field: 'pFcfPct5y', source: 'criteria', dir: 'below', border: null, unit: '%' },
+  { id: 'peg', name: 'PEG', field: 'peg', source: 'criteria', dir: 'below', border: null, unit: 'x' },
+  { id: 'pe', name: 'P/E', field: 'pe', source: 'criteria', dir: 'below', border: null, unit: 'x' },
+];
+
+/** the fields the viewer reads from criteria.json and the values part */
+export const CRITERIA_FIELDS = Array.from(new Set(RATING_SPECS.filter((s) => s.source === 'criteria').map((s) => s.field)));
+export const COMPOUNDERS_FIELDS = Array.from(new Set(RATING_SPECS.filter((s) => s.source === 'compounders').map((s) => s.field)));
+
+/** the tunable numbers: a border per criterion id (the owner's or the median is the default), the yellow width and the dark-green share */
+export interface RatingParams { borders: Record<string, number>; yellow: number; dark: number }
+export const DEFAULT_YELLOW = 0.2;
+export const DEFAULT_DARK = 0.25;
+export const DEFAULT_PARAMS: RatingParams = { borders: {}, yellow: DEFAULT_YELLOW, dark: DEFAULT_DARK };
+
+const finite = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+/** the saved params as stored: only finite numbers survive, the shares stay inside 0 to 1 */
+export function asRatingParams(v: unknown): RatingParams {
+  const o = v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  const b = o.borders && typeof o.borders === 'object' && !Array.isArray(o.borders) ? (o.borders as Record<string, unknown>) : {};
+  const borders: Record<string, number> = {};
+  Object.keys(b).forEach((k) => { if (RATING_SPECS.some((s) => s.id === k) && finite(b[k])) borders[k] = b[k] as number; });
+  const share = (x: unknown, d: number): number => (finite(x) && x >= 0 && x <= 1 ? x : d);
+  return { borders, yellow: share(o.yellow, DEFAULT_YELLOW), dark: share(o.dark, DEFAULT_DARK) };
+}
+
+/** one stock of the universe with the fields the rating reads */
+export interface RatingStock { ticker: string; name: string; sector: string; country: string; values: Record<string, number | null> }
+
+/** the stocks out of a parsed criteria.json plus the compounders rows (by ticker); a field a file lacks reads as no data */
+export function stocksOf(criteriaJson: unknown, compounders: { fields: string[]; rows: unknown[][] } | null): RatingStock[] {
+  const file = parseCriteria(criteriaJson);
+  if (!file) return [];
+  const at = (f: string): number => file.fields.indexOf(f);
+  const t = at('ticker') >= 0 ? at('ticker') : at('symbol');
+  const extra = new Map<string, unknown[]>();
+  const cf = compounders ? compounders.fields.indexOf('ticker') : -1;
+  if (compounders && cf >= 0) compounders.rows.forEach((r) => { if (typeof r[cf] === 'string') extra.set(r[cf] as string, r); });
+  const cols = RATING_SPECS.map((s) => ({ s, i: s.source === 'criteria' ? at(s.field) : compounders ? compounders.fields.indexOf(s.field) : -1 }));
+  const str = (r: unknown[], f: string): string => { const i = at(f); const v = i >= 0 ? r[i] : null; return typeof v === 'string' ? v : ''; };
+  const out: RatingStock[] = [];
+  file.rows.forEach((r) => {
+    const ticker = r[t];
+    if (typeof ticker !== 'string' || !ticker) return;
+    const x = extra.get(ticker);
+    const values: Record<string, number | null> = {};
+    cols.forEach(({ s, i }) => { const row = s.source === 'criteria' ? r : x; const v = i >= 0 && row ? row[i] : null; values[s.field] = finite(v) ? v : null; });
+    out.push({ ticker, name: str(r, 'name'), sector: str(r, 'sector'), country: str(r, 'country'), values });
+  });
+  return out;
+}
+
+/** what the whole universe says about one criterion */
+export interface Stat { spec: RatingSpec; /** stocks with data */ coverage: number; /** the border in use */ border: number | null; /** the value a stock must reach to beat the rest */ darkCut: number | null }
+
+const sorted = (xs: number[]): number[] => xs.slice().sort((a, b) => a - b);
+/** the value at share `p` (0 to 1) of an ascending list, between the neighbours */
+export function quantile(asc: readonly number[], p: number): number | null {
+  if (!asc.length) return null;
+  const pos = Math.min(1, Math.max(0, p)) * (asc.length - 1);
+  const lo = Math.floor(pos);
+  const hi = Math.ceil(pos);
+  return asc[lo]! + (asc[hi]! - asc[lo]!) * (pos - lo);
+}
+
+/** the statistics of every criterion over `stocks` under `params` */
+export function statsOf(stocks: readonly RatingStock[], params: RatingParams = DEFAULT_PARAMS): Stat[] {
+  return RATING_SPECS.map((spec) => {
+    const have = sorted(stocks.map((s) => s.values[spec.field]).filter(finite));
+    const own = params.borders[spec.id];
+    const border = finite(own) ? own : spec.border !== null ? spec.border : quantile(have, 0.5);
+    // the better quarter: the top share for "above", the bottom share for "below"
+    const darkCut = quantile(have, spec.dir === 'above' ? 1 - params.dark : params.dark);
+    return { spec, coverage: have.length, border, darkCut };
+  });
+}
+
+/** the criteria that count: those with data for at least one stock */
+export const counted = (stats: readonly Stat[]): Stat[] => stats.filter((s) => s.coverage > 0 && s.border !== null);
+
+/** the colour of one value; null without data */
+export function cellOf(value: number | null | undefined, stat: Stat, params: RatingParams = DEFAULT_PARAMS): Cell | null {
+  if (!finite(value) || stat.border === null) return null;
+  const above = stat.spec.dir === 'above';
+  const meets = above ? value >= stat.border : value <= stat.border;
+  if (meets) {
+    const beats = stat.darkCut !== null && (above ? value >= stat.darkCut : value <= stat.darkCut);
+    return beats ? 'dark' : 'light';
+  }
+  const slack = params.yellow * Math.abs(stat.border);
+  const near = above ? value >= stat.border - slack : value <= stat.border + slack;
+  return near ? 'yellow' : 'red';
+}
+
+export interface Judged { spec: RatingSpec; value: number | null; border: number | null; cell: Cell | null }
+export interface RatedStock extends RatingStock { rating: number; /** criteria with data */ checked: number; /** criteria counted */ of: number; passed: number; judged: Judged[] }
+
+/** a stock judged by every counted criterion; missing data is not passed */
+export function rate(stock: RatingStock, stats: readonly Stat[], params: RatingParams = DEFAULT_PARAMS): RatedStock {
+  const used = counted(stats);
+  const judged: Judged[] = used.map((st) => { const value = stock.values[st.spec.field] ?? null; return { spec: st.spec, value, border: st.border, cell: cellOf(value, st, params) }; });
+  const passed = judged.filter((j) => j.cell === 'light' || j.cell === 'dark').length;
+  const checked = judged.filter((j) => j.cell !== null).length;
+  const rating = used.length ? Math.round((100 * passed) / used.length) : 0;
+  return { ...stock, rating, checked, of: used.length, passed, judged };
+}
+
+export const rateAll = (stocks: readonly RatingStock[], params: RatingParams = DEFAULT_PARAMS): RatedStock[] => { const stats = statsOf(stocks, params); return stocks.map((s) => rate(s, stats, params)); };
+
+export type SortKey = 'rating' | 'company' | 'country' | 'sector' | 'dividendYield' | 'dividendGrowth5y' | 'dividendStreak';
+/** the table order: a missing number goes last whichever way; ties by ticker */
+export function sortRated(rows: readonly RatedStock[], key: SortKey, dir: 1 | -1): RatedStock[] {
+  const text = (r: RatedStock): string => (key === 'company' ? r.ticker : key === 'country' ? r.country : r.sector).toLowerCase();
+  const num = (r: RatedStock): number | null => (key === 'rating' ? r.rating : r.values[key] ?? null);
+  const textual = key === 'company' || key === 'country' || key === 'sector';
+  return rows.slice().sort((a, b) => {
+    if (textual) { const c = text(a).localeCompare(text(b)) * dir; return c || a.ticker.localeCompare(b.ticker); }
+    const x = num(a); const y = num(b);
+    if (x === null || y === null) return x === y ? a.ticker.localeCompare(b.ticker) : x === null ? 1 : -1;
+    return (x - y) * dir || a.ticker.localeCompare(b.ticker);
+  });
+}
+
+/** the rows left by the search (ticker or name) and the Country and Sector choices ('' = all; a missing one is '-') */
+export function filterRated(rows: readonly RatedStock[], f: { search: string; country: string; sector: string }): RatedStock[] {
+  const q = f.search.trim().toLowerCase();
+  return rows.filter((r) => (!q || r.ticker.toLowerCase().includes(q) || r.name.toLowerCase().includes(q)) && (!f.country || (r.country || '-') === f.country) && (!f.sector || (r.sector || '-') === f.sector));
+}
+
+/** the distinct values of a field, '-' for a missing one, sorted */
+export const distinct = (rows: readonly RatedStock[], key: 'country' | 'sector'): string[] => Array.from(new Set(rows.map((r) => r[key] || '-'))).sort((a, b) => a.localeCompare(b));
+
+/** the colour of the rating badge: the same four steps (our variant: 75, 50 and 30 are the cuts) */
+export const ratingTone = (r: number): Cell => (r >= 75 ? 'dark' : r >= 50 ? 'light' : r >= 30 ? 'yellow' : 'red');
