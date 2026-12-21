@@ -23,7 +23,7 @@ export function ClosedHeadCard({ count, totals, kind, onKind, query, onQuery, fr
       <CardHead title={t('Closed')}
         lead={<>
           <span className="h-4 w-4 text-muted" aria-hidden><FilterIcon /></span>
-          <label className="flex items-center gap-1.5 rounded-md border border-slate-300 px-2 py-1 text-xs dark:border-slate-600">
+          <label className="flex h-7 items-center gap-1.5 rounded-md border border-slate-300 px-2 text-xs dark:border-slate-600">
             <span className="h-3.5 w-3.5 text-muted" aria-hidden><SearchIcon /></span>
             <input type="search" value={query} onChange={(e) => onQuery(e.target.value)} placeholder={t('Search')} aria-label={t('Search')} className="tap-text w-32 bg-transparent outline-none" data-closed-search />
           </label>
