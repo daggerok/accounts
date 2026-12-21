@@ -45,7 +45,7 @@ export function guideTopics(): GuideTopic[] {
       id: 'pages',
       title: t('Pages'),
       body: [
-        t('The panel under the navbar holds the pages Summary, Positions, Closed, Income, Taxes and Watchlists, only those with data under what the strip shows: Positions and Watchlists for Fidelity, Closed for Fidelity accounts with closed positions, Income for Fidelity or the 401k, Taxes for a taxable Fidelity account once Fidelity has a tax summary of a year, and for the ADP Workforce pay'),
+        t('The panel under the navbar holds the pages Summary, Positions, Categories, Closed, Income, Taxes and Watchlists, only those with data under what the strip shows: Positions, Categories and Watchlists for Fidelity, Closed for Fidelity accounts with closed positions, Income for Fidelity or the 401k, Taxes for a taxable Fidelity account once Fidelity has a tax summary of a year, and for the ADP Workforce pay'),
         t('The address keeps the page and the scope (#summary/all, #activity/adp), so Back works; the logo goes back to the Summary of All. On a phone the buttons of the navbar fold under ☰'),
         t('Click a ticker, on any page, to open its charts in a window over the page; Esc or ✕ closes it and you stay where you were. A stock also has its Stocks ticker page under the charts. Cash is plain text'),
         t('The site map, next to the copyright at the bottom, lists every page, the notifications map and the reference copies of the pages of before (Fidelity Summary, Fidelity Positions, Fidelity Activity, Fidelity Watchlists, Fidelity Taxes, ADP Summary, ADP Activity), kept as they were to compare the numbers of the new pages with them'),
@@ -123,6 +123,13 @@ export function guideTopics(): GuideTopic[] {
         t('9. Share: Copy share URL puts a link on the clipboard, Export saves the screen as JSON, Import loads one. Only the rules travel, never your numbers'),
         t('10. Read the result: no data: N means the rule could not check N securities (hover it to see the symbols). Funds and Stocks above the Positions table narrow every result further'),
         t('11. Recipes: the Hamlin and Bahnsen pills stand in their own rows, one pill per condition. Hamlin: press the 7 pills Dividend yield vs SPY, Dividend growth 5Y, Chowder number, FCF covers dividend, Low debt, ROE average and Market cap at least, with the switch on ALL. Bahnsen base: press Meaningful yield, Dividend streak, Dividend growth rate, FCF covers dividend, Safe payout, Conservative leverage, High ROIC, Forward P/E, True net buyback, Shareholder yield and 1099 only, with ALL. Switch to ANY to list what fits at least one pressed pill. A security a pill cannot check counts as no data, never as a match'),
+      ],
+    },
+    {
+      id: 'categories',
+      title: t('Categories'),
+      body: [
+        t("Categories: the shown accounts' positions grouped by Sector or Security type. On the left the Portfolio donut, on the right a table: Name, Value over what you invested, Gain (green for profit, red for loss) and the Allocation share with a bar in the donut's colour. The pills Sector and Security type change the cut and are remembered; Export saves the table as a CSV file. Cash is its own category, securities with no sector are Other, and a category with no cost basis shows no gain"),
       ],
     },
     {

@@ -1,0 +1,55 @@
+/// <reference types="bun" />
+/// <reference types="node" />
+/// <reference lib="esnext" />
+// The Categories page on made-up positions: the Portfolio donut, the table with value over invested, the gain colours and
+// the share bars, the Change pills (Sector, Security type) and the Export button
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import type { Account, Dataset, Position } from '../../shared/model';
+
+beforeAll(() => {
+  GlobalRegistrator.register({ url: 'http://localhost:1237/' });
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+});
+const roots: Array<{ unmount: () => void }> = [];
+afterAll(async () => {
+  const { act } = await import('react');
+  await act(async () => { roots.forEach((r) => r.unmount()); });
+  GlobalRegistrator.unregister();
+});
+
+const demo: Account = { number: 'X00001111', name: 'Demo', group: 'Investment', type: 'Brokerage', asOf: '2026-12-01T00:00:00Z' };
+const pos = (symbol: string, extra: Partial<Position>): Position => ({ account: demo.number, kind: 'position', symbol, description: `Demo ${symbol}`, fields: {}, ...extra });
+const ds = { version: 1, builtAt: 't', asOf: null, accounts: [demo], positions: [
+  pos('AAAA', { sector: 'Technology', securityType: 'Equity', currentValue: 600, costBasisTotal: 400 }),
+  pos('BBBB', { sector: 'Utilities', securityType: 'Equity', currentValue: 100, costBasisTotal: 150 }),
+  pos('FFFF', { securityType: 'Exchange Traded', currentValue: 300 }),
+] } as unknown as Dataset;
+const q = (sel: string) => document.querySelector<HTMLElement>(sel);
+
+test('the donut, the table rows with their gain colour, the cut pills and Export', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { prefs, setPrefs } = await import('../app/prefs');
+  const { Categories } = await import('./Categories');
+  setPrefs({ allocTab: {} });
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  roots.push(root);
+  await act(async () => root.render(<Categories ds={ds} accounts={[demo]} today="2026-12-20" />));
+  expect(q('[data-card="categories-portfolio"] [data-donut]')).not.toBeNull();
+  const rows = Array.from(document.querySelectorAll('[data-categories-table] tbody tr'));
+  expect(rows.map((r) => r.getAttribute('data-row-key'))).toEqual(['Technology', 'Other', 'Utilities']);
+  expect(rows[0]!.textContent).toContain('$600.00$400.00');
+  expect(rows[0]!.querySelector('.gain')?.textContent).toBe('+$200.00 (+50.00%)');
+  expect(rows[0]!.textContent).toContain('60.00%');
+  expect(rows[1]!.textContent).toContain('--'); // the fund has no cost basis, so no gain
+  expect(rows[2]!.querySelector('.loss')?.textContent).toBe('-$50.00 (-33.33%)');
+  // Change: the Security type cut, remembered under the page's own id
+  const pill = Array.from(document.querySelectorAll<HTMLElement>('[data-card="categories"] button')).find((b) => b.textContent === 'Security type')!;
+  await act(async () => { pill.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+  expect(prefs.get().allocTab.categories).toBe('type');
+  expect(Array.from(document.querySelectorAll('[data-categories-table] tbody tr')).map((r) => r.getAttribute('data-row-key'))).toEqual(['Equity', 'ETF']);
+  expect(q('[data-categories-export]')).not.toBeNull();
+  setPrefs({ allocTab: {} });
+});

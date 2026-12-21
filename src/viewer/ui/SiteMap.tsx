@@ -19,6 +19,7 @@ const scopeName = (w: ScopeWord): string => ({ all: t('All'), fidelity: t('Fidel
 const shownWhen = (p: Page): string => ({
   summary: t('Shown for any account: the balance, the accounts and the cards of what is ticked'),
   positions: t('Shown for Fidelity accounts: the positions held'),
+  categories: t('Shown for Fidelity accounts: the holdings grouped by sector or security type, with the gain and the share of each'),
   closed: t('Shown for Fidelity accounts with closed positions: what you sold, with its lots'),
   activity: t('Shown for Fidelity transactions or the 401k history'),
   reports: t('Shown for Fidelity accounts: Watchlist, Investments, Dividends, DRIPs'),

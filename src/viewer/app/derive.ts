@@ -82,11 +82,14 @@ export const asKind = (v: unknown): Kind => (v === 'etf' ? 'fund' : v === 'none'
  */
 export interface Slice { name: string; value: number; pct: number; note?: string; noteTone?: 'free' | 'qualified' | 'ordinary' | 'plain'; outside?: boolean }
 
+/** the slice a position belongs to: cash is its own slice, a pending line has none (''), the rest by the field */
+export const sliceName = (p: Position, by: (p: Position) => string | undefined): string => (p.kind === 'core' ? 'Cash' : p.kind === 'pending' ? '' : by(p) || 'Other');
+
 /** value by a field (sector, security type), largest first; cash is its own slice */
 export function allocation(ps: Position[], by: (p: Position) => string | undefined): Slice[] {
   const m = new Map<string, number>();
   ps.forEach((p) => {
-    const name = p.kind === 'core' ? 'Cash' : p.kind === 'pending' ? '' : by(p) || 'Other';
+    const name = sliceName(p, by);
     if (!name) return;
     m.set(name, (m.get(name) ?? 0) + (p.currentValue ?? 0));
   });

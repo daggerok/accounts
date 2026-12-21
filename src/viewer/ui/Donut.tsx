@@ -25,6 +25,9 @@ export const bigDonutWidth = (rows: number): string => `max(140px, min(100%, cal
 
 const color = (i: number, n: number, other: boolean) => (other && i === n - 1 ? 'var(--s-other)' : `var(--s${i + 1})`);
 
+/** the colour of row i of n rows as the donut shows them: its own slot, and from the 8th row on, when the donut folds them, the Other grey (the Categories table's bars match the donut) */
+export const rowColor = (i: number, n: number): string => (n > SLOTS + 1 && i >= SLOTS ? 'var(--s-other)' : `var(--s${i + 1})`);
+
 export function Donut({ slices, otherName, big }: { slices: DonutSlice[]; otherName: string; big?: boolean }) {
   const [hover, setHover] = useState<number | null>(null);
   const list = foldSlices(slices.filter((s) => s.value > 0), otherName);

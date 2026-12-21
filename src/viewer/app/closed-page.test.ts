@@ -21,5 +21,5 @@ test('the tab stands only where a shown Fidelity account has closed positions, s
 });
 
 test('the order of the tabs: Closed before Interest, Watchlists after Taxes', () => {
-  expect(PAGES).toEqual(['summary', 'positions', 'closed', 'activity', 'taxes', 'reports', 'salary']);
+  expect(PAGES).toEqual(['summary', 'positions', 'categories', 'closed', 'activity', 'taxes', 'reports', 'salary']);
 });
