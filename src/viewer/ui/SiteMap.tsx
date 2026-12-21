@@ -23,6 +23,7 @@ const shownWhen = (p: Page): string => ({
   closed: t('Shown for Fidelity accounts with closed positions: what you sold, with its lots'),
   activity: t('Shown for Fidelity transactions or the 401k history'),
   dividends: t('Shown for Fidelity accounts: the yield, the dividends received and the payments to come, worked out from the positions and the transactions history'),
+  dip: t('Shown for Fidelity accounts: the held securities against the 10, 50, 100 and 200 day averages of their daily close, the lowest first, worked out from the closes the app already stores'),
   growth: t('Shown for Fidelity accounts: the balance against the money put in, the growth, the return of each year and the map of the holdings, worked out from the balance history and the positions'),
   reports: t('Shown for Fidelity accounts: Watchlist, Investments, Dividends, DRIPs'),
   taxes: t('Shown for a taxable Fidelity account once its tax summary is read, and for the ADP Workforce pay'),

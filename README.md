@@ -1,6 +1,6 @@
 # accounts
 
-Your own viewer of your accounts and your own Google Sheet: Fidelity pages (Summary, Positions, Categories, Closed, Income, Dividends analytics, Growth analytics, Taxes, Watchlists) and the ADP 401k with pay statements. A Tampermonkey script reads the sites read only in your logged-in browser, the viewer on GitHub Pages shows the data. No server, no API keys, $0. Not affiliated with Fidelity or ADP
+Your own viewer of your accounts and your own Google Sheet: Fidelity pages (Summary, Positions, Categories, Closed, Income, Dividends analytics, Growth analytics, Find the Dip, Taxes, Watchlists) and the ADP 401k with pay statements. A Tampermonkey script reads the sites read only in your logged-in browser, the viewer on GitHub Pages shows the data. No server, no API keys, $0. Not affiliated with Fidelity or ADP
 
 Live: https://daggerok.github.io/accounts/
 
@@ -122,6 +122,9 @@ Live: https://daggerok.github.io/accounts/
 
 **Growth analytics**
 - Four cards from the daily balance history, the money put in and out and the positions the app already has, no other data: Portfolio value (the balance against the money you put in, the pills pick the period); Portfolio performance (the time-weighted growth over the period, a deposit is never a result); Dynamics of portfolio returns (a bar per calendar year, the first year and the year not over marked partial); Holdings performance (a map or a list of the holdings, sectors or security types, a tile's size the value and its colour the result from -15% to +15%, Total or Today). Not built, the app has no data for them: the S&P 500 benchmark, a date range, the 7d to 5y move of each holding, the Currencies group. Shown for every Fidelity account
+
+**Find the Dip**
+- The held securities against their simple moving average of the daily close: a bar for each, in percent (red below the average, green above, the 20 lowest first), the pills pick 10, 50, 100 or 200 days, hover a bar for the name, the current price, the average price and the gap; the Hide no allocation switch leaves out securities with no value. Under it a searchable, sortable table of the price against the 10D, 50D, 100D and 200D averages. The averages come from the daily closes the app already stores for your tickers (the sheet tab fidelity_price_closes); a security with fewer closes than a window needs shows -- there, never a made-up average
 
 **Closed**
 - Positions you closed in the period (Today, Month, Year, and the year when more than one is read), the table of the Realized gains card of Taxes as a page of its own: account, sold date, quantity, cost, proceeds, short-term, long-term and total, each row opens its lots; sort, filters and totals that follow them; shown for every Fidelity account with closed positions, a Roth too
