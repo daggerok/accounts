@@ -8,7 +8,17 @@ import { useEffect, useRef, useState } from 'react';
 // A panel that slides in or out above the box (⚙️ Settings, .slide-wrap, 0.35 s) moves it without resizing anything the
 // observer watches, and a measure can land halfway (owner 2026-12-03: after ⚙️ closed the Positions card stayed 240 px
 // high): the end of every transition on the page measures again
+// The box ends where its card's bottom padding and border end above the footer, so the card ends AT the footer and the
+// page has nothing to scroll while its content fits (owner 2026-12-21: "we must have not any scrolls", a short Closed
+// table showed both page bars: the box reached the footer and the card's own bottom edge hung 22 px below it)
 // `ready`: changes when the box appears later than its page (a table drawn once its data came), so it is found then
+/** what lies under the box inside its card: the card's bottom padding and bottom border (0 for a box outside a card) */
+export function cardBottom(card: Element | null): number {
+  if (!card) return 0;
+  const s = getComputedStyle(card);
+  return (parseFloat(s.paddingBottom) || 0) + (parseFloat(s.borderBottomWidth) || 0);
+}
+
 export function useFill(box: React.RefObject<HTMLElement | null>, layout?: unknown, least = 240, ready?: unknown): { fill: number | null; width: number } {
   const [fill, setFill] = useState<number | null>(null);
   const [width, setWidth] = useState(0);
@@ -22,7 +32,7 @@ export function useFill(box: React.RefObject<HTMLElement | null>, layout?: unkno
     if (!el) return undefined;
     const measure = () => {
       const foot = document.querySelector('footer')?.getBoundingClientRect().top ?? window.innerHeight;
-      setFill(Math.max(least, Math.floor(foot - el.getBoundingClientRect().top)));
+      setFill(Math.max(least, Math.floor(foot - el.getBoundingClientRect().top - cardBottom(el.closest('.card')))));
       setWidth(el.clientWidth);
     };
     measure();

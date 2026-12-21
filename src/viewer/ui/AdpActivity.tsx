@@ -17,8 +17,6 @@ import { usePrefs } from './useStore';
 // The ADP 401k history (owner 2026-11-30: "ADP Activity", every transaction since the beginning), from the sheet's
 // adp_mykplan_transactions: the same table as Fidelity Activity (ui/AdpHistoryTable.tsx: sort, filters, pick lists,
 // drawn a part at a time), with periods; the totals on the title's line follow the filters
-const CARD_PAD = 22;
-
 export const AdpActivity = memo(function AdpActivity({ store, hidden, today }: { store: AdpStore; hidden: readonly AdpSourceChip[]; today: string }) {
   const pr = usePrefs('adpActivityPeriod');
   const box = useRef<HTMLDivElement>(null);
@@ -33,7 +31,7 @@ export const AdpActivity = memo(function AdpActivity({ store, hidden, today }: {
   const glowing = usePulse({ key: pulseKey(store.rows.length, store.through), version: store.at, site: 'adp' }, t('Activity'));
   return (
     <section className="card flex min-h-0 flex-col gap-3" data-adp-activity data-pulse={glowing ? 'on' : undefined}>
-      <AdpHistoryTable rows={rows} resetKey={`${hidden.join()}|${period}`} box={box} maxHeight={fill === null ? undefined : fill - CARD_PAD}
+      <AdpHistoryTable rows={rows} resetKey={`${hidden.join()}|${period}`} box={box} maxHeight={fill === null ? undefined : fill}
         head={(shown) => {
           const totals = adpTotals(shown);
           return (
