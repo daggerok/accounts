@@ -17,7 +17,7 @@ afterAll(async () => {
   GlobalRegistrator.unregister();
 });
 
-const stock = (ticker: string, sector: string, de: number | null, pay: number | null, extra: Partial<RatingStock> = {}): RatingStock => ({ ticker, name: `Demo ${ticker}`, sector, country: '', values: { debtToEquity: de, payoutRatio: pay, dividendYield: 3, dividendGrowth5y: 5, dividendStreak: 7 }, ...extra });
+const stock = (ticker: string, sector: string, de: number | null, pay: number | null, extra: Partial<RatingStock> = {}): RatingStock => ({ ticker, name: `Demo ${ticker}`, sector, values: { debtToEquity: de, payoutRatio: pay, dividendYield: 3, dividendGrowth5y: 5, dividendStreak: 7 }, ...extra });
 const stocks = [stock('FAKE1', 'Tech', 1, 30), stock('FAKE2', 'Tech', 1, null), stock('FAKE3', 'Energy', 5, 90), stock('FAKE4', '', 2.3, 61)];
 const q = (sel: string) => document.querySelector<HTMLElement>(sel);
 const all = (sel: string) => Array.from(document.querySelectorAll<HTMLElement>(sel));
@@ -43,7 +43,7 @@ test('the table is sorted by rating, best first, with the counter and checked N 
   expect(keys()).toEqual(['FAKE1', 'FAKE2', 'FAKE3', 'FAKE4']);
   expect(q('[data-rating-count]')!.textContent).toBe('Search result: 4, rows displayed: 4');
   expect(q('[data-row-key="FAKE2"] [data-rating-checked]')!.textContent).toBe('checked 4 of 5');
-  expect(q('[data-row-key="FAKE4"]')!.textContent).toContain('-'); // no sector and no country: dashes
+  expect(q('[data-row-key="FAKE4"]')!.textContent).toContain('-'); // no sector: a dash
 });
 
 test('a click on a row opens the breakdown with the four colours, a second click closes it', async () => {
@@ -75,5 +75,36 @@ test('a changed border changes the rating', async () => {
   const box = q('[data-rating-border="debtToEquity"]') as unknown as HTMLInputElement;
   const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
   await act(async () => { setter.call(box, '6'); box.dispatchEvent(new Event('input', { bubbles: true })); });
+  expect(q('[data-row-key="FAKE3"] [data-rating-cell="rating"]')!.textContent).toBe('80');
+});
+
+test('a changed badge cut recolours the rating badge', async () => {
+  const { act } = await import('react');
+  await draw();
+  const badge = () => q('[data-row-key="FAKE3"] [data-rating-cell="rating"]')!;
+  expect(badge().getAttribute('title')).toBe('Meets'); // 60 is light green by the default cut of 50
+  const box = q('[data-rating-border="toneLight"]') as unknown as HTMLInputElement;
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+  await act(async () => { setter.call(box, '70'); box.dispatchEvent(new Event('input', { bubbles: true })); });
+  expect(badge().getAttribute('title')).toBe('Almost meets'); // below 70 and from 30: yellow
+});
+
+test('the 🔍 panel of the page holds the same Thresholds as the card, both edit the same numbers', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  await draw();
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  const { ScreensPanel } = await import('./ScreensPanel');
+  const panel = createRoot(host);
+  roots.push(panel);
+  await act(async () => panel.render(<ScreensPanel open rating onClose={() => undefined} />));
+  const boxes = (scope: ParentNode) => Array.from(scope.querySelectorAll('[data-rating-border]')).map((b) => b.getAttribute('data-rating-border'));
+  expect(boxes(host).length).toBeGreaterThan(0);
+  expect(boxes(host)).toEqual(boxes(q('#root')!));
+  const box = host.querySelector('[data-rating-border="debtToEquity"]') as unknown as HTMLInputElement;
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+  await act(async () => { setter.call(box, '6'); box.dispatchEvent(new Event('input', { bubbles: true })); });
+  expect((q('#root [data-rating-border="debtToEquity"]') as unknown as HTMLInputElement).value).toBe('6');
   expect(q('[data-row-key="FAKE3"] [data-rating-cell="rating"]')!.textContent).toBe('80');
 });

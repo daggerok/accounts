@@ -1,9 +1,9 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { RATING_SPECS, derivedOf, asRatingParams, cellOf, counted, distinct, filterRated, hasCountry, quantile, rate, rateAll, sortRated, statsOf, stocksOf, type RatingStock } from './dividend-rating';
+import { RATING_SPECS, derivedOf, asRatingParams, cellOf, counted, DEFAULT_PARAMS, DEFAULT_TONE_DARK, DEFAULT_TONE_LIGHT, DEFAULT_TONE_YELLOW, distinctSectors, filterRated, quantile, ratingTone, ratingNum, withBorder, withShare, withTone, rate, rateAll, sortRated, statsOf, stocksOf, type RatingStock } from './dividend-rating';
 
 // made-up stocks (Demo names, FAKE tickers): only the fields the test needs, the rest is no data
-const stock = (ticker: string, values: Record<string, number | null>, extra: Partial<RatingStock> = {}): RatingStock => ({ ticker, name: `Demo ${ticker}`, sector: 'Demo sector', country: '', values, ...extra });
+const stock = (ticker: string, values: Record<string, number | null>, extra: Partial<RatingStock> = {}): RatingStock => ({ ticker, name: `Demo ${ticker}`, sector: 'Demo sector', values, ...extra });
 const spec = (id: string) => RATING_SPECS.find((s) => s.id === id)!;
 const stat = (id: string, border: number | null = spec(id).border, darkCut: number | null = null) => ({ spec: spec(id), coverage: 5, border, darkCut });
 
@@ -32,8 +32,8 @@ test('four colours: fail, almost, meet, beat; no data has none', () => {
 
 test('the yellow width is a parameter', () => {
   const s = stat('grossMargin', 40, 70);
-  expect(cellOf(35, s, { borders: {}, yellow: 0.05, dark: 0.25 })).toBe('red');
-  expect(cellOf(35, s, { borders: {}, yellow: 0.5, dark: 0.25 })).toBe('yellow');
+  expect(cellOf(35, s, { ...DEFAULT_PARAMS, yellow: 0.05 })).toBe('red');
+  expect(cellOf(35, s, { ...DEFAULT_PARAMS, yellow: 0.5 })).toBe('yellow');
 });
 
 test('an own variant criterion uses the median of the stocks with data as its border', () => {
@@ -72,12 +72,42 @@ test('rating is passed over counted, missing data is not passed, checked N of M'
 test('changing a threshold changes the result', () => {
   const stocks = [stock('FAKE1', { debtToEquity: 3 }), stock('FAKE2', { debtToEquity: 1 })];
   expect(rateAll(stocks)[0]!.rating).toBe(0);
-  expect(rateAll(stocks, { borders: { debtToEquity: 4 }, yellow: 0.2, dark: 0.25 })[0]!.rating).toBe(100);
+  expect(rateAll(stocks, { ...DEFAULT_PARAMS, borders: { debtToEquity: 4 } })[0]!.rating).toBe(100);
 });
 
 test('asRatingParams keeps only known finite borders and shares in range', () => {
-  expect(asRatingParams(null)).toEqual({ borders: {}, yellow: 0.2, dark: 0.25 });
-  expect(asRatingParams({ borders: { pe: 20, nope: 1, peg: 'x' }, yellow: 2, dark: 0.5 })).toEqual({ borders: { pe: 20 }, yellow: 0.2, dark: 0.5 });
+  expect(asRatingParams(null)).toEqual(DEFAULT_PARAMS);
+  expect(asRatingParams({ borders: { pe: 20, nope: 1, peg: 'x' }, yellow: 2, dark: 0.5 })).toEqual({ ...DEFAULT_PARAMS, borders: { pe: 20 }, dark: 0.5 });
+});
+
+test('an old save without the badge cuts gets the defaults; cuts out of order or out of range too', () => {
+  const old = { borders: { pe: 20 }, yellow: 0.3, dark: 0.1 }; // saved before the cuts existed
+  expect(asRatingParams(old)).toEqual({ borders: { pe: 20 }, yellow: 0.3, dark: 0.1, toneDark: DEFAULT_TONE_DARK, toneLight: DEFAULT_TONE_LIGHT, toneYellow: DEFAULT_TONE_YELLOW });
+  expect(asRatingParams({ ...old, toneDark: 90, toneLight: 60, toneYellow: 20 })).toMatchObject({ toneDark: 90, toneLight: 60, toneYellow: 20 });
+  expect(asRatingParams({ ...old, toneDark: 40, toneLight: 60, toneYellow: 20 })).toMatchObject({ toneDark: DEFAULT_TONE_DARK, toneLight: DEFAULT_TONE_LIGHT, toneYellow: DEFAULT_TONE_YELLOW });
+  expect(asRatingParams({ ...old, toneDark: 150 })).toMatchObject({ toneDark: DEFAULT_TONE_DARK });
+});
+
+test('the badge colour follows the cuts of the params, the defaults are 75, 50 and 30', () => {
+  expect([75, 74, 50, 49, 30, 29].map((r) => ratingTone(r))).toEqual(['dark', 'light', 'light', 'yellow', 'yellow', 'red']);
+  const own = withTone(withTone(withTone(DEFAULT_PARAMS, 'toneDark', 90), 'toneLight', 70), 'toneYellow', 10);
+  expect([90, 89, 70, 69, 10, 9].map((r) => ratingTone(r, own))).toEqual(['dark', 'light', 'light', 'yellow', 'yellow', 'red']);
+});
+
+test('the setters change one number, null brings the default back, shares and cuts stay in range', () => {
+  const b = withBorder(DEFAULT_PARAMS, 'pe', 20);
+  expect(b.borders).toEqual({ pe: 20 });
+  expect(withBorder(b, 'pe', null)).toEqual(DEFAULT_PARAMS);
+  expect(DEFAULT_PARAMS.borders).toEqual({}); // the default object is not touched
+  expect(withShare(DEFAULT_PARAMS, 'yellow', 30).yellow).toBeCloseTo(0.3);
+  expect(withShare(DEFAULT_PARAMS, 'dark', 250).dark).toBe(1);
+  expect(withShare(withShare(DEFAULT_PARAMS, 'dark', 10), 'dark', null).dark).toBe(DEFAULT_PARAMS.dark);
+  expect(withTone(DEFAULT_PARAMS, 'toneDark', -5).toneDark).toBe(0);
+  expect(withTone(withTone(DEFAULT_PARAMS, 'toneYellow', 5), 'toneYellow', null).toneYellow).toBe(DEFAULT_TONE_YELLOW);
+});
+
+test('ratingNum rounds to two decimals and adds the unit sign', () => {
+  expect([ratingNum(1.2345, '%'), ratingNum(3, 'x'), ratingNum(7), ratingNum(null, '%')]).toEqual(['1.23%', '3x', '7', '--']);
 });
 
 test('sorting by rating, numbers with missing last, text, and ties by ticker', () => {
@@ -89,13 +119,13 @@ test('sorting by rating, numbers with missing last, text, and ties by ticker', (
   expect(sortRated(rows, 'company', 1).map((r) => r.ticker)).toEqual(['FAKE1', 'FAKE2', 'FAKE3']);
 });
 
-test('search, country and sector filters; a missing one is a dash', () => {
-  const rows = rateAll([stock('FAKE1', {}, { sector: 'Tech', country: 'Demoland' }), stock('FAKE2', {}, { sector: '' }), stock('FAKE3', {}, { sector: 'Tech', name: 'Another Demo' })]);
-  expect(filterRated(rows, { search: '', country: '', sector: '' })).toHaveLength(3);
-  expect(filterRated(rows, { search: 'another', country: '', sector: '' }).map((r) => r.ticker)).toEqual(['FAKE3']);
-  expect(filterRated(rows, { search: '', country: '', sector: '-' }).map((r) => r.ticker)).toEqual(['FAKE2']);
-  expect(filterRated(rows, { search: '', country: 'Demoland', sector: 'Tech' }).map((r) => r.ticker)).toEqual(['FAKE1']);
-  expect(distinct(rows, 'sector')).toEqual(['-', 'Tech']);
+test('search and sector filters; a missing one is a dash', () => {
+  const rows = rateAll([stock('FAKE1', {}, { sector: 'Tech' }), stock('FAKE2', {}, { sector: '' }), stock('FAKE3', {}, { sector: 'Tech', name: 'Another Demo' })]);
+  expect(filterRated(rows, { search: '', sector: '' })).toHaveLength(3);
+  expect(filterRated(rows, { search: 'another', sector: '' }).map((r) => r.ticker)).toEqual(['FAKE3']);
+  expect(filterRated(rows, { search: '', sector: '-' }).map((r) => r.ticker)).toEqual(['FAKE2']);
+  expect(filterRated(rows, { search: '', sector: 'Tech' }).map((r) => r.ticker)).toEqual(['FAKE1', 'FAKE3']);
+  expect(distinctSectors(rows)).toEqual(['-', 'Tech']);
 });
 
 test('stocksOf reads criteria.json rows and joins the compounders values by ticker', () => {
@@ -127,14 +157,7 @@ test('the minimal goals of the owner screen are the default borders, not the med
   expect(st.find((x) => x.spec.id === 'roe')!.border).toBe(20);
   expect(st.find((x) => x.spec.id === 'netDebtToEbitda')!.border).toBe(3);
   // and the border stays tunable
-  expect(statsOf(stocks, { borders: { roe: 2 }, yellow: 0.2, dark: 0.25 }).find((x) => x.spec.id === 'roe')!.border).toBe(2);
-});
-
-test('the Country column and filter show only when some stock has a country', () => {
-  const row = (country: string): RatingStock => ({ ticker: 'DEMO', name: 'Demo', sector: 'Tech', country, values: {} });
-  expect(hasCountry([])).toBe(false);
-  expect(hasCountry([row(''), row('  ')])).toBe(false);
-  expect(hasCountry([row(''), row('US')])).toBe(true);
+  expect(statsOf(stocks, { ...DEFAULT_PARAMS, borders: { roe: 2 } }).find((x) => x.spec.id === 'roe')!.border).toBe(2);
 });
 
 test('derived FCF yield is 100 / pFcf, only for pFcf above 0', () => {

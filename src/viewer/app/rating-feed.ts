@@ -14,7 +14,7 @@ import { FEED_GAP_MS, FEED_RETRY_MS, getJson, type Fetcher } from './feeds';
 import { STOCKS_CRITERIA_URL } from './criteria-feed';
 
 export const RATING_CACHE_KEY = 'dividend-rating';
-export const RATING_CACHE_V = 2;
+export const RATING_CACHE_V = 3;
 export interface RatingState { loadedAt: number; stocks: RatingStock[] }
 
 const here = (): string | undefined => (typeof location !== 'undefined' && /^https?:/.test(location.href) ? location.href : undefined);
