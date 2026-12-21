@@ -157,7 +157,7 @@ const HAMLIN_ATOMS: Screen[] = [
   { id: 'h-cap', name: 'Market cap at least', alias: 'MCap', rule: 'market_cap_min' },
 ].map(({ rule, ...s }) => ({ ...s, own: false, group: 'hamlin' as const, def: atom(namedRule('n1', rule)) }));
 
-/** the ten conditions of Bahnsen the data allows: Meaningful yield is a column rule (Dist. rate), the streak and the growth rate reuse
+/** the twelve conditions of Bahnsen the data allows: Meaningful yield is a column rule (Dist. rate), the streak and the growth rate reuse
  * the dividend rules with their numbers, 1099 only is a K-1 rule turned around; the rest are the new named rules */
 const BAHNSEN_ATOMS: Screen[] = [
   { id: 'b-yield', name: 'Meaningful yield', alias: 'Yield', rule: columnRule('n1', 'distRate', '>=2.5') },
@@ -168,6 +168,8 @@ const BAHNSEN_ATOMS: Screen[] = [
   { id: 'b-coverage', name: 'Interest coverage', alias: 'IntCov', rule: namedRule('n1', 'interest_coverage_min') },
   { id: 'b-roic', name: 'High ROIC', alias: 'HiROIC', rule: namedRule('n1', 'roic_min') },
   { id: 'b-pe', name: 'Forward P/E', alias: 'FwdPE', rule: namedRule('n1', 'forward_pe_max') },
+  { id: 'b-buyback', name: 'True net buyback', alias: 'NetBuyBk', rule: namedRule('n1', 'true_net_buyback') },
+  { id: 'b-shyield', name: 'Shareholder yield', alias: 'ShYield', rule: namedRule('n1', 'shareholder_yield_min') },
   { id: 'b-beta', name: 'Low beta', alias: 'LowBeta', rule: namedRule('n1', 'low_beta') },
   { id: 'b-1099', name: '1099 only', alias: '1099', rule: namedRule('n1', 'k1_partnership', true) },
 ].map(({ rule, ...s }) => ({ ...s, own: false, group: 'bahnsen' as const, def: atom(rule) }));

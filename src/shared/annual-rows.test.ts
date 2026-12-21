@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 // The annual numbers and their formulas (plan composable-screener, step 4); every number is made up
 import { expect, test } from 'bun:test';
-import { cagrPct, covPct, maxDrawdownPct, netDebtToCapitalPct, parseAnnual, roeAvgPct, roicPct, yoyPct, type AnnualRows } from './annual-rows';
+import { cagrPct, covPct, maxDrawdownPct, netDebtToCapitalPct, parseAnnual, roeAvgPct, roicPct, sharesChangePct, yoyPct, type AnnualRows } from './annual-rows';
 
 test('yoyPct: growth of one year, none from a base at or below zero', () => {
   expect(yoyPct(110, 100)).toBeCloseTo(10, 9);
@@ -46,7 +46,7 @@ test('parseAnnual: columns by name, newest first, a missing column is nulls, ano
   expect(b.equity).toEqual([null, null]);
 });
 
-const rows = (over: Partial<AnnualRows>): AnnualRows => ({ end: [], revenue: [], netIncome: [], fcf: [], debt: [], cash: [], equity: [], operatingIncome: [], taxRate: [], ...over });
+const rows = (over: Partial<AnnualRows>): AnnualRows => ({ end: [], revenue: [], netIncome: [], fcf: [], debt: [], cash: [], equity: [], operatingIncome: [], taxRate: [], sharesDiluted: [], ...over });
 
 test('netDebtToCapitalPct: net debt over net debt plus equity of the latest year; no capital or a missing value is null', () => {
   expect(netDebtToCapitalPct(rows({ debt: [60], cash: [10], equity: [100] }))).toBeCloseTo(33.33, 2);
@@ -69,4 +69,27 @@ test('roicPct: operating income after tax over debt plus equity less cash; a gap
   expect(roicPct(rows({ operatingIncome: [50], taxRate: [null], debt: [150], equity: [100], cash: [50] }))).toBeNull();
   expect(roicPct(rows({ operatingIncome: [50], taxRate: [0.2], debt: [0], equity: [-100], cash: [10] }))).toBeNull();
   expect(roicPct(undefined)).toBeNull();
+});
+
+test('parseAnnual reads the diluted share counts of fiscalYears by name; no table or no column is []', () => {
+  const annual = { fields: ['end', 'revenue'], rows: [['2025-12-31', 1], ['2024-12-31', 1]] };
+  const a = parseAnnual({ annual, fiscalYears: { fields: ['end', 'revenue', 'sharesDiluted'], rows: [['2025-12-31', 1, 90], ['2024-12-31', 1, null], ['2023-12-31', 1, 100]] } })!;
+  expect(a.sharesDiluted).toEqual([90, null, 100]);
+  expect(a.revenue).toEqual([1, 1]);
+  expect(parseAnnual({ annual })!.sharesDiluted).toEqual([]);
+  expect(parseAnnual({ annual, fiscalYears: { fields: ['end', 'revenue'], rows: [['2025-12-31', 1]] } })!.sharesDiluted).toEqual([]);
+});
+
+test('sharesChangePct: latest count over the one years back; AAA falls, BBB rises, CCC has no fiscalYears', () => {
+  const AAA = rows({ sharesDiluted: [95, 98, 100, 100, 100, 110] });
+  const BBB = rows({ sharesDiluted: [120, 110, 100] });
+  const CCC = parseAnnual({ annual: { fields: ['end'], rows: [['2025-12-31']] } })!;
+  expect(sharesChangePct(AAA, 1)).toBeCloseTo(-3.0612, 3);
+  expect(sharesChangePct(AAA, 5)).toBeCloseTo(-13.636, 3);
+  expect(sharesChangePct(BBB, 1)).toBeCloseTo(9.0909, 3);
+  expect(sharesChangePct(BBB, 5)).toBeNull(); // only 3 years
+  expect(sharesChangePct(CCC, 1)).toBeNull();
+  expect(sharesChangePct(rows({ sharesDiluted: [10, 0] }), 1)).toBeNull(); // base at 0
+  expect(sharesChangePct(rows({ sharesDiluted: [null, 10] }), 1)).toBeNull();
+  expect(sharesChangePct(undefined, 1)).toBeNull();
 });

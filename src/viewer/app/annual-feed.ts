@@ -118,11 +118,13 @@ function rowsFromCache(x: unknown): AnnualRows | null {
   const operatingIncome = numbers(d.operatingIncome, end.length), taxRate = numbers(d.taxRate, end.length);
   const revenue = numbers(d.revenue, end.length), netIncome = numbers(d.netIncome, end.length), fcf = numbers(d.fcf, end.length);
   const debt = numbers(d.debt, end.length), cash = numbers(d.cash, end.length), equity = numbers(d.equity, end.length);
-  return revenue && netIncome && fcf && debt && cash && equity && operatingIncome && taxRate ? { end, revenue, netIncome, fcf, debt, cash, equity, operatingIncome, taxRate } : null;
+  // the share counts come from another table of the file, so their length is their own
+  const sharesDiluted = Array.isArray(d.sharesDiluted) ? numbers(d.sharesDiluted, d.sharesDiluted.length) : null;
+  return revenue && netIncome && fcf && debt && cash && equity && operatingIncome && taxRate && sharesDiluted ? { end, revenue, netIncome, fcf, debt, cash, equity, operatingIncome, taxRate, sharesDiluted } : null;
 }
 
-/** 3 since the operating income and tax rate columns (owner 2026-12-20, High ROIC), 2 since the equity column: an older cache lacks them, so it is read again at once */
-export const ANNUAL_CACHE_V = 3;
+/** 4 since the diluted share counts (owner 2026-12-20, True net buyback and Shareholder yield), 3 since the operating income and tax rate columns (High ROIC), 2 since the equity column: an older cache lacks them, so it is read again at once */
+export const ANNUAL_CACHE_V = 4;
 export const annualToJson = (s: AnnualState): string => JSON.stringify({ v: ANNUAL_CACHE_V, ...s });
 export function annualFromJson(text: string | null): AnnualState | null {
   try {

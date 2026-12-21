@@ -10,6 +10,7 @@ const BASE = 'https://demo.test/compounders-scores/api/';
 const INDEX = { schemaVersion: 1, dataset: 'compounders-scores', generatedAt: '2026-12-01T00:00:00Z', asOf: {}, key: 'ticker', counts: { rows: 0 }, bytes: 0, budget: 0, parts: [], meta: {}, details: { dir: 'tickers', files: 3, bytes: 1 } };
 const ticker = (key: string, revenue: number) => ({
   schemaVersion: 1, dataset: 'compounders-scores', detail: 'tickers', key,
+  fiscalYears: { fields: ['end', 'sharesDiluted'], rows: [['2025-12-31', 95], ['2024-12-31', 100]] },
   annual: { fields: ['end', 'revenue', 'netIncome', 'fcf', 'debt', 'cash', 'equity', 'operatingIncome', 'taxRate'], rows: [['2025-12-31', revenue, 10, 8, 50, 20, 80, 12, 0.2], ['2024-12-31', revenue - 10, 9, 7, 45, 25, 75, 11, 0.2]] },
 });
 /** a fetcher over files by address; it counts every ask and the most asks open at once */
@@ -51,6 +52,7 @@ test('a read takes the first spelling that has a file, asks the index once a bas
   const s = await loadAnnual(symbols, f.fetcher, 5000, null, [BASE]);
   expect(Object.keys(s.entries).sort()).toEqual(['BRK.B', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'DEMA']);
   expect(s.entries['DEMA']!.revenue).toEqual([110, 100]);
+  expect(s.entries['DEMA']!.sharesDiluted).toEqual([95, 100]);
   expect(s.entries['BRK.B']!.revenue).toEqual([220, 210]);
   expect(s.asked).toEqual(symbols);
   expect(s.loadedAt).toBe(5000);
@@ -90,7 +92,7 @@ test('the cache text reads back to the same state and refuses a broken one or a 
   expect(annualFromJson(annualToJson(s))).toEqual(s);
   expect(annualFromJson('not json')).toBeNull();
   expect(annualFromJson(null)).toBeNull();
-  const bad = annualFromJson(JSON.stringify({ v: 3, loadedAt: 1, asked: ['DEMA'], entries: { DEMA: { end: ['x'], revenue: [1, 2] } } }))!;
+  const bad = annualFromJson(JSON.stringify({ v: 4, loadedAt: 1, asked: ['DEMA'], entries: { DEMA: { end: ['x'], revenue: [1, 2] } } }))!;
   expect(bad.entries).toEqual({});
 });
 
