@@ -5,6 +5,7 @@ import { lazyPage } from './lazyPage';
 // first time they are shown (review PERF1, 2026-12-08: one 975 KB file was parsed before the first paint)
 const load = {
   categories: () => import('./Categories'),
+  dividends: () => import('./DivAnalytics'),
   closed: () => import('./Closed'),
   activity: () => import('./Activity'),
   adpActivity: () => import('./AdpActivity'),
@@ -18,6 +19,7 @@ const load = {
 };
 
 export const Categories = lazyPage(() => load.categories().then((m) => m.Categories));
+export const DivAnalytics = lazyPage(() => load.dividends().then((m) => m.DivAnalytics));
 export const Closed = lazyPage(() => load.closed().then((m) => m.Closed));
 export const Activity = lazyPage(() => load.activity().then((m) => m.Activity));
 export const AdpActivity = lazyPage(() => load.adpActivity().then((m) => m.AdpActivity));

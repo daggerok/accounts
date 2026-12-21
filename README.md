@@ -1,6 +1,6 @@
 # accounts
 
-Your own viewer of your accounts and your own Google Sheet: Fidelity pages (Summary, Positions, Categories, Closed, Income, Taxes, Watchlists) and the ADP 401k with pay statements. A Tampermonkey script reads the sites read only in your logged-in browser, the viewer on GitHub Pages shows the data. No server, no API keys, $0. Not affiliated with Fidelity or ADP
+Your own viewer of your accounts and your own Google Sheet: Fidelity pages (Summary, Positions, Categories, Closed, Income, Dividends analytics, Taxes, Watchlists) and the ADP 401k with pay statements. A Tampermonkey script reads the sites read only in your logged-in browser, the viewer on GitHub Pages shows the data. No server, no API keys, $0. Not affiliated with Fidelity or ADP
 
 Live: https://daggerok.github.io/accounts/
 
@@ -116,6 +116,9 @@ Live: https://daggerok.github.io/accounts/
 
 **Categories**
 - The shown accounts' positions grouped by Sector or Security type (the pills pick the cut and are remembered): the Portfolio donut on the left, on the right a table of Name, Value over Invested, Gain (green profit, red loss) and Allocation with a bar in the donut's colour; Export saves the table as CSV; cash is its own category, securities with no sector are Other; a click on a category opens its securities (Portfolio / Category, Back, a donut over the securities, a row each with ticker, shares, Value over Invested, Gain and the share inside the category, Export); shown for every Fidelity account
+
+**Dividends analytics**
+- Seven cards from the positions and the transactions history the app already has, no other data: Yield (annual income over the value, yield on cost, the annual income); Dividends (this year and this month so far, the change against the same span a year or a month earlier, `--` while the history does not reach back); Yield by holding (bars, the pills pick Yield, Yield on cost or Annual income); Passive income diversification (donut and list of each ticker's share); Average annual growth (of the dividends received per ticker, whole calendar years, includes shares bought); Future payments (next 12 months by month, an estimate from each pay date and frequency); Dividends received (YTD, 1Y or All, Monthly or By holding). There is no dividend rating: the app has no data for one. Shown for every Fidelity account
 
 **Closed**
 - Positions you closed in the period (Today, Month, Year, and the year when more than one is read), the table of the Realized gains card of Taxes as a page of its own: account, sold date, quantity, cost, proceeds, short-term, long-term and total, each row opens its lots; sort, filters and totals that follow them; shown for every Fidelity account with closed positions, a Roth too

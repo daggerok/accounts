@@ -1,0 +1,17 @@
+/// <reference lib="esnext" />
+import { signedPct, tone } from '../app/format';
+import { t } from '../app/i18n';
+
+// A big number with its name and a line under it (rules/reusable-components.md): the Yield and Dividends cards of the
+// Dividends analytics page, the totals of the Future payments and Dividends received cards. `change`: percent against
+// the same span before in the gain or loss colour; null shows "--" under a "vs" line
+export function DivStat({ label, value, sub, change, name }: { label: string; value: React.ReactNode; sub?: React.ReactNode; change?: number | null; name: string }) {
+  return (
+    <div className="min-w-0" data-div-stat={name}>
+      <div className="text-xs text-muted">{label}</div>
+      <div className="num text-2xl font-semibold">{value}</div>
+      {change !== undefined && <div className={`num text-xs ${tone(change)}`} title={t('Against the same span a year or a month earlier; "--" while the transactions history does not reach that far back')}>{signedPct(change)}</div>}
+      {sub !== undefined && <div className="text-xs text-muted">{sub}</div>}
+    </div>
+  );
+}
