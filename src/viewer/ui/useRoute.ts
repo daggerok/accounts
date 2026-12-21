@@ -28,6 +28,10 @@ export function goPage(page: Page, scope?: string[]): void {
   setPrefs(scope ? { tab: page, scope } : { tab: page });
   routeView.set({ kind: 'page' });
 }
+// a move of the scroll chain (app/page-chain.ts) writes its address over the step in place, so Back keeps walking real clicks
+let quiet = false;
+/** the next page of the scroll chain: the page changes and the address follows without a new step of history */
+export function goChained(page: Page): void { quiet = true; goPage(page); }
 /** a reference copy of a page of before the tree (the site map, the tabs of a reference copy) */
 export const goReference = (tab: RefTab): void => routeView.set({ kind: 'reference', tab });
 
@@ -66,7 +70,9 @@ export function useRoute(tab: Page, word: ScopeWord | null): View {
     const prev = last.current;
     last.current = route;
     if (location.hash === hash) return;
-    if (hashStep(prev, route) === 'push') history.pushState(null, '', urlWith(hash));
+    const step = quiet ? 'replace' : hashStep(prev, route);
+    quiet = false;
+    if (step === 'push') history.pushState(null, '', urlWith(hash));
     else history.replaceState(history.state, '', urlWith(hash));
   }, [hash]);
   return view;

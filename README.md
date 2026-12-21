@@ -1,6 +1,6 @@
 # accounts
 
-Your own viewer of your accounts and your own Google Sheet: Fidelity pages (Summary, Positions, Categories, Closed, Income, Dividends analytics, Dividend calendar, Growth analytics, Find the Dip, Taxes, Watchlists) and the ADP 401k with pay statements. A Tampermonkey script reads the sites read only in your logged-in browser, the viewer on GitHub Pages shows the data. No server, no API keys, $0. Not affiliated with Fidelity or ADP
+Your own viewer of your accounts and your own Google Sheet: Fidelity pages (Summary, Categories, Positions, Closed, Income, Dividends analytics, Dividend calendar, Growth analytics, Find the Dip, Taxes, Watchlists) and the ADP 401k with pay statements. A Tampermonkey script reads the sites read only in your logged-in browser, the viewer on GitHub Pages shows the data. No server, no API keys, $0. Not affiliated with Fidelity or ADP
 
 Live: https://daggerok.github.io/accounts/
 
@@ -98,6 +98,7 @@ Live: https://daggerok.github.io/accounts/
 - In the big windows the table rows glide, fade in and fade out when a sort, a filter or a switch (% and $, Funds and Stocks, a period) changes them
 - A page you open fades in with a light lift, without waiting for its data; not on the first load, and not when the system asks for reduced motion
 - A number that changes (new data from Google Sheets, another period) counts from the old value to the new one with a short green or red glow behind it; sorting the Accounts rows glides them to their new places; both stay still when the system asks for reduced motion
+- Scrolling down past the end of Summary goes on to Categories, and scrolling up past the start of Categories goes back to Summary, like one long page (wheel and touch; the tabs still pick a page; the address follows without a new step of Back)
 
 **Positions**
 - A head card on top: how many securities, funds and stocks the shown accounts hold, and Funds and Stocks on its right, which choose what the table lists, with any filter or screen; Positions keeps this choice for itself, and with one of them off the cash lines and the totals wait as under a filter

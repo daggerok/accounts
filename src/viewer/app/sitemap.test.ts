@@ -12,8 +12,8 @@ test('the pages of the tree with the scopes they have data under', () => {
   const both = buildTree({ fidelity: FID, k401: true });
   expect(mapPages(both, { taxYears: true })).toEqual([
     { page: 'summary', scopes: ['all', 'fidelity', 'adp'] },
-    { page: 'positions', scopes: ['all', 'fidelity'] },
     { page: 'categories', scopes: ['all', 'fidelity'] },
+    { page: 'positions', scopes: ['all', 'fidelity'] },
     { page: 'activity', scopes: ['all', 'fidelity', 'adp'] },
     { page: 'dividends', scopes: ['all', 'fidelity'] },
     { page: 'calendar', scopes: ['all', 'fidelity'] },
@@ -25,7 +25,7 @@ test('the pages of the tree with the scopes they have data under', () => {
   // the Closed tab comes with a closed position of a shown Fidelity account, before Interest
   expect(mapPages(both, { taxYears: true, closed: new Set([FID[0]!.number]) }).map((p) => [p.page, p.scopes])).toContainEqual(['closed', ['all', 'fidelity']]);
   // no tax year read: no Taxes; only the 401k read: its two pages under All and ADP
-  expect(mapPages(both, { taxYears: false }).map((p) => p.page)).toEqual(['summary', 'positions', 'categories', 'activity', 'dividends', 'calendar', 'growth', 'dip', 'reports']);
+  expect(mapPages(both, { taxYears: false }).map((p) => p.page)).toEqual(['summary', 'categories', 'positions', 'activity', 'dividends', 'calendar', 'growth', 'dip', 'reports']);
   expect(mapPages(buildTree({ fidelity: [], k401: true }), { taxYears: true })).toEqual([{ page: 'summary', scopes: ['all', 'adp'] }, { page: 'activity', scopes: ['all', 'adp'] }]);
   expect(mapPages(buildTree({ fidelity: [] }), { taxYears: true })).toEqual([]);
 });

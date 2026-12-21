@@ -9,9 +9,9 @@
 import type { Shelter } from '../../shared/tax';
 import { t } from './i18n';
 
-// the order of the tabs (owner 2026-12-19: Closed before Income, Watchlists after Taxes); `activity` is the page of the
+// the order of the tabs (owner 2026-12-19: Closed before Income, Watchlists after Taxes; 2026-12-21: Categories before Positions); `activity` is the page of the
 // dividends and the interest, its page id, its address and the saved choices keep the old name and show as Income
-export const PAGES = ['summary', 'positions', 'categories', 'closed', 'activity', 'dividends', 'calendar', 'growth', 'dip', 'taxes', 'reports', 'salary'] as const;
+export const PAGES = ['summary', 'categories', 'positions', 'closed', 'activity', 'dividends', 'calendar', 'growth', 'dip', 'taxes', 'reports', 'salary'] as const;
 export type Page = (typeof PAGES)[number];
 
 /** the name of a page in the tabs (no source in it: the strip says which accounts are shown) */
@@ -45,7 +45,7 @@ export function pageFacts(leaves: ReadonlyArray<{ id: string; shelter?: Shelter 
 }
 
 /**
- * The pages with data under the scope, in the order of PAGES: Summary for any account, Positions, Categories and Reports for
+ * The pages with data under the scope, in the order of PAGES: Summary for any account, Categories, Positions and Reports for
  * Fidelity, Closed for Fidelity accounts with closed positions, Interest (activity) for Fidelity or the 401k, Taxes for a taxable account, the 401k or the pay, Salary for the pay only
  */
 export function visiblePages(f: PageFacts): Page[] {
