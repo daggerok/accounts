@@ -71,7 +71,7 @@ Live: https://daggerok.github.io/accounts/
 - Read only: the script never trades, transfers or submits anything
 - Optional saved logins for Fidelity and ADP, kept only in the script's storage
 - Data comes from your sheet by itself, no server
-- Once a day the script reads the daily closes of every ticker in your transactions from Fidelity's price history (read only) into the sheet tab `fidelity_price_closes`, and the viewer loads them with the other tabs
+- Once a day the script reads the daily closes of every ticker in your transactions, and of SPY (the S&P 500 beside Portfolio TWR on Metrics), from Fidelity's price history (read only) into the sheet tab `fidelity_price_closes`, and the viewer loads them with the other tabs
 - Fidelity closed positions and their lots are read into the tabs fidelity_closed_positions and fidelity_closed_lots
 
 **Navbar**
@@ -135,7 +135,7 @@ Live: https://daggerok.github.io/accounts/
 - Sits in the scrolling page between Growth analytics and Dividends analytics; the filter button next to the title slides the Thresholds down and up (closed by default), the ratings change as you type; the same Thresholds are in the 🔍 panel while this page is on screen
 
 **Metrics**
-- Five cards from what the app already has, each a number, a word and a scale with the portfolio's mark. Portfolio TWR: the time-weighted return over the period (the pills), the money put in or taken out is no result; the S&P 500 (the price change of SPY) and the difference stand beside it only when the app stores the closes of SPY for the whole period, otherwise the card says there is no series. Portfolio P/E: the P/E of your stocks averaged by value on a 0x to 70x scale, "N of M positions" counts the stocks with a positive P/E, the rest are left out. Volatility: the portfolio beta (the Total line of the Accounts card) on a 0 to 2 scale with the Market at 1. Sharpe and Sortino: the last year of daily returns of the balance, annualised with the root of 252; Sharpe = (mean daily excess return x 252) / (std x sqrt 252), Sortino divides by the downside deviation (target 0); the risk-free rate is the SEC yield of the first SPAXX position (0 without one); under 200 daily returns in the year the cards say there is not enough data; the words Poor to Excellent are our bands at 0, 1, 2 and 3. Shown for every Fidelity account
+- Five cards from what the app already has, each a number, a word and a scale with the portfolio's mark. Portfolio TWR: the time-weighted return over the period (the pills), the money put in or taken out is no result; the S&P 500 (the price change of SPY) and the difference stand beside it only when the app stores the closes of SPY for the whole period (the script reads SPY by itself once a day, reinstall it and run the sync once), otherwise the card says there is no series. Portfolio P/E: the P/E of your stocks averaged by value on a 0x to 70x scale, "N of M positions" counts the stocks with a positive P/E, the rest are left out. Volatility: the portfolio beta (the Total line of the Accounts card) on a 0 to 2 scale with the Market at 1. Sharpe and Sortino: the last year of daily returns of the balance, annualised with the root of 252; Sharpe = (mean daily excess return x 252) / (std x sqrt 252), Sortino divides by the downside deviation (target 0); the risk-free rate is the SEC yield of the first SPAXX position (0 without one); under 200 daily returns in the year the cards say there is not enough data; the words Poor to Excellent are our bands at 0, 1, 2 and 3. Shown for every Fidelity account
 - Sits in the scrolling page between Summary and Categories (its tab is right after Summary)
 
 **Closed**
@@ -180,7 +180,7 @@ Live: https://daggerok.github.io/accounts/
 - Только чтение: скрипт ничего не покупает, не переводит и не отправляет
 - Необязательные сохранённые логины Fidelity и ADP, только в хранилище скрипта
 - Данные приходят из твоей таблицы сами, без сервера
-- Раз в день скрипт читает дневные цены закрытия каждого тикера из твоих транзакций из истории цен Fidelity (только чтение) во вкладку таблицы `fidelity_price_closes`, и страница загружает их вместе с остальными вкладками
+- Раз в день скрипт читает дневные цены закрытия каждого тикера из твоих транзакций и SPY (S&P 500 рядом с Portfolio TWR на Metrics) из истории цен Fidelity (только чтение) во вкладку таблицы `fidelity_price_closes`, и страница загружает их вместе с остальными вкладками
 - Закрытые позиции Fidelity и их лоты читаются во вкладки fidelity_closed_positions и fidelity_closed_lots
 
 **Навбар**

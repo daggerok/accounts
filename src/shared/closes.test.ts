@@ -63,11 +63,19 @@ test('trackedSymbols: every ticker with shares in the rows or a position, not th
     { symbol: 'DEMB', from: '2026-01-23', until: '2026-05-14' },
     { symbol: 'DEMC', from: '2026-12-04', until: '2026-12-14' },
     { symbol: 'DEMO', from: '2026-03-02', until: '2026-12-14' },
+    { symbol: 'SPY', from: '2025-12-26', until: '2026-12-14' },
   ]);
   // a trailing * is not part of the ticker; a sold ticker held again is tracked to today
-  expect(trackedSymbols([buy('DEMB*', '2026-02-02', 5, -50), sell('DEMB', '2026-05-04', -5, 60)], [pos('position', 'DEMB')], '2026-12-14')).toEqual([{ symbol: 'DEMB', from: '2026-01-23', until: '2026-12-14' }]);
-  // a CUSIP row (no ticker) is not askable
-  expect(trackedSymbols([buy('', '2026-02-02', 5, -50), buy('912828ZZ9', '2026-02-02', 5, -50)], [], '2026-12-14')).toEqual([]);
+  expect(trackedSymbols([buy('DEMB*', '2026-02-02', 5, -50), sell('DEMB', '2026-05-04', -5, 60)], [pos('position', 'DEMB')], '2026-12-14')).toEqual([
+    { symbol: 'DEMB', from: '2026-01-23', until: '2026-12-14' },
+    { symbol: 'SPY', from: '2026-01-23', until: '2026-12-14' },
+  ]);
+  // a CUSIP row (no ticker) is not askable; only the index is tracked
+  expect(trackedSymbols([buy('', '2026-02-02', 5, -50), buy('912828ZZ9', '2026-02-02', 5, -50)], [], '2026-12-14')).toEqual([{ symbol: 'SPY', from: '2026-01-23', until: '2026-12-14' }]);
+  // the index is tracked from the earliest row of any ticker to today, also when a SPY row is later and sold
+  expect(trackedSymbols([buy('DEMB', '2026-02-02', 5, -50), buy('SPY', '2026-06-01', 1, -10), sell('SPY', '2026-07-01', -1, 11)], [], '2026-12-14').find((t) => t.symbol === 'SPY')).toEqual({ symbol: 'SPY', from: '2026-01-23', until: '2026-12-14' });
+  // no rows and no positions: the last 10 days
+  expect(trackedSymbols([], [], '2026-12-14')).toEqual([{ symbol: 'SPY', from: '2026-12-04', until: '2026-12-14' }]);
 });
 
 test('closesPlan: full when nothing or too little is stored, a top-up when behind, nothing for 7 days after Fidelity had no bars', () => {
