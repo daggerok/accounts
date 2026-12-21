@@ -420,12 +420,12 @@ test('High ROIC on AAA, BBB, CCC: the latest year decides, no annual numbers is 
   expect(hits).toEqual(['AAA']);
 });
 
-test('True net buyback and Shareholder yield on AAA, BBB, CCC: falling counts match, rising fail, no counts is no data', () => {
-  const withShares = (p: Position, sharesDiluted: number[], dividendYield: number): Position => ({ ...p, buy: { ...(p.buy ?? {}), fields: { ...(p.buy?.fields ?? {}), dividendYield } }, annual: { end: ['2025-12-31'], revenue: [1], netIncome: [1], fcf: [1], debt: [1], cash: [1], equity: [1], operatingIncome: [1], taxRate: [0.2], sharesDiluted } }) as Position;
-  const rows = [withShares(AAA, [95, 100, 100, 100, 100, 100], 1), withShares(BBB, [110, 100, 100, 100, 100, 100], 1), CCC];
+test('True net buyback and Shareholder yield on AAA, BBB, CCC: falling counts match, rising fail, no counts or no yield is no data', () => {
+  const withShares = (p: Position, sharesDiluted: number[], shareholderYield: number): Position => ({ ...p, buy: { ...(p.buy ?? {}), fields: { ...(p.buy?.fields ?? {}), shareholderYield } }, annual: { end: ['2025-12-31'], revenue: [1], netIncome: [1], fcf: [1], debt: [1], cash: [1], equity: [1], operatingIncome: [1], taxRate: [0.2], sharesDiluted } }) as Position;
+  const rows = [withShares(AAA, [95, 100, 100, 100, 100, 100], 6), withShares(BBB, [110, 100, 100, 100, 100, 100], 1), CCC];
   const hit = (id: string) => rows.filter((p) => evaluateFilterTree(liveTree(atomOf(id).def.tree), p, registry).matched).map((p) => p.symbol);
   expect(hit('b-buyback')).toEqual(['AAA']); // AAA -5% and -5%, BBB +10%, CCC has no counts
-  expect(hit('b-shyield')).toEqual(['AAA']); // AAA 1 + 5 = 6, BBB 1 - 10 = -9
+  expect(hit('b-shyield')).toEqual(['AAA']); // AAA 6, BBB 1, CCC has no yield
 });
 
 test('atoms on AAA, BBB, CCC: a single atom, two joined with AND, two with OR', () => {

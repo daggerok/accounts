@@ -311,15 +311,15 @@ test('true_net_buyback: the share count must not have grown over 1 and 5 years; 
   expect(run('true_net_buyback', FUND)).toEqual(NA);
 });
 
-test('shareholder_yield_min: dividend yield plus the fall of the share count in the last year; a missing part is no data', () => {
-  const withYield = (p: Position, dividendYield?: number): Position => ({ ...p, ...spyBuy(dividendYield === undefined ? {} : { dividendYield }) }) as Position;
-  const AAA = annual({ sharesDiluted: [95, 100] }); // -5%
-  const BBB = annual({ sharesDiluted: [110, 100] }); // +10%
-  expect(run('shareholder_yield_min', withYield(AAA, 1)).state).toBe('match'); // 1 + 5 = 6
-  expect(run('shareholder_yield_min', withYield(AAA, -0.5 + 0)).state).toBe('match'); // 4.5
-  expect(run('shareholder_yield_min', withYield(BBB, 5)).state).toBe('fail'); // 5 - 10 = -5
-  expect(run('shareholder_yield_min', withYield(AAA, 1), { minShareholderYieldPct: 7 }).state).toBe('fail');
-  expect(run('shareholder_yield_min', withYield(AAA))).toEqual({ state: 'missing', missing: ['Dividend yield'] });
-  expect(run('shareholder_yield_min', withYield(annual({ revenue: [1] }), 3))).toEqual({ state: 'missing', missing: ['Share change 1Y'] });
-  expect(run('shareholder_yield_min', FUND)).toEqual(NA);
+test('shareholder_yield_min: the Stocks shareholderYield column against the bar; no value or no column is no data', () => {
+  const AAA = annual({ revenue: [1] });
+  const withYield = (p: Position, shareholderYield?: number | string): Position => ({ ...p, ...spyBuy(shareholderYield === undefined ? {} : { shareholderYield }) }) as Position;
+  expect(run('shareholder_yield_min', withYield(AAA, 6)).state).toBe('match');
+  expect(run('shareholder_yield_min', withYield(AAA, 4)).state).toBe('match'); // at the bar
+  expect(run('shareholder_yield_min', withYield(AAA, 3.99)).state).toBe('fail');
+  expect(run('shareholder_yield_min', withYield(AAA, -2)).state).toBe('fail');
+  expect(run('shareholder_yield_min', withYield(AAA, 6), { minShareholderYieldPct: 7 }).state).toBe('fail');
+  expect(run('shareholder_yield_min', withYield(AAA, ''))).toEqual({ state: 'missing', missing: ['Shareholder yield'] }); // null in the feed
+  expect(run('shareholder_yield_min', withYield(AAA))).toEqual({ state: 'missing', missing: ['Shareholder yield'] }); // column absent
+  expect(run('shareholder_yield_min', FUND)).toEqual({ state: 'missing', missing: ['Shareholder yield'] }); // a fund has no value
 });
