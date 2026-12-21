@@ -1,90 +1,73 @@
 /// <reference lib="esnext" />
-import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
-import { chainTarget, edgesOf, touchStep, WHEEL0, wheelStep, type Direction, type Edges, type Wheel } from '../app/page-chain';
+import { useEffect, useRef, type RefObject } from 'react';
+import { activePart, chainOf, easeOut, TAB_SCROLL_MS } from '../app/page-chain';
 import type { Page } from '../app/pages';
 import { goChained } from './useRoute';
 
-/** the scroller of the page: its own box, or the whole window where the phone scrolls the page itself */
-const scroller = (box: HTMLElement | null, flow: boolean): { edges: () => Edges; to: (top: number) => void } | null => {
-  if (flow) {
-    const el = document.scrollingElement;
-    return el ? { edges: () => edgesOf(el.scrollTop, el.clientHeight, el.scrollHeight), to: (top) => window.scrollTo({ top }) } : null;
-  }
-  return box ? { edges: () => edgesOf(box.scrollTop, box.clientHeight, box.scrollHeight), to: (top) => { box.scrollTop = top; } } : null;
-};
+/** the parts of the one page drawn (ui/PageSwitch.tsx marks each with data-chain) */
+const part = (id: Page): HTMLElement | null => document.querySelector<HTMLElement>(`[data-chain="${id}"]`);
 
 /**
- * Scrolling past the end of a page of the chain (app/page-chain.ts) goes on to the next page, and past the start back to
- * the one before, so Summary and Categories read as one long page (owner 2026-12-21). Wheel and touch; the tabs still pick
- * a page. The address follows without a step of history (useRoute goChained). The page arrived at shows from its top
- * going down and from its bottom going up
+ * Summary and Categories are one page (app/page-chain.ts) and the tabs are anchors into it: while the page scrolls, the
+ * lit tab and the address follow the part on screen (scroll-spy, written over the step in place so Back keeps walking
+ * real clicks); a tab picked, or an address walked to, scrolls the page to that part, very fast (TAB_SCROLL_MS). Nothing is swapped or
+ * remounted. Not while a panel, the Guide or a map is over the page
  */
-export function useChainScroll(box: RefObject<HTMLElement | null>, flow: boolean, page: Page | null, visible: readonly Page[], blocked: boolean): void {
+export function useChainScroll(box: RefObject<HTMLElement | null>, tabs: RefObject<HTMLElement | null>, flow: boolean, page: Page | null, visible: readonly Page[], blocked: boolean): void {
   const live = useRef({ page, visible, blocked, flow });
   live.current = { page, visible, blocked, flow };
-  const arrive = useRef<Direction | null>(null);
+  // the part the spy lit last (or the one scrolled to), and the time until which a scroll made by a click is not read back
+  const lit = useRef<Page | null>(null);
+  const quietUntil = useRef(0);
+  const timer = useRef(0);
+  const anim = useRef(0);
+  const frame = () => {
+    const el = live.current.flow ? document.scrollingElement : box.current;
+    if (!el) return null;
+    const top = live.current.flow ? 0 : el.getBoundingClientRect().top;
+    // the line under the sticky tabs (on a phone the tabs go up with the page)
+    return { el, line: top + (live.current.flow ? 0 : tabs.current?.getBoundingClientRect().height ?? 0) + 24 };
+  };
   useEffect(() => {
-    let wheel: Wheel = WHEEL0;
-    let touch: { y: number; edges: Edges } | null = null;
-    let busy = 0;
-    const leave = (dir: Direction, edges: Edges): boolean => {
+    const read = () => {
       const { page: p, visible: v, blocked: b } = live.current;
-      if (!p || b || Date.now() < busy) return false;
-      const to = chainTarget(p, dir, edges, v);
-      if (!to) return false;
-      busy = Date.now() + 700;
-      arrive.current = dir;
-      goChained(to);
-      return true;
+      const ids = chainOf(v);
+      if (!p || b || ids.indexOf(p) < 0) return;
+      const wait = quietUntil.current - Date.now();
+      if (wait > 0) { clearTimeout(timer.current); timer.current = window.setTimeout(read, wait + 30); return; }
+      const s = frame();
+      const els = ids.map(part);
+      if (!s || els.some((e) => !e)) return;
+      const at = activePart(els.map((e) => e!.getBoundingClientRect().top - s.line), s.el.scrollTop + s.el.clientHeight >= s.el.scrollHeight - 2, s.el.scrollTop > 1);
+      const to = ids[at];
+      if (to && to !== p) { lit.current = to; goChained(to); }
     };
-    const sc = () => scroller(box.current, live.current.flow);
-    const onWheel = (e: WheelEvent) => {
-      if (e.ctrlKey || e.deltaY === 0 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-      // a wheel over something that scrolls on its own (a table, a list) is its own business
-      if (e.target instanceof Element && inner(e.target, e.deltaY)) { wheel = { ...WHEEL0, at: Date.now() }; return; }
-      const s = sc();
-      if (!s) return;
-      const r = wheelStep(wheel, Date.now(), e.deltaY, s.edges());
-      wheel = r.wheel;
-      if (r.go && leave(r.go, s.edges())) wheel = WHEEL0;
+    const target: EventTarget = flow ? window : (box.current ?? window);
+    target.addEventListener('scroll', read, { passive: true });
+    return () => { target.removeEventListener('scroll', read); clearTimeout(timer.current); cancelAnimationFrame(anim.current); };
+  }, [box, flow]);
+  // a page that is not the one the spy lit was asked for (a tab, Back, an address): scroll to its part
+  useEffect(() => {
+    if (!page || blocked || lit.current === page) return;
+    lit.current = page;
+    const ids = chainOf(visible);
+    const el = part(page);
+    const s = frame();
+    if (ids.indexOf(page) < 0 || !el || !s) return;
+    const delta = ids[0] === page ? -s.el.scrollTop : el.getBoundingClientRect().top - s.line + 24;
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    quietUntil.current = Date.now() + (smooth ? TAB_SCROLL_MS : 0) + 80;
+    const from = s.el.scrollTop;
+    const set = (top: number) => { if (flow) window.scrollTo({ top }); else s.el.scrollTop = top; };
+    cancelAnimationFrame(anim.current);
+    if (!smooth || delta === 0) { set(from + delta); return; }
+    // our own quick ease-out, not the browser's slow smooth scroll
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const k = (now - t0) / TAB_SCROLL_MS;
+      set(from + delta * easeOut(k));
+      if (k < 1) anim.current = requestAnimationFrame(step);
     };
-    const onStart = (e: TouchEvent) => { const s = sc(); touch = s && e.touches.length === 1 ? { y: e.touches[0].clientY, edges: s.edges() } : null; };
-    const onMove = (e: TouchEvent) => {
-      if (!touch || e.touches.length !== 1) return;
-      const dir = touchStep(touch.y, e.touches[0].clientY, touch.edges);
-      if (dir && leave(dir, touch.edges)) touch = null;
-    };
-    const onEnd = () => { touch = null; };
-    window.addEventListener('wheel', onWheel, { passive: true });
-    window.addEventListener('touchstart', onStart, { passive: true });
-    window.addEventListener('touchmove', onMove, { passive: true });
-    window.addEventListener('touchend', onEnd, { passive: true });
-    return () => {
-      window.removeEventListener('wheel', onWheel);
-      window.removeEventListener('touchstart', onStart);
-      window.removeEventListener('touchmove', onMove);
-      window.removeEventListener('touchend', onEnd);
-    };
-  }, [box]);
-  // the page drawn: from its top going down, from its bottom going up
-  useLayoutEffect(() => {
-    const dir = arrive.current;
-    if (!dir) return;
-    arrive.current = null;
-    const s = scroller(box.current, flow);
-    if (!s) return;
-    const el = flow ? document.scrollingElement : box.current;
-    s.to(dir === 'down' ? 0 : el ? el.scrollHeight : 0);
-  }, [page, box, flow]);
-}
-
-/** an element under the wheel, inside the page, that can still scroll the way the wheel goes (a table with its own scroll) */
-function inner(el: Element, dy: number): boolean {
-  for (let n: Element | null = el; n && !n.hasAttribute('data-scroll') && n !== document.body; n = n.parentElement) {
-    const o = getComputedStyle(n).overflowY;
-    if ((o === 'auto' || o === 'scroll') && n.scrollHeight > n.clientHeight + 1) {
-      if (dy > 0 ? n.scrollTop + n.clientHeight < n.scrollHeight - 1 : n.scrollTop > 0) return true;
-    }
-  }
-  return false;
+    anim.current = requestAnimationFrame(step);
+  }, [page]);
 }

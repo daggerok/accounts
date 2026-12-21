@@ -21,6 +21,8 @@ const load = {
   settings: () => import('./SettingsPanel'),
 };
 
+/** Categories sits under Summary on one page: its chunk is fetched right after Summary draws, not on first reach */
+export const preloadCategories = (): void => { void load.categories(); };
 export const Categories = lazyPage(() => load.categories().then((m) => m.Categories));
 export const DivAnalytics = lazyPage(() => load.dividends().then((m) => m.DivAnalytics));
 export const GrowthAnalytics = lazyPage(() => load.growth().then((m) => m.GrowthAnalytics));

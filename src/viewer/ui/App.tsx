@@ -136,8 +136,8 @@ export function App() {
   useEffect(() => { held.set(heldBySymbol(positions ?? [])); reopenFundamentals(held.get()); }, [positions]);
   const { flat, flow, past, clip, pageBox, tabsBox, setHeld, onAsk } = usePhoneFold(phone, open, view.kind, showSettings, have);
   const scrollBox = useRef<HTMLDivElement>(null);
-  // Summary and Categories scroll into each other (app/page-chain.ts); not while a panel, the Guide or a map is over the page
-  useChainScroll(scrollBox, flow, page, tabs, view.kind !== 'page' || showSettings || showScreens || guideOpen);
+  // Summary and Categories are one page: the tab follows the part on screen, a click scrolls to it (app/page-chain.ts); not while a panel, the Guide or a map is over the page
+  useChainScroll(scrollBox, tabsBox, flow, page, tabs, view.kind !== 'page' || showSettings || showScreens || guideOpen);
   const autoOpened = useRef(false);
   const [expandSetup, setExpandSetup] = useState(0); // 🚀: open settings with Get started expanded
   const rememberPanel = (open: boolean) => { try { localStorage.setItem(PANEL_KEY, open ? 'open' : 'closed'); } catch { /* private window */ } };
@@ -385,7 +385,7 @@ export function App() {
             <main id={TAB_PANEL} role="tabpanel" aria-labelledby={open ? `tab-${open}` : undefined} aria-label={open ? undefined : view.kind === 'notices' ? t('Notifications map') : t('Site map')} className="flex flex-col pt-4 lg:pt-6" data-tab={open ?? view.kind} data-view={view.kind}>
               <ErrorBoundary resetKey={`${ds?.builtAt ?? ''}|${adp?.at ?? ''}|${view.kind}|${open ?? ''}`}>
               <PageSwitch kind={view.kind} page={page} reference={reference} ds={ds} adp={adp} txns={txns} tree={tree} accounts={accounts} refAccounts={refAccounts} facts={facts}
-                taxYearsRead={taxYearsRead} closedBy={closedBy} adpHidden={pr.adpHidden} title={title} fidelityTitle={fidelityTitle} refTitle={refTitle} one={one} today={today} flat={flat} onAsk={onAsk} />
+                taxYearsRead={taxYearsRead} closedBy={closedBy} adpHidden={pr.adpHidden} title={title} fidelityTitle={fidelityTitle} refTitle={refTitle} one={one} today={today} tabs={tabs} flat={flat} onAsk={onAsk} />
               </ErrorBoundary>
             </main>
           </div>

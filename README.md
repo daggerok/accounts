@@ -98,7 +98,7 @@ Live: https://daggerok.github.io/accounts/
 - In the big windows the table rows glide, fade in and fade out when a sort, a filter or a switch (% and $, Funds and Stocks, a period) changes them
 - A page you open fades in with a light lift, without waiting for its data; not on the first load, and not when the system asks for reduced motion
 - A number that changes (new data from Google Sheets, another period) counts from the old value to the new one with a short green or red glow behind it; sorting the Accounts rows glides them to their new places; both stay still when the system asks for reduced motion
-- Scrolling down past the end of Summary goes on to Categories, and scrolling up past the start of Categories goes back to Summary, like one long page (wheel and touch; the tabs still pick a page; the address follows without a new step of Back)
+- Summary and Categories are one page: Categories lies right under Summary, the tabs are anchors into it, scrolling lights the tab of the part on screen and the address follows without a new step of Back, a click on a tab scrolls to its part
 
 **Positions**
 - A head card on top: how many securities, funds and stocks the shown accounts hold, and Funds and Stocks on its right, which choose what the table lists, with any filter or screen; Positions keeps this choice for itself, and with one of them off the cash lines and the totals wait as under a filter
@@ -197,6 +197,7 @@ Live: https://daggerok.github.io/accounts/
 - У карточки «Рядом с 52-недельным максимумом или минимумом» и её окна один общий переключатель % | $: у каждого тикера на карточке показано расстояние до максимума или минимума, в окне те же колонки, в процентах или в долларах (цена минус максимум или минимум за 52 недели), фильтры и сортировка следуют за ним
 - В больших окнах строки таблиц плавно перемещаются, появляются и исчезают, когда их меняют сортировка, фильтр или переключатель (% и $, Фонды и Акции, период)
 - Открытая страница плавно появляется с лёгким подъёмом, не дожидаясь данных; не при первой загрузке и не при reduced motion в системе
+- Summary и Categories - одна страница: Categories лежит сразу под Summary, вкладки - якоря в неё, при прокрутке подсвечивается вкладка видимой части, адрес следует без нового шага Back, клик по вкладке прокручивает к её части
 - Число, которое меняется (новые данные из Google Sheets, другой период), плавно пересчитывается от старого значения к новому с коротким зелёным или красным свечением; сортировка строк Accounts плавно переставляет их; при reduced motion в системе всё остаётся без движения
 
 **Позиции**
