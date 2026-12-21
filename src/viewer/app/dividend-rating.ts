@@ -12,10 +12,10 @@ import { parseCriteria } from '../../shared/criteria';
 export type Dir = 'above' | 'below';
 export type Cell = 'red' | 'yellow' | 'light' | 'dark';
 /** where a field is read: the Stocks `criteria.json`, or the `values` part of compounders-scores */
-export type Source = 'criteria' | 'compounders';
+export type Source = 'criteria' | 'compounders' | 'derived';
 
 /** `border`: the owner's threshold, null for "our variant" (the median of the universe) */
-export interface RatingSpec { id: string; name: string; field: string; source: Source; dir: Dir; border: number | null; unit: '%' | 'x' | '' }
+export interface RatingSpec { id: string; name: string; field: string; source: Source; dir: Dir; border: number | null; unit: '%' | 'x' | ''; /** a Yes/No criterion (value 1 or 0): passes on Yes, has no border box */ yesNo?: boolean }
 
 // the criteria of the plan table that have a ready field readable from the browser; a number in `border` is the owner's (screens and the "Metric / Goal" minimal goals, 2026-12-21), null is our variant
 export const RATING_SPECS: readonly RatingSpec[] = [
@@ -42,7 +42,24 @@ export const RATING_SPECS: readonly RatingSpec[] = [
   { id: 'pFcfPct5y', name: 'Price/FCF against its 5 years', field: 'pFcfPct5y', source: 'criteria', dir: 'below', border: null, unit: '%' },
   { id: 'peg', name: 'PEG', field: 'peg', source: 'criteria', dir: 'below', border: null, unit: 'x' },
   { id: 'pe', name: 'P/E', field: 'pe', source: 'criteria', dir: 'below', border: null, unit: 'x' },
+  // owner screens 2026-12-21 (plan dividend-rating-criteria, criteria 47, 51, 53, 54, 55); all our variant
+  { id: 'forwardPe', name: 'Forward P/E 1 year', field: 'forwardPe', source: 'criteria', dir: 'below', border: null, unit: 'x' },
+  { id: 'pFcf', name: 'Price/FCF current', field: 'pFcf', source: 'criteria', dir: 'below', border: null, unit: 'x' },
+  { id: 'fcfYield', name: 'FCF Yield', field: 'fcfYield', source: 'derived', dir: 'above', border: null, unit: '%' },
+  { id: 'fcfAboveDividend', name: 'FCF Yield > Dividend Yield', field: 'fcfAboveDividend', source: 'derived', dir: 'above', border: 1, unit: '', yesNo: true },
+  { id: 'cDivCover', name: 'Dividend cover score', field: 'cDivCover', source: 'criteria', dir: 'above', border: null, unit: '' },
 ];
+
+/** fields where a value of exactly 0 is a gap of the feed, not a number (checked on criteria.json 2026-12-21: no negatives) */
+const ZERO_IS_NO_DATA = new Set(['forwardPe', 'pFcf']);
+/** the derived values of one stock from its read fields: FCF yield in percent (only for pFcf above 0), and Yes (1) / No (0) for FCF yield above dividend yield (only for a payer with pFcf above 0) */
+export function derivedOf(v: Record<string, number | null>): { fcfYield: number | null; fcfAboveDividend: number | null } {
+  const p = v.pFcf;
+  const fcfYield = typeof p === 'number' && Number.isFinite(p) && p > 0 ? 100 / p : null;
+  const d = v.dividendYield;
+  const payer = typeof d === 'number' && Number.isFinite(d) && d > 0;
+  return { fcfYield, fcfAboveDividend: fcfYield !== null && payer ? (fcfYield > d ? 1 : 0) : null };
+}
 
 /** the fields the viewer reads from criteria.json and the values part */
 export const CRITERIA_FIELDS = Array.from(new Set(RATING_SPECS.filter((s) => s.source === 'criteria').map((s) => s.field)));
@@ -77,7 +94,7 @@ export function stocksOf(criteriaJson: unknown, compounders: { fields: string[];
   const extra = new Map<string, unknown[]>();
   const cf = compounders ? compounders.fields.indexOf('ticker') : -1;
   if (compounders && cf >= 0) compounders.rows.forEach((r) => { if (typeof r[cf] === 'string') extra.set(r[cf] as string, r); });
-  const cols = RATING_SPECS.map((s) => ({ s, i: s.source === 'criteria' ? at(s.field) : compounders ? compounders.fields.indexOf(s.field) : -1 }));
+  const cols = RATING_SPECS.map((s) => ({ s, i: s.source === 'derived' ? -1 : s.source === 'criteria' ? at(s.field) : compounders ? compounders.fields.indexOf(s.field) : -1 }));
   const str = (r: unknown[], f: string): string => { const i = at(f); const v = i >= 0 ? r[i] : null; return typeof v === 'string' ? v : ''; };
   const out: RatingStock[] = [];
   file.rows.forEach((r) => {
@@ -85,7 +102,8 @@ export function stocksOf(criteriaJson: unknown, compounders: { fields: string[];
     if (typeof ticker !== 'string' || !ticker) return;
     const x = extra.get(ticker);
     const values: Record<string, number | null> = {};
-    cols.forEach(({ s, i }) => { const row = s.source === 'criteria' ? r : x; const v = i >= 0 && row ? row[i] : null; values[s.field] = finite(v) ? v : null; });
+    cols.forEach(({ s, i }) => { const row = s.source === 'criteria' ? r : x; const v = i >= 0 && row ? row[i] : null; values[s.field] = finite(v) && !(v === 0 && ZERO_IS_NO_DATA.has(s.field)) ? v : null; });
+    Object.assign(values, derivedOf(values));
     out.push({ ticker, name: str(r, 'name'), sector: str(r, 'sector'), country: str(r, 'country'), values });
   });
   return out;
@@ -109,7 +127,7 @@ export function statsOf(stocks: readonly RatingStock[], params: RatingParams = D
   return RATING_SPECS.map((spec) => {
     const have = sorted(stocks.map((s) => s.values[spec.field]).filter(finite));
     const own = params.borders[spec.id];
-    const border = finite(own) ? own : spec.border !== null ? spec.border : quantile(have, 0.5);
+    const border = spec.yesNo ? 1 : finite(own) ? own : spec.border !== null ? spec.border : quantile(have, 0.5);
     // the better quarter: the top share for "above", the bottom share for "below"
     const darkCut = quantile(have, spec.dir === 'above' ? 1 - params.dark : params.dark);
     return { spec, coverage: have.length, border, darkCut };
@@ -122,6 +140,7 @@ export const counted = (stats: readonly Stat[]): Stat[] => stats.filter((s) => s
 /** the colour of one value; null without data */
 export function cellOf(value: number | null | undefined, stat: Stat, params: RatingParams = DEFAULT_PARAMS): Cell | null {
   if (!finite(value) || stat.border === null) return null;
+  if (stat.spec.yesNo) return value >= 1 ? 'light' : 'red';
   const above = stat.spec.dir === 'above';
   const meets = above ? value >= stat.border : value <= stat.border;
   if (meets) {

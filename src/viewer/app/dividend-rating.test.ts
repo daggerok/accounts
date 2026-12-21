@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { RATING_SPECS, asRatingParams, cellOf, counted, distinct, filterRated, hasCountry, quantile, rate, rateAll, sortRated, statsOf, stocksOf, type RatingStock } from './dividend-rating';
+import { RATING_SPECS, derivedOf, asRatingParams, cellOf, counted, distinct, filterRated, hasCountry, quantile, rate, rateAll, sortRated, statsOf, stocksOf, type RatingStock } from './dividend-rating';
 
 // made-up stocks (Demo names, FAKE tickers): only the fields the test needs, the rest is no data
 const stock = (ticker: string, values: Record<string, number | null>, extra: Partial<RatingStock> = {}): RatingStock => ({ ticker, name: `Demo ${ticker}`, sector: 'Demo sector', country: '', values, ...extra });
@@ -135,4 +135,46 @@ test('the Country column and filter show only when some stock has a country', ()
   expect(hasCountry([])).toBe(false);
   expect(hasCountry([row(''), row('  ')])).toBe(false);
   expect(hasCountry([row(''), row('US')])).toBe(true);
+});
+
+test('derived FCF yield is 100 / pFcf, only for pFcf above 0', () => {
+  expect(derivedOf({ pFcf: 20, dividendYield: 2 })).toEqual({ fcfYield: 5, fcfAboveDividend: 1 });
+  expect(derivedOf({ pFcf: 100, dividendYield: 2 })).toEqual({ fcfYield: 1, fcfAboveDividend: 0 });
+  expect(derivedOf({ pFcf: 0, dividendYield: 2 })).toEqual({ fcfYield: null, fcfAboveDividend: null });
+  expect(derivedOf({ pFcf: null, dividendYield: 2 })).toEqual({ fcfYield: null, fcfAboveDividend: null });
+  expect(derivedOf({ pFcf: -5, dividendYield: 2 })).toEqual({ fcfYield: null, fcfAboveDividend: null });
+});
+
+test('a non-payer (dividend yield 0) has no data for FCF yield above dividend yield', () => {
+  expect(derivedOf({ pFcf: 20, dividendYield: 0 })).toEqual({ fcfYield: 5, fcfAboveDividend: null });
+  expect(derivedOf({ pFcf: 20, dividendYield: null })).toEqual({ fcfYield: 5, fcfAboveDividend: null });
+});
+
+test('stocksOf reads the new fields, 0 of forwardPe and pFcf is no data, derived values follow', () => {
+  const rows = [['FAKE1', 12, 20, 2, 3], ['FAKE2', 0, 0, 2, -1], ['FAKE3', 15, 50, 0, 1]];
+  const out = stocksOf({ schemaVersion: 1, criteriaVersion: 1, generatedAt: 't', asOf: { feed: 't', price: null }, defs: [], stops: [], fields: ['ticker', 'forwardPe', 'pFcf', 'dividendYield', 'cDivCover'], rows }, null);
+  expect(out[0]!.values).toMatchObject({ forwardPe: 12, pFcf: 20, fcfYield: 5, fcfAboveDividend: 1, cDivCover: 3 });
+  expect(out[1]!.values).toMatchObject({ forwardPe: null, pFcf: null, fcfYield: null, fcfAboveDividend: null, cDivCover: -1 });
+  expect(out[2]!.values).toMatchObject({ fcfYield: 2, fcfAboveDividend: null });
+});
+
+test('the Yes/No criterion: green on Yes, red on No, empty without data, no border box needed', () => {
+  const st = statsOf([stock('FAKE1', { fcfAboveDividend: 1 })]).find((x) => x.spec.id === 'fcfAboveDividend')!;
+  expect(st.spec.yesNo).toBe(true);
+  expect(st.border).toBe(1);
+  expect(cellOf(1, st)).toBe('light');
+  expect(cellOf(0, st)).toBe('red');
+  expect(cellOf(null, st)).toBeNull();
+});
+
+test('new criteria use the median as border, are left out without data and grow the denominator', () => {
+  const none = [stock('FAKE1', { debtToEquity: 1 })];
+  expect(counted(statsOf(none)).some((s) => ['forwardPe', 'pFcf', 'fcfYield', 'fcfAboveDividend', 'cDivCover'].includes(s.spec.id))).toBe(false);
+  const stocks = [1, 2, 3].map((n) => stock(`FAKE${n}`, { debtToEquity: 1, forwardPe: n * 10, cDivCover: n, ...derivedOf({ pFcf: n * 10, dividendYield: 1 }) }));
+  const stats = statsOf(stocks);
+  expect(stats.find((s) => s.spec.id === 'forwardPe')!.border).toBe(20);
+  expect(stats.find((s) => s.spec.id === 'cDivCover')!.border).toBe(2);
+  expect(stats.find((s) => s.spec.id === 'fcfYield')!.border).toBe(5);
+  const r = rate(stocks[0]!, stats);
+  expect(r.of).toBe(5); // debtToEquity, forwardPe, fcfYield, fcfAboveDividend, cDivCover
 });

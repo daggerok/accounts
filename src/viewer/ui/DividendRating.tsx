@@ -84,8 +84,8 @@ export const DividendRating = memo(function DividendRating() {
             const off = !used.some((x) => x.spec.id === s.id);
             return (
               <label key={s.id} className={`flex items-center justify-between gap-2 text-xs ${off ? 'opacity-50' : ''}`} data-rating-spec={s.id}>
-                <span className="min-w-0 truncate" title={off ? t('No stock has data: left out') : undefined}>{t(s.name)} <span className="text-muted">{s.dir === 'above' ? '≥' : '≤'}{s.border === null ? ` (${t('our variant')})` : ''}</span></span>
-                <Border id={s.id} value={params.borders[s.id]} placeholder={num(st?.border ?? s.border)} onSave={(n) => setBorder(s.id, n)} />
+                <span className="min-w-0 truncate" title={off ? t('No stock has data: left out') : undefined}>{t(s.name)} <span className="text-muted">{s.yesNo ? '' : s.dir === 'above' ? '≥' : '≤'}{s.border === null ? ` (${t('our variant')})` : ''}</span></span>
+                {s.yesNo ? <span className="text-muted" data-rating-yesno={s.id}>{t('Passes on Yes, no border')}</span> : <Border id={s.id} value={params.borders[s.id]} placeholder={num(st?.border ?? s.border)} onSave={(n) => setBorder(s.id, n)} />}
               </label>
             );
           })}
@@ -147,8 +147,8 @@ function Breakdown({ r }: { r: RatedStock }) {
       <tbody>{r.judged.map((j) => (
         <tr key={j.spec.id} className="border-t border-slate-100 dark:border-slate-800" data-rating-criterion={j.spec.id}>
           <td className="px-2 py-1">{t(j.spec.name)}</td>
-          <td className="num px-2 py-1 text-right">{num(j.value, j.spec.unit)}</td>
-          <td className="num px-2 py-1 text-right">{j.spec.dir === 'above' ? '≥' : '≤'} {num(j.border, j.spec.unit)}</td>
+          <td className="num px-2 py-1 text-right">{j.spec.yesNo ? (j.value === null ? '--' : j.value >= 1 ? t('Yes') : t('No')) : num(j.value, j.spec.unit)}</td>
+          <td className="num px-2 py-1 text-right">{j.spec.yesNo ? t('Yes') : `${j.spec.dir === 'above' ? '≥' : '≤'} ${num(j.border, j.spec.unit)}`}</td>
           <td className="px-2 py-1 text-center">{j.cell ? <Badge cell={j.cell}>{CELL_NAME(j.cell)}</Badge> : <span className="text-muted" data-rating-cell="none">{t('no data')}</span>}</td>
         </tr>))}</tbody>
     </table>
