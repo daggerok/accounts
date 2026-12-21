@@ -52,8 +52,11 @@ export function Donut({ slices, otherName, big }: { slices: DonutSlice[]; otherN
   const h = hover === null ? null : list[hover]!;
   const noted = list.some((s) => !!s.note);
   return (
-    <div className={big ? 'flex flex-col items-center gap-4' : 'flex flex-wrap items-center gap-4'} data-donut>
-      <svg viewBox="0 0 140 140" width={big ? undefined : 140} height={big ? undefined : 140} className={big ? 'aspect-square h-auto flex-none' : 'flex-none'}
+    // the donut stands in the middle and its legend, the one list of the slices, on its left (owner 2026-12-21: "our donut
+    // must be located in a middle and legend of that donut located on the left side"); on a narrow card the donut comes
+    // first and the legend under it (container query, the card's width, not the screen's)
+    <div className={big ? 'flex flex-col items-center gap-4' : '@container grid items-center gap-4 @md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]'} data-donut>
+      <svg viewBox="0 0 140 140" width={big ? undefined : 140} height={big ? undefined : 140} className={big ? 'aspect-square h-auto flex-none' : 'flex-none justify-self-center @md:col-start-2 @md:row-start-1'}
         style={big ? { width: bigDonutWidth(list.length) } : undefined} onPointerLeave={() => setHover(null)}>
         {shapes.map(({ d, i }) => (
           <path key={i} d={d} fill={color(i, list.length, folded)} stroke="var(--card-bg)" strokeWidth="2"
@@ -64,7 +67,7 @@ export function Donut({ slices, otherName, big }: { slices: DonutSlice[]; otherN
         )}
       </svg>
       {/* slices with a note: the legend is a table, name, note and share each in a column of its own (subgrid rows) */}
-      <ul className={`min-w-0 ${big ? 'max-w-full' : 'flex-1'} gap-y-1 text-sm ${noted ? 'grid grid-cols-[auto_auto_minmax(0,1fr)_auto] gap-x-2' : 'flex flex-col'}`}>
+      <ul className={`min-w-0 ${big ? 'max-w-full' : '@md:col-start-1 @md:row-start-1'} gap-y-1 text-sm ${noted ? 'grid grid-cols-[auto_auto_minmax(0,1fr)_auto] gap-x-2' : 'flex flex-col'}`}>
         {list.map((s, i) => (
           <li key={s.name} className={`${noted ? 'col-span-full grid grid-cols-subgrid' : 'flex gap-2'} items-center rounded px-1 ${hover === i ? 'bg-slate-100 dark:bg-slate-800' : ''}`}
             onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)} title={`${s.name}: ${usd(s.value)} · ${pct(s.pct)}`}>

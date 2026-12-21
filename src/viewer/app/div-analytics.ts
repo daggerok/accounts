@@ -2,7 +2,7 @@
 import type { Position } from '../../shared/model';
 import { addDays, addMonths } from '../../shared/dates';
 import { isIncome, isInterest, type Txn } from '../../shared/transactions';
-import { bySymbol, securities } from './derive';
+import { bySymbol, securities, securityKind, type SecurityKind } from './derive';
 import { STEPS, payDatesIn, perPayment } from './dividends';
 
 // The Dividends analytics page (owner 2026-12-21, after Snowball's dividend pages): every number is worked out from what
@@ -34,7 +34,7 @@ export function yieldFigures(ps: readonly Position[]): YieldFigures {
 }
 
 /** one holding of the per-security charts: the symbol across the shown accounts */
-export interface Holding { symbol: string; description: string; value: number; income: number; yield: number | null; onCost: number | null }
+export interface Holding { symbol: string; description: string; kind: SecurityKind; value: number; income: number; yield: number | null; onCost: number | null }
 
 /** the holdings that pay (an estimated annual income above 0), by symbol across the accounts, the largest income first */
 export function holdings(ps: readonly Position[]): Holding[] {
@@ -44,7 +44,7 @@ export function holdings(ps: readonly Position[]): Holding[] {
     const costed = g.filter((p) => p.costBasisTotal !== undefined && p.costBasisTotal > 0);
     const cost = costed.reduce((s, p) => s + p.costBasisTotal!, 0);
     const costedIncome = costed.reduce((s, p) => s + (p.estAnnualIncome ?? 0), 0);
-    return { symbol: g[0]!.symbol, description: g[0]!.description, value, income: cents(income), yield: value > 0 ? hundredth((income / value) * 100) : null, onCost: cost > 0 ? hundredth((costedIncome / cost) * 100) : null };
+    return { symbol: g[0]!.symbol, description: g[0]!.description, kind: securityKind(g[0]!), value, income: cents(income), yield: value > 0 ? hundredth((income / value) * 100) : null, onCost: cost > 0 ? hundredth((costedIncome / cost) * 100) : null };
   }).filter((h) => h.income > 0).sort((a, b) => b.income - a.income);
 }
 
