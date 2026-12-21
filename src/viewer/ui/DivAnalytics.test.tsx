@@ -69,3 +69,17 @@ test('with no history the history cards say what they need and the position card
   expect(q('[data-empty="divan-received"]')).not.toBeNull();
   expect(q('[data-card="divan-holdings"] [data-bar-rows]')).not.toBeNull();
 });
+
+test('Yield and Dividends stand in one stretched row and fill it, like every pair of the page', async () => {
+  await draw(store);
+  const row = q('[data-div-analytics]')!;
+  expect(row.getAttribute('data-card-row')).toBe('div-analytics');
+  expect(row.className).toContain('items-stretch');
+  expect(row.className).not.toContain('items-start');
+  ['divan-yield', 'divan-dividends'].forEach((id) => {
+    const card = q(`[data-card="${id}"]`)!;
+    expect(card.parentElement!.parentElement).toBe(row);
+    expect(card.parentElement!.className).toContain('flex-col');
+    expect(card.className).toContain('flex-1');
+  });
+});

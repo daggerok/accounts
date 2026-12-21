@@ -3,6 +3,7 @@ import type { MemberRow } from '../app/categories';
 import { pct, usd } from '../app/format';
 import { t } from '../app/i18n';
 import { Card } from './Card';
+import { CardRow } from './CardRow';
 import { rowColor } from './Donut';
 import { Empty } from './Empty';
 import { ExportButton } from './ExportButton';
@@ -17,7 +18,7 @@ import { SymbolBadge } from './SymbolBadge';
 export function CategoryDetail({ name, rows, onBack, onExport }: { name: string; rows: MemberRow[]; onBack: () => void; onExport: () => void }) {
   const back = <button type="button" className="text-xs text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white" onClick={onBack} data-categories-back>← {t('Back')}</button>;
   return (
-    <div className="-mb-4 grid items-start gap-x-4 lg:-mb-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-x-6" data-category-detail={name}>
+    <CardRow cols="lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" page="category-detail" pageValue={name} className="-mb-4 lg:-mb-6">
       <Card id="category-donut" title={name}>
         {rows.length ? <HoldingsDonut slices={rows.map((r) => ({ name: r.symbol, value: r.value, pct: r.pct }))} /> : <Empty text={t('No securities in this category')} name="category" />}
       </Card>
@@ -44,6 +45,6 @@ export function CategoryDetail({ name, rows, onBack, onExport }: { name: string;
           </table>
         ) : <Empty text={t('No securities in this category')} name="category" />}
       </Card>
-    </div>
+    </CardRow>
   );
 }

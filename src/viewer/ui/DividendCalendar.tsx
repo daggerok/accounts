@@ -12,6 +12,7 @@ import { lang, t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
 import { animate } from './animate';
 import { Card } from './Card';
+import { CardRow } from './CardRow';
 import { DivStat } from './DivStat';
 import { Empty } from './Empty';
 import { MonthBars } from './MonthBars';
@@ -78,7 +79,8 @@ export const DividendCalendar = memo(function DividendCalendar({ ds, accounts, s
   const filters = <Pills items={FILTERS} value={filter} label={t('Status')} labelOf={filterName} onChange={save('cal-status')} />;
   const legend = <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted" data-cal-legend>{STATUSES.map((s) => <span key={s} className="flex items-center gap-1"><span className={`size-2.5 rounded-sm ${BAR[s]}`} />{statusName(s)}</span>)}</div>;
   return (
-    <div className="grid items-start gap-x-4 lg:grid-cols-[minmax(14rem,1fr)_3fr] lg:gap-x-6" data-dividend-calendar>
+    <div data-dividend-calendar>
+      <CardRow cols="lg:grid-cols-[minmax(14rem,1fr)_3fr]" page="cal-top">
       <Card id="cal-stats" title={t('Dividend income')} titleHint={t("Fidelity's estimated annual income of the shown accounts, as a month and as a day; Yet to receive is what the period still has to come, declared and estimated")}>
         {st.annual > 0 ? (
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-1">
@@ -100,7 +102,8 @@ export const DividendCalendar = memo(function DividendCalendar({ ds, accounts, s
           </div>
         ) : <Empty text={none} name="cal-year" />}
       </Card>
-      <div className="lg:col-span-2">
+      </CardRow>
+      <div>
       <Card id="cal-month" title={monthLabel(month, language)}
         lead={<Stepper name="cal-month" label={<span className="num">{usd(total(monthPayments))}</span>} onStep={(n) => setPicked(stepMonth(month, n, months))} canBack={stepMonth(month, -1, months) !== month} canNext={stepMonth(month, 1, months) !== month} />}
         tools={<Pills items={VIEWS} value={view} label={t('Show')} labelOf={viewName} onChange={save('cal-view')} />}>

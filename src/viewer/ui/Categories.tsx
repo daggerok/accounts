@@ -10,6 +10,7 @@ import { prefs, setPrefs } from '../app/prefs';
 import { saveFile } from '../app/transfer';
 import { animate } from './animate';
 import { Card } from './Card';
+import { CardRow } from './CardRow';
 import { CategoryDetail } from './CategoryDetail';
 import { rowColor } from './Donut';
 import { Empty } from './Empty';
@@ -62,7 +63,7 @@ export const Categories = memo(function Categories({ ds, accounts, today }: { ds
   const inside = useMemo(() => (open === undefined ? [] : members(ps, cut, open)), [ps, cut, open]);
   if (open !== undefined) return <CategoryDetail name={shown(open)} rows={inside} onBack={() => openIn(undefined)} onExport={() => saveFile(membersFile(cut, open, today), membersCsv(inside), 'text/csv')} />;
   return (
-    <div className="-mb-4 grid items-start gap-x-4 lg:-mb-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-x-6" data-categories>
+    <CardRow cols="lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" page="categories" className="-mb-4 lg:-mb-6">
       <Card id="categories-portfolio" title={t('Portfolio')}>
         {rows.length ? <HoldingsDonut slices={rows.map((r) => ({ ...r, name: shown(r.name) }))} /> : <Empty text={t('No positions to group')} name="categories" />}
       </Card>
@@ -71,6 +72,6 @@ export const Categories = memo(function Categories({ ds, accounts, today }: { ds
         tools={rows.length ? <ExportButton name="categories" onClick={() => saveFile(categoriesFile(cut, today), categoriesCsv(rows), 'text/csv')} /> : undefined}>
         {rows.length ? <CategoryTable rows={rows} onOpen={openIn} /> : <Empty text={t('No positions to group')} name="categories" />}
       </Card>
-    </div>
+    </CardRow>
   );
 });

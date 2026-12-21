@@ -24,8 +24,8 @@ export function Card({ id, title, titleHint, children, tools, lead, expand, bigT
     // the room under a card is the padding of its slot, not a margin: a browser drops the bottom margin of the last card
     // of a column unless that column is the last one, so the box of the columns was 16 or 24 px shorter or not, and what
     // came under it stood at a different distance each time (owner 2026-12-06: "more inconsistency")
-    <div className="break-inside-avoid pb-4 lg:pb-6" data-card-slot>
-    <section ref={box} className="card flex w-full flex-col gap-3" style={{ viewTransitionName: `card-${id}` } as React.CSSProperties} data-card={id} data-pulse={glowing ? 'on' : undefined}>
+    <div className="flex flex-col break-inside-avoid pb-4 lg:pb-6" data-card-slot>
+    <section ref={box} className="card flex w-full flex-1 flex-col gap-3" style={{ viewTransitionName: `card-${id}` } as React.CSSProperties} data-card={id} data-pulse={glowing ? 'on' : undefined}>
       {/* on a phone the chips start on the title's line, right after it, and run on to the next lines (owner 2026-11-27:
           "start chips on the same line after Accounts with our spacing"); index.css .card-head */}
       {/* the expand icon sits as far from the top right corner as the title from the top left (owner 2026-11-24) */}
