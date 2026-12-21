@@ -97,8 +97,6 @@ export const RU: Record<string, string> = {
   'Install {version}': 'Установить {version}',
   'read {at}': 'прочитано {at}',
   'As of {at}': 'на {at}',
-  'As of {at} - checked {checked}': 'на {at} - проверено {checked}',
-  '{name}: {at}, checked {checked}': '{name}: {at}, проверено {checked}',
   'The script has not looked at the data for more than a day: is it running?': 'Скрипт не смотрел данные больше суток: он работает?',
   'Positions read {at}: more than a day before the newest read': 'Позиции прочитаны {at}: больше чем на сутки раньше последнего чтения',
 
@@ -1727,7 +1725,6 @@ export const RU: Record<string, string> = {
   'Combined': 'Вместе',
   'Separate': 'Отдельно',
   'One set of numbers for everything ticked, then what cannot be combined': 'Одни числа для всего отмеченного, затем то, что объединить нельзя',
-  'Fidelity first, then ADP 401k, each as on its own page': 'Сначала Fidelity, затем ADP 401k, каждый как на своей странице',
   'needs prices and pay dates of positions, which the 401k does not have': 'нужны цены и даты выплат позиций, которых у 401k нет',
   'follows the money sources ticked under 401k in the strip': 'следует за источниками денег, отмеченными под 401k в полосе',
   'Check passed:': 'Проверка пройдена:',

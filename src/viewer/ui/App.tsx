@@ -196,11 +196,10 @@ export function App() {
   if (adpShown && adp) reads.push({ name: t('ADP 401k'), at: adp.at, checked: checkedOf(g.checked, CHECK_SETS.adp) });
   if (!reference && (view.kind === 'sitemap' || facts.pay) && wf && pay) reads.push({ name: t('ADP Workforce'), at: wf.at, checked: checkedOf(g.checked, CHECK_SETS.workforce) });
   const asOf = oldestRead(reads);
-  // "As of X - checked Y" (review FT3): checked = the script's last look, written or found unchanged; amber when that
-  // look is more than a day old, so a stopped script never passes for a quiet weekend
-  const checkedLater = !!asOf?.checked && asOf.checked > asOf.at;
+  // "As of X" (review FT3): amber when the script's last look (written or found unchanged) is more than a day old, so a
+  // stopped script never passes for a quiet weekend; the look itself is not shown (owner 2026-12-21)
   const lateCheck = !!asOf?.checked && isLate(asOf.checked, Date.now());
-  const readLine = (r: Read): string => (r.checked && r.checked > r.at ? t('{name}: {at}, checked {checked}', { name: r.name, at: readTime(r.at, language), checked: readTime(r.checked, language) }) : `${r.name}: ${readTime(r.at, language)}`);
+  const readLine = (r: Read): string => `${r.name}: ${readTime(r.at, language)}`;
   const asOfTitle = (reads.length > 1 ? reads.map(readLine) : []).concat(lateCheck ? [t('The script has not looked at the data for more than a day: is it running?')] : []).join('\n') || undefined;
   // accounts whose positions were read more than a day before the newest read (review FT4): marked on their chips
   const behind = useMemo(() => {
@@ -358,7 +357,7 @@ export function App() {
               </EdgeScrollRow>
               {/* on a phone it stands on its own line under the pages, in the middle (owner 2026-11-29) */}
               <span className={`text-xs leading-none max-sm:basis-full max-sm:text-center ${lateCheck ? 'text-warn' : 'text-muted'}`} data-scope-title data-late={lateCheck || undefined}
-                title={asOfTitle}>{asOf ? (checkedLater ? t('As of {at} - checked {checked}', { at: readTime(asOf.at, language), checked: readTime(asOf.checked!, language) }) : t('As of {at}', { at: readTime(asOf.at, language) })) : ''}</span>
+                title={asOfTitle}>{asOf ? t('As of {at}', { at: readTime(asOf.at, language) }) : ''}</span>
               {/* Combined | Separate of the Summary with both sources, right after As of (owner 2026-12-06: As of, the pills, then the words) */}
               {page === 'summary' && <SummaryViewSwitch have={{ fidelity: !!ds && accounts.length > 0, k401: facts.k401 && !!adp }} />}
             </div>
