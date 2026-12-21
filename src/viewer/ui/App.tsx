@@ -48,6 +48,7 @@ import { SummaryViewSwitch } from './SummaryViewSwitch';
 import { useUserscriptVersion } from './useUserscriptVersion';
 import { ReferenceNote, SiteMap } from './SiteMap';
 import { goPage, goReference, useRoute } from './useRoute';
+import { useChainScroll } from './useChainScroll';
 import { usePrefs, useStore, useStoreField, useStorePick } from './useStore';
 import { closeGuide, guideState, openGuide } from '../app/guide';
 import { useTheme } from './useTheme';
@@ -135,6 +136,8 @@ export function App() {
   useEffect(() => { held.set(heldBySymbol(positions ?? [])); reopenFundamentals(held.get()); }, [positions]);
   const { flat, flow, past, clip, pageBox, tabsBox, setHeld, onAsk } = usePhoneFold(phone, open, view.kind, showSettings, have);
   const scrollBox = useRef<HTMLDivElement>(null);
+  // Summary and Categories scroll into each other (app/page-chain.ts); not while a panel, the Guide or a map is over the page
+  useChainScroll(scrollBox, flow, page, tabs, view.kind !== 'page' || showSettings || showScreens || guideOpen);
   const autoOpened = useRef(false);
   const [expandSetup, setExpandSetup] = useState(0); // 🚀: open settings with Get started expanded
   const rememberPanel = (open: boolean) => { try { localStorage.setItem(PANEL_KEY, open ? 'open' : 'closed'); } catch { /* private window */ } };
