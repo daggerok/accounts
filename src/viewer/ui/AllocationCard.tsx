@@ -1,0 +1,32 @@
+import type { ReactNode } from 'react';
+import type { Slice } from '../app/derive';
+import { pickTab } from '../app/alloc-tab';
+import { t } from '../app/i18n';
+import type { PulseMark } from '../app/pulse';
+import { prefs, setPrefs } from '../app/prefs';
+import { animate } from './animate';
+import { Allocation, AllocationBig, ViewSwitch } from './Allocation';
+import { Card } from './Card';
+import { Pills } from './Pills';
+import { usePrefs } from './useStore';
+
+export interface AllocationTab { key: string; name: string; slices: Slice[]; below?: ReactNode }
+
+// One Allocation card with a tab per cut (Sector, Security type, and Tax treatment where it exists) and one donut or
+// bars switch for all of them (owner 2026-12-21: "merge our allocations in 1 allocation plate"). `below` is what a tab
+// shows under its chart (the Combined Summary's check line and how it is counted)
+export function AllocationCard({ id, tabs, pulse }: { id: string; tabs: AllocationTab[]; pulse: PulseMark }) {
+  const pr = usePrefs('allocTab');
+  const keys = tabs.map((x) => x.key);
+  const key = pickTab(keys, pr.allocTab[id]);
+  const tab = tabs.find((x) => x.key === key)!;
+  const nameOf = (k: string) => tabs.find((x) => x.key === k)!.name;
+  return (
+    <Card id={id} pulse={pulse} title={t('Allocation')}
+      lead={<Pills items={keys} value={key} label={t('Allocation by')} labelOf={nameOf} onChange={(k) => animate(() => setPrefs({ allocTab: { ...prefs.get().allocTab, [id]: k } }))} />}
+      tools={<ViewSwitch id={id} />} expand={<AllocationBig id={id} slices={tab.slices} />}>
+      <Allocation id={id} slices={tab.slices} />
+      {tab.below}
+    </Card>
+  );
+}

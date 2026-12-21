@@ -14,7 +14,7 @@ import { pulseKey, type PulseMark } from '../app/pulse';
 import { mergeSeries, periodChange, sumUsd, type Series } from '../app/series';
 import { spanBounds } from '../app/spans';
 import { incomeView, summaryBase } from '../app/summary';
-import { Allocation, AllocationBig, ViewSwitch } from './Allocation';
+import { AllocationCard } from './AllocationCard';
 import { BalanceCard } from './BalanceCard';
 import { PnlRows } from './BalanceChart';
 import { ChangeRow, FactRow, ReturnFacts } from './BalanceHead';
@@ -218,23 +218,21 @@ export const CombinedSummary = memo(function CombinedSummary({ ds, accounts, adp
         <How><p>{t('The period of the Balance card. Per source: Σ deposits − Σ withdrawals after its value on the first day of the period up to its last value, then summed; a transfer between two shown accounts is −X on one and +X on the other, so it nets to $0')}</p></How>
       </Card>
 
-      <Card id="mix-tax" pulse={mark(tax)} title={t('Tax treatment')} tools={<ViewSwitch id="mix-tax" />} expand={<AllocationBig id="mix-tax" slices={tax} />}>
-        <Allocation id="mix-tax" slices={tax} />
-        <CheckLine ok={sliceCheck(tax, sumUsd([f.balance, k.balance]))} text={t('slices add up to the balance and to 100%')} />
-        {allocHow(sumUsd([f.balance, k.balance]), t('Taxable: the taxable accounts; tax-free later: the Roth accounts + the 401k\'s Roth part; taxed when taken out: the other retirement accounts + the 401k\'s pre-tax and employer parts. The 401k\'s balance is cut by the money each of its sources put in, the last part takes the rounding'))}
-      </Card>
-
-      <Card id="mix-type" pulse={mark(types)} title={t('Security type allocation')} tools={<ViewSwitch id="mix-type" />} expand={<AllocationBig id="mix-type" slices={types} />}>
-        <Allocation id="mix-type" slices={types} />
-        <CheckLine ok={sliceCheck(types, sumUsd([fPositions(base.types), k.balance]))} text={t('slices add up to the Fidelity positions + the 401k and to 100%')} />
-        {allocHow(sumUsd([fPositions(base.types), k.balance]), t('The 401k fund is its own slice: its whole value'))}
-      </Card>
-
-      <Card id="mix-sector" pulse={mark(sectors)} title={t('Sector allocation')} tools={<ViewSwitch id="mix-sector" />} expand={<AllocationBig id="mix-sector" slices={sectors} />}>
-        <Allocation id="mix-sector" slices={sectors} />
+      {/* one Allocation plate, a tab per cut; each keeps its own check line and how it is counted (owner 2026-12-21) */}
+      <AllocationCard id="mix-allocation" pulse={mark(sectors, types, tax)} tabs={[
+        { key: 'sector', name: t('Sector'), slices: sectors, below: <>
         <CheckLine ok={sliceCheck(sectors, sumUsd([fPositions(base.sectors), k.balance]))} text={t('slices add up to the Fidelity positions + the 401k and to 100%')} />
         {allocHow(sumUsd([fPositions(base.sectors), k.balance]), t('The 401k fund has no sector split, so it is its own slice and is not hidden inside Other; the Fidelity slices keep their dollars and their percents get smaller'))}
-      </Card>
+        </> },
+        { key: 'type', name: t('Security type'), slices: types, below: <>
+        <CheckLine ok={sliceCheck(types, sumUsd([fPositions(base.types), k.balance]))} text={t('slices add up to the Fidelity positions + the 401k and to 100%')} />
+        {allocHow(sumUsd([fPositions(base.types), k.balance]), t('The 401k fund is its own slice: its whole value'))}
+        </> },
+        { key: 'tax', name: t('Tax treatment'), slices: tax, below: <>
+        <CheckLine ok={sliceCheck(tax, sumUsd([f.balance, k.balance]))} text={t('slices add up to the balance and to 100%')} />
+        {allocHow(sumUsd([f.balance, k.balance]), t('Taxable: the taxable accounts; tax-free later: the Roth accounts + the 401k\'s Roth part; taxed when taken out: the other retirement accounts + the 401k\'s pre-tax and employer parts. The 401k\'s balance is cut by the money each of its sources put in, the last part takes the rounding'))}
+        </> },
+      ]} />
     </div>
   );
 });
