@@ -7,7 +7,7 @@ import type { Position } from '../../shared/model';
 import { flattenRules, type FilterGroupNode, type FilterParams, type FilterRegistry, type FilterRuleNode, type PredicateDefinition, type RuleResult, type RuleState } from '../../shared/filter-tree';
 import { isDowntrend, isSteady, isUptrend, threeOf } from '../../shared/candle-structure';
 import { isK1 } from '../../shared/k1';
-import { cagrPct, covPct, maxDrawdownPct as drawdownPct, netDebtToCapitalPct, roeAvgPct, roicPct, yoyPct, type AnnualRows } from '../../shared/annual-rows';
+import { cagrPct, covPct, maxDrawdownPct as drawdownPct, netDebtToCapitalPct, roeAvgPct, roicPct, sharesChangePct, yoyPct, type AnnualRows } from '../../shared/annual-rows';
 import { kindOf } from '../../shared/security-kind';
 import { rowDripAdjUsd } from './drip';
 import { cellTest, compile, type ColumnType, type TypedColumn } from '../../shared/typed-columns';
@@ -372,6 +372,27 @@ export function namedRules(): NamedRule[] {
       params: [{ key: 'minRoicPct', label: t('ROIC at least, %'), hint: t('Return on the capital the business runs on: 10 is a good business, 15 is a strong one'), kind: 'number', default: 10, presets: [10, 15], unit: '%', step: 1 }],
       text: (q) => t('ROIC >= {n}%', { n: num(q.minRoicPct, 10) }),
     }, (p, q) => onAnnual(p, (a) => byParts([[t('ROIC'), atLeast(roicPct(a), num(q.minRoicPct, 10))]]))),
+    make({
+      key: 'true_net_buyback', label: t('True net buyback'), group: 'fundamentals', needs: ['annual'],
+      hint: t('True net buyback: the diluted share count fell, or at least did not grow, over the last 1 and 5 fiscal years, so buybacks beat new shares and stock pay; a stock without the counts is no data'),
+      params: [{ key: 'maxSharesChangePct', label: t('Share change up to, %'), hint: t('The most the diluted share count may have changed over 1 and over 5 years: 0 means it must not have grown, a negative number asks for a fall'), kind: 'number', default: 0, presets: [0, -2], unit: '%', step: 0.5 }],
+      text: (q) => t('Share change 1Y and 5Y <= {n}%', { n: num(q.maxSharesChangePct, 0) }),
+    }, (p, q) => onAnnual(p, (a) => {
+      const max = num(q.maxSharesChangePct, 0);
+      const one = sharesChangePct(a, 1), five = sharesChangePct(a, 5);
+      return byParts([[t('Share change 1Y'), one === null ? null : one <= max], [t('Share change 5Y'), five === null ? null : five <= max]]);
+    })),
+    make({
+      key: 'shareholder_yield_min', label: t('Shareholder yield at least'), group: 'dividends', needs: ['criteria', 'annual'],
+      hint: t('Shareholder yield at least: the dividend yield plus the fall of the diluted share count over the last fiscal year (net of new shares and stock pay) is at least this; a stock without the yield or the counts is no data'),
+      params: [{ key: 'minShareholderYieldPct', label: t('Shareholder yield at least, %'), hint: t('Dividend yield plus the net buyback yield, the fall of the diluted share count in the last fiscal year: 4 is the bar'), kind: 'number', default: 4, presets: [4, 6], unit: '%', step: 0.5 }],
+      text: (q) => t('Shareholder yield >= {n}%', { n: num(q.minShareholderYieldPct, 4) }),
+    }, (p, q) => onAnnual(p, (a) => {
+      const change = sharesChangePct(a, 1), y = field(p, 'dividendYield');
+      const missing = [change === null ? t('Share change 1Y') : '', y === undefined ? t('Dividend yield') : ''].filter(Boolean);
+      if (change === null || y === undefined) return { state: 'missing', missing };
+      return byParts([[t('Shareholder yield'), y - change >= num(q.minShareholderYieldPct, 4)]]);
+    })),
     make({
       key: 'market_cap_min', label: t('Market cap at least'), group: 'fundamentals', needs: ['criteria'],
       hint: t('Market cap at least: the company is worth at least this many billions of dollars (Stocks), a stand-in for a large and mid cap index such as the Russell 1000'),

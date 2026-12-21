@@ -85,7 +85,7 @@ test('ruleLabel and the needs of a tree', () => {
 
 test('every rule and param has hints, Russian lines, and defaults for the params that are not optional', () => {
   const rules = namedRules();
-  expect(rules.map((r) => r.key)).toEqual(['drips', 'dividends_trap', 'k1_partnership', 'dividend_growth', 'uptrend_hh_hl', 'downtrend_lh_ll', 'steady_consolidation', 'revenue_growth', 'stable_revenue', 'fcf_growth', 'stable_fcf', 'fundamental_dividend_trap', 'dividend_yield_vs_spy', 'dividend_growth_5y', 'chowder_number', 'fcf_covers_dividend', 'low_debt', 'roe_avg', 'roic_min', 'market_cap_min', 'payout_ratio_max', 'net_debt_to_ebitda_max', 'interest_coverage_min', 'forward_pe_max', 'low_beta']);
+  expect(rules.map((r) => r.key)).toEqual(['drips', 'dividends_trap', 'k1_partnership', 'dividend_growth', 'uptrend_hh_hl', 'downtrend_lh_ll', 'steady_consolidation', 'revenue_growth', 'stable_revenue', 'fcf_growth', 'stable_fcf', 'fundamental_dividend_trap', 'dividend_yield_vs_spy', 'dividend_growth_5y', 'chowder_number', 'fcf_covers_dividend', 'low_debt', 'roe_avg', 'roic_min', 'true_net_buyback', 'shareholder_yield_min', 'market_cap_min', 'payout_ratio_max', 'net_debt_to_ebitda_max', 'interest_coverage_min', 'forward_pe_max', 'low_beta']);
   rules.forEach((r) => {
     expect(r.hint.length).toBeGreaterThan(0);
     expect(RU[r.label]).toBeTruthy();
@@ -103,9 +103,9 @@ test('every rule and param has hints, Russian lines, and defaults for the params
 
 const nulls = (n: number): null[] => Array.from({ length: n }, () => null);
 /** a stock with these annual columns (newest first); a missing column is nulls as long as the longest */
-const annual = (a: { revenue?: Array<number | null>; fcf?: Array<number | null>; netIncome?: Array<number | null>; debt?: Array<number | null>; cash?: Array<number | null>; equity?: Array<number | null>; operatingIncome?: Array<number | null>; taxRate?: Array<number | null> }, over: Record<string, unknown> = {}): Position => {
+const annual = (a: { revenue?: Array<number | null>; fcf?: Array<number | null>; netIncome?: Array<number | null>; debt?: Array<number | null>; cash?: Array<number | null>; equity?: Array<number | null>; operatingIncome?: Array<number | null>; taxRate?: Array<number | null>; sharesDiluted?: Array<number | null> }, over: Record<string, unknown> = {}): Position => {
   const n = Math.max(...[a.revenue, a.fcf, a.netIncome, a.debt, a.cash, a.equity, a.operatingIncome, a.taxRate].map((x) => (x ? x.length : 0)));
-  return base({ annual: { end: nulls(n).map((_x, i) => `${2025 - i}-12-31`), revenue: a.revenue ?? nulls(n), fcf: a.fcf ?? nulls(n), netIncome: a.netIncome ?? nulls(n), debt: a.debt ?? nulls(n), cash: a.cash ?? nulls(n), equity: a.equity ?? nulls(n), operatingIncome: a.operatingIncome ?? nulls(n), taxRate: a.taxRate ?? nulls(n) }, ...over });
+  return base({ annual: { end: nulls(n).map((_x, i) => `${2025 - i}-12-31`), revenue: a.revenue ?? nulls(n), fcf: a.fcf ?? nulls(n), netIncome: a.netIncome ?? nulls(n), debt: a.debt ?? nulls(n), cash: a.cash ?? nulls(n), equity: a.equity ?? nulls(n), operatingIncome: a.operatingIncome ?? nulls(n), taxRate: a.taxRate ?? nulls(n), sharesDiluted: a.sharesDiluted ?? [] }, ...over });
 };
 const FUND = base({ securityType: 'Exchange Traded', description: 'DEMO FUND ETF', fields: { dividend_amount: 1 } });
 const NA: RuleResult = { state: 'missing', missing: ['Fundamentals: not applicable to funds'] };
@@ -297,4 +297,29 @@ test('low_beta: at most 0.85 by default; a row without a beta is no data', () =>
   expect(run('low_beta', base({ beta: 1.2 })).state).toBe('fail');
   expect(run('low_beta', base({ beta: 1.2 }), { maxBeta: 1.5 }).state).toBe('match');
   expect(run('low_beta', base())).toEqual({ state: 'missing', missing: ['Beta'] });
+});
+
+test('true_net_buyback: the share count must not have grown over 1 and 5 years; a missing year is no data', () => {
+  const AAA = annual({ sharesDiluted: [90, 92, 95, 98, 100, 105] }); // falling
+  const BBB = annual({ sharesDiluted: [110, 105, 100, 100, 100, 100] }); // rising
+  const CCC = annual({ revenue: [1] }); // no fiscalYears
+  expect(run('true_net_buyback', AAA).state).toBe('match');
+  expect(run('true_net_buyback', BBB).state).toBe('fail');
+  expect(run('true_net_buyback', AAA, { maxSharesChangePct: -20 }).state).toBe('fail'); // -14.3% over 5 years
+  expect(run('true_net_buyback', annual({ sharesDiluted: [90, 92, 95] }))).toEqual({ state: 'missing', missing: ['Share change 5Y'] });
+  expect(run('true_net_buyback', CCC)).toEqual({ state: 'missing', missing: ['Share change 1Y', 'Share change 5Y'] });
+  expect(run('true_net_buyback', FUND)).toEqual(NA);
+});
+
+test('shareholder_yield_min: dividend yield plus the fall of the share count in the last year; a missing part is no data', () => {
+  const withYield = (p: Position, dividendYield?: number): Position => ({ ...p, ...spyBuy(dividendYield === undefined ? {} : { dividendYield }) }) as Position;
+  const AAA = annual({ sharesDiluted: [95, 100] }); // -5%
+  const BBB = annual({ sharesDiluted: [110, 100] }); // +10%
+  expect(run('shareholder_yield_min', withYield(AAA, 1)).state).toBe('match'); // 1 + 5 = 6
+  expect(run('shareholder_yield_min', withYield(AAA, -0.5 + 0)).state).toBe('match'); // 4.5
+  expect(run('shareholder_yield_min', withYield(BBB, 5)).state).toBe('fail'); // 5 - 10 = -5
+  expect(run('shareholder_yield_min', withYield(AAA, 1), { minShareholderYieldPct: 7 }).state).toBe('fail');
+  expect(run('shareholder_yield_min', withYield(AAA))).toEqual({ state: 'missing', missing: ['Dividend yield'] });
+  expect(run('shareholder_yield_min', withYield(annual({ revenue: [1] }), 3))).toEqual({ state: 'missing', missing: ['Share change 1Y'] });
+  expect(run('shareholder_yield_min', FUND)).toEqual(NA);
 });

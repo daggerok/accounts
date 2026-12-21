@@ -191,7 +191,7 @@ test('the DRIPs screen splits into the two header filters and one negated k1_par
 /** no fundamental trap: dividend growth 5, payout 60, coverage 10, net debt flat over 3 years */
 const SOUND = {
   buy: { source: 'stocks', fields: { dividendGrowth3y: 5, payoutForType: 60, interestCoverage: 10 }, flags: '', stops: '', tags: '', asOf: '', defs: [], stopDefs: [] },
-  annual: { end: ['2025-12-31', '2024-12-31', '2023-12-31', '2022-12-31'], revenue: [1, 1, 1, 1], netIncome: [1, 1, 1, 1], fcf: [1, 1, 1, 1], debt: [150, 150, 150, 150], cash: [50, 50, 50, 50], equity: [100, 100, 100, 100], operatingIncome: [1, 1, 1, 1], taxRate: [0.2, 0.2, 0.2, 0.2] },
+  annual: { end: ['2025-12-31', '2024-12-31', '2023-12-31', '2022-12-31'], revenue: [1, 1, 1, 1], netIncome: [1, 1, 1, 1], fcf: [1, 1, 1, 1], debt: [150, 150, 150, 150], cash: [50, 50, 50, 50], equity: [100, 100, 100, 100], operatingIncome: [1, 1, 1, 1], taxRate: [0.2, 0.2, 0.2, 0.2], sharesDiluted: [] },
 } as unknown as Partial<Position>;
 const P = (symbol: string, dividendAmount: number, distRate: number, totalGlPct?: number): Position =>
   ({ account: 'T0000001', kind: 'position', symbol, description: `${symbol} DEMO`, quantity: 1, currentValue: 100, securityType: 'Equity', fields: { dividend_amount: dividendAmount }, distRate, totalGlPct, ...SOUND });
@@ -278,7 +278,7 @@ test('the screener keeps no kind: Clear Filters never returns the Funds and Stoc
 test('No Dividends Trap keeps funds (a fund is not a fundamental trap); removing its fundamental trap rule changes only the trap row, kept as a draft', () => {
   const row = (symbol: string, over: Record<string, unknown>): Position => ({ account: 'T0000001', kind: 'position', symbol, description: `${symbol} DEMO`, quantity: 1, currentValue: 100, securityType: 'Equity', fields: { dividend_amount: 1 }, distRate: 3, totalGlPct: 5, ...over } as unknown as Position);
   const crit = (f: Record<string, number | string>) => ({ source: 'stocks', fields: f, flags: '', stops: '', tags: '', asOf: '', defs: [], stopDefs: [] });
-  const flat = { end: ['2025-12-31', '2024-12-31', '2023-12-31', '2022-12-31'], revenue: [1, 1, 1, 1], netIncome: [1, 1, 1, 1], fcf: [1, 1, 1, 1], debt: [150, 150, 150, 150], cash: [50, 50, 50, 50], equity: [100, 100, 100, 100], operatingIncome: [1, 1, 1, 1], taxRate: [0.2, 0.2, 0.2, 0.2] };
+  const flat = { end: ['2025-12-31', '2024-12-31', '2023-12-31', '2022-12-31'], revenue: [1, 1, 1, 1], netIncome: [1, 1, 1, 1], fcf: [1, 1, 1, 1], debt: [150, 150, 150, 150], cash: [50, 50, 50, 50], equity: [100, 100, 100, 100], operatingIncome: [1, 1, 1, 1], taxRate: [0.2, 0.2, 0.2, 0.2], sharesDiluted: [] };
   const OK = row('OK', { buy: crit({ name: 'Demo Corp', dividendGrowth3y: 5, payoutForType: 60, interestCoverage: 10 }), annual: flat });
   const FT = row('FT', { buy: crit({ name: 'Demo Corp', dividendGrowth3y: -2, payoutForType: 120, interestCoverage: 10 }), annual: flat });
   const FD = row('FD', { securityType: 'Exchange Traded', description: 'Demo Fund', buy: crit({ name: 'Demo Fund' }) });
@@ -381,8 +381,8 @@ test('the reset button: off with nothing selected, one press empties a selection
   expect(resetPills(all.slice(0, 3))).toEqual([]);
 });
 
-// the atoms: one ready screen per criterion (Hamlin 7, Bahnsen 9), made-up rows AAA, BBB, CCC
-const ATOM_IDS = ['h-yield', 'h-growth', 'h-chowder', 'h-fcf', 'h-debt', 'h-roe', 'h-cap', 'b-yield', 'b-streak', 'b-growth', 'b-payout', 'b-leverage', 'b-coverage', 'b-roic', 'b-pe', 'b-beta', 'b-1099'];
+// the atoms: one ready screen per criterion (Hamlin 7, Bahnsen 12), made-up rows AAA, BBB, CCC
+const ATOM_IDS = ['h-yield', 'h-growth', 'h-chowder', 'h-fcf', 'h-debt', 'h-roe', 'h-cap', 'b-yield', 'b-streak', 'b-growth', 'b-payout', 'b-leverage', 'b-coverage', 'b-roic', 'b-pe', 'b-buyback', 'b-shyield', 'b-beta', 'b-1099'];
 const atomOf = (id: string) => READY_SCREENS().find((s) => s.id === id)!;
 const crit = (fields: Record<string, number>) => ({ buy: { source: 'stocks', fields, flags: '', stops: '', tags: '', asOf: '', defs: [], stopDefs: [] } });
 const AAA = { ...P('AAA', 1, 3), ...crit({ dividendStreak: 6, dividendGrowth5y: 5, payoutRatio: 50, netDebtToEbitda: 1, interestCoverage: 9, forwardPe: 15 }), beta: 0.6 } as unknown as Position;
@@ -390,11 +390,11 @@ const BBB = { ...P('BBB', 1, 1), ...crit({ dividendStreak: 2, dividendGrowth5y: 
 const CCC = { ...P('CCC', 1, 3), ...crit({ dividendStreak: 8, dividendGrowth5y: 6, payoutRatio: 40, netDebtToEbitda: 2 }), description: 'CCC PARTNERS LP' } as unknown as Position;
 const atomHits = (id: string): string[] => [AAA, BBB, CCC].filter((p) => evaluateFilterTree(liveTree(atomOf(id).def.tree), p, registry).matched).map((p) => p.symbol);
 
-test('17 atoms: 7 of Hamlin then 10 of Bahnsen, each an AND group with one rule, no sort, no columns, alias within the limit', () => {
+test('19 atoms: 7 of Hamlin then 12 of Bahnsen, each an AND group with one rule, no sort, no columns, alias within the limit', () => {
   const atoms = READY_SCREENS().slice(6);
   expect(atoms.map((s) => s.id)).toEqual(ATOM_IDS);
   expect(atoms.filter((s) => s.group === 'hamlin')).toHaveLength(7);
-  expect(atoms.filter((s) => s.group === 'bahnsen')).toHaveLength(10);
+  expect(atoms.filter((s) => s.group === 'bahnsen')).toHaveLength(12);
   atoms.forEach((s) => {
     expect(s.def.tree.combinator).toBe('AND');
     expect(s.def.tree.children).toHaveLength(1);
@@ -414,10 +414,18 @@ test('the reused rules carry the numbers of the plan', () => {
 });
 
 test('High ROIC on AAA, BBB, CCC: the latest year decides, no annual numbers is no data', () => {
-  const withAnnual = (p: Position, operatingIncome: number): Position => ({ ...p, annual: { end: ['2025-12-31'], revenue: [1], netIncome: [1], fcf: [1], debt: [150], cash: [50], equity: [100], operatingIncome: [operatingIncome], taxRate: [0.2] } }) as Position;
+  const withAnnual = (p: Position, operatingIncome: number): Position => ({ ...p, annual: { end: ['2025-12-31'], revenue: [1], netIncome: [1], fcf: [1], debt: [150], cash: [50], equity: [100], operatingIncome: [operatingIncome], taxRate: [0.2], sharesDiluted: [] } }) as Position;
   const rows = [withAnnual(AAA, 50), withAnnual(BBB, 20), CCC]; // 20% and 8%, CCC has no annual
   const hits = rows.filter((p) => evaluateFilterTree(liveTree(atomOf('b-roic').def.tree), p, registry).matched).map((p) => p.symbol);
   expect(hits).toEqual(['AAA']);
+});
+
+test('True net buyback and Shareholder yield on AAA, BBB, CCC: falling counts match, rising fail, no counts is no data', () => {
+  const withShares = (p: Position, sharesDiluted: number[], dividendYield: number): Position => ({ ...p, buy: { ...(p.buy ?? {}), fields: { ...(p.buy?.fields ?? {}), dividendYield } }, annual: { end: ['2025-12-31'], revenue: [1], netIncome: [1], fcf: [1], debt: [1], cash: [1], equity: [1], operatingIncome: [1], taxRate: [0.2], sharesDiluted } }) as Position;
+  const rows = [withShares(AAA, [95, 100, 100, 100, 100, 100], 1), withShares(BBB, [110, 100, 100, 100, 100, 100], 1), CCC];
+  const hit = (id: string) => rows.filter((p) => evaluateFilterTree(liveTree(atomOf(id).def.tree), p, registry).matched).map((p) => p.symbol);
+  expect(hit('b-buyback')).toEqual(['AAA']); // AAA -5% and -5%, BBB +10%, CCC has no counts
+  expect(hit('b-shyield')).toEqual(['AAA']); // AAA 1 + 5 = 6, BBB 1 - 10 = -9
 });
 
 test('atoms on AAA, BBB, CCC: a single atom, two joined with AND, two with OR', () => {

@@ -4,7 +4,9 @@
 // read, and the money formulas over them. Framework free
 
 /** the columns the fundamentals rules read, index 0 the latest fiscal year; a value that is not a number is null */
-export interface AnnualRows { end: string[]; revenue: Array<number | null>; netIncome: Array<number | null>; fcf: Array<number | null>; debt: Array<number | null>; cash: Array<number | null>; equity: Array<number | null>; operatingIncome: Array<number | null>; taxRate: Array<number | null> }
+export interface AnnualRows { end: string[]; revenue: Array<number | null>; netIncome: Array<number | null>; fcf: Array<number | null>; debt: Array<number | null>; cash: Array<number | null>; equity: Array<number | null>; operatingIncome: Array<number | null>; taxRate: Array<number | null>;
+  /** the diluted share count of the `fiscalYears` table, index 0 the latest fiscal year; [] when the file has no such table or column */
+  sharesDiluted: Array<number | null> }
 
 const NUMBER_COLUMNS = ['revenue', 'netIncome', 'fcf', 'debt', 'cash', 'equity', 'operatingIncome', 'taxRate'] as const;
 
@@ -28,7 +30,17 @@ export function parseAnnual(detail: unknown): AnnualRows | null {
   };
   const out = { end: rows.map((r) => (endAt >= 0 && typeof r[endAt] === 'string' ? (r[endAt] as string) : '')) } as AnnualRows;
   NUMBER_COLUMNS.forEach((c) => { out[c] = numbers(c); });
+  out.sharesDiluted = sharesOf(detail);
   return out;
+}
+
+/** the `sharesDiluted` column of the `fiscalYears` table ({fields, rows}, newest first); [] for no table, no rows or no column */
+function sharesOf(detail: unknown): Array<number | null> {
+  const f = (detail as { fiscalYears?: { fields?: unknown; rows?: unknown } } | null)?.fiscalYears;
+  if (!f || typeof f !== 'object' || !Array.isArray(f.fields) || !Array.isArray(f.rows)) return [];
+  const i = (f.fields as unknown[]).indexOf('sharesDiluted');
+  if (i < 0) return [];
+  return (f.rows as unknown[]).filter((r): r is unknown[] => Array.isArray(r)).map((r) => (typeof r[i] === 'number' && Number.isFinite(r[i]) ? (r[i] as number) : null));
 }
 
 const known = (v: number | null | undefined): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -92,4 +104,11 @@ export function roicPct(a: AnnualRows | undefined): number | null {
   if (!known(oi) || !known(tax) || !known(d) || !known(e) || !known(c)) return null;
   const capital = d + e - c;
   return capital > 0 ? ((oi * (1 - Math.min(1, Math.max(0, tax)))) / capital) * 100 : null;
+}
+
+/** the change of the diluted share count over the last `years` fiscal years in percent (latest over the one `years` back, minus 1);
+ * negative when the company shrank its shares; null when either count is missing or the base is at or below zero */
+export function sharesChangePct(a: AnnualRows | undefined, years: number): number | null {
+  const now = a?.sharesDiluted[0], before = a?.sharesDiluted[years];
+  return known(now) && known(before) && before > 0 && years > 0 ? (now / before - 1) * 100 : null;
 }
