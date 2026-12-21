@@ -1,0 +1,85 @@
+/// <reference lib="esnext" />
+import { addMonths } from '../../shared/dates';
+import type { Point } from '../../shared/history';
+import type { Flow } from './pnl';
+
+// The Growth analytics page (owner 2026-12-21, after Snowball): the rules of its charts, pure. Everything comes from the
+// daily balance history and the money in and out the app already has (the Summary balance card's), never from a price feed
+
+export const GROWTH_PERIODS = ['1m', '3m', '6m', 'ytd', '1y', 'all'] as const;
+export type GrowthPeriod = (typeof GROWTH_PERIODS)[number];
+
+/** the first day a period shows, counted back from the last point (YTD: January 1 of its year); `all` = the first point */
+export function growthStart(period: GrowthPeriod, last: string, first: string): string {
+  if (period === 'all') return first;
+  if (period === 'ytd') return `${last.slice(0, 4)}-01-01`;
+  return addMonths(last, -({ '1m': 1, '3m': 3, '6m': 6, '1y': 12 })[period]);
+}
+
+/** the periods the history covers in full (its first point is not after the period's start), `all` always */
+export function coveredPeriods(points: readonly Point[]): GrowthPeriod[] {
+  if (points.length === 0) return [];
+  const first = points[0]!.date;
+  const last = points[points.length - 1]!.date;
+  return GROWTH_PERIODS.filter((p) => p === 'all' || growthStart(p, last, first) >= first);
+}
+
+/** the points from a day on, oldest first */
+export const pointsFrom = (points: readonly Point[], from: string): Point[] => points.filter((p) => p.date >= from);
+
+/**
+ * The money put in by day: at each point the sum of every flow up to its date (the first balance counts as put in, as
+ * fidelityFlows writes it), so the line says what you invested, deposits minus withdrawals, never a market result
+ */
+export function investedLine(points: readonly Point[], flows: readonly Flow[]): Point[] {
+  const sorted = flows.slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  let i = 0;
+  let sum = 0;
+  return points.map((p) => {
+    while (i < sorted.length && sorted[i]!.date <= p.date) { sum += sorted[i]!.net; i += 1; }
+    return { date: p.date, value: Math.round(sum * 100) / 100 };
+  });
+}
+
+/**
+ * Growth of the portfolio as an index (time-weighted: the money put in or out does not count as a result): 100 at the
+ * first point, each next point = the last one times (value less the flows of that stretch) over the previous value. A
+ * previous value of 0 or less carries the index on. Flows of the first point's day and earlier are the start itself
+ */
+export function growthIndex(points: readonly Point[], flows: readonly Flow[]): Point[] {
+  if (points.length === 0) return [];
+  const out: Point[] = [{ date: points[0]!.date, value: 100 }];
+  for (let k = 1; k < points.length; k += 1) {
+    const prev = points[k - 1]!;
+    const cur = points[k]!;
+    const moved = flows.filter((f) => f.date > prev.date && f.date <= cur.date).reduce((s, f) => s + f.net, 0);
+    const before = out[k - 1]!.value;
+    out.push({ date: cur.date, value: prev.value > 0 ? before * ((cur.value - moved) / prev.value) : before });
+  }
+  return out;
+}
+
+/** an index rebased to 100 at its first point: the line of a period */
+export function rebase(index: readonly Point[]): Point[] {
+  const base = index[0]?.value;
+  return base ? index.map((p) => ({ date: p.date, value: (p.value / base) * 100 })) : [];
+}
+
+/** the change of a rebased index over its points, in percent; null under two points */
+export const indexChange = (index: readonly Point[]): number | null => (index.length < 2 ? null : index[index.length - 1]!.value / index[0]!.value * 100 - 100);
+
+export interface YearReturn { year: string; pct: number; partial: boolean }
+
+/** the return of each calendar year from the growth index: from the year's first point (the last point of the year before, if any) to its last; the first year and a year not over are partial */
+export function yearReturns(index: readonly Point[]): YearReturn[] {
+  const years = Array.from(new Set(index.map((p) => p.date.slice(0, 4)))).sort();
+  const first = index[0]?.date.slice(0, 4);
+  const lastYear = index[index.length - 1]?.date.slice(0, 4);
+  const lastDay = index[index.length - 1]?.date ?? '';
+  return years.map((year, n) => {
+    const inYear = index.filter((p) => p.date.startsWith(year));
+    const base = n > 0 ? index.filter((p) => p.date < `${year}-01-01`).pop()!.value : inYear[0]!.value;
+    const end = inYear[inYear.length - 1]!.value;
+    return { year, pct: (end / base) * 100 - 100, partial: year === first || (year === lastYear && lastDay < `${year}-12-25`) };
+  });
+}

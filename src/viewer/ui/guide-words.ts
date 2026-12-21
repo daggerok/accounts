@@ -45,7 +45,7 @@ export function guideTopics(): GuideTopic[] {
       id: 'pages',
       title: t('Pages'),
       body: [
-        t('The panel under the navbar holds the pages Summary, Positions, Categories, Closed, Income, Dividends analytics, Taxes and Watchlists, only those with data under what the strip shows: Positions, Categories, Dividends analytics and Watchlists for Fidelity, Closed for Fidelity accounts with closed positions, Income for Fidelity or the 401k, Taxes for a taxable Fidelity account once Fidelity has a tax summary of a year, and for the ADP Workforce pay'),
+        t('The panel under the navbar holds the pages Summary, Positions, Categories, Closed, Income, Dividends analytics, Growth analytics, Taxes and Watchlists, only those with data under what the strip shows: Positions, Categories, Dividends analytics, Growth analytics and Watchlists for Fidelity, Closed for Fidelity accounts with closed positions, Income for Fidelity or the 401k, Taxes for a taxable Fidelity account once Fidelity has a tax summary of a year, and for the ADP Workforce pay'),
         t('The address keeps the page and the scope (#summary/all, #activity/adp), so Back works; the logo goes back to the Summary of All. On a phone the buttons of the navbar fold under ☰'),
         t('Click a ticker, on any page, to open its charts in a window over the page; Esc or ✕ closes it and you stay where you were. A stock also has its Stocks ticker page under the charts. Cash is plain text'),
         t('The site map, next to the copyright at the bottom, lists every page, the notifications map and the reference copies of the pages of before (Fidelity Summary, Fidelity Positions, Fidelity Activity, Fidelity Watchlists, Fidelity Taxes, ADP Summary, ADP Activity), kept as they were to compare the numbers of the new pages with them'),
@@ -151,6 +151,13 @@ export function guideTopics(): GuideTopic[] {
       title: t('Dividends analytics'),
       body: [
         t('Dividends analytics: the dividends of the shown Fidelity accounts in seven cards, all worked out from the positions and the transactions history the app already has. Yield: the estimated annual income over the value, the yield on cost (over what you invested) and the annual income. Dividends: this year and this month so far against the same span a year or a month earlier, with the change in percent (-- while the history does not reach back that far). Yield by holding: bars per ticker, the pills pick Yield, Yield on cost or Annual income. Passive income diversification: the donut and the list of the share each ticker has in the annual income. Average annual growth: the yearly growth of the dividends received from each ticker over whole calendar years of the history; it includes shares bought. Future payments: the next 12 months by month, each pay date stepped by its frequency, an estimate. Dividends received: the pills pick YTD, 1Y or All and Monthly or By holding. There is no dividend rating: the app has no data for one'),
+      ],
+    },
+    {
+      id: 'growth',
+      title: t('Growth analytics'),
+      body: [
+        t('Growth analytics: the growth of the shown Fidelity accounts in four cards, worked out from the daily balance history, the money put in and out and the positions the app already has. Portfolio value: the balance against the money you put in (deposits minus withdrawals), the gap is the market result; the pills pick the period. Portfolio performance: the time-weighted growth over the period, so a deposit is never counted as a result. Dynamics of portfolio returns: the return of each calendar year, the first year and the year not over are marked partial. Holdings performance: a map, or a list, of the holdings, sectors or security types, the size of a tile its value and its colour the result, green for a profit and red for a loss on a scale of -15% to +15%; Total is the value over the cost basis, Today the change of the day. There is no S&P 500 line and no 7d to 5y move of a holding: the app keeps no daily price history for them'),
       ],
     },
     {

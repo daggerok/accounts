@@ -1,0 +1,56 @@
+/// <reference types="bun" />
+/// <reference lib="esnext" />
+// The rules of the Growth analytics charts on made-up balances
+import { expect, test } from 'bun:test';
+import { coveredPeriods, growthIndex, growthStart, indexChange, investedLine, pointsFrom, rebase, yearReturns } from './growth';
+
+const pt = (date: string, value: number) => ({ date, value });
+
+test('the start of a period is counted back from the last day; YTD is January 1; all is the first point', () => {
+  expect(growthStart('1m', '2026-12-21', '2024-01-01')).toBe('2026-11-21');
+  expect(growthStart('1y', '2026-12-21', '2024-01-01')).toBe('2025-12-21');
+  expect(growthStart('ytd', '2026-12-21', '2024-01-01')).toBe('2026-01-01');
+  expect(growthStart('all', '2026-12-21', '2024-01-01')).toBe('2024-01-01');
+});
+
+test('only the periods the history covers in full are offered, all always', () => {
+  expect(coveredPeriods([pt('2026-11-10', 1), pt('2026-12-21', 2)])).toEqual(['1m', 'all']);
+  expect(coveredPeriods([pt('2024-01-02', 1), pt('2026-12-21', 2)])).toEqual(['1m', '3m', '6m', 'ytd', '1y', 'all']);
+  expect(coveredPeriods([])).toEqual([]);
+  expect(pointsFrom([pt('2026-01-01', 1), pt('2026-02-01', 2)], '2026-01-15')).toEqual([pt('2026-02-01', 2)]);
+});
+
+test('invested is the sum of the flows up to each day, the first balance included', () => {
+  const flows = [{ date: '2026-01-01', net: 1000 }, { date: '2026-01-03', net: 500 }, { date: '2026-01-05', net: -200 }];
+  const pts = [pt('2026-01-01', 1000), pt('2026-01-02', 1010), pt('2026-01-03', 1520), pt('2026-01-06', 1330)];
+  expect(investedLine(pts, flows).map((p) => p.value)).toEqual([1000, 1000, 1500, 1300]);
+});
+
+test('a deposit is not growth: the index moves only with the market', () => {
+  const pts = [pt('2026-01-01', 1000), pt('2026-01-02', 1100), pt('2026-01-03', 1650)]; // +10%, then 500 in and +0% market (1100 -> 1600 -> 1650 is +3.125%)
+  const idx = growthIndex(pts, [{ date: '2026-01-01', net: 1000 }, { date: '2026-01-03', net: 500 }]);
+  expect(idx[0]!.value).toBe(100);
+  expect(idx[1]!.value).toBeCloseTo(110, 6);
+  expect(idx[2]!.value).toBeCloseTo(110 * (1150 / 1100), 6);
+  expect(growthIndex([], [])).toEqual([]);
+});
+
+test('a zero or lost balance carries the index on instead of dividing by it', () => {
+  const idx = growthIndex([pt('2026-01-01', 0), pt('2026-01-02', 50)], [{ date: '2026-01-02', net: 50 }]);
+  expect(idx.map((p) => p.value)).toEqual([100, 100]);
+});
+
+test('rebase starts a period at 100 and the change is read from it', () => {
+  const r = rebase([pt('a', 120), pt('b', 132), pt('c', 108)]);
+  expect(r.map((p) => Math.round(p.value * 1e6) / 1e6)).toEqual([100, 110, 90]);
+  expect(indexChange(r)).toBeCloseTo(-10, 9);
+  expect(indexChange([pt('a', 100)])).toBeNull();
+  expect(rebase([])).toEqual([]);
+});
+
+test('the return of each calendar year: from the year before\'s last point; the first and the open year are partial', () => {
+  const idx = [pt('2024-06-01', 100), pt('2024-12-31', 120), pt('2025-06-01', 110), pt('2025-12-31', 150), pt('2026-03-01', 135)];
+  const y = yearReturns(idx);
+  expect(y.map((r) => [r.year, Math.round(r.pct * 100) / 100, r.partial])).toEqual([['2024', 20, true], ['2025', 25, false], ['2026', -10, true]]);
+  expect(yearReturns([])).toEqual([]);
+});

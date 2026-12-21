@@ -6,6 +6,7 @@ import { lazyPage } from './lazyPage';
 const load = {
   categories: () => import('./Categories'),
   dividends: () => import('./DivAnalytics'),
+  growth: () => import('./GrowthAnalytics'),
   closed: () => import('./Closed'),
   activity: () => import('./Activity'),
   adpActivity: () => import('./AdpActivity'),
@@ -20,6 +21,7 @@ const load = {
 
 export const Categories = lazyPage(() => load.categories().then((m) => m.Categories));
 export const DivAnalytics = lazyPage(() => load.dividends().then((m) => m.DivAnalytics));
+export const GrowthAnalytics = lazyPage(() => load.growth().then((m) => m.GrowthAnalytics));
 export const Closed = lazyPage(() => load.closed().then((m) => m.Closed));
 export const Activity = lazyPage(() => load.activity().then((m) => m.Activity));
 export const AdpActivity = lazyPage(() => load.adpActivity().then((m) => m.AdpActivity));
