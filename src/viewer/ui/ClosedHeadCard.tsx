@@ -4,7 +4,8 @@ import { t } from '../app/i18n';
 import type { ClosedTotals } from '../app/closed-trader';
 import { CardHead } from './CardHead';
 import { KindFilter } from './KindFilter';
-import { ExportIcon, FilterIcon, SearchIcon } from './icons';
+import { FilterIcon, SearchIcon } from './icons';
+import { ExportButton } from './ExportButton';
 import { TimeframeMenu } from './TimeframeMenu';
 
 // The head card of Closed (owner 2026-12-19, like Trader+ Closed Positions): the title and how many positions the timeframe
@@ -30,9 +31,7 @@ export function ClosedHeadCard({ count, totals, kind, onKind, query, onQuery, fr
           <span className="text-sm text-muted" data-closed-count>{t('Positions: {n}', { n: count })}</span>
         </>}
         tools={<>
-          <button type="button" className="flex items-center gap-1 text-xs text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white" onClick={onExport} title={t('Export: the rows as a CSV file')} data-closed-export>
-            <span className="h-4 w-4"><ExportIcon /></span>{t('Export')}
-          </button>
+          <ExportButton onClick={onExport} name="closed" />
           <KindFilter value={kind} label={t('Closed of')} title={t('Funds and Stocks choose which closed securities are listed; the kind comes from Positions, so a security no account holds any more shows only with both chips on or both off')} onChange={onKind} />
         </>} />
       <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm" data-closed-line>

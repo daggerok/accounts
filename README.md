@@ -1,6 +1,6 @@
 # accounts
 
-Your own viewer of your accounts and your own Google Sheet: Fidelity pages (Summary, Positions, Closed, Income, Taxes, Watchlists) and the ADP 401k with pay statements. A Tampermonkey script reads the sites read only in your logged-in browser, the viewer on GitHub Pages shows the data. No server, no API keys, $0. Not affiliated with Fidelity or ADP
+Your own viewer of your accounts and your own Google Sheet: Fidelity pages (Summary, Positions, Categories, Closed, Income, Taxes, Watchlists) and the ADP 401k with pay statements. A Tampermonkey script reads the sites read only in your logged-in browser, the viewer on GitHub Pages shows the data. No server, no API keys, $0. Not affiliated with Fidelity or ADP
 
 Live: https://daggerok.github.io/accounts/
 
@@ -113,6 +113,9 @@ Live: https://daggerok.github.io/accounts/
 - Sort and filter every column: AND, OR, NOT, empty, column types
 - Take profit notice when a held position closes back below a swept high
 - Qualified column and market cap size pick list
+
+**Categories**
+- The shown accounts' positions grouped by Sector or Security type (the pills pick the cut and are remembered): the Portfolio donut on the left, on the right a table of Name, Value over Invested, Gain (green profit, red loss) and Allocation with a bar in the donut's colour; Export saves the table as CSV; cash is its own category, securities with no sector are Other; shown for every Fidelity account
 
 **Closed**
 - Positions you closed in the period (Today, Month, Year, and the year when more than one is read), the table of the Realized gains card of Taxes as a page of its own: account, sold date, quantity, cost, proceeds, short-term, long-term and total, each row opens its lots; sort, filters and totals that follow them; shown for every Fidelity account with closed positions, a Roth too

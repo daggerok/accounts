@@ -12,7 +12,7 @@ import { Positions } from './Positions';
 import { ScopeSummary } from './ScopeSummary';
 import { SiteMap } from './SiteMap';
 import { Summary } from './Summary';
-import { Activity, AdpActivity, Closed, NoticesMap, PayTaxes, Reports, Taxes } from './lazyPages';
+import { Activity, AdpActivity, Categories, Closed, NoticesMap, PayTaxes, Reports, Taxes } from './lazyPages';
 
 export interface PageSwitchProps {
   kind: 'page' | 'reference' | 'sitemap' | 'notices';
@@ -81,6 +81,7 @@ export function PageSwitch(p: PageSwitchProps) {
     if (page === 'taxes') return ds && accounts.length && facts.taxable && p.taxYearsRead ? <Taxes ds={ds} accounts={accounts} pay={facts.pay} today={today} /> : facts.pay ? <PayTaxes ds={ds} accounts={accounts} /> : null;
     if (!ds || !accounts.length) return null;
     if (page === 'reports') return <Reports ds={ds} accounts={accounts} title={p.fidelityTitle} today={today} />;
+    if (page === 'categories') return <Categories ds={ds} accounts={accounts} today={today} />;
     if (page === 'closed') return <Closed accounts={accounts} positions={ds.positions} today={today} />;
     if (page === 'positions') return <Positions ds={ds} accounts={accounts} onAsk={p.onAsk} layout={p.flat} />;
     return null;

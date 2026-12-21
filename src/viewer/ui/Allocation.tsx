@@ -4,7 +4,7 @@ import type { Slice } from '../app/derive';
 import { t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
 import { animate } from './animate';
-import { Donut } from './Donut';
+import { HoldingsDonut, named } from './HoldingsDonut';
 import { FillBar } from './FillBar';
 import { pct, usd } from '../app/format';
 import { BarsIcon, PieIcon } from './icons';
@@ -28,12 +28,10 @@ export function ViewSwitch({ id }: { id: string }) {
   );
 }
 
-// the Other slice of what is not of the card's kind (`outside`) says Other in the page's language
-const named = (slices: Slice[]): Slice[] => slices.map((s) => (s.outside ? { ...s, name: t('Other') } : s));
 
 export function Allocation({ id, slices }: { id: string; slices: Slice[] }) {
   const pr = usePrefs('views');
-  return viewOf(pr.views, id) === 'pie' ? <Donut slices={named(slices)} otherName={t('Other')} /> : <Bars slices={named(slices)} />;
+  return viewOf(pr.views, id) === 'pie' ? <HoldingsDonut slices={slices} /> : <Bars slices={named(slices)} />;
 }
 
 function Bars({ slices, all }: { slices: Slice[]; all?: boolean }) {
@@ -71,7 +69,7 @@ export function AllocationBig({ id, slices }: { id: string; slices: Slice[] }) {
   if (viewOf(pr.views, id) !== 'pie') return <Bars slices={named(slices)} all />;
   return (
     <div className="grid items-start gap-6 md:grid-cols-2">
-      <Donut slices={named(slices)} otherName={t('Other')} big />
+      <HoldingsDonut slices={slices} big />
       <AllocationTable slices={named(slices)} />
     </div>
   );
