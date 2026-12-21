@@ -7,7 +7,7 @@ import { pickTab } from '../app/alloc-tab';
 import { positionsIn } from '../app/derive';
 import { signedPct, usd } from '../app/format';
 import { GROUPS, MAP_PERIODS, MAP_VIEWS, tiles, type Group, type MapPeriod, type MapView } from '../app/growth-map';
-import { GROWTH_PERIODS, gainPct, coveredPeriods, growthIndex, growthStart, indexChange, investedLine, pointsFrom, rebase, yearReturns, type GrowthPeriod } from '../app/growth';
+import { GROWTH_PERIODS, gainPct, coveredPeriods, growthIndex, growthStart, indexChange, investedLine, pointsFrom, periodName, rebase, yearReturns, type GrowthPeriod } from '../app/growth';
 import { lang, t } from '../app/i18n';
 import { fidelityFlows } from '../app/pnl';
 import { prefs, setPrefs } from '../app/prefs';
@@ -28,7 +28,6 @@ import { usePrefs, useStore } from './useStore';
 // performance (the map and the list). Everything comes from the daily balance history, the money in and out and the
 // positions the app already has. Not built, because the app has no data for them: the S&P 500 benchmark and a date range
 // of the lines, the period moves of each holding (7d to 5y), the Currencies group; sold holdings are not on the map
-const periodName = (p: GrowthPeriod): string => (p === 'ytd' ? t('YTD') : p === 'all' ? t('All') : p.toUpperCase());
 const mapPeriodName = (p: MapPeriod): string => (p === 'total' ? t('Total') : t('Today'));
 const groupName = (g: Group): string => (g === 'holdings' ? t('Holdings') : g === 'sectors' ? t('Sectors') : t('Classes'));
 const viewName = (v: MapView): string => (v === 'map' ? t('Map') : t('List'));

@@ -183,6 +183,14 @@ export function guideTopics(): GuideTopic[] {
       ],
     },
     {
+      id: 'metrics',
+      title: t('Metrics'),
+      body: [
+        t('Metrics: five measures of the portfolio of the shown accounts, each a card with the number, a word and a scale with the portfolio\'s mark. Portfolio TWR: the time-weighted return over the period (pills), the money put in or taken out is not counted as a result; the S&P 500 and the difference stand beside it only when the app stores the closes of SPY for the whole period (the price change, no dividends), otherwise the card says there is no series. Portfolio P/E: the P/E of your stocks averaged by their value on a scale from 0x to 70x, with "N of M positions" for the stocks that have a positive P/E; a stock with none is left out. Volatility: the beta of the portfolio on a scale from 0 to 2 with the Market at 1, the same number as the Total line of the Accounts card on Summary'),
+        t('Sharpe and Sortino: the last year of daily returns of the balance, the money moved left out, annualised with the square root of 252. Sharpe = (mean daily excess return x 252) / (std of the daily returns x sqrt 252); Sortino divides by the downside deviation instead (the root of the mean of the squared negative excess returns, target 0). The excess is the return less the risk-free rate, the SEC yield of the first SPAXX position (0 without one). With fewer than 200 daily returns in the year the cards say there is not enough data. The words Poor, Fair, Good, Very good and Excellent are our bands at 0, 1, 2 and 3, not a standard'),
+      ],
+    },
+    {
       id: 'reports',
       title: t('Watchlists'),
       body: [

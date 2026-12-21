@@ -5,7 +5,7 @@
 // and ~18k transactions, most of it in the three Income periods)
 import type { Account, Dataset, Position } from '../../shared/model';
 import type { TxnStore } from '../../shared/transactions';
-import { accountBreakdown, type BetaBreakdown } from '../../shared/beta';
+import { accountBreakdown, accountsBeta, type AccountsBeta, type BetaBreakdown } from '../../shared/beta';
 import { combine, type Point, withZeroStart } from '../../shared/history';
 import { allocation, ofKind, positionsIn, totalsOf, type Kind, type Slice, type Totals } from './derive';
 import { incomeFacts, incomeMedian, type MedianSpan, type PeriodMedian, type IncomeFacts } from './income';
@@ -68,3 +68,6 @@ export function incomeView(txns: TxnStore | null, accounts: Account[], ps: Posit
 export function accountBetas(ps: Position[], accounts: Account[], betas: Dataset['betas']): Map<string, BetaBreakdown> {
   return new Map(accounts.map((a) => [a.number, accountBreakdown(ps, a.number, betas)] as [string, BetaBreakdown]));
 }
+
+/** the beta of all the shown accounts together: each account's own beta weighted by its value (the Accounts card's Total line and the Metrics page, one rule) */
+export const portfolioBeta = (accounts: Account[], betas: Map<string, BetaBreakdown>): AccountsBeta => accountsBeta(accounts, (n) => betas.get(n));

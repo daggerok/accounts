@@ -6,7 +6,7 @@ import { ACCOUNT_SORTS, glLastOf, sortAccounts, type AccountSort } from '../app/
 import { accountsTotal, movers, ofKind } from '../app/derive';
 import { payoutTotal, sortDividends, upcomingEarnings, yieldNote, DIV_CHIPS, DIV_WINDOWS, DIV_WHEN, PAST_WINDOWS, windowStart, divChips, divSizeOf, setDivSize, toggleDivChip, type DivChip } from '../app/dividends';
 import { type MedianSpan } from '../app/income';
-import { MOVERS_MAX, accountBetas, dividendsView, incomeView, summaryBase } from '../app/summary';
+import { MOVERS_MAX, accountBetas, portfolioBeta, dividendsView, incomeView, summaryBase } from '../app/summary';
 import { PnlRows } from './BalanceChart';
 import { BalanceCard } from './BalanceCard';
 import { ChangeRow, FactRow, ReturnFacts } from './BalanceHead';
@@ -20,7 +20,6 @@ import { OrderPills, Pills } from './Pills';
 import { useFitRows } from './useFitRows';
 import { AccountBeta, AccountsBetaCell } from './BetaBreakdown';
 import { GainLoss } from './GainLoss';
-import { accountsBeta } from '../../shared/beta';
 import { AccountName, AccountRow, AccountsHead, AccountsTable } from './AccountRow';
 import { Card } from './Card';
 import { Placed, SummaryColumns } from './SummaryColumns';
@@ -101,7 +100,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
   // the grand total's beta: each account's own beta weighted by the account's value (owner 2026-12-08: "why betta hasn't
   // been calculated for all of my accounts?", "betta should be really according to each acc values sizing"), a click
   // opens the accounts behind it (shared/beta.ts accountsBeta)
-  const allBeta = useMemo(() => (allAccounts ? accountsBeta(accounts, (n) => betas.get(n)) : null), [allAccounts, accounts, betas]);
+  const allBeta = useMemo(() => (allAccounts ? portfolioBeta(accounts, betas) : null), [allAccounts, accounts, betas]);
   const { ps: divPs, until: divsUntil, divs: divsFound } = useMemo(() => dividendsView(ps, pr.dividendsOf, pr.dividendsWindow, today), [ps, pr.dividendsOf, pr.dividendsWindow, today]);
   // in the chosen order: one or several of dollars, yield, frequency, ex date, pay date (app/derive.ts sortDividends)
   const divs = useMemo(() => sortDividends(divsFound, pr.dividendsSort, today), [divsFound, pr.dividendsSort, today]);

@@ -1,5 +1,6 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
+import type { Account, Position } from '../../shared/model';
 import { expect, test } from 'bun:test';
 import { ROWS, SIDEBAR } from '../../shared/fixtures/grid';
 import { accountBreakdown } from '../../shared/beta';
@@ -9,7 +10,7 @@ import { allocation, ofKind, positionsIn, totalsOf } from './derive';
 import { incomeFacts, incomeMedian } from './income';
 import { near52 } from './ranges-view';
 import { periodBounds, upcomingDividends, windowEnd } from './dividends';
-import { accountBetas, dividendsView, incomeView, sectorAllocation, summaryBase, typeName } from './summary';
+import { accountBetas, portfolioBeta, dividendsView, incomeView, sectorAllocation, summaryBase, typeName } from './summary';
 
 const ds = buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: 't' });
 const today = '2026-11-20';
@@ -56,4 +57,13 @@ test('sector allocation: the sectors, largest first, then one Other for funds, c
   const s = sectorAllocation(ps);
   expect(s.map((x) => [x.name, x.pct, !!x.outside])).toEqual([['Information technology', 30, false], ['Consumer staples', 10, false], ['Other', 60, true]]);
   expect(sectorAllocation(ps.slice(1, 3)).some((x) => x.outside)).toBe(false); // only sectors: no Other
+});
+
+test('the beta of all accounts weighs each account\'s own beta by its value (made-up Demo accounts 1111 and 2222)', () => {
+  const accounts = [{ number: 'X00001111', name: 'Demo A', balance: 3000 }, { number: 'X00002222', name: 'Demo B', balance: 1000 }] as Account[];
+  const mk = (account: string, symbol: string, currentValue: number): Position => ({ account, kind: 'position', symbol, description: `Demo ${symbol}`, currentValue, fields: {} });
+  const ps = [mk('X00001111', 'AAAA', 3000), mk('X00002222', 'BBBB', 1000)];
+  const betas = { AAAA: { beta: 1, source: 'stock5y' as const, asOf: 'x' }, BBBB: { beta: 2, source: 'stock5y' as const, asOf: 'x' } };
+  expect(portfolioBeta(accounts, accountBetas(ps, accounts, betas)).beta).toBeCloseTo(1.25, 10);
+  expect(portfolioBeta(accounts, accountBetas(ps, accounts, undefined)).beta).toBeNull();
 });
