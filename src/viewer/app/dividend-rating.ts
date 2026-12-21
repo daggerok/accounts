@@ -173,3 +173,6 @@ export const distinct = (rows: readonly RatedStock[], key: 'country' | 'sector')
 
 /** the colour of the rating badge: the same four steps (our variant: 75, 50 and 30 are the cuts) */
 export const ratingTone = (r: number): Cell => (r >= 75 ? 'dark' : r >= 50 ? 'light' : r >= 30 ? 'yellow' : 'red');
+
+/** does any stock carry a country? The Country column and filter show only then, so they come back by themselves when the feed gets the field (owner 2026-12-21: "do not use Country column if we have no data") */
+export const hasCountry = (rows: ReadonlyArray<{ country: string }>): boolean => rows.some((r) => r.country.trim() !== '');
