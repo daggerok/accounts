@@ -1,8 +1,9 @@
 /// <reference lib="esnext" />
-import { Suspense, useEffect, useRef } from 'react';
+import { Suspense, useEffect, useRef, type ReactNode } from 'react';
 import type { Account, Dataset } from '../../shared/model';
 import type { AdpStore } from '../../shared/adp/mykplan';
 import type { TxnStore } from '../../shared/transactions';
+import { chainOf, RESERVE_VH } from '../app/page-chain';
 import { pageName, playsPageFade } from '../app/page-motion';
 import type { Page, RefTab } from '../app/pages';
 import type { Prefs } from '../app/prefs';
@@ -12,7 +13,7 @@ import { Positions } from './Positions';
 import { ScopeSummary } from './ScopeSummary';
 import { SiteMap } from './SiteMap';
 import { Summary } from './Summary';
-import { Activity, AdpActivity, Categories, Closed, DivAnalytics, DividendCalendar, FindTheDip, GrowthAnalytics, NoticesMap, PayTaxes, Reports, Taxes } from './lazyPages';
+import { Activity, AdpActivity, Categories, Closed, DivAnalytics, DividendCalendar, FindTheDip, GrowthAnalytics, NoticesMap, PayTaxes, preloadCategories, Reports, Taxes } from './lazyPages';
 
 export interface PageSwitchProps {
   kind: 'page' | 'reference' | 'sitemap' | 'notices';
@@ -35,6 +36,8 @@ export interface PageSwitchProps {
   /** the one account shown, if any (its hint titles the Summary) */
   one: Account | null;
   today: string;
+  /** the pages with data: Summary and Categories among them are drawn as one page */
+  tabs: readonly Page[];
   flat: boolean;
   onAsk: (ask: 'squash' | 'open') => void;
 }
@@ -45,14 +48,32 @@ const hintOf = (a: Account | null | undefined): string | undefined => (a ? [a.ty
 export function PageSwitch(p: PageSwitchProps) {
   const { kind, page, reference, ds, adp, txns, accounts, refAccounts, facts, adpHidden, today } = p;
   // another page fades in with a light lift (index.css .page-in, still under reduced motion); it does not wait for data
-  const name = pageName(kind, page, reference);
+  const parts = kind === 'page' && !reference && page ? chainOf(p.tabs) : [];
+  const chained = page !== null && parts.indexOf(page) >= 0;
+  // Summary and Categories are one page: the same name whichever tab is lit, so nothing fades, remounts or moves
+  const name = chained ? 'page:chain' : pageName(kind, page, reference);
+  const haveCategories = parts.indexOf('categories') >= 0 && !!ds && accounts.length > 0;
+  useEffect(() => { if (haveCategories) preloadCategories(); }, [haveCategories]);
   const before = useRef<string | null>(null);
   const play = playsPageFade(before.current, name);
   useEffect(() => { before.current = name; }, [name]);
   // a page whose chunk is still coming shows nothing for that moment (the tabs and the footer stay)
-  return <div key={name} className={play ? 'flex flex-col page-in' : 'flex flex-col'}><Suspense fallback={null}>{body()}</Suspense></div>;
+  if (chained) {
+    // each part is a section of the one page, drawn at once (Categories keeps the height of a screen share while its chunk
+    // comes, so nothing below it jumps); a tab only scrolls here (ui/useChainScroll.ts)
+    return (
+      <div key={name} className={play ? 'flex flex-col page-in' : 'flex flex-col'} data-chain-page>
+        {parts.map((id, i) => (
+          <section key={id} data-chain={id} className={`flex flex-col ${i > 0 ? 'mt-4 lg:mt-6' : ''}`}>
+            <Suspense fallback={<div aria-hidden style={{ minHeight: `${RESERVE_VH}dvh` }} />}>{body(id)}</Suspense>
+          </section>
+        ))}
+      </div>
+    );
+  }
+  return <div key={name} className={play ? 'flex flex-col page-in' : 'flex flex-col'}><Suspense fallback={null}>{body(page)}</Suspense></div>;
 
-  function body() {
+  function body(page: Page | null): ReactNode {
     if (kind === 'notices') return <NoticesMap />;
     if (kind === 'sitemap') return <SiteMap root={p.tree} have={{ fidelity: !!ds?.accounts.length, adp: !!adp, taxYears: p.taxYearsRead, closed: p.closedBy }} />;
     if (reference) {
