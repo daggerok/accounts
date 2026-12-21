@@ -129,7 +129,7 @@ export function guideTopics(): GuideTopic[] {
       id: 'categories',
       title: t('Categories'),
       body: [
-        t("Categories: the shown accounts' positions grouped by Sector or Security type. On the left the Portfolio donut, on the right a table: Name, Value over what you invested, Gain (green for profit, red for loss) and the Allocation share with a bar in the donut's colour. The pills Sector and Security type change the cut and are remembered; Export saves the table as a CSV file. Cash is its own category, securities with no sector are Other, and a category with no cost basis shows no gain"),
+        t("Categories: the shown accounts' positions grouped by Sector or Security type. On the left the Portfolio donut, on the right a table: Name, Value over what you invested, Gain (green for profit, red for loss) and the Allocation share with a bar in the donut's colour. The pills Sector and Security type change the cut and are remembered; Export saves the table as a CSV file. Cash is its own category, securities with no sector are Other, and a category with no cost basis shows no gain. A click on a category opens its securities: Portfolio / Category with a Back button, a donut over the securities and a row each with the ticker, shares, Value over Invested, Gain and the share inside the category; Export saves that table"),
       ],
     },
     {

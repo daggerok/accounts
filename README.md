@@ -115,7 +115,7 @@ Live: https://daggerok.github.io/accounts/
 - Qualified column and market cap size pick list
 
 **Categories**
-- The shown accounts' positions grouped by Sector or Security type (the pills pick the cut and are remembered): the Portfolio donut on the left, on the right a table of Name, Value over Invested, Gain (green profit, red loss) and Allocation with a bar in the donut's colour; Export saves the table as CSV; cash is its own category, securities with no sector are Other; shown for every Fidelity account
+- The shown accounts' positions grouped by Sector or Security type (the pills pick the cut and are remembered): the Portfolio donut on the left, on the right a table of Name, Value over Invested, Gain (green profit, red loss) and Allocation with a bar in the donut's colour; Export saves the table as CSV; cash is its own category, securities with no sector are Other; a click on a category opens its securities (Portfolio / Category, Back, a donut over the securities, a row each with ticker, shares, Value over Invested, Gain and the share inside the category, Export); shown for every Fidelity account
 
 **Closed**
 - Positions you closed in the period (Today, Month, Year, and the year when more than one is read), the table of the Realized gains card of Taxes as a page of its own: account, sold date, quantity, cost, proceeds, short-term, long-term and total, each row opens its lots; sort, filters and totals that follow them; shown for every Fidelity account with closed positions, a Roth too
