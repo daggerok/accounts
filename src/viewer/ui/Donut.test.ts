@@ -17,3 +17,9 @@ describe('foldSlices', () => {
     expect(out[7]).toEqual({ name: 'Other', value: 6, pct: 6 });
   });
 });
+
+test('the donut and its legend stand on tracks the legend cannot widen (owner 2026-12-21: no jumping on a pill switch)', async () => {
+  const src = await Bun.file(new URL('./Donut.tsx', import.meta.url)).text();
+  expect(src).toContain('grid-cols-[minmax(0,1fr)] items-center');
+  expect(src).toContain('@md:grid-cols-[minmax(0,1fr)_140px_minmax(0,1fr)]');
+});

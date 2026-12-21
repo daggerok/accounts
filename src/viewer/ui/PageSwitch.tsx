@@ -13,7 +13,7 @@ import { Positions } from './Positions';
 import { ScopeSummary } from './ScopeSummary';
 import { SiteMap } from './SiteMap';
 import { Summary } from './Summary';
-import { Activity, AdpActivity, Categories, Closed, DivAnalytics, DividendCalendar, FindTheDip, GrowthAnalytics, NoticesMap, PayTaxes, preloadCategories, Reports, Taxes } from './lazyPages';
+import { Activity, AdpActivity, Categories, Closed, DivAnalytics, DividendCalendar, FindTheDip, GrowthAnalytics, NoticesMap, PayTaxes, preloadChain, Reports, Taxes } from './lazyPages';
 
 export interface PageSwitchProps {
   kind: 'page' | 'reference' | 'sitemap' | 'notices';
@@ -52,8 +52,8 @@ export function PageSwitch(p: PageSwitchProps) {
   const chained = page !== null && parts.indexOf(page) >= 0;
   // Summary and Categories are one page: the same name whichever tab is lit, so nothing fades, remounts or moves
   const name = chained ? 'page:chain' : pageName(kind, page, reference);
-  const haveCategories = parts.indexOf('categories') >= 0 && !!ds && accounts.length > 0;
-  useEffect(() => { if (haveCategories) preloadCategories(); }, [haveCategories]);
+  const haveParts = parts.length > 1 && !!ds && accounts.length > 0;
+  useEffect(() => { if (haveParts) preloadChain(); }, [haveParts]);
   const before = useRef<string | null>(null);
   const play = playsPageFade(before.current, name);
   useEffect(() => { before.current = name; }, [name]);

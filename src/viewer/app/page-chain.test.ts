@@ -4,10 +4,11 @@ import { describe, expect, test } from 'bun:test';
 import { activePart, CHAIN, chainOf, easeOut, TAB_SCROLL_MS } from './page-chain';
 
 describe('chainOf', () => {
-  test('the chain starts with Summary and Categories', () => expect(CHAIN).toEqual(['summary', 'categories']));
+  test('the chain is Summary, Categories, Growth, Dividends, Calendar and Taxes', () => expect(CHAIN).toEqual(['summary', 'categories', 'growth', 'dividends', 'calendar', 'taxes']));
   test('keeps the parts that have data, in the order of the chain', () => {
     expect(chainOf(['categories', 'positions', 'summary'])).toEqual(['summary', 'categories']);
     expect(chainOf(['summary', 'positions'])).toEqual(['summary']);
+    expect(chainOf(['taxes', 'positions', 'calendar', 'growth', 'summary', 'dividends'])).toEqual(['summary', 'growth', 'dividends', 'calendar', 'taxes']);
     expect(chainOf(['positions'])).toEqual([]);
   });
 });
