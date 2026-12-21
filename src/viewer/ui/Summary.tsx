@@ -4,7 +4,7 @@ import { Tickers } from './Tickers';
 import { cardDistance } from '../app/ranges-view';
 import { ACCOUNT_SORTS, glLastOf, sortAccounts, type AccountSort } from '../app/account-order';
 import { accountsTotal, movers, ofKind } from '../app/derive';
-import { payoutTotal, sortDividends, yieldNote, DIV_CHIPS, DIV_WINDOWS, DIV_WHEN, PAST_WINDOWS, windowStart, divChips, divSizeOf, setDivSize, toggleDivChip, type DivChip } from '../app/dividends';
+import { payoutTotal, sortDividends, upcomingEarnings, yieldNote, DIV_CHIPS, DIV_WINDOWS, DIV_WHEN, PAST_WINDOWS, windowStart, divChips, divSizeOf, setDivSize, toggleDivChip, type DivChip } from '../app/dividends';
 import { type MedianSpan } from '../app/income';
 import { MOVERS_MAX, accountBetas, dividendsView, incomeView, summaryBase } from '../app/summary';
 import { PnlRows } from './BalanceChart';
@@ -26,7 +26,8 @@ import { Card } from './Card';
 import { TrCheck } from './TrCheck';
 import { showTrCheck } from '../app/tr-check';
 import { Movers, MoversBig } from './Movers';
-import { Allocation, AllocationBig, ViewSwitch } from './Allocation';
+import { AllocationCard } from './AllocationCard';
+import { EarningsRows } from './EarningsRows';
 import { DividendsTable } from './DividendsTable';
 import { RangeTable } from './RangeTable';
 import { prefs, setPrefs } from '../app/prefs';
@@ -103,11 +104,13 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
   const { ps: divPs, until: divsUntil, divs: divsFound } = useMemo(() => dividendsView(ps, pr.dividendsOf, pr.dividendsWindow, today), [ps, pr.dividendsOf, pr.dividendsWindow, today]);
   // in the chosen order: one or several of dollars, yield, frequency, ex date, pay date (app/derive.ts sortDividends)
   const divs = useMemo(() => sortDividends(divsFound, pr.dividendsSort, today), [divsFound, pr.dividendsSort, today]);
+  const earns = useMemo(() => upcomingEarnings(divPs, today, divsUntil), [divPs, today, divsUntil]);
   const sideOf = useTaxSide();
   const divTax = useMemo(() => upcomingTax(divs, divPs, accounts, sideOf), [divs, divPs, accounts, sideOf]);
   // the Past side (owner 2026-12-02): MTD, 1M, QTD, 1Q back to today; the date chips of the order say which date puts a
   // dividend in (app/paid-dividends.ts pastBy)
   const past = pr.dividendsWhen === 'past';
+  const earn = pr.dividendsWhen === 'earnings';
   const pastFrom = windowStart(today, pr.dividendsPastWindow);
   const symbolSide = useMemo(() => { const held = new Map(ps.map((p) => [p.symbol, p] as [string, typeof p])); return (s: string) => sideOf(held.get(s) ?? { symbol: s, description: '' }); }, [ps, sideOf]);
   const pastArgs = [txns?.rows ?? [], accounts, ps, pr.dividendsOf, pastFrom, today, pastBy(pr.dividendsSort), symbolSide] as const;
@@ -125,17 +128,17 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
       <div className="flex flex-wrap items-center gap-2" data-div-when>
         {past
           ? <Pills items={PAST_WINDOWS} value={pr.dividendsPastWindow} label={t('Dividends since')} labelOf={(w) => w} onChange={(w) => animate(() => setPrefs({ dividendsPastWindow: w }))} />
-          : <Pills items={DIV_WINDOWS} value={pr.dividendsWindow} label={t('Ex-dividend dates until')} labelOf={(w) => w} onChange={(w) => animate(() => setPrefs({ dividendsWindow: w }))} />}
+          : <Pills items={DIV_WINDOWS} value={pr.dividendsWindow} label={earn ? t('Earnings dates until') : t('Ex-dividend dates until')} labelOf={(w) => w} onChange={(w) => animate(() => setPrefs({ dividendsWindow: w }))} />}
       </div>
-      <OrderPills items={DIV_CHIPS} value={divChips(pr.dividendsSort)} label={t('Sort dividends by')} labelOf={(k) => divChipName[k]} className="ml-auto justify-end"
-        onToggle={(k) => animate(() => { const p = prefs.get(); setPrefs({ dividendsSort: toggleDivChip(p.dividendsSort, k, divSizeOf(p.dividendsSort, p.dividendsSize)) }); })} />
+      {!earn && <OrderPills items={DIV_CHIPS} value={divChips(pr.dividendsSort)} label={t('Sort dividends by')} labelOf={(k) => divChipName[k]} className="ml-auto justify-end"
+        onToggle={(k) => animate(() => { const p = prefs.get(); setPrefs({ dividendsSort: toggleDivChip(p.dividendsSort, k, divSizeOf(p.dividendsSort, p.dividendsSize)) }); })} />}
     </div>
   );
   // how each ticker's dividends were taxed this year, and the year's dollars of the shown accounts (shared/tax.ts)
   // the word after a ticker, the same rule as the ⤢ table's Qualified column (useSymbolTax)
   const symbolTaxOf = useSymbolTax(accounts, ps);
   const taxTag = (p: Parameters<typeof symbolTaxOf>[0]) => <QualifiedTag {...symbolTaxOf(p)} className="ml-2" />;
-  const [divsBox, divsN] = useFitRows(8, past ? pastRows.length : divs.length, 1, `${pr.dividendsWhen}-${pr.dividendsWindow}-${pr.dividendsPastWindow}-${pr.dividendsOf}-${past ? pastRows.length : divs.length}`, 3);
+  const [divsBox, divsN] = useFitRows(8, past ? pastRows.length : earn ? earns.length : divs.length, 1, `${pr.dividendsWhen}-${pr.dividendsWindow}-${pr.dividendsPastWindow}-${pr.dividendsOf}-${past ? pastRows.length : earn ? earns.length : divs.length}`, 3);
   // Fidelity's annual estimate: the accounts' own for All (cash interest in it), the positions' sum for Funds or Stocks
   const { Y: incY, Q: incQ, M: incM, medians } = useMemo(() => incomeView(txns, accounts, ps, pr.incomeOf, today), [txns, accounts, ps, pr.incomeOf, today]);
   // the tax lines every Income tile shows, the same for all of them so their rows stay level (app/income-tax.ts)
@@ -203,24 +206,24 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
 
       {/* like Movers (owner 2026-12-01: "this is inconsistent"): Funds Stocks in the middle, the % $ switch of the Dividends
           order chip by ⤢, how far ahead on the line below (MTD by default) */}
-      <Card id="dividends" pulse={past ? markTx(pastRows.map((r) => [r.u.symbol, r.u.payout, r.due])) : mark(divs.map((p) => [p.symbol, p.payout, p.exDate]))} title={t('Dividends')}
+      <Card id="dividends" pulse={past ? markTx(pastRows.map((r) => [r.u.symbol, r.u.payout, r.due])) : earn ? mark(earns.map((p) => [p.symbol, p.earningsOn])) : mark(divs.map((p) => [p.symbol, p.payout, p.exDate]))} title={t('Upcoming')}
         lead={<>
           {/* Upcoming or Past right after the title (owner 2026-12-02; 2026-12-03: "upcomming / past is wrongly
               implemented", "use Dividends and then put this Upcommin / past option"): the title stays one word */}
-          <Pills items={DIV_WHEN} value={pr.dividendsWhen} label={t('Upcoming or past dividends')} labelOf={(w) => (w === 'past' ? t('Past') : t('Upcoming'))}
+          <Pills items={DIV_WHEN} value={pr.dividendsWhen} label={t('Kind of upcoming events')} labelOf={(w) => (w === 'past' ? t('Paid dividends') : w === 'earnings' ? t('Earnings') : t('Dividends'))}
             onChange={(w) => animate(() => setPrefs({ dividendsWhen: w }))} />
           <HeadGroup place="middle" name="div-of"><KindFilter value={pr.dividendsOf} label={t('Ex-dividend dates of')} onChange={(v) => animate(() => setPrefs({ dividendsOf: v }))} /></HeadGroup>
         </>}
-        tools={<Toggle value={divSize === 'yield' ? 'pct' : 'usd'} label={t('Dividends in')} a={{ value: 'pct', text: '%', title: t('Dividends in %') }} b={{ value: 'usd', text: '$', title: t('Dividends in $') }}
+        tools={earn ? undefined : <Toggle value={divSize === 'yield' ? 'pct' : 'usd'} label={t('Dividends in')} a={{ value: 'pct', text: '%', title: t('Dividends in %') }} b={{ value: 'usd', text: '$', title: t('Dividends in $') }}
           onChange={(v) => animate(() => { const k = v === 'pct' ? 'yield' : 'payout'; const p = prefs.get(); setPrefs({ dividendsSize: k, dividendsSort: setDivSize(p.dividendsSort, k) }); })} />}
         bigTools={divOrder('')}
-        expand={past ? <PastDividends rows={pastRows} tax={pastTax} taxTag={taxTag} since={pastFrom} /> : <DividendsTable rows={divs} ps={divPs} accounts={shownAccounts} />}>
+        expand={past ? <PastDividends rows={pastRows} tax={pastTax} taxTag={taxTag} since={pastFrom} /> : earn ? <EarningsRows rows={earns} today={today} /> : <DividendsTable rows={divs} ps={divPs} accounts={shownAccounts} />}>
         {/* the order on its own line under the title's line (owner 2026-11-27: the periods and the kinds stay beside the
             title as they were, this line goes right under them): Dividends $ on the right is the default; several may
             be chosen, the next one orders what the first left equal. It stays with no dividends in the window, like ⤢
             (owner 2026-11-30: every control always shown, "so our plates will jump less") */}
         {divOrder('mb-1')}
-        {past ? <PastDividends rows={pastRows} tax={pastTax} n={divsN} box={divsBox} taxTag={taxTag} since={pastFrom} /> : divs.length ? (
+        {past ? <PastDividends rows={pastRows} tax={pastTax} n={divsN} box={divsBox} taxTag={taxTag} since={pastFrom} /> : earn ? (earns.length ? <EarningsRows rows={earns} today={today} n={divsN} box={divsBox} /> : <Empty text={t('No earnings dates until {date}', { date: siteDate(divsUntil) })} />) : divs.length ? (
           <>
           <div ref={divsBox} className="flex flex-col divide-y divide-slate-100 dark:divide-slate-800">
             {divs.slice(0, divsN).map((p) => (
@@ -319,8 +322,9 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
         )}
       </Card>
 
-      {!rest && <Card id="sector" pulse={mark(sectors.map((x) => [x.name, x.value]))} title={t('Sector allocation')} tools={<ViewSwitch id="sector" />} expand={<AllocationBig id="sector" slices={sectors} />}><Allocation id="sector" slices={sectors} /></Card>}
-      {!rest && <Card id="type" pulse={mark(types.map((x) => [x.name, x.value]))} title={t('Security type allocation')} tools={<ViewSwitch id="type" />} expand={<AllocationBig id="type" slices={types} />}><Allocation id="type" slices={types} /></Card>}
+      {/* one Allocation plate with a tab per cut and one donut or bars switch (owner 2026-12-21) */}
+      {!rest && <AllocationCard id="allocation" pulse={mark(sectors.map((x) => [x.name, x.value]), types.map((x) => [x.name, x.value]))}
+        tabs={[{ key: 'sector', name: t('Sector'), slices: sectors }, { key: 'type', name: t('Security type'), slices: types }]} />}
     </div>
   );
 });

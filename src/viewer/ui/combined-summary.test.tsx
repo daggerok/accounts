@@ -47,15 +47,15 @@ test('a mix: Combined first with every check passing, then Fidelity only and the
   expect(parts.findIndex((e) => e.hasAttribute('data-summary-words'))).toBe(parts.length - 1);
   expect(document.querySelector('[data-summary-words]')!.textContent).toBe('One set of numbers for everything ticked, then what cannot be combined');
   const cards = Array.from(document.querySelectorAll('[data-combined-summary] [data-card]')).map((c) => c.getAttribute('data-card'));
-  expect(cards).toEqual(['mix-balance', 'mix-accounts', 'mix-pnl', 'mix-income', 'mix-put-in', 'mix-tax', 'mix-type', 'mix-sector']);
+  expect(cards).toEqual(['mix-balance', 'mix-accounts', 'mix-pnl', 'mix-income', 'mix-put-in', 'mix-allocation']);
   // every check the page does on its own numbers holds
   expect(document.querySelectorAll('[data-check="fail"]').length).toBe(0);
-  expect(document.querySelectorAll('[data-check="ok"]').length).toBeGreaterThanOrEqual(6);
-  expect(document.querySelectorAll('[data-how]').length).toBe(8);
+  expect(document.querySelectorAll('[data-check="ok"]').length).toBeGreaterThanOrEqual(5);
+  expect(document.querySelectorAll('[data-how]').length).toBe(6);
   // the Accounts card: the two accounts and the 401k as a row, the total = 1525.50 + 800 + 176
   expect(document.querySelector('[data-mix-accounts]')!.textContent).toContain('$2,501.50');
   // the 401k is its own slice in Sector allocation; below: the cards that cannot be combined, Fidelity's without its Balance
-  expect(document.querySelector('[data-card="mix-sector"]')!.textContent).toContain('401k');
+  expect(document.querySelector('[data-card="mix-allocation"]')!.textContent).toContain('401k');
   expect(Array.from(document.querySelectorAll('[data-source-head] h2')).map((h) => h.textContent)).toEqual(['Fidelity', 'ADP 401k']);
   expect(document.querySelector('[data-summary] [data-card="balance"]')).toBeNull();
   expect(document.querySelector('[data-summary] [data-card="movers"]')).not.toBeNull();

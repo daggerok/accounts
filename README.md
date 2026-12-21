@@ -87,7 +87,7 @@ Live: https://daggerok.github.io/accounts/
 - No Dividends Trap keeps funds: a fund is not a fundamental trap, so the negated rule Fundamental dividend trap matches it
 
 **Summary**
-- Cards: top and bottom movers by % or $, accounts by value or P&L (the sort options over their columns, the sorted $ or % at the column's right edge), upcoming dividends with DRIP to buy, tickers near a 52-week high or low, income
+- Cards: top and bottom movers by % or $, accounts by value or P&L (the sort options over their columns, the sorted $ or % at the column's right edge), the Upcoming card (a switch between upcoming dividends with DRIP to buy, upcoming earnings dates of the held tickers, and paid dividends), tickers near a 52-week high or low, income, one Allocation card with Sector and Security type tabs (and Tax treatment on the combined Summary) and a donut or bars switch
 - Balance chart with Line or Candles (W, M, Q, Y, in % or $), zoom and pan on desktop and phone
 - Chart hotkeys in ⤢: + or arrow up zooms in, - or arrow down zooms out, left and right arrows move to the past and to the nearest day (Shift = big step), End goes to the latest day, 0 or Home back to the chosen period
 - Combined or Separate view when Fidelity and the 401k are both ticked
@@ -172,7 +172,7 @@ Live: https://daggerok.github.io/accounts/
 - «Без ловушки дивидендов» показывает и фонды: фонд не фундаментальная ловушка, поэтому отрицание правила «Фундаментальная ловушка» его пропускает
 
 **Сводка**
-- Карточки: лидеры роста и падения в % или $, счета по стоимости или P&L (кнопки сортировки над своими колонками, выбранные $ или % у правого края колонки), ближайшие дивиденды с DRIP к докупке, тикеры у 52-недельного максимума или минимума, доход
+- Карточки: лидеры роста и падения в % или $, счета по стоимости или P&L (кнопки сортировки над своими колонками, выбранные $ или % у правого края колонки), карточка «Предстоящее» (переключатель: ближайшие дивиденды с DRIP к докупке, ближайшие отчёты тикеров портфеля, выплаченные дивиденды), тикеры у 52-недельного максимума или минимума, доход, одна карточка «Распределение» с вкладками «Сектор» и «Тип бумаги» (и «Налоговый режим» в объединённой Сводке) и переключателем кольца или столбцов
 - График баланса: Линия или Свечи (W, M, Q, Y, в % или $), масштаб и сдвиг на компьютере и телефоне
 - Клавиши графика в ⤢: + или стрелка вверх приближает, - или стрелка вниз отдаляет, стрелки влево и вправо двигают к прошлому и к ближайшему дню (Shift = большой шаг), End к последнему дню, 0 или Home возвращает выбранный период
 - Вид Combined или Separate, когда отмечены и Fidelity, и 401k

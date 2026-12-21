@@ -13,6 +13,28 @@ import { isOneOf, oneOf } from '../../shared/one-of';
  */
 export type Upcoming = Position & { shares: number; payout?: number };
 
+/** One held symbol with its next earnings date (Fidelity's earnings_announcement_date, YYYY-MM-DD) */
+export type UpcomingEarnings = Position & { earningsOn: string };
+
+/** the earnings date of a position as YYYY-MM-DD: the stored ISO date, or Fidelity's "Jan-29-2027"; else undefined */
+export function earningsOn(p: Position): string | undefined {
+  const v = String(p.fields.earnings_announcement_date ?? '').trim();
+  if (/^\d{4}-\d\d-\d\d$/.test(v)) return v;
+  const m = /^([A-Za-z]{3})-(\d{1,2})-(\d{4})$/.exec(v);
+  const mon = m ? ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'].indexOf(m[1]!.toLowerCase()) : -1;
+  return m && mon >= 0 ? `${m[3]}-${String(mon + 1).padStart(2, '0')}-${m[2]!.padStart(2, '0')}` : undefined;
+}
+
+/** Earnings from today (the report may come before the open) to `last`, one line per symbol, soonest first, then by symbol */
+export function upcomingEarnings(ps: Position[], today: string, last: string): UpcomingEarnings[] {
+  const bySym = new Map<string, UpcomingEarnings>();
+  securities(ps).forEach((p) => {
+    const on = earningsOn(p);
+    if (on && on >= today && on <= last && !bySym.has(p.symbol)) bySym.set(p.symbol, { ...p, earningsOn: on });
+  });
+  return Array.from(bySym.values()).sort((a, b) => (a.earningsOn === b.earningsOn ? a.symbol.localeCompare(b.symbol) : a.earningsOn < b.earningsOn ? -1 : 1));
+}
+
 export function upcomingDividends(ps: Position[], today: string, last = addDays(today, 30)): Upcoming[] {
   // only ex dates still ahead (owner 2026-11-27: "if ex.dividends or payment date is today, this info is useless
   // because we should be buying before today, so show only if ... in future"): today's ex date can no longer be bought
@@ -69,12 +91,12 @@ export function windowStart(today: string, w: PastWindow): string {
   return w === 'MTD' ? b.month[0] : b.quarter[0];
 }
 
-/** Upcoming or Past on the dividends card */
-export const DIV_WHEN = ['upcoming', 'past'] as const;
+/** The kinds of the Upcoming card (owner 2026-12-21): dividends to come, earnings to come, or the dividends paid */
+export const DIV_WHEN = ['upcoming', 'earnings', 'past'] as const;
 
 export type DivWhen = (typeof DIV_WHEN)[number];
 
-export const asDivWhen = (v: unknown): DivWhen => (v === 'past' ? 'past' : 'upcoming');
+export const asDivWhen = (v: unknown): DivWhen => oneOf(DIV_WHEN, v, 'upcoming');
 
 /** one order of the dividend rows, for the paid ones too (app/paid-dividends.ts) */
 export const compareDividends = (s: DivSort, a: Upcoming, b: Upcoming, today: string): number => DIV_ORDER[s](a, b, today);
