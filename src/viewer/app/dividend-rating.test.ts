@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { RATING_SPECS, asRatingParams, cellOf, counted, distinct, filterRated, quantile, rate, rateAll, sortRated, statsOf, stocksOf, type RatingStock } from './dividend-rating';
+import { RATING_SPECS, asRatingParams, cellOf, counted, distinct, filterRated, hasCountry, quantile, rate, rateAll, sortRated, statsOf, stocksOf, type RatingStock } from './dividend-rating';
 
 // made-up stocks (Demo names, FAKE tickers): only the fields the test needs, the rest is no data
 const stock = (ticker: string, values: Record<string, number | null>, extra: Partial<RatingStock> = {}): RatingStock => ({ ticker, name: `Demo ${ticker}`, sector: 'Demo sector', country: '', values, ...extra });
@@ -128,4 +128,11 @@ test('the minimal goals of the owner screen are the default borders, not the med
   expect(st.find((x) => x.spec.id === 'netDebtToEbitda')!.border).toBe(3);
   // and the border stays tunable
   expect(statsOf(stocks, { borders: { roe: 2 }, yellow: 0.2, dark: 0.25 }).find((x) => x.spec.id === 'roe')!.border).toBe(2);
+});
+
+test('the Country column and filter show only when some stock has a country', () => {
+  const row = (country: string): RatingStock => ({ ticker: 'DEMO', name: 'Demo', sector: 'Tech', country, values: {} });
+  expect(hasCountry([])).toBe(false);
+  expect(hasCountry([row(''), row('  ')])).toBe(false);
+  expect(hasCountry([row(''), row('US')])).toBe(true);
 });
