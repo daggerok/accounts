@@ -26,7 +26,7 @@ const ds = { version: 1, builtAt: 't', asOf: null, accounts: [demo], positions: 
   pos('BBBB', { currentValue: 3000, costBasisTotal: 3000, estAnnualIncome: 30, quantity: 30 }),
 ] } as unknown as Dataset;
 const tx = (date: string, net: number, symbol = 'AAAA'): Txn => ({ account: demo.number, date, mnemonic: 'DIV', cat: 'DV', sub: 'VP', dir: 'D', symbol, qty: 0, net, desc: 'DIVIDEND RECEIVED', cancelled: false });
-const store: TxnStore = { version: 1, at: '2026-12-20T00:00:00Z', synced: {}, rows: [tx('2025-02-10', 10), tx('2026-02-10', 15), tx('2026-12-03', 6, 'BBBB')] };
+const store: TxnStore = { version: 1, at: '2026-12-20T00:00:00Z', synced: {}, rows: [tx('2024-01-05', 8), tx('2025-02-10', 10), tx('2026-02-10', 15), tx('2026-12-03', 6, 'BBBB')] };
 const q = (sel: string) => document.querySelector<HTMLElement>(sel);
 
 async function draw(s: TxnStore | null) {
@@ -48,7 +48,7 @@ test('every card draws; the yield, the year so far and the future bars come from
   expect(q('[data-div-stat="year"]')?.textContent).toContain('$21.00');
   expect(q('[data-month-bars="divan-future"]')).not.toBeNull();
   expect(q('[data-divan-calendar-link]')!.getAttribute('href')).toBe('#calendar');
-  expect(q('[data-divan-shares]')?.textContent).toContain('$50.00');
+  expect(q('[data-card="divan-diversification"] [data-donut] ul')?.textContent).toContain('AAAA');
   expect(document.body.textContent?.toLowerCase()).not.toContain('rating');
 });
 
@@ -82,4 +82,32 @@ test('Yield and Dividends stand in one stretched row and fill it, like every pai
     expect(card.parentElement!.className).toContain('flex-col');
     expect(card.className).toContain('flex-1');
   });
+});
+
+const ids = () => Array.from(document.querySelectorAll('[data-card]')).map((c) => c.getAttribute('data-card'));
+
+test('the order: Future payments and Dividends received side by side, growth below them, the two donut cards last', async () => {
+  await draw(store);
+  expect(ids()).toEqual(['divan-yield', 'divan-dividends', 'divan-future', 'divan-received', 'divan-growth', 'divan-holdings', 'divan-diversification']);
+});
+
+test('Average annual growth is not drawn at all while there is no data', async () => {
+  await draw({ ...store, rows: [tx('2026-02-10', 15)] });
+  expect(ids()).toEqual(['divan-yield', 'divan-dividends', 'divan-future', 'divan-received', 'divan-holdings', 'divan-diversification']);
+  expect(document.body.textContent).not.toContain('Needs payments in two whole calendar years');
+  await draw(null);
+  expect(q('[data-card="divan-growth"]')).toBeNull();
+});
+
+test('the diversification donut has one list (no security twice) and the Funds and Stocks pills narrow it', async () => {
+  const { act } = await import('react');
+  await draw(store);
+  const card = '[data-card="divan-diversification"]';
+  expect(document.querySelectorAll(`${card} li`).length).toBe(2);
+  expect(q(`${card} [data-pair="kind"]`)).not.toBeNull();
+  const pill = (text: string) => Array.from(document.querySelectorAll<HTMLElement>(`${card} button`)).find((b) => b.textContent === text)!;
+  // both made-up tickers are funds (no stock sector or type): Stocks alone leaves nothing, Funds alone keeps both
+  await act(async () => pill('Stocks').click());
+  expect(q(`${card} [data-pair="kind"]`)!.getAttribute('data-value')).toBe('fund');
+  expect(document.querySelectorAll(`${card} li`).length).toBe(2);
 });
