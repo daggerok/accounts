@@ -45,7 +45,7 @@ export function guideTopics(): GuideTopic[] {
       id: 'pages',
       title: t('Pages'),
       body: [
-        t('The panel under the navbar holds the pages Summary, Positions, Categories, Closed, Income, Dividends analytics, Growth analytics, Taxes and Watchlists, only those with data under what the strip shows: Positions, Categories, Dividends analytics, Growth analytics and Watchlists for Fidelity, Closed for Fidelity accounts with closed positions, Income for Fidelity or the 401k, Taxes for a taxable Fidelity account once Fidelity has a tax summary of a year, and for the ADP Workforce pay'),
+        t('The panel under the navbar holds the pages Summary, Positions, Categories, Closed, Income, Dividends analytics, Growth analytics, Find the Dip, Taxes and Watchlists, only those with data under what the strip shows: Positions, Categories, Dividends analytics, Growth analytics, Find the Dip and Watchlists for Fidelity, Closed for Fidelity accounts with closed positions, Income for Fidelity or the 401k, Taxes for a taxable Fidelity account once Fidelity has a tax summary of a year, and for the ADP Workforce pay'),
         t('The address keeps the page and the scope (#summary/all, #activity/adp), so Back works; the logo goes back to the Summary of All. On a phone the buttons of the navbar fold under ☰'),
         t('Click a ticker, on any page, to open its charts in a window over the page; Esc or ✕ closes it and you stay where you were. A stock also has its Stocks ticker page under the charts. Cash is plain text'),
         t('The site map, next to the copyright at the bottom, lists every page, the notifications map and the reference copies of the pages of before (Fidelity Summary, Fidelity Positions, Fidelity Activity, Fidelity Watchlists, Fidelity Taxes, ADP Summary, ADP Activity), kept as they were to compare the numbers of the new pages with them'),
@@ -158,6 +158,13 @@ export function guideTopics(): GuideTopic[] {
       title: t('Growth analytics'),
       body: [
         t('Growth analytics: the growth of the shown Fidelity accounts in four cards, worked out from the daily balance history, the money put in and out and the positions the app already has. Portfolio value: the balance against the money you put in (deposits minus withdrawals), the gap is the market result; the pills pick the period. Portfolio performance: the time-weighted growth over the period, so a deposit is never counted as a result. Dynamics of portfolio returns: the return of each calendar year, the first year and the year not over are marked partial. Holdings performance: a map, or a list, of the holdings, sectors or security types, the size of a tile its value and its colour the result, green for a profit and red for a loss on a scale of -15% to +15%; Total is the value over the cost basis, Today the change of the day. There is no S&P 500 line and no 7d to 5y move of a holding: the app keeps no daily price history for them'),
+      ],
+    },
+    {
+      id: 'dip',
+      title: t('Find the Dip'),
+      body: [
+        t('Find the Dip: the held securities against their moving average of the daily close, to spot the ones that dropped. Current vs SMA: a bar for each security, in percent, red below its average and green above, the lowest first (the 20 lowest); the pills pick the window, 10, 50, 100 or 200 days, and hover a bar for the name, the current price, the average price and the gap. Hide no allocation leaves out the securities with no value in the shown accounts. Price against the averages: a table of the same, with the current price and the gap to the 10D, 50D, 100D and 200D average of every security; sort it, or filter it by a ticker or a name in the head. The averages come from the daily closes the app already stores for the tickers of your transactions (the script reads them from Fidelity once a day); a security with no stored closes, or with fewer than the window needs, shows -- and no bar, never a shorter or a made-up average'),
       ],
     },
     {

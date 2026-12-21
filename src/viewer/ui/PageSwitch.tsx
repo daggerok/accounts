@@ -12,7 +12,7 @@ import { Positions } from './Positions';
 import { ScopeSummary } from './ScopeSummary';
 import { SiteMap } from './SiteMap';
 import { Summary } from './Summary';
-import { Activity, AdpActivity, Categories, Closed, DivAnalytics, GrowthAnalytics, NoticesMap, PayTaxes, Reports, Taxes } from './lazyPages';
+import { Activity, AdpActivity, Categories, Closed, DivAnalytics, FindTheDip, GrowthAnalytics, NoticesMap, PayTaxes, Reports, Taxes } from './lazyPages';
 
 export interface PageSwitchProps {
   kind: 'page' | 'reference' | 'sitemap' | 'notices';
@@ -68,6 +68,7 @@ export function PageSwitch(p: PageSwitchProps) {
     }
     if (page === 'summary') return <ScopeSummary ds={ds} accounts={accounts} adp={facts.k401 ? adp : null} hidden={adpHidden} title={p.title} fidelityTitle={p.fidelityTitle} titleHint={hintOf(p.one)} today={today} />;
     if (page === 'dividends') return ds && accounts.length > 0 ? <DivAnalytics ds={ds} accounts={accounts} store={txns} today={today} /> : null;
+    if (page === 'dip') return ds && accounts.length > 0 ? <FindTheDip ds={ds} accounts={accounts} store={txns} /> : null;
     if (page === 'growth') return ds && accounts.length > 0 ? <GrowthAnalytics ds={ds} accounts={accounts} store={txns} /> : null;
     if (page === 'activity') {
       // under a mix the two tables one under the other, Fidelity first (the merged table is a later step)
