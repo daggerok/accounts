@@ -1,6 +1,6 @@
 # accounts
 
-Your own viewer of your accounts and your own Google Sheet: Fidelity pages (Summary, Categories, Growth analytics, Top dividend stocks, Dividends analytics, Dividend calendar, Taxes, Positions, Closed, Income, Find the Dip, Metrics, Watchlists) and the ADP 401k with pay statements. A Tampermonkey script reads the sites read only in your logged-in browser, the viewer on GitHub Pages shows the data. No server, no API keys, $0. Not affiliated with Fidelity or ADP
+Your own viewer of your accounts and your own Google Sheet: Fidelity pages (Summary, Metrics, Categories, Growth analytics, Top dividend stocks, Dividends analytics, Dividend calendar, Taxes, Positions, Closed, Income, Find the Dip, Watchlists) and the ADP 401k with pay statements. A Tampermonkey script reads the sites read only in your logged-in browser, the viewer on GitHub Pages shows the data. No server, no API keys, $0. Not affiliated with Fidelity or ADP
 
 Live: https://daggerok.github.io/accounts/
 
@@ -98,7 +98,7 @@ Live: https://daggerok.github.io/accounts/
 - In the big windows the table rows glide, fade in and fade out when a sort, a filter or a switch (% and $, Funds and Stocks, a period) changes them
 - A page you open fades in with a light lift, without waiting for its data; not on the first load, and not when the system asks for reduced motion
 - A number that changes (new data from Google Sheets, another period) counts from the old value to the new one with a short green or red glow behind it; sorting the Accounts rows glides them to their new places; both stay still when the system asks for reduced motion
-- Summary, Categories, Growth analytics, Dividends analytics, Dividend calendar and Taxes are one scrolling page: each lies right under the one before, the tabs are anchors into it, scrolling lights the tab of the part on screen and the address follows without a new step of Back, a click on a tab scrolls to its part
+- Summary, Metrics, Categories, Growth analytics, Dividends analytics, Dividend calendar and Taxes are one scrolling page: each lies right under the one before, the tabs are anchors into it, scrolling lights the tab of the part on screen and the address follows without a new step of Back, a click on a tab scrolls to its part
 
 **Positions**
 - A head card on top: how many securities, funds and stocks the shown accounts hold, and Funds and Stocks on its right, which choose what the table lists, with any filter or screen; Positions keeps this choice for itself, and with one of them off the cash lines and the totals wait as under a filter
@@ -136,6 +136,7 @@ Live: https://daggerok.github.io/accounts/
 
 **Metrics**
 - Five cards from what the app already has, each a number, a word and a scale with the portfolio's mark. Portfolio TWR: the time-weighted return over the period (the pills), the money put in or taken out is no result; the S&P 500 (the price change of SPY) and the difference stand beside it only when the app stores the closes of SPY for the whole period, otherwise the card says there is no series. Portfolio P/E: the P/E of your stocks averaged by value on a 0x to 70x scale, "N of M positions" counts the stocks with a positive P/E, the rest are left out. Volatility: the portfolio beta (the Total line of the Accounts card) on a 0 to 2 scale with the Market at 1. Sharpe and Sortino: the last year of daily returns of the balance, annualised with the root of 252; Sharpe = (mean daily excess return x 252) / (std x sqrt 252), Sortino divides by the downside deviation (target 0); the risk-free rate is the SEC yield of the first SPAXX position (0 without one); under 200 daily returns in the year the cards say there is not enough data; the words Poor to Excellent are our bands at 0, 1, 2 and 3. Shown for every Fidelity account
+- Sits in the scrolling page between Summary and Categories (its tab is right after Summary)
 
 **Closed**
 - Positions you closed in the period (Today, Month, Year, and the year when more than one is read), the table of the Realized gains card of Taxes as a page of its own: account, sold date, quantity, cost, proceeds, short-term, long-term and total, each row opens its lots; sort, filters and totals that follow them; shown for every Fidelity account with closed positions, a Roth too
@@ -204,7 +205,7 @@ Live: https://daggerok.github.io/accounts/
 - У карточки «Рядом с 52-недельным максимумом или минимумом» и её окна один общий переключатель % | $: у каждого тикера на карточке показано расстояние до максимума или минимума, в окне те же колонки, в процентах или в долларах (цена минус максимум или минимум за 52 недели), фильтры и сортировка следуют за ним
 - В больших окнах строки таблиц плавно перемещаются, появляются и исчезают, когда их меняют сортировка, фильтр или переключатель (% и $, Фонды и Акции, период)
 - Открытая страница плавно появляется с лёгким подъёмом, не дожидаясь данных; не при первой загрузке и не при reduced motion в системе
-- Summary, Categories, Growth analytics, Dividends analytics, Dividend calendar и Taxes - одна страница с прокруткой: каждая часть лежит сразу под предыдущей, вкладки - якоря в неё, при прокрутке подсвечивается вкладка видимой части, адрес следует без нового шага Back, клик по вкладке прокручивает к её части
+- Summary, Metrics, Categories, Growth analytics, Dividends analytics, Dividend calendar и Taxes - одна страница с прокруткой: каждая часть лежит сразу под предыдущей, вкладки - якоря в неё, при прокрутке подсвечивается вкладка видимой части, адрес следует без нового шага Back, клик по вкладке прокручивает к её части
 - Число, которое меняется (новые данные из Google Sheets, другой период), плавно пересчитывается от старого значения к новому с коротким зелёным или красным свечением; сортировка строк Accounts плавно переставляет их; при reduced motion в системе всё остаётся без движения
 
 **Позиции**

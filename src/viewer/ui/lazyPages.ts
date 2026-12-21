@@ -24,7 +24,7 @@ const load = {
 };
 
 /** the parts under Summary sit on one page: their chunks are fetched right after Summary draws, not on first reach */
-export const preloadChain = (): void => { for (const k of ['categories', 'growth', 'rating', 'dividends', 'calendar', 'taxes'] as const) void load[k](); };
+export const preloadChain = (): void => { for (const k of ['metrics', 'categories', 'growth', 'rating', 'dividends', 'calendar', 'taxes'] as const) void load[k](); };
 export const Categories = lazyPage(() => load.categories().then((m) => m.Categories));
 export const DivAnalytics = lazyPage(() => load.dividends().then((m) => m.DivAnalytics));
 export const GrowthAnalytics = lazyPage(() => load.growth().then((m) => m.GrowthAnalytics));
