@@ -53,3 +53,34 @@ test('the donut, the table rows with their gain colour, the cut pills and Export
   expect(q('[data-categories-export]')).not.toBeNull();
   setPrefs({ allocTab: {} });
 });
+
+test('a click on a category opens its securities with the crumbs, Back and Export; Back returns to the list', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { prefs, setPrefs } = await import('../app/prefs');
+  const { Categories } = await import('./Categories');
+  setPrefs({ allocTab: {} });
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  roots.push(root);
+  await act(async () => root.render(<Categories ds={ds} accounts={[demo]} today="2026-12-20" />));
+  await act(async () => { q('[data-row-key="Technology"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+  expect(q('[data-category-detail="Technology"] [data-donut]')).not.toBeNull();
+  expect(q('[data-card="category-rows"]')!.textContent).toContain('Portfolio / Technology');
+  const rows = Array.from(document.querySelectorAll('[data-category-table] tbody tr'));
+  expect(rows.map((r) => r.getAttribute('data-row-key'))).toEqual(['AAAA']);
+  expect(rows[0]!.textContent).toContain('$600.00$400.00');
+  expect(rows[0]!.textContent).toContain('100.00%');
+  expect(rows[0]!.querySelector('.gain')?.textContent).toBe('+$200.00 (+50.00%)');
+  expect(q('[data-categories-export]')).not.toBeNull();
+  expect(prefs.get().allocTab['categories-open-sector']).toBe('Technology');
+  await act(async () => { q('[data-categories-back]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+  expect(q('[data-categories-table]')).not.toBeNull();
+  expect(q('[data-category-detail]')).toBeNull();
+  // Other opens too (the fund has no cost basis, so no gain); a saved category the cut no longer has shows the list
+  await act(async () => { q('[data-row-key="Other"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+  expect(q('[data-category-table] [data-row-key="FFFF"]')!.textContent).toContain('--');
+  await act(async () => { setPrefs({ allocTab: { 'categories-open-sector': 'Gone' } }); });
+  expect(q('[data-categories-table]')).not.toBeNull();
+  setPrefs({ allocTab: {} });
+});

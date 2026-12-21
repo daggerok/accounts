@@ -3,7 +3,7 @@
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
 import type { Position } from '../../shared/model';
-import { categories, categoriesCsv, categoriesFile } from './categories';
+import { categories, categoriesCsv, categoriesFile, members, membersCsv, membersFile, pickOpen } from './categories';
 
 const pos = (symbol: string, extra: Partial<Position>): Position => ({ account: 'X00001111', kind: 'position', symbol, description: `Demo ${symbol}`, fields: {}, ...extra });
 const ps: Position[] = [
@@ -42,4 +42,37 @@ test('the export: header, one line a category, names with a comma quoted', () =>
   const csv = categoriesCsv([{ name: 'Demo, Inc', value: 10.005, invested: 8, gain: 2, gainPct: 25, pct: 100 }, { name: 'X', value: 1, invested: 0, gain: null, gainPct: null, pct: 0 }]);
   expect(csv).toBe('Name,Value,Invested,Gain,Gain %,Allocation %\n"Demo, Inc",10.01,8,2,25,100\nX,1,0,,,0\n');
   expect(categoriesFile('sector', '2026-12-20')).toBe('accounts-categories-sector-2026-12-20.csv');
+});
+
+test('members: the securities of a category, the same symbol of two accounts is one row, share inside the category', () => {
+  const two: Position[] = [...ps, pos('AAAA', { account: 'X00002222', sector: 'Technology', securityType: 'Equity', quantity: 5, currentValue: 200, costBasisTotal: 100 })];
+  two[0] = { ...two[0]!, quantity: 10 };
+  const rows = members(two, 'sector', 'Technology');
+  expect(rows.map((r) => r.symbol)).toEqual(['AAAA', 'BBBB']);
+  const a = rows[0]!;
+  expect([a.value, a.invested, a.gain, a.quantity]).toEqual([800, 500, 300, 15]);
+  expect(a.pct).toBeCloseTo(800 / 1000 * 100);
+  expect(rows[1]!.quantity).toBeNull();
+  expect(rows.reduce((s, r) => s + r.pct, 0)).toBeCloseTo(100);
+});
+
+test('members: cash lines are the Cash category, a category with no cost basis has no gain, an unknown one is empty', () => {
+  expect(members(ps, 'sector', 'Cash').map((r) => [r.symbol, r.value, r.gain])).toEqual([['CORE', 50, 0]]);
+  expect(members(ps, 'sector', 'Other')[0]!.gain).toBeNull();
+  expect(members(ps, 'sector', 'Nope')).toEqual([]);
+  expect(members(ps, 'type', 'ETF').map((r) => r.symbol)).toEqual(['FFFF']);
+});
+
+test('pickOpen keeps the saved category only while the list has it', () => {
+  const rows = categories(ps, 'sector');
+  expect(pickOpen(rows, 'Utilities')).toBe('Utilities');
+  expect(pickOpen(rows, 'Gone')).toBeUndefined();
+  expect(pickOpen(rows, '')).toBeUndefined();
+  expect(pickOpen(rows, undefined)).toBeUndefined();
+});
+
+test('the securities export and its file name', () => {
+  const csv = membersCsv([{ symbol: 'AAAA', description: 'Demo, Inc', quantity: 15, value: 800, invested: 500, gain: 300, gainPct: 60, pct: 100 }]);
+  expect(csv).toBe('Symbol,Name,Shares,Value,Invested,Gain,Gain %,Allocation %\nAAAA,"Demo, Inc",15,800,500,300,60,100\n');
+  expect(membersFile('sector', 'Consumer Cyclical', '2026-12-21')).toBe('accounts-categories-sector-consumer-cyclical-2026-12-21.csv');
 });
