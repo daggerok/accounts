@@ -1,6 +1,6 @@
 # accounts
 
-Your own viewer of your accounts and your own Google Sheet: Fidelity pages (Summary, Categories, Growth analytics, Dividends analytics, Dividend calendar, Taxes, Positions, Closed, Income, Find the Dip, Watchlists) and the ADP 401k with pay statements. A Tampermonkey script reads the sites read only in your logged-in browser, the viewer on GitHub Pages shows the data. No server, no API keys, $0. Not affiliated with Fidelity or ADP
+Your own viewer of your accounts and your own Google Sheet: Fidelity pages (Summary, Categories, Growth analytics, Dividends analytics, Dividend calendar, Taxes, Positions, Closed, Income, Find the Dip, Top dividend stocks, Watchlists) and the ADP 401k with pay statements. A Tampermonkey script reads the sites read only in your logged-in browser, the viewer on GitHub Pages shows the data. No server, no API keys, $0. Not affiliated with Fidelity or ADP
 
 Live: https://daggerok.github.io/accounts/
 
@@ -129,6 +129,9 @@ Live: https://daggerok.github.io/accounts/
 
 **Find the Dip**
 - The held securities against their simple moving average of the daily close: a bar for each, in percent (red below the average, green above, the 20 lowest first), the pills pick 10, 50, 100 or 200 days, hover a bar for the name, the current price, the average price and the gap; the Hide no allocation switch leaves out securities with no value. Under it a searchable, sortable table of the price against the 10D, 50D, 100D and 200D averages. The averages come from the daily closes the app already stores for your tickers (the sheet tab fidelity_price_closes); a security with fewer closes than a window needs shows -- there, never a made-up average
+
+**Top dividend stocks**
+- Every stock of the Stocks app judged by the criteria of your screens as a rating from 0 to 100 (passed over counted criteria; a criterion with no data for a stock is not passed, one no stock has data for is left out), with "checked N of M" next to it: a table of company, country, sector, rating, dividend yield, 5 year dividend growth and growth streak, sorted by rating, searchable, narrowed by country and sector, with a "Search result: N, rows displayed: M" line; a click on a row shows each criterion with its value, its border and one of four colors (red does not meet, yellow almost meets, light green meets, dark green beats, only the greens pass); every border, the yellow width and the dark-green share are editable in the Thresholds card (our variant where the screens give no number)
 
 **Closed**
 - Positions you closed in the period (Today, Month, Year, and the year when more than one is read), the table of the Realized gains card of Taxes as a page of its own: account, sold date, quantity, cost, proceeds, short-term, long-term and total, each row opens its lots; sort, filters and totals that follow them; shown for every Fidelity account with closed positions, a Roth too
