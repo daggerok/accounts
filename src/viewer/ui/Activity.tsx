@@ -66,8 +66,6 @@ export const COLS = (rows: Row[]): (TypedColumn<Row> & HeadColumn)[] => [
   { key: 'dripUsd', label: t('DRIP $'), hint: t("DRIP $: the dollars of the payment reinvested by DRIP, as Fidelity gives them: DRIP shares × DRIP price (the shares are shown to 0.001), in the color of the tax mark: a reinvested dividend is taxed like a paid one. Under it \"Cash: $0.01\": what the DRIP did not spend, added to the account as cash, then \"-$0.01 foreign taxes\" or \"-$0.03 ADR fee\" only when Fidelity withheld them (its FOREIGN TAX PAID or FEE CHARGED row of the ticker). Across the DRIP cells: no DRIP, the cash the payment added. \"pending: not paid yet\" before the pay date"), text: (r) => (r.drip ? usd(r.drip.usd) : ''), value: (r) => r.drip?.usd },
 ];
 const RIGHT = ['distYield', 'amount', 'dripShares', 'dripPrice', 'dripUsd'];
-const CARD_PAD = 22; // the card's bottom padding and its borders: the rows end that far above the footer, the card at it
-
 export const Activity = memo(function Activity({ ds, accounts, store, today }: { ds: Dataset; accounts: Account[]; store: TxnStore | null; today: string }) {
   const pr = usePrefs('activityPeriod');
   const box = useRef<HTMLDivElement>(null);
@@ -128,7 +126,7 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
           </div>
           {/* the rows scroll in their own box that reaches the footer, on a phone too: its head stays on top (review UX3) */}
           <GutterScrollbars box={box} />
-          <div ref={box} className="scrollbar-hidden -mx-2 min-h-0 overflow-auto" style={{ maxHeight: fill === null ? undefined : fill - CARD_PAD }}>
+          <div ref={box} className="scrollbar-hidden -mx-2 min-h-0 overflow-auto" style={{ maxHeight: fill === null ? undefined : fill }}>
             <table className="w-full text-sm" data-activity-table>
               <TypedHead cols={cols} guide="activity" control={table.control} className={`${ZOOM_HEAD} sticky top-0 z-[1]`} th="px-2 pt-2 pb-1 align-bottom font-medium" filterTh="min-w-[6.5rem] px-2 pb-2 font-normal" />
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
