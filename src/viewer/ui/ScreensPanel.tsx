@@ -44,7 +44,7 @@ const HINTS: Record<string, string> = {
   'b-roic': 'High ROIC (Bahnsen): the operating income after tax is at least 10% of debt plus equity less cash',
   'b-pe': 'Forward P/E (Bahnsen): the price over the earnings expected next year is at most 18; a row without a positive forward P/E is no data',
   'b-buyback': 'True net buyback (Bahnsen): the diluted share count did not grow over the last 1 and 5 fiscal years, buybacks net of new shares and stock pay; a stock without the counts is no data',
-  'b-shyield': 'Shareholder yield (Bahnsen): the dividend yield plus the fall of the diluted share count over the last fiscal year (net of new shares and stock pay) is at least 4%; a stock without either is no data',
+  'b-shyield': 'Shareholder yield (Bahnsen): the shareholder yield from Stocks, dividends plus net buybacks over market cap (TTM), is at least 4%; a stock without the value, or while the feed has no such column, is no data',
   'b-beta': 'Low beta (Bahnsen): the beta is at most 0.85; a row without a beta is no data',
   'b-1099': '1099 only (Bahnsen): no K-1 partnerships, only holdings that send a 1099',
 };
