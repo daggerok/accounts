@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { DEFAULT_FRAME, FIXED_FRAMES, frameRange, previousYears, type ClosedFrame } from '../app/closed-trader';
 import { siteDate } from '../app/format';
 import { t } from '../app/i18n';
-import { CheckIcon, CloseIcon } from './icons';
+import { CheckIcon, ChevronDownIcon, CloseIcon } from './icons';
 import { Z } from './layers';
 import { useOutsidePress } from './useOutsidePress';
 
@@ -36,14 +36,16 @@ export function TimeframeMenu({ frame, from, to, today, onFrame, onRange }: {
   );
   return (
     <div ref={box} className="relative" data-timeframe onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false); } }}>
-      {/* one pill: the words and the arrow, and with a frame other than the default a quiet X inside the same pill (owner 2026-12-19: the round blue clear button beside it "looks just ugly") */}
-      <div className={`flex items-center rounded-full border text-xs ${frame === DEFAULT_FRAME ? 'border-slate-300 dark:border-slate-600' : 'border-brand'}`}>
+      {/* one pill, the height of the search box beside it (h-7): the words, a quiet X off the default frame, and a chevron that
+          only turns when the list opens, so the pill keeps its width open or closed and the three parts sit on one line (owner 2026-12-21) */}
+      <div className={`flex h-7 items-center gap-1 rounded-md border pl-2.5 pr-1 text-xs ${frame === DEFAULT_FRAME ? 'border-slate-300 dark:border-slate-600' : 'border-brand'}`} data-timeframe-pill>
         <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} data-timeframe-button
-          className={`rounded-full py-1 pl-3 hover:bg-slate-100 dark:hover:bg-slate-800 ${frame === DEFAULT_FRAME ? 'pr-3' : 'pr-1.5'}`}>
-          {frameWords(frame, from, to, today)} <span aria-hidden>{open ? '⌃' : '⌄'}</span>
+          className="flex h-full items-center gap-1 whitespace-nowrap">
+          {frameWords(frame, from, to, today)}
+          <span className={`h-3.5 w-3.5 text-muted transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden><ChevronDownIcon /></span>
         </button>
         {frame !== DEFAULT_FRAME && (
-          <button type="button" className="mr-1 grid h-5 w-5 place-items-center rounded-full text-muted hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white" title={t('Back to YTD')} aria-label={t('Back to YTD')} onClick={() => pick(DEFAULT_FRAME)} data-timeframe-clear>
+          <button type="button" className="grid h-5 w-5 place-items-center rounded text-muted hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white" title={t('Back to YTD')} aria-label={t('Back to YTD')} onClick={() => pick(DEFAULT_FRAME)} data-timeframe-clear>
             <span className="h-3 w-3"><CloseIcon /></span>
           </button>
         )}
