@@ -1,0 +1,81 @@
+/// <reference types="bun" />
+/// <reference types="node" />
+/// <reference lib="esnext" />
+import { expect, test } from 'bun:test';
+import type { Position } from '../../shared/model';
+import type { Txn } from '../../shared/transactions';
+import { byStatus, calendarPayments, clampOffset, dayPayments, monthGrid, monthSums, openMonth, slotOf, stats, stepMonth, yearMonths } from './dividend-calendar';
+
+const pos = (symbol: string, extra: Partial<Position>): Position => ({ account: 'X00001111', kind: 'position', symbol, description: `Demo ${symbol}`, fields: {}, ...extra });
+const tx = (p: Partial<Txn>): Txn => ({ account: 'X00001111', date: '2026-12-10', mnemonic: 'DIV', cat: 'DV', sub: 'VP', dir: 'D', symbol: 'AAAA', qty: 0, net: 10, desc: 'DIVIDEND RECEIVED', cancelled: false, ...p } as Txn);
+const numbers = new Set(['X00001111']);
+const today = '2026-12-21';
+const ps: Position[] = [
+  pos('AAAA', { quantity: 10, dividendAmount: 1, paymentFrequency: 'Quarterly', payDate: '2026-12-30', lastPrice: 100, estAnnualIncome: 40 }),
+  pos('BBBB', { quantity: 100, paymentFrequency: 'Monthly', payDate: '2027-01-05', estAnnualIncome: 120 }),
+  pos('CCCC', { quantity: 5 }),
+];
+
+test('yearMonths: twelve months from this one, moved by the offset', () => {
+  expect(yearMonths(today, 0)).toEqual(['2026-12', '2027-01', '2027-02', '2027-03', '2027-04', '2027-05', '2027-06', '2027-07', '2027-08', '2027-09', '2027-10', '2027-11']);
+  expect(yearMonths(today, -12)[0]).toBe('2025-12');
+  expect(clampOffset(40)).toBe(12);
+  expect(clampOffset(-40)).toBe(-12);
+});
+
+test('declared is the pay date with the dividend of Fidelity, the later steps and an amount worked out are estimated', () => {
+  const p = calendarPayments(ps, [], numbers, today, '2026-12-01', '2027-04-30');
+  const a = p.filter((x) => x.symbol === 'AAAA').map((x) => [x.date, x.usd, x.status]);
+  expect(a).toEqual([['2026-12-30', 10, 'declared'], ['2027-03-30', 10, 'estimated']]);
+  const b = p.filter((x) => x.symbol === 'BBBB').map((x) => [x.date, x.usd, x.status]);
+  expect(b).toEqual([['2027-01-05', 10, 'estimated'], ['2027-02-05', 10, 'estimated'], ['2027-03-05', 10, 'estimated'], ['2027-04-05', 10, 'estimated']]);
+  expect(p.some((x) => x.symbol === 'CCCC')).toBe(false);
+  expect(p[0]!.rate).toBeCloseTo(4, 5);
+});
+
+test('received: the dividends of the history up to today in the shown accounts, summed by symbol and day', () => {
+  const rows = [tx({}), tx({ net: 5 }), tx({ account: 'X00002222' }), tx({ date: '2026-12-22' }), tx({ mnemonic: 'INT', symbol: 'CORE', cat: 'IN', desc: 'INTEREST EARNED' } as Partial<Txn>)];
+  const p = calendarPayments([], rows, numbers, today, '2026-12-01', '2026-12-31').filter((x) => x.status === 'received');
+  expect(p.map((x) => [x.symbol, x.date, x.usd])).toEqual([['AAAA', '2026-12-10', 15]]);
+});
+
+test('nothing of the future before tomorrow, and the period start cuts the past', () => {
+  const p = calendarPayments(ps, [tx({ date: '2026-10-01' })], numbers, today, '2026-12-01', '2026-12-31');
+  expect(p.map((x) => x.status)).toEqual(['declared']);
+});
+
+test('month sums by status, status filter and stats', () => {
+  const p = calendarPayments(ps, [tx({})], numbers, today, '2026-12-01', '2027-04-30');
+  const sums = monthSums(p, ['2026-12', '2027-01']);
+  expect(sums).toEqual([{ month: '2026-12', usd: 20, received: 10, declared: 10, estimated: 0 }, { month: '2027-01', usd: 10, received: 0, declared: 0, estimated: 10 }]);
+  expect(byStatus(p, 'declared').length).toBe(1);
+  expect(byStatus(p, 'all').length).toBe(p.length);
+  expect(stats(120, p, today)).toEqual({ annual: 120, monthly: 10, daily: 0.33, toReceive: 60 });
+});
+
+test('monthGrid: whole weeks, Sunday first, the neighbour days marked', () => {
+  const g = monthGrid('2026-12');
+  expect(g.length).toBe(5);
+  expect(g.every((w) => w.length === 7)).toBe(true);
+  expect(g[0]![0]).toEqual({ date: '2026-11-29', inMonth: false });
+  expect(g[0]![2]).toEqual({ date: '2026-12-01', inMonth: true });
+  expect(g[4]![6]).toEqual({ date: '2027-01-02', inMonth: false });
+  expect(monthGrid('2026-02').length).toBe(4);
+});
+
+test('dayPayments sums each day of the month; stepMonth and openMonth stay in the period', () => {
+  const p = calendarPayments(ps, [], numbers, today, '2026-12-01', '2027-04-30');
+  const d = dayPayments(p, '2027-01');
+  expect(Array.from(d.keys())).toEqual(['2027-01-05']);
+  expect(d.get('2027-01-05')!.usd).toBe(10);
+  const months = yearMonths(today, 0);
+  expect(stepMonth('2026-12', -1, months)).toBe('2026-12');
+  expect(stepMonth('2026-12', 1, months)).toBe('2027-01');
+  expect(openMonth(today, months)).toBe('2026-12');
+  expect(openMonth(today, yearMonths(today, 6))).toBe('2027-06');
+});
+
+test('slotOf: one of the seven colours, the same for the same symbol', () => {
+  expect(slotOf('AAAA')).toBe(slotOf('AAAA'));
+  ['AAAA', 'BBBB', 'ZZZZZ', 'X'].forEach((s) => { expect(slotOf(s)).toBeGreaterThanOrEqual(1); expect(slotOf(s)).toBeLessThanOrEqual(7); });
+});

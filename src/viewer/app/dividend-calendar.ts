@@ -1,0 +1,120 @@
+/// <reference lib="esnext" />
+import type { Position } from '../../shared/model';
+import { addDays, addMonths } from '../../shared/dates';
+import type { Txn } from '../../shared/transactions';
+import { securities } from './derive';
+import { STEPS, payDatesIn, perPayment, yieldRate } from './dividends';
+import { isDividend } from './div-analytics';
+
+// The Dividend calendar page (owner 2026-12-21, after Snowball): the dividends of a year as a list of payments, then
+// summed by month and by day. Every number comes from what the app already has, like Future payments of the Dividends
+// analytics page: the positions (Fidelity's pay date, dividend per share, frequency, annual income) and the transactions
+// history (the dividends really paid). Status: `received` = a dividend of the history; `declared` = the payment on
+// Fidelity's own pay date with Fidelity's own dividend per share; `estimated` = every later payment, the pay date stepped
+// by the frequency (and any payment whose amount is worked out from the annual income). No payout type (regular or
+// special): the data has none. Pure: ui/DividendCalendar.tsx only draws
+
+const cents = (n: number): number => Math.round(n * 100) / 100;
+
+export const STATUSES = ['received', 'declared', 'estimated'] as const;
+export type Status = (typeof STATUSES)[number];
+
+/** one dividend of one symbol on one day, summed across the shown accounts; `rate`: the yield a year in percent, when known */
+export interface CalPayment { symbol: string; description: string; date: string; usd: number; status: Status; rate?: number }
+
+const key = (p: CalPayment): string => `${p.symbol}|${p.date}|${p.status}`;
+const sortPayments = (a: CalPayment, b: CalPayment): number => (a.date === b.date ? a.symbol.localeCompare(b.symbol) : a.date < b.date ? -1 : 1);
+
+/** the first day of the month `n` months from the month of `today` (n may be negative) */
+export const monthStart = (today: string, n: number): string => addMonths(`${today.slice(0, 7)}-01`, n);
+
+/** the 12 calendar months of the period, `offset` months from the one of `today` (0: this month on, "one year ahead") */
+export function yearMonths(today: string, offset: number): string[] {
+  return Array.from({ length: 12 }, (_, i) => monthStart(today, offset + i).slice(0, 7));
+}
+
+/** how far the period arrows go: a year back (received dividends of the history) and a year ahead */
+export const MAX_OFFSET = 12;
+export const clampOffset = (n: number): number => Math.max(-MAX_OFFSET, Math.min(MAX_OFFSET, n));
+
+/**
+ * The dividends of [from, to]: the ones of the history up to today, the ones to come from tomorrow on (each position's
+ * pay date stepped by its frequency, the dividend per share times the shares held now, as app/div-analytics.ts
+ * futureByMonth). One line per symbol, day and status; a position with no pay date or no amount known is left out
+ */
+export function calendarPayments(ps: readonly Position[], rows: readonly Txn[], numbers: ReadonlySet<string>, today: string, from: string, to: string): CalPayment[] {
+  const by = new Map<string, CalPayment>();
+  const add = (p: CalPayment): void => { const k = key(p); const cur = by.get(k); by.set(k, cur ? { ...cur, usd: cur.usd + p.usd, rate: cur.rate ?? p.rate } : p); };
+  const own = securities([...ps]);
+  const named = new Map(own.map((p) => [p.symbol, p] as const));
+  rows.forEach((t) => {
+    if (!numbers.has(t.account) || t.date < from || t.date > to || t.date > today || !isDividend(t)) return;
+    const p = named.get(t.symbol);
+    add({ symbol: t.symbol, description: p?.description ?? '', date: t.date, usd: t.net, status: 'received', rate: p ? yieldRate(p) : undefined });
+  });
+  const first = from > addDays(today, 1) ? from : addDays(today, 1);
+  own.forEach((p) => {
+    const per = perPayment(p);
+    if (!p.payDate || !p.quantity || per === undefined) return;
+    const declared = p.dividendAmount !== undefined;
+    payDatesIn(p.payDate, STEPS[p.paymentFrequency ?? ''], first, to).forEach((d) => add({ symbol: p.symbol, description: p.description, date: d, usd: per * p.quantity!, status: declared && d === p.payDate ? 'declared' : 'estimated', rate: yieldRate(p) }));
+  });
+  return Array.from(by.values()).map((p) => ({ ...p, usd: cents(p.usd) })).sort(sortPayments);
+}
+
+/** the payments of the chosen statuses; an empty choice shows all */
+export const byStatus = (ps: readonly CalPayment[], status: Status | 'all'): CalPayment[] => (status === 'all' ? [...ps] : ps.filter((p) => p.status === status));
+
+/** one month of the bars: the dollars of each status, `usd` their sum */
+export interface MonthSums { month: string; usd: number; received: number; declared: number; estimated: number }
+
+/** every month of the period with its dollars by status, 0 where nothing is paid */
+export function monthSums(ps: readonly CalPayment[], months: readonly string[]): MonthSums[] {
+  const out = new Map<string, MonthSums>(months.map((m) => [m, { month: m, usd: 0, received: 0, declared: 0, estimated: 0 }]));
+  ps.forEach((p) => { const m = out.get(p.date.slice(0, 7)); if (m) { m[p.status] = cents(m[p.status] + p.usd); m.usd = cents(m.usd + p.usd); } });
+  return Array.from(out.values());
+}
+
+/** the dollars of the payments */
+export const total = (ps: readonly CalPayment[]): number => cents(ps.reduce((s, p) => s + p.usd, 0));
+
+/** the left stats: the estimated annual income (Fidelity's) as a month and a day, and what is still to come in the period */
+export function stats(annual: number, ps: readonly CalPayment[], today: string): { annual: number; monthly: number; daily: number; toReceive: number } {
+  return { annual, monthly: cents(annual / 12), daily: cents(annual / 365), toReceive: total(ps.filter((p) => p.date > today)) };
+}
+
+/** a day of the month grid; `inMonth` is false for the days of the neighbour months that fill the first and last week */
+export interface Cell { date: string; inMonth: boolean }
+
+/** the weeks of a month (`YYYY-MM`), Sunday first, whole weeks: 4 to 6 rows of 7 days */
+export function monthGrid(month: string): Cell[][] {
+  const first = `${month}-01`;
+  const lead = new Date(`${first}T00:00:00Z`).getUTCDay();
+  const days = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
+  const rows = Math.ceil((lead + days) / 7);
+  const start = addDays(first, -lead);
+  return Array.from({ length: rows }, (_, w) => Array.from({ length: 7 }, (_, d) => { const date = addDays(start, w * 7 + d); return { date, inMonth: date.slice(0, 7) === month }; }));
+}
+
+/** the payments of each day of a month, and the day's sum */
+export function dayPayments(ps: readonly CalPayment[], month: string): Map<string, { payments: CalPayment[]; usd: number }> {
+  const out = new Map<string, { payments: CalPayment[]; usd: number }>();
+  ps.filter((p) => p.date.slice(0, 7) === month).forEach((p) => { const d = out.get(p.date) ?? { payments: [], usd: 0 }; d.payments.push(p); d.usd = cents(d.usd + p.usd); out.set(p.date, d); });
+  return out;
+}
+
+/** a month stepped by `n`, kept inside the months of the period */
+export function stepMonth(month: string, n: number, months: readonly string[]): string {
+  const to = addMonths(`${month}-01`, n).slice(0, 7);
+  return months.includes(to) ? to : month;
+}
+
+/** the month the calendar opens on: this month while the period has it, else the period's first */
+export const openMonth = (today: string, months: readonly string[]): string => (months.includes(today.slice(0, 7)) ? today.slice(0, 7) : months[0]!);
+
+/** the colour slot of a symbol (1 to 7, the colours of the donuts), the same one every time, for the badge of its tile */
+export function slotOf(symbol: string): number {
+  let h = 0;
+  for (const c of symbol) h = (h * 31 + c.charCodeAt(0)) % 7919;
+  return (h % 7) + 1;
+}

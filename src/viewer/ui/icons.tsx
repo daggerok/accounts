@@ -19,6 +19,9 @@ export const PieIcon = () => glyph(<><circle cx="8" cy="8" r="4.7" /><path d="M8
 export const BarsIcon = () => glyph(<path d="M3.5 4h9M3.5 8h9M3.5 12h9" />);
 /** a line going up and down (the Line view of a balance chart) */
 export const LineIcon = () => glyph(<path d="M2.5 11.5l3.5-4 3 2.5 4.5-6" strokeLinejoin="round" />);
+/** a chevron left and right (the arrows of the Dividend calendar period and month) */
+export const ChevronLeftIcon = () => glyph(<path d="M10 3.5L5.5 8l4.5 4.5" strokeLinejoin="round" />);
+export const ChevronRightIcon = () => glyph(<path d="M6 3.5L10.5 8 6 12.5" strokeLinejoin="round" />);
 /** two candles, one filled, each with its wick (the Candles view of a balance chart) */
 export const CandlesIcon = () => glyph(<><path d="M5 2.5V5M5 10v3.5M11 2.5v2.2M11 9.8v3.7" /><rect x="3.4" y="5" width="3.2" height="5" rx="0.4" fill="currentColor" stroke="none" /><rect x="9.6" y="4.7" width="2.8" height="5.1" rx="0.4" strokeWidth="1.3" /></>);
 export const ArrowUpIcon = () => svg(<><path d="M12 19V5" /><path d="M5 12l7-7 7 7" /></>);

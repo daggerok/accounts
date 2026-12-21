@@ -47,6 +47,7 @@ test('every card draws; the yield, the year so far and the future bars come from
   expect(q('[data-div-stat="yield"]')?.textContent).toContain('2.00%'); // 80 over 4000
   expect(q('[data-div-stat="year"]')?.textContent).toContain('$21.00');
   expect(q('[data-month-bars="divan-future"]')).not.toBeNull();
+  expect(q('[data-divan-calendar-link]')!.getAttribute('href')).toBe('#calendar');
   expect(q('[data-divan-shares]')?.textContent).toContain('$50.00');
   expect(document.body.textContent?.toLowerCase()).not.toContain('rating');
 });

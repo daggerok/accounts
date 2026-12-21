@@ -45,7 +45,7 @@ export function guideTopics(): GuideTopic[] {
       id: 'pages',
       title: t('Pages'),
       body: [
-        t('The panel under the navbar holds the pages Summary, Positions, Categories, Closed, Income, Dividends analytics, Growth analytics, Find the Dip, Taxes and Watchlists, only those with data under what the strip shows: Positions, Categories, Dividends analytics, Growth analytics, Find the Dip and Watchlists for Fidelity, Closed for Fidelity accounts with closed positions, Income for Fidelity or the 401k, Taxes for a taxable Fidelity account once Fidelity has a tax summary of a year, and for the ADP Workforce pay'),
+        t('The panel under the navbar holds the pages Summary, Positions, Categories, Closed, Income, Dividends analytics, Dividend calendar, Growth analytics, Find the Dip, Taxes and Watchlists, only those with data under what the strip shows: Positions, Categories, Dividends analytics, Dividend calendar, Growth analytics, Find the Dip and Watchlists for Fidelity, Closed for Fidelity accounts with closed positions, Income for Fidelity or the 401k, Taxes for a taxable Fidelity account once Fidelity has a tax summary of a year, and for the ADP Workforce pay'),
         t('The address keeps the page and the scope (#summary/all, #activity/adp), so Back works; the logo goes back to the Summary of All. On a phone the buttons of the navbar fold under ☰'),
         t('Click a ticker, on any page, to open its charts in a window over the page; Esc or ✕ closes it and you stay where you were. A stock also has its Stocks ticker page under the charts. Cash is plain text'),
         t('The site map, next to the copyright at the bottom, lists every page, the notifications map and the reference copies of the pages of before (Fidelity Summary, Fidelity Positions, Fidelity Activity, Fidelity Watchlists, Fidelity Taxes, ADP Summary, ADP Activity), kept as they were to compare the numbers of the new pages with them'),
@@ -151,6 +151,13 @@ export function guideTopics(): GuideTopic[] {
       title: t('Dividends analytics'),
       body: [
         t('Dividends analytics: the dividends of the shown Fidelity accounts in seven cards, all worked out from the positions and the transactions history the app already has. Yield: the estimated annual income over the value, the yield on cost (over what you invested) and the annual income. Dividends: this year and this month so far against the same span a year or a month earlier, with the change in percent (-- while the history does not reach back that far). Yield by holding: bars per ticker, the pills pick Yield, Yield on cost or Annual income. Passive income diversification: the donut and the list of the share each ticker has in the annual income. Average annual growth: the yearly growth of the dividends received from each ticker over whole calendar years of the history; it includes shares bought. Future payments: the next 12 months by month, each pay date stepped by its frequency, an estimate. Dividends received: the pills pick YTD, 1Y or All and Monthly or By holding. There is no dividend rating: the app has no data for one'),
+      ],
+    },
+    {
+      id: 'calendar',
+      title: t('Dividend calendar'),
+      body: [
+        t("Dividend calendar: a year of dividends of the shown Fidelity accounts and a month as a calendar, worked out from the positions and the transactions history the app already has. Left: the annual income (Fidelity's estimate) as a month and as a day, the yield, and what the period still has to receive. The period arrows move the twelve months a year back or ahead (One year ahead is this month on); the bars are the dollars of each month split by status: Declared is the payment on the pay date Fidelity gives with its dividend per share, Estimated the later payments (that pay date stepped by the frequency, or an amount worked out from the annual income), Received the dividends of the history; the Status pills filter the bars and the calendar. Under them a month with its arrows and total: Calendar shows each day's sum and a tile for each payment (ticker badge, name, amount and the yield), List shows the same payments as rows. A click on a ticker opens its charts. There is no payout type (regular or special): Fidelity gives none."),
       ],
     },
     {
