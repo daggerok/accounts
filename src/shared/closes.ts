@@ -6,7 +6,7 @@
 // fidelity_price_closes; the viewer reads that tab back. Closes are split-adjusted as Fidelity gives them: a top-up whose
 // overlap with the stored closes differs (`adjusted`) reads the symbol again in full, so the stored closes stay adjusted
 // as of the last read. Framework-free, pure
-import { askable } from './beta';
+import { BENCHMARK, askable } from './beta';
 import { addDays, dayNumber } from './dates';
 import type { Position } from './model';
 import type { Txn } from './transactions';
@@ -83,7 +83,9 @@ export interface Tracked { symbol: string; from: string; until: string }
 /**
  * every askable symbol (shared/beta.ts) that is not a core symbol and has a row with quantity not 0 or a position:
  * from = its earliest such row minus 10 days (a position with no row: today minus 10 days); until = today when held,
- * else its last row day plus 10 days. Held: a position, or the rows' shares do not add up to 0
+ * else its last row day plus 10 days. Held: a position, or the rows' shares do not add up to 0. The index SPY (BENCHMARK,
+ * the S&P 500 beside Portfolio TWR on Metrics) is always tracked, held or not: from 10 days before the earliest row of
+ * any ticker (a position-less book: today minus 10 days) to today
  */
 export function trackedSymbols(rows: readonly Txn[], positions: readonly Position[], today: string): Tracked[] {
   const core = new Set(positions.filter((p) => p.kind === 'core').map((p) => closeSymbol(p.symbol)));
@@ -103,6 +105,10 @@ export function trackedSymbols(rows: readonly Txn[], positions: readonly Positio
     out.push({ symbol, from: addDays(v.first, -CLOSES_SLACK_DAYS), until: holds ? today : addDays(v.last, CLOSES_SLACK_DAYS) });
   });
   held.forEach((symbol) => { if (!seen.has(symbol)) out.push({ symbol, from: addDays(today, -CLOSES_SLACK_DAYS), until: today }); });
+  const firstDay = rows.reduce((m, r) => (!r.cancelled && ISO.test(r.date) && r.date < m ? r.date : m), today);
+  const index = { symbol: BENCHMARK, from: addDays(firstDay, -CLOSES_SLACK_DAYS), until: today };
+  const at = out.findIndex((t) => t.symbol === BENCHMARK);
+  if (at >= 0) out[at] = index; else out.push(index);
   return out.sort((a, b) => (a.symbol < b.symbol ? -1 : 1));
 }
 
