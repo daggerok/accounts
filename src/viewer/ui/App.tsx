@@ -13,7 +13,7 @@ import { prefs, setPrefs } from '../app/prefs';
 import { REFERENCE_PAGES, oldestRead, openPage, pageFacts, pageName, referenceName, referenceSource, referenceTabs, shownPages, type Page, type Read, type RefTab } from '../app/pages';
 import { userscriptVersion } from '../app/status';
 import { rovingIndex } from '../app/focus';
-import { SCREENS_ORDER, mergeOrder, tabOrder } from '../app/tab-order';
+import { mergeOrder, screensOrder, tabOrder } from '../app/tab-order';
 import { pageFlows, squashed } from '../app/squash';
 import { taxYears } from '../app/taxes-page';
 import { closedAccounts } from '../app/closed-page';
@@ -351,7 +351,7 @@ export function App() {
                 {/* 🔍 right before the word Positions, as far from it as merge is after it (owner 2026-12-14: "its related to
                     positions", "its not something separate"): -mr-4 (-mr-6 on lg) cancels the gap to Positions, so the 18 px
                     icon in its 26 px box sits 4 px from the word, the mirror of merge; -ml-1 keeps the gutter from Summary */}
-                <ScreensButton open={showScreens} onToggle={toggleScreens} className="!w-[26px] -ml-1 -mr-4 lg:-mr-6" style={{ order: SCREENS_ORDER }} />
+                <ScreensButton open={showScreens} onToggle={toggleScreens} className="!w-[26px] -ml-1 -mr-4 lg:-mr-6" style={{ order: screensOrder(tabList.indexOf('positions')) }} />
                 {/* right after the word Positions (owner 2026-12-14): the icon sits 4 px after the word it belongs to, and the
                     diamond, which touches its box only with its tip, 3 px closer to the next tab than the gutter, to look as far
                     as the other tabs (owner 2026-12-06: "inconsistent spacing") */}
