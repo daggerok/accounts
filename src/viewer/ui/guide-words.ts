@@ -45,7 +45,7 @@ export function guideTopics(): GuideTopic[] {
       id: 'pages',
       title: t('Pages'),
       body: [
-        t('The panel under the navbar holds the pages Summary, Positions, Categories, Closed, Income, Taxes and Watchlists, only those with data under what the strip shows: Positions, Categories and Watchlists for Fidelity, Closed for Fidelity accounts with closed positions, Income for Fidelity or the 401k, Taxes for a taxable Fidelity account once Fidelity has a tax summary of a year, and for the ADP Workforce pay'),
+        t('The panel under the navbar holds the pages Summary, Positions, Categories, Closed, Income, Dividends analytics, Taxes and Watchlists, only those with data under what the strip shows: Positions, Categories, Dividends analytics and Watchlists for Fidelity, Closed for Fidelity accounts with closed positions, Income for Fidelity or the 401k, Taxes for a taxable Fidelity account once Fidelity has a tax summary of a year, and for the ADP Workforce pay'),
         t('The address keeps the page and the scope (#summary/all, #activity/adp), so Back works; the logo goes back to the Summary of All. On a phone the buttons of the navbar fold under ☰'),
         t('Click a ticker, on any page, to open its charts in a window over the page; Esc or ✕ closes it and you stay where you were. A stock also has its Stocks ticker page under the charts. Cash is plain text'),
         t('The site map, next to the copyright at the bottom, lists every page, the notifications map and the reference copies of the pages of before (Fidelity Summary, Fidelity Positions, Fidelity Activity, Fidelity Watchlists, Fidelity Taxes, ADP Summary, ADP Activity), kept as they were to compare the numbers of the new pages with them'),
@@ -144,6 +144,13 @@ export function guideTopics(): GuideTopic[] {
       title: t('Income'),
       body: [
         t("The dividends and the interest of the shown Fidelity accounts, one line a payment, with what it bought by DRIP beside it. Periods 1M, 3M, YTD, 1Y, then 2Y, 3Y, 5Y and 10Y once the history read covers them in full, and All; the totals follow the filters and show only the parts that are not zero. The Qualified column says how each payment is taxed; a payment Fidelity's tax info does not list yet is Likely qualified or Likely ordinary as the last earlier marked payment of the ticker in the same account, until its own mark is read. With the 401k shown its own table follows (see ADP 401k)"),
+      ],
+    },
+    {
+      id: 'dividends',
+      title: t('Dividends analytics'),
+      body: [
+        t('Dividends analytics: the dividends of the shown Fidelity accounts in seven cards, all worked out from the positions and the transactions history the app already has. Yield: the estimated annual income over the value, the yield on cost (over what you invested) and the annual income. Dividends: this year and this month so far against the same span a year or a month earlier, with the change in percent (-- while the history does not reach back that far). Yield by holding: bars per ticker, the pills pick Yield, Yield on cost or Annual income. Passive income diversification: the donut and the list of the share each ticker has in the annual income. Average annual growth: the yearly growth of the dividends received from each ticker over whole calendar years of the history; it includes shares bought. Future payments: the next 12 months by month, each pay date stepped by its frequency, an estimate. Dividends received: the pills pick YTD, 1Y or All and Monthly or By holding. There is no dividend rating: the app has no data for one'),
       ],
     },
     {

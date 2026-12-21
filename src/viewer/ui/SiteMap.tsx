@@ -22,6 +22,7 @@ const shownWhen = (p: Page): string => ({
   categories: t('Shown for Fidelity accounts: the holdings grouped by sector or security type, with the gain and the share of each'),
   closed: t('Shown for Fidelity accounts with closed positions: what you sold, with its lots'),
   activity: t('Shown for Fidelity transactions or the 401k history'),
+  dividends: t('Shown for Fidelity accounts: the yield, the dividends received and the payments to come, worked out from the positions and the transactions history'),
   reports: t('Shown for Fidelity accounts: Watchlist, Investments, Dividends, DRIPs'),
   taxes: t('Shown for a taxable Fidelity account once its tax summary is read, and for the ADP Workforce pay'),
   salary: t('Shown for ADP Workforce, once it is read'),

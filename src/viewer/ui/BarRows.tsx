@@ -1,0 +1,24 @@
+/// <reference lib="esnext" />
+import { FillBar } from './FillBar';
+import { SymbolBadge } from './SymbolBadge';
+import { rowColor } from './Donut';
+
+// Rows of a name with a number and a bar (rules/reusable-components.md): the yield or the income of each holding, the
+// growth of each holding, the dividends received by holding. `pct` is the bar's length, 0 to 100; `negative` draws it in the loss colour
+export interface BarRow { key: string; label: string; text: React.ReactNode; pct: number; note?: string; negative?: boolean }
+
+export function BarRows({ rows, name }: { rows: readonly BarRow[]; name: string }) {
+  return (
+    <ul className="flex flex-col gap-2 text-sm" data-bar-rows={name}>
+      {rows.map((r, i) => (
+        <li key={r.key} className="flex items-center gap-3" data-row-key={r.key}>
+          <SymbolBadge symbol={r.label} color={rowColor(i, rows.length)} />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-baseline justify-between gap-2"><span className="truncate font-medium" title={r.note}>{r.label}</span><span className="num">{r.text}</span></div>
+            <FillBar className="mt-1" pct={Math.max(1, r.pct)} color={r.negative ? 'var(--loss)' : rowColor(i, rows.length)} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
