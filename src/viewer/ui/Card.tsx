@@ -5,7 +5,6 @@ import { CORNER_BUTTON, ExpandIcon } from './icons';
 import { CardHead } from './CardHead';
 import { Zoom } from './Zoom';
 import { usePulse } from './usePulse';
-import { columnEndClass } from '../app/summary-columns';
 import type { PulseMark } from '../app/pulse';
 
 // A card of the Summary: the title in the brand colour, its tools and ⤢. Each card is as tall as its content and the cards
@@ -25,7 +24,7 @@ export function Card({ id, title, titleHint, children, tools, lead, expand, bigT
     // the room under a card is the padding of its slot, not a margin: a browser drops the bottom margin of the last card
     // of a column unless that column is the last one, so the box of the columns was 16 or 24 px shorter or not, and what
     // came under it stood at a different distance each time (owner 2026-12-06: "more inconsistency")
-    <div className={`flex flex-col break-inside-avoid pb-4 lg:pb-6 ${columnEndClass(id)}`} data-card-slot>
+    <div className="flex break-inside-avoid flex-col pb-4 lg:pb-6" data-card-slot>
     <section ref={box} className="card flex w-full flex-1 flex-col gap-3" style={{ viewTransitionName: `card-${id}` } as React.CSSProperties} data-card={id} data-pulse={glowing ? 'on' : undefined}>
       {/* on a phone the chips start on the title's line, right after it, and run on to the next lines (owner 2026-11-27:
           "start chips on the same line after Accounts with our spacing"); index.css .card-head */}

@@ -23,6 +23,7 @@ import { GainLoss } from './GainLoss';
 import { accountsBeta } from '../../shared/beta';
 import { AccountName, AccountRow, AccountsHead, AccountsTable } from './AccountRow';
 import { Card } from './Card';
+import { Placed, SummaryColumns } from './SummaryColumns';
 import { TrCheck } from './TrCheck';
 import { showTrCheck } from '../app/tr-check';
 import { Movers, MoversBig } from './Movers';
@@ -150,12 +151,11 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
 
   return (
     // the space between cards equals the space from the screen edge to the navbar: 16 px, 24 px from lg (owner 2026-11-24)
-    <div className="-mb-4 gap-4 md:columns-2 lg:-mb-6 lg:gap-6 xl:columns-3" data-summary>
-      {/* the last card of a column keeps its bottom margin; the negative one of this box takes it back, so the page ends
-          at the cards and the footer alone is the gap under them */}
+    <SummaryColumns>
+      {/* each card is placed in a column by its id and the column count alone, never by a height (ui/SummaryColumns.tsx) */}
       {/* the balance with Today and the P&L lines on the left, the facts on the right (ui/BalanceCard.tsx); every P&L sets
           the deposits and transfers aside (app/pnl.ts; owner 2026-11-30: "no needs to see a balance change Fidelity") */}
-      {!rest && <BalanceCard id="balance" head="fidelity" pulse={mark(tot.balance, tot.todayGl, tot.cash)} title={title} titleHint={titleHint}
+      {!rest && <Placed id="balance"><BalanceCard id="balance" head="fidelity" pulse={mark(tot.balance, tot.todayGl, tot.cash)} title={title} titleHint={titleHint}
         series={balance} flows={flows} exact={exact} today={today} value={usd(tot.balance)}
         lines={<>
           <PnlRows series={balance} flows={flows} exact={exact} />
@@ -168,22 +168,22 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
             beforeGrowth={<FactRow name={t('Cost basis')}>{usd(tot.costBasis)}</FactRow>} />
           <FactRow name={t('Cash (core)')}>{usd(tot.cash)}</FactRow>
           {tot.pending !== 0 && <FactRow name={t('Pending activity')} hint={t('Not settled yet: buys, sells and transfers in progress')}>{signedUsd(tot.pending)}</FactRow>}
-        </>} />}
+        </>} /></Placed>}
 
       {/* the Funds Stocks chips in the middle, the % $ switch by ⤢: a choice of one and a set of chips stand apart, the
           same on Upcoming dividends (owner 2026-12-01: "separate options and multiselections", "switch these buttons groups") */}
-      <Card id="movers" pulse={mark(m.top.map((p) => [p.symbol, p.lastPrice]), m.bottom.map((p) => [p.symbol, p.lastPrice]))} title={t('Top & bottom movers')}
+      <Placed id="movers"><Card id="movers" pulse={mark(m.top.map((p) => [p.symbol, p.lastPrice]), m.bottom.map((p) => [p.symbol, p.lastPrice]))} title={t('Top & bottom movers')}
         lead={<HeadGroup place="middle" name="movers-of"><KindFilter value={pr.moversOf} label={t('Movers of')} onChange={(v) => animate(() => setPrefs({ moversOf: v }))} /></HeadGroup>}
         tools={<Toggle value={pr.moversBy} label={t('Sort movers by')} a={{ value: 'pct', text: '%', title: t('Movers by %') }} b={{ value: 'usd', text: '$', title: t('Movers by $') }}
           onChange={(v) => animate(() => setPrefs({ moversBy: v }))} />} expand={(
         <div className="grid min-h-0 flex-1 gap-6 md:grid-cols-2 md:grid-rows-[minmax(0,1fr)]"><div className="flex min-h-0 flex-col"><h3 className="mb-1 text-sm font-semibold gain">{t('Top')}</h3><MoversBig list={mBig.top} by={pr.moversBy} pin="left" /></div><div className="flex min-h-0 flex-col"><h3 className="mb-1 text-sm font-semibold loss">{t('Bottom')}</h3><MoversBig list={mBig.bottom} by={pr.moversBy} pin="right" /></div></div>
       )}>
         <div ref={moversBox}>{m.top.length || m.bottom.length ? <Movers lists={[m.top, m.bottom]} at="card" by={pr.moversBy} /> : <Empty text={t('No price changes yet today')} />}</div>
-      </Card>
+      </Card></Placed>
 
       {/* the order options are the table's column heads, each over the column it sorts, the title at the left (owner
           2026-12-09: "lets implement our options as table headers"; until then one row of pills right of the title) */}
-      {!rest && <Card id="accounts" ownHead pulse={mark(allAccounts && [allAccounts.balance, allAccounts.todayGl, allAccounts.totalGl], shownAccounts.map((a) => [a.number, a.balance, a.todayGl, a.totalGl]))} title={t('Accounts')}>
+      {!rest && <Placed id="accounts"><Card id="accounts" ownHead pulse={mark(allAccounts && [allAccounts.balance, allAccounts.todayGl, allAccounts.totalGl], shownAccounts.map((a) => [a.number, a.balance, a.todayGl, a.totalGl]))} title={t('Accounts')}>
         <AccountsTable>
           <AccountsHead title={t('Accounts')} items={ACCOUNT_SORTS} value={pr.accountSort} label={t('Sort accounts by')} labelOf={(k) => sortName[k]} shortOf={(k) => (k === 'mine' ? t('My') : undefined)}
             onChange={(k) => animate(() => setPrefs({ accountSort: k }))} />
@@ -199,14 +199,14 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
             todayGl={allAccounts.todayGl} todayGlPct={allAccounts.todayGlPct} totalGl={allAccounts.totalGl} totalGlPct={allAccounts.totalGlPct}
             dayLast={glLastOf(pr.accountSort, 'daily')} totalLast={glLastOf(pr.accountSort, 'total')} side={allBeta && <AccountsBetaCell name={t('Total')} mix={allBeta} />} />}
         </AccountsTable>
-      </Card>}
+      </Card></Placed>}
 
       {/* the TR check (plan personal-perf-columns section 10): the tickers' dollars against the accounts' own results */}
-      {showTrCheck(pr.trCheck, rest) && <TrCheck ds={ds} accounts={shownAccounts} pulse={markTx(shownAccounts.map((a) => [a.number, a.balance]))} />}
+      {showTrCheck(pr.trCheck, rest) && <Placed id="trcheck"><TrCheck ds={ds} accounts={shownAccounts} pulse={markTx(shownAccounts.map((a) => [a.number, a.balance]))} /></Placed>}
 
       {/* like Movers (owner 2026-12-01: "this is inconsistent"): Funds Stocks in the middle, the % $ switch of the Dividends
           order chip by ⤢, how far ahead on the line below (MTD by default) */}
-      <Card id="dividends" pulse={past ? markTx(pastRows.map((r) => [r.u.symbol, r.u.payout, r.due])) : earn ? mark(earns.map((p) => [p.symbol, p.earningsOn])) : mark(divs.map((p) => [p.symbol, p.payout, p.exDate]))} title={t('Upcoming')}
+      <Placed id="dividends"><Card id="dividends" pulse={past ? markTx(pastRows.map((r) => [r.u.symbol, r.u.payout, r.due])) : earn ? mark(earns.map((p) => [p.symbol, p.earningsOn])) : mark(divs.map((p) => [p.symbol, p.payout, p.exDate]))} title={t('Upcoming')}
         lead={<>
           {/* Upcoming or Past right after the title (owner 2026-12-02; 2026-12-03: "upcomming / past is wrongly
               implemented", "use Dividends and then put this Upcommin / past option"): the title stays one word */}
@@ -250,14 +250,14 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
           </div>
           </>
         ) : <Empty text={t('No ex-dividend dates until {date}', { date: siteDate(divsUntil) })} />}
-      </Card>
+      </Card></Placed>
 
       {/* MTD / M | QTD / Q | YTD / Y, the shortest first (owner 2026-11-30: "use proper order MTD QTD YTD All time"): each is meant to show received so far / the total of the current
           calendar year, quarter and month (received and still to come), with a bar of the received share. Received so far
           is `--` and the bar an empty track until the transactions history is read; the total is the dividends from each
           position's pay date stepped by its frequency (incomeIn); Fidelity's own annual estimate in the bottom line */}
       {/* above Income (owner 2026-12-19: "move near 52w plate above income"; before that under Income, owner 2026-12-02: "move Near a 52-week high or low below Income") */}
-      <Card id="near52" pulse={mark(near.highs.map((p) => p.symbol), near.lows.map((p) => p.symbol))} title={t('Near a 52-week high or low')}
+      <Placed id="near52"><Card id="near52" pulse={mark(near.highs.map((p) => p.symbol), near.lows.map((p) => p.symbol))} title={t('Near a 52-week high or low')}
         lead={<HeadGroup place="middle" name="range-of"><KindFilter value={pr.rangeOf} label={t('52-week window of')} onChange={(v) => animate(() => setPrefs({ rangeOf: v }))} /></HeadGroup>}
         tools={<Toggle value={pr.rangeBy} label={t('Range distance in')} a={{ value: 'pct', text: '%', title: t('Range distance in %') }} b={{ value: 'usd', text: '$', title: t('Range distance in $') }}
           onChange={(v) => animate(() => setPrefs({ rangeBy: v }))} />}
@@ -269,13 +269,13 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
             {near.lows.length > 0 && <Tickers ps={near.lows} tone="loss" title={t('Near its 52-week low')} after={(p) => <span className="num ml-1 text-xs loss" title={t('From the low')}>{cardDistance(p, 'low', pr.rangeBy)}</span>} />}
           </div>
         ) : <Empty text={t('Nothing within 3% of its 52-week high or low')} />}
-      </Card>
+      </Card></Placed>
 
       {/* which of the three show: the span chips on their own in the middle between the title and Funds Stocks (owner
           2026-12-01: "Multiselections MTD/M QTD/Q YTD/Y chips so we will control what we wanna see", "these should be
           viewed separately ... in a middle"); on a phone a line of their own under the title's, at the right edge like
           every line of chips */}
-      <Card id="income" pulse={markTx(incM, incQ, incY)} title={t('Income')}
+      <Placed id="income"><Card id="income" pulse={markTx(incM, incQ, incY)} title={t('Income')}
         lead={<SpanPills place="middle" value={pr.incomeSpans} of={INCOME_SPANS} labelOf={(s) => INCOME_NAME()[s] ?? s} label={t('Time spans of the card')} onChange={(v) => animate(() => setPrefs({ incomeSpans: v }))} />}
         tools={<KindFilter value={pr.incomeOf} label={t('Income of')} onChange={(v) => animate(() => setPrefs({ incomeOf: v }))} />}>
         {/* the shown tiles side by side in equal columns, every line of a tile level with the same line of the others
@@ -320,11 +320,11 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
         {incY.received === null && incQ.received === null && incM.received === null && (
           <p className="text-xs text-muted" data-income-hint>{t('Needs the transactions history: update the script (the button in the navbar), then open Fidelity once')}</p>
         )}
-      </Card>
+      </Card></Placed>
 
       {/* one Allocation plate with a tab per cut and one donut or bars switch (owner 2026-12-21) */}
-      {!rest && <AllocationCard id="allocation" pulse={mark(sectors.map((x) => [x.name, x.value]), types.map((x) => [x.name, x.value]))}
-        tabs={[{ key: 'sector', name: t('Sector'), slices: sectors }, { key: 'type', name: t('Security type'), slices: types }]} />}
-    </div>
+      {!rest && <Placed id="allocation"><AllocationCard id="allocation" pulse={mark(sectors.map((x) => [x.name, x.value]), types.map((x) => [x.name, x.value]))}
+        tabs={[{ key: 'sector', name: t('Sector'), slices: sectors }, { key: 'type', name: t('Security type'), slices: types }]} /></Placed>}
+    </SummaryColumns>
   );
 });
