@@ -29,3 +29,24 @@ test('the cache round trip keeps the stocks and drops another version', async ()
   expect(ratingFromJson(JSON.stringify({ v: 0, loadedAt: 1, stocks: [] }))).toBeNull();
   expect(ratingFromJson('nope')).toBeNull();
 });
+
+test('the rating part is read with the values part and joined by ticker; an index without it still gives the rest', async () => {
+  const idx = (parts: unknown[]) => ({ schemaVersion: 1, dataset: 'compounders-scores', generatedAt: '2026-01-01T00:00:00Z', asOf: {}, key: 'ticker', counts: { rows: 2 }, bytes: 1, budget: 1000, meta: {}, parts });
+  const part = (name: string, fields: string[], rows: unknown[][]) => ({ name, fields, rows: rows.length, shards: 1, files: [`${name}.json`], bytes: 1, _rows: rows });
+  const values = part('values', ['ticker', 'roce'], [['FAKE1', 25], ['FAKE2', null]]);
+  const rating = part('rating', ['ticker', 'epsGrowthTtm'], [['FAKE1', 12], ['FAKE2', null]]);
+  const serve = (parts: ReturnType<typeof part>[]) => (url: string | URL | Request): Promise<Response> => {
+    const u = String(url);
+    if (u === STOCKS_CRITERIA_URL) return Promise.resolve(new Response(JSON.stringify(file)));
+    if (u.endsWith('/index.json')) return Promise.resolve(new Response(JSON.stringify(idx(parts.map(({ _rows, ...p }) => p)))));
+    const p = parts.find((x) => u.endsWith(`/${x.name}.json`));
+    return Promise.resolve(p ? new Response(JSON.stringify({ dataset: 'compounders-scores', part: p.name, of: 1, shard: 0, generatedAt: '2026-01-01T00:00:00Z', fields: p.fields, rows: p._rows })) : new Response('', { status: 404 }));
+  };
+  const both = await loadRating(serve([values, rating]), 1000, null, ['https://demo.test/api/']);
+  expect(both?.stocks[0]?.values.roce).toBe(25);
+  expect(both?.stocks[0]?.values.epsGrowthTtm).toBe(12);
+  expect(both?.stocks[1]?.values.epsGrowthTtm).toBeNull();
+  const old = await loadRating(serve([values]), 1000, null, ['https://demo.test/api/']);
+  expect(old?.stocks[0]?.values.roce).toBe(25);
+  expect(old?.stocks[0]?.values.epsGrowthTtm).toBeNull();
+});

@@ -11,8 +11,8 @@ import { parseCriteria } from '../../shared/criteria';
 
 export type Dir = 'above' | 'below';
 export type Cell = 'red' | 'yellow' | 'light' | 'dark';
-/** where a field is read: the Stocks `criteria.json`, or the `values` part of compounders-scores */
-export type Source = 'criteria' | 'compounders' | 'derived';
+/** where a field is read: the Stocks `criteria.json`, the `values` part of compounders-scores, or its `rating` part (the ten criteria computed from the stock files) */
+export type Source = 'criteria' | 'compounders' | 'rating' | 'derived';
 
 /** `border`: the owner's threshold, null for "our variant" (the median of the universe) */
 export interface RatingSpec { id: string; name: string; field: string; source: Source; dir: Dir; border: number | null; unit: '%' | 'x' | ''; /** a Yes/No criterion (value 1 or 0): passes on Yes, has no border box */ yesNo?: boolean }
@@ -48,6 +48,17 @@ export const RATING_SPECS: readonly RatingSpec[] = [
   { id: 'fcfYield', name: 'FCF Yield', field: 'fcfYield', source: 'derived', dir: 'above', border: null, unit: '%' },
   { id: 'fcfAboveDividend', name: 'FCF Yield > Dividend Yield', field: 'fcfAboveDividend', source: 'derived', dir: 'above', border: 1, unit: '', yesNo: true },
   { id: 'cDivCover', name: 'Dividend cover score', field: 'cDivCover', source: 'criteria', dir: 'above', border: null, unit: '' },
+  // criteria 7, 25, 9, 10, 12, 14, 17, 16, 27, 29 of the plan: the `rating` part of compounders-scores (percent, no data is null); 27 and 29 are our variant
+  { id: 'epsGrowthTtm', name: 'EPS Growth TTM', field: 'epsGrowthTtm', source: 'rating', dir: 'above', border: 7, unit: '%' },
+  { id: 'epsGrowthLy', name: 'EPS Growth LY', field: 'epsGrowthLy', source: 'rating', dir: 'above', border: 7, unit: '%' },
+  { id: 'netMarginTtm', name: 'Net Profit Margin TTM', field: 'netMarginTtm', source: 'rating', dir: 'above', border: 10, unit: '%' },
+  { id: 'netMargin5y', name: 'Net Profit Margin 5 years', field: 'netMargin5y', source: 'rating', dir: 'above', border: 10, unit: '%' },
+  { id: 'grossMargin5y', name: 'Gross Margin 5 years', field: 'grossMargin5y', source: 'rating', dir: 'above', border: 40, unit: '%' },
+  { id: 'fcfMargin5y', name: 'Free Cash Flow Margin 5 years', field: 'fcfMargin5y', source: 'rating', dir: 'above', border: 10, unit: '%' },
+  { id: 'capexToRevenueTtm', name: 'CAPEX / Sales TTM', field: 'capexToRevenueTtm', source: 'rating', dir: 'below', border: 5, unit: '%' },
+  { id: 'roce5y', name: 'Return on Capital 5 yrs', field: 'roce5y', source: 'rating', dir: 'above', border: 20, unit: '%' },
+  { id: 'roe5y', name: '5 Year Average ROE', field: 'roe5y', source: 'rating', dir: 'above', border: null, unit: '%' },
+  { id: 'roic5y', name: '5 Year Average ROIC', field: 'roic5y', source: 'rating', dir: 'above', border: null, unit: '%' },
 ];
 
 /** fields where a value of exactly 0 is a gap of the feed, not a number (checked on criteria.json 2026-12-21: no negatives) */
@@ -63,7 +74,7 @@ export function derivedOf(v: Record<string, number | null>): { fcfYield: number 
 
 /** the fields the viewer reads from criteria.json and the values part */
 export const CRITERIA_FIELDS = Array.from(new Set(RATING_SPECS.filter((s) => s.source === 'criteria').map((s) => s.field)));
-export const COMPOUNDERS_FIELDS = Array.from(new Set(RATING_SPECS.filter((s) => s.source === 'compounders').map((s) => s.field)));
+export const COMPOUNDERS_FIELDS = Array.from(new Set(RATING_SPECS.filter((s) => s.source === 'compounders' || s.source === 'rating').map((s) => s.field)));
 
 /** the tunable numbers: a border per criterion id (the owner's or the median is the default), the yellow width and the dark-green share
  *  (shares 0 to 1) and the three cuts of the rating badge colour (0 to 100: dark green from `toneDark`, light green from `toneLight`, yellow from `toneYellow`, red below) */
@@ -110,7 +121,7 @@ export const withTone = (p: RatingParams, key: ToneKey, n: number | null): Ratin
 /** one stock of the universe with the fields the rating reads */
 export interface RatingStock { ticker: string; name: string; sector: string; values: Record<string, number | null> }
 
-/** the stocks out of a parsed criteria.json plus the compounders rows (by ticker); a field a file lacks reads as no data */
+/** the stocks out of a parsed criteria.json plus the compounders rows (by ticker; the values and rating parts joined in one table); a field a file lacks reads as no data */
 export function stocksOf(criteriaJson: unknown, compounders: { fields: string[]; rows: unknown[][] } | null): RatingStock[] {
   const file = parseCriteria(criteriaJson);
   if (!file) return [];

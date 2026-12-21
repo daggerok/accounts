@@ -201,3 +201,23 @@ test('new criteria use the median as border, are left out without data and grow 
   const r = rate(stocks[0]!, stats);
   expect(r.of).toBe(5); // debtToEquity, forwardPe, fcfYield, fcfAboveDividend, cDivCover
 });
+
+test('the ten criteria of the rating part are read from the joined compounders table, a gap is no data and fails', () => {
+  const ids = ['epsGrowthTtm', 'epsGrowthLy', 'netMarginTtm', 'netMargin5y', 'grossMargin5y', 'fcfMargin5y', 'capexToRevenueTtm', 'roce5y', 'roe5y', 'roic5y'];
+  expect(ids.every((id) => RATING_SPECS.find((s) => s.id === id)?.source === 'rating')).toBe(true);
+  expect(RATING_SPECS.find((s) => s.id === 'capexToRevenueTtm')!.dir).toBe('below');
+  expect(RATING_SPECS.find((s) => s.id === 'roe5y')!.border).toBeNull();
+  const json = { schemaVersion: 1, criteriaVersion: 1, generatedAt: 't', asOf: { feed: 't', price: null }, defs: [], stops: [], fields: ['ticker', 'name', 'sector'], rows: [['FAKE1', 'Demo One', 'Tech'], ['FAKE2', 'Demo Two', 'Tech']] };
+  const out = stocksOf(json, { fields: ['ticker', 'roce', ...ids], rows: [['FAKE1', 25, 9, 8, 11, 12, 45, 11, 3, 22, 15, 18]] });
+  expect(out[0]!.values.epsGrowthTtm).toBe(9);
+  expect(out[0]!.values.roic5y).toBe(18);
+  expect(out[1]!.values.epsGrowthTtm).toBeNull();
+  const stats = statsOf(out);
+  const eps = stats.find((s) => s.spec.id === 'epsGrowthTtm')!;
+  expect(eps.border).toBe(7);
+  expect(cellOf(out[0]!.values.epsGrowthTtm, eps)).not.toBeNull();
+  expect(rate(out[1]!, stats).judged.find((j) => j.spec.id === 'epsGrowthTtm')!.cell).toBeNull();
+  expect(rate(out[0]!, stats).checked).toBeGreaterThanOrEqual(11);
+  expect(rate(out[1]!, stats).checked).toBe(0);
+  expect(asRatingParams({ borders: { roe5y: 12, nope: 3 } }).borders).toEqual({ roe5y: 12 });
+});

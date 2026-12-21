@@ -1,11 +1,11 @@
 /// <reference lib="esnext" />
 // The universe of the dividend rating (owner 2026-12-21): the whole `api/stocks/criteria.json` of the Stocks app and, for
-// the criteria it lacks, the `values` part of the data repo compounders-scores, both on the origin https://daggerok.github.io.
+// the criteria it lacks, the `values` and `rating` parts of the data repo compounders-scores (the parts that hold the fields asked, so an older index without `rating` still gives the rest), both on the origin https://daggerok.github.io.
 // Not the held symbols: every stock of the files. Read only while the page is open, at most every 6 hours, the slim result
 // (only the fields the rating reads) kept in the viewer's IndexedDB database `accounts` under its own key. A file that does not
 // answer leaves the earlier copy; nothing at all reads as empty, quietly
 import { joinParts, loadDataset } from 'scores-core/loader';
-import { COMPOUNDERS_ITEM, VALUES_PART } from '../../shared/compounders';
+import { COMPOUNDERS_ITEM } from '../../shared/compounders';
 import { createStore, type Store } from '../../shared/store';
 import { cacheGet, cacheSet } from './cache';
 import { compoundersBases } from './compounders-feed';
@@ -14,7 +14,7 @@ import { FEED_GAP_MS, FEED_RETRY_MS, getJson, type Fetcher } from './feeds';
 import { STOCKS_CRITERIA_URL } from './criteria-feed';
 
 export const RATING_CACHE_KEY = 'dividend-rating';
-export const RATING_CACHE_V = 3;
+export const RATING_CACHE_V = 4;
 export interface RatingState { loadedAt: number; stocks: RatingStock[] }
 
 const here = (): string | undefined => (typeof location !== 'undefined' && /^https?:/.test(location.href) ? location.href : undefined);
@@ -23,9 +23,9 @@ const here = (): string | undefined => (typeof location !== 'undefined' && /^htt
 export async function loadRating(fetcher: Fetcher, now: number, prev: RatingState | null, bases: string[] = compoundersBases()): Promise<RatingState | null> {
   const [json, loaded] = await Promise.all([
     getJson(STOCKS_CRITERIA_URL, fetcher),
-    loadDataset(bases, COMPOUNDERS_ITEM, { parts: [VALUES_PART], fields: COMPOUNDERS_FIELDS }, (u, init) => fetcher(u, { ...init, cache: 'no-cache' }), 30000, here()).catch(() => null),
+    loadDataset(bases, COMPOUNDERS_ITEM, { fields: COMPOUNDERS_FIELDS }, (u, init) => fetcher(u, { ...init, cache: 'no-cache' }), 30000, here()).catch(() => null),
   ]);
-  const stocks = json === undefined ? [] : stocksOf(json, loaded ? joinParts(loaded, [VALUES_PART]) : null);
+  const stocks = json === undefined ? [] : stocksOf(json, loaded ? joinParts(loaded) : null);
   if (!stocks.length) return prev && prev.stocks.length ? { loadedAt: now - FEED_GAP_MS + FEED_RETRY_MS, stocks: prev.stocks } : null;
   return { loadedAt: now, stocks };
 }
