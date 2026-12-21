@@ -1,33 +1,38 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { columnEndClass, columnsOf } from './summary-columns';
+import { columnCountFor, summaryColumns } from './summary-columns';
 
 const ALL = ['balance', 'movers', 'accounts', 'trcheck', 'dividends', 'near52', 'income', 'allocation'];
 
-test('three columns: the cards before Upcoming and Upcoming itself stay in their columns', () => {
-  const cols = columnsOf(ALL, 3);
-  expect(cols).toEqual([['balance', 'movers'], ['accounts', 'trcheck', 'dividends'], ['near52', 'income', 'allocation']]);
+test('three columns keep the desktop layout of the owner', () => {
+  expect(summaryColumns(ALL, 3)).toEqual([['balance', 'movers'], ['accounts', 'trcheck', 'dividends'], ['near52', 'income', 'allocation']]);
 });
 
-test('the place of a card up to Upcoming does not depend on what comes after it', () => {
-  const upTo = (ids: string[], n: 1 | 2 | 3) => columnsOf(ids, n).map((c) => c.filter((id) => ALL.indexOf(id) <= ALL.indexOf('dividends'))).filter((c) => c.length);
+test('two columns end after Upcoming, one column holds all in order', () => {
+  expect(summaryColumns(ALL, 2)).toEqual([['balance', 'movers', 'accounts', 'trcheck', 'dividends'], ['near52', 'income', 'allocation']]);
+  expect(summaryColumns(ALL, 1)).toEqual([ALL]);
+});
+
+test('a card keeps its column when another card is hidden or changes (no height is an input)', () => {
+  const colOf = (cols: string[][], id: string) => cols.findIndex((c) => c.includes(id));
   for (const n of [2, 3] as const) {
-    expect(upTo(ALL.filter((id) => id === 'dividends' || ALL.indexOf(id) < 4 || id === 'income'), n)).toEqual(upTo(ALL, n));
+    for (const hide of ALL.filter((id) => id !== 'movers' && id !== 'dividends')) { // both are always shown: they end the columns
+      const rest = ALL.filter((id) => id !== hide);
+      for (const id of rest) expect(colOf(summaryColumns(rest, n), id)).toBe(colOf(summaryColumns(ALL, n), id));
+    }
   }
 });
 
-test('two columns end after Upcoming, one column never breaks', () => {
-  expect(columnsOf(ALL, 2)).toEqual([['balance', 'movers', 'accounts', 'trcheck', 'dividends'], ['near52', 'income', 'allocation']]);
-  expect(columnsOf(ALL, 1)).toEqual([ALL]);
+test('the rest view (balance, accounts, TR check, allocation hidden) leaves the same columns', () => {
+  expect(summaryColumns(['movers', 'dividends', 'near52', 'income'], 3)).toEqual([['movers'], ['dividends'], ['near52', 'income']]);
 });
 
-test('hidden cards (the rest view) leave the same ends', () => {
-  expect(columnsOf(['movers', 'dividends', 'near52', 'income'], 3)).toEqual([['movers'], ['dividends'], ['near52', 'income']]);
+test('always as many columns as asked, empty ones included', () => {
+  expect(summaryColumns([], 3)).toEqual([[], [], []]);
+  expect(summaryColumns(['movers'], 3)).toEqual([['movers'], [], []]);
 });
 
-test('only movers and dividends carry a column end class', () => {
-  expect(columnEndClass('movers')).toBe('xl:break-after-column');
-  expect(columnEndClass('dividends')).toBe('md:break-after-column');
-  expect(columnEndClass('income')).toBe('');
+test('the column count follows the width', () => {
+  expect([500, 767, 768, 1279, 1280, 1900].map(columnCountFor)).toEqual([1, 1, 2, 2, 3, 3]);
 });
