@@ -7,7 +7,7 @@ import { STEPS, payDatesIn, perPayment } from './dividends';
 
 // The Dividends analytics page (owner 2026-12-21, after Snowball's dividend pages): every number is worked out from what
 // the app already has: the positions (Fidelity's estimated annual income, value, cost basis, pay date and step) and the
-// transactions history (the dividends really paid). No rating, no payout ratio: the app has no data for them. Pure:
+// transactions history (the dividends really paid). No dividend rating here (the Dividend quality card is app/dividend-quality.ts). Pure:
 // ui/DivAnalytics.tsx and its cards only draw
 
 const cents = (n: number): number => Math.round(n * 100) / 100;
