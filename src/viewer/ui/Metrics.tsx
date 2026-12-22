@@ -7,7 +7,7 @@ import type { TxnStore } from '../../shared/transactions';
 import { pickTab } from '../app/alloc-tab';
 import { closes } from '../app/data';
 import { positionsIn } from '../app/derive';
-import { GROWTH_PERIODS, type GrowthPeriod, coveredPeriods, growthIndex, growthStart, periodName, periodTwr } from '../app/growth';
+import { GROWTH_PERIODS, type GrowthPeriod, coveredPeriods, flowsRead, growthIndex, growthStart, noTxnsText, periodName, periodTwr } from '../app/growth';
 import { lang, t } from '../app/i18n';
 import { betaWord, indexReturn, MIN_RETURNS, portfolioPe, portfolioReturns, ratioWord, ratios, riskFreePct, type RatioWord } from '../app/metrics';
 import { fidelityFlows } from '../app/pnl';
@@ -51,8 +51,8 @@ export const Metrics = memo(function Metrics({ ds, accounts, store }: { ds: Data
   const period = pickTab(covered.length ? covered : GROWTH_PERIODS, pr.allocTab['metrics-twr-period'] ?? '1y') as GrowthPeriod;
   const from = points.length ? growthStart(period, last, first) : '';
   const spx = useMemo(() => (from && last ? indexReturn(trSeries(stored, INDEX), from, last) : null), [stored, from, last]);
-  // the money-weighted return needs every deposit and withdrawal: only once the transactions of each shown account were read
-  const read = !!store && numbers.every((n) => !!store.synced[n]);
+  // the returns and the ratios need every deposit and withdrawal (growth.ts flowsRead)
+  const read = flowsRead(store, numbers);
   const twr = useMemo(() => periodTwr(index, from, read), [index, from, read]);
   const money = useMemo(() => (read && from ? portfolioMoney(points, flows, from) : null), [read, points, flows, from]);
   const mine = useMemo(() => (money ? moneyXirr(money) : null), [money]);
@@ -65,12 +65,12 @@ export const Metrics = memo(function Metrics({ ds, accounts, store }: { ds: Data
   const ratio = useMemo(() => ratios(portfolioReturns(points, flows), riskFree), [points, flows, riskFree]);
   const words = WORDS();
   const noHistory = t('Needs the balance history: update the script (the button in the navbar), then open Fidelity once');
-  const noTxns = t('Not enough data: TWR and XIRR need the transactions of every shown account: open Fidelity once and let the script read them');
+  const noTxns = noTxnsText();
   const notEnough = t('Not enough data: a year of daily balances is needed ({n} days read)', { n: ratio.days });
   const save = (v: string) => animate(() => setPrefs({ allocTab: { ...prefs.get().allocTab, 'metrics-twr-period': v } }));
   const ratioCard = (id: 'sharpe' | 'sortino', title: string, hint: string, v: number | null) => (
     <Card id={`metrics-${id}`} title={title} titleHint={hint}>
-      {v === null ? <Empty text={ratio.days < MIN_RETURNS ? notEnough : t('No result: the daily returns of the year have no spread of this kind')} name={`metrics-${id}`} /> : (
+      {!read || v === null ? <Empty text={!read ? noTxns : ratio.days < MIN_RETURNS ? notEnough : t('No result: the daily returns of the year have no spread of this kind')} name={`metrics-${id}`} /> : (
         <div className="flex flex-col gap-4">
           <DivStat name={id} label={words[ratioWord(v)]} value={two(v)} sub={hasCash ? t('Risk-free rate {pct}% a year', { pct: two(riskFree) }) : t('No SPAXX yield read: risk-free rate 0%')} />
           <ScaleBar value={v} min={-1} max={4} ticks={[{ at: 0, label: '0' }, { at: 1, label: '1' }, { at: 2, label: '2' }, { at: 3, label: '3' }]} format={two} name={id} />

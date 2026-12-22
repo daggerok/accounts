@@ -106,11 +106,15 @@ test('XIRR beside the TWR: the period return under a year, a yearly rate from a 
   expect(q('[data-div-stat="xirr"]')!.textContent).toContain('XIRR, a year');
 });
 
-test('TWR and XIRR need the transactions of every shown account; no SPY closes: only the portfolio XIRR', async () => {
+test('the returns and ratios need the transactions of every shown account; no SPY closes: only the portfolio XIRR', async () => {
   await draw(ds(300, true), true, null);
   expect(q('[data-div-stat="twr"]')).toBeNull();
   expect(q('[data-div-stat="xirr"]')).toBeNull();
-  expect(q('[data-empty="metrics-twr"]')!.textContent).toContain('Not enough data: TWR and XIRR need the transactions');
+  expect(q('[data-empty="metrics-twr"]')!.textContent).toContain('Not enough data: the transactions');
+  ['sharpe', 'sortino'].forEach((id) => {
+    expect(q(`[data-div-stat="${id}"]`)).toBeNull();
+    expect(q(`[data-empty="metrics-${id}"]`)!.textContent).toContain('Not enough data: the transactions');
+  });
   await draw(ds(300, true), false);
   expect(q('[data-div-stat="xirr"]')).not.toBeNull();
   expect(q('[data-div-stat="xirr-spy"]')).toBeNull();

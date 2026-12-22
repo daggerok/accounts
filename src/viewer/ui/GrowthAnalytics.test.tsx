@@ -6,6 +6,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import type { Account, Dataset, Position } from '../../shared/model';
+import type { TxnStore } from '../../shared/transactions';
 
 beforeAll(() => {
   GlobalRegistrator.register({ url: 'http://localhost:1239/' });
@@ -28,7 +29,8 @@ const make = (h: unknown) => ({ version: 1, builtAt: 't', asOf: null, accounts: 
 ] }) as unknown as Dataset;
 const q = (sel: string) => document.querySelector<HTMLElement>(sel);
 
-async function draw(ds: Dataset) {
+const synced: TxnStore = { version: 1, at: 't', synced: { [demo.number]: '2026-12-01' }, rows: [] };
+async function draw(ds: Dataset, store: TxnStore | null = synced) {
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { setPrefs } = await import('../app/prefs');
@@ -37,7 +39,7 @@ async function draw(ds: Dataset) {
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
   roots.push(root);
-  await act(async () => root.render(<GrowthAnalytics ds={ds} accounts={[demo]} store={null} />));
+  await act(async () => root.render(<GrowthAnalytics ds={ds} accounts={[demo]} store={store} />));
 }
 const pill = (card: string, text: string) => Array.from(document.querySelectorAll<HTMLElement>(`[data-card="${card}"] button`)).find((b) => b.textContent === text)!;
 
@@ -65,6 +67,13 @@ test('the period pill changes the value card; the list shows the same tiles and 
 test('with no balance history the three history cards say what they need and the map still draws', async () => {
   await draw(make(undefined));
   ['growth-value', 'growth-performance', 'growth-returns'].forEach((id) => expect(q(`[data-empty="${id}"]`)).not.toBeNull());
+  expect(q('[data-tile="AAAA"]')).not.toBeNull();
+});
+
+test('without the transactions the three history cards give no number and the map still draws', async () => {
+  await draw(make(history), null);
+  ['growth-value', 'growth-performance', 'growth-returns'].forEach((id) => expect(q(`[data-empty="${id}"]`)!.textContent).toContain('Not enough data: the transactions'));
+  expect(q('[data-div-stat="value"]')).toBeNull();
   expect(q('[data-tile="AAAA"]')).not.toBeNull();
 });
 
