@@ -317,8 +317,10 @@ export function App() {
           cards (and left of them if chosen), like the bars of the tables, for the seconds chosen in ⚙️ Settings (owner
           2026-12-03: "vertical scroll is hiding too fast and its not in a mid of here", "our configuration should be
           applied to the whole site and all its pages"); the browser's own bar stood at the window's edge and a Mac hid it
-          after a second. The cards end on the navbar's line, the frame of the bars is the tabs panel */}
-      <div ref={scrollBox} className={flow ? 'flex-none px-4' : 'scrollbar-hidden min-h-0 flex-1 overflow-y-auto px-4 lg:px-6'} data-scroll>
+          after a second. The cards end on the navbar's line, the frame of the bars is the tabs panel.
+          `relative`: an absolute child (an sr-only word) with no positioned parent is placed against the document, not
+          clipped by this box, and the whole window then scrolls past the footer into a blank screen (owner 2026-12-21) */}
+      <div ref={scrollBox} className={`relative ${flow ? 'flex-none px-4' : 'scrollbar-hidden min-h-0 flex-1 overflow-y-auto px-4 lg:px-6'}`} data-scroll>
           {/* the page tabs get a panel of their own under the navbar, in its look (owner 2026-11-24: "lets add same panel as
               our navbar, but it will contains only tabs"): the tabs on the left, our read time on the right ("As of": Fidelity's
               own keeps the page load time after Refresh Positions); the gap above is the gutter, like between the cards, and it is
