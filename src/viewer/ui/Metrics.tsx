@@ -1,13 +1,12 @@
 /// <reference lib="esnext" />
 import { memo, useMemo } from 'react';
 import { closeSymbol } from '../../shared/closes';
-import { combine } from '../../shared/history';
+import { combine, dayGap } from '../../shared/history';
 import type { Account, Dataset } from '../../shared/model';
 import type { TxnStore } from '../../shared/transactions';
 import { pickTab } from '../app/alloc-tab';
 import { closes } from '../app/data';
 import { positionsIn } from '../app/derive';
-import { signedPct } from '../app/format';
 import { GROWTH_PERIODS, coveredPeriods, growthIndex, growthStart, indexChange, periodName, pointsFrom, rebase, type GrowthPeriod } from '../app/growth';
 import { lang, t } from '../app/i18n';
 import { betaWord, indexReturn, MIN_RETURNS, portfolioPe, portfolioReturns, ratioWord, ratios, riskFreePct, type RatioWord } from '../app/metrics';
@@ -15,15 +14,18 @@ import { fidelityFlows } from '../app/pnl';
 import { prefs, setPrefs } from '../app/prefs';
 import { accountBetas, portfolioBeta } from '../app/summary';
 import { trSeries } from '../app/total-return';
+import { moneyXirr, portfolioMoney, sameMoneyXirr, type Xirr } from '../app/xirr';
 import { animate } from './animate';
 import { Card } from './Card';
+import { PAGE_END } from './CardRow';
 import { DivStat } from './DivStat';
 import { Empty } from './Empty';
 import { Pills } from './Pills';
+import { ReturnRow } from './ReturnRow';
 import { ScaleBar } from './ScaleBar';
 import { usePrefs, useStore } from './useStore';
 
-// The Metrics page (owner 2026-12-21, after Snowball): Portfolio TWR, P/E, Volatility (beta), Sharpe and Sortino, each a
+// The Metrics page (owner 2026-12-21, after Snowball): Portfolio TWR with the XIRR, P/E, Volatility (beta), Sharpe and Sortino, each a
 // card with the number, a word and a scale with the portfolio's mark. Every number comes from what the app already has
 // (app/metrics.ts); what it cannot give shows an empty state saying what is missing, never a made-up number. The index
 // series for the S&P 500 is the stored closes of SPY when the owner's transactions have that ticker, else none
@@ -50,6 +52,12 @@ export const Metrics = memo(function Metrics({ ds, accounts, store }: { ds: Data
   const from = points.length ? growthStart(period, last, first) : '';
   const twr = useMemo(() => indexChange(rebase(pointsFrom(index, from))), [index, from]);
   const spx = useMemo(() => (from && last ? indexReturn(trSeries(stored, INDEX), from, last) : null), [stored, from, last]);
+  // the money-weighted return needs every deposit and withdrawal: only once the transactions of each shown account were read
+  const read = !!store && numbers.every((n) => !!store.synced[n]);
+  const money = useMemo(() => (read && from ? portfolioMoney(points, flows, from) : null), [read, points, flows, from]);
+  const mine = useMemo(() => (money ? moneyXirr(money) : null), [money]);
+  const inSpy = useMemo(() => (money ? sameMoneyXirr(money, trSeries(stored, INDEX)) : null), [money, stored]);
+  const xirrLabel = (x: Xirr): string => (x.annual ? t('XIRR, a year') : t('XIRR over {n} days, not a yearly rate', { n: x.days }));
   const pe = useMemo(() => portfolioPe(ps), [ps]);
   const beta = useMemo(() => portfolioBeta(accounts, accountBetas(ps, accounts, ds.betas)), [accounts, ps, ds.betas]);
   const riskFree = useMemo(() => riskFreePct(ps), [ps]);
@@ -70,20 +78,24 @@ export const Metrics = memo(function Metrics({ ds, accounts, store }: { ds: Data
     </Card>
   );
   return (
-    <div className="grid items-stretch gap-x-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-x-6" data-metrics>
-      <Card id="metrics-twr" title={t('Portfolio TWR')} titleHint={t('The time-weighted return of the shown accounts over the period: the money put in or taken out is not counted as a result. The S&P 500 beside it is the price change of SPY from the closes the app stores, shown only when it stores them for the whole period; no dividends in it')}
+    <div className={`grid grid-cols-[minmax(0,1fr)] items-stretch gap-x-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-x-6 ${PAGE_END}`} data-metrics>
+      {/* the whole width (owner 2026-12-22: "portfolio twr plate must be full width ... other 4 panels will be just below it") */}
+      <div className="flex flex-col lg:col-span-2">
+      <Card id="metrics-twr" title={t('Portfolio TWR')} titleHint={`${t('The time-weighted return of the shown accounts over the period: the money put in or taken out is not counted as a result. The S&P 500 beside it is the price change of SPY from the closes the app stores, shown only when it stores them for the whole period; no dividends in it')}\n${t('XIRR is the money-weighted return: the one rate at which the balance at the start, every deposit and withdrawal on its day and the balance now add up. Big deposits before a fall pull it under the TWR, before a rise push it over. A year or longer it is a yearly rate, in a shorter period the return of the period; the label says which. Beside it the same money on the same days put into SPY (price only, no dividends)')}`}
         lead={covered.length ? <Pills items={covered} value={period} label={t('Period')} labelOf={periodName} onChange={save} /> : undefined}>
         {twr === null ? <Empty text={noHistory} name="metrics-twr" /> : (
           <div className="flex flex-col gap-4">
-            <div className="grid grid-cols-3 gap-4">
-              <DivStat name="twr" label={t('Portfolio')} value={<span className={twr < 0 ? 'loss' : 'gain'}>{signedPct(twr)}</span>} />
-              {spx !== null && <DivStat name="spx" label={t('S&P 500 (SPY price)')} value={<span className={spx < 0 ? 'loss' : 'gain'}>{signedPct(spx)}</span>} />}
-              {spx !== null && <DivStat name="diff" label={t('Difference')} value={<span className={twr - spx < 0 ? 'loss' : 'gain'}>{signedPct(twr - spx)}</span>} />}
+            <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
+              <ReturnRow name="twr" label={t('TWR over the period')} value={twr} indexName="spx" indexLabel={t('S&P 500 (SPY price)')} index={spx} diffName="diff" days={dayGap(from, last)} />
+              {mine ? <ReturnRow name="xirr" label={xirrLabel(mine)} value={mine.pct} indexName="xirr-spy" indexLabel={t('The same money in SPY')} index={inSpy?.pct ?? null} diffName="xirr-diff" />
+                : <Empty text={read ? t('No XIRR: no single rate fits the money moved in this period') : t('XIRR needs the transactions of every shown account: open Fidelity once and let the script read them')} name="metrics-xirr" />}
             </div>
+            {spx !== null && mine && !inSpy && <Empty text={t('No XIRR of the same money in SPY: a close of SPY is missing on a day the money moved, or the withdrawals took out more than SPY would have held')} name="metrics-xirr-spy" />}
             {spx === null && <Empty text={t('No S&P 500 series: the app stores no closes of SPY for this period, so there is no comparison')} name="metrics-spx" />}
           </div>
         )}
       </Card>
+      </div>
       <Card id="metrics-pe" title={t('Portfolio P/E')} titleHint={t('The P/E of the stocks you hold, averaged by their value. A stock with no positive P/E (no profit, or none read) is left out. Funds and cash are not counted')}>
         {pe.pe === null ? <Empty text={pe.total ? t('No P/E read for any of the {n} stocks', { n: pe.total }) : t('No stocks')} name="metrics-pe" /> : (
           <div className="flex flex-col gap-4">

@@ -8,7 +8,7 @@ import { ICON_BUTTON, ResetIcon, SlidersIcon } from './icons';
 import type { Account, Dataset, Position } from '../../shared/model';
 import { isOne, kindCounts, positionsIn, securities } from '../app/derive';
 import { cashFound } from '../app/cash-search';
-import { isCandleKey, isRangeKey, positionColumn, sortPositions, trPeriodOf } from '../app/position-columns';
+import { isCandleKey, isDgrKey, isRangeKey, positionColumn, ratePeriodOf, sortPositions, trPeriodOf } from '../app/position-columns';
 import { TR_PERIODS, trCloseOn, trIndex, trSymbol, withTr } from '../app/total-return';
 import { trCheck, withTrOff } from '../app/tr-check';
 import { RANGES, withRanges } from '../app/price-ranges';
@@ -54,6 +54,7 @@ import { isComputedKey } from '../../shared/compounder-score';
 import { hasKeepNa, hideNewKeys, isBuyKey } from '../../shared/criteria-columns';
 import { COMPOUNDERS, COMPOUNDERS_CHECK_MS, withCompounders } from '../app/compounders-feed';
 import { ANNUAL, heldStocks, withAnnual } from '../app/annual-feed';
+import { DPS, withDps } from '../app/dps-feed';
 import { withBeta } from '../app/beta-of';
 import { compounderCols } from './compounder-cols';
 import { isCsKey } from '../../shared/compounders';
@@ -238,6 +239,8 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   useFeed(COMPOUNDERS, showCols || csTurnedOn || inUse(isCsKey), held, COMPOUNDERS_CHECK_MS, true);
   // the annual numbers of the held stocks (app/annual-feed.ts): read only while a fundamentals rule is applied or being edited
   const stocksHeld = useMemo(() => heldStocks(ds.positions), [ds.positions]);
+  // the yearly dividends of the held stocks (app/dps-feed.ts): only while a DGR column is used
+  const dpsState = useFeed(DPS, inUse(isDgrKey), stocksHeld);
   const annualState = useFeed(ANNUAL, ruleNeeds.indexOf('annual') >= 0, stocksHeld);
   // ↻ in the columns window reads the compounder data again at once, whatever the version says (owner 2026-12-12)
   const csBusy = useStore(COMPOUNDERS.busy);
@@ -260,7 +263,9 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   const closesStore = useStore(closes);
   const closeOf = useMemo(() => trCloseOn(closesStore, trIndexed), [closesStore, trIndexed]);
   const trPeriods = useMemo(() => TR_PERIODS.filter((p) => inUse((k) => trPeriodOf(k) === p)), [colKeys, pr.sort.key, pr.filters]);
-  const all = useMemo(() => withTr(withBeta(withAnnual(withCompounders(withBuy(candled, buyState, language), csState), annualState), ds.betas), trIndexed, (p) => new Set([p.account]), trPeriods, candleToday(), closeOf), [candled, buyState, language, csState, annualState, ds.betas, trIndexed, trPeriods, closeOf]);
+  // XIRR and TWR of a period only while one of its columns is used
+  const ratePeriods = useMemo(() => TR_PERIODS.filter((p) => inUse((k) => ratePeriodOf(k) === p)), [colKeys, pr.sort.key, pr.filters]);
+  const all = useMemo(() => withTr(withBeta(withDps(withAnnual(withCompounders(withBuy(candled, buyState, language), csState), annualState), dpsState), ds.betas), trIndexed, (p) => new Set([p.account]), trPeriods, candleToday(), closeOf, ratePeriods), [candled, buyState, language, csState, annualState, dpsState, ds.betas, trIndexed, trPeriods, ratePeriods, closeOf]);
   useFeedless(held, rangesState, candlesState);
   const several = accounts.length > 1;
   // the positions bought or sold today by the New York day (shared/trades-today.ts), from the same transactions as the TR cells
@@ -288,7 +293,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
     });
     return off;
   }, [trPeriods, txns, ds.positions, ds.history, ds.performance, accounts, trIndexed, closeOf]);
-  const rows = useMemo((): Position[] => withTrOff(merging ? withTr(mergePositions(all, accounts), trIndexed, () => shownSet, trPeriods, candleToday(), closeOf) : all, trOffBy), [all, accounts, merging, trIndexed, shownSet, trPeriods, closeOf, trOffBy]);
+  const rows = useMemo((): Position[] => withTrOff(merging ? withTr(mergePositions(all, accounts), trIndexed, () => shownSet, trPeriods, candleToday(), closeOf, ratePeriods) : all, trOffBy), [all, accounts, merging, trIndexed, shownSet, trPeriods, ratePeriods, closeOf, trOffBy]);
   // the Symbol column and every column of the table, also the hidden ones: a filter keeps working when its column is
   // switched off, as in the investments apps (Clear filters and its number tell that one is on)
   const everyKeys = every.map((c) => c.key).join(',');

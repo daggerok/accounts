@@ -4,7 +4,7 @@
 import { expect, test } from 'bun:test';
 import type { Position } from '../../shared/model';
 import type { Txn } from '../../shared/transactions';
-import { byStatus, calendarPayments, clampOffset, dayPayments, monthGrid, monthSums, openMonth, slotOf, stats, stepMonth, yearMonths } from './dividend-calendar';
+import { byStatus, calendarPayments, clampOffset, dayPayments, monthGrid, monthSums, openMonth, stats, stepMonth, yearMonths } from './dividend-calendar';
 
 const pos = (symbol: string, extra: Partial<Position>): Position => ({ account: 'X00001111', kind: 'position', symbol, description: `Demo ${symbol}`, fields: {}, ...extra });
 const tx = (p: Partial<Txn>): Txn => ({ account: 'X00001111', date: '2026-12-10', mnemonic: 'DIV', cat: 'DV', sub: 'VP', dir: 'D', symbol: 'AAAA', qty: 0, net: 10, desc: 'DIVIDEND RECEIVED', cancelled: false, ...p } as Txn);
@@ -73,9 +73,4 @@ test('dayPayments sums each day of the month; stepMonth and openMonth stay in th
   expect(stepMonth('2026-12', 1, months)).toBe('2027-01');
   expect(openMonth(today, months)).toBe('2026-12');
   expect(openMonth(today, yearMonths(today, 6))).toBe('2027-06');
-});
-
-test('slotOf: one of the seven colours, the same for the same symbol', () => {
-  expect(slotOf('AAAA')).toBe(slotOf('AAAA'));
-  ['AAAA', 'BBBB', 'ZZZZZ', 'X'].forEach((s) => { expect(slotOf(s)).toBeGreaterThanOrEqual(1); expect(slotOf(s)).toBeLessThanOrEqual(7); });
 });

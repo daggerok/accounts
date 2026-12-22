@@ -7,7 +7,7 @@ import { expect, test } from 'bun:test';
 import type { Txn } from '../../shared/transactions';
 import type { Position } from '../../shared/model';
 import { ALL_PERIODS } from '../../shared/history';
-import { TR_PERIODS, trBaseDay, trDq, trIndex, trIsMove, trKey, trLedger, trMergerFrom, trRowKind, trSplitFactor, trSplits, trTotal, totalReturn, withTr, type TrCell, type TrPeriod } from './total-return';
+import { TR_PERIODS, trBaseDay, trDq, trIndex, trIsMove, trKey, trLedger, trMergerFrom, trRowKind, trSplitFactor, trSplits, trTotal, totalReturn, withTr, xirrTotal, type TrCell, type TrPeriod } from './total-return';
 
 const today = '2026-12-14';
 const tx = (p: Partial<Txn>): Txn => ({ account: 'A', date: '', mnemonic: '', cat: '', sub: '', dir: '', symbol: 'DEMO', qty: 0, net: 0, desc: '', cancelled: false, ...p });
@@ -385,4 +385,79 @@ test('S9: a split of the old security inside a carried merger', () => {
   expect([c.usd, c.merger?.carried]).toEqual([300, true]);
   expect(c.base).toBeCloseTo(942.8571, 3);
   expect(c.pct).toBeCloseTo(31.8182, 3);
+});
+
+// XIRR and TWR of a cell (owner 2026-12-22), made-up rows
+const rated = (rows: Txn[], qty: number, value: number, period: TrPeriod, closes: Closes = {}, day = today) =>
+  totalReturn({ symbol: 'DEMO', rows: trLedger(rows, new Set(['A']), day), qty, value, period, today: day, closeOn: (_s, d) => closes[d] ?? null, splits: trSplits(rows, 'DEMO', day), rates: true }).rates!;
+
+test('R1: the rates only when asked; one buy held a year: XIRR = TWR = the price change', () => {
+  const rows = [buy('2025-12-14', 10, -1000)];
+  expect(run(rows, 10, 1100, 'All').rates).toBeUndefined();
+  const r = rated(rows, 10, 1100, 'All');
+  expect(r.xirr!.annual).toBe(true);
+  expect(r.xirr!.pct).toBeCloseTo(10, 6);
+  expect(r.twr!).toBeCloseTo(10, 9);
+  expect(r.days).toBe(365);
+});
+
+test('R2: a big buy at the top: TWR keeps the ticker\'s own 0%, XIRR shows the loss of the money', () => {
+  // 1 share at 100, 9 more at 200, the price back at 100: 1900 paid, 1000 left
+  const r = rated([buy('2025-12-14', 1, -100), buy('2026-06-14', 9, -1800)], 10, 1000, 'All');
+  expect(r.twr!).toBeCloseTo(0, 9);
+  expect(r.xirr!.pct).toBeLessThan(-50);
+});
+
+test('R3: a dividend is a result of the ticker, over the value of the shares on its day; reinvested priced by the reinvestment', () => {
+  // 10 shares, 20 dollars at a price of 100 = 2% on top of 10%
+  expect(rated([buy('2025-12-14', 10, -1000), div('2026-06-15', 20)], 10, 1100, 'All', { '2026-06-15': 100 }).twr!).toBeCloseTo(12.2, 9);
+  // the same reinvested at 100 needs no close: 10.2 shares now worth 110 each
+  expect(rated([buy('2025-12-14', 10, -1000), div('2026-06-15', 20), rin('2026-06-15', 0.2, -20)], 10.2, 1122, 'All').twr!).toBeCloseTo(12.2, 9);
+  // no price on the day: no TWR and the day is named, the XIRR stays
+  const none = rated([buy('2025-12-14', 10, -1000), div('2026-06-15', 20)], 10, 1100, 'All');
+  expect(none).toMatchObject({ twr: null, twrWhy: 'noClose', twrDay: '2026-06-15' });
+  expect(none.xirr!.pct).toBeGreaterThan(12);
+});
+
+test('R4: a period inside the holding starts at the close of its base day; a younger holding at its first buy, under a year not annual', () => {
+  const rows = [buy('2024-01-10', 10, -500), sell('2026-03-02', -5, 600)];
+  const r = rated(rows, 5, 660, '1Y', { '2025-12-14': 110 });
+  expect(r.twr!).toBeCloseTo(20, 9); // 132 over 110, the sale moves nothing
+  expect(r.money).toEqual([{ date: '2025-12-14', net: -1100 }, { date: '2026-03-02', net: 600 }, { date: today, net: 660 }]);
+  const young = rated([buy('2026-09-05', 10, -1000)], 10, 1050, '1Y');
+  expect(young.xirr).toMatchObject({ annual: false, days: 100 });
+  expect(young.xirr!.pct).toBeCloseTo(5, 6);
+  expect(young.twr!).toBeCloseTo(5, 9);
+});
+
+test('R5: a stock split changes nothing: 10 shares at 100, two for one, 20 at 55 = 10%; a dividend before it counts on the old shares', () => {
+  expect(rated([buy('2025-12-14', 10, -1000), dst('2026-06-01', 10)], 20, 1100, 'All').twr!).toBeCloseTo(10, 9);
+  // the closes are split-adjusted: 50 on the day of the dividend = 100 then
+  expect(rated([buy('2025-12-14', 10, -1000), div('2026-03-02', 20), dst('2026-06-01', 10)], 20, 1100, 'All', { '2026-03-02': 50 }).twr!).toBeCloseTo(12.2, 9);
+});
+
+test('R6: no made-up numbers: a merger or an unknown corporate action has no TWR, a cell with no total return has no rates at all', () => {
+  const cellOf = (rows: Txn[], qty: number, value: number) => totalReturn({ symbol: 'DEMO', rows: trLedger(rows, new Set(['A']), today), qty, value, period: 'All', today, closeOn: () => null, rates: true });
+  const merged = cellOf(chained(M3), 8, 1000);
+  expect(merged.why).toBe('ok');
+  expect(merged.rates).toMatchObject({ twr: null, twrWhy: 'merger', twrDay: '2026-06-01' });
+  expect(merged.rates!.xirr).not.toBeNull();
+  expect(cellOf([buy('2026-02-02', 10, -1000), split('2026-06-01', 10)], 20, 1200).rates).toMatchObject({ twr: null, twrWhy: 'corporate' });
+  expect(cellOf([buy('2026-02-02', 10, -1000)], 12, 1200)).toMatchObject({ why: 'qty', usd: null }); // the shares do not add up
+  expect(cellOf([buy('2026-02-02', 10, -1000)], 12, 1200).rates).toBeUndefined();
+  expect(cellOf([xin('2026-02-02', 10)], 10, 1200)).toMatchObject({ why: 'inkind' }); // moved in with no price
+});
+
+test('R7: xirrTotal puts the money of the lines together, never an average of the rates', () => {
+  const a = rated([buy('2025-12-14', 10, -1000)], 10, 1100, 'All');
+  const b = rated([buy('2025-12-14', 10, -3000)], 10, 2700, 'All');
+  expect(xirrTotal([{ rates: a }, undefined, { rates: b }])!.pct).toBeCloseTo(-5, 6); // 4000 -> 3800
+  expect(xirrTotal([undefined, {}])).toBeNull();
+});
+
+test('R8: withTr works the rates out only for the periods asked', () => {
+  const p = { account: 'A', kind: 'position', symbol: 'DEMO', description: '', quantity: 10, currentValue: 1100, fields: {} } as Position;
+  const [out] = withTr([p], trIndex([buy('2025-12-14', 10, -1000)]), () => new Set(['A']), ['1Y', 'All'], today, () => 100, ['All']);
+  expect(out!.tr!.All!.rates).toBeDefined();
+  expect(out!.tr!['1Y']!.rates).toBeUndefined();
 });

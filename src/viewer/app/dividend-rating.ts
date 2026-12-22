@@ -203,19 +203,8 @@ export function rate(stock: RatingStock, stats: readonly Stat[], params: RatingP
 
 export const rateAll = (stocks: readonly RatingStock[], params: RatingParams = DEFAULT_PARAMS): RatedStock[] => { const stats = statsOf(stocks, params); return stocks.map((s) => rate(s, stats, params)); };
 
-export type SortKey = 'rating' | 'company' | 'sector' | 'dividendYield' | 'dividendGrowth5y' | 'dividendStreak';
-/** the table order: a missing number goes last whichever way; ties by ticker */
-export function sortRated(rows: readonly RatedStock[], key: SortKey, dir: 1 | -1): RatedStock[] {
-  const text = (r: RatedStock): string => (key === 'company' ? r.ticker : r.sector).toLowerCase();
-  const num = (r: RatedStock): number | null => (key === 'rating' ? r.rating : r.values[key] ?? null);
-  const textual = key === 'company' || key === 'sector';
-  return rows.slice().sort((a, b) => {
-    if (textual) { const c = text(a).localeCompare(text(b)) * dir; return c || a.ticker.localeCompare(b.ticker); }
-    const x = num(a); const y = num(b);
-    if (x === null || y === null) return x === y ? a.ticker.localeCompare(b.ticker) : x === null ? 1 : -1;
-    return (x - y) * dir || a.ticker.localeCompare(b.ticker);
-  });
-}
+/** the table's own order, the best rating first; ties by ticker. Any other order is the table's (ui/useTypedTable.ts) */
+export const byRating = (rows: readonly RatedStock[]): RatedStock[] => rows.slice().sort((a, b) => b.rating - a.rating || a.ticker.localeCompare(b.ticker));
 
 /** the rows left by the search (ticker or name) and the Sector choice ('' = all; a missing one is '-') */
 export function filterRated(rows: readonly RatedStock[], f: { search: string; sector: string }): RatedStock[] {

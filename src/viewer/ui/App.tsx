@@ -382,7 +382,9 @@ export function App() {
         {/* no data: nothing here (owner 2026-11-23: a "no data yet" card is useless), 🚀 in the navbar leads to the setup;
             the notifications map shows with or without data (a first setup has notices too) */}
         {have || view.kind === 'notices' ? (
-          <div className="flex flex-col">
+          // clip: the padding under the last card's slot hangs below the page's end (PAGE_END in ui/CardRow.tsx) and the box would
+          // still scroll over it, so the last card stopped two gutters above the window's bottom, not one (owner 2026-12-21)
+          <div className="flex flex-col overflow-y-clip">
             {/* the cards start one gutter below the tabs panel */}
             <main id={TAB_PANEL} role="tabpanel" aria-labelledby={open ? `tab-${open}` : undefined} aria-label={open ? undefined : view.kind === 'notices' ? t('Notifications map') : t('Site map')} className="flex flex-col pt-4 lg:pt-6" data-tab={open ?? view.kind} data-view={view.kind}>
               <ErrorBoundary resetKey={`${ds?.builtAt ?? ''}|${adp?.at ?? ''}|${view.kind}|${open ?? ''}`}>

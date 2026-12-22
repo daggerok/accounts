@@ -21,6 +21,8 @@ describe('activePart', () => {
     expect(activePart([-500, 400], false, true)).toBe(0);
     expect(activePart([-900, 0], false, true)).toBe(1);
     expect(activePart([-1200, -300], false, true)).toBe(1);
+    expect(activePart([-900, 0.6], false, true)).toBe(1);
+    expect(activePart([-900, 1.5], false, true)).toBe(0);
   });
   test('the end of a scrolled page is the last part even when it is short', () => expect(activePart([-800, 200], true, true)).toBe(1));
   test('a page that is not scrolled stays on the first part even when everything fits', () => expect(activePart([0, 300], true, false)).toBe(0));

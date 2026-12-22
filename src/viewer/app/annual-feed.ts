@@ -69,7 +69,7 @@ export async function annualOf(symbol: string, fetcher: CoreFetcher, bases: stri
 }
 
 /** `run` over the items, at most `limit` at a time, the answers in the order of the items */
-async function pooled<T, R>(items: readonly T[], limit: number, run: (x: T) => Promise<R>): Promise<R[]> {
+export async function pooled<T, R>(items: readonly T[], limit: number, run: (x: T) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length);
   let next = 0;
   const worker = async (): Promise<void> => {
@@ -140,12 +140,13 @@ export function annualFromJson(text: string | null): AnnualState | null {
 }
 
 /** the live state, the shape the hook of the other feeds uses (ui/useFeed.ts): a store, filled from the cache once a page, then by reads when due */
-export interface AnnualFeed { store: Store<AnnualState | null>; restore: () => Promise<void>; ensure: (symbols: string[], fetcher?: Fetcher, now?: number) => Promise<void> }
-export function createAnnualFeed(bases: () => string[] = compoundersBases): AnnualFeed {
-  const store = createStore<AnnualState | null>(null);
+export interface DailyFeed<S> { store: Store<S | null>; restore: () => Promise<void>; ensure: (symbols: string[], fetcher?: Fetcher, now?: number) => Promise<void> }
+/** a feed of one file a held stock, read once a day: the annual numbers here, the yearly dividends in app/dps-feed.ts */
+export function createDailyFeed<S extends { loadedAt: number; asked: string[]; entries: Record<string, unknown> }>(f: { key: string; what: string; load: (symbols: string[], fetcher: Fetcher, now: number, prev: S | null) => Promise<S>; toJson: (s: S) => string; fromJson: (text: string | null) => S | null }): DailyFeed<S> {
+  const store = createStore<S | null>(null);
   let restoring: Promise<void> | null = null;
   const restore = (): Promise<void> => {
-    if (!restoring) restoring = cacheGet(ANNUAL_CACHE_KEY).then((raw) => { const s = annualFromJson(raw); if (s && !store.get()) store.set(s); }, () => undefined);
+    if (!restoring) restoring = cacheGet(f.key).then((raw) => { const s = f.fromJson(raw); if (s && !store.get()) store.set(s); }, () => undefined);
     return restoring;
   };
   let loading: Promise<void> | null = null;
@@ -153,16 +154,18 @@ export function createAnnualFeed(bases: () => string[] = compoundersBases): Annu
     await restore();
     if (loading || !annualToRead(store.get(), symbols, now).length) return loading ?? undefined;
     const before = store.get();
-    loading = loadAnnual(symbols, fetcher, now, before, bases()).then((s) => {
+    loading = f.load(symbols, fetcher, now, before).then((s) => {
       if (s === before) return;
-      console.info(`accounts feeds: annual numbers of ${Object.keys(s.entries).length} of ${symbols.length} held stocks`);
+      console.info(`accounts feeds: ${f.what} of ${Object.keys(s.entries).length} of ${symbols.length} held stocks`);
       store.set(s);
-      void cacheSet(ANNUAL_CACHE_KEY, annualToJson(s));
+      void cacheSet(f.key, f.toJson(s));
     }).catch(() => undefined).finally(() => { loading = null; });
     return loading;
   };
   return { store, restore, ensure };
 }
+export const createAnnualFeed = (bases: () => string[] = compoundersBases): DailyFeed<AnnualState> =>
+  createDailyFeed<AnnualState>({ key: ANNUAL_CACHE_KEY, what: 'annual numbers', load: (symbols, fetcher, now, prev) => loadAnnual(symbols, fetcher, now, prev, bases()), toJson: annualToJson, fromJson: annualFromJson });
 export const ANNUAL = createAnnualFeed();
 
 /** the positions with the annual numbers of their stock put on; the same array back when the state is empty */

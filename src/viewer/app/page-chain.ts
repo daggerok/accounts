@@ -14,14 +14,14 @@ export const chainOf = (visible: readonly Page[], chain: readonly Page[] = CHAIN
 /**
  * The part that is on screen (scroll-spy). `tops` are the distances, in pixels, of the top of each part from the reading
  * line under the tabs (negative: the part's top is already above the line), in the order of the parts. The active part is
- * the last one whose top has reached the line; at the very end of a scrolled page it is the last part, so a short last part
+ * the last one whose top has reached the line (or stops less than a pixel short of it: a scroll lands on whole pixels); at the very end of a scrolled page it is the last part, so a short last part
  * still lights its tab. A page that is not scrolled is on its first part
  */
 export function activePart(tops: readonly number[], atEnd: boolean, scrolled: boolean): number {
   if (tops.length === 0) return -1;
   if (atEnd && scrolled) return tops.length - 1;
   let at = 0;
-  for (let i = 0; i < tops.length; i++) if (tops[i] <= 0) at = i;
+  for (let i = 0; i < tops.length; i++) if (tops[i] <= 1) at = i;
   return at;
 }
 

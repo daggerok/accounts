@@ -2,10 +2,12 @@
 // The words of the TR columns (plan personal-perf-columns section 7.4): the names, the header hints and the cell
 // tooltips, functions so a switch of the language takes effect (like RANGE_HINT() in ui/RangeHints.ts). Every t() key is
 // a plain literal (i18n.test.ts)
-import type { Position } from '../../shared/model';
+import type { Position, TrCellLike } from '../../shared/model';
 import { periodLabel } from '../../shared/history';
 import type { TrPeriod } from '../app/total-return';
 import { t } from '../app/i18n';
+import type { RateKind } from '../app/rate-text';
+import { isAnnual, perYear } from '../app/xirr';
 import { qty, signedPct, signedUsd, siteDate, usd } from '../app/format';
 
 /** the column name: Summary's chip text of the period plus the suffix (as the chip of the balance chart, ui/BalanceChart.tsx) */
@@ -47,6 +49,46 @@ function trPeriodHint(period: Exclude<TrPeriod, 'All'>, unit: 'pct' | 'usd'): st
     : t('{name}: the same result {span} as a percent of your own money at work in the ticker: its value at the start plus each buy for the part of the period it was in, minus each sale the same way (Modified Dietz); dividends are a result, also when reinvested. Counts from the first buy when you hold the ticker for less than the period. Not annualized', { name, span });
 }
 
+/** the first line of a cell's tooltip: the day the number counts from and what stands there */
+function sinceLine(c: TrCellLike): string {
+  const m = c.merger;
+  const held = c.clamped ? undefined : c.held;
+  return held
+    ? t('since the close of {date}: {shares} shares at {close} = {start}', { date: siteDate(c.from ?? undefined), shares: qty(held.shares), close: usd(held.close), start: usd(c.parts?.start) })
+    : m && !m.carried && c.from === m.day
+      ? t('since {date}, the day the shares came from a merger', { date: siteDate(m.day) })
+      : t('since {date}, the first buy of this holding', { date: siteDate(c.from ?? undefined) });
+}
+
+/** the name of an XIRR or TWR column ("3Y XIRR %") and the same spelled out for the columns window */
+export const rateLabel = (period: TrPeriod, kind: RateKind): string => `${period === 'All' ? t('All') : periodLabel(period)} ${kind === 'xirr' ? 'XIRR' : 'TWR'} %`;
+export const rateFullLabel = (period: TrPeriod, kind: RateKind): string => `${rateLabel(period, kind)} (${kind === 'xirr' ? t('money-weighted') : t('time-weighted')})`;
+export function RATE_HINT(period: TrPeriod, kind: RateKind): string {
+  const name = rateFullLabel(period, kind);
+  const span = period === 'All' ? t('since the first buy of the shares you still hold') : TR_SPAN()[period];
+  return kind === 'xirr'
+    ? t('{name}: the yearly rate your own money earned in this ticker {span}: its value at the start and each buy as money put in on its day, each sale, dividend and the value now as money got back, and the one rate that makes them equal (the XIRR of a spreadsheet). Counts from the first buy when you hold the ticker for less than the period. Under a year the number is the return of those days, not a yearly rate, and the cell names them: +4.10% / 120d. The TR % beside it is the same money over the whole period, not a year', { name, span })
+    : t('{name}: how the ticker did {span} while you held it, whatever you bought or sold in between: the price now over the price at the start, times each dividend over the value of the shares on its day. Over the whole period, not a yearly rate (the tooltip of the cell gives it per year). Counts from the first buy when you hold the ticker for less than the period. An XIRR above the TWR per year: your bigger buys came before rises; below it: before falls', { name, span });
+}
+/** the tooltip of an XIRR or TWR cell: where it counts from and over how many days, else why there is no number */
+export function rateTitle(p: Position, period: TrPeriod, kind: RateKind): string {
+  const c = p.tr?.[period];
+  const r = c?.rates;
+  if (!c || !r) return trTitle(p, period);
+  if (kind === 'xirr') {
+    const x = r.xirr;
+    return [sinceLine(c), !x ? t('no single rate fits these buys, sales and dividends') : x.annual ? t('a yearly rate over {n} days', { n: x.days }) : t('the return of {n} days, under a year: not a yearly rate', { n: x.days })].join('\n');
+  }
+  const date = siteDate(r.twrDay);
+  switch (r.twrWhy) {
+    case 'ok': return [sinceLine(c), t('over {n} days, not a yearly rate', { n: r.days }), ...(isAnnual(r.days) ? [t('per year: {pct}', { pct: signedPct(perYear(r.twr!, r.days)) })] : [])].join('\n');
+    case 'merger': return t('a merger on {date} inside this period: the earlier shares have no price that day', { date });
+    case 'corporate': return t('a split or another corporate action on {date}: no number until its kind is known', { date });
+    case 'untrusted': return t("this ticker's daily closes do not match your buy prices (adjusted for dividends, or not yet for a split): no price for {date}", { date });
+    default: return t('no closing price for {date}', { date });
+  }
+}
+
 /** the cell tooltip: the start day, the dollars and the base of a number, else why there is none */
 export function trTitle(p: Position, period: TrPeriod): string {
   const c = p.tr?.[period];
@@ -62,11 +104,7 @@ export function trTitle(p: Position, period: TrPeriod): string {
       const held = c.clamped ? undefined : c.held;
       const terms = { value: usd(x.value), start: usd(x.start), bought: usd(x.bought), sold: usd(x.sold), income: signedUsd(x.income), reinvested: usd(x.reinvested), sign: (x.moved ?? 0) < 0 ? '−' : '+', moved: usd(Math.abs(x.moved ?? 0)), usd: signedUsd(c.usd) };
       return [
-        held
-          ? t('since the close of {date}: {shares} shares at {close} = {start}', { date: siteDate(c.from ?? undefined), shares: qty(held.shares), close: usd(held.close), start: usd(x.start) })
-          : m && !m.carried && c.from === m.day
-            ? t('since {date}, the day the shares came from a merger', { date: mDate })
-            : t('since {date}, the first buy of this holding', { date: siteDate(c.from ?? undefined) }),
+        sinceLine(c),
         held
           ? x.moved
             ? t('worth now {value} − worth then {start} − bought {bought} + sold {sold} + dividends and other payments {income} − reinvested {reinvested} {sign} shares moved in or out at their price {moved} = {usd}', terms)

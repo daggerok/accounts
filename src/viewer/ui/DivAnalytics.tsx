@@ -15,7 +15,7 @@ import { hashOf } from '../app/route';
 import { animate } from './animate';
 import { BarRows } from './BarRows';
 import { Card } from './Card';
-import { CardRow } from './CardRow';
+import { CardRow, PAGE_END } from './CardRow';
 import { DivStat } from './DivStat';
 import { Empty } from './Empty';
 import { HoldingsDonut } from './HoldingsDonut';
@@ -128,7 +128,7 @@ export const DivAnalytics = memo(function DivAnalytics({ ds, accounts, store, to
     ),
   };
   return (
-    <CardRow cols="lg:grid-cols-2" page="div-analytics">
+    <CardRow cols="lg:grid-cols-2" page="div-analytics" className={PAGE_END}>
       {cardOrder(hasGrowth).map((id) => <Fragment key={id}>{drawn[id]}</Fragment>)}
     </CardRow>
   );

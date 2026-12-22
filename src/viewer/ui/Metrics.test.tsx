@@ -5,6 +5,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import type { Account, Dataset, Position } from '../../shared/model';
+import type { TxnStore } from '../../shared/transactions';
 
 beforeAll(() => {
   GlobalRegistrator.register({ url: 'http://localhost:1241/' });
@@ -30,7 +31,8 @@ const ds = (n: number, withBeta: boolean) => ({ version: 1, builtAt: 't', asOf: 
 ] } as unknown as Dataset);
 const q = (sel: string) => document.querySelector<HTMLElement>(sel);
 
-async function draw(data: Dataset, spy: boolean) {
+const synced: TxnStore = { version: 1, at: 't', synced: { [demo.number]: '2026-12-01' }, rows: [] };
+async function draw(data: Dataset, spy: boolean, store: TxnStore | null = synced) {
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { closes } = await import('../app/data');
@@ -41,7 +43,7 @@ async function draw(data: Dataset, spy: boolean) {
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
   roots.push(root);
-  await act(async () => root.render(<Metrics ds={data} accounts={[demo]} store={null} />));
+  await act(async () => root.render(<Metrics ds={data} accounts={[demo]} store={store} />));
 }
 
 test('with a year of history, SPY closes and betas: every card shows its number', async () => {
@@ -86,4 +88,29 @@ test('no history at all: the TWR card asks for the balance history; no stock has
   await act(async () => root.render(<Metrics ds={bare} accounts={[demo]} store={null} />));
   expect(q('[data-empty="metrics-twr"]')!.textContent).toContain('Needs the balance history');
   expect(q('[data-empty="metrics-pe"]')!.textContent).toContain('No P/E read');
+});
+
+test('XIRR beside the TWR: the period return under a year, a yearly rate from a year on, the same money in SPY; the card is as wide as the page', async () => {
+  const { prefs, setPrefs } = await import('../app/prefs');
+  setPrefs({ allocTab: { ...prefs.get().allocTab, 'metrics-twr-period': 'all' } });
+  await draw(ds(300, true), true);
+  expect(q('[data-div-stat="xirr"]')!.textContent).toContain('XIRR over 299 days, not a yearly rate');
+  // no money moved: the XIRR of the span is its TWR, and SPY's is its price change
+  const num = (id: string) => q(`[data-div-stat="${id}"] .num`)!.textContent;
+  expect(num('xirr')).toBe(num('twr'));
+  expect(num('xirr-spy')).toBe(num('spx'));
+  expect(q('[data-div-stat="xirr-diff"]')).not.toBeNull();
+  expect(q('[data-card="metrics-twr"]')!.closest('.lg\\:col-span-2')).not.toBeNull();
+  expect(q('[data-card="metrics-pe"]')!.closest('.lg\\:col-span-2')).toBeNull();
+  await draw(ds(500, true), true);
+  expect(q('[data-div-stat="xirr"]')!.textContent).toContain('XIRR, a year');
+});
+
+test('XIRR needs the transactions of every shown account; no SPY closes: only the portfolio XIRR', async () => {
+  await draw(ds(300, true), true, null);
+  expect(q('[data-div-stat="xirr"]')).toBeNull();
+  expect(q('[data-empty="metrics-xirr"]')!.textContent).toContain('XIRR needs the transactions');
+  await draw(ds(300, true), false);
+  expect(q('[data-div-stat="xirr"]')).not.toBeNull();
+  expect(q('[data-div-stat="xirr-spy"]')).toBeNull();
 });

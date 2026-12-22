@@ -111,10 +111,3 @@ export function stepMonth(month: string, n: number, months: readonly string[]): 
 
 /** the month the calendar opens on: this month while the period has it, else the period's first */
 export const openMonth = (today: string, months: readonly string[]): string => (months.includes(today.slice(0, 7)) ? today.slice(0, 7) : months[0]!);
-
-/** the colour slot of a symbol (1 to 7, the colours of the donuts), the same one every time, for the badge of its tile */
-export function slotOf(symbol: string): number {
-  let h = 0;
-  for (const c of symbol) h = (h * 31 + c.charCodeAt(0)) % 7919;
-  return (h % 7) + 1;
-}

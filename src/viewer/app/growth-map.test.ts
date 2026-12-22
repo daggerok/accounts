@@ -1,8 +1,10 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Position } from '../../shared/model';
-import { strength, tileFill, tiles } from './growth-map';
+import { MAP_SCALE, TILE_COLORS, TILE_LINE, TILE_PAD, contrast, luminance, strength, tileFill, tileInk, tileLabel, tileRgb, tiles, type MapTheme } from './growth-map';
 
 const pos = (symbol: string, extra: Partial<Position>): Position => ({ account: 'X00001111', kind: 'position', symbol, description: `Demo ${symbol}`, fields: {}, ...extra } as Position);
 const ps: Position[] = [
@@ -43,4 +45,47 @@ test('the colour strength saturates at 15% and green and red are the theme colou
   expect(tileFill(-10)).toContain('var(--loss)');
   expect(tileFill(null)).toContain('var(--muted)');
   expect(tileFill(15)).not.toBe(tileFill(3));
+});
+
+const THEMES: MapTheme[] = ['light', 'dark'];
+const inkOf = (pct: number | null, theme: MapTheme) => luminance(tileInk(pct, theme) === '#ffffff' ? [255, 255, 255] : [0, 0, 0]);
+
+test('the text of a tile is readable on every shade of the scale in both themes: at least 4.5:1', () => {
+  const steps: (number | null)[] = [null];
+  for (let p = -MAP_SCALE - 5; p <= MAP_SCALE + 5; p += 0.1) steps.push(Math.round(p * 10) / 10);
+  THEMES.forEach((theme) => steps.forEach((p) => {
+    const ratio = contrast(luminance(tileRgb(p, theme)), inkOf(p, theme));
+    if (ratio < 4.5) throw new Error(`${theme} ${p}: ${ratio}`);
+  }));
+  // the bright green of the dark theme takes black, its darkest shade white; the light theme's shades all take black
+  expect(tileInk(15, 'dark')).toBe('#000000');
+  expect(tileInk(1, 'dark')).toBe('#ffffff');
+  expect(tileInk(15, 'light')).toBe('#000000');
+  expect(tileInk(1, 'light')).toBe('#000000');
+  expect(contrast(1, 0)).toBe(21);
+});
+
+test('the colours of the rule are the ones of index.css', () => {
+  const css = readFileSync(join(__dirname, '..', 'index.css'), 'utf8');
+  const theme = (sel: string) => { const at = css.indexOf(`${sel} { --gain:`); return css.slice(at, css.indexOf('}', at)); };
+  (['light', 'dark'] as const).forEach((name) => {
+    const block = theme(name === 'light' ? ':root' : ':root.dark');
+    const c = TILE_COLORS[name];
+    expect(block).toContain(`--gain: ${c.gain};`);
+    expect(block).toContain(`--loss: ${c.loss};`);
+    expect(block).toContain(`--card-bg: ${c.card};`);
+  });
+});
+
+test('a tile says the name and the result while they fit, then the name alone, a long name cut, then nothing', () => {
+  expect(tileLabel('AAAA', '+12.34%', 400, 300)).toEqual({ size: 16, result: true });
+  const mid = tileLabel('AAAA', '+12.34%', 60, 40)!;
+  expect(mid.result).toBe(true);
+  expect(mid.size).toBeGreaterThanOrEqual(9);
+  expect(mid.size).toBeLessThan(16);
+  expect(2 * mid.size * TILE_LINE + 2 * TILE_PAD).toBeLessThanOrEqual(40);
+  expect(tileLabel('AAAA', '+12.34%', 38, 24)).toEqual({ size: 10, result: false });
+  expect(tileLabel('A', '+1.00%', 16, 18)).toMatchObject({ result: false });
+  expect(tileLabel('Demo Long Sector Name', '+1.00%', 60, 40)).toEqual({ size: 10, result: true });
+  expect(tileLabel('AAAA', '+12.34%', 15, 12)).toBeNull();
 });

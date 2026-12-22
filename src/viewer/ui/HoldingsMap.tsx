@@ -1,47 +1,59 @@
 /// <reference lib="esnext" />
 import { useMemo } from 'react';
-import { MAP_SCALE, tileFill, type Tile } from '../app/growth-map';
+import { MAP_SCALE, TILE_LINE, TILE_PAD, tileFill, tileInk, tileLabel, type Tile } from '../app/growth-map';
 import { treemap } from '../app/treemap';
 import { pct, signedPct, signedUsd, usd } from '../app/format';
-import { t } from '../app/i18n';
+import { lang, t } from '../app/i18n';
+import { DataTable, type DataColumn } from './DataTable';
 import { GainLoss } from './GainLoss';
+import { useBoxHeight } from './useBoxHeight';
+import { useBoxWidth } from './useBoxWidth';
+import { useStore } from './useStore';
+import { useTypedTable } from './useTypedTable';
 
 // The map and the list of Holdings performance (rules/reusable-components.md): a tile a holding or group, its area the
-// value, its colour the result against the +-15% scale (green profit, red loss, grey while it has none). The tile names
-// itself while it is big enough; the tooltip always says value, result and share. The list is the same tiles as rows
+// value, its colour the result against the +-15% scale (green profit, red loss, grey while it has none). The tile says
+// its name and result as large as they fit, black or white by its shade; the tooltip always says value, result and share. The list is the same tiles as rows
 const shown = (name: string): string => (name === 'Other' ? t('Other') : name);
 
 export function HoldingsMap({ tiles, view, name }: { tiles: readonly Tile[]; view: 'map' | 'list'; name: string }) {
+  const tip = (x: Tile) => `${shown(x.name)}${x.description ? ` (${x.description})` : ''}: ${usd(x.value)}, ${x.pct === null ? '--' : signedPct(x.pct)}${x.gain === null ? '' : ` (${signedUsd(x.gain)})`}, ${pct(x.share)}`;
+  if (view === 'list') return <TileList tiles={tiles} name={name} />;
+  return <TileMap tiles={tiles} name={name} tip={tip} />;
+}
+
+const LIST_COLS = (): DataColumn<Tile>[] => [
+  { key: 'name', label: t('Name'), text: (x) => `${shown(x.name)} ${x.description}`.trim(), className: 'max-w-[18rem]', cell: (x) => <><div className="truncate">{shown(x.name)}</div>{x.description && <div className="truncate text-xs text-muted">{x.description}</div>}</> },
+  { key: 'value', label: t('Value'), text: (x) => usd(x.value), value: (x) => x.value, right: true },
+  { key: 'gain', label: t('Gain'), text: (x) => signedUsd(x.gain), value: (x) => x.gain ?? undefined, right: true, cell: (x) => (x.gain === null ? <span className="text-muted">--</span> : <GainLoss usd={x.gain} pct={x.pct} />) },
+  { key: 'share', label: t('Allocation'), text: (x) => pct(x.share), value: (x) => x.share, right: true, className: 'text-muted' },
+];
+/** the tiles as the app's table */
+function TileList({ tiles, name }: { tiles: readonly Tile[]; name: string }) {
+  const language = useStore(lang);
+  const cols = useMemo(() => LIST_COLS(), [language]);
+  const rows = useMemo(() => tiles.slice(), [tiles]);
+  return <DataTable name="holdings-list" cols={cols} table={useTypedTable(cols, rows, null, name)} keyOf={(x) => x.key} />;
+}
+
+/** the map itself: its own component, so its box is measured each time the map view opens */
+function TileMap({ tiles, name, tip }: { tiles: readonly Tile[]; name: string; tip: (x: Tile) => string }) {
   const rects = useMemo(() => treemap(tiles.map((x) => ({ key: x.key, weight: x.value })), 100, 60), [tiles]);
   const byKey = new Map(tiles.map((x) => [x.key, x]));
-  const tip = (x: Tile) => `${shown(x.name)}${x.description ? ` (${x.description})` : ''}: ${usd(x.value)}, ${x.pct === null ? '--' : signedPct(x.pct)}${x.gain === null ? '' : ` (${signedUsd(x.gain)})`}, ${pct(x.share)}`;
-  if (view === 'list') {
-    return (
-      <table className="w-full text-sm [&_td]:py-1.5 [&_th]:py-1.5" data-holdings-list={name}>
-        <thead><tr className="border-b border-slate-200 text-left text-xs text-muted dark:border-slate-700"><th className="font-medium">{t('Name')}</th><th className="text-right font-medium">{t('Value')}</th><th className="text-right font-medium">{t('Gain')}</th><th className="text-right font-medium">{t('Allocation')}</th></tr></thead>
-        <tbody>
-          {tiles.map((x) => (
-            <tr key={x.key} data-row-key={x.key} className="border-b border-slate-100 dark:border-slate-800" title={tip(x)}>
-              <td className="truncate">{shown(x.name)}{x.description && <div className="truncate text-xs text-muted">{x.description}</div>}</td>
-              <td className="num text-right">{usd(x.value)}</td>
-              <td className="text-right">{x.gain === null ? <span className="num text-muted">--</span> : <GainLoss usd={x.gain} pct={x.pct} />}</td>
-              <td className="num text-right text-muted">{pct(x.share)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    );
-  }
+  const { box, width } = useBoxWidth();
+  const height = useBoxHeight(box) || width * 0.6;
   return (
     <div className="flex flex-1 flex-col">
-      <div className="relative w-full flex-auto overflow-hidden rounded-md" style={{ aspectRatio: '100 / 60' }} data-holdings-map={name}>
+      <div ref={box} className="relative w-full flex-auto overflow-hidden rounded-md" style={{ aspectRatio: '100 / 60' }} data-holdings-map={name}>
         {rects.map((r) => {
           const x = byKey.get(r.key)!;
-          const big = r.w > 9 && r.h > 9;
+          const result = x.pct === null ? '--' : signedPct(x.pct);
+          const label = tileLabel(shown(x.name), result, (r.w / 100) * width, (r.h / 60) * height);
           return (
-            <div key={r.key} data-tile={r.key} title={tip(x)} className="absolute overflow-hidden border border-white/70 p-1 text-xs leading-tight dark:border-slate-900/70"
-              style={{ left: `${r.x}%`, top: `${(r.y / 60) * 100}%`, width: `${r.w}%`, height: `${(r.h / 60) * 100}%`, background: tileFill(x.pct) }}>
-              {big && <><div className="truncate font-semibold">{shown(x.name)}</div><div className={`num ${x.pct === null ? 'text-muted' : x.pct >= 0 ? 'gain' : 'loss'}`}>{x.pct === null ? '--' : signedPct(x.pct)}</div></>}
+            // the text takes its colour from the tile's own shade in each theme (app/growth-map.ts tileInk)
+            <div key={r.key} data-tile={r.key} title={tip(x)} className="absolute overflow-hidden border border-white/70 text-(--ink-light) dark:border-slate-900/70 dark:text-(--ink-dark)"
+              style={{ left: `${r.x}%`, top: `${(r.y / 60) * 100}%`, width: `${r.w}%`, height: `${(r.h / 60) * 100}%`, background: tileFill(x.pct), padding: TILE_PAD, fontSize: label?.size, lineHeight: TILE_LINE, '--ink-light': tileInk(x.pct, 'light'), '--ink-dark': tileInk(x.pct, 'dark') } as React.CSSProperties}>
+              {label && <><div className="truncate font-semibold">{shown(x.name)}</div>{label.result && <div className="num whitespace-nowrap">{result}</div>}</>}
             </div>
           );
         })}

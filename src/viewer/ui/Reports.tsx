@@ -3,24 +3,28 @@ import { memo, useMemo } from 'react';
 import { useCopied } from './useCopied';
 import type { Account, Dataset, Position } from '../../shared/model';
 import { ofKind } from '../app/derive';
-import { dividendTable, dividendsCsv } from '../app/dividends-report';
-import { dripTable, dripsCsv } from '../app/drips-report';
-import { investmentTable, investmentsCsv } from '../app/investments-report';
-import { t } from '../app/i18n';
+import { dividendTable, dividendsCsv, type DividendLine, type DividendTable } from '../app/dividends-report';
+import { dripTable, dripsCsv, type DripLine, type DripTable } from '../app/drips-report';
+import { investmentTable, investmentsCsv, type InvestmentLine, type InvestmentTable } from '../app/investments-report';
+import { parseCellValue } from '../../shared/filter-engine';
+import { lang, t } from '../app/i18n';
 import { pairKeeps } from '../app/pair';
 import { REPORTS, prefs, setPrefs, type Report } from '../app/prefs';
 import { saveFile } from '../app/transfer';
 import { tradingViewTxt, watchlist, watchlistCsv, watchlistFile, watchlistTxt } from '../app/watchlist';
 import { animate } from './animate';
 import { Card } from './Card';
+import { PAGE_END } from './CardRow';
+import { DataTable, type DataColumn } from './DataTable';
 import { KindFilter, TaxFilter } from './KindFilter';
 import { MenuButton, type MenuItem } from './MenuButton';
 import { CheckIcon, ExportIcon } from './icons';
 import { pulseKey } from '../app/pulse';
 import { GROUP_GAP } from './Pills';
 import { QualifiedTag } from './QualifiedTag';
-import { usePrefs } from './useStore';
-import { useSymbolTax, useTaxSide } from './useSymbolTax';
+import { usePrefs, useStore } from './useStore';
+import { useSymbolTax, useTaxSide, type SymbolTaxTag } from './useSymbolTax';
+import { useTypedTable } from './useTypedTable';
 import { TickerButton } from './TickerButton';
 import { WatchlistTable, type WatchView } from './WatchlistTable';
 
@@ -58,7 +62,7 @@ export const Reports = memo(function Reports({ ds, accounts, title, today }: { d
   // Stocks, then Qualified Ordinary (the dividends' own)
   const props = { ps, accounts, name, today, version: ds.builtAt, tools: (exp: React.ReactNode) => <span className={`flex flex-wrap items-center justify-end ${GROUP_GAP}`}><span className="flex items-center gap-2">{pick}{exp}</span>{filters}</span> };
   return (
-    <div className="-mb-4 lg:-mb-6" data-reports={report}>
+    <div className={PAGE_END} data-reports={report}>
       {report === 'investments' ? <InvestmentsReport {...props} /> : report === 'dividends' ? <DividendsReport {...props} /> : report === 'drips' ? <DripsReport {...props} /> : <WatchlistReport {...props} />}
     </div>
   );
@@ -99,16 +103,80 @@ function WatchlistReport({ ps, accounts, name, today, version, tools }: Props) {
 }
 
 const money = (x: number) => x.toFixed(2);
-const HEAD = 'text-xs text-muted [&>th]:px-2 [&>th]:pb-1 [&>th]:text-right [&>th]:font-medium';
+interface ReportLine { symbol: string; marketCapText: string; diffs: number[]; diffShares: number[] }
+type TagOf = (symbol: string) => SymbolTaxTag | null;
+const symbolCol = <T extends { symbol: string }>(): DataColumn<T> => ({ key: 'symbol', label: t('Symbol'), text: (l) => l.symbol, className: 'font-semibold', cell: (l) => <TickerButton symbol={l.symbol} /> });
+const taxCol = <T extends { symbol: string }>(tagOf: TagOf): DataColumn<T> => ({ key: 'qualified', label: t('Qualified'), text: (l) => tagOf(l.symbol)?.text ?? '', cell: (l) => { const tag = tagOf(l.symbol); return tag ? <QualifiedTag {...tag} /> : ''; } });
+const numCol = <T,>(key: string, label: string, of: (l: T) => number, digits = 2, hint?: string): DataColumn<T> => ({ key, label, hint, text: (l) => of(l).toFixed(digits), value: of, type: 'number', right: true });
+const capCol = <T extends { marketCapText: string }>(): DataColumn<T> => ({ key: 'marketCap', label: t('Market cap'), text: (l) => l.marketCapText, value: (l) => parseCellValue(l.marketCapText, 'currency'), type: 'currency', right: true });
+/** the two columns of each step: the dollars and the shares still to buy, a step already reached in grey */
+const stepCols = <T extends ReportLine>(steps: readonly number[], usdName: (n: number) => string, sharesName: (n: number) => string): DataColumn<T>[] => steps.flatMap((n, i) => {
+  const grey = (l: T, text: string) => <span className={l.diffs[i] === 0 ? 'text-slate-400' : ''}>{text}</span>;
+  return [
+    { ...numCol<T>(`${n}$`, usdName(n), (l) => l.diffs[i]!), cell: (l) => grey(l, money(l.diffs[i]!)) },
+    { ...numCol<T>(`${n}s`, sharesName(n), (l) => l.diffShares[i]!, 3), cell: (l) => grey(l, l.diffShares[i]!.toFixed(3)) },
+  ];
+});
 
-/** a table an account, its name and positions over it */
-function AccountTable({ account, n, children }: { account: Account; n: number; children: React.ReactNode }) {
+/** a table an account, its name and positions over it; the tables of a report share one sort and one set of filters (`name`) */
+function AccountTable<T extends { symbol: string }>({ name, account, lines, columns }: { name: Report; account: Account; lines: T[]; columns: () => DataColumn<T>[] }) {
+  const language = useStore(lang);
+  const cols = useMemo(columns, [lines, columns, language]);
+  const table = useTypedTable(cols, lines, null, `report-${name}`);
   return (
     <section className="flex flex-col gap-1" data-report-account={account.number}>
-      <h3 className="text-sm font-semibold">{account.name} <span className="font-normal text-muted">{t('{n} positions', { n })}</span></h3>
-      <div className="-mx-2 overflow-x-auto"><table className="w-full whitespace-nowrap text-sm">{children}</table></div>
+      <h3 className="text-sm font-semibold">{account.name} <span className="font-normal text-muted">{t('{n} positions', { n: lines.length })}</span></h3>
+      <DataTable name={`${name}-table`} cols={cols} table={table} keyOf={(l) => l.symbol} />
     </section>
   );
+}
+
+// the columns of each report
+function investmentsCols(tb: InvestmentTable, tagOf: TagOf): DataColumn<InvestmentLine>[] {
+  return [
+    symbolCol<InvestmentLine>(), taxCol<InvestmentLine>(tagOf),
+    numCol<InvestmentLine>('value', t('Current $'), (l) => l.value),
+    numCol<InvestmentLine>('cost', t('Costs $'), (l) => l.cost),
+    numCol<InvestmentLine>('shares', t('Shares'), (l) => l.shares, 3),
+    capCol<InvestmentLine>(),
+    ...stepCols<InvestmentLine>(tb.steps, (n) => t('${n} Diff', { n }), (n) => t('${n} Shares Diff', { n })),
+  ];
+}
+function dividendsCols(tb: DividendTable, tagOf: TagOf): DataColumn<DividendLine>[] {
+  return [
+    symbolCol<DividendLine>(), taxCol<DividendLine>(tagOf),
+    numCol<DividendLine>('yield', t('Yield %'), (l) => l.yieldPct),
+    numCol<DividendLine>('value', t('Value $'), (l) => l.value),
+    numCol<DividendLine>('step', t('0.001 Costs $'), (l) => l.costOfStep, 2, t('What 0.001 share costs at the last price')),
+    numCol<DividendLine>('baseline', t('Baseline $'), (l) => l.baseline, 2, t('The smaller of the value and the cost basis')),
+    numCol<DividendLine>('shares', t('Shares'), (l) => l.shares, 3),
+    ...stepCols<DividendLine>(tb.multiples, (n) => t('{n}x Diff $', { n }), (n) => t('{n}x Diff Shares', { n })),
+    capCol<DividendLine>(),
+  ];
+}
+function dripsCols(tb: DripTable, tagOf: TagOf): DataColumn<DripLine>[] {
+  return [
+    symbolCol<DripLine>(), taxCol<DripLine>(tagOf),
+    numCol<DripLine>('yield', t('Yield %'), (l) => l.yieldPct),
+    numCol<DripLine>('value', t('Value $'), (l) => l.value),
+    numCol<DripLine>('minimal', t('Minimal DRIP $'), (l) => l.minimalDrip),
+    numCol<DripLine>('needed', t('Amount Needed $'), (l) => l.needed),
+    numCol<DripLine>('valueShares', t('Value Shares'), (l) => l.valueShares, 3),
+    numCol<DripLine>('minimalShares', t('Minimal DRIP Shares'), (l) => l.minimalShares, 3),
+    numCol<DripLine>('neededShares', t('Amount Needed Shares'), (l) => l.neededShares, 3),
+    { key: 'frequency', label: t('Frequency'), text: (l) => l.frequency, allowed: ['string', 'frequency'] },
+    numCol<DripLine>('perYear', t('Payments/Year'), (l) => l.perYear, 0),
+    { key: 'exDate', label: t('Ex. Dividend Date'), text: (l) => l.exDate, right: true },
+    { key: 'payDate', label: t('Payment Date'), text: (l) => l.payDate, right: true },
+    capCol<DripLine>(),
+  ];
+}
+
+/** how the dividends of a ticker are taxed in one account, null for a ticker the report does not know */
+function useTagIn(accounts: Account[], ps: Position[]): (account: Account) => TagOf {
+  const taxOf = useSymbolTax(accounts, ps);
+  const bySymbol = useMemo(() => new Map(ps.map((p) => [p.symbol, p] as [string, Position])), [ps]);
+  return (account) => (symbol) => { const p = bySymbol.get(symbol); return p ? taxOf(p, account) : null; };
 }
 
 /**
@@ -117,8 +185,7 @@ function AccountTable({ account, n, children }: { account: Account; n: number; c
  */
 function InvestmentsReport({ ps, accounts, today, version, tools }: Props) {
   const tables = useMemo(() => accounts.map((a) => investmentTable(a, ps)).filter((x) => x.lines.length > 0), [accounts, ps]);
-  const taxOf = useSymbolTax(accounts, ps);
-  const bySymbol = useMemo(() => new Map(ps.map((p) => [p.symbol, p] as [string, Position])), [ps]);
+  const tagIn = useTagIn(accounts, ps);
   const exportAs = (k: string) => { if (k === 'csv') saveFile(`accounts-investments-${today}.csv`, investmentsCsv(tables), 'text/csv'); };
   return (
     <Card id="investments-report" pulse={{ key: pulseKey(tables), version }} title={t('Investments')} tools={tools(
@@ -128,24 +195,7 @@ function InvestmentsReport({ ps, accounts, today, version, tools }: Props) {
       <p className="text-sm text-muted" data-investments-note>{t('How much more to put in so a position costs $2, $3 ... $100 in all: the dollars, then the shares to buy at the last price, rounded up. Only the steps some position still needs a $1 order for; the smallest need first, then the largest market cap')}</p>
       {tables.length === 0 && <p className="text-sm text-muted">{t('Every position of the shown accounts costs $100 or more')}</p>}
       {tables.map((tb) => (
-        <AccountTable key={tb.account.number} account={tb.account} n={tb.lines.length}>
-          <thead><tr className={HEAD}>
-            <th className="!text-left">{t('Symbol')}</th><th className="!text-left">{t('Qualified')}</th><th>{t('Current $')}</th><th>{t('Costs $')}</th><th>{t('Shares')}</th><th>{t('Market cap')}</th>
-            {tb.steps.flatMap((n) => [<th key={`${n}$`}>{t('${n} Diff', { n })}</th>, <th key={`${n}s`}>{t('${n} Shares Diff', { n })}</th>])}
-          </tr></thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-            {tb.lines.map((l) => {
-              const p = bySymbol.get(l.symbol);
-              return (
-                <tr key={l.symbol} className="num [&>td]:px-2 [&>td]:py-1.5 [&>td]:text-right">
-                  <td className="!text-left font-semibold"><TickerButton symbol={l.symbol} /></td><td className="!text-left">{p ? <QualifiedTag {...taxOf(p, tb.account)} /> : ''}</td>
-                  <td>{money(l.value)}</td><td>{money(l.cost)}</td><td>{l.shares.toFixed(3)}</td><td>{l.marketCapText}</td>
-                  {l.diffs.flatMap((d, i) => [<td key={`${i}$`} className={d === 0 ? 'text-slate-400' : ''}>{money(d)}</td>, <td key={`${i}s`} className={d === 0 ? 'text-slate-400' : ''}>{l.diffShares[i]!.toFixed(3)}</td>])}
-                </tr>
-              );
-            })}
-          </tbody>
-        </AccountTable>
+        <AccountTable key={tb.account.number} name="investments" account={tb.account} lines={tb.lines} columns={() => investmentsCols(tb, tagIn(tb.account))} />
       ))}
     </Card>
   );
@@ -157,8 +207,7 @@ function InvestmentsReport({ ps, accounts, today, version, tools }: Props) {
  */
 function DividendsReport({ ps, accounts, today, version, tools }: Props) {
   const tables = useMemo(() => accounts.map((a) => dividendTable(a, ps)).filter((x) => x.lines.length > 0), [accounts, ps]);
-  const taxOf = useSymbolTax(accounts, ps);
-  const bySymbol = useMemo(() => new Map(ps.map((p) => [p.symbol, p] as [string, Position])), [ps]);
+  const tagIn = useTagIn(accounts, ps);
   const exportAs = (k: string) => { if (k === 'csv') saveFile(`accounts-dividends-${today}.csv`, dividendsCsv(tables), 'text/csv'); };
   return (
     <Card id="dividends-report" pulse={{ key: pulseKey(tables), version }} title={t('Dividends')} tools={tools(
@@ -168,26 +217,7 @@ function DividendsReport({ ps, accounts, today, version, tools }: Props) {
       <p className="text-sm text-muted" data-dividends-note>{t('How much more to put in so one payment buys 0.001 share (1x), or 2x, 3x ... as many: the dollars, then the shares to buy, rounded up. Only positions with a distribution yield and a payment frequency; the smallest first')}</p>
       {tables.length === 0 && <p className="text-sm text-muted">{t('No position of the shown accounts pays a dividend it could reinvest more of')}</p>}
       {tables.map((tb) => (
-        <AccountTable key={tb.account.number} account={tb.account} n={tb.lines.length}>
-          <thead><tr className={HEAD}>
-            <th className="!text-left">{t('Symbol')}</th><th className="!text-left">{t('Qualified')}</th><th>{t('Yield %')}</th><th>{t('Value $')}</th><th title={t('What 0.001 share costs at the last price')}>{t('0.001 Costs $')}</th><th title={t('The smaller of the value and the cost basis')}>{t('Baseline $')}</th><th>{t('Shares')}</th>
-            {tb.multiples.flatMap((n) => [<th key={`${n}$`}>{t('{n}x Diff $', { n })}</th>, <th key={`${n}s`}>{t('{n}x Diff Shares', { n })}</th>])}
-            <th>{t('Market cap')}</th>
-          </tr></thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-            {tb.lines.map((l) => {
-              const p = bySymbol.get(l.symbol);
-              return (
-                <tr key={l.symbol} className="num [&>td]:px-2 [&>td]:py-1.5 [&>td]:text-right">
-                  <td className="!text-left font-semibold"><TickerButton symbol={l.symbol} /></td><td className="!text-left">{p ? <QualifiedTag {...taxOf(p, tb.account)} /> : ''}</td>
-                  <td>{money(l.yieldPct)}</td><td>{money(l.value)}</td><td>{money(l.costOfStep)}</td><td>{money(l.baseline)}</td><td>{l.shares.toFixed(3)}</td>
-                  {l.diffs.flatMap((d, i) => [<td key={`${i}$`} className={d === 0 ? 'text-slate-400' : ''}>{money(d)}</td>, <td key={`${i}s`} className={d === 0 ? 'text-slate-400' : ''}>{l.diffShares[i]!.toFixed(3)}</td>])}
-                  <td>{l.marketCapText}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </AccountTable>
+        <AccountTable key={tb.account.number} name="dividends" account={tb.account} lines={tb.lines} columns={() => dividendsCols(tb, tagIn(tb.account))} />
       ))}
     </Card>
   );
@@ -196,8 +226,7 @@ function DividendsReport({ ps, accounts, today, version, tools }: Props) {
 /** DRIPs: per shown account, the positions that do not reinvest yet and what they need (app/drips-report.ts) */
 function DripsReport({ ps, accounts, today, version, tools }: Props) {
   const tables = useMemo(() => accounts.map((a) => dripTable(a, ps, today)).filter((x) => x.lines.length > 0), [accounts, ps, today]);
-  const taxOf = useSymbolTax(accounts, ps);
-  const bySymbol = useMemo(() => new Map(ps.map((p) => [p.symbol, p] as [string, Position])), [ps]);
+  const tagIn = useTagIn(accounts, ps);
   const exportAs = (k: string) => { if (k === 'csv') saveFile(`accounts-drips-${today}.csv`, dripsCsv(tables), 'text/csv'); };
   return (
     <Card id="drips-report" pulse={{ key: pulseKey(tables), version }} title="DRIPs" tools={tools(
@@ -207,26 +236,7 @@ function DripsReport({ ps, accounts, today, version, tools }: Props) {
       <p className="text-sm text-muted" data-drips-note>{t('The positions whose payment does not buy 0.001 share yet: Minimal DRIP is the value at which it does, Amount Needed what is missing, in dollars and in shares (rounded up), by the rule of Positions (Min. DRIP, DRIP: the real dividend, whole cents, 0.001 share more); the most frequent payers first, then the smallest Minimal DRIP')}</p>
       {tables.length === 0 && <p className="text-sm text-muted">{t('Every paying position of the shown accounts reinvests already')}</p>}
       {tables.map((tb) => (
-        <AccountTable key={tb.account.number} account={tb.account} n={tb.lines.length}>
-          <thead><tr className={HEAD}>
-            <th className="!text-left">{t('Symbol')}</th><th className="!text-left">{t('Qualified')}</th><th>{t('Yield %')}</th><th>{t('Value $')}</th><th>{t('Minimal DRIP $')}</th><th>{t('Amount Needed $')}</th>
-            <th>{t('Value Shares')}</th><th>{t('Minimal DRIP Shares')}</th><th>{t('Amount Needed Shares')}</th><th className="!text-left">{t('Frequency')}</th><th>{t('Payments/Year')}</th>
-            <th>{t('Ex. Dividend Date')}</th><th>{t('Payment Date')}</th><th>{t('Market cap')}</th>
-          </tr></thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-            {tb.lines.map((l) => {
-              const p = bySymbol.get(l.symbol);
-              return (
-                <tr key={l.symbol} className="num [&>td]:px-2 [&>td]:py-1.5 [&>td]:text-right">
-                  <td className="!text-left font-semibold"><TickerButton symbol={l.symbol} /></td><td className="!text-left">{p ? <QualifiedTag {...taxOf(p, tb.account)} /> : ''}</td>
-                  <td>{money(l.yieldPct)}</td><td>{money(l.value)}</td><td>{money(l.minimalDrip)}</td><td>{money(l.needed)}</td>
-                  <td>{l.valueShares.toFixed(3)}</td><td>{l.minimalShares.toFixed(3)}</td><td>{l.neededShares.toFixed(3)}</td><td className="!text-left">{l.frequency}</td><td>{l.perYear}</td>
-                  <td>{l.exDate}</td><td>{l.payDate}</td><td>{l.marketCapText}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </AccountTable>
+        <AccountTable key={tb.account.number} name="drips" account={tb.account} lines={tb.lines} columns={() => dripsCols(tb, tagIn(tb.account))} />
       ))}
     </Card>
   );
