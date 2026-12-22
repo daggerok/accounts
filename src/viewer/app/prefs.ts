@@ -10,7 +10,7 @@ import { asFundView, asTvIntervals, type FundView, type TvInterval } from './tv-
 import { asBalanceCharts, type BalanceCharts } from './chart-pick';
 import { ALL_PERIODS, periodAlias, type Period } from '../../shared/history';
 import { createStore } from '../../shared/store';
-import { cleanFilters, cleanTypes, type ColumnType } from '../../shared/typed-columns';
+import { cleanFilters, cleanTypes, type ColumnType, type Sort } from '../../shared/typed-columns';
 import { DEFAULT_HIDDEN, HIDDEN_COLUMNS_BY_V, MOVED_COLUMNS_BY_V, NEW_COLUMNS_BY_V, REMOVED_COLUMNS, REPLACED_COLUMNS_BY_V, type ReplacedColumn } from './position-columns';
 import { asActivityPeriod, type ActivityPeriod } from './activity';
 import { asAdpHidden, type AdpSourceChip } from './adp-sources';
@@ -61,6 +61,7 @@ export interface Prefs {
   // (app/chart-pick.ts; owner 2026-12-07: each page keeps its own)
   balanceChart: BalanceCharts;
   summaryView: SummaryView; // Summary under a mix of Fidelity and the 401k: Combined (first, the owner's pick 2026-12-03) or Separate
+  tables: Record<string, TableView>; // the sort, the filters and the column types of each table that keeps them, by its name (ui/useTypedTable.ts)
   allocTab: Record<string, string>; // the tab of each Allocation card (Sector, Security type, Tax treatment)
   ratingParams: RatingParams; // the borders, the yellow width and the dark-green share of the dividend rating (app/dividend-rating.ts)
   views: Record<string, 'bars' | 'pie'>; // each allocation card its own view (owner 2026-11-23: not one global switch)
@@ -136,8 +137,20 @@ export interface Prefs {
   totalAtBottom: boolean; // Positions: the account total as a row under each account; off (default) = in the account's header row (app/account-total.ts)
 }
 
-export const DEFAULT_PREFS: Prefs = { scope: [ROOT], tab: 'summary', navV: 2, sort: { key: 'marketCap', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), buySeen: [], columnsV: 18, columns: [], period: '1Y', views: {}, allocTab: {}, ratingParams: DEFAULT_PARAMS, moversBy: 'pct', rangeBy: 'pct', rangeOf: 'all', moversOf: 'all', incomeOf: 'all', closedOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', positionsOf: 'all', tradedToday: false, screensOwn: [], screenBefore: null, screenDrafts: {}, screenShared: null, screenPick: [], screenOp: 'AND', screenTree: null, activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'MTD', dividendsWhen: 'upcoming', dividendsPastWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', mixPeriod: '1Y', balanceChart: {}, summaryView: 'combined', adpActivityPeriod: asActivityPeriod(undefined), fundamentalsView: 'page', fundamentalsIntervals: ['D'], fundamentalsBefore: [], fundamentalsSplit: {}, tvShield: true, noticesAt: 'top-right', fundamentalsOpen: '', fundamentalsStock: false, taxYear: '', realizedPeriod: 'year', closedFrame: 'ytd', closedFrom: '', closedTo: '', noticesFilter: 'all', columnGroupsClosed: [], sweepNotices: false, trCheck: false, ratingTuning: false, totalAtBottom: false, grandTotal: 'bottom' };
+export const DEFAULT_PREFS: Prefs = { scope: [ROOT], tab: 'summary', navV: 2, sort: { key: 'marketCap', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), buySeen: [], columnsV: 21, columns: [], period: '1Y', views: {}, tables: {}, allocTab: {}, ratingParams: DEFAULT_PARAMS, moversBy: 'pct', rangeBy: 'pct', rangeOf: 'all', moversOf: 'all', incomeOf: 'all', closedOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', positionsOf: 'all', tradedToday: false, screensOwn: [], screenBefore: null, screenDrafts: {}, screenShared: null, screenPick: [], screenOp: 'AND', screenTree: null, activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'MTD', dividendsWhen: 'upcoming', dividendsPastWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', mixPeriod: '1Y', balanceChart: {}, summaryView: 'combined', adpActivityPeriod: asActivityPeriod(undefined), fundamentalsView: 'page', fundamentalsIntervals: ['D'], fundamentalsBefore: [], fundamentalsSplit: {}, tvShield: true, noticesAt: 'top-right', fundamentalsOpen: '', fundamentalsStock: false, taxYear: '', realizedPeriod: 'year', closedFrame: 'ytd', closedFrom: '', closedTo: '', noticesFilter: 'all', columnGroupsClosed: [], sweepNotices: false, trCheck: false, ratingTuning: false, totalAtBottom: false, grandTotal: 'bottom' };
 const KEY = 'accounts.prefs';
+
+/** what a table remembers (ui/useTypedTable.ts) */
+export interface TableView { sort: Sort | null; filters: Record<string, string>; types: Record<string, ColumnType> }
+/** the saved tables; a part that cannot be read is dropped, the table then opens with its own default of it */
+export function asTables(raw: unknown): Record<string, TableView> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  return Object.fromEntries(Object.entries(raw as Record<string, unknown>).filter(([, v]) => !!v && typeof v === 'object').map(([k, v]) => {
+    const x = v as { sort?: unknown; filters?: unknown; types?: unknown };
+    const s = x.sort as Sort | null | undefined;
+    return [k, { sort: s && typeof s.key === 'string' && (s.dir === 1 || s.dir === -1) ? { key: s.key, dir: s.dir } : null, filters: cleanFilters(x.filters), types: cleanTypes(x.types) }];
+  }));
+}
 
 /** the navigation of the scope tree (owner 2026-12-03); prefs kept before it are moved over once */
 export const NAV_V = 2;
@@ -188,6 +201,7 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
       mixPeriod: oneOf(ALL_PERIODS, periodAlias(String(p.mixPeriod)), '1Y'),
       balanceChart: asBalanceCharts(p.balanceChart),
       summaryView: p.summaryView === 'separate' ? 'separate' : 'combined',
+      tables: asTables(p.tables),
       allocTab: asAllocTabs(p.allocTab),
       ratingParams: asRatingParams(p.ratingParams),
       views: p.views && typeof p.views === 'object' && !Array.isArray(p.views) ? p.views : {},
@@ -253,7 +267,7 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
 }
 
 /** the version of the Positions columns list; a lower stored one hides the columns that came after it */
-export const COLUMNS_V = 18;
+export const COLUMNS_V = 21;
 /**
  * The positions sort starts by Market cap, the largest first (owner 2026-12-02: "lets use market cap by default as a sort
  * order"); a sort saved before version 9 gets it once, a sort chosen after that is kept

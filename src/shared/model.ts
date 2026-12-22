@@ -37,7 +37,7 @@ export interface Account {
 export type PositionKind = 'position' | 'core' | 'pending';
 
 /** one TR cell as the viewer puts it on a position (app/total-return.ts TrCell) */
-export interface TrCellLike { usd: number | null; pct: number | null; base: number | null; from: string | null; clamped: boolean; why: string; day?: string; parts?: Record<string, number>; merger?: { day: string; cusip: string; old: string; carried: boolean }; held?: { shares: number; close: number } }
+export interface TrCellLike { dividends?: number; usd: number | null; pct: number | null; base: number | null; from: string | null; clamped: boolean; why: string; day?: string; parts?: Record<string, number>; merger?: { day: string; cusip: string; old: string; carried: boolean }; held?: { shares: number; close: number }; rates?: { money: Array<{ date: string; net: number }>; xirr: { pct: number; annual: boolean; days: number } | null; twr: number | null; twrWhy: string; twrDay?: string; days: number } }
 
 export interface Position {
   account: string; // account number
@@ -90,6 +90,9 @@ export interface Position {
   // the annual numbers of a held stock (shared/annual-rows.ts, app/annual-feed.ts withAnnual): put on by the viewer from the
   // ticker files of compounders-scores while a fundamentals rule is used, never stored or written to the sheet
   annual?: AnnualRows;
+  // the dividends per share of each calendar year of a held stock (app/dps-feed.ts withDps): put on by the viewer from the
+  // company files of the Stocks app while a DGR column is used, never stored or written to the sheet
+  dps?: AnnualDps;
   // the beta of the symbol (Dataset.betas, app/beta-of.ts withBeta): put on by the viewer for the Low beta rule, never stored
   beta?: number;
   // the TR cells of the position by period (plan personal-perf-columns): put on by the viewer (app/total-return.ts
@@ -105,6 +108,9 @@ export interface Position {
   // a copy from before has none and stands for the dataset's builtAt
   asOf?: string;
 }
+
+/** the dividends per share of a stock by calendar year ([year, dollars], newest first) and the last day of the data */
+export interface AnnualDps { asOf: string; years: Array<[number, number]> }
 
 export interface Dataset {
   version: number;

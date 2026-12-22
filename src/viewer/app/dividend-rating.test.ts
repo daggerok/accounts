@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { RATING_SPECS, derivedOf, asRatingParams, cellOf, counted, DEFAULT_PARAMS, DEFAULT_TONE_DARK, DEFAULT_TONE_LIGHT, DEFAULT_TONE_YELLOW, distinctSectors, filterRated, quantile, ratingTone, ratingNum, withBorder, withShare, withTone, rate, rateAll, sortRated, statsOf, stocksOf, type RatingStock } from './dividend-rating';
+import { RATING_SPECS, derivedOf, asRatingParams, cellOf, counted, DEFAULT_PARAMS, DEFAULT_TONE_DARK, DEFAULT_TONE_LIGHT, DEFAULT_TONE_YELLOW, distinctSectors, filterRated, quantile, ratingTone, ratingNum, withBorder, withShare, withTone, rate, rateAll, byRating, statsOf, stocksOf, type RatingStock } from './dividend-rating';
 
 // made-up stocks (Demo names, FAKE tickers): only the fields the test needs, the rest is no data
 const stock = (ticker: string, values: Record<string, number | null>, extra: Partial<RatingStock> = {}): RatingStock => ({ ticker, name: `Demo ${ticker}`, sector: 'Demo sector', values, ...extra });
@@ -112,11 +112,7 @@ test('ratingNum rounds to two decimals and adds the unit sign', () => {
 
 test('sorting by rating, numbers with missing last, text, and ties by ticker', () => {
   const rows = rateAll([stock('FAKE2', { debtToEquity: 1, dividendYield: 2 }), stock('FAKE1', { debtToEquity: 1, dividendYield: null }), stock('FAKE3', { debtToEquity: 9, dividendYield: null })]);
-  expect(sortRated(rows, 'rating', -1).map((r) => r.ticker)).toEqual(['FAKE2', 'FAKE1', 'FAKE3']);
-  expect(sortRated(rows, 'rating', 1).map((r) => r.ticker)).toEqual(['FAKE3', 'FAKE1', 'FAKE2']);
-  expect(sortRated(rows, 'dividendYield', -1).map((r) => r.ticker)).toEqual(['FAKE2', 'FAKE1', 'FAKE3']);
-  expect(sortRated(rows, 'dividendYield', 1).map((r) => r.ticker)).toEqual(['FAKE2', 'FAKE1', 'FAKE3']);
-  expect(sortRated(rows, 'company', 1).map((r) => r.ticker)).toEqual(['FAKE1', 'FAKE2', 'FAKE3']);
+  expect(byRating(rows).map((r) => r.ticker)).toEqual(['FAKE2', 'FAKE1', 'FAKE3']);
 });
 
 test('search and sector filters; a missing one is a dash', () => {

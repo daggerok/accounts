@@ -2,6 +2,7 @@
 // What every Positions column shows as text and the exact number behind it: the input of the type detection, the typed
 // sort and the column filters (src/shared/typed-columns.ts). The table draws its cells itself (colours, the range bar);
 // a column with no entry here reads its own field of the position, so a new column sorts and filters with no extra code
+import { adjustedCost, dividendGrowth, fdYield, yieldOnCost } from './dividend-columns';
 import type { Position } from '../../shared/model';
 import { MARKET_CAP_RANGES } from '../../shared/named-ranges';
 import { parseCellValue } from '../../shared/filter-engine';
@@ -17,6 +18,7 @@ import { buyField, isBuyKey, FLAGS_FIELD, STOPS_FIELD, TAGS_FIELD } from '../../
 import { csField, isCsKey, measureOf } from '../../shared/compounders';
 import { computedKind, computedValue } from '../../shared/compounder-score';
 import { TR_PERIODS, type TrPeriod } from './total-return';
+import { rateText, rateValue, type RateKind } from './rate-text';
 
 type Cell = Omit<TypedColumn<Position>, 'key'>;
 
@@ -147,13 +149,32 @@ export const TR_KEYS: ReadonlyArray<{ key: string; period: TrPeriod; unit: 'pct'
   const id = /^[A-Za-z]/.test(period) ? period.charAt(0).toUpperCase() + period.slice(1).toLowerCase() : period.toLowerCase();
   return all.concat([{ key: `tr${id}Pct`, period, unit: 'pct' }, { key: `tr${id}Usd`, period, unit: 'usd' }]);
 }, []);
-/** the period of a TR column, null for any other key */
-export const trPeriodOf = (key: string): TrPeriod | null => TR_KEYS.find((c) => c.key === key)?.period ?? null;
+/** the period of a TR column, null for any other key; Adjusted CB takes its dividends from All */
+export const trPeriodOf = (key: string): TrPeriod | null => TR_KEYS.find((c) => c.key === key)?.period ?? ratePeriodOf(key) ?? (key === 'adjCost' ? 'All' : null);
+/** the periods of the XIRR and TWR columns: a year and longer. In a shorter one a yearly rate says nothing, and the money's own return of the span is what `<period> TR %` shows */
+export const RATE_PERIODS: readonly TrPeriod[] = ['1Y', '2Y', '3Y', '5Y', '10Y', 'All'];
+/** the XIRR and TWR columns, `xirr<P>` and `twr<P>`: xirr1y, twr1y, ... xirrAll, twrAll */
+export const RATE_KEYS: ReadonlyArray<{ key: string; period: TrPeriod; kind: RateKind }> = RATE_PERIODS.reduce<Array<{ key: string; period: TrPeriod; kind: RateKind }>>(
+  (all, period) => all.concat((['xirr', 'twr'] as RateKind[]).map((kind) => ({ key: `${kind}${period === 'All' ? period : period.toLowerCase()}`, period, kind }))), []);
+/** the period of an XIRR or TWR column, null for any other key */
+export const ratePeriodOf = (key: string): TrPeriod | null => RATE_KEYS.find((c) => c.key === key)?.period ?? null;
 /** the TR columns of every period but All (plan personal-perf-columns section 9, PR 3): they need the daily closes */
 const TR_PERIOD_KEYS: string[] = TR_KEYS.filter((c) => c.period !== 'All').map((c) => c.key);
 // version 18 (owner 2026-12-14, plan personal-perf-columns PR 3): the 32 columns of the other 16 periods, hidden until
 // turned on, like All TR since version 17 ("I will enable them only manually, not by default")
 NEW_COLUMNS_BY_V[18] = TR_PERIOD_KEYS;
+// version 19 (owner 2026-12-22: "i also want to have xirr column in portfolio, if we can lets also add twr column"): the XIRR
+// and TWR columns, hidden until turned on like every TR column
+NEW_COLUMNS_BY_V[19] = RATE_KEYS.map((c) => c.key);
+// versions 20 and 21 (owner 2026-12-22: "do we have AVG cost basis, Adjusted CB, FD Yield, YoC, AVG DGR, Min DGR columns?"):
+// the dividend columns the app works out (app/dividend-columns.ts), hidden until turned on; two versions, as they stand in two places
+const DGR_KEYS = ['avgDgr5y', 'minDgr5y'];
+const YIELD_KEYS = ['fdYield', 'yoc'].concat(DGR_KEYS);
+/** a column of the dividend growth: the yearly dividends are read only while one is used */
+export const isDgrKey = (key: string): boolean => DGR_KEYS.indexOf(key) >= 0;
+export const ADJ_COST = 'adjCost';
+NEW_COLUMNS_BY_V[20] = YIELD_KEYS;
+NEW_COLUMNS_BY_V[21] = [ADJ_COST];
 const CANDLE_KEY_LIST: string[] = LEVEL_COLUMNS.map((c) => c.key).concat(ATH_COL, SWEEP_COL);
 /** a candle column (the levels, ATH %, Sweep): its data is read only while one is shown, sorted by or filtered (ui/useFeed.ts) */
 export const isCandleKey = (key: string): boolean => CANDLE_KEY_LIST.indexOf(key) >= 0;
@@ -177,6 +198,10 @@ export const MOVED_COLUMNS_BY_V: Record<number, { keys: string[]; after?: string
   // owner 2026-12-14 (plan personal-perf-columns PR 3): the TR columns of the other periods right before All TR %, the
   // order of Summary's period chips (WTD ... 10Y, then All)
   18: { keys: TR_PERIOD_KEYS, before: 'trAllPct' },
+  // owner 2026-12-22: XIRR and TWR right after the TR columns
+  19: { keys: RATE_KEYS.map((c) => c.key), after: 'trAllUsd' },
+  20: { keys: YIELD_KEYS, after: 'distRate' },
+  21: { keys: [ADJ_COST], after: 'costBasisTotal' },
 };
 /**
  * A column that takes the place of another one in a view saved before that version (owner 2026-12-07): 52W range % goes
@@ -264,11 +289,17 @@ const CELLS: Record<string, Cell> = {
   totalGlPct: num((p) => p.totalGlPct, signedPct),
   totalGl: num((p) => p.totalGl, signedUsd),
   costBasisTotal: num((p) => p.costBasisTotal, usd),
+  adjCost: { ...num(adjustedCost, usd), type: 'currency' },
   currentValue: num((p) => p.currentValue, usd),
   quantity: num((p) => p.quantity, qty),
   lastPrice: num((p) => p.lastPrice, usd),
   percentOfAccount: num((p) => p.percentOfAccount, pct),
   distRate: none0((p) => p.distRate, pct),
+  fdYield: { ...none0(fdYield, pct), type: 'percent' },
+  yoc: { ...none0(yieldOnCost, pct), type: 'percent' },
+  // an own type: until the yearly dividends are read every cell is empty and would read as text
+  avgDgr5y: { ...num((p) => dividendGrowth(p.dps)?.avg, signedPct), type: 'percent' },
+  minDgr5y: { ...num((p) => dividendGrowth(p.dps)?.min, signedPct), type: 'percent' },
   secYield: none0((p) => p.secYield, pct),
   estAnnualIncome: none0((p) => p.estAnnualIncome, usd),
   paymentFrequency: { text: (p) => p.paymentFrequency ?? '', allowed: FREQUENCY_TYPES },
@@ -295,6 +326,10 @@ CELLS[SWEEP_COL] = { text: (p) => sweepText(sweeps(p.candles, candleToday())), r
 // the TR columns: the cell of the period, put on by the viewer (app/total-return.ts withTr); "--" and empty cells last
 TR_KEYS.forEach((c) => {
   CELLS[c.key] = c.unit === 'pct' ? num((p) => p.tr?.[c.period]?.pct ?? undefined, signedPct) : num((p) => p.tr?.[c.period]?.usd ?? undefined, signedUsd);
+});
+// the XIRR and TWR columns: a number under a year carries its days in the text, so the type is set, not read from it
+RATE_KEYS.forEach((c) => {
+  CELLS[c.key] = { text: (p) => rateText(p.tr?.[c.period]?.rates, c.kind), value: (p) => rateValue(p.tr?.[c.period]?.rates, c.kind) ?? undefined, type: 'percent' };
 });
 FIELD_COLUMNS.forEach((c) => { CELLS[c.key] = { text: (p) => fieldText(p, c), value: (p) => fieldValue(p, c), ...((c.format === 'text' || c.format === 'flag' || c.format === 'stars') && !DATED_WORDS.includes(c.key) ? { allowed: WORD_TYPES } : {}) }; });
 

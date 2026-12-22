@@ -6,21 +6,22 @@ import type { TxnStore } from '../../shared/transactions';
 import { pickTab } from '../app/alloc-tab';
 import { positionsIn } from '../app/derive';
 import { yieldFigures } from '../app/div-analytics';
-import { STATUSES, byStatus, calendarPayments, clampOffset, dayPayments, monthGrid, monthSums, monthStart, openMonth, slotOf, stats, stepMonth, total, yearMonths, MAX_OFFSET, type CalPayment, type Status } from '../app/dividend-calendar';
+import { STATUSES, byStatus, calendarPayments, clampOffset, dayPayments, monthGrid, monthSums, monthStart, openMonth, stats, stepMonth, total, yearMonths, MAX_OFFSET, type CalPayment, type Status } from '../app/dividend-calendar';
 import { pct, usd } from '../app/format';
 import { lang, t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
 import { animate } from './animate';
 import { Card } from './Card';
-import { CardRow } from './CardRow';
+import { CardRow, PAGE_END } from './CardRow';
+import { DataTable, type DataColumn } from './DataTable';
 import { DivStat } from './DivStat';
 import { Empty } from './Empty';
 import { MonthBars } from './MonthBars';
 import { Pills } from './Pills';
 import { Stepper } from './Stepper';
-import { SymbolBadge } from './SymbolBadge';
 import { TickerButton } from './TickerButton';
 import { usePrefs, useStore } from './useStore';
+import { useTypedTable } from './useTypedTable';
 
 // The Dividend calendar page (owner 2026-12-21, after Snowball): a year of dividends by month, split by status, and a
 // month as a calendar or a list. Everything comes from app/dividend-calendar.ts, which uses only what the app already
@@ -40,10 +41,24 @@ const monthShort = (month: string, l: string): string => new Intl.DateTimeFormat
 const weekdays = (l: string): string[] => Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(l, { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 11, 20 + i))));
 const tip = (p: CalPayment): string => [p.description || p.symbol, `${statusName(p.status)}: ${usd(p.usd)}`, p.rate !== undefined ? `${t('Yield')}: ${pct(p.rate)}` : ''].filter(Boolean).join('\n');
 
+const LIST_COLS = (): DataColumn<CalPayment>[] => [
+  { key: 'date', label: t('Date'), text: (p) => p.date, className: 'num' },
+  { key: 'asset', label: t('Asset'), text: (p) => `${p.symbol} ${p.description}`.trim(), className: 'max-w-[18rem]', cell: (p) => <><div className="font-semibold"><TickerButton symbol={p.symbol} /></div><div className="truncate text-xs text-muted">{p.description}</div></> },
+  { key: 'status', label: t('Status'), text: (p) => statusName(p.status), allowed: ['string'], cell: (p) => <span className="flex items-center gap-1.5"><span className={`size-2.5 rounded-sm ${BAR[p.status]}`} />{statusName(p.status)}</span> },
+  { key: 'amount', label: t('Amount'), text: (p) => usd(p.usd), value: (p) => p.usd, right: true },
+  { key: 'yield', label: t('Yield'), text: (p) => pct(p.rate), value: (p) => p.rate, right: true, className: 'text-muted' },
+];
+/** the payments of the month as the app's table */
+function PaymentList({ rows }: { rows: CalPayment[] }) {
+  const language = useStore(lang);
+  const cols = useMemo(() => LIST_COLS(), [language]);
+  return <DataTable name="cal-list" cols={cols} table={useTypedTable(cols, rows, null, 'calendar')} keyOf={(p) => `${p.date}${p.symbol}${p.status}`} />;
+}
+
 function Tile({ p }: { p: CalPayment }) {
   return (
     <div className={`flex min-w-0 flex-col gap-0.5 rounded-md border-l-2 bg-slate-100 px-1.5 py-1 text-[0.65rem] dark:bg-slate-800 ${EDGE[p.status]}`} title={tip(p)} data-tile={p.symbol} data-status={p.status}>
-      <div className="flex min-w-0 items-center gap-1"><SymbolBadge symbol={p.symbol} color={`var(--s${slotOf(p.symbol)})`} size="size-5" /><span className="truncate font-semibold"><TickerButton symbol={p.symbol} /></span></div>
+      <div className="truncate font-semibold"><TickerButton symbol={p.symbol} /></div>
       {p.description && <div className="truncate text-muted">{p.description}</div>}
       <div className="num flex justify-between gap-1"><span>{usd(p.usd)}</span>{p.rate !== undefined && <span className="text-muted">{pct(p.rate)}</span>}</div>
     </div>
@@ -79,7 +94,7 @@ export const DividendCalendar = memo(function DividendCalendar({ ds, accounts, s
   const filters = <Pills items={FILTERS} value={filter} label={t('Status')} labelOf={filterName} onChange={save('cal-status')} />;
   const legend = <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted" data-cal-legend>{STATUSES.map((s) => <span key={s} className="flex items-center gap-1"><span className={`size-2.5 rounded-sm ${BAR[s]}`} />{statusName(s)}</span>)}</div>;
   return (
-    <div data-dividend-calendar>
+    <div className={PAGE_END} data-dividend-calendar>
       <CardRow cols="lg:grid-cols-[minmax(14rem,1fr)_minmax(0,3fr)]" page="cal-top">
       <Card id="cal-stats" title={t('Dividend income')} titleHint={t("Fidelity's estimated annual income of the shown accounts, as a month and as a day; Yet to receive is what the period still has to come, declared and estimated")}>
         {st.annual > 0 ? (
@@ -123,20 +138,7 @@ export const DividendCalendar = memo(function DividendCalendar({ ds, accounts, s
             </div>
           </div></div>
         ) : monthPayments.length ? (
-          <table className="w-full whitespace-nowrap text-sm [&_td]:px-2 [&_td]:py-1.5" data-cal-list>
-            <thead><tr className="text-left text-xs text-muted"><th className="px-2">{t('Date')}</th><th className="px-2">{t('Asset')}</th><th className="px-2">{t('Status')}</th><th className="px-2 text-right">{t('Amount')}</th><th className="px-2 text-right">{t('Yield')}</th></tr></thead>
-            <tbody>
-              {monthPayments.map((p) => (
-                <tr key={`${p.date}${p.symbol}${p.status}`} className="border-t border-slate-100 dark:border-slate-800" data-row-key={`${p.date}${p.symbol}${p.status}`}>
-                  <td className="num">{p.date}</td>
-                  <td className="max-w-[18rem]"><div className="flex items-center gap-2"><SymbolBadge symbol={p.symbol} color={`var(--s${slotOf(p.symbol)})`} size="size-5" /><div className="min-w-0"><div className="font-semibold"><TickerButton symbol={p.symbol} /></div><div className="truncate text-xs text-muted">{p.description}</div></div></div></td>
-                  <td><span className="flex items-center gap-1.5"><span className={`size-2.5 rounded-sm ${BAR[p.status]}`} />{statusName(p.status)}</span></td>
-                  <td className="num text-right">{usd(p.usd)}</td>
-                  <td className="num text-right text-muted">{p.rate !== undefined ? pct(p.rate) : '--'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <PaymentList rows={monthPayments} />
         ) : <Empty text={t('No payments in this month')} name="cal-month" />}
       </Card>
       </div>

@@ -101,8 +101,8 @@ test('one search finds in the topics and the columns; nothing found says so', as
   await open();
   await press(button());
   await search('DRIP min');
-  // words are found inside words: the hints of the plain DRIP columns say "minus"
-  expect(topics()).toEqual([]);
+  // words are found inside words: the hints of the plain DRIP columns say "minus", the Positions topic names the DRIP columns and Min DGR 5Y
+  expect(topics()).toEqual(['positions']);
   expect(columns()).toEqual(['positions:dripMinUsd', 'positions:dripMinAdjUsd', 'positions:dripMin', 'positions:dripMinAdj', 'positions:dripUsd', 'positions:dripAdjUsd', 'positions:drip', 'positions:dripAdj']);
   await search('paycheck');
   expect(topics()).toEqual([]);
@@ -188,7 +188,7 @@ test('the topics speak of the pages of the scope tree; the pages of before only 
   expect(all.map((x) => x.title)).toEqual(['What this app is', 'Get started', 'Fresh numbers: 👀 and a reload', 'Accounts in the navbar', 'Pages', 'Summary and the big view', 'Positions', 'Sort and filter any table', 'Screens: 🔍 Screeners & Filters', 'Screeners: from zero to your own rule', 'Categories', 'Closed', 'Income', 'Dividends analytics', 'Dividend calendar', 'Growth analytics', 'Find the Dip', 'Top dividend stocks', 'Metrics', 'Watchlists', 'Taxes', 'ADP 401k', 'Settings, language, theme', 'Not investment advice']);
   // the Positions topic starts with the block line, then the head card line (owner 2026-12-16)
   const positions = all.find((x) => x.id === 'positions')!.body;
-  expect(positions.length).toBe(10);
+  expect(positions.length).toBe(12);
   expect(positions[1]!.startsWith('The card on top has Funds and Stocks')).toBe(true);
   // the old page names (Fidelity Summary ... ADP Activity) only in the one line about the reference copies
   const old = /\b(Fidelity (Summary|Positions|Activity|Reports|Taxes)|ADP (Summary|Activity))\b/;

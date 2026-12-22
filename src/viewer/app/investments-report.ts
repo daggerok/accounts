@@ -12,7 +12,7 @@ const INVESTMENT_STEPS = Array.from({ length: 39 }, (_, i) => i + 2).concat([45,
 /** Fidelity takes no order under $1 */
 const MIN_ORDER = 1;
 
-interface InvestmentLine {
+export interface InvestmentLine {
   symbol: string;
   value: number; // current value $
   cost: number; // cost basis total $
@@ -21,7 +21,7 @@ interface InvestmentLine {
   diffShares: number[]; // the same as shares to buy, rounded up to 0.001
   marketCapText: string;
 }
-interface InvestmentTable { account: Account; steps: number[]; lines: InvestmentLine[] }
+export interface InvestmentTable { account: Account; steps: number[]; lines: InvestmentLine[] }
 
 const cents = (x: number): number => Math.round(x * 100) / 100;
 const up3 = (x: number): number => Math.ceil(Math.round(x * 1e9) / 1e6) / 1000;

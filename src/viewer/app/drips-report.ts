@@ -16,12 +16,12 @@ const FREQUENCY: Record<string, [string, number]> = {
   Semiannually: ['Semi-annually', 2], 'Semi Annually': ['Semi-annually', 2], Quarterly: ['Quarterly', 4], Monthly: ['Monthly', 12], Weekly: ['Weekly', 52],
 };
 
-interface DripLine {
+export interface DripLine {
   symbol: string; yieldPct: number; value: number; minimalDrip: number; needed: number;
   valueShares: number; minimalShares: number; neededShares: number;
   frequency: string; perYear: number; exDate: string; payDate: string; marketCapText: string;
 }
-interface DripTable { account: Account; lines: DripLine[] }
+export interface DripTable { account: Account; lines: DripLine[] }
 
 const near3 = (x: number): number => Math.round(x * 1000) / 1000;
 

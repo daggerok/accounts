@@ -14,6 +14,7 @@ import { prefs, setPrefs } from '../app/prefs';
 import { animate } from './animate';
 import { BarRows } from './BarRows';
 import { Card } from './Card';
+import { PAGE_END } from './CardRow';
 import { DivStat } from './DivStat';
 import { Empty } from './Empty';
 import { GainLoss } from './GainLoss';
@@ -64,7 +65,7 @@ export const GrowthAnalytics = memo(function GrowthAnalytics({ ds, accounts, sto
   const noHistory = t('Needs the balance history: update the script (the button in the navbar), then open Fidelity once');
   const top = years.reduce((m, y) => Math.max(m, Math.abs(y.pct)), 0) || 1;
   return (
-    <div className="grid items-stretch gap-x-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-x-6" data-growth-analytics>
+    <div className={`grid grid-cols-[minmax(0,1fr)] items-stretch gap-x-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-x-6 ${PAGE_END}`} data-growth-analytics>
       <div data-growth-col="left">
       <Card id="growth-returns" title={t('Dynamics of portfolio returns')} titleHint={t('The time-weighted return of each calendar year, from the first balance of the history; the first year and the year not over yet are partial')}>
         {years.length ? (
@@ -75,7 +76,7 @@ export const GrowthAnalytics = memo(function GrowthAnalytics({ ds, accounts, sto
         lead={covered.length ? <Pills items={covered} value={valuePeriod} label={t('Period')} labelOf={periodName} onChange={save('growth-value-period')} /> : undefined}>
         {shownValue.length > 1 ? (
           <div className="flex flex-col gap-4">
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
               <DivStat name="value" label={t('Value')} value={usd(shownValue[shownValue.length - 1]!.value)} />
               <DivStat name="invested" label={t('Invested')} value={usd(shownInvested[shownInvested.length - 1]!.value)} />
               <DivStat name="result" label={t('Gain')} value={<GainLoss usd={gain} pct={gainPct(gain, shownInvested[shownInvested.length - 1]?.value)} />} />
@@ -89,7 +90,7 @@ export const GrowthAnalytics = memo(function GrowthAnalytics({ ds, accounts, sto
         lead={covered.length ? <Pills items={covered} value={perfPeriod} label={t('Period')} labelOf={periodName} onChange={save('growth-perf-period')} /> : undefined}>
         {perf.length > 1 ? (
           <div className="flex flex-col gap-4">
-            <DivStat name="performance" label={periodName(perfPeriod)} value={<span className={change !== null && change < 0 ? 'loss' : 'gain'}>{signedPct(change)}</span>} />
+            <DivStat name="performance" value={<span className={change !== null && change < 0 ? 'loss' : 'gain'}>{signedPct(change)}</span>} />
             <LineChart points={perf} up={(change ?? 0) >= 0} percent />
           </div>
         ) : <Empty text={noHistory} name="growth-performance" />}

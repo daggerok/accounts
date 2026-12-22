@@ -45,6 +45,7 @@ export const PROPERTY_MERGE: { [K in Prop]-?: MergeKind } = {
   buy: 'static', // the buy criteria of the ticker, the same in every account (app/criteria-feed.ts)
   compounder: 'static', // the compounder measures of the ticker, the same in every account (app/compounders-feed.ts)
   annual: 'static', // the annual numbers of the ticker, the same in every account (app/annual-feed.ts)
+  dps: 'static', // the yearly dividends of the ticker, the same in every account (app/dps-feed.ts)
   beta: 'static', // the beta of the ticker, the same in every account (app/beta-of.ts)
   tr: 'blank', // worked out again for the merged line from the ledger of all its accounts (app/total-return.ts)
   trOff: 'blank', // put on the merged line after the merge from the TR check of its accounts (app/tr-check.ts withTrOff)

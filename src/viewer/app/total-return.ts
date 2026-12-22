@@ -13,7 +13,8 @@ import { closeOn, closeSymbol, type ClosesStore, type SymbolCloses } from '../..
 import { rangeTickers } from '../../shared/price-ranges';
 import { addDays } from '../../shared/dates';
 import { ALL_PERIODS, dayGap, dietzWeight, periodBefore } from '../../shared/history';
-import { isFlow, isShareTransfer } from './pnl';
+import { isFlow, isShareTransfer, type Flow } from './pnl';
+import { xirr, type Xirr } from './xirr';
 
 const TR_SET = ['WTD', '1W', 'MTD', '1M', 'QTD', '1Q', '6MTD', '6M', '9MTD', '3Q', 'YTD', '1Y', '2Y', '3Y', '5Y', '10Y', 'All'] as const;
 export type TrPeriod = (typeof TR_SET)[number];
@@ -289,14 +290,20 @@ export interface TrCell {
   day?: string;            // the day the tooltip names for corporate, merger, mergerPeriod, inkind, noClose, untrusted
   parts?: { start: number; value: number; bought: number; sold: number; income: number; reinvested: number; moved: number };
   merger?: TrMerger & { day: string }; // an ok cell: the last merger inside the period
+  dividends?: number; // an ok cell: the dividends and interest received in the period, reinvested ones too, fees and other charges not counted
+  rates?: TrRates; // an ok cell when the rates were asked for (the XIRR and TWR columns)
   held?: { shares: number; close: number }; // an ok cell not clamped: the shares at the end of the base day and its close, start = shares x close
 }
+
+export type TwrWhy = 'ok' | 'merger' | 'corporate' | 'noClose' | 'untrusted';
+/** money: every flow of the period as xirr reads it, minus = put in, the value today last; twr: percent units over `days`, not a yearly rate; twrDay: the day the reason names */
+export interface TrRates { money: Flow[]; xirr: Xirr | null; twr: number | null; twrWhy: TwrWhy; twrDay?: string; days: number }
 
 const cents = (x: number): number => Math.round(x * 100) / 100;
 const none = (why: TrWhy, more: { from?: string | null; clamped?: boolean; day?: string } = {}): TrCell =>
   ({ usd: null, pct: null, base: null, from: more.from ?? null, clamped: more.clamped ?? false, why, ...(more.day ? { day: more.day } : {}) });
 
-export function totalReturn(a: { symbol: string; rows: readonly TrRow[]; qty: number | undefined; value: number | undefined; period: TrPeriod; today: string; closeOn: CloseOn; splits?: readonly TrSplit[] }): TrCell {
+export function totalReturn(a: { symbol: string; rows: readonly TrRow[]; qty: number | undefined; value: number | undefined; period: TrPeriod; today: string; closeOn: CloseOn; splits?: readonly TrSplit[]; rates?: boolean }): TrCell {
   const { rows, value, period, today, closeOn } = a;
   const symbol = trSymbol(a.symbol);
   // 1. a value to start from, and rows that move shares
@@ -362,6 +369,7 @@ export function totalReturn(a: { symbol: string; rows: readonly TrRow[]; qty: nu
   let dollars = 0;
   let base = start;
   let gross = start;
+  const money: Flow[] = start ? [{ date: from, net: -start }] : [];
   inside.forEach((r) => {
     const w = r.t.date <= from ? 1 : dietzWeight(r.t.date, from, today);
     let usd = 0;
@@ -371,14 +379,69 @@ export function totalReturn(a: { symbol: string; rows: readonly TrRow[]; qty: nu
     else if (r.kind === 'income') { usd = r.t.net; parts.income += r.t.net; }
     else if (r.kind === 'inkind') { const v = r.dq * priceOf.get(r)!; usd = -v; put = v; parts.moved -= v; }
     dollars += usd;
+    if (usd) money.push({ date: r.t.date, net: usd });
     base += put * w;
     if (put * w > 0) gross += put * w;
   });
   const raw = value - start + dollars;
   const pct = base > 0 && base >= 0.1 * gross ? (raw / base) * 100 : null;
   const last = inside.filter((r) => !!r.merger).pop();
-  return { usd: cents(raw), pct, base, from, clamped, why: 'ok', parts, ...(last && last.merger ? { merger: { day: last.t.date, ...last.merger } } : {}), ...(held ? { held } : {}) };
+  const rates = a.rates ? { rates: ratesOf({ symbol, rows, inside, qty: a.qty ?? 0, value, from, today, startClose: held?.close, movedAt: priceOf, money, splits: a.splits ?? [], closeOn }) } : {};
+  return { usd: cents(raw), pct, base, from, clamped, why: 'ok', parts, dividends: cents(inside.reduce((s, r) => s + (r.kind === 'income' && r.t.cat === 'DV' ? r.t.net : 0), 0)), ...(last && last.merger ? { merger: { day: last.t.date, ...last.merger } } : {}), ...(held ? { held } : {}), ...rates };
 }
+
+/**
+ * XIRR and TWR of one ok cell. XIRR: the rate of the money itself (app/xirr.ts). TWR: how the ticker did while it was held,
+ * whatever the size of each buy: a buy or a sale moves shares at their price and changes no return, so the chain between
+ * them comes down to the price now over the price at the start, times (1 + dividend / value of the shares) for each day
+ * with a payment. The start price is the close of the base day, or for a holding younger than the period what its first
+ * day's shares cost. Every price is in today's shares (the splits taken out). A payment day is priced by the shares bought
+ * or reinvested that day, else by its close; with neither there is no number, never a guess. A merger or an unknown
+ * corporate action inside the period has no price of the earlier shares: no TWR
+ */
+function ratesOf(a: { symbol: string; rows: readonly TrRow[]; inside: readonly TrRow[]; qty: number; value: number; from: string; today: string; startClose: number | undefined; movedAt: ReadonlyMap<TrRow, number>; money: readonly Flow[]; splits: readonly TrSplit[]; closeOn: CloseOn }): TrRates {
+  const { rows, inside, from, today, splits } = a;
+  const money = a.money.concat({ date: today, net: a.value });
+  const rates = { money, xirr: xirr(money), days: dayGap(from, today) };
+  const no = (twrWhy: TwrWhy, twrDay: string): TrRates => ({ ...rates, twr: null, twrWhy, twrDay });
+  const noPrice = (day: string): TrRates => no(a.closeOn.trusted?.(a.symbol) === false ? 'untrusted' : 'noClose', day);
+  const merger = inside.find((r) => r.kind === 'mergerIn' || r.kind === 'mergerOut');
+  if (merger) return no('merger', merger.t.date);
+  const unknown = inside.find((r) => r.kind === 'corporate')?.t.date ?? splits.find((s) => s.day >= from && !(s.ratio > 0))?.day;
+  if (unknown) return no('corporate', unknown);
+  // what the shares that came in on a day cost each, in today's shares; null when none did
+  const paid = (day: string): number | null => {
+    let usd = 0;
+    let shares = 0;
+    inside.forEach((r) => {
+      if (r.t.date !== day || !(r.dq > 0) || r.kind === 'split') return;
+      usd += r.kind === 'inkind' ? (a.movedAt.get(r) ?? 0) * r.dq : -r.t.net;
+      shares += r.dq;
+    });
+    return shares > 0 && usd > 0 ? usd / shares / trSplitFactor(splits, day) : null;
+  };
+  const start = a.startClose ?? paid(from);
+  if (!start || !(a.qty > 0)) return noPrice(from);
+  let growth = a.value / a.qty / start;
+  const payments = new Map<string, number>();
+  inside.forEach((r) => { if (r.kind === 'income') payments.set(r.t.date, (payments.get(r.t.date) ?? 0) + r.t.net); });
+  // the shares at the end of a day, in today's shares
+  const sharesOn = (day: string): number => rows.reduce((s, r) => (r.t.date <= day ? s + r.dq : s), 0) * trSplitFactor(splits, day);
+  for (const [day, usd] of Array.from(payments)) {
+    const price = paid(day) ?? a.closeOn(a.symbol, day);
+    if (!price) return noPrice(day);
+    // paid for the shares held before the day, else (a payment on the first day) for those of that day
+    const before = sharesOn(addDays(day, -1));
+    const shares = before > ZERO ? before : sharesOn(day);
+    if (!(shares > ZERO)) return noPrice(day);
+    growth *= Math.max(0, 1 + usd / (shares * price));
+  }
+  return { ...rates, twr: (growth - 1) * 100, twrWhy: 'ok' };
+}
+
+/** the XIRR of a total row: the money of every cell that has it put together, never an average of rates */
+export const xirrTotal = (cells: ReadonlyArray<{ rates?: { money: Flow[] } } | undefined>): Xirr | null =>
+  xirr(cells.reduce<Flow[]>((all, c) => { c?.rates?.money.forEach((f) => all.push(f)); return all; }, []));
 
 /** a total row: usd = the sum of the cells that have one, pct = that sum over the sum of their bases (cells with a
  *  base), null when no cell has dollars or the bases sum to 0 or less */
@@ -393,9 +456,9 @@ export function trTotal(cells: ReadonlyArray<Pick<TrCell, 'usd' | 'base'> | unde
 /**
  * The TR cells of the positions: every position of kind `position` gets `tr` with one cell per period of `periods`,
  * worked out over the ledger of its ticker in the accounts `scope` gives; the other kinds are returned as they are; an
- * empty `periods` returns `ps` itself
+ * empty `periods` returns `ps` itself. `rates`: the periods whose XIRR and TWR are worked out too (their columns are used)
  */
-export function withTr(ps: Position[], index: Map<string, Txn[]>, scope: (p: Position) => ReadonlySet<string>, periods: readonly TrPeriod[], today: string, closeOn: CloseOn): Position[] {
+export function withTr(ps: Position[], index: Map<string, Txn[]>, scope: (p: Position) => ReadonlySet<string>, periods: readonly TrPeriod[], today: string, closeOn: CloseOn, rates: readonly TrPeriod[] = []): Position[] {
   if (!periods.length) return ps;
   return ps.map((p) => {
     if (p.kind !== 'position') return p;
@@ -403,7 +466,7 @@ export function withTr(ps: Position[], index: Map<string, Txn[]>, scope: (p: Pos
     const rows = trLedger(index.get(symbol), scope(p), today);
     const splits = trSplits(index.get(symbol), symbol, today);
     const tr: Partial<Record<string, TrCell>> = {};
-    periods.forEach((period) => { tr[period] = totalReturn({ symbol, rows, qty: p.quantity, value: p.currentValue, period, today, closeOn, splits }); });
+    periods.forEach((period) => { tr[period] = totalReturn({ symbol, rows, qty: p.quantity, value: p.currentValue, period, today, closeOn, splits, rates: rates.indexOf(period) >= 0 }); });
     return { ...p, tr };
   });
 }

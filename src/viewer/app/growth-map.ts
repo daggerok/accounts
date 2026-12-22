@@ -54,8 +54,70 @@ export function tiles(ps: readonly Position[], group: Group, period: MapPeriod):
 /** how strong a tile's colour is, 0 to 1: its result against the scale */
 export const strength = (pct: number | null): number => (pct === null ? 0 : Math.min(1, Math.abs(pct) / MAP_SCALE));
 
-/** the tile's fill: the gain or the loss colour of the theme mixed into the card's, `neutral` while it has no result */
+type TileTone = 'gain' | 'loss' | 'muted';
+// the tone of a tile and how much of it is mixed into the card's colour, in percent
+const mixOf = (pct: number | null): { tone: TileTone; part: number } =>
+  (pct === null || pct === 0 ? { tone: 'muted', part: 30 } : { tone: pct > 0 ? 'gain' : 'loss', part: Math.round(25 + strength(pct) * 65) });
+
+/** the tile's fill: the gain or the loss colour of the theme mixed into the card's, the muted one while it has no result */
 export function tileFill(pct: number | null): string {
-  if (pct === null || pct === 0) return 'color-mix(in srgb, var(--muted) 30%, transparent)';
-  return `color-mix(in srgb, var(${pct > 0 ? '--gain' : '--loss'}) ${Math.round(25 + strength(pct) * 65)}%, transparent)`;
+  const { tone, part } = mixOf(pct);
+  return `color-mix(in srgb, var(--${tone}) ${part}%, var(--card-bg))`;
+}
+
+export type MapTheme = 'light' | 'dark';
+/** the colours of a tile in each theme, the same as in index.css (a test compares them): --gain, --loss, --muted, --card-bg */
+export const TILE_COLORS: Record<MapTheme, Record<TileTone | 'card', string>> = {
+  light: { gain: '#15803d', loss: '#dc2626', muted: '#62748e', card: '#ffffff' },
+  dark: { gain: '#4ade80', loss: '#f87171', muted: '#90a1b9', card: '#0f172a' },
+};
+const rgb = (hex: string): number[] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+/** the relative luminance of a colour, 0 black to 1 white (WCAG 2) */
+export function luminance(c: readonly number[]): number {
+  const [r, g, b] = c.map((v) => { const s = v / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+}
+/** the contrast of two luminances, 1 to 21 (WCAG 2) */
+export const contrast = (a: number, b: number): number => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+/** what tileFill paints in a theme, red, green and blue 0..255 */
+export function tileRgb(pct: number | null, theme: MapTheme): number[] {
+  const { tone, part } = mixOf(pct);
+  const card = rgb(TILE_COLORS[theme].card);
+  return rgb(TILE_COLORS[theme][tone]).map((v, i) => (v * part + card[i]! * (100 - part)) / 100);
+}
+/**
+ * The text on a tile: black or white, the one that stands out more from the tile's colour (owner 2026-12-22: "colors for
+ * text depends on bg"). Pure black and white on purpose: the better of the two is above 4.5:1 on any colour at all
+ */
+export function tileInk(pct: number | null, theme: MapTheme): '#000000' | '#ffffff' {
+  const bg = luminance(tileRgb(pct, theme));
+  return contrast(bg, 0) >= contrast(bg, 1) ? '#000000' : '#ffffff';
+}
+
+/** the padding of a tile and the height of a line of its text, in the text's size */
+export const TILE_PAD = 3;
+export const TILE_LINE = 1.2;
+const SIZE_MAX = 16;
+const SIZE_BOTH_MIN = 9;
+const SIZE_NAME_MIN = 8;
+const CLIP_SIZE = 10;
+const CLIP_WIDTH = 44;
+// how wide a text is, in its size: rather too wide than cut (the semibold name, the widest of the two lines)
+const ems = (text: string): number => Array.from(text).reduce((s, c) => s + (/[MWmw@%ШЩЮМЖФшщюмжф]/.test(c) ? 0.95 : /[A-ZА-Я]/.test(c) ? 0.74 : /[\s.,'ilIj]/.test(c) ? 0.35 : 0.66), 0);
+
+/**
+ * What a tile of `w` by `h` pixels says (owner 2026-12-22: "i can bearly see ... tickers"): the name and the result in the
+ * largest size that fits, down to 9 px; too small for both, the name alone down to 8 px; a long name in a wide enough tile
+ * is cut with "…"; else null, only the tooltip
+ */
+export function tileLabel(name: string, result: string, w: number, h: number): { size: number; result: boolean } | null {
+  const room = w - 2 * TILE_PAD - 1;
+  const tall = h - 2 * TILE_PAD - 1;
+  const fit = (texts: readonly string[]): number => Math.min(SIZE_MAX, Math.floor(Math.min(room / Math.max(...texts.map(ems)), tall / (texts.length * TILE_LINE))));
+  const both = fit([name, result]);
+  if (both >= SIZE_BOTH_MIN) return { size: both, result: true };
+  const alone = fit([name]);
+  if (alone >= SIZE_NAME_MIN) return { size: alone, result: false };
+  if (w < CLIP_WIDTH || tall < CLIP_SIZE * TILE_LINE) return null;
+  return { size: CLIP_SIZE, result: tall >= 2 * CLIP_SIZE * TILE_LINE && ems(result) * CLIP_SIZE <= room };
 }

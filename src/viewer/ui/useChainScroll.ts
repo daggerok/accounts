@@ -7,6 +7,9 @@ import { goChained } from './useRoute';
 /** the parts of the one page drawn (ui/PageSwitch.tsx marks each with data-chain) */
 const part = (id: Page): HTMLElement | null => document.querySelector<HTMLElement>(`[data-chain="${id}"]`);
 
+/** the element that scrolls: the box of the cards, on a phone the box of the whole page (App.tsx data-page, one screen tall), never the window */
+export const scrollerOf = (box: HTMLElement | null, flow: boolean): HTMLElement | null => (flow ? box?.closest<HTMLElement>('[data-page]') ?? null : box);
+
 /**
  * Summary and Categories are one page (app/page-chain.ts) and the tabs are anchors into it: while the page scrolls, the
  * lit tab and the address follow the part on screen (scroll-spy, written over the step in place so Back keeps walking
@@ -22,11 +25,13 @@ export function useChainScroll(box: RefObject<HTMLElement | null>, tabs: RefObje
   const timer = useRef(0);
   const anim = useRef(0);
   const frame = () => {
-    const el = live.current.flow ? document.scrollingElement : box.current;
+    const el = scrollerOf(box.current, live.current.flow);
     if (!el) return null;
-    const top = live.current.flow ? 0 : el.getBoundingClientRect().top;
-    // the line under the sticky tabs (on a phone the tabs go up with the page)
-    return { el, line: top + (live.current.flow ? 0 : tabs.current?.getBoundingClientRect().height ?? 0) + 24 };
+    // what stays over the top of the page: the sticky tabs, on a phone (the tabs go up with the page) the line of the pages
+    const over = live.current.flow ? el.querySelector('[data-line-over] > *') : tabs.current;
+    // and one gutter under it, the one the first card has under the tabs panel
+    const main = box.current?.querySelector('main');
+    return { el, line: el.getBoundingClientRect().top + (over?.getBoundingClientRect().height ?? 0) + (main ? parseFloat(getComputedStyle(main).paddingTop) || 0 : 0) };
   };
   useEffect(() => {
     const read = () => {
@@ -42,7 +47,7 @@ export function useChainScroll(box: RefObject<HTMLElement | null>, tabs: RefObje
       const to = ids[at];
       if (to && to !== p) { lit.current = to; goChained(to); }
     };
-    const target: EventTarget = flow ? window : (box.current ?? window);
+    const target: EventTarget = scrollerOf(box.current, flow) ?? window;
     target.addEventListener('scroll', read, { passive: true });
     return () => { target.removeEventListener('scroll', read); clearTimeout(timer.current); cancelAnimationFrame(anim.current); };
   }, [box, flow]);
@@ -54,11 +59,11 @@ export function useChainScroll(box: RefObject<HTMLElement | null>, tabs: RefObje
     const el = part(page);
     const s = frame();
     if (ids.indexOf(page) < 0 || !el || !s) return;
-    const delta = ids[0] === page ? -s.el.scrollTop : el.getBoundingClientRect().top - s.line + 24;
+    const delta = ids[0] === page ? -s.el.scrollTop : el.getBoundingClientRect().top - s.line;
     const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     quietUntil.current = Date.now() + (smooth ? TAB_SCROLL_MS : 0) + 80;
     const from = s.el.scrollTop;
-    const set = (top: number) => { if (flow) window.scrollTo({ top }); else s.el.scrollTop = top; };
+    const set = (top: number) => { s.el.scrollTop = top; };
     cancelAnimationFrame(anim.current);
     if (!smooth || delta === 0) { set(from + delta); return; }
     // our own quick ease-out, not the browser's slow smooth scroll

@@ -4,22 +4,22 @@ import type { Account, Dataset } from '../../shared/model';
 import { pickTab } from '../app/alloc-tab';
 import { CUTS, categories, categoriesCsv, categoriesFile, members, membersCsv, membersFile, pickOpen, type Cut, type CategoryRow } from '../app/categories';
 import { positionsIn } from '../app/derive';
-import { pct, usd } from '../app/format';
 import { lang, t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
 import { saveFile } from '../app/transfer';
+import { allocationCols } from './allocation-cols';
 import { animate } from './animate';
 import { Card } from './Card';
-import { CardRow } from './CardRow';
+import { CardRow, PAGE_END } from './CardRow';
 import { CategoryDetail } from './CategoryDetail';
+import { DataTable, type DataColumn } from './DataTable';
 import { rowColor } from './Donut';
 import { Empty } from './Empty';
 import { ExportButton } from './ExportButton';
-import { FillBar } from './FillBar';
-import { GainLoss } from './GainLoss';
 import { HoldingsDonut } from './HoldingsDonut';
 import { Pills } from './Pills';
 import { usePrefs, useStore } from './useStore';
+import { useTypedTable } from './useTypedTable';
 
 // The Categories page (owner 2026-12-21, after Snowball's Categories): the Portfolio donut on the left, on the right a
 // table of the categories of the shown accounts: Name, Value over Invested, Gain and Allocation with a bar in the donut's
@@ -29,26 +29,17 @@ const cutName = (c: Cut): string => (c === 'sector' ? t('Sector') : t('Security 
 const shown = (name: string): string => (name === 'Other' ? t('Other') : name === 'Cash' ? t('Cash') : name);
 
 function CategoryTable({ rows, onOpen }: { rows: CategoryRow[]; onOpen: (name: string) => void }) {
-  return (
-    <table className="w-full text-sm [&_td]:py-1.5 [&_th]:py-1.5" data-categories-table>
-      <thead>
-        <tr className="border-b border-slate-200 text-left text-xs text-muted dark:border-slate-700">
-          <th className="font-medium">{t('Name')}</th><th className="text-right font-medium">{t('Value')} / {t('Invested')}</th>
-          <th className="text-right font-medium">{t('Gain')}</th><th className="w-1/4 pl-4 font-medium">{t('Allocation')}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r, i) => (
-          <tr key={r.name} data-row-key={r.name} className="cursor-pointer border-b border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50" onClick={() => onOpen(r.name)}>
-            <td><button type="button" className="flex items-center gap-2 text-left" title={t('Show the securities of this category')}><span className="size-2.5 flex-none rounded-full" style={{ background: rowColor(i, rows.length) }} />{shown(r.name)}</button></td>
-            <td className="num text-right">{usd(r.value)}<div className="text-xs text-muted">{usd(r.invested)}</div></td>
-            <td className="text-right">{r.gain === null ? <span className="num text-muted">--</span> : <GainLoss usd={r.gain} pct={r.gainPct} />}</td>
-            <td className="pl-4"><span className="num text-muted">{pct(r.pct)}</span><FillBar className="mt-1" pct={Math.max(1, r.pct)} color={rowColor(i, rows.length)} /></td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
+  const language = useStore(lang);
+  const cols = useMemo((): DataColumn<CategoryRow>[] => {
+    // the colour of a category is its place in the donut, whatever the table is sorted by
+    const colors = new Map(rows.map((r, i) => [r.name, rowColor(i, rows.length)]));
+    const colorOf = (r: CategoryRow): string => colors.get(r.name) ?? '';
+    return [
+      { key: 'name', label: t('Name'), text: (r) => shown(r.name), cell: (r) => <button type="button" className="flex items-center gap-2 text-left" title={t('Show the securities of this category')}><span className="size-2.5 flex-none rounded-full" style={{ background: colorOf(r) }} />{shown(r.name)}</button> },
+      ...allocationCols(colorOf),
+    ];
+  }, [rows, language]);
+  return <DataTable name="categories-table" cols={cols} table={useTypedTable(cols, rows, null, 'categories')} keyOf={(r) => r.name} onRow={(r) => onOpen(r.name)} />;
 }
 
 export const Categories = memo(function Categories({ ds, accounts, today }: { ds: Dataset; accounts: Account[]; today: string }) {
@@ -63,7 +54,7 @@ export const Categories = memo(function Categories({ ds, accounts, today }: { ds
   const inside = useMemo(() => (open === undefined ? [] : members(ps, cut, open)), [ps, cut, open]);
   if (open !== undefined) return <CategoryDetail name={shown(open)} rows={inside} onBack={() => openIn(undefined)} onExport={() => saveFile(membersFile(cut, open, today), membersCsv(inside), 'text/csv')} />;
   return (
-    <CardRow cols="lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" page="categories" className="-mb-4 lg:-mb-6">
+    <CardRow cols="lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" page="categories" className={PAGE_END}>
       <Card id="categories-portfolio" title={t('Portfolio')}>
         {rows.length ? <HoldingsDonut slices={rows.map((r) => ({ ...r, name: shown(r.name) }))} /> : <Empty text={t('No positions to group')} name="categories" />}
       </Card>

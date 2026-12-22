@@ -14,6 +14,7 @@ import { trCloseOn, trIndex, trSeries } from '../app/total-return';
 import { animate } from './animate';
 import { BarRows } from './BarRows';
 import { Card } from './Card';
+import { PAGE_END } from './CardRow';
 import { Empty } from './Empty';
 import { Pills } from './Pills';
 import { Switch } from './Switch';
@@ -55,7 +56,7 @@ export const FindTheDip = memo(function FindTheDip({ ds, accounts, store }: { ds
   const noCloses = t('Needs the daily closes: update the script (the button in the navbar), then open Fidelity once');
   const switchHide = <Switch checked={hide} onChange={(on) => save('dip-hide')(on ? 'on' : 'off')} className="whitespace-nowrap text-xs font-medium text-slate-600 dark:text-slate-300" trackClassName={hide ? 'text-brand' : ''}>{t('Hide no allocation')}</Switch>;
   return (
-    <div className="grid items-start gap-x-4 lg:gap-x-6" data-find-the-dip>
+    <div className={`grid grid-cols-[minmax(0,1fr)] items-start gap-x-4 lg:gap-x-6 ${PAGE_END}`} data-find-the-dip>
       <Card id="dip-bars" title={t('Current vs SMA')} titleHint={t('The price of each held security against the simple average of its last daily closes, in percent: red below the average, green above. The lowest come first; the window is the number of days. A security with fewer closes than the window has no bar')}
         lead={<Pills items={DIP_WINDOWS.map(String)} value={w} label={t('Window')} labelOf={(x) => windowName(Number(x) as DipWindow)} onChange={save('dip-window')} />}
         tools={switchHide}>

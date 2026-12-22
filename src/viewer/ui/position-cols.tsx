@@ -5,10 +5,11 @@ import type { Account, Position } from '../../shared/model';
 import { dripMin, dripMinAdj, dripMinAdjUsd, rowDrip, rowDripAdj, rowDripAdjUsd } from '../app/drip';
 import { weightedRate } from '../app/dividends';
 import { totalsOf } from '../app/derive';
-import { ATH_COL, FIELD_COLUMNS, LEVEL_COLUMNS, RANGE_KEYS, SWEEP_COL, TR_KEYS, fieldText, fieldValue, type FieldGroup } from '../app/position-columns';
-import { trTotal } from '../app/total-return';
-import { TrCell } from './TrCell';
-import { TR_HINT, trLabel, trFullLabel } from './TrHints';
+import { ATH_COL, FIELD_COLUMNS, LEVEL_COLUMNS, RANGE_KEYS, RATE_KEYS, SWEEP_COL, TR_KEYS, fieldText, fieldValue, type FieldGroup } from '../app/position-columns';
+import { xirrText } from '../app/rate-text';
+import { trTotal, xirrTotal } from '../app/total-return';
+import { AdjustedCostCell, RateCell, TrCell } from './TrCell';
+import { RATE_HINT, TR_HINT, rateFullLabel, rateLabel, trLabel, trFullLabel } from './TrHints';
 import { RANGE_WINDOWS } from '../../shared/price-ranges';
 import { candleToday } from '../app/price-candles';
 import { SWEEP_CHIPS, sweeps } from '../../shared/price-candles';
@@ -18,6 +19,9 @@ import { SweepChips } from './SweepChips';
 import { RangeCell } from './RangeCell';
 import { RANGE_HINT, RANGE_LABEL } from './RangeHints';
 import { RangePctCell } from './RangePct';
+import { ADJ_COST } from '../app/position-columns';
+import { adjustedCost, fdYield, yieldOnCost, yieldOnCostTotal } from '../app/dividend-columns';
+import { GrowthCell } from './GrowthCell';
 import { type MergeKind } from '../app/merge';
 import { type ChoiceMatch } from '../../shared/choice-filter';
 import { t } from '../app/i18n';
@@ -25,6 +29,7 @@ import { prefs } from '../app/prefs';
 import { DRIP_ADJ_HINT, DRIP_ADJ_USD_HINT, DRIP_HINT, DRIP_MIN_ADJ_HINT, DRIP_MIN_ADJ_USD_HINT, DRIP_MIN_HINT, DRIP_MIN_USD_HINT, DRIP_USD_HINT, DripValue } from './Drip';
 import { QUALIFIED_TONE_FIELD, type TaxTone } from '../app/qualified';
 import { DASH, bigUsd, pct, qty, signedPct, signedUsd, signedUsdPct, siteDate, tone, usd } from '../app/format';
+const DGR_NOTE = () => t('From the yearly dividends the Stocks app publishes, split adjusted, special payments included. Empty for a fund (no published file has its yearly payments), and for a stock with fewer than 7 full years of dividends or a year without one');
 const toneOf = (v: unknown): TaxTone => (v === 'free' || v === 'qualified' || v === 'ordinary' ? v : 'plain');
 // `merge`: how the column joins a ticker's rows of several accounts when merge is on (app/merge.ts), chosen with the column
 export interface Col { key: string; label: string; group: string; ours?: true; merge: MergeKind; hint?: string; noFilter?: boolean; levels?: boolean; computed?: boolean; examples?: readonly string[]; center?: boolean; full?: string; choices?: readonly string[]; match?: ChoiceMatch; cell: (p: Position) => React.ReactNode; total?: (ps: Position[], a: Account[]) => React.ReactNode; weighed?: boolean }
@@ -61,8 +66,8 @@ const FIELD_GROUP: Record<FieldGroup, () => string> = { acct: ACCT, quote: QUOTE
 const volatility = (name: string, span: string): string => t('{name}: how much the price swung over {span}: the spread of the daily price changes, scaled to a year, in percent. Higher means a bumpier price. From Fidelity', { name, span });
 const recent = (name: string, span: string): string => t("{name}: the security's return over {span}, as Fidelity reports it", { name, span });
 const longReturn = (name: string, span: string): string => t("{name}: the security's return over {span}, as Fidelity reports it; long returns of funds are usually yearly averages (annualized)", { name, span });
-const FIELD_LABEL = (): Record<string, [string, string]> => ({
-  avgCost: [t('Average cost'), t('Average cost basis: the cost basis divided by the shares, what one share cost on average. From Fidelity')],
+const FIELD_LABEL = (): Record<string, [label: string, hint: string, full?: string]> => ({
+  avgCost: [t('Average cost'), t('Average cost basis: the cost basis divided by the shares, what one share cost on average. From Fidelity'), t('Average cost (AVG cost basis)')],
   acctType: [t('Account type'), t('The kind of the account as Fidelity names it, for example Brokerage or ROTH IRA. Empty on a merged line')],
   costMethod: [t('Cost method'), t('Cost basis method: how Fidelity picks the shares a sale takes for the taxable gain, for example FIFO (first in, first out) or Average cost. On a merged line only when every account uses the same')],
   hardToBorrow: [t('Hard to borrow'), t("Fidelity's ✓: the shares are scarce to borrow, so selling them short is hard or costly. Matters only to short sellers")],
@@ -121,7 +126,7 @@ const FIELD_LABEL = (): Record<string, [string, string]> => ({
 });
 const fieldCols = (): Col[] => {
   const label = FIELD_LABEL();
-  return FIELD_COLUMNS.map((c) => ({ key: c.key, group: FIELD_GROUP[c.group](), merge: c.merge, label: label[c.key]?.[0] ?? c.key, hint: label[c.key]?.[1], cell: (p: Position) => {
+  return FIELD_COLUMNS.map((c) => ({ key: c.key, group: FIELD_GROUP[c.group](), merge: c.merge, label: label[c.key]?.[0] ?? c.key, full: label[c.key]?.[2], hint: label[c.key]?.[1], cell: (p: Position) => {
     const text = fieldText(p, c) || DASH;
     // the news column shows how fresh the latest headline is, the headline itself in the tooltip
     if (c.key === 'news') return <span title={typeof p.fields.text === 'string' ? p.fields.text : undefined}>{text}</span>;
@@ -161,6 +166,16 @@ const trCols = (): Col[] => TR_KEYS.map((c) => ({
     return glCell(v ?? undefined, v === null ? '' : c.unit === 'pct' ? signedPct(v) : signedUsd(v));
   },
 }));
+// XIRR and TWR of a year and longer (owner 2026-12-22), after the TR columns and in their group; worked out again for a
+// merged line. A total row puts the money of all the lines together for the XIRR; the TWR of several tickers does not add up
+const rateCols = (): Col[] => RATE_KEYS.map((c) => ({
+  key: c.key, merge: 'blank' as MergeKind, ...own(TR_GROUP), label: rateLabel(c.period, c.kind), full: rateFullLabel(c.period, c.kind), hint: RATE_HINT(c.period, c.kind),
+  cell: (p: Position) => <RateCell p={p} period={c.period} kind={c.kind} off={p.trOff} />, weighed: true,
+  total: (ps: Position[]) => {
+    const x = c.kind === 'xirr' ? xirrTotal(ps.map((p) => p.tr?.[c.period])) : null;
+    return glCell(x?.pct, x ? xirrText(x) : '');
+  },
+}));
 const lowHigh = (p: Position): string => { const lo = p.fields.day_range_low; const hi = p.fields.day_range_high; return typeof lo === 'number' && typeof hi === 'number' ? `${usd(lo)} - ${usd(hi)}` : DASH; };
 
 // The merge kind of each column (owner 2026-11-25, merge): "Today's $ should have sum of all Today's $ for all accounts.
@@ -190,11 +205,14 @@ export const COLUMNS = (): Col[] => [
   ...rangeCols(),
   ...levelCols(),
   ...trCols(),
+  ...rateCols(),
   { key: 'todayGlPct', merge: 'recomputed', group: GL(), label: t("Today's %"), hint: t("Today's gain/loss %: how much the position's value moved today, as a percent of its value at the previous close. From Fidelity"), cell: (p) => glCell(p.todayGlPct, signedPct(p.todayGlPct)), total: (_ps, a) => { const x = totalsOf(a); return glCell(x.todayGlPct ?? undefined, signedPct(x.todayGlPct)); } },
   { key: 'todayGl', merge: 'sum', group: GL(), label: t("Today's $"), hint: t("Today's gain/loss $: the dollars the position gained or lost today, the shares times the price move since the previous close. From Fidelity"), cell: (p) => glCell(p.todayGl, signedUsd(p.todayGl)), total: (_ps, a) => { const x = totalsOf(a); return glCell(x.todayGl, signedUsd(x.todayGl)); } },
   { key: 'totalGlPct', merge: 'recomputed', group: GL(), label: t('Total %'), hint: t('Total gain/loss %: Total $ as a percent of the cost basis, how far the position is up or down since it was bought. From Fidelity'), cell: (p) => glCell(p.totalGlPct, signedPct(p.totalGlPct)), total: (_ps, a) => { const x = totalsOf(a); return glCell(x.totalGlPct ?? undefined, signedPct(x.totalGlPct)); } },
   { key: 'totalGl', merge: 'sum', group: GL(), label: t('Total $'), hint: t('Total gain/loss $: the value minus the cost basis, the profit (green) or loss (red) not yet taken by a sale. From Fidelity'), cell: (p) => glCell(p.totalGl, signedUsd(p.totalGl)), total: (_ps, a) => { const x = totalsOf(a); return glCell(x.totalGl, signedUsd(x.totalGl)); } },
   { key: 'costBasisTotal', merge: 'sum', group: ACCT(), label: t('Cost basis'), hint: t('Cost basis total: what the shares held cost, reinvested dividends included, as Fidelity keeps it for the taxes. Total $ is counted from it'), cell: (p) => usd(p.costBasisTotal) },
+  { key: ADJ_COST, merge: 'blank', group: ACCT(), label: t('Adjusted CB'), full: t('Adjusted CB (cost basis less dividends)'), hint: t('Adjusted cost basis: the Cost basis less every dividend your transactions show for the ticker since the first buy of the shares held now, what the holding still costs you after its payouts; below 0 the dividends have paid it back. A reinvested dividend is in the Cost basis as a purchase, so it is taken off too. Worked out by the app, not a tax number. Empty when the transactions do not reach back to the first buy or do not add up to the shares held'), weighed: true,
+    cell: (p) => <AdjustedCostCell p={p} />, total: (ps) => { const costed = ps.filter((p) => (p.costBasisTotal ?? 0) > 0); return costed.length && costed.every((p) => adjustedCost(p) !== undefined) ? usd(sum(costed, adjustedCost)) : ''; } },
   { key: 'currentValue', merge: 'sum', group: ACCT(), label: t('Value'), hint: t('Current value: Quantity times Last price, from Fidelity. On a merged line the sum over the shown accounts'), cell: (p) => usd(p.currentValue), total: (_ps, a) => usd(totalsOf(a).balance) },
   { key: 'quantity', merge: 'sum', group: ACCT(), label: t('Quantity'), hint: t('The shares (or fund units) held in the account, from Fidelity. On a merged line the sum over the shown accounts'), cell: (p) => qty(p.quantity) },
   { key: 'lastPrice', merge: 'static', group: QUOTE(), label: t('Last price'), hint: t('The latest price of one share Fidelity gives; a mutual fund has one price a day, its last NAV. Value, Today\'s and Total are counted from it'), cell: (p) => usd(p.lastPrice) },
@@ -202,6 +220,10 @@ export const COLUMNS = (): Col[] => [
   // their totals are the rates weighed by value over every security, one without the rate ("--") counting as 0
   // (derive.ts weightedRate)
   { key: 'distRate', merge: 'static', group: DIV(), label: t('Dist. rate'), hint: t("Dist. rate (Fidelity's distribution yield): the latest payment per share times the payments a year, divided by today's price. The payments can include option premium, return of capital or capital gains, so it can be much higher than what the fund earns. A Dist. rate far above the SEC yield means the payouts come from more than the fund's income (option income, return of capital), typical for covered-call funds"), cell: (p) => pct(p.distRate), total: (ps) => rateCell(weightedRate(ps, (p) => p.distRate)), weighed: true },
+  { key: 'fdYield', merge: 'static', group: DIV(), label: t('FD Yield'), full: t('FD Yield (forward dividend yield)'), hint: t("Forward dividend yield: the latest payment per share times the payments a year, over the Last price of now. The Dist. rate is the same idea worked out by Fidelity on the day of Dist. date, so the two can differ when the price has moved since. Empty when Fidelity gives no payment or no frequency"), cell: (p) => pct(fdYield(p)), total: (ps) => rateCell(weightedRate(ps, fdYield)), weighed: true },
+  { key: 'yoc', merge: 'recomputed', group: DIV(), label: t('YoC'), full: t('YoC (yield on cost)'), hint: t('Yield on cost: the same forward dividend (the latest payment per share times the payments a year) over your Average cost, what the money you paid earns in a year. Over the FD Yield when you bought cheaper than now'), cell: (p) => pct(yieldOnCost(p)), total: (ps) => rateCell(yieldOnCostTotal(ps)), weighed: true },
+  { key: 'avgDgr5y', merge: 'static', group: DIV(), label: t('AVG DGR 5Y'), full: t('AVG DGR 5Y (average dividend growth rate)'), hint: `${t('Average dividend growth rate, 5 years: the mean of the five year-over-year changes of the yearly dividend per share over the last 5 full calendar years')}. ${DGR_NOTE()}`, cell: (p) => <GrowthCell p={p} of="avg" /> },
+  { key: 'minDgr5y', merge: 'static', group: DIV(), label: t('Min DGR 5Y'), full: t('Min DGR 5Y (lowest dividend growth rate)'), hint: `${t('Lowest dividend growth rate, 5 years: the worst of the five year-over-year changes of the yearly dividend per share over the last 5 full calendar years; below 0 the dividend was cut in that year')}. ${DGR_NOTE()}`, cell: (p) => <GrowthCell p={p} of="min" /> },
   { key: 'secYield', merge: 'static', group: DIV(), label: t('SEC yield'), hint: t("SEC yield: the standardized 30-day yield the SEC prescribes for funds: the dividends and interest the fund earned over the last 30 days, after its expenses, annualized and divided by the price. One formula for every fund, so funds compare fairly. Fidelity shows it for funds, stocks have none. A Dist. rate far above the SEC yield means the payouts come from more than the fund's income (option income, return of capital), typical for covered-call funds"), cell: (p) => pct(p.secYield), total: (ps) => rateCell(weightedRate(ps, (p) => p.secYield)), weighed: true },
   { key: 'estAnnualIncome', merge: 'sum', group: DIV(), label: t('Est. income'), hint: t("Est. annual income: Fidelity's estimate of the dividends or interest this position pays in a year at today's rate, the shares times the yearly payment per share Fidelity expects. An estimate, not a promise; on a merged line the sum over the accounts"), cell: (p) => usd(p.estAnnualIncome), total: (ps) => usd(sum(ps, (p) => p.estAnnualIncome)) },
   { key: 'paymentFrequency', merge: 'static', group: DIV(), label: t('Frequency'), hint: t('Payment frequency: how often the security pays, as Fidelity lists it, for example Monthly or Quarterly. The Dist. rate multiplies the latest payment by the payments a year'), cell: (p) => p.paymentFrequency ?? DASH },
