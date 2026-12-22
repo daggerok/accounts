@@ -21,7 +21,7 @@ afterAll(async () => {
 const demo: Account = { number: 'X00001111', name: 'Demo', group: 'Investment', type: 'Brokerage', asOf: '2026-12-01T00:00:00Z' };
 const pos = (symbol: string, extra: Partial<Position>): Position => ({ account: demo.number, kind: 'position', symbol, description: `Demo ${symbol}`, fields: {}, ...extra });
 const ds = { version: 1, builtAt: 't', asOf: null, accounts: [demo], positions: [
-  pos('AAAA', { sector: 'Technology', securityType: 'Equity', currentValue: 600, costBasisTotal: 400 }),
+  pos('AAAA', { sector: 'Technology', securityType: 'Equity', currentValue: 600, costBasisTotal: 400, estAnnualIncome: 24 }),
   pos('BBBB', { sector: 'Utilities', securityType: 'Equity', currentValue: 100, costBasisTotal: 150 }),
   pos('FFFF', { securityType: 'Exchange Traded', currentValue: 300 }),
 ] } as unknown as Dataset;
@@ -44,6 +44,8 @@ test('the donut, the table rows with their gain colour, the cut pills and Export
   expect(rows[0]!.querySelector('.gain')?.textContent).toBe('+$200.00 (+50.00%)');
   expect(rows[0]!.textContent).toContain('60.00%');
   expect(rows[1]!.textContent).toContain('--'); // the fund has no cost basis, so no gain
+  expect(rows[0]!.textContent).toContain('$24.00100.00%'); // annual dividends and their share
+  expect(rows[2]!.textContent).toEndWith('----'); // no estimate, never a 0
   expect(rows[2]!.querySelector('.loss')?.textContent).toBe('-$50.00 (-33.33%)');
   // Change: the Security type cut, remembered under the page's own id
   const pill = Array.from(document.querySelectorAll<HTMLElement>('[data-card="categories"] button')).find((b) => b.textContent === 'Security type')!;

@@ -119,7 +119,7 @@ Live: https://daggerok.github.io/accounts/
 - Qualified column and market cap size pick list
 
 **Categories**
-- The shown accounts' positions grouped by Sector or Security type (the pills pick the cut and are remembered): the Portfolio donut on the left, on the right a table of Name, Value over Invested, Gain (green profit, red loss) and Allocation with a bar in the donut's colour; Export saves the table as CSV; cash is its own category, securities with no sector are Other; a click on a category opens its securities (Portfolio / Category, Back, a donut over the securities, a row each with ticker, shares, Value over Invested, Gain and the share inside the category, Export); shown for every Fidelity account
+- The shown accounts' positions grouped by Sector or Security type (the pills pick the cut and are remembered): the Portfolio donut on the left, on the right a table of Name, Value over Invested, Gain (green profit, red loss), Allocation with a bar in the donut's colour, Annual dividends (Fidelity's estimate, the number of the Yield card) and Income share (part of the annual dividends of all the shown accounts), `--` when there is no estimate; Export saves the table as CSV; cash is its own category, securities with no sector are Other; a click on a category opens its securities (Portfolio / Category, Back, a donut over the securities, a row each with ticker, shares, Value over Invested, Gain, the share inside the category, Annual dividends and Income share of all the shown accounts, Export); shown for every Fidelity account
 
 **Dividends analytics**
 - Seven cards from the positions and the transactions history the app already has, no other data: Yield (annual income over the value, yield on cost, the annual income); Dividends (this year and this month so far, the change against the same span a year or a month earlier, `--` while the history does not reach back); Yield by holding (bars, the pills pick Yield, Yield on cost or Annual income); Passive income diversification (donut and list of each ticker's share); Average annual growth (of the dividends received per ticker, whole calendar years, includes shares bought); Future payments (next 12 months by month, an estimate from each pay date and frequency); Dividends received (YTD, 1Y or All, Monthly or By holding). There is no dividend rating: the app has no data for one. Shown for every Fidelity account
@@ -228,6 +228,9 @@ Live: https://daggerok.github.io/accounts/
 - Сортировка и фильтр каждой колонки: И, ИЛИ, НЕ, пусто, типы колонок
 - Уведомление о фиксации прибыли, когда позиция закрылась ниже смахнутого максимума
 - Колонка Qualified и список размеров капитализации
+
+**Категории**
+- Позиции показанных счетов по сектору или типу бумаги: кольцо Портфель и таблица (Название, Стоимость над Вложено, Прибыль, Распределение, Годовые дивиденды - оценка Fidelity, то же число, что в карточке Доходность, - и Доля дохода в годовых дивидендах всех показанных счетов; без оценки `--`); клик по категории открывает её бумаги с теми же колонками; Экспорт сохраняет CSV
 
 **Аналитика роста**
 - Четыре карточки из дневной истории баланса, движения денег и позиций: стоимость портфеля против внесённых денег, доходность портфеля (взвешенная по времени), доходность по календарным годам и доходность позиций - карта или список позиций, секторов или типов бумаг: размер плитки - стоимость, цвет - результат от -15% до +15%, название и результат читаются на любом оттенке везде, где помещаются. Первым трём карточкам нужны операции каждого показанного счёта, без них они не показывают числа
