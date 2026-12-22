@@ -4,7 +4,7 @@
 import { expect, test } from 'bun:test';
 import type { Position } from '../../shared/model';
 import type { Txn } from '../../shared/transactions';
-import { byStatus, calendarPayments, clampOffset, dayPayments, monthGrid, monthSums, openMonth, stats, stepMonth, yearMonths } from './dividend-calendar';
+import { byStatus, calendarPayments, clampOffset, dayPayments, exDates, monthGrid, monthSums, openMonth, stats, stepMonth, yearMonths } from './dividend-calendar';
 
 const pos = (symbol: string, extra: Partial<Position>): Position => ({ account: 'X00001111', kind: 'position', symbol, description: `Demo ${symbol}`, fields: {}, ...extra });
 const tx = (p: Partial<Txn>): Txn => ({ account: 'X00001111', date: '2026-12-10', mnemonic: 'DIV', cat: 'DV', sub: 'VP', dir: 'D', symbol: 'AAAA', qty: 0, net: 10, desc: 'DIVIDEND RECEIVED', cancelled: false, ...p } as Txn);
@@ -73,4 +73,16 @@ test('dayPayments sums each day of the month; stepMonth and openMonth stay in th
   expect(stepMonth('2026-12', 1, months)).toBe('2027-01');
   expect(openMonth(today, months)).toBe('2026-12');
   expect(openMonth(today, yearMonths(today, 6))).toBe('2027-06');
+});
+
+test('ex dates: only those of Fidelity inside the period, summed across accounts, never a payment', () => {
+  const held = { quantity: 10, dividendAmount: 1, paymentFrequency: 'Quarterly', exDate: '2026-12-28', payDate: '2027-01-15' };
+  const own = [pos('AAAA', held), pos('AAAA', { ...held, account: 'X00002222' }), pos('BBBB', { quantity: 1, exDate: '2026-12-29', payDate: '2026-10-01' }), pos('CCCC', { quantity: 5 })];
+  expect(exDates(own, '2026-12-01', '2027-11-30')).toEqual([
+    { symbol: 'AAAA', description: 'Demo AAAA', date: '2026-12-28', payDate: '2027-01-15', payout: 20 },
+    { symbol: 'BBBB', description: 'Demo BBBB', date: '2026-12-29', payDate: undefined, payout: undefined },
+  ]);
+  expect(exDates(own, '2027-01-01', '2027-11-30')).toEqual([]);
+  const paid = calendarPayments(own, [], numbers, today, '2026-12-01', '2027-04-30');
+  expect(paid.map((p) => [p.date, p.usd, p.exDate])).toEqual([['2027-01-15', 20, '2026-12-28'], ['2027-04-15', 20, undefined]]);
 });

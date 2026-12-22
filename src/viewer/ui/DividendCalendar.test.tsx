@@ -20,7 +20,7 @@ afterAll(async () => {
 const demo: Account = { number: 'X00001111', name: 'Demo', group: 'Investment', type: 'Brokerage', asOf: '2026-12-01T00:00:00Z' };
 const pos = (symbol: string, extra: Partial<Position>): Position => ({ account: demo.number, kind: 'position', symbol, description: `Demo ${symbol}`, fields: {}, securityType: 'Equity', ...extra });
 const ds = { version: 1, builtAt: 't', asOf: null, accounts: [demo], positions: [
-  pos('AAAA', { quantity: 10, dividendAmount: 1, paymentFrequency: 'Quarterly', payDate: '2026-12-30', lastPrice: 100, currentValue: 1000, estAnnualIncome: 40 }),
+  pos('AAAA', { quantity: 10, dividendAmount: 1, paymentFrequency: 'Quarterly', exDate: '2026-12-23', payDate: '2026-12-30', lastPrice: 100, currentValue: 1000, estAnnualIncome: 40 }),
   pos('BBBB', { quantity: 100, paymentFrequency: 'Monthly', payDate: '2027-01-05', currentValue: 2000, estAnnualIncome: 120 }),
 ] } as unknown as Dataset;
 const q = (sel: string) => document.querySelector<HTMLElement>(sel);
@@ -79,4 +79,12 @@ test('Dividend income and Dividend calendar stand in one stretched row', async (
     expect(card.parentElement!.parentElement).toBe(row);
     expect(card.className).toContain('flex-1');
   });
+});
+
+test('the ex date is a mark of its own on its day, adds no money and stays under a Status filter', async () => {
+  await draw({ 'cal-status': 'estimated' });
+  const day = q('[data-day="2026-12-23"]')!;
+  expect(day.querySelector('[data-ex="AAAA"]')!.textContent).toContain('Ex-date');
+  expect(day.textContent).not.toContain('$');
+  expect(q('[data-cal-legend]')!.textContent).toContain('Ex-date');
 });

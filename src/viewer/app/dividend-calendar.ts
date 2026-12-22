@@ -12,7 +12,8 @@ import { isDividend } from './div-analytics';
 // history (the dividends really paid). Status: `received` = a dividend of the history; `declared` = the payment on
 // Fidelity's own pay date with Fidelity's own dividend per share; `estimated` = every later payment, the pay date stepped
 // by the frequency (and any payment whose amount is worked out from the annual income). No payout type (regular or
-// special): the data has none. Pure: ui/DividendCalendar.tsx only draws
+// special): the data has none. Ex-dividend dates (owner 2026-12-22) are
+// marks of their own, never payments: only Fidelity's own ex date of a position, as the Upcoming card, never stepped. Pure: ui/DividendCalendar.tsx only draws
 
 const cents = (n: number): number => Math.round(n * 100) / 100;
 
@@ -20,7 +21,25 @@ export const STATUSES = ['received', 'declared', 'estimated'] as const;
 export type Status = (typeof STATUSES)[number];
 
 /** one dividend of one symbol on one day, summed across the shown accounts; `rate`: the yield a year in percent, when known */
-export interface CalPayment { symbol: string; description: string; date: string; usd: number; status: Status; rate?: number }
+export interface CalPayment { symbol: string; description: string; date: string; usd: number; status: Status; rate?: number; exDate?: string }
+
+/** an ex-dividend date of one symbol, summed across the shown accounts; no money of it enters any total */
+export interface ExDate { symbol: string; description: string; date: string; payDate?: string; payout?: number }
+
+/** Fidelity's ex dates inside [from, to]; the pay date and the payout (dividend per share times the shares, as the
+ * Upcoming card) only when Fidelity gives them, a pay date before the ex date belongs to another dividend */
+export function exDates(ps: readonly Position[], from: string, to: string): ExDate[] {
+  const by = new Map<string, ExDate>();
+  securities([...ps]).forEach((p) => {
+    if (!p.exDate || p.exDate < from || p.exDate > to) return;
+    const k = `${p.symbol}|${p.exDate}`;
+    const cur = by.get(k);
+    const own = p.dividendAmount !== undefined && p.quantity ? p.dividendAmount * p.quantity : undefined;
+    const payout = own === undefined ? cur?.payout : cents((cur?.payout ?? 0) + own);
+    by.set(k, { symbol: p.symbol, description: p.description, date: p.exDate, payDate: p.payDate && p.payDate >= p.exDate ? p.payDate : cur?.payDate, payout });
+  });
+  return Array.from(by.values()).sort((a, b) => (a.date === b.date ? a.symbol.localeCompare(b.symbol) : a.date < b.date ? -1 : 1));
+}
 
 const key = (p: CalPayment): string => `${p.symbol}|${p.date}|${p.status}`;
 const sortPayments = (a: CalPayment, b: CalPayment): number => (a.date === b.date ? a.symbol.localeCompare(b.symbol) : a.date < b.date ? -1 : 1);
@@ -59,7 +78,9 @@ export function calendarPayments(ps: readonly Position[], rows: readonly Txn[], 
     const declared = p.dividendAmount !== undefined;
     payDatesIn(p.payDate, STEPS[p.paymentFrequency ?? ''], first, to).forEach((d) => add({ symbol: p.symbol, description: p.description, date: d, usd: per * p.quantity!, status: declared && d === p.payDate ? 'declared' : 'estimated', rate: yieldRate(p) }));
   });
-  return Array.from(by.values()).map((p) => ({ ...p, usd: cents(p.usd) })).sort(sortPayments);
+  // the payment on the pay date Fidelity gives carries the ex date of that dividend
+  const exOf = new Map(own.filter((p) => p.exDate && p.payDate && p.payDate >= p.exDate).map((p) => [`${p.symbol}|${p.payDate}`, p.exDate!] as const));
+  return Array.from(by.values()).map((p) => ({ ...p, usd: cents(p.usd), exDate: exOf.get(`${p.symbol}|${p.date}`) })).sort(sortPayments);
 }
 
 /** the payments of the chosen statuses; an empty choice shows all */
