@@ -8,8 +8,8 @@ const h = (symbol: string, kind: 'fund' | 'stock'): Holding => ({ symbol, descri
 const hs = [h('AAAA', 'fund'), h('BBBB', 'stock'), h('CCCC', 'fund')];
 
 test('cardOrder: growth sits below the received row only with data, the two donut cards are always last', () => {
-  expect(cardOrder(true)).toEqual(['divan-yield', 'divan-dividends', 'divan-future', 'divan-received', 'divan-growth', 'divan-holdings', 'divan-diversification']);
-  expect(cardOrder(false)).toEqual(['divan-yield', 'divan-dividends', 'divan-future', 'divan-received', 'divan-holdings', 'divan-diversification']);
+  expect(cardOrder(true)).toEqual(['divan-yield', 'divan-dividends', 'divan-quality', 'divan-future', 'divan-received', 'divan-growth', 'divan-holdings', 'divan-diversification']);
+  expect(cardOrder(false)).toEqual(['divan-yield', 'divan-dividends', 'divan-quality', 'divan-future', 'divan-received', 'divan-holdings', 'divan-diversification']);
 });
 
 test('holdingsOfKind: one pill keeps its side, both on or both off keep every holding', () => {

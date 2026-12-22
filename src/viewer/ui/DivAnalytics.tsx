@@ -17,6 +17,7 @@ import { BarRows } from './BarRows';
 import { Card } from './Card';
 import { CardRow, PAGE_END } from './CardRow';
 import { DivStat } from './DivStat';
+import { DividendQuality } from './DividendQuality';
 import { Empty } from './Empty';
 import { HoldingsDonut } from './HoldingsDonut';
 import { MonthBars } from './MonthBars';
@@ -83,6 +84,11 @@ export const DivAnalytics = memo(function DivAnalytics({ ds, accounts, store, to
           </div>
         ) : <Empty text={NEEDS_TXNS()} name="divan-dividends" />}
       </Card>
+    ),
+    'divan-quality': (
+      <div className="lg:col-span-2 flex flex-col" key="quality-span">
+        <DividendQuality positions={ds.positions} holdings={hs} />
+      </div>
     ),
     'divan-holdings': (
       <Card id="divan-holdings" title={t('Yield by holding')} lead={<Pills items={METRICS} value={metric} label={t('Show')} labelOf={metricName} onChange={save('divan-metric')} />}>

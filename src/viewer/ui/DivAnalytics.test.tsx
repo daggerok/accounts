@@ -88,12 +88,12 @@ const ids = () => Array.from(document.querySelectorAll('[data-card]')).map((c) =
 
 test('the order: Future payments and Dividends received side by side, growth below them, the two donut cards last', async () => {
   await draw(store);
-  expect(ids()).toEqual(['divan-yield', 'divan-dividends', 'divan-future', 'divan-received', 'divan-growth', 'divan-holdings', 'divan-diversification']);
+  expect(ids()).toEqual(['divan-yield', 'divan-dividends', 'divan-quality', 'divan-future', 'divan-received', 'divan-growth', 'divan-holdings', 'divan-diversification']);
 });
 
 test('Average annual growth is not drawn at all while there is no data', async () => {
   await draw({ ...store, rows: [tx('2026-02-10', 15)] });
-  expect(ids()).toEqual(['divan-yield', 'divan-dividends', 'divan-future', 'divan-received', 'divan-holdings', 'divan-diversification']);
+  expect(ids()).toEqual(['divan-yield', 'divan-dividends', 'divan-quality', 'divan-future', 'divan-received', 'divan-holdings', 'divan-diversification']);
   expect(document.body.textContent).not.toContain('Needs payments in two whole calendar years');
   await draw(null);
   expect(q('[data-card="divan-growth"]')).toBeNull();
@@ -110,4 +110,26 @@ test('the diversification donut has one list (no security twice) and the Funds a
   await act(async () => pill('Stocks').click());
   expect(q(`${card} [data-pair="kind"]`)!.getAttribute('data-value')).toBe('fund');
   expect(document.querySelectorAll(`${card} li`).length).toBe(2);
+});
+
+test('Dividend quality: the numbers of the paying stocks by income, the part of the income they cover, funds never counted', async () => {
+  const { act } = await import('react');
+  const { CRITERIA } = await import('../app/criteria-feed');
+  const { DPS } = await import('../app/dps-feed');
+  const { DivAnalytics } = await import('./DivAnalytics');
+  const { createRoot } = await import('react-dom/client');
+  const years = [2019, 2020, 2021, 2022, 2023, 2024, 2025].map((y, i): [number, number] => [y, 1.1 ** i]);
+  const now = Date.now();
+  DPS.store.set({ loadedAt: now, asked: ['CCCC'], entries: { CCCC: { asOf: '2026-12-01', years } } });
+  CRITERIA.store.set({ loadedAt: now, asked: ['AAAA', 'CCCC'], failed: [], etfs: null, stocks: { entries: { CCCC: { payoutRatio: 40, dividendStreak: 12 } } } } as never);
+  const mixed = { ...ds, positions: [...ds.positions, pos('CCCC', { currentValue: 500, estAnnualIncome: 20, quantity: 5, securityType: 'Equity' })] };
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  roots.push(root);
+  await act(async () => root.render(<DivAnalytics ds={mixed} accounts={[demo]} store={store} today="2026-12-21" />));
+  expect(q('[data-div-stat="quality-dgr"]')?.textContent).toContain('+10.00%');
+  expect(q('[data-div-stat="quality-payout"]')?.textContent).toContain('40.00%');
+  expect(q('[data-div-stat="quality-streak"]')?.textContent).toContain('12.0');
+  expect(q('[data-div-stat="quality-payout"]')?.textContent).toContain('Covers 20.00% of annual dividend income (1 of 3 paying holdings)');
+  expect(q('[data-quality-note]')?.textContent).toContain('80.00%');
 });
