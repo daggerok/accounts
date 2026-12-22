@@ -71,6 +71,15 @@ export function rebase(index: readonly Point[]): Point[] {
 /** the change of a rebased index over its points, in percent; null under two points */
 export const indexChange = (index: readonly Point[]): number | null => (index.length < 2 ? null : index[index.length - 1]!.value / index[0]!.value * 100 - 100);
 
+/** the TWR of the period from `from`, or what is missing for it. Without the transactions of every shown account (`read`) the
+ * deposits and withdrawals are unknown and would count as return, so there is no number */
+export type PeriodTwr = { pct: number } | { missing: 'balances' | 'transactions' };
+export function periodTwr(index: readonly Point[], from: string, read: boolean): PeriodTwr {
+  const pct = indexChange(rebase(pointsFrom(index, from)));
+  if (pct === null) return { missing: 'balances' };
+  return read ? { pct } : { missing: 'transactions' };
+}
+
 export interface YearReturn { year: string; pct: number; partial: boolean }
 
 /** the return of each calendar year from the growth index: from the year's first point (the last point of the year before, if any) to its last; the first year and a year not over are partial */

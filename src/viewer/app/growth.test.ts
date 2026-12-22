@@ -2,7 +2,7 @@
 /// <reference lib="esnext" />
 // The rules of the Growth analytics charts on made-up balances
 import { expect, test } from 'bun:test';
-import { coveredPeriods, growthIndex, growthStart, indexChange, investedLine, pointsFrom, rebase, yearReturns } from './growth';
+import { coveredPeriods, growthIndex, growthStart, indexChange, investedLine, periodTwr, pointsFrom, rebase, yearReturns } from './growth';
 
 const pt = (date: string, value: number) => ({ date, value });
 
@@ -62,4 +62,12 @@ test('the gain percent is the gain over the money put in, and null with no base'
   expect(gainPct(null, 200)).toBeNull();
   expect(gainPct(50, 0)).toBeNull();
   expect(gainPct(50, undefined)).toBeNull();
+});
+
+test('periodTwr: a number only with the transactions read, else what is missing', () => {
+  const index = [{ date: '2026-01-01', value: 100 }, { date: '2026-02-01', value: 110 }];
+  expect('pct' in periodTwr(index, '2026-01-01', true)).toBe(true);
+  expect(periodTwr(index, '2026-01-01', false)).toEqual({ missing: 'transactions' });
+  expect(periodTwr(index, '2026-02-01', true)).toEqual({ missing: 'balances' });
+  expect(periodTwr([], '', false)).toEqual({ missing: 'balances' });
 });
