@@ -4,7 +4,7 @@
 // gain/loss like Total return because it will includes all dividends and growth and losses"): a P&L sets the money put in
 // or taken out aside (shared/history.ts periodGain), Total return is the all-time P&L, Dividends what was paid in, Growth
 // the rest of it
-import type { History, Period } from '../../shared/history';
+import { periodGain, type History, type Period, type Point } from '../../shared/history';
 import { incomeReceived, type Txn, type TxnStore } from '../../shared/transactions';
 import { perfChange, perfOf, type Performance, type PerfPeriod } from '../../shared/performance';
 
@@ -75,6 +75,25 @@ export function returnFacts(total: { change: number; pct: number | null } | null
 export function paidIn(store: TxnStore | null, accounts: readonly string[], today: string): number | null {
   if (!store || !accounts.length || accounts.some((n) => !store.synced[n])) return null;
   return incomeReceived(store.rows, new Set(accounts), '', today);
+}
+
+/** the P&L of a period: the site's own when it has one (`exact`), else the estimate from the history. The estimate sets
+ * the money in and out aside, so without the transactions of every shown account (`read` false, app/growth.ts flowsRead)
+ * a deposit would count as gain: it gives no number. Null when the series is too short for the period */
+export type PeriodPnl = { change: number; pct: number | null; own: boolean } | { missing: 'transactions' };
+export function periodPnl(series: Point[], flows: readonly Flow[], period: Period, exact: ((p: Period) => { change: number; pct: number | null } | null) | undefined, read: boolean): PeriodPnl | null {
+  const own = exact?.(period) ?? null;
+  if (own) return { change: own.change, pct: own.pct, own: true };
+  const est = periodGain(series, flows, period);
+  if (!est) return null;
+  return read ? { change: est.change, pct: est.pct, own: false } : { missing: 'transactions' };
+}
+
+/** the facts of the whole time estimated from the history, for where Fidelity's own results are not read: the same rule,
+ * no Total return and no Growth without the transactions */
+export function estimateFacts(series: Point[], flows: readonly Flow[], read: boolean, dividends: number | null): ReturnType<typeof returnFacts> {
+  const all = periodPnl(series, flows, 'All', undefined, read);
+  return returnFacts(all && !('missing' in all) ? all : null, dividends);
 }
 
 // our periods that Fidelity's investment results have (All = its life of the accounts)

@@ -7,6 +7,7 @@ import { expect, test } from 'bun:test';
 import type { AdpStore } from '../../shared/adp/mykplan';
 import type { Account, Dataset } from '../../shared/model';
 import type { PerfFlow } from '../../shared/performance';
+import type { TxnStore } from '../../shared/transactions';
 import { pnlByKind } from './combine';
 import { byShelter, combinedHead, fidelityReturn, incomeOf, k401Numbers, mixExact, pnlColumns, sameUsd, shares, summaryMode, summarySections, hasSwitch, whole } from './combined';
 import { mergeSeries, sumUsd, type Series } from './series';
@@ -84,6 +85,10 @@ test('a period of the combined card: per source from the first day of the period
   // another period starts later: each source from its last value on or before that day
   const m = exact('6M')!;
   expect(m.change).toBe(200 - 150 - 20 + (80 - 50 - 10));
+  // without the transactions only All stays (the head's number), the other periods have none
+  const unread = mixExact([a, b], merged, all, false);
+  expect(unread('All')).toBe(all);
+  expect(unread('6M')).toBeNull();
 });
 
 test('shares of the summed balance from the summed cents add up to 100%', () => {
@@ -109,10 +114,13 @@ test('P&L by kind: each Fidelity column adds up to its Total return, the 401k to
   expect(t.pct).toBeCloseTo((316.5 / 2350) * 100);
   // with no results of Fidelity's yet the dividends and interest are one number and no interest row
   const noPerf = { ...DS, performance: undefined, history: { X10000001: [{ date: '2026-01-02', value: 1000 }, { date: '2026-12-01', value: 1525.5 }] } } as unknown as Dataset;
-  const plain = pnlColumns([{ id: 'taxable', accounts: [JOINT], ret: fidelityReturn(noPerf, [JOINT], null, '2026-12-02') }], null)!;
+  // without the transactions the estimate from the history would count deposits as gain: no Total return, no table
+  expect(pnlColumns([{ id: 'taxable', accounts: [JOINT], ret: fidelityReturn(noPerf, [JOINT], null, '2026-12-02') }], null)).toBeNull();
+  const read: TxnStore = { version: 1, at: 't', synced: { X10000001: '2026-12-01' }, rows: [] };
+  const plain = pnlColumns([{ id: 'taxable', accounts: [JOINT], ret: fidelityReturn(noPerf, [JOINT], read, '2026-12-02') }], null)!;
   expect(plain[0]!.kinds.interest).toBeUndefined();
-  // and no dividends known either (no transactions history): "--", the whole result in the rest of the column
-  expect(plain[0]!.kinds.dividends).toBeUndefined();
+  // nothing paid in yet
+  expect(plain[0]!.kinds.dividends).toBe(0);
   expect(plain[0]!.kinds.realized).toBe(sumUsd([525.5, -100]));
   // a column with no Total return: no table
   expect(pnlColumns([{ id: 'free', accounts: [ROTH], ret: fidelityReturn(noPerf, [ROTH], null, '2026-12-02') }], null)).toBeNull();

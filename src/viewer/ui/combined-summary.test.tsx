@@ -38,7 +38,22 @@ test('a mix: Combined first with every check passing, then Fidelity only and the
   const root = createRoot(document.getElementById('root')!);
   const draw = (withFidelity: boolean, withAdp: boolean) => act(async () => root.render(
     <><SummaryViewSwitch have={{ fidelity: withFidelity, k401: withAdp }} /><ScopeSummary ds={ds} accounts={withFidelity ? ds.accounts : []} adp={withAdp ? STORE : null} hidden={[]} title="All" fidelityTitle="Fidelity" today="2026-12-02" /></>));
+  // no transactions read: a deposit would count as profit, so what needs the money in and out says Not enough data
+  const { acceptTxns } = await import('../app/data');
   await draw(true, true);
+  for (const name of ['pnl', 'mix-pnl', 'mix-put-in']) expect(document.querySelector(`[data-combined-summary] [data-empty="${name}"]`)!.textContent).toContain('Not enough data');
+  expect(document.querySelector('[data-mix-put-in]')).toBeNull();
+  expect(document.querySelector('[data-card="mix-balance"] [data-period-change]')).toBeNull();
+  // the Return line (% is the default) takes the money in and out of the balance: not drawn
+  expect(document.querySelector('[data-card="mix-balance"] [data-chart-empty]')!.textContent).toContain('Not enough data');
+  expect(document.querySelectorAll('[data-check="fail"]').length).toBe(0);
+  // Fidelity's own page: the same, and no Total return in its facts
+  await draw(true, false);
+  expect(document.querySelector('[data-card="balance"] [data-empty="pnl"]')!.textContent).toContain('Not enough data');
+  expect(document.querySelector('[data-card="balance"] [data-balance-facts]')!.textContent).toContain('--');
+  await act(async () => acceptTxns({ version: 1, at: 't', synced: Object.fromEntries(ds.accounts.map((a) => [a.number, '2026-12-01'])), rows: [] }));
+  await draw(true, true);
+  expect(document.querySelector('[data-empty="pnl"]')).toBeNull();
   const box = () => document.querySelector('[data-scope-summary]')!;
   expect(box().getAttribute('data-scope-summary')).toBe('combined');
   expect(document.querySelector('[data-summary-view]')).not.toBeNull();

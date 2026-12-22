@@ -91,6 +91,7 @@ Live: https://daggerok.github.io/accounts/
 - Balance chart with Line or Candles (W, M, Q, Y, in % or $), zoom and pan on desktop and phone
 - Chart hotkeys in ⤢: + or arrow up zooms in, - or arrow down zooms out, left and right arrows move to the past and to the nearest day (Shift = big step), End goes to the latest day, 0 or Home back to the chosen period
 - Combined or Separate view when Fidelity and the 401k are both ticked
+- No profit without the transactions: until the history of every shown account is read, a balance card says Not enough data where it would count a deposit as profit (P&L lines, Total return, the % return chart); periods from Fidelity's own investment results keep their numbers
 - TR check on Summary, hidden by default (switch it on with Show TR check in Settings, User preferences): the tickers' dollars add up to the account's result by Fidelity's own balances and deposits; an account that does not add up marks its TR numbers with ≈; when the dollars add up but the share moved in or out differ from Fidelity's own value, the red cell shows that difference instead of a zero
 - ⤢ opens any card or chart big
 - The 52-week window has its own Funds and Stocks chips (its own choice; both on or both off shows every security)
@@ -203,6 +204,7 @@ Live: https://daggerok.github.io/accounts/
 - График баланса: Линия или Свечи (W, M, Q, Y, в % или $), масштаб и сдвиг на компьютере и телефоне
 - Клавиши графика в ⤢: + или стрелка вверх приближает, - или стрелка вниз отдаляет, стрелки влево и вправо двигают к прошлому и к ближайшему дню (Shift = большой шаг), End к последнему дню, 0 или Home возвращает выбранный период
 - Вид Combined или Separate, когда отмечены и Fidelity, и 401k
+- Без истории операций нет прибыли: пока не прочитана история каждого показанного счёта, карточка баланса пишет «Недостаточно данных» там, где пополнение посчиталось бы прибылью (строки P&L, общий доход, график доходности в %); периоды из собственных результатов инвестиций Fidelity остаются с числами
 - Проверка TR на сводке, по умолчанию скрыта (включается переключателем «Показывать проверку TR» в Настройках, Пользовательские настройки): доллары тикеров сходятся с результатом счёта по балансам и пополнениям Fidelity; счёт, который не сходится, помечает свои числа TR знаком ≈; когда доллары сходятся, но переведённые бумаги отличаются от оценки Fidelity, красная ячейка показывает эту разницу, а не ноль
 - ⤢ открывает любую карточку или график на весь экран
 - У карточки «Рядом с 52-недельным максимумом или минимумом» и её окна один общий переключатель % | $: у каждого тикера на карточке показано расстояние до максимума или минимума, в окне те же колонки, в процентах или в долларах (цена минус максимум или минимум за 52 недели), фильтры и сортировка следуют за ним

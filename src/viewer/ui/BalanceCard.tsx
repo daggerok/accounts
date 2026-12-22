@@ -14,16 +14,16 @@ import { Card } from './Card';
 // `extra`: under the chart (the combined card's check line and how it is computed)
 // `sources`, `source`, `progress`: the sources of the scope for the Line | Candles view and how far the daily 401k table
 // is (ui/BalanceChart.tsx), the same in the card and in ⤢; the title names the scope, a new one resets the chart's zoom
-export function BalanceCard({ id, head, title, titleHint, pulse, value, lines, facts, series, of, flows, exact, empty, tall, extra, sources, source, today, progress }: {
+export function BalanceCard({ id, head, title, titleHint, pulse, value, lines, facts, series, of, flows, exact, empty, tall, extra, sources, source, today, progress, read }: {
   id: string; head: string; title: string; titleHint?: string; pulse: PulseMark;
   value: string; lines: ReactNode; facts: ReactNode;
   series: Point[]; of?: PeriodPref; flows: Flows; exact?: Exact; empty?: string; tall?: number; extra?: ReactNode;
-  sources?: readonly FlowSource[]; source?: string; today?: string; progress?: DaysProgress | null;
+  sources?: readonly FlowSource[]; source?: string; today?: string; progress?: DaysProgress | null; read?: boolean;
 }) {
   return (
-    <Card id={id} pulse={pulse} title={title} titleHint={titleHint} expand={<BalanceChart series={series} of={of} flows={flows} exact={exact} big empty={empty} sources={sources} source={source} today={today} progress={progress} scope={title} />}>
+    <Card id={id} pulse={pulse} title={title} titleHint={titleHint} expand={<BalanceChart series={series} of={of} flows={flows} exact={exact} big empty={empty} sources={sources} source={source} today={today} progress={progress} scope={title} read={read} />}>
       <BalanceHead id={head} value={value} lines={lines} facts={facts} />
-      <BalanceChart series={series} of={of} flows={flows} exact={exact} empty={empty} tall={tall} sources={sources} source={source} today={today} progress={progress} scope={title} />
+      <BalanceChart series={series} of={of} flows={flows} exact={exact} empty={empty} tall={tall} sources={sources} source={source} today={today} progress={progress} scope={title} read={read} />
       {extra}
     </Card>
   );
