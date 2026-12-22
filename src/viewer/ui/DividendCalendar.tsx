@@ -6,8 +6,8 @@ import type { TxnStore } from '../../shared/transactions';
 import { pickTab } from '../app/alloc-tab';
 import { positionsIn } from '../app/derive';
 import { yieldFigures } from '../app/div-analytics';
-import { STATUSES, byStatus, calendarPayments, clampOffset, dayPayments, monthGrid, monthSums, monthStart, openMonth, stats, stepMonth, total, yearMonths, MAX_OFFSET, type CalPayment, type Status } from '../app/dividend-calendar';
-import { pct, usd } from '../app/format';
+import { STATUSES, byStatus, calendarPayments, clampOffset, dayPayments, exDates, monthGrid, monthSums, monthStart, openMonth, stats, stepMonth, total, yearMonths, MAX_OFFSET, type CalPayment, type ExDate, type Status } from '../app/dividend-calendar';
+import { pct, siteDate, usd } from '../app/format';
 import { lang, t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
 import { animate } from './animate';
@@ -36,6 +36,10 @@ const filterName = (f: Filter): string => (f === 'all' ? t('All') : statusName(f
 // a status keeps one look in the bars, the tiles and the list: received grey, declared the brand colour, estimated the brand colour lighter
 const BAR: Record<Status, string> = { received: 'bg-slate-400 dark:bg-slate-500', declared: 'bg-brand', estimated: 'bg-brand/40' };
 const EDGE: Record<Status, string> = { received: 'border-slate-400 dark:border-slate-500', declared: 'border-brand', estimated: 'border-brand/40' };
+// an ex-dividend date is not a payment: no fill, a dashed frame all round
+const EX_MARK = 'border border-dashed border-brand';
+const LEGEND = (): { key: string; swatch: string; name: string }[] => [...STATUSES.map((s) => ({ key: s, swatch: BAR[s], name: statusName(s) })), { key: 'ex', swatch: EX_MARK, name: t('Ex-date') }];
+const exTip = (e: ExDate): string => [e.description || e.symbol, `${t('Ex-date')}: ${siteDate(e.date)}`, e.payDate ? `${t('Pay date')}: ${siteDate(e.payDate)}` : '', e.payout !== undefined ? `${t('Payout')}: ${usd(e.payout)}` : ''].filter(Boolean).join('\n');
 const monthLabel = (month: string, l: string): string => new Intl.DateTimeFormat(l, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T00:00:00Z`));
 const monthShort = (month: string, l: string): string => new Intl.DateTimeFormat(l, { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T00:00:00Z`));
 const weekdays = (l: string): string[] => Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(l, { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 11, 20 + i))));
@@ -43,6 +47,7 @@ const tip = (p: CalPayment): string => [p.description || p.symbol, `${statusName
 
 const LIST_COLS = (): DataColumn<CalPayment>[] => [
   { key: 'date', label: t('Date'), text: (p) => p.date, className: 'num' },
+  { key: 'exDate', label: t('Ex-date'), text: (p) => p.exDate ?? '--', className: 'num text-muted' },
   { key: 'asset', label: t('Asset'), text: (p) => `${p.symbol} ${p.description}`.trim(), className: 'max-w-[18rem]', cell: (p) => <><div className="font-semibold"><TickerButton symbol={p.symbol} /></div><div className="truncate text-xs text-muted">{p.description}</div></> },
   { key: 'status', label: t('Status'), text: (p) => statusName(p.status), allowed: ['string'], cell: (p) => <span className="flex items-center gap-1.5"><span className={`size-2.5 rounded-sm ${BAR[p.status]}`} />{statusName(p.status)}</span> },
   { key: 'amount', label: t('Amount'), text: (p) => usd(p.usd), value: (p) => p.usd, right: true },
@@ -55,11 +60,30 @@ function PaymentList({ rows }: { rows: CalPayment[] }) {
   return <DataTable name="cal-list" cols={cols} table={useTypedTable(cols, rows, null, 'calendar')} keyOf={(p) => `${p.date}${p.symbol}${p.status}`} />;
 }
 
+/** the ticker and the name on top of a tile of a day */
+function TileHead({ symbol, description }: { symbol: string; description: string }) {
+  return (
+    <>
+      <div className="truncate font-semibold"><TickerButton symbol={symbol} /></div>
+      {description && <div className="truncate text-muted">{description}</div>}
+    </>
+  );
+}
+const TILE = 'flex min-w-0 flex-col gap-0.5 rounded-md px-1.5 py-1 text-[0.65rem]';
+
+function ExTile({ e }: { e: ExDate }) {
+  return (
+    <div className={`${TILE} ${EX_MARK}`} title={exTip(e)} data-ex={e.symbol}>
+      <TileHead symbol={e.symbol} description={e.description} />
+      <div className="font-medium text-brand">{t('Ex-date')}</div>
+    </div>
+  );
+}
+
 function Tile({ p }: { p: CalPayment }) {
   return (
-    <div className={`flex min-w-0 flex-col gap-0.5 rounded-md border-l-2 bg-slate-100 px-1.5 py-1 text-[0.65rem] dark:bg-slate-800 ${EDGE[p.status]}`} title={tip(p)} data-tile={p.symbol} data-status={p.status}>
-      <div className="truncate font-semibold"><TickerButton symbol={p.symbol} /></div>
-      {p.description && <div className="truncate text-muted">{p.description}</div>}
+    <div className={`${TILE} border-l-2 bg-slate-100 dark:bg-slate-800 ${EDGE[p.status]}`} title={tip(p)} data-tile={p.symbol} data-status={p.status}>
+      <TileHead symbol={p.symbol} description={p.description} />
       <div className="num flex justify-between gap-1"><span>{usd(p.usd)}</span>{p.rate !== undefined && <span className="text-muted">{pct(p.rate)}</span>}</div>
     </div>
   );
@@ -88,11 +112,13 @@ export const DividendCalendar = memo(function DividendCalendar({ ds, accounts, s
   const days = useMemo(() => dayPayments(shown, month), [shown, month]);
   const monthPayments = useMemo(() => shown.filter((p) => p.date.slice(0, 7) === month), [shown, month]);
   const grid = useMemo(() => monthGrid(month), [month]);
+  // ex dates are no status of a payment, so the Status pills leave them
+  const exByDay = useMemo(() => exDates(ps, from, to).reduce((by, e) => by.set(e.date, [...(by.get(e.date) ?? []), e]), new Map<string, ExDate[]>()), [ps, from, to]);
   const names = useMemo(() => weekdays(language), [language]);
   const period = offset === 0 ? t('One year ahead') : `${monthShort(months[0]!, language)} - ${monthShort(months[11]!, language)}`;
   const none = t('No upcoming payments known: Fidelity gives a pay date and a frequency for the securities that pay');
   const filters = <Pills items={FILTERS} value={filter} label={t('Status')} labelOf={filterName} onChange={save('cal-status')} />;
-  const legend = <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted" data-cal-legend>{STATUSES.map((s) => <span key={s} className="flex items-center gap-1"><span className={`size-2.5 rounded-sm ${BAR[s]}`} />{statusName(s)}</span>)}</div>;
+  const legend = <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted" data-cal-legend>{LEGEND().map((l) => <span key={l.key} className="flex items-center gap-1"><span className={`size-2.5 rounded-sm ${l.swatch}`} />{l.name}</span>)}</div>;
   return (
     <div className={PAGE_END} data-dividend-calendar>
       <CardRow cols="lg:grid-cols-[minmax(14rem,1fr)_minmax(0,3fr)]" page="cal-top">
@@ -107,7 +133,7 @@ export const DividendCalendar = memo(function DividendCalendar({ ds, accounts, s
           </div>
         ) : <Empty text={t('No dividend-paying positions')} name="cal-stats" />}
       </Card>
-      <Card id="cal-year" title={t('Dividend calendar')} titleHint={t('Declared: the payment on the pay date Fidelity gives, with its dividend per share. Estimated: the later payments, that pay date stepped by the frequency, or an amount worked out from the annual income. Received: the dividends of the transactions history. Fidelity gives no payout type (regular or special)')}
+      <Card id="cal-year" title={t('Dividend calendar')} titleHint={t('Declared: the payment on the pay date Fidelity gives, with its dividend per share. Estimated: the later payments, that pay date stepped by the frequency, or an amount worked out from the annual income. Received: the dividends of the transactions history. Ex-date (dashed frame): the ex-dividend date Fidelity gives, never stepped to later payments, not counted in any sum and not filtered by Status. Fidelity gives no payout type (regular or special)')}
         lead={<Stepper name="cal-period" label={period} onStep={(n) => { setOffset((o) => clampOffset(o + n)); setPicked(null); }} canBack={offset > -MAX_OFFSET} canNext={offset < MAX_OFFSET} />}
         tools={filters}>
         {all.length ? (
@@ -131,6 +157,7 @@ export const DividendCalendar = memo(function DividendCalendar({ ds, accounts, s
                 return (
                   <div key={c.date} className={`flex min-h-24 min-w-0 flex-col gap-1 rounded-lg border border-slate-100 p-1 dark:border-slate-800 ${c.inMonth ? '' : 'opacity-40'}`} data-day={c.date}>
                     <div className="flex justify-between text-xs"><span className={c.date === today ? 'font-semibold text-brand' : 'text-muted'}>{Number(c.date.slice(8))}</span>{d && <span className="num font-medium">{usd(d.usd)}</span>}</div>
+                    {c.inMonth && exByDay.get(c.date)?.map((e) => <ExTile key={e.symbol} e={e} />)}
                     {c.inMonth && d?.payments.map((p) => <Tile key={`${p.symbol}${p.status}`} p={p} />)}
                   </div>
                 );
