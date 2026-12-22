@@ -7,7 +7,7 @@ import { pickTab } from '../app/alloc-tab';
 import { positionsIn } from '../app/derive';
 import { signedPct, usd } from '../app/format';
 import { GROUPS, MAP_PERIODS, MAP_VIEWS, tiles, type Group, type MapPeriod, type MapView } from '../app/growth-map';
-import { GROWTH_PERIODS, gainPct, coveredPeriods, growthIndex, growthStart, indexChange, investedLine, pointsFrom, periodName, rebase, yearReturns, type GrowthPeriod } from '../app/growth';
+import { GROWTH_PERIODS, gainPct, coveredPeriods, flowsRead, growthIndex, noTxnsText, growthStart, indexChange, investedLine, pointsFrom, periodName, rebase, yearReturns, type GrowthPeriod } from '../app/growth';
 import { lang, t } from '../app/i18n';
 import { fidelityFlows } from '../app/pnl';
 import { prefs, setPrefs } from '../app/prefs';
@@ -63,18 +63,24 @@ export const GrowthAnalytics = memo(function GrowthAnalytics({ ds, accounts, sto
   const gain = shownValue.length ? shownValue[shownValue.length - 1]!.value - shownInvested[shownInvested.length - 1]!.value : null;
   const mapTiles = useMemo(() => tiles(ps, group, mapPeriod), [ps, group, mapPeriod]);
   const noHistory = t('Needs the balance history: update the script (the button in the navbar), then open Fidelity once');
+  // without the transactions the deposits would count as gain: the three history cards show no number
+  const read = flowsRead(store, numbers);
+  const missing = (has: boolean): string | null => (!has ? noHistory : read ? null : noTxnsText());
+  const noReturns = missing(years.length > 0);
+  const noValue = missing(shownValue.length > 1);
+  const noPerf = missing(perf.length > 1);
   const top = years.reduce((m, y) => Math.max(m, Math.abs(y.pct)), 0) || 1;
   return (
     <div className={`grid grid-cols-[minmax(0,1fr)] items-stretch gap-x-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-x-6 ${PAGE_END}`} data-growth-analytics>
       <div data-growth-col="left">
       <Card id="growth-returns" title={t('Dynamics of portfolio returns')} titleHint={t('The time-weighted return of each calendar year, from the first balance of the history; the first year and the year not over yet are partial')}>
-        {years.length ? (
+        {noReturns === null ? (
           <BarRows name="growth-returns" rows={years.slice().reverse().map((y) => ({ key: y.year, label: y.year, note: y.partial ? t('Partial year') : undefined, text: <span className={y.pct < 0 ? 'loss' : 'gain'}>{signedPct(y.pct)}{y.partial ? ' *' : ''}</span>, pct: (Math.abs(y.pct) / top) * 100, negative: y.pct < 0 }))} />
-        ) : <Empty text={noHistory} name="growth-returns" />}
+        ) : <Empty text={noReturns} name="growth-returns" />}
       </Card>
       <Card id="growth-value" title={t('Portfolio value')} titleHint={t('The daily balance of the shown accounts against the money you put in (deposits minus withdrawals, the first balance counts as put in): the gap is the market result. There is no S&P 500 line: the app keeps no daily history of the index')}
         lead={covered.length ? <Pills items={covered} value={valuePeriod} label={t('Period')} labelOf={periodName} onChange={save('growth-value-period')} /> : undefined}>
-        {shownValue.length > 1 ? (
+        {noValue === null ? (
           <div className="flex flex-col gap-4">
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
               <DivStat name="value" label={t('Value')} value={usd(shownValue[shownValue.length - 1]!.value)} />
@@ -84,16 +90,16 @@ export const GrowthAnalytics = memo(function GrowthAnalytics({ ds, accounts, sto
             <TwoLines main={shownValue} other={shownInvested} name="growth-value" />
             <div className="flex gap-4 text-xs text-muted"><span><span className="mr-1 inline-block h-0.5 w-4 align-middle" style={{ background: 'var(--brand)' }} />{t('Value')}</span><span><span className="mr-1 inline-block w-4 border-t-2 border-dashed align-middle" style={{ borderColor: 'var(--muted)' }} />{t('Invested')}</span></div>
           </div>
-        ) : <Empty text={noHistory} name="growth-value" />}
+        ) : <Empty text={noValue} name="growth-value" />}
       </Card>
       <Card id="growth-performance" title={t('Portfolio performance')} titleHint={t('The growth of the portfolio over the period, time-weighted: the money put in or taken out is not counted as a result. No benchmark line: the app keeps no daily history of the S&P 500')}
         lead={covered.length ? <Pills items={covered} value={perfPeriod} label={t('Period')} labelOf={periodName} onChange={save('growth-perf-period')} /> : undefined}>
-        {perf.length > 1 ? (
+        {noPerf === null ? (
           <div className="flex flex-col gap-4">
             <DivStat name="performance" value={<span className={change !== null && change < 0 ? 'loss' : 'gain'}>{signedPct(change)}</span>} />
             <LineChart points={perf} up={(change ?? 0) >= 0} percent />
           </div>
-        ) : <Empty text={noHistory} name="growth-performance" />}
+        ) : <Empty text={noPerf} name="growth-performance" />}
       </Card>
       </div>
       {/* the map column is as tall as the left one: its slot and card grow, and the treemap fills the card (owner 2026-12-21: "heatmap must be drawn stretched to the bottom") */}

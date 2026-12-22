@@ -41,12 +41,12 @@ export function createRowsMotion(box: HTMLElement): RowsMotion {
 
   const snapshot = (): Map<string, Seen> => {
     const out = new Map<string, Seen>();
-    for (const el of box.querySelectorAll<HTMLElement>(`[${ROW_ATTR}]`)) {
+    box.querySelectorAll<HTMLElement>(`[${ROW_ATTR}]`).forEach((el) => {
       const key = el.getAttribute(ROW_ATTR);
       const table = el.closest('table');
-      if (!key || !table || el.closest(SKIP) || out.has(key)) continue;
-      out.set(key, { top: rowTop(el, table), height: el.offsetHeight, el, widths: [...cellsOf(el)].map((c) => (c as HTMLElement).offsetWidth), table });
-    }
+      if (!key || !table || el.closest(SKIP) || out.has(key)) return;
+      out.set(key, { top: rowTop(el, table), height: el.offsetHeight, el, widths: Array.from(cellsOf(el), (c) => (c as HTMLElement).offsetWidth), table });
+    });
     return out;
   };
 
@@ -59,9 +59,9 @@ export function createRowsMotion(box: HTMLElement): RowsMotion {
     g.inert = true;
     const clone = s.el.cloneNode(true) as HTMLElement;
     clone.removeAttribute(ROW_ATTR);
-    for (const inner of clone.querySelectorAll(`[${ROW_ATTR}]`)) inner.removeAttribute(ROW_ATTR);
+    clone.querySelectorAll(`[${ROW_ATTR}]`).forEach((inner) => inner.removeAttribute(ROW_ATTR));
     clone.removeAttribute('id');
-    [...cellsOf(clone)].forEach((c, i) => Object.assign((c as HTMLElement).style, ghostCellStyle(s.widths[i] ?? 0)));
+    Array.from(cellsOf(clone)).forEach((c, i) => Object.assign((c as HTMLElement).style, ghostCellStyle(s.widths[i] ?? 0)));
     if (clone instanceof HTMLTableSectionElement) g.append(clone);
     else {
       const body = document.createElement('tbody');
@@ -83,29 +83,29 @@ export function createRowsMotion(box: HTMLElement): RowsMotion {
       const prev = seen;
       seen = next;
       if (!prev) return;
-      const plan = planRows(new Map([...prev].map(([k, v]) => [k, v.top])), new Map([...next].map(([k, v]) => [k, v.top])));
+      const plan = planRows(new Map(Array.from(prev, ([k, v]) => [k, v.top])), new Map(Array.from(next, ([k, v]) => [k, v.top])));
       if (plan.size === 0) return;
       const rows = new Map<string, HTMLElement>();
-      for (const el of box.querySelectorAll<HTMLElement>(`[${ROW_ATTR}]`)) {
+      box.querySelectorAll<HTMLElement>(`[${ROW_ATTR}]`).forEach((el) => {
         const key = el.getAttribute(ROW_ATTR);
         if (key && !rows.has(key)) rows.set(key, el);
-      }
-      for (const [key, motion] of plan) {
-        if (motion.kind === 'leave') { const s = prev.get(key); if (s && visible(s.top, s.height)) ghost(s); continue; }
+      });
+      plan.forEach((motion, key) => {
+        if (motion.kind === 'leave') { const s = prev.get(key); if (s && visible(s.top, s.height)) ghost(s); return; }
         const was = prev.get(key);
         const now = next.get(key);
-        if (!now || !(visible(now.top, now.height) || (was && visible(was.top, was.height)))) continue;
+        if (!now || !(visible(now.top, now.height) || (was && visible(was.top, was.height)))) return;
         const el = rows.get(key);
-        if (!el) continue;
+        if (!el) return;
         if (motion.kind === 'move') {
           el.animate([{ transform: `translateY(${motion.dy}px)` }, { transform: 'translateY(0)' }], { duration: MOVE_MS, easing: ROWS_EASING });
         } else {
           el.animate([{ opacity: 0, transform: `translateY(${ENTER_RISE}px)` }, { opacity: 1, transform: 'translateY(0)' }], { duration: ENTER_MS, easing: ROWS_EASING });
         }
-      }
+      });
     },
     stop() {
-      for (const g of ghosts) g.remove();
+      ghosts.forEach((g) => g.remove());
       ghosts.clear();
       seen = null;
     },

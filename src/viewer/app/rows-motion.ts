@@ -22,13 +22,13 @@ const SAME_PLACE = 1;
  */
 export function planRows(prev: ReadonlyMap<string, number>, next: ReadonlyMap<string, number>): Map<string, RowMotion> {
   const plan = new Map<string, RowMotion>();
-  for (const [key, top] of next) {
+  next.forEach((top, key) => {
     const was = prev.get(key);
     if (was === undefined) {
       if (prev.size > 0) plan.set(key, { kind: 'enter' });
     } else if (Math.abs(was - top) > SAME_PLACE) plan.set(key, { kind: 'move', dy: was - top });
-  }
-  for (const key of prev.keys()) if (!next.has(key)) plan.set(key, { kind: 'leave' });
+  });
+  prev.forEach((_, key) => { if (!next.has(key)) plan.set(key, { kind: 'leave' }); });
   return plan;
 }
 

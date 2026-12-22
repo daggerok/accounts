@@ -1,4 +1,5 @@
 /// <reference lib="esnext" />
+import type { TxnStore } from '../../shared/transactions';
 import { addMonths } from '../../shared/dates';
 import type { Point } from '../../shared/history';
 import { t } from './i18n';
@@ -70,6 +71,21 @@ export function rebase(index: readonly Point[]): Point[] {
 
 /** the change of a rebased index over its points, in percent; null under two points */
 export const indexChange = (index: readonly Point[]): number | null => (index.length < 2 ? null : index[index.length - 1]!.value / index[0]!.value * 100 - 100);
+
+/** whether the money in and out of the shown accounts is known: the transactions of each one were read. Every number
+ * that sets deposits and withdrawals aside (TWR, XIRR, Sharpe, Sortino, Growth analytics) needs it */
+export const flowsRead = (store: Pick<TxnStore, 'synced'> | null, accounts: readonly string[]): boolean => !!store && accounts.every((n) => !!store.synced[n]);
+/** what a card says instead of such a number */
+export const noTxnsText = (): string => t('Not enough data: the transactions of every shown account are needed: open Fidelity once and let the script read them');
+
+/** the TWR of the period from `from`, or what is missing for it. Without the transactions of every shown account (`read`) the
+ * deposits and withdrawals are unknown and would count as return, so there is no number */
+export type PeriodTwr = { pct: number } | { missing: 'balances' | 'transactions' };
+export function periodTwr(index: readonly Point[], from: string, read: boolean): PeriodTwr {
+  const pct = indexChange(rebase(pointsFrom(index, from)));
+  if (pct === null) return { missing: 'balances' };
+  return read ? { pct } : { missing: 'transactions' };
+}
 
 export interface YearReturn { year: string; pct: number; partial: boolean }
 

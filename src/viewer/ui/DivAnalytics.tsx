@@ -118,7 +118,7 @@ export const DivAnalytics = memo(function DivAnalytics({ ds, accounts, store, to
         tools={<Pills items={SHOWS} value={show} label={t('Show')} labelOf={showName} onChange={save('divan-show')} />}>
         {!store ? <Empty text={NEEDS_TXNS()} name="divan-received" /> : (
           <div className="flex flex-col gap-4">
-            <DivStat name="received" label={periodName(period)} value={usd(received)} />
+            <DivStat name="received" value={usd(received)} />
             {show === 'monthly' ? <MonthBars name="divan-received" bars={months} /> : byHolding.length ? (
               <BarRows name="divan-received" rows={byHolding.map((h) => ({ key: h.symbol, label: h.symbol, text: <>{usd(h.usd)} <span className="text-muted">{pct(h.pct)}</span></>, pct: h.pct }))} />
             ) : <Empty text={t('No dividends received in this period')} name="divan-received" />}
