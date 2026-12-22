@@ -10,8 +10,8 @@ import { MOVERS_MAX, accountBetas, portfolioBeta, dividendsView, incomeView, sum
 import { PnlRows } from './BalanceChart';
 import { BalanceCard } from './BalanceCard';
 import { ChangeRow, FactRow, ReturnFacts } from './BalanceHead';
-import { fidelityFacts, fidelityFlows, fidelityPnl, paidIn, returnFacts } from '../app/pnl';
-import { periodGain } from '../../shared/history';
+import { estimateFacts, fidelityFacts, fidelityFlows, fidelityPnl, paidIn } from '../app/pnl';
+import { flowsRead } from '../app/growth';
 import { animate } from './animate';
 import { memo, useMemo } from 'react';
 import { Toggle } from './Toggle';
@@ -83,7 +83,9 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
   const flows = useMemo(() => fidelityFlows(ds.history, numbers, txns?.rows ?? []), [ds.history, numbers, txns]);
   // Fidelity's own investment results when read (shared/performance.ts), else the estimate from the history
   const exact = useMemo(() => fidelityPnl(ds.performance, numbers), [ds.performance, numbers]);
-  const facts = useMemo(() => fidelityFacts(ds.performance, numbers) ?? returnFacts(periodGain(balance, flows, 'All'), paidIn(txns, numbers, today)), [ds.performance, balance, flows, txns, numbers, today]);
+  // without the transactions of every shown account a deposit would count as profit (app/growth.ts flowsRead)
+  const read = flowsRead(txns, numbers);
+  const facts = useMemo(() => fidelityFacts(ds.performance, numbers) ?? estimateFacts(balance, flows, read, paidIn(txns, numbers, today)), [ds.performance, balance, flows, read, txns, numbers, today]);
   const moverPs = useMemo(() => ofKind(ps, pr.moversOf), [ps, pr.moversOf]);
   // the Funds Stocks chips of the 52-week card filter the card and its window alike (owner 2026-12-19: chips in the head like Movers and Dividends)
   const near = useMemo(() => ({ highs: ofKind(n52.highs, pr.rangeOf), lows: ofKind(n52.lows, pr.rangeOf) }), [n52, pr.rangeOf]);
@@ -155,9 +157,9 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
       {/* the balance with Today and the P&L lines on the left, the facts on the right (ui/BalanceCard.tsx); every P&L sets
           the deposits and transfers aside (app/pnl.ts; owner 2026-11-30: "no needs to see a balance change Fidelity") */}
       {!rest && <Placed id="balance"><BalanceCard id="balance" head="fidelity" pulse={mark(tot.balance, tot.todayGl, tot.cash)} title={title} titleHint={titleHint}
-        series={balance} flows={flows} exact={exact} today={today} value={usd(tot.balance)}
+        series={balance} flows={flows} exact={exact} read={read} today={today} value={usd(tot.balance)}
         lines={<>
-          <PnlRows series={balance} flows={flows} exact={exact} />
+          <PnlRows series={balance} flows={flows} exact={exact} read={read} />
           <ChangeRow usd={tot.todayGl} pct={tot.todayGlPct} text={t('Today')} />
         </>}
         facts={<>

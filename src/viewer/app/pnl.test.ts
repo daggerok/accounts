@@ -3,7 +3,7 @@
 import { expect, test } from 'bun:test';
 import { combine, periodGain, type Period } from '../../shared/history';
 import type { Txn } from '../../shared/transactions';
-import { fidelityFacts, fidelityFlows, fidelityPnl, headPeriods, isFlow, isShareTransfer, paidIn, returnFacts } from './pnl';
+import { fidelityFacts, fidelityFlows, fidelityPnl, headPeriods, isFlow, isShareTransfer, paidIn, returnFacts, estimateFacts, periodPnl } from './pnl';
 
 const ALL: Period[] = ['1D', 'MTD', '1M', '3M', '10M', 'YTD', '11M', '1Y', '2Y', 'All'];
 
@@ -91,4 +91,16 @@ test("Fidelity's own results win for its periods; the others and a missing read 
   expect(fidelityFacts(perf, ['A'])).toEqual({ total: 150, pct: (150 / 1900) * 100, dividends: 22, growth: 128 });
   expect(fidelityFacts(undefined, ['A'])).toBeNull();
   expect(fidelityFacts(perf, ['A', 'B'])).toBeNull(); // an account without its results
+});
+
+test('periodPnl: the site\'s own number always, the estimate only with the transactions read', () => {
+  const series = [{ date: '2026-01-02', value: 1000 }, { date: '2026-02-02', value: 1500 }];
+  const flows = [{ date: '2026-01-02', net: 1000 }];
+  const own = () => ({ change: 7, pct: 1 });
+  expect(periodPnl(series, flows, 'All', own, false)).toEqual({ change: 7, pct: 1, own: true });
+  expect(periodPnl(series, flows, 'All', undefined, false)).toEqual({ missing: 'transactions' });
+  expect(periodPnl(series, flows, 'All', undefined, true)).toMatchObject({ change: 500, own: false });
+  expect(periodPnl([series[0]!], flows, 'All', undefined, false)).toBeNull();
+  expect(estimateFacts(series, flows, false, null)).toEqual({ total: null, pct: null, dividends: null, growth: null });
+  expect(estimateFacts(series, flows, true, 20)).toMatchObject({ total: 500, growth: 480 });
 });

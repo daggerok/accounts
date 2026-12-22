@@ -5,14 +5,15 @@
 // dollars are summed from cents and every percent is worked out again from the summed dollars (app/combine.ts). Pure:
 // ui/CombinedSummary.tsx only draws what this gives
 import { adpFlows, adpIn, adpSeries, type AdpStore } from '../../shared/adp/mykplan';
-import { combine, periodGain, periodSlice, withZeroStart, type Period, type Point } from '../../shared/history';
+import { combine, periodSlice, withZeroStart, type Period, type Point } from '../../shared/history';
 import type { Account, Dataset } from '../../shared/model';
 import { perfOf } from '../../shared/performance';
 import { shelterOf, type Shelter } from '../../shared/tax';
 import type { TxnStore } from '../../shared/transactions';
 import { combinedTotals, incomeReceived, type CombinedTotals, type IncomeReceived, type PnlColumn } from './combine';
 import type { IncomeTax } from './income-tax';
-import { fidelityFacts, fidelityFlows, paidIn, returnFacts, type Flow } from './pnl';
+import { flowsRead } from './growth';
+import { estimateFacts, fidelityFacts, fidelityFlows, paidIn, type Flow } from './pnl';
 import type { SummaryView } from './prefs';
 import { periodChange, sumUsd, type Series } from './series';
 
@@ -48,7 +49,7 @@ export function fidelityReturn(ds: Dataset, accounts: readonly Account[], txns: 
   const balance = sumUsd(accounts.map((a) => a.balance ?? 0));
   const life = perfOf(ds.performance, numbers, 'LIFE');
   const facts = fidelityFacts(ds.performance, numbers)
-    ?? returnFacts(periodGain(withZeroStart(combine(ds.history, numbers)), fidelityFlows(ds.history, numbers, txns?.rows ?? []), 'All'), paidIn(txns, numbers, today));
+    ?? estimateFacts(withZeroStart(combine(ds.history, numbers)), fidelityFlows(ds.history, numbers, txns?.rows ?? []), flowsRead(txns, numbers), paidIn(txns, numbers, today));
   return {
     balance, total: facts.total, pct: facts.pct, income: facts.dividends,
     dividends: life ? sumUsd([life.dividends]) : null, interest: life ? sumUsd([life.interest]) : null,
@@ -89,11 +90,13 @@ export function combinedHead(f: SourceReturn & { today: number }, k: SourceRetur
 /**
  * The P&L of a period on the combined Balance card: All = the Total return of the head (so the line and the fact agree);
  * any other period from its first day on the combined line, worked out per source (periodChange) and then summed, the
- * percent the Modified Dietz way over the summed dollars
+ * percent the Modified Dietz way over the summed dollars. Those periods need the money in and out: without the
+ * transactions (`read` false) there is no number (app/pnl.ts periodPnl says so)
  */
-export function mixExact(list: readonly Series[], merged: readonly Point[], all: { change: number; pct: number | null } | null) {
+export function mixExact(list: readonly Series[], merged: readonly Point[], all: { change: number; pct: number | null } | null, read = true) {
   return (p: Period): { change: number; pct: number | null } | null => {
     if (p === 'All') return all;
+    if (!read) return null;
     const from = periodSlice(merged.slice(), p)[0]?.date;
     if (!from) return null;
     const c = periodChange(list, from);
