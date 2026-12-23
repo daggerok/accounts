@@ -68,13 +68,13 @@ export const Taxes = memo(function Taxes({ ds, accounts, pay, today }: { ds: Dat
     <div data-taxes={year}>
     <SummaryColumns ends={TAX_COLUMN_ENDS} page="tax-columns">
       {pay && <Placed id="total"><TotalTaxCard ds={ds} accounts={accounts} year={year} /></Placed>}
-      <Placed id="added"><Card id="tax-added" pulse={mark(view.tax?.total, view.tax?.nextDollar.shortTerm)} title={t('Tax added by the investments')} tools={yearPills}>
+      <Placed id="added"><Card id="tax-added" titleHint={t("What the investments add to the household's federal and New Jersey tax of the year, the effective rate and the rates of the next dollar. An estimate from Fidelity's preliminary numbers; set the household in Settings, Taxes")} pulse={mark(view.tax?.total, view.tax?.nextDollar.shortTerm)} title={t('Tax added by the investments')} tools={yearPills}>
         {empty ? <Empty text={empty} name="tax-added" /> : <TaxAdded view={view} />}
       </Card></Placed>
-      <Placed id="room"><Card id="tax-room" pulse={mark(view.room.map((r) => r.left))} title={t('Room before the next rate')}>
+      <Placed id="room"><Card id="tax-room" titleHint={t('How much more income fits before the next tax rate or line starts. Use it before selling or converting')} pulse={mark(view.room.map((r) => r.left))} title={t('Room before the next rate')}>
         {empty ? <Empty text={empty} name="tax-room" /> : <Room rows={view.room} />}
       </Card></Placed>
-      <Placed id="income"><Card id="tax-income" pulse={mark(view.rows.map((r) => r.total))} title={t('Income')} expand={<IncomeTable view={view} />}>
+      <Placed id="income"><Card id="tax-income" titleHint={t("The taxable income of the year as Fidelity's Tax Info page lists it: dividends, interest and gains. The expand icon splits it by account")} pulse={mark(view.rows.map((r) => r.total))} title={t('Income')} expand={<IncomeTable view={view} />}>
         {empty && <Empty text={empty} name="tax-income" />}
         <IncomeList view={view} />
         {check && <QualifiedLine check={check} />}
@@ -211,8 +211,8 @@ function IncomeTable({ view }: { view: TaxPageView }) {
   const words = INCOME_WORDS(view.year);
   const cols: (TypedColumn<IncomeRow> & HeadColumn)[] = [
     { key: 'line', label: t('Line'), text: (r) => words[r.key].name },
-    ...view.columns.map((c, i): TypedColumn<IncomeRow> & HeadColumn => ({ key: `a${i}`, label: c.account.name, hint: maskAccount(c.account.number), text: (r) => usd(r.byAccount[i]), value: (r) => r.byAccount[i] })),
-    { key: 'total', label: t('Total'), text: (r) => usd(r.total), value: (r) => r.total },
+    ...view.columns.map((c, i): TypedColumn<IncomeRow> & HeadColumn => ({ key: `a${i}`, label: c.account.name, hint: maskAccount(c.account.number), text: (r) => usd(r.byAccount[i]), value: (r) => r.byAccount[i], right: true })),
+    { key: 'total', label: t('Total'), text: (r) => usd(r.total), value: (r) => r.total, right: true },
   ];
   return (
     <ZoomTable cols={cols} rows={view.rows} name="tax-income-table" className="w-full whitespace-nowrap text-sm"

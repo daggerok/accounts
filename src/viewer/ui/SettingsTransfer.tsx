@@ -122,7 +122,7 @@ export function SettingsTransfer() {
                 autoComplete={mode.kind === 'export' ? 'new-password' : 'off'} spellCheck={false} data-transfer-password />
             </div>
             <button type="button" className={iconButton} title={shown ? t('Hide {label}', { label: t('Password') }) : t('Show {label}', { label: t('Password') })} onClick={() => setShown((s) => !s)}>{shown ? '🙈' : '👁'}</button>
-            <button type="submit" className="btn primary" disabled={busy || !password || short || empty} data-transfer-go>{busy ? '…' : go}</button>
+            <button type="submit" className="btn primary" disabled={busy || !password || short || empty} title={go} aria-label={go} data-transfer-go>{busy ? '…' : mode.kind === 'import' ? <ImportIcon /> : go}</button>
             <button type="button" className="btn" onClick={() => open(null)}>{t('Cancel')}</button>
           </div>
           <div className="text-xs text-slate-600 dark:text-slate-300">

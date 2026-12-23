@@ -35,7 +35,7 @@ export const AdpActivity = memo(function AdpActivity({ store, hidden, today }: {
         head={(shown) => {
           const totals = adpTotals(shown);
           return (
-            <CardHead title={t('401k history')} tools={<ActivityPeriods periods={periods} value={period} onChange={(p) => setPrefs({ adpActivityPeriod: p })} />}
+            <CardHead title={t('401k history')} hint={t('Every row of the 401k history in the period: contributions, dividends, fees. Sort and filter by the column heads; the totals follow the rows found')} tools={<ActivityPeriods periods={periods} value={period} onChange={(p) => setPrefs({ adpActivityPeriod: p })} />}
               lead={(
                 // the totals on the title's line, between the title and the periods (owner 2026-11-30)
                 <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm" data-adp-totals>

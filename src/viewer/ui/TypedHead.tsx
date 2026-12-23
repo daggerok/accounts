@@ -9,6 +9,7 @@ import { LevelButtons } from './LevelButtons';
 import { ColumnHelp } from './ColumnHelp';
 import { guideAsk, type GuidePage } from '../app/guide';
 import type { ChoiceMatch } from '../../shared/choice-filter';
+import { headAlign } from '../app/head-align';
 import { rangeHint, rangeRules, type RangeList } from '../../shared/named-ranges';
 
 // The head of every table (owner 2026-11-24: type autodetection, sort and a filter for every column, in Positions and in
@@ -26,7 +27,7 @@ import { rangeHint, rangeRules, type RangeList } from '../../shared/named-ranges
 // filter examples of its tooltip, one a line, in place of the column type's own
 // `full`: the column's full name where the head shows a short one (F -> F (Fundamentals)), what a jump into the Guide searches
 // `span`: the cells a column takes in each row (the movers' change is its $ and its (%) in two cells)
-export interface HeadColumn { key: string; label: string; span?: number; hint?: string; full?: string; wrap?: boolean; choices?: readonly string[]; match?: ChoiceMatch; noFilter?: boolean; center?: boolean; levels?: boolean; computed?: boolean; examples?: readonly string[] }
+export interface HeadColumn { key: string; label: string; span?: number; hint?: string; full?: string; wrap?: boolean; choices?: readonly string[]; match?: ChoiceMatch; noFilter?: boolean; center?: boolean; /** numbers and money: the name at the right like the values */ right?: boolean; levels?: boolean; computed?: boolean; examples?: readonly string[] }
 
 /** what a table hands its head: the state and what a click or typing does to it (useTypedTable, or Positions from prefs) */
 export interface TableControl {
@@ -137,6 +138,8 @@ function FilterInput({ name, label, value, type, onChange, placeholder, note, no
   );
 }
 
+const HEAD_JUSTIFY = { left: '', center: 'justify-center', right: 'justify-end' } as const;
+const HEAD_TEXT = { left: 'text-left', center: 'text-center', right: 'text-right' } as const;
 const arrow = (sort: Sort | null, key: string): string => (sort && sort.key === key ? (sort.dir === 1 ? ' ▲' : ' ▼') : '');
 
 /**
@@ -163,10 +166,10 @@ export function TypedHead({ cols, control, className, th = '', filterTh = '', ex
           const dir = control.sort && control.sort.key === c.key ? control.sort.dir : 0;
           return (
             <th key={c.key} colSpan={c.span} className={th} aria-sort={dir === 1 ? 'ascending' : dir === -1 ? 'descending' : undefined} data-col={c.key}>
-              {/* every name starts at the left edge of its column, like Symbol, its lines aligned left like Fidelity ("Est.
-                  annual" / "income"), and may take two lines; the type badge lives in the filter input under it (owner
+              {/* every name is aligned as its values (owner 2026-12-22: numbers and money right, text left, app/head-align.ts;
+                  until then every name started at the left edge) and may take two lines; the type badge lives in the filter input under it (owner
                   2026-11-28, it stood at the right of the name since 2026-11-25) */}
-              <div className={`flex items-end gap-1 ${c.wrap ? 'flex-wrap' : ''} ${c.center ? 'justify-center' : ''}`}>
+              <div className={`flex items-end gap-1 ${c.wrap ? 'flex-wrap' : ''} ${HEAD_JUSTIFY[headAlign(c)]}`} data-head-align={headAlign(c)}>
                 {extras[c.key]}
                 {/* the quick list of an enum-like column BEFORE its name (owner 2026-12-06: "add icon before column header
                     text for repeatable words which may be enums, like Freq, Qualified, Sector, Type"): the column's own
@@ -180,9 +183,9 @@ export function TypedHead({ cols, control, className, th = '', filterTh = '', ex
                 })()}
                 {/* pb-0.5: the name's last line stands on the middle line of the 18 px type badge (and of the columns icon in
                     Positions), not 2 px under it: measured in the browser, the name box is 13.2 px and all are bottom-aligned */}
-                <ColumnHelp hint={c.hint} ask={guide ? guideAsk(guide, c) : undefined} name={c.full ?? c.label} overlay className="flex min-w-0 items-end">
+                <ColumnHelp hint={c.hint} ask={guide ? guideAsk(guide, c) : undefined} name={c.full ?? c.label} overlay tight={headAlign(c) === 'right'} className="flex min-w-0 items-end">
                   {(describedBy) => (
-                    <button type="button" className={`min-w-0 cursor-pointer whitespace-normal pb-0.5 ${c.center ? 'text-center' : 'text-left'} font-[inherit] hover:text-brand-strong`}
+                    <button type="button" className={`min-w-0 cursor-pointer whitespace-normal pb-0.5 ${HEAD_TEXT[headAlign(c)]} font-[inherit] hover:text-brand-strong`}
                       title={c.hint ? undefined : t('Sort by {name}', { name: c.label })} aria-describedby={describedBy} onClick={() => control.onSort(c.key)} data-sort={c.key}>{c.label}{arrow(control.sort, c.key)}</button>
                   )}
                 </ColumnHelp>

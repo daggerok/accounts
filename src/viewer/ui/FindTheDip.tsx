@@ -1,4 +1,5 @@
 /// <reference lib="esnext" />
+import { rightCols } from '../app/head-align';
 import { memo, useMemo } from 'react';
 import type { Account, Dataset } from '../../shared/model';
 import type { TxnStore } from '../../shared/transactions';
@@ -30,12 +31,11 @@ import { ZoomTable } from './ZoomTable';
 const windowName = (w: DipWindow): string => t('{n} days', { n: w });
 const HIDES = ['off', 'on'] as const;
 type Col = TypedColumn<DipRow> & HeadColumn;
-const DIP_COLS = (): Col[] => [
+const DIP_COLS = (): Col[] => rightCols(['price', ...DIP_WINDOWS.map((w) => `vs${w}`)], [
   { key: 'symbol', label: t('Asset'), text: (r) => `${r.symbol} ${r.description}` },
   { key: 'price', label: t('Current price'), text: (r) => usd(r.price), value: (r) => r.price },
   ...DIP_WINDOWS.map((w): Col => ({ key: `vs${w}`, label: t('Current vs {n}D SMA', { n: w }), text: (r) => signedPct(r.vs[w]), value: (r) => r.vs[w] })),
-];
-const tip = (r: DipRow & { pct: number }, w: DipWindow): string => [r.description || r.symbol, `${t('Current price')}: ${usd(r.price)}`, `${t('Average price')}: ${usd(r.sma[w])}`, `${t('Current vs average')}: ${signedPct(r.pct)}`].join('\n');
+]);const tip = (r: DipRow & { pct: number }, w: DipWindow): string => [r.description || r.symbol, `${t('Current price')}: ${usd(r.price)}`, `${t('Average price')}: ${usd(r.sma[w])}`, `${t('Current vs average')}: ${signedPct(r.pct)}`].join('\n');
 
 export const FindTheDip = memo(function FindTheDip({ ds, accounts, store }: { ds: Dataset; accounts: Account[]; store: TxnStore | null }) {
   const language = useStore(lang);

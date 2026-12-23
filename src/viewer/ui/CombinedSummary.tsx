@@ -123,7 +123,7 @@ export const CombinedSummary = memo(function CombinedSummary({ ds, accounts, adp
 
   return (
     <div className="-mb-4 gap-4 md:columns-2 lg:-mb-6 lg:gap-6 xl:columns-3" data-combined-summary>
-      <BalanceCard id="mix-balance" head="mix" pulse={mark(head?.balance, head?.total)} title={title}
+      <BalanceCard id="mix-balance" titleHint={t('Fidelity and the 401k as one balance, with the all-time result and the money put in, and the chart of both together. How it is computed under the chart shows every sum')} head="mix" pulse={mark(head?.balance, head?.total)} title={title}
         series={merged} of="mixPeriod" flows={flows} exact={exact} sources={sources} progress={progress} read={read} today={today} value={usd(head?.balance ?? sumUsd([f.balance, k.balance]))}
         lines={<>
           <PnlRows series={merged} of="mixPeriod" flows={flows} exact={exact} read={read} />
@@ -146,7 +146,7 @@ export const CombinedSummary = memo(function CombinedSummary({ ds, accounts, adp
           </How>
         </>} />
 
-      <Card id="mix-accounts" pulse={mark(rows.rows.map((r) => [r.id, r.balance]))} title={t('Accounts')}>
+      <Card id="mix-accounts" titleHint={t("Every shown Fidelity account and the 401k with its balance, its share of the total and today's change (the 401k is priced once a day)")} pulse={mark(rows.rows.map((r) => [r.id, r.balance]))} title={t('Accounts')}>
         <div className="flex flex-col divide-y divide-slate-100 text-sm dark:divide-slate-800" data-mix-accounts>
           {rows.rows.map((r) => (
             <div key={r.id} className="flex items-center justify-between gap-3 py-2">
@@ -163,7 +163,7 @@ export const CombinedSummary = memo(function CombinedSummary({ ds, accounts, adp
         <How><p>{t('Share of a row = its balance ÷ the sum of all the shown balances (Fidelity accounts and the 401k). The 401k is one row: its balance is never cut by Roth, Pre-tax or Employer')}</p><p>{t('Today of a Fidelity account as on its own page; the 401k is priced once a day after the close, so it has no Today')}</p></How>
       </Card>
 
-      <Card id="mix-pnl" pulse={mark(pnl?.total, pnl?.columns.map((c) => c.total))} title={t('Profit and loss by kind')} expand={pnl ? pnlTable(true) : undefined}>
+      <Card id="mix-pnl" titleHint={t('Where the Total return comes from, by kind (interest, dividends, unrealized, realized) and by source. Rows and columns add up to the Total return of the balance card')} pulse={mark(pnl?.total, pnl?.columns.map((c) => c.total))} title={t('Profit and loss by kind')} expand={pnl ? pnlTable(true) : undefined}>
         {pnl ? (
           <>
             {pnlTable(false)}
@@ -178,7 +178,7 @@ export const CombinedSummary = memo(function CombinedSummary({ ds, accounts, adp
         ) : <Empty text={read ? t('Needs the Total return of every shown source: Fidelity\'s investment results or its balance history, and a balance of the 401k') : noTxnsText()} name="mix-pnl" />}
       </Card>
 
-      <Card id="mix-income" pulse={mark(income.map((x) => x.v?.total))} title={t('Income received')}>
+      <Card id="mix-income" titleHint={t('Dividends and interest received since the start of the month, quarter and year, Fidelity and the 401k together, split by how each part is taxed')} pulse={mark(income.map((x) => x.v?.total))} title={t('Income received')}>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-x-4 gap-y-3" data-mix-income>
           {income.map(({ s, v }) => (
             <div key={s} className="flex flex-col gap-0.5 text-xs" data-mix-income-span={s}>
@@ -212,7 +212,7 @@ export const CombinedSummary = memo(function CombinedSummary({ ds, accounts, adp
         </How>
       </Card>
 
-      <Card id="mix-put-in" pulse={mark(read && put.flows, period)} title={t('Money put in')} tools={<span className="text-xs text-muted">{period === 'All' ? t('All') : periodLabel(period)}</span>}>
+      <Card id="mix-put-in" titleHint={t('The money put in minus taken out over the period of the balance card, per source. A transfer between two shown accounts counts as zero')} pulse={mark(read && put.flows, period)} title={t('Money put in')} tools={<span className="text-xs text-muted">{period === 'All' ? t('All') : periodLabel(period)}</span>}>
         {!read ? <Empty text={noTxnsText()} name="mix-put-in" /> : <>
         <div className="flex flex-col divide-y divide-slate-100 text-sm dark:divide-slate-800" data-mix-put-in>
           {[{ id: 'fidelity', name: 'Fidelity', sub: t('deposits − withdrawals; transfers between shown accounts net to $0') }, { id: 'k401', name: t('ADP 401k'), sub: t('your and the employer\'s contributions') }].map((x) => (

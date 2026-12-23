@@ -86,7 +86,7 @@ function WatchlistReport({ ps, accounts, name, today, version, tools }: Props) {
   const views = useMemo((): WatchView[] => rows.map((row) => { const p = bySymbol.get(row.symbol); return { row, tax: p ? taxOf(p) : null }; }), [rows, bySymbol, taxOf]);
   return (
     // how many tickers and what is left out, right after the title (owner 2026-12-01)
-    <Card id="watchlist" pulse={{ key: pulseKey(rows.map((r) => [r.symbol, r.marketCap])), version }} title={t('Watchlist')} titleHint={name}
+    <Card id="watchlist" titleHint={t('Every ticker of the shown accounts once, with market cap, tax kind and the accounts that hold it. Export it for a watchlist or a TradingView list')} pulse={{ key: pulseKey(rows.map((r) => [r.symbol, r.marketCap])), version }} title={t('Watchlist')}
       lead={<span className="text-sm text-muted" data-watchlist-count>{t('{n} tickers of {name}, the largest market cap first; the cash core and SGOV are left out', { n: rows.length, name })}</span>}
       tools={tools(
       <MenuButton name="watchlist-export" icon={copied ? <span className="text-brand"><CheckIcon /></span> : <ExportIcon />} title={copied ? t('Copied') : `${t('Export')}: ${t('the watchlist as a file or in the clipboard')}`} onPick={exportAs}
@@ -188,7 +188,7 @@ function InvestmentsReport({ ps, accounts, today, version, tools }: Props) {
   const tagIn = useTagIn(accounts, ps);
   const exportAs = (k: string) => { if (k === 'csv') saveFile(`accounts-investments-${today}.csv`, investmentsCsv(tables), 'text/csv'); };
   return (
-    <Card id="investments-report" pulse={{ key: pulseKey(tables), version }} title={t('Investments')} tools={tools(
+    <Card id="investments-report" titleHint={t("Per account, how much more to put in so that a position's cost basis reaches $2, $3 and up to $100. Read the column of the step you aim for")} pulse={{ key: pulseKey(tables), version }} title={t('Investments')} tools={tools(
       <MenuButton name="investments-export" icon={<ExportIcon />} title={`${t('Export')}: ${t('the report as a file')}`} onPick={exportAs}
         items={[{ key: 'csv', label: 'CSV', hint: t('Every shown account in one file, an Account column first') }]} />,
     )}>
@@ -210,7 +210,7 @@ function DividendsReport({ ps, accounts, today, version, tools }: Props) {
   const tagIn = useTagIn(accounts, ps);
   const exportAs = (k: string) => { if (k === 'csv') saveFile(`accounts-dividends-${today}.csv`, dividendsCsv(tables), 'text/csv'); };
   return (
-    <Card id="dividends-report" pulse={{ key: pulseKey(tables), version }} title={t('Dividends')} tools={tools(
+    <Card id="dividends-report" titleHint={t('Per account, how much more to put in so that one dividend payment buys 0.001 share, 2x, 3x and more of it')} pulse={{ key: pulseKey(tables), version }} title={t('Dividends')} tools={tools(
       <MenuButton name="dividends-export" icon={<ExportIcon />} title={`${t('Export')}: ${t('the report as a file')}`} onPick={exportAs}
         items={[{ key: 'csv', label: 'CSV', hint: t('Every shown account in one file, an Account column first') }]} />,
     )}>
@@ -229,7 +229,7 @@ function DripsReport({ ps, accounts, today, version, tools }: Props) {
   const tagIn = useTagIn(accounts, ps);
   const exportAs = (k: string) => { if (k === 'csv') saveFile(`accounts-drips-${today}.csv`, dripsCsv(tables), 'text/csv'); };
   return (
-    <Card id="drips-report" pulse={{ key: pulseKey(tables), version }} title="DRIPs" tools={tools(
+    <Card id="drips-report" titleHint={t('The positions whose next dividend does not yet buy 0.001 share by reinvesting, with the money and the shares still needed')} pulse={{ key: pulseKey(tables), version }} title="DRIPs" tools={tools(
       <MenuButton name="drips-export" icon={<ExportIcon />} title={`${t('Export')}: ${t('the report as a file')}`} onPick={exportAs}
         items={[{ key: 'csv', label: 'CSV', hint: t('Every shown account in one file, an Account column first') }]} />,
     )}>

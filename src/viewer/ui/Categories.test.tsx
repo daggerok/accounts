@@ -68,7 +68,8 @@ test('a click on a category opens its securities with the crumbs, Back and Expor
   await act(async () => root.render(<Categories ds={ds} accounts={[demo]} today="2026-12-20" />));
   await act(async () => { q('[data-row-key="Technology"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
   expect(q('[data-category-detail="Technology"] [data-donut]')).not.toBeNull();
-  expect(q('[data-card="category-rows"]')!.textContent).toContain('Portfolio / Technology');
+  expect(q('[data-card="category-rows"]')!.textContent).toContain('Technology');
+  expect(q('[data-card="category-rows"] h2')!.textContent).toBe('Technology');
   const rows = Array.from(document.querySelectorAll('[data-category-table] tbody tr'));
   expect(rows.map((r) => r.getAttribute('data-row-key'))).toEqual(['AAAA']);
   expect(rows[0]!.textContent).toContain('$600.00$400.00');

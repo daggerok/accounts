@@ -17,8 +17,8 @@ const RANGE_COLS = (by: 'pct' | 'usd'): (TypedColumn<RangeLine> & HeadColumn)[] 
   symbolCol<RangeLine>(),
   { key: 'pos', label: t('52-week range'), text: (r) => pct(r.pos * 100), value: (r) => r.pos * 100 },
   lastPriceCol<RangeLine>(),
-  { key: 'fromHigh', label: t('From the high'), text: (r) => rowDistance(r, 'high', by), value: (r) => (by === 'usd' ? r.fromHighUsd : r.fromHigh) },
-  { key: 'fromLow', label: t('From the low'), text: (r) => rowDistance(r, 'low', by), value: (r) => (by === 'usd' ? r.fromLowUsd : r.fromLow) },
+  { key: 'fromHigh', label: t('From the high'), text: (r) => rowDistance(r, 'high', by), value: (r) => (by === 'usd' ? r.fromHighUsd : r.fromHigh), right: true },
+  { key: 'fromLow', label: t('From the low'), text: (r) => rowDistance(r, 'low', by), value: (r) => (by === 'usd' ? r.fromLowUsd : r.fromLow), right: true },
   ...holdingCols<RangeLine>(),
 ];
 

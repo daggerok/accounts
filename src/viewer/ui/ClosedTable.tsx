@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { rightCols } from '../app/head-align';
 import { choicesOf } from '../../shared/choice-filter';
 import type { TypedColumn } from '../../shared/typed-columns';
 import { closedTotals, type ClosedRow } from '../app/closed-trader';
@@ -22,7 +23,7 @@ const Gl = ({ v, bold = false }: { v: number; bold?: boolean }) => <td className
 const accountText = (r: ClosedRow): string => `${r.account.name} *${r.account.number.slice(-4)}`;
 const money = (key: keyof ClosedRow & ('cost' | 'proceeds' | 'shortTerm' | 'longTerm' | 'total'), label: string, hint: string): TypedColumn<ClosedRow> & HeadColumn =>
   ({ key, label, hint, text: (r) => usd(r[key]), value: (r) => r[key] });
-const COLS = (rows: ClosedRow[]): (TypedColumn<ClosedRow> & HeadColumn)[] => [
+const COLS = (rows: ClosedRow[]): (TypedColumn<ClosedRow> & HeadColumn)[] => rightCols(['quantity', 'cost', 'proceeds', 'shortTerm', 'longTerm', 'total', 'avgCost', 'avgProceeds'], [
   { key: 'symbol', label: t('Symbol'), hint: t('The ticker of the closed position; the chevron opens its lots'), text: (r) => r.symbol },
   { key: 'description', label: t('Description'), hint: t('The name of the security'), text: (r) => r.description },
   { key: 'quantity', label: t('Quantity'), hint: t('The shares sold inside the timeframe'), text: (r) => qty(r.quantity), value: (r) => r.quantity },
@@ -34,8 +35,7 @@ const COLS = (rows: ClosedRow[]): (TypedColumn<ClosedRow> & HeadColumn)[] => [
   { key: 'avgCost', label: t('Avg Cost'), hint: t('The cost of a share, on average'), text: (r) => (r.avgCost === null ? DASH : usd(r.avgCost)), value: (r) => r.avgCost },
   { key: 'avgProceeds', label: t('Avg Proceeds'), hint: t('The price a share sold for, on average'), text: (r) => (r.avgProceeds === null ? DASH : usd(r.avgProceeds)), value: (r) => r.avgProceeds },
   { key: 'account', label: t('Account'), hint: t('The account the position was closed in, with the end of its number'), text: accountText, choices: choicesOf(rows, accountText) },
-];
-
+]);
 export function ClosedTable({ rows }: { rows: ClosedRow[] }) {
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const flip = (key: string): void => setOpen((s) => { const n = new Set(s); if (n.has(key)) n.delete(key); else n.add(key); return n; });

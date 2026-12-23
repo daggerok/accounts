@@ -73,7 +73,7 @@ export const GrowthAnalytics = memo(function GrowthAnalytics({ ds, accounts, sto
   return (
     <div className={`grid grid-cols-[minmax(0,1fr)] items-stretch gap-x-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-x-6 ${PAGE_END}`} data-growth-analytics>
       <div data-growth-col="left">
-      <Card id="growth-returns" title={t('Dynamics of portfolio returns')} titleHint={t('The time-weighted return of each calendar year, from the first balance of the history; the first year and the year not over yet are partial')}>
+      <Card id="growth-returns" title={t('Returns dynamics')} titleHint={t('The time-weighted return of each calendar year, from the first balance of the history; the first year and the year not over yet are partial')}>
         {noReturns === null ? (
           <BarRows name="growth-returns" rows={years.slice().reverse().map((y) => ({ key: y.year, label: y.year, note: y.partial ? t('Partial year') : undefined, text: <span className={y.pct < 0 ? 'loss' : 'gain'}>{signedPct(y.pct)}{y.partial ? ' *' : ''}</span>, pct: (Math.abs(y.pct) / top) * 100, negative: y.pct < 0 }))} />
         ) : <Empty text={noReturns} name="growth-returns" />}
@@ -92,7 +92,7 @@ export const GrowthAnalytics = memo(function GrowthAnalytics({ ds, accounts, sto
           </div>
         ) : <Empty text={noValue} name="growth-value" />}
       </Card>
-      <Card id="growth-performance" title={t('Portfolio performance')} titleHint={t('The growth of the portfolio over the period, time-weighted: the money put in or taken out is not counted as a result. No benchmark line: the app keeps no daily history of the S&P 500')}
+      <Card id="growth-performance" title={t('Performance')} titleHint={t('The growth of the portfolio over the period, time-weighted: the money put in or taken out is not counted as a result. No benchmark line: the app keeps no daily history of the S&P 500')}
         lead={covered.length ? <Pills items={covered} value={perfPeriod} label={t('Period')} labelOf={periodName} onChange={save('growth-perf-period')} /> : undefined}>
         {noPerf === null ? (
           <div className="flex flex-col gap-4">

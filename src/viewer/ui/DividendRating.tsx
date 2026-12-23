@@ -36,7 +36,7 @@ const valueCol = (key: string, label: string, unit: string): DataColumn<RatedSto
 const COLS = (params: RatingParams): DataColumn<RatedStock>[] => [
   { key: 'company', label: t('Company'), hint: t('The ticker and the name of the company; a click on the row opens its criteria'), text: (r) => `${r.ticker} ${r.name}`, className: 'max-w-[18rem]', cell: (r) => <><div className="font-semibold">{r.ticker}</div><div className="truncate text-xs text-muted">{r.name}</div></> },
   { key: 'sector', label: t('Sector'), text: (r) => r.sector || '-', allowed: ['string'] },
-  { key: 'rating', label: t('Rating'), text: (r) => String(r.rating), value: (r) => r.rating, type: 'number', cell: (r) => <><Badge cell={ratingTone(r.rating, params)} name="rating">{r.rating}</Badge> <span className="text-xs text-muted" data-rating-checked>{t('checked {n} of {m}', { n: r.checked, m: r.of })}</span></> },
+  { key: 'rating', label: t('Rating'), text: (r) => String(r.rating), value: (r) => r.rating, type: 'number', right: true, cell: (r) => <><Badge cell={ratingTone(r.rating, params)} name="rating">{r.rating}</Badge> <span className="text-xs text-muted" data-rating-checked>{t('checked {n} of {m}', { n: r.checked, m: r.of })}</span></> },
   valueCol('dividendYield', t('Dividend yield'), '%'), valueCol('dividendGrowth5y', t('Dividend growth 5Y'), '%'), valueCol('dividendStreak', t('Dividend growth streak'), ''),
 ];
 const BEST_FIRST = { key: 'rating', dir: -1 } as const;

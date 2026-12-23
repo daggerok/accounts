@@ -60,7 +60,7 @@ export function NoticesMap() {
   const [asking, setAsking] = useState(false);
   return (
     <div className="flex flex-col" data-notices-map>
-      <Card id="notices-map" title={t('Notifications map')}
+      <Card id="notices-map" titleHint={t('Every kind of notification the script and the app can show, with the last one of each. Use it to check what happened while popups were off')} title={t('Notifications map')}
         tools={<button type="button" className={CORNER_BUTTON} title={t('Close')} aria-label={t('Close')} onClick={closeNotices} data-notices-close><CloseIcon /></button>}>
         <p className="text-xs text-slate-600 dark:text-slate-300">{t('Every kind of notification the script and the app can show, with the last one of each kind: a new one replaces the one before. They are kept even while 🔔 popups are off')}</p>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm" data-notices-counts>
@@ -87,7 +87,7 @@ export function NoticesMap() {
           if (!mine.length) return null;
           const all = rows.filter((r) => r.group === g);
           return (
-            <Card key={g} id={`notices-${g}`} title={GROUP_NAME[g]()}
+            <Card key={g} titleHint={t('The notifications of this site, the last one of each kind with its time, or a sample when none was seen yet')} id={`notices-${g}`} title={GROUP_NAME[g]()}
               lead={<span className="num text-xs text-muted">{t('Seen: {seen} of {all}', { seen: all.filter((r) => r.last).length, all: all.length })}</span>}>
               <ul className="flex flex-col gap-3 text-sm">{mine.map((r) => <Row key={r.kind} row={r} />)}</ul>
             </Card>

@@ -66,7 +66,7 @@ export const TrCheck = memo(function TrCheck({ ds, accounts, pulse }: { ds: Data
     [inputs, accounts, ds.positions, ds.history, ds.performance]);
   const ok = checks.every((c) => c.rows.every((r) => r.state !== 'off'));
   return (
-    <Card id="tr-check" pulse={pulse} title={t('TR check')} expand={inputs ? <TrCheckBig ds={ds} checks={checks} inputs={inputs} /> : undefined}>
+    <Card id="tr-check" titleHint={t("A check of the app's own numbers: per account and period, the dollars of every ticker against the account's result by Fidelity's balances and deposits. A check mark means they add up; the expand icon shows where a difference comes from")} pulse={pulse} title={t('TR check')} expand={inputs ? <TrCheckBig ds={ds} checks={checks} inputs={inputs} /> : undefined}>
       {!inputs ? <Empty text={t('Waiting for the transactions')} /> : (
         <div className="grid gap-2" data-tr-check>
           <CheckLine ok={ok} text={t("the tickers' dollars add up to the account's result by Fidelity's own balances and deposits")} />

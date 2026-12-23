@@ -41,8 +41,8 @@ export function MoversBig({ list, by, pin }: { list: Position[]; by: 'pct' | 'us
     { key: 'symbol', label: t('Symbol'), text: (p) => p.symbol },
     { key: 'name', label: t('Name'), text: (p) => p.description },
     by === 'usd'
-      ? { key: 'today', label: t("Today's"), span: 2, text: (p) => signedUsd(p.todayGl), value: (p) => p.todayGl }
-      : { key: 'today', label: t("Today's"), span: 2, text: (p) => signedPct(p.todayGlPct), value: (p) => p.todayGlPct },
+      ? { key: 'today', label: t("Today's"), span: 2, text: (p) => signedUsd(p.todayGl), value: (p) => p.todayGl, right: true }
+      : { key: 'today', label: t("Today's"), span: 2, text: (p) => signedPct(p.todayGlPct), value: (p) => p.todayGlPct, right: true },
   ];
   return <ZoomTable cols={cols} rows={list} name="movers" pin={pin} row={(p) => <MoverRow key={p.symbol} p={p} at="big" by={by} />} />;
 }

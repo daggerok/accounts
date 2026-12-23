@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { rightCols } from '../app/head-align';
 import type { TypedColumn } from '../../shared/typed-columns';
 import { DEFAULT_LOT_SORT, lotDate, sortLots, type ClosedRow } from '../app/closed-trader';
 import { qty, tone, usd } from '../app/format';
@@ -18,7 +19,7 @@ const num = 'num px-2 py-0.5 text-right whitespace-nowrap';
 const Gl = ({ v }: { v: number }) => <td className={`${num} ${tone(v)}`}>{usd(v)}</td>;
 const gain = (l: LotRow, term: 'short' | 'long'): number => (l.term === term ? l.gain : 0);
 const orNull = (v: number | null): string => (v === null ? '' : usd(v));
-const COLS = (): (TypedColumn<LotRow> & HeadColumn)[] => [
+const COLS = (): (TypedColumn<LotRow> & HeadColumn)[] => rightCols(['quantity', 'cost', 'proceeds', 'shortTerm', 'longTerm', 'avgCost', 'avgProceeds'], [
   { key: 'sold', label: t('Date Sold'), hint: t('The day the shares were sold'), text: (l) => lotDate(l.sold), type: 'date' },
   { key: 'acquired', label: t('Date Acquired'), hint: t('The day the shares were bought'), text: (l) => lotDate(l.acquired), type: 'date' },
   { key: 'quantity', label: t('Quantity'), hint: t('The shares of the lot'), text: (l) => qty(l.quantity), value: (l) => l.quantity },
@@ -28,8 +29,7 @@ const COLS = (): (TypedColumn<LotRow> & HeadColumn)[] => [
   { key: 'longTerm', label: t('$ Long-term G/L'), hint: t('Gain or loss of the lot when held more than a year'), text: (l) => usd(gain(l, 'long')), value: (l) => gain(l, 'long') },
   { key: 'avgCost', label: t('Avg Cost'), hint: t('The cost of a share of the lot'), text: (l) => orNull(l.costPerShare), value: (l) => l.costPerShare },
   { key: 'avgProceeds', label: t('Avg Proceeds'), hint: t('The price a share of the lot sold for'), text: (l) => orNull(l.proceedsPerShare), value: (l) => l.proceedsPerShare },
-];
-
+]);
 export function ClosedLots({ row, onClose }: { row: ClosedRow; onClose: () => void }) {
   const language = useStore(lang); // the head names follow the language chosen while the page is open
   const cols = useMemo(COLS, [language]);

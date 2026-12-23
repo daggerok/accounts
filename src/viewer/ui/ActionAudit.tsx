@@ -32,7 +32,7 @@ export function ActionAudit({ tree, ticked, open }: { tree: ScopeNode | null; ti
   const words = RESULT_WORDS();
   const cols: (TypedColumn<ActionEntry> & HeadColumn)[] = [
     { key: 'when', label: t('When'), text: (r) => whenText(r.at), value: (r) => r.at },
-    { key: 'ago', label: t('Ago'), hint: t('Minutes:seconds since it ran; the filter counts seconds'), text: (r) => agoText(now - r.at), value: (r) => Math.round((now - r.at) / 1000), type: 'number' },
+    { key: 'ago', label: t('Ago'), hint: t('Minutes:seconds since it ran; the filter counts seconds'), text: (r) => agoText(now - r.at), value: (r) => Math.round((now - r.at) / 1000), type: 'number', right: true },
     { key: 'page', label: t('Page'), text: (r) => r.page },
     { key: 'action', label: t('Function'), text: (r) => r.action },
     { key: 'scope', label: t('Account'), text: (r) => scopeName(r.scope, tree) },

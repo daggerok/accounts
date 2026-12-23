@@ -6,7 +6,7 @@ import type { TxnStore } from '../../shared/transactions';
 import { pickTab } from '../app/alloc-tab';
 import { positionsIn } from '../app/derive';
 import { yieldFigures } from '../app/div-analytics';
-import { STATUSES, byStatus, calendarPayments, clampOffset, dayPayments, exDates, monthGrid, monthSums, monthStart, openMonth, stats, stepMonth, total, yearMonths, MAX_OFFSET, type CalPayment, type ExDate, type Status } from '../app/dividend-calendar';
+import { MAX_OFFSET, STATUSES, byStatus, calendarPayments, clampOffset, earliestOffset, exOnly, dayPayments, exDates, monthGrid, monthSums, monthStart, openMonth, stats, stepMonth, total, yearMonths, type CalPayment, type ExDate, type Status } from '../app/dividend-calendar';
 import { pct, siteDate, usd } from '../app/format';
 import { lang, t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
@@ -60,6 +60,23 @@ function PaymentList({ rows }: { rows: CalPayment[] }) {
   return <DataTable name="cal-list" cols={cols} table={useTypedTable(cols, rows, null, 'calendar')} keyOf={(p) => `${p.date}${p.symbol}${p.status}`} />;
 }
 
+/** the List view's ex dates no payment of the month carries, so a month with ex dates alone still shows them */
+function ExList({ rows }: { rows: ExDate[] }) {
+  return (
+    <div data-cal-ex-list>
+      <h3 className="text-sm font-semibold">{t('Ex-dates')}</h3>
+      <ul className="flex flex-col divide-y divide-slate-100 text-sm dark:divide-slate-800">
+        {rows.map((e) => (
+          <li key={`${e.symbol}${e.date}`} className="flex items-center justify-between gap-3 py-1.5" data-ex={e.symbol}>
+            <div className="min-w-0"><div><span className="num mr-2">{e.date}</span><span className="font-semibold"><TickerButton symbol={e.symbol} /></span></div><div className="truncate text-xs text-muted">{e.description}</div></div>
+            <div className="flex-none text-right">{e.payout !== undefined && <div className="num font-medium">{usd(e.payout)}</div>}{e.payDate && <div className="text-xs text-muted">{t('pay date {date}', { date: siteDate(e.payDate) })}</div>}</div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** the ticker and the name on top of a tile of a day */
 function TileHead({ symbol, description }: { symbol: string; description: string }) {
   return (
@@ -97,10 +114,11 @@ export const DividendCalendar = memo(function DividendCalendar({ ds, accounts, s
   const filter = pickTab(FILTERS, pr.allocTab['cal-status']) as Filter;
   const [offset, setOffset] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
+  const numbers = useMemo(() => new Set(accounts.map((a) => a.number)), [accounts]);
+  const min = useMemo(() => earliestOffset(store?.rows ?? [], numbers, today), [store, numbers, today]);
   const months = useMemo(() => yearMonths(today, offset), [today, offset]);
   const month = picked && months.includes(picked) ? picked : openMonth(today, months);
   const ps = useMemo(() => positionsIn(ds, accounts), [ds, accounts]);
-  const numbers = useMemo(() => new Set(accounts.map((a) => a.number)), [accounts]);
   const from = `${months[0]}-01`;
   const to = addDays(monthStart(`${months[11]}-01`, 1), -1);
   const all = useMemo(() => calendarPayments(ps, store?.rows ?? [], numbers, today, from, to), [ps, store, numbers, today, from, to]);
@@ -114,6 +132,8 @@ export const DividendCalendar = memo(function DividendCalendar({ ds, accounts, s
   const grid = useMemo(() => monthGrid(month), [month]);
   // ex dates are no status of a payment, so the Status pills leave them
   const exByDay = useMemo(() => exDates(ps, from, to).reduce((by, e) => by.set(e.date, [...(by.get(e.date) ?? []), e]), new Map<string, ExDate[]>()), [ps, from, to]);
+  const listEx = useMemo(() => exOnly(exDates(ps, from, to), monthPayments, month), [ps, from, to, monthPayments, month]);
+  const step = (n: number) => { const next = stepMonth(month, n, today, offset, min); setOffset(next.offset); setPicked(next.month); };
   const names = useMemo(() => weekdays(language), [language]);
   const period = offset === 0 ? t('One year ahead') : `${monthShort(months[0]!, language)} - ${monthShort(months[11]!, language)}`;
   const none = t('No upcoming payments known: Fidelity gives a pay date and a frequency for the securities that pay');
@@ -134,7 +154,7 @@ export const DividendCalendar = memo(function DividendCalendar({ ds, accounts, s
         ) : <Empty text={t('No dividend-paying positions')} name="cal-stats" />}
       </Card>
       <Card id="cal-year" title={t('Dividend calendar')} titleHint={t('Declared: the payment on the pay date Fidelity gives, with its dividend per share. Estimated: the later payments, that pay date stepped by the frequency, or an amount worked out from the annual income. Received: the dividends of the transactions history. Ex-date (dashed frame): the ex-dividend date Fidelity gives, never stepped to later payments, not counted in any sum and not filtered by Status. Fidelity gives no payout type (regular or special)')}
-        lead={<Stepper name="cal-period" label={period} onStep={(n) => { setOffset((o) => clampOffset(o + n)); setPicked(null); }} canBack={offset > -MAX_OFFSET} canNext={offset < MAX_OFFSET} />}
+        lead={<Stepper name="cal-period" label={period} onStep={(n) => { setOffset((o) => clampOffset(o + n, min)); setPicked(null); }} canBack={offset > min} canNext={offset < MAX_OFFSET} />}
         tools={filters}>
         {all.length ? (
           <div className="flex flex-col gap-3">
@@ -145,8 +165,8 @@ export const DividendCalendar = memo(function DividendCalendar({ ds, accounts, s
       </Card>
       </CardRow>
       <div>
-      <Card id="cal-month" title={monthLabel(month, language)}
-        lead={<Stepper name="cal-month" label={<span className="num">{usd(total(monthPayments))}</span>} onStep={(n) => setPicked(stepMonth(month, n, months))} canBack={stepMonth(month, -1, months) !== month} canNext={stepMonth(month, 1, months) !== month} />}
+      <Card id="cal-month" titleHint={t('One month of the calendar: as days with a tile per payment and a dashed tile per ex-date, or as a list. The arrows step the month, back to the first dividend of the history; past months show only what was received')} title={monthLabel(month, language)}
+        lead={<Stepper name="cal-month" label={<span className="num">{usd(total(monthPayments))}</span>} onStep={step} canBack={stepMonth(month, -1, today, offset, min).month !== month} canNext={stepMonth(month, 1, today, offset, min).month !== month} />}
         tools={<Pills items={VIEWS} value={view} label={t('Show')} labelOf={viewName} onChange={save('cal-view')} />}>
         {view === 'calendar' ? (
           <div className="overflow-x-auto"><div className="min-w-[44rem]" data-cal-grid>
@@ -164,9 +184,12 @@ export const DividendCalendar = memo(function DividendCalendar({ ds, accounts, s
               })}
             </div>
           </div></div>
-        ) : monthPayments.length ? (
-          <PaymentList rows={monthPayments} />
-        ) : <Empty text={t('No payments in this month')} name="cal-month" />}
+        ) : (
+          <>
+            {monthPayments.length ? <PaymentList rows={monthPayments} /> : !listEx.length && <Empty text={t('No payments in this month')} name="cal-month" />}
+            {listEx.length > 0 && <ExList rows={listEx} />}
+          </>
+        )}
       </Card>
       </div>
     </div>

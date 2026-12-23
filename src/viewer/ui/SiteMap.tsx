@@ -38,7 +38,7 @@ export function SiteMap({ root, have }: { root: ScopeNode; have: { fidelity: boo
   const refs = useMemo(() => mapReferences(have), [have.fidelity, have.adp, have.taxYears]);
   return (
     <div className="-mb-4 gap-4 md:columns-2 lg:-mb-6 lg:gap-6" data-sitemap>
-      <Card id="sitemap-pages" title={t('Pages')}>
+      <Card id="sitemap-pages" titleHint={t('Every page of the app, under which accounts it has data and when it is shown. Click to open')} title={t('Pages')}>
         <ul className="flex flex-col gap-3 text-sm">
           {pages.map(({ page, scopes }) => (
             <li key={page} data-map-page={page}>
@@ -54,7 +54,7 @@ export function SiteMap({ root, have }: { root: ScopeNode; have: { fidelity: boo
           </li>
         </ul>
       </Card>
-      <Card id="sitemap-reference" title={t('Reference copies')}>
+      <Card id="sitemap-reference" titleHint={t('The pages as they were before the new navigation, to compare the numbers of the new pages with')} title={t('Reference copies')}>
         <p className={SUB}>{t('The pages as they were before the new navigation, kept to compare the numbers of the new pages with them')}</p>
         <ul className="flex flex-col gap-3 text-sm">
           {refs.map((r) => (

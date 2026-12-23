@@ -16,7 +16,7 @@ import type { PulseMark } from '../app/pulse';
 // `ownHead`: the children draw the title (with CardTitle) in a head of their own: the Accounts card, whose head row is
 // the column head of its table (owner 2026-12-09: "lets implement our options as table headers")
 // `pulse`: what the card shows and the data version it came from: the border glows when new data changed it (app/pulse.ts)
-export function Card({ id, title, titleHint, children, tools, lead, expand, bigTools, pulse, ownHead = false }: { id: string; title: string; titleHint?: string; children: React.ReactNode; tools?: React.ReactNode; lead?: React.ReactNode; expand?: React.ReactNode; bigTools?: React.ReactNode; pulse?: PulseMark; ownHead?: boolean }) {
+export function Card({ id, title, titleHint, children, tools, lead, expand, bigTools, pulse, ownHead = false }: { id: string; title: string; titleHint: string; children: React.ReactNode; tools?: React.ReactNode; lead?: React.ReactNode; expand?: React.ReactNode; bigTools?: React.ReactNode; pulse?: PulseMark; ownHead?: boolean }) {
   const [open, setOpen] = useState(false);
   const glowing = usePulse(pulse, title);
   const box = useRef<HTMLElement>(null);
@@ -32,7 +32,7 @@ export function Card({ id, title, titleHint, children, tools, lead, expand, bigT
       {!ownHead && <CardHead title={title} hint={titleHint} lead={lead} tools={<>{tools}{expand && <button type="button" className={CORNER_BUTTON} title={t('Open big')} onClick={() => setOpen(true)} data-expand><ExpandIcon /></button>}</>} />}
       {children}
       {/* always mounted: a list that empties under an open window (a pill switched) must not drop the window; it shows the card's own view then */}
-      <Zoom open={open} title={title} tools={lead || tools || bigTools ? <>{lead}{bigTools}{tools}</> : undefined} origin={box} onClose={() => setOpen(false)}>{expand ?? children}</Zoom>
+      <Zoom open={open} title={title} hint={titleHint} tools={lead || tools || bigTools ? <>{lead}{bigTools}{tools}</> : undefined} origin={box} onClose={() => setOpen(false)}>{expand ?? children}</Zoom>
     </section>
     </div>
   );

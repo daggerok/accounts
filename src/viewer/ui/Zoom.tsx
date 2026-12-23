@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { CardTitle } from './CardHead';
 import { createPortal } from 'react-dom';
 import { finePointer, openingFocus, trapIndex } from '../app/focus';
 import { t } from '../app/i18n';
@@ -59,7 +60,7 @@ const onTop = (el: HTMLElement | null): boolean => {
 // keeps its state for the next open (the TradingView charts' zoom and position, owner 2026-12-03: "next time I open (if not
 // pressed on ↻) the config for these charts should stay the same as it was before I closed"); a frame cannot be moved or
 // read, only kept
-export function Zoom({ open, title, onClose, children, tools, origin, heading, flow, sub, keep, side = 0, end, focusOn }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode; tools?: React.ReactNode; origin?: React.RefObject<HTMLElement | null>; heading?: React.ReactNode; flow?: boolean; sub?: string; keep?: boolean; side?: number; end?: React.ReactNode; focusOn?: string }) {
+export function Zoom({ open, title, hint, onClose, children, tools, origin, heading, flow, sub, keep, side = 0, end, focusOn }: { open: boolean; title: string; hint?: string; onClose: () => void; children: React.ReactNode; tools?: React.ReactNode; origin?: React.RefObject<HTMLElement | null>; heading?: React.ReactNode; flow?: boolean; sub?: string; keep?: boolean; side?: number; end?: React.ReactNode; focusOn?: string }) {
   const [mounted, setMounted] = useState(open);
   // opened at least once: before that nothing is drawn, a kept window loads its frames only when first opened
   const [opened, setOpened] = useState(open);
@@ -152,10 +153,10 @@ export function Zoom({ open, title, onClose, children, tools, origin, heading, f
           style={flow ? ({ '--zoom-side': `${side}px` } as React.CSSProperties) : undefined} data-zoom-head>
           {flow ? (
             <span className={FLOW_TITLE} data-zoom-title>
-              <h2 className="flex-none text-lg font-semibold" style={{ color: 'var(--brand)' }}>{heading ?? title}</h2>
+              <CardTitle title={heading ?? title} hint={hint} className="flex-none" />
               {sub && <span className={`min-w-0 flex-1 truncate ${ZOOM_SUB} sm:flex-initial`} title={sub} data-zoom-sub>{sub}</span>}
             </span>
-          ) : <h2 className="text-lg font-semibold" style={{ color: 'var(--brand)' }}>{heading ?? title}</h2>}
+          ) : <CardTitle title={heading ?? title} hint={hint} />}
           {/* the tools sit in the middle of a `flow` head, else at the right next to ✕. A phone (owner 2026-11-27): ✕ stays
               on the title's line, at its right end, and the chips go to the next line; from sm up they sit before ✕ on one
               line. `order` places them, the Tab order stays tools then ✕ */}

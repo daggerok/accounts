@@ -12,11 +12,11 @@ import { TickerButton } from './TickerButton';
 type Col<T> = TypedColumn<T> & HeadColumn;
 
 export const symbolCol = <T extends Holding>(): Col<T> => ({ key: 'symbol', label: t('Symbol'), text: (r) => `${r.symbol} ${r.sector ?? ''} ${r.description}` });
-export const lastPriceCol = <T extends Holding>(): Col<T> => ({ key: 'lastPrice', label: t('Last price'), text: (r) => usd(r.lastPrice), value: (r) => r.lastPrice });
+export const lastPriceCol = <T extends Holding>(): Col<T> => ({ key: 'lastPrice', label: t('Last price'), text: (r) => usd(r.lastPrice), value: (r) => r.lastPrice, right: true });
 export const holdingCols = <T extends Holding>(): Col<T>[] => [
-  { key: 'shares', label: t('Shares'), text: (r) => qty(r.shares), value: (r) => r.shares },
-  { key: 'value', label: t('Value'), text: (r) => usd(r.value), value: (r) => r.value },
-  { key: 'totalGl', label: t('Total'), text: (r) => signedUsd(r.totalGl), value: (r) => r.totalGl },
+  { key: 'shares', label: t('Shares'), text: (r) => qty(r.shares), value: (r) => r.shares, right: true },
+  { key: 'value', label: t('Value'), text: (r) => usd(r.value), value: (r) => r.value, right: true },
+  { key: 'totalGl', label: t('Total'), text: (r) => signedUsd(r.totalGl), value: (r) => r.totalGl, right: true },
 ];
 
 /** the row's classes: a thin line above, the cells padded */
