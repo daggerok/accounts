@@ -4,7 +4,8 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Position } from '../../shared/model';
-import { MAP_SCALE, TILE_COLORS, TILE_LINE, TILE_PAD, contrast, luminance, strength, tileFill, tileInk, tileLabel, tileRgb, tiles, type MapTheme } from './growth-map';
+import type { TrCellLike } from '../../shared/model';
+import { MAP_SCALE, NO_CURRENCY, TILE_COLORS, TILE_LINE, TILE_PAD, contrast, luminance, periodGaps, strength, tileFill, tileInk, tileLabel, tileRgb, tiles, type MapTheme } from './growth-map';
 
 const pos = (symbol: string, extra: Partial<Position>): Position => ({ account: 'X00001111', kind: 'position', symbol, description: `Demo ${symbol}`, fields: {}, ...extra } as Position);
 const ps: Position[] = [
@@ -88,4 +89,29 @@ test('a tile says the name and the result while they fit, then the name alone, a
   expect(tileLabel('A', '+1.00%', 16, 18)).toMatchObject({ result: false });
   expect(tileLabel('Demo Long Sector Name', '+1.00%', 60, 40)).toEqual({ size: 10, result: true });
   expect(tileLabel('AAAA', '+12.34%', 15, 12)).toBeNull();
+});
+
+test('currencies: the one Fidelity prices the security in; one with none is named so, never dollars', () => {
+  const list = [pos('AAAA', { currentValue: 300, fields: { currency: 'USD' } }), pos('BBBB', { currentValue: 200, fields: { currency: ' cad' } }), pos('CCCC', { currentValue: 100 })];
+  expect(tiles(list, 'currencies', 'total').map((x) => [x.key, x.value])).toEqual([['USD', 300], ['CAD', 200], [NO_CURRENCY, 100]]);
+});
+
+const cell = (usd: number | null, pct: number | null, base: number | null, clamped = false): TrCellLike => ({ usd, pct, base, from: '2025-12-14', clamped, why: usd === null ? 'noClose' : 'ok' });
+const held = [
+  pos('AAAA', { currentValue: 1100, sector: 'Technology', tr: { '1Y': cell(100, 10, 1000) } }),
+  pos('BBBB', { currentValue: 450, sector: 'Technology', tr: { '1Y': cell(-50, -10, 500, true) } }),
+  pos('CCCC', { currentValue: 900, sector: 'Technology', tr: { '1Y': cell(null, null, null) } }),
+];
+
+test('a period: the total return of a holding, the sum over the bases in a group; one with no number is grey and in no sum', () => {
+  expect(tiles(held, 'holdings', '1y').map((x) => [x.key, x.gain, x.pct])).toEqual([['AAAA', 100, 10], ['CCCC', null, null], ['BBBB', -50, -10]]);
+  const [tech] = tiles(held, 'sectors', '1y');
+  expect(tech).toMatchObject({ value: 2450, gain: 50 });
+  expect(tech!.pct).toBeCloseTo((50 / 1500) * 100, 9);
+  expect(tiles(held, 'holdings', '5y').every((x) => x.gain === null && x.pct === null)).toBe(true); // no cell of that period
+});
+
+test('what a period does not cover: the holdings with no number and those bought inside it', () => {
+  expect(periodGaps(held, '1y')).toEqual({ of: 3, missing: ['CCCC'], young: 1 });
+  expect(periodGaps(ps, 'total')).toEqual({ of: 3, missing: ['CCCC'], young: 0 });
 });

@@ -1,12 +1,14 @@
 /// <reference lib="esnext" />
 import type { TxnStore } from '../../shared/transactions';
 import { addMonths } from '../../shared/dates';
+import { closeOn, type SymbolCloses } from '../../shared/closes';
 import type { Point } from '../../shared/history';
 import { t } from './i18n';
 import type { Flow } from './pnl';
 
 // The Growth analytics page (owner 2026-12-21, after Snowball): the rules of its charts, pure. Everything comes from the
-// daily balance history and the money in and out the app already has (the Summary balance card's), never from a price feed
+// daily balance history and the money in and out the app already has (the Summary balance card's); the S&P 500 line beside
+// the growth is the stored daily closes of SPY (shared/closes.ts), never worked out where a close is missing
 
 export const GROWTH_PERIODS = ['1m', '3m', '6m', 'ytd', '1y', 'all'] as const;
 export type GrowthPeriod = (typeof GROWTH_PERIODS)[number];
@@ -26,6 +28,43 @@ export function coveredPeriods(points: readonly Point[]): GrowthPeriod[] {
   const first = points[0]!.date;
   const last = points[points.length - 1]!.date;
   return GROWTH_PERIODS.filter((p) => p === 'all' || growthStart(p, last, first) >= first);
+}
+
+/** what a line chart of the page shows: a period of the pills or the dates typed by hand */
+export type LinePeriod = GrowthPeriod | 'custom';
+export const linePeriodName = (p: LinePeriod): string => (p === 'custom' ? t('Dates') : periodName(p));
+export interface DayRange { from: string; to: string }
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+/**
+ * The first and the last day a line chart shows. Typed dates are kept inside the history (`first` to `last`), a missing one
+ * is the history's own end, two in the wrong order are put right; a period ends at the last point. No history: no days
+ */
+export function lineRange(period: LinePeriod, first: string, last: string, from = '', to = ''): DayRange {
+  if (!first || !last) return { from: '', to: '' };
+  if (period !== 'custom') return { from: growthStart(period, last, first), to: last };
+  const inside = (day: string, none: string): string => (!ISO.test(day) ? none : day < first ? first : day > last ? last : day);
+  const a = inside(from, first);
+  const b = inside(to, last);
+  return a <= b ? { from: a, to: b } : { from: b, to: a };
+}
+
+/** the points of a range of days, both ends in it */
+export const pointsIn = (points: readonly Point[], r: DayRange): Point[] => points.filter((p) => p.date >= r.from && p.date <= r.to);
+
+/**
+ * The benchmark on the days of a line: the stored close of each day (a weekend or a holiday takes the last close before
+ * it, at most a week back), 100 at the first point. The price only, no dividends. Null when any day has no close: a line
+ * over a part of the period would compare two different spans
+ */
+export function benchmarkLine(series: SymbolCloses | undefined, points: readonly Point[]): Point[] | null {
+  if (!series || points.length < 2) return null;
+  const out: Point[] = [];
+  for (const p of points) {
+    const c = closeOn(series, p.date);
+    if (!c) return null;
+    out.push({ date: p.date, value: c.close });
+  }
+  return rebase(out);
 }
 
 /** the points from a day on, oldest first */

@@ -1,54 +1,88 @@
 /// <reference lib="esnext" />
-import type { Position } from '../../shared/model';
-import { sectorName, sliceName } from './derive';
+import type { Position, TrCellLike } from '../../shared/model';
+import { bySymbol, sectorName, sliceName } from './derive';
 import { typeName } from './summary';
+import { trTotal, type TrPeriod } from './total-return';
 
 // Holdings performance (owner 2026-12-21, after Snowball's map): the held positions grouped by one cut, each with its
 // value, what it cost and its result; the size of a tile is the value, the colour the result in percent. From the positions
-// the app has: Total (value over the cost basis) and Today (Fidelity's change of the day). Pure: ui/HoldingsMap.tsx draws it
+// the app has: Total (value over the cost basis) and Today (Fidelity's change of the day); 7D to 5Y are the total return of
+// the owner's own shares over the period (app/total-return.ts, the TR columns of Positions). Pure: ui/HoldingsMap.tsx draws it
 
-export const GROUPS = ['holdings', 'sectors', 'classes'] as const;
+export const GROUPS = ['holdings', 'sectors', 'classes', 'currencies'] as const;
 export type Group = (typeof GROUPS)[number];
-export const MAP_PERIODS = ['total', 'today'] as const;
+export const MAP_PERIODS = ['total', 'today', '7d', '1m', '3m', '6m', 'ytd', '1y', '3y', '5y'] as const;
 export type MapPeriod = (typeof MAP_PERIODS)[number];
+/** the TR column of Positions a period of the map reads (Position.tr); Total and Today have none */
+const TR_OF: Partial<Record<MapPeriod, TrPeriod>> = { '7d': '1W', '1m': '1M', '3m': '1Q', '6m': '6M', ytd: 'YTD', '1y': '1Y', '3y': '3Y', '5y': '5Y' };
+export const trPeriodOf = (p: MapPeriod): TrPeriod | null => TR_OF[p] ?? null;
 export const MAP_VIEWS = ['map', 'list'] as const;
 export type MapView = (typeof MAP_VIEWS)[number];
 
 /** the result of a tile in percent saturates at this: a tile of +15% or more is the full green, -15% or less the full red */
 export const MAP_SCALE = 15;
 
-const BY: Record<Group, (p: Position) => string | undefined> = { holdings: (p) => p.symbol, sectors: sectorName, classes: (p) => typeName(p.securityType) };
+/** the group of the securities Fidelity gives no currency for: named as such, never taken for dollars */
+export const NO_CURRENCY = 'No currency';
+const currencyName = (p: Position): string => { const c = p.fields.currency; return typeof c === 'string' && c.trim() ? c.trim().toUpperCase() : NO_CURRENCY; };
+const BY: Record<Group, (p: Position) => string | undefined> = { holdings: (p) => p.symbol, sectors: sectorName, classes: (p) => typeName(p.securityType), currencies: currencyName };
 
-/** `pct`: null while nothing in the tile has the number (no cost basis for Total, no change of the day for Today) */
+/** `pct`: null while nothing in the tile has the number (no cost basis for Total, no change of the day for Today, no total return for a period) */
 export interface Tile { key: string; name: string; description: string; value: number; gain: number | null; pct: number | null; share: number }
 
-interface Sum { value: number; cost: number; costed: number; today: number; todayBase: number; description: string }
+interface Sum { value: number; cost: number; costed: number; today: number; todayBase: number; cells: TrCellLike[]; description: string }
 
 /**
  * The tiles of the positions by a group, largest value first. Cash and pending lines are left out (cash has no result).
  * Total: the value over the cost basis of the positions that have one; Today: the change of the day over the value a day
- * before. A position without the number adds its value to the size but nothing to the result
+ * before; a period: the total returns of the positions (`tr`, put on by withTr) added up, over the sum of their bases. A
+ * position without the number adds its value to the size but nothing to the result
  */
 export function tiles(ps: readonly Position[], group: Group, period: MapPeriod): Tile[] {
   const by = BY[group];
+  const tr = trPeriodOf(period);
   const m = new Map<string, Sum>();
   ps.forEach((p) => {
     if (p.kind !== 'position') return;
     const key = group === 'holdings' ? p.symbol : sliceName(p, by);
     if (!key) return;
-    const s = m.get(key) ?? { value: 0, cost: 0, costed: 0, today: 0, todayBase: 0, description: group === 'holdings' ? p.description : '' };
+    const s = m.get(key) ?? { value: 0, cost: 0, costed: 0, today: 0, todayBase: 0, cells: [], description: group === 'holdings' ? p.description : '' };
     const value = p.currentValue ?? 0;
     s.value += value;
     if (p.costBasisTotal !== undefined) { s.cost += p.costBasisTotal; s.costed += value; }
     if (p.todayGl !== undefined) { s.today += p.todayGl; s.todayBase += value - p.todayGl; }
+    const cell = tr ? p.tr?.[tr] : undefined;
+    if (cell && cell.usd !== null) s.cells.push(cell);
     m.set(key, s);
   });
   const total = Array.from(m.values()).reduce((a, s) => a + s.value, 0);
   return Array.from(m, ([key, s]): Tile => {
+    const share = total > 0 ? (s.value / total) * 100 : 0;
+    if (tr) {
+      // one holding keeps the percent of its own TR cell (none when almost all its money left early)
+      const sum = s.cells.length === 1 ? { usd: s.cells[0]!.usd, pct: s.cells[0]!.pct } : trTotal(s.cells);
+      return { key, name: key, description: s.description, value: s.value, gain: sum.usd, pct: sum.pct, share };
+    }
     const gain = period === 'total' ? (s.costed > 0 ? s.costed - s.cost : null) : (s.todayBase > 0 ? s.today : null);
     const base = period === 'total' ? s.cost : s.todayBase;
-    return { key, name: key, description: s.description, value: s.value, gain, pct: gain !== null && base > 0 ? (gain / base) * 100 : null, share: total > 0 ? (s.value / total) * 100 : 0 };
+    return { key, name: key, description: s.description, value: s.value, gain, pct: gain !== null && base > 0 ? (gain / base) * 100 : null, share };
   }).filter((t) => t.value > 0).sort((a, b) => b.value - a.value);
+}
+
+export interface PeriodGaps { of: number; missing: string[]; young: number }
+/**
+ * What a period does not cover: of the `of` securities, those with no number at all (`missing`, their symbols) and how many
+ * were bought inside the period (`young`: counted from their first buy)
+ */
+export function periodGaps(ps: readonly Position[], period: MapPeriod): PeriodGaps {
+  const tr = trPeriodOf(period);
+  const has = (p: Position): boolean => (tr ? (p.tr?.[tr]?.usd ?? null) !== null : period === 'total' ? p.costBasisTotal !== undefined : p.todayGl !== undefined);
+  const groups = bySymbol(ps.filter((p) => p.kind === 'position' && (p.currentValue ?? 0) > 0));
+  return {
+    of: groups.length,
+    missing: groups.filter((g) => !g.some(has)).map((g) => g[0]!.symbol),
+    young: tr ? groups.filter((g) => g.some((p) => has(p) && !!p.tr?.[tr]?.clamped)).length : 0,
+  };
 }
 
 /** how strong a tile's colour is, 0 to 1: its result against the scale */
