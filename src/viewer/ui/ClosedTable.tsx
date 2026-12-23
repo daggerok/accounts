@@ -10,6 +10,7 @@ import { NoMatch, TypedHead, type HeadColumn } from './TypedHead';
 import { useStore } from './useStore';
 import { useTypedTable } from './useTypedTable';
 import { ZOOM_HEAD } from './ZoomTable';
+import { TickerText } from './TickerText';
 
 // The table of Closed in the order of Trader+ Closed Positions, drawn like the other tables of the app (owner 2026-12-19:
 // "why did you do a different ux ui style for Closed"): the typed head of Positions and Interest (sort by a click, a
@@ -54,7 +55,7 @@ export function ClosedTable({ rows }: { rows: ClosedRow[] }) {
               <tr className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50" onClick={() => flip(r.key)} data-realized-row={r.symbol}>
                 <td className="px-2 py-1.5">
                   <button type="button" aria-expanded={isOpen} aria-label={r.symbol} className="mr-1 inline-block w-3 text-xs text-muted outline-none keys-focus:text-brand" onMouseDown={(e) => e.preventDefault()}>{isOpen ? '▾' : '▸'}</button>
-                  <span className="font-semibold">{r.symbol}</span>
+                  <span className="font-semibold"><TickerText symbol={r.symbol} /></span>
                 </td>
                 <td className="px-2 py-1.5">{r.description}</td>
                 <td className={num}>{qty(r.quantity)}</td><td className={num}>{usd(r.cost)}</td><td className={num}>{usd(r.proceeds)}</td>

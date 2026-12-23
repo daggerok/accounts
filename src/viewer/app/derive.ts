@@ -79,7 +79,7 @@ export const asKind = (v: unknown): Kind => (v === 'etf' ? 'fund' : v === 'none'
 /**
  * `note`: a word of the slice in a column of its own after the name (Tax allocation: Tax-free, Tax-deferred);
  */
-export interface Slice { name: string; value: number; pct: number; note?: string; noteTone?: 'free' | 'qualified' | 'ordinary' | 'plain' }
+export interface Slice { name: string; /** set when the slice is one security: its logo follows the name */ symbol?: string; value: number; pct: number; note?: string; noteTone?: 'free' | 'qualified' | 'ordinary' | 'plain' }
 
 /** the slice a position belongs to: cash is its own slice, a pending line has none (''), the rest by the field */
 export const sliceName = (p: Position, by: (p: Position) => string | undefined): string => (p.kind === 'core' ? 'Cash' : p.kind === 'pending' ? '' : by(p) || 'Other');

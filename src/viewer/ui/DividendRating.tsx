@@ -16,6 +16,7 @@ import { SlideFold } from './SlideFold';
 import { useFeedState } from './useFeedState';
 import { usePrefs, useStore } from './useStore';
 import { useTypedTable } from './useTypedTable';
+import { TickerText } from './TickerText';
 
 // The tool Top dividend stocks by rating (owner 2026-12-21): every stock of the Stocks universe judged by the criteria of
 // the owner's screens (app/dividend-rating.ts). The table is the ratings, a click on a row slides open the breakdown by criterion
@@ -34,7 +35,7 @@ const Badge = ({ cell, children, name }: { cell: Cell; children: React.ReactNode
 
 const valueCol = (key: string, label: string, unit: string): DataColumn<RatedStock> => ({ key, label, text: (r) => num(r.values[key], unit), value: (r) => r.values[key] ?? undefined, type: unit === '%' ? 'percent' : 'number', right: true });
 const COLS = (params: RatingParams): DataColumn<RatedStock>[] => [
-  { key: 'company', label: t('Company'), hint: t('The ticker and the name of the company; a click on the row opens its criteria'), text: (r) => `${r.ticker} ${r.name}`, className: 'max-w-[18rem]', cell: (r) => <><div className="font-semibold">{r.ticker}</div><div className="truncate text-xs text-muted">{r.name}</div></> },
+  { key: 'company', label: t('Company'), hint: t('The ticker and the name of the company; a click on the row opens its criteria'), text: (r) => `${r.ticker} ${r.name}`, className: 'max-w-[18rem]', cell: (r) => <><div className="font-semibold"><TickerText symbol={r.ticker} /></div><div className="truncate text-xs text-muted">{r.name}</div></> },
   { key: 'sector', label: t('Sector'), text: (r) => r.sector || '-', allowed: ['string'] },
   { key: 'rating', label: t('Rating'), text: (r) => String(r.rating), value: (r) => r.rating, type: 'number', right: true, cell: (r) => <><Badge cell={ratingTone(r.rating, params)} name="rating">{r.rating}</Badge> <span className="text-xs text-muted" data-rating-checked>{t('checked {n} of {m}', { n: r.checked, m: r.of })}</span></> },
   valueCol('dividendYield', t('Dividend yield'), '%'), valueCol('dividendGrowth5y', t('Dividend growth 5Y'), '%'), valueCol('dividendStreak', t('Dividend growth streak'), ''),

@@ -19,6 +19,7 @@ import { RealizedPeriodPills, realizedEmpty } from './realized-parts';
 import type { HeadColumn } from './TypedHead';
 import { usePrefs, useStore } from './useStore';
 import { ZoomTable } from './ZoomTable';
+import { TickerText } from './TickerText';
 
 // The Realized gains card of the Taxes page (plan closed-positions, owner 2026-12-18): what was sold in the year, the
 // short-term and the long-term gain of each taxable account, one not-taxable number for a Roth or another sheltered
@@ -182,7 +183,7 @@ export function RealizedTable({ view }: { view: RealizedView }) {
                   <tr className="cursor-pointer" onClick={() => toggle(r.key)} data-realized-row={r.symbol}>
                     <td>
                       <button type="button" aria-expanded={isOpen} aria-label={r.symbol} className="mr-1 inline-block w-3 text-xs text-muted outline-none keys-focus:text-brand" onMouseDown={(e) => e.preventDefault()}>{isOpen ? '▾' : '▸'}</button>
-                      <span className="font-semibold" title={r.description}>{r.symbol}</span>
+                      <span className="font-semibold" title={r.description}><TickerText symbol={r.symbol} /></span>
                     </td>
                     <td title={maskAccount(r.account.number)}>{r.account.name}</td>
                     <td>{r.shelter === null ? t('Taxable') : <ShelterTag shelter={r.shelter} />}</td>

@@ -98,3 +98,40 @@ test('a bar row has a logo only when it names its ticker', async () => {
   await draw(<BarRows name="t" rows={[{ key: 'DEMO', label: 'DEMO', symbol: 'DEMO', text: '1', pct: 50 }, { key: '2026', label: '2026', text: '2', pct: 50 }]} />);
   expect(logos()).toHaveLength(1);
 });
+
+const logoIn = (sel: string) => document.querySelector(`${sel} img[data-ticker-logo="DEMO"]`);
+
+test('the rating table draws the logo after the ticker and a click on the row still opens the criteria', async () => {
+  const { act } = await import('react');
+  const { setPrefs, DEFAULT_PREFS } = await import('../app/prefs');
+  const { RATING } = await import('../app/rating-feed');
+  const { DividendRating } = await import('./DividendRating');
+  setPrefs({ ratingParams: DEFAULT_PREFS.ratingParams, allocTab: {}, tables: {} });
+  RATING.store.set({ loadedAt: Date.now(), stocks: [{ ticker: 'DEMO', name: 'Demo Inc', sector: 'Tech', values: { dividendYield: 3 } }] });
+  await draw(<DividendRating />);
+  expect(logoIn('[data-row-key="DEMO"]')).not.toBeNull();
+  await act(async () => (logoIn('[data-row-key="DEMO"]') as HTMLElement).click());
+  expect(document.querySelector('[data-rating-breakdown]')).not.toBeNull();
+  expect(asked).toBe(0);
+});
+
+test('a donut legend names a security with its logo, another slice without', async () => {
+  const { HoldingsDonut } = await import('./HoldingsDonut');
+  await draw(<HoldingsDonut slices={[{ name: 'DEMO', symbol: 'DEMO', value: 2, pct: 67 }, { name: 'Cash', value: 1, pct: 33 }]} />);
+  expect(logos()).toHaveLength(1);
+  expect(logoIn('[data-donut] li')).not.toBeNull();
+});
+
+test('the list of holdings performance and the sold list draw the logo of a security', async () => {
+  const { setPrefs } = await import('../app/prefs');
+  const { HoldingsMap } = await import('./HoldingsMap');
+  const { SoldHoldings } = await import('./SoldHoldings');
+  setPrefs({ tables: {} });
+  await draw(<>
+    <HoldingsMap view="list" name="t-map" tiles={[{ key: 'DEMO', name: 'DEMO', description: 'MADE UP INC', value: 1, gain: null, pct: null, share: 100 }]} />
+    <SoldHoldings read view={{ rows: [{ key: 'DEMO', name: 'DEMO', description: 'MADE UP INC', cost: 1, proceeds: 2, gain: 1, pct: 100, sold: '2026-01-02' }], years: [], pending: 0 }} />
+  </>);
+  expect(logoIn('[data-row-key="DEMO"]')).not.toBeNull();
+  expect(logoIn('[data-sold]')).not.toBeNull();
+  expect(logos()).toHaveLength(2);
+});

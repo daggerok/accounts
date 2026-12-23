@@ -35,6 +35,7 @@ import { useEmbedTabs } from './useEmbedTabs';
 import { useHeadSlide } from './useHeadSlide';
 import { usePrefs, useStore } from './useStore';
 import { Zoom, ZOOM_SUB } from './Zoom';
+import { TickerText } from './TickerText';
 
 // the words of the intervals, said in the app's language when drawn
 const WORDS: Record<TvInterval, () => string> = { D: () => t('Daily'), W: () => t('Weekly'), M: () => t('Monthly') };
@@ -158,7 +159,7 @@ function FundamentalsWindow({ p, open, said, title, from, onClose }: { p: Charte
   // the ticker opens the same page or chart in a new tab, its ↗ right after it, the words in its tooltip (owner 2026-12-03:
   // "this text [Open in a new tab] is not needed, it can be tooltip", "arrow should be right next to ticker"); the head
   // is only the ticker, never "Fundamentals of" ("is wrong text, lets use simply ticker")
-  const link = <TipLink href={chart || !page ? tvChartUrl(ticker) : page} tip={t('Open in a new tab')} className="whitespace-nowrap underline-offset-4 hover:underline">{p.symbol} ↗</TipLink>;
+  const link = <TipLink href={chart || !page ? tvChartUrl(ticker) : page} tip={t('Open in a new tab')} className="whitespace-nowrap underline-offset-4 hover:underline"><TickerText symbol={p.symbol} /> ↗</TipLink>;
   const heading = <span ref={headingBox} className="inline-block">{link}</span>;
   // the charts ⤡ brings back on a single chart, if it came from several (app/tv-chart.ts unfocusChart)
   const back = unfocusChart(shown, pr.fundamentalsBefore);

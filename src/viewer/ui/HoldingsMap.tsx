@@ -11,6 +11,7 @@ import { useBoxWidth } from './useBoxWidth';
 import { builtName } from './HoldingsDonut';
 import { useStore } from './useStore';
 import { useTypedTable } from './useTypedTable';
+import { TickerText } from './TickerText';
 
 // The map and the list of Holdings performance (rules/reusable-components.md): a tile a holding or group, its area the
 // value, its colour the result against the +-15% scale (green profit, red loss, grey while it has none). The tile says
@@ -24,7 +25,7 @@ export function HoldingsMap({ tiles, view, name, noteOf }: { tiles: readonly Til
 }
 
 const LIST_COLS = (noteOf?: (x: Tile) => string): DataColumn<Tile>[] => [
-  { key: 'name', label: t('Name'), text: (x) => `${builtName(x.name)} ${x.description}`.trim(), className: 'max-w-[18rem]', cell: (x) => <><div className="truncate">{builtName(x.name)}</div>{x.description && <div className="truncate text-xs text-muted">{x.description}</div>}</> },
+  { key: 'name', label: t('Name'), text: (x) => `${builtName(x.name)} ${x.description}`.trim(), className: 'max-w-[18rem]', cell: (x) => <><div className="truncate">{x.description ? <TickerText symbol={x.name} /> : builtName(x.name)}</div>{x.description && <div className="truncate text-xs text-muted">{x.description}</div>}</> },
   { key: 'value', label: t('Value'), text: (x) => usd(x.value), value: (x) => x.value, right: true },
   { key: 'gain', label: t('Gain'), text: (x) => signedUsd(x.gain), value: (x) => x.gain ?? undefined, right: true, cell: (x) => <span title={noteOf?.(x) || undefined}>{x.gain === null ? <span className="text-muted">--</span> : <GainLoss usd={x.gain} pct={x.pct} />}</span> },
   { key: 'share', label: t('Allocation'), text: (x) => pct(x.share), value: (x) => x.share, right: true, className: 'text-muted' },
