@@ -1,2 +1,6 @@
 [install]
 exact = true
+
+[test]
+# no test reaches the network
+preload = ["./src/test/no-network.ts"]
