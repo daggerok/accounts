@@ -269,3 +269,19 @@ test('a window opened with a pointer gives the focus back without its ring, open
   stop();
   await act(async () => { root.unmount(); });
 });
+
+// layout itself needs a browser; this holds what keeps ✕ on the title's line: it is not inside the wrapping box of tools
+test('the slide panel head keeps ✕ apart from the tools, which wrap on their own', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { SlidePanel } = await import('./SlidePanel');
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  await act(async () => root.render(<SlidePanel id="panel" open title="S" onClose={() => {}} tools={<button id="tool">t</button>} endTools={<button id="end">e</button>} />));
+  const head = document.querySelector('.panel-head')!;
+  expect(head.lastElementChild!.querySelector('button')!.getAttribute('aria-label')).toBe('Close');
+  expect(head.lastElementChild!.querySelectorAll('button').length).toBe(1);
+  expect(document.getElementById('tool')!.closest('h2')).toBeNull();
+  expect(document.getElementById('end')!.parentElement).toBe(head.children[1] as HTMLElement);
+  await act(async () => root.unmount());
+});
