@@ -48,6 +48,8 @@ import { SummaryViewSwitch } from './SummaryViewSwitch';
 import { useUserscriptVersion } from './useUserscriptVersion';
 import { ReferenceNote, SiteMap } from './SiteMap';
 import { goPage, goReference, useRoute } from './useRoute';
+import { summarySwitchSlot } from '../app/page-chain';
+import { useFooterFade } from './useFooterFade';
 import { useChainScroll } from './useChainScroll';
 import { usePrefs, useStore, useStoreField, useStorePick } from './useStore';
 import { closeGuide, guideState, openGuide } from '../app/guide';
@@ -138,6 +140,8 @@ export function App() {
   const scrollBox = useRef<HTMLDivElement>(null);
   // Summary and Categories are one page: the tab follows the part on screen, a click scrolls to it (app/page-chain.ts); not while a panel, the Guide or a map is over the page
   useChainScroll(scrollBox, tabsBox, flow, page, tabs, view.kind !== 'page' || showSettings || showScreens || guideOpen);
+  // the box that scrolls is the whole page on a phone's flowing pages, else the box of the cards
+  const footer = useFooterFade(flow ? pageBox : scrollBox, `${flow}|${have}|${open}|${view.kind}`);
   const autoOpened = useRef(false);
   const [expandSetup, setExpandSetup] = useState(0); // 🚀: open settings with Get started expanded
   const rememberPanel = (open: boolean) => { try { localStorage.setItem(PANEL_KEY, open ? 'open' : 'closed'); } catch { /* private window */ } };
@@ -212,6 +216,7 @@ export function App() {
   }, [ds, language]);
   const year = new Date().getFullYear();
   const googleTitle = cfg.clientId ? t('Connect Google Sheets') : t('Google Sheets: set the Client ID first (🚀 Get started)');
+  const switchSlot = summarySwitchSlot(page, tabs);
   // the tabs: the pages of the tree, or the reference copies while one of them is drawn (with their names of today)
   const tabList: readonly string[] = reference ? refTabs : tabs;
   const tabName = (tab: string): string => (reference ? referenceName(tab as RefTab) : pageName(tab as Page));
@@ -364,7 +369,11 @@ export function App() {
               <span className={`text-xs leading-none max-sm:basis-full max-sm:text-center ${lateCheck ? 'text-warn' : 'text-muted'}`} data-scope-title data-late={lateCheck || undefined}
                 title={asOfTitle}>{asOf ? t('As of {at}', { at: readTime(asOf.at, language) }) : ''}</span>
               {/* Combined | Separate of the Summary with both sources, right after As of (owner 2026-12-06: As of, the pills, then the words) */}
-              {page === 'summary' && <SummaryViewSwitch have={{ fidelity: !!ds && accounts.length > 0, k401: facts.k401 && !!adp }} />}
+              {switchSlot !== 'none' && (
+                <div className={`contents ${switchSlot === 'held' ? 'invisible' : ''}`} inert={switchSlot === 'held'}>
+                  <SummaryViewSwitch have={{ fidelity: !!ds && accounts.length > 0, k401: facts.k401 && !!adp }} />
+                </div>
+              )}
             </div>
             {/* 🔍 Screens slide down under the tabs panel and over the cards, so 🔍 stays in sight to close them again; the
                 negative margins undo the page gutter, the panel brings its own */}
@@ -399,7 +408,7 @@ export function App() {
         ) : null}
       </div>
       {/* always in sight (owner 2026-11-23), also where the whole page scrolls: there it sticks to the bottom */}
-      <footer className={`flex min-h-4 shrink-0 items-center justify-center px-4 text-center text-[0.625rem] leading-tight text-slate-600 dark:text-slate-400 lg:min-h-6 lg:px-6 ${flow ? 'sticky bottom-0 z-10 bg-slate-100 dark:bg-slate-950' : ''}`}>
+      <footer ref={footer} className={`footer-fade flex min-h-4 shrink-0 items-center justify-center px-4 text-center text-[0.625rem] leading-tight text-slate-600 dark:text-slate-400 lg:min-h-6 lg:px-6 ${flow ? 'sticky bottom-0 z-10 bg-slate-100 dark:bg-slate-950' : 'relative'}`}>
         <a href="https://github.com/daggerok/accounts" target="_blank" rel="noreferrer" className="shrink-0 whitespace-nowrap underline decoration-dotted hover:text-slate-900 dark:hover:text-slate-200">daggerok &copy; {year}</a>
         {/* the site map next to the copyright, and only here (owner 2026-12-03; 2026-12-05: "site map should be only in
             footer"): every page, the notifications map, and the pages of before the tree kept to compare */}
