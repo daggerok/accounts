@@ -18,7 +18,7 @@ const ps: Position[] = [
 
 test('by sector: value, invested, gain and share, largest first, funds and cash apart', () => {
   const rows = categories(ps, 'sector');
-  expect(rows.map((r) => r.name)).toEqual(['Technology', 'Utilities', 'Other', 'Cash']);
+  expect(rows.map((r) => r.name)).toEqual(['Technology', 'Utilities', 'Funds', 'Cash']);
   const tech = rows[0]!;
   expect([tech.value, tech.invested, tech.gain]).toEqual([800, 700, 100]);
   expect(tech.pct).toBeCloseTo(78.431, 2);
@@ -30,7 +30,7 @@ test('cash gains nothing; a category with no cost basis has no gain at all', () 
   const rows = categories(ps, 'sector');
   const cash = rows.find((r) => r.name === 'Cash')!;
   expect([cash.invested, cash.gain, cash.gainPct]).toEqual([50, 0, 0]);
-  const other = rows.find((r) => r.name === 'Other')!;
+  const other = rows.find((r) => r.name === 'Funds')!;
   expect([other.value, other.invested, other.gain, other.gainPct]).toEqual([70, 0, null, null]);
 });
 
@@ -59,7 +59,7 @@ test('members: the securities of a category, the same symbol of two accounts is 
 
 test('members: cash lines are the Cash category, a category with no cost basis has no gain, an unknown one is empty', () => {
   expect(members(ps, 'sector', 'Cash').map((r) => [r.symbol, r.value, r.gain])).toEqual([['CORE', 50, 0]]);
-  expect(members(ps, 'sector', 'Other')[0]!.gain).toBeNull();
+  expect(members(ps, 'sector', 'Funds')[0]!.gain).toBeNull();
   expect(members(ps, 'sector', 'Nope')).toEqual([]);
   expect(members(ps, 'type', 'ETF').map((r) => r.symbol)).toEqual(['FFFF']);
 });

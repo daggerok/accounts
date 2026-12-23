@@ -7,7 +7,7 @@ import type { Account, Dataset, Position } from '../../shared/model';
 import type { TxnStore } from '../../shared/transactions';
 import { accountBreakdown, accountsBeta, type AccountsBeta, type BetaBreakdown } from '../../shared/beta';
 import { combine, type Point, withZeroStart } from '../../shared/history';
-import { allocation, ofKind, positionsIn, totalsOf, type Kind, type Slice, type Totals } from './derive';
+import { allocation, ofKind, positionsIn, sectorName, totalsOf, type Kind, type Slice, type Totals } from './derive';
 import { incomeFacts, incomeMedian, type MedianSpan, type PeriodMedian, type IncomeFacts } from './income';
 import { near52 } from './ranges-view';
 import { periodBounds, upcomingDividends, windowEnd, type DivWindow, type Upcoming } from './dividends';
@@ -20,20 +20,8 @@ interface SummaryBase { tot: Totals; ps: Position[]; n52: { highs: Position[]; l
 /** the security type as the allocation cards name it (owner 2026-12-02: "Exchange Traded -> ETF") */
 export const typeName = (type: string | undefined): string | undefined => (type === 'Exchange Traded' ? 'ETF' : type);
 
-/**
- * The sectors, largest first, then one Other slice for everything that is not a sector (owner 2026-12-02: "other cash
- * and ETF its not a sector", then "just use Others for all these": the Security type card shows them already): funds,
- * cash and securities without a sector together, marked `outside` and named by the card (the Donut folds its small
- * sectors into the same Other). Every share is of the whole
- */
-export function sectorAllocation(ps: Position[]): Slice[] {
-  const all = allocation(ps, (p) => (p.sector ? `s:${p.sector}` : 'o'));
-  const sectors = all.filter((x) => x.name.startsWith('s:')).map((x) => ({ ...x, name: x.name.slice(2) }));
-  const rest = all.filter((x) => !x.name.startsWith('s:'));
-  const value = rest.reduce((v, x) => v + x.value, 0);
-  const total = all.reduce((v, x) => v + x.value, 0);
-  return rest.length ? sectors.concat({ name: 'Other', value, pct: total > 0 ? (value / total) * 100 : 0, outside: true }) : sectors;
-}
+/** the Sector cut of the positions, largest first: the sectors, Funds, Other and Cash (derive.ts sectorName) */
+export const sectorAllocation = (ps: Position[]): Slice[] => allocation(ps, sectorName);
 
 export function summaryBase(ds: Dataset, accounts: Account[]): SummaryBase {
   const ps = positionsIn(ds, accounts);

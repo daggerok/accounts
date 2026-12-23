@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 import type { Position } from '../../shared/model';
-import { sliceName } from './derive';
+import { sectorName, sliceName } from './derive';
 import { typeName } from './summary';
 
 // Holdings performance (owner 2026-12-21, after Snowball's map): the held positions grouped by one cut, each with its
@@ -17,7 +17,7 @@ export type MapView = (typeof MAP_VIEWS)[number];
 /** the result of a tile in percent saturates at this: a tile of +15% or more is the full green, -15% or less the full red */
 export const MAP_SCALE = 15;
 
-const BY: Record<Group, (p: Position) => string | undefined> = { holdings: (p) => p.symbol, sectors: (p) => p.sector, classes: (p) => typeName(p.securityType) };
+const BY: Record<Group, (p: Position) => string | undefined> = { holdings: (p) => p.symbol, sectors: sectorName, classes: (p) => typeName(p.securityType) };
 
 /** `pct`: null while nothing in the tile has the number (no cost basis for Total, no change of the day for Today) */
 export interface Tile { key: string; name: string; description: string; value: number; gain: number | null; pct: number | null; share: number }
