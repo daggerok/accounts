@@ -15,7 +15,7 @@ export interface AllocationTab { key: string; name: string; slices: Slice[]; bel
 // One Allocation card with a tab per cut (Sector, Security type, and Tax treatment where it exists) and one donut or
 // bars switch for all of them (owner 2026-12-21: "merge our allocations in 1 allocation plate"). `below` is what a tab
 // shows under its chart (the Combined Summary's check line and how it is counted)
-export function AllocationCard({ id, tabs, pulse }: { id: string; tabs: AllocationTab[]; pulse: PulseMark }) {
+export function AllocationCard({ id, tabs, pulse }: { id: string; tabs: AllocationTab[]; pulse?: PulseMark }) {
   const pr = usePrefs('allocTab');
   const keys = tabs.map((x) => x.key);
   const key = pickTab(keys, pr.allocTab[id]);
