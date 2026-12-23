@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Position } from '../../shared/model';
 import type { TrCellLike } from '../../shared/model';
-import { MAP_PERIODS, MAP_SCALE, NO_CURRENCY, TILE_COLORS, TILE_LINE, TILE_PAD, asMapPeriod, contrast, luminance, periodGaps, strength, tileFill, tileInk, tileLabel, tileRgb, tiles, trPeriodOf, type MapTheme } from './growth-map';
+import { MAP_PERIODS, MAP_SCALE, NO_CURRENCY, TILE_COLORS, TILE_LINE, TILE_PAD, asMapPeriod, contrast, luminance, periodGaps, strength, tileFill, tileInk, tileLabel, tileLogo, tileRgb, tiles, trPeriodOf, type MapTheme } from './growth-map';
 
 const pos = (symbol: string, extra: Partial<Position>): Position => ({ account: 'X00001111', kind: 'position', symbol, description: `Demo ${symbol}`, fields: {}, ...extra } as Position);
 const ps: Position[] = [
@@ -121,4 +121,12 @@ test('the periods in the owner\'s order, each but Today with its total return; a
   expect(MAP_PERIODS.join(' ')).toBe('today 2d 3d 1w 2w 3w 1m 2m 3m 4m 6m 9m ytd 1y 2y 3y 5y all');
   expect(MAP_PERIODS.map(trPeriodOf)).toEqual([null, '2D', '3D', '1W', '2W', '3W', '1M', '2M', '1Q', '4M', '6M', '3Q', 'YTD', '1Y', '2Y', '3Y', '5Y', 'All']);
   expect([undefined, 'total', '7d', '1m', 'x'].map(asMapPeriod)).toEqual(['all', 'all', '1w', '1m', 'all']);
+});
+
+test('a logo only on the tile of a holding with text of 12 px or more', () => {
+  expect(tileLogo({ size: 16 }, true)).toBe(true);
+  expect(tileLogo({ size: 12 }, true)).toBe(true);
+  expect(tileLogo({ size: 11 }, true)).toBe(false);
+  expect(tileLogo({ size: 16 }, false)).toBe(false);
+  expect(tileLogo(null, true)).toBe(false);
 });

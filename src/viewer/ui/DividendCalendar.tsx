@@ -81,7 +81,7 @@ function ExList({ rows }: { rows: ExDate[] }) {
 function TileHead({ symbol, description }: { symbol: string; description: string }) {
   return (
     <>
-      <div className="truncate font-semibold"><TickerButton symbol={symbol} /></div>
+      <div className="font-semibold"><TickerButton symbol={symbol} logo="small" className="ticker-fit" /></div>
       {description && <div className="truncate text-muted">{description}</div>}
     </>
   );

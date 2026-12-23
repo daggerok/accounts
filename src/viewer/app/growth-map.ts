@@ -140,6 +140,11 @@ const CLIP_WIDTH = 44;
 // how wide a text is, in its size: rather too wide than cut (the semibold name, the widest of the two lines)
 const ems = (text: string): number => Array.from(text).reduce((s, c) => s + (/[MWmw@%ШЩЮМЖФшщюмжф]/.test(c) ? 0.95 : /[A-ZА-Я]/.test(c) ? 0.74 : /[\s.,'ilIj]/.test(c) ? 0.35 : 0.66), 0);
 
+/** the smallest text a logo is drawn beside: under it a map of many holdings is only specks */
+const LOGO_SIZE_MIN = 12;
+/** whether the tile of a holding may draw its logo after the ticker: where the text is large; whether there is room, the browser knows (.ticker-fit) */
+export const tileLogo = (label: { size: number } | null, holding: boolean): boolean => holding && !!label && label.size >= LOGO_SIZE_MIN;
+
 /**
  * What a tile of `w` by `h` pixels says (owner 2026-12-22: "i can bearly see ... tickers"): the name and the result in the
  * largest size that fits, down to 9 px; too small for both, the name alone down to 8 px; a long name in a wide enough tile

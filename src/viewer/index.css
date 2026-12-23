@@ -20,6 +20,17 @@
   :where([title]:not([title=""])):where(:not(a, button, input, select, textarea, label, summary, [role=button], [role=option], [role^=menuitem], .cursor-pointer, a *, button *, label *, summary *, [role=button] *, [role=option] *, [role^=menuitem] *, .cursor-pointer *)) { cursor: help; }
   :where([data-tips]) { cursor: help; }
 }
+/* trial (owner 2026-12-23: "lets try ?"): an enabled button or link that shows a tooltip has the ? too; without one it keeps
+   the pointer, switched off or a drag handle it keeps its own. Out of the layers, so it wins over cursor-pointer and .tb; delete this one
+   rule to end the trial. Its tooltip: its own `title` or data-tips, a data-tips host around it (a table head), a `title` inside it */
+:where(button, a[href], [role=button], summary):where(:not(:disabled, [aria-disabled=true], .cursor-grab)):is([title]:not([title=""]), [data-tips]),
+[data-tips] :where(button, a[href], [role=button], summary):where(:not(:disabled, [aria-disabled=true], .cursor-grab)),
+:where(button, a[href], [role=button], summary):where(:not(:disabled, [aria-disabled=true], .cursor-grab)) [title]:not([title=""]) { cursor: help; }
+
+/* a ticker with its logo where the room is narrow (a calendar tile, a map tile, a Positions cell with trade chips): the logo is
+   drawn whole or not at all. One line is shown; a logo with no room wraps to the next line, which is cut off. The padding
+   gives a logo taller than the line its room, the margin takes it back, the row gap keeps the second line out of it */
+.ticker-fit { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; row-gap: 2em; box-sizing: content-box; height: 1lh; max-width: 100%; padding-block: .25em; margin-block: -.25em; overflow: hidden; }
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;

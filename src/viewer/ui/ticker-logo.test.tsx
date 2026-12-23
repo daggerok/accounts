@@ -135,3 +135,17 @@ test('the list of holdings performance and the sold list draw the logo of a secu
   expect(logoIn('[data-sold]')).not.toBeNull();
   expect(logos()).toHaveLength(2);
 });
+
+test('the size follows the text and the logo is never squeezed or in the height of the line', async () => {
+  await drawTicker('DEMO');
+  const img = logos()[0] as HTMLImageElement;
+  expect([img.style.width, img.style.height]).toEqual(['3.429em', '1.143em']);
+  expect(img.className.split(' ')).toEqual(expect.arrayContaining(['max-w-none', '-my-1']));
+});
+
+test('a running line of tickers has no logos', async () => {
+  const { Tickers } = await import('./Tickers');
+  await draw(<Tickers ps={[pos('DEMO')]} tone="gain" title="t" />);
+  expect(button().textContent).toBe('DEMO');
+  expect(logos()).toHaveLength(0);
+});

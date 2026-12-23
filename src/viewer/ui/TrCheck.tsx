@@ -21,7 +21,6 @@ import { CheckLine } from './HowCheck';
 import { Empty } from './Empty';
 import { MoneyCell } from './MoneyCell';
 import { useStore } from './useStore';
-import { TickerText } from './TickerText';
 
 const spanName = (s: TrCheckSpan): string => (s === 'All' ? t('All') : periodLabel(s));
 const MISSING_WHY = (): Record<TrMissingWhy, string> => ({
@@ -33,7 +32,6 @@ const MISSING_WHY = (): Record<TrMissingWhy, string> => ({
 });
 // a ticker as the check names it: a book of a security with no ticker in its rows by its cusip
 const bookName = (key: string): string => (key.charAt(0) === '#' ? `CUSIP ${key.slice(1)}` : key);
-const Book = ({ name }: { name: string }) => (name.charAt(0) === '#' ? <>{bookName(name)}</> : <TickerText symbol={name} />);
 
 interface Inputs { rows: readonly Txn[]; index: Map<string, Txn[]>; closeOn: CloseOn; core: ReadonlySet<string>; today: string }
 function useInputs(ds: Dataset): Inputs | null {
@@ -125,10 +123,10 @@ function AccountCheck({ ds, account, rows, inputs }: { ds: Dataset; account: Acc
           </tbody>
         </table>
       </div>
-      {all.closedList.length > 0 && <p className="text-xs"><span className="text-muted">{t('Closed holdings')}: </span>{all.closedList.map((x, i) => <Fragment key={x.symbol}>{i > 0 && ', '}<Book name={x.symbol} /> {signedUsd(x.usd)}</Fragment>)}</p>}
-      {missing.length > 0 && <p className="text-xs"><span className="text-muted">{t('No number')}: </span>{missing.map(([k, w], i) => <Fragment key={k}>{i > 0 && ', '}<Book name={k} /> ({why[w]})</Fragment>)}</p>}
+      {all.closedList.length > 0 && <p className="text-xs"><span className="text-muted">{t('Closed holdings')}: </span>{all.closedList.map((x, i) => <Fragment key={x.symbol}>{i > 0 && ', '}{bookName(x.symbol)} {signedUsd(x.usd)}</Fragment>)}</p>}
+      {missing.length > 0 && <p className="text-xs"><span className="text-muted">{t('No number')}: </span>{missing.map(([k, w], i) => <Fragment key={k}>{i > 0 && ', '}{bookName(k)} ({why[w]})</Fragment>)}</p>}
       {all.unknown > 0 && <p className="text-xs text-muted">{t('{n} rows of no known kind', { n: all.unknown })}</p>}
-      <p className="text-xs" data-tr-basis><span className="text-muted">{t('Cost basis')}: </span>{t('{matched} match buys and reinvestments, {buysOnly} match buys only, {other} differ', { matched: basis.matched, buysOnly: basis.matchedBuysOnly, other: basis.other.length })}{basis.other.length > 0 && <> ({basis.other.map((x, i) => <Fragment key={x.symbol}>{i > 0 && ', '}<TickerText symbol={x.symbol} /> {signedUsd(x.diff)}</Fragment>)})</>}</p>
+      <p className="text-xs" data-tr-basis><span className="text-muted">{t('Cost basis')}: </span>{t('{matched} match buys and reinvestments, {buysOnly} match buys only, {other} differ', { matched: basis.matched, buysOnly: basis.matchedBuysOnly, other: basis.other.length })}{basis.other.length > 0 && <> ({basis.other.map((x, i) => <Fragment key={x.symbol}>{i > 0 && ', '}{x.symbol} {signedUsd(x.diff)}</Fragment>)})</>}</p>
       <table className="w-full whitespace-nowrap text-xs" data-tr-bridge>
         <tbody className="[&_td]:py-0.5">
           {bridgeRow(t('Total return'), bridge.totalReturn, true)}
