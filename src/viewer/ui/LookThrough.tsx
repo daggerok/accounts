@@ -16,6 +16,7 @@ import { TickerButton } from './TickerButton';
 import { useFeed } from './useFeed';
 import { useStore } from './useStore';
 import { useTypedTable } from './useTypedTable';
+import { TickerText } from './TickerText';
 
 // The Defunds page (plan etf-look-through, owner 2026-12-22): the funds of the shown Fidelity accounts expanded into
 // the companies they hold (app/look-through.ts), read only while the page is open (app/look-through-feed.ts): what could be
@@ -51,7 +52,7 @@ const COMPANY_COLS = (atLeast: boolean): DataColumn<Company>[] => [
   { key: 'company', label: t('Company'), hint: t('The tickers and the name; a click on the row shows the funds it comes through'), text: (c) => `${c.tickers.join(', ')} ${c.name} ${marksOf(c).map((m) => m.text).join(', ')}`, className: 'max-w-[20rem]', allowed: ['string'],
     cell: (c) => (
       <>
-        {c.tickers.length > 0 && <div className="truncate font-semibold">{c.tickers.map((s, i) => (i === 0 ? <span key={s}>{ticker(s)}</span> : <span key={s}>, {s}</span>))}</div>}
+        {c.tickers.length > 0 && <div className="truncate font-semibold">{c.tickers.map((s, i) => (i === 0 ? <span key={s}>{ticker(s)}</span> : <span key={s}>, <TickerText symbol={s} /></span>))}</div>}
         <div className="truncate text-xs text-muted" title={c.name}>{c.name}</div>
         {marksOf(c).map((m) => <span key={m.key} className="mr-1 inline-block rounded-full bg-slate-100 px-2 text-[0.6875rem] text-slate-600 dark:bg-slate-800 dark:text-slate-300" title={m.hint} data-look-mark={m.key}>{m.text}</span>)}
       </>
@@ -65,7 +66,7 @@ const COMPANY_COLS = (atLeast: boolean): DataColumn<Company>[] => [
 ];
 
 const VIA_COLS = (): DataColumn<CompanyVia>[] => [
-  { key: 'fund', label: t('Fund'), text: (v) => v.fund },
+  { key: 'fund', label: t('Fund'), text: (v) => v.fund, cell: (v) => ticker(v.fund) },
   { key: 'weight', label: t('Weight in fund'), hint: t('The weight the brand publishes, several rows of the company added up'), text: (v) => pct(v.weight), value: (v) => v.weight, type: 'percent', right: true },
   { key: 'value', label: t('Your part'), hint: t('The value of the fund in the shown accounts times that weight'), text: (v) => usd(v.value), value: (v) => v.value, right: true },
 ];

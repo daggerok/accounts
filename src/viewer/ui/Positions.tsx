@@ -63,6 +63,7 @@ import { TradeChips } from './TradeChips';
 import { chipRoom } from '../app/trade-chip';
 import { nyDay } from '../../shared/dates';
 import { tradeOf, tradeWindow, tradedIn } from '../../shared/trades-today';
+import { TickerText } from './TickerText';
 
 // Positions: the columns of Fidelity's "My View", sortable, one block per account with its cash and its total, and a
 // grand total when several accounts are shown (merged: one line per ticker over them, app/merge.ts). Our own columns come first (owner 2026-11-24: DRIP and DRIP $), then
@@ -344,7 +345,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
       (narrowed ? found : own.filter((p) => p.kind === 'core')).forEach((p) => out.push({ key: `${at}-c-${p.symbol}`, cls: 'cash-row', cells: () => <>
         {/* a cash line reads like any position (owner 2026-11-25: "SPAXX" on top, "CASH HELD IN MONEY MARKET" under it): the
             ticker in bold, then the word Cash with Fidelity's description; cash with no ticker keeps the word on top */}
-        <td><div className="font-semibold">{p.symbol || t('Cash')}</div><CellScroll className="text-xs uppercase text-muted">{p.symbol ? `${t('Cash')} ${p.description}`.trim() : p.description}</CellScroll></td>
+        <td><div className="font-semibold">{p.symbol ? <TickerText symbol={p.symbol} /> : t('Cash')}</div><CellScroll className="text-xs uppercase text-muted">{p.symbol ? `${t('Cash')} ${p.description}`.trim() : p.description}</CellScroll></td>
         {cols.map((c) => <td key={c.key}>{c.key === 'currentValue' ? usd(p.currentValue) : c.key === 'secYield' || c.key === 'distRate' ? c.cell(p) : ''}</td>)}
       </> }));
       secs.forEach((p) => { const trade = tradeOf(trades, p); out.push({ key: `${at}-${p.symbol}`, cls: trade ? 'traded-today' : '', cells: () => <>

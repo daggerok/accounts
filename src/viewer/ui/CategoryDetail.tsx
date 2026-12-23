@@ -11,7 +11,7 @@ import { sliceColors } from './Donut';
 import { Empty } from './Empty';
 import { ExportButton } from './ExportButton';
 import { HoldingsDonut } from './HoldingsDonut';
-import { TickerLogo } from './TickerLogo';
+import { TickerText } from './TickerText';
 import { useStore } from './useStore';
 import { useTypedTable } from './useTypedTable';
 
@@ -22,7 +22,7 @@ export function CategoryDetail({ name, rows, onBack, onExport }: { name: string;
   return (
     <CardRow cols="lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" page="category-detail" pageValue={name} className={PAGE_END} ownHeight>
       <Card id="category-donut" titleHint={t('The securities of this category and the share each one has inside it')} title={name} tools={<CategoryBack onBack={onBack} />}>
-        {rows.length ? <HoldingsDonut slices={rows.map((r) => ({ name: r.symbol, value: r.value, pct: r.pct }))} /> : <Empty text={t('No securities in this category')} name="category" />}
+        {rows.length ? <HoldingsDonut slices={rows.map((r) => ({ name: r.symbol, symbol: r.symbol, value: r.value, pct: r.pct }))} /> : <Empty text={t('No securities in this category')} name="category" />}
       </Card>
       <Card id="category-rows" title={name} titleHint={t('The securities of this category in the shown accounts: shares, value over what you invested, gain, the share inside the category and the annual dividends. Sort and filter by the column heads; the arrow goes back to all categories')}
         tools={<><CategoryBack onBack={onBack} />{rows.length ? <ExportButton name="categories" onClick={onExport} /> : null}</>}>
@@ -39,7 +39,7 @@ function MemberTable({ rows }: { rows: MemberRow[] }) {
   const cols = useMemo((): DataColumn<MemberRow>[] => {
     const colorOf = sliceColors(rows.map((r) => ({ name: r.symbol, value: r.value, pct: r.pct })), t('Other'));
     return [
-      { key: 'symbol', label: t('Symbol'), text: (r) => `${r.symbol} ${r.description}`.trim(), cell: (r) => <><span className="font-medium">{r.symbol}</span><TickerLogo symbol={r.symbol} /><span className="block max-w-[14rem] truncate text-xs text-muted">{r.description}</span></> },
+      { key: 'symbol', label: t('Symbol'), text: (r) => `${r.symbol} ${r.description}`.trim(), cell: (r) => <><span className="font-medium"><TickerText symbol={r.symbol} /></span><span className="block max-w-[14rem] truncate text-xs text-muted">{r.description}</span></> },
       { key: 'shares', label: t('Shares'), text: (r) => (r.quantity === null ? '--' : r.quantity.toLocaleString('en-US', { maximumFractionDigits: 4 })), value: (r) => r.quantity ?? undefined, right: true },
       ...allocationCols((r: MemberRow) => colorOf(r.symbol)),
     ];

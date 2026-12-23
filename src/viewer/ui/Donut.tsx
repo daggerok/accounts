@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { pct, usd } from '../app/format';
 import { TONE_CLASS } from './taxTone';
 import type { TaxTone } from '../app/qualified';
+import { TickerLogo } from './TickerLogo';
 
 // A donut with its legend (owner 2026-11-23: "sometime is very representative pie charts", Fidelity's asset allocation
 // look). Colors follow the categorical palette in a fixed order (dataviz skill, validated on our light and dark card
 // surfaces); past 7 slices the rest folds into "Other"; the legend names every slice with its share, so identity is
 // never color alone (three light-mode hues sit under 3:1 contrast); 2px card-colored gaps between slices; hover tells
-interface DonutSlice { name: string; value: number; pct: number; note?: string; noteTone?: TaxTone }
+interface DonutSlice { name: string; symbol?: string; value: number; pct: number; note?: string; noteTone?: TaxTone }
 
 const SLOTS = 7;
 
@@ -88,7 +89,7 @@ export function Donut({ slices, otherName, big }: { slices: DonutSlice[]; otherN
           <li key={s.name} className={`${noted ? 'col-span-full grid grid-cols-subgrid' : 'flex gap-2'} items-center rounded px-1 ${hover === i ? 'bg-slate-100 dark:bg-slate-800' : ''}`}
             onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)} title={`${s.name}: ${usd(s.value)} · ${pct(s.pct)}`}>
             <span className="size-2.5 flex-none rounded-full" style={{ background: color(i, list.length, folded) }} />
-            <span className="min-w-0 flex-1 truncate">{s.name}</span>
+            <span className="flex min-w-0 flex-1 items-center"><span className="truncate">{s.name}</span>{s.symbol && <TickerLogo symbol={s.symbol} />}</span>
             {noted && <span className={`truncate ${s.noteTone ? TONE_CLASS[s.noteTone] : 'text-muted'}`}>{s.note ?? ''}</span>}
             <span className="num text-right text-muted">{pct(s.pct)}</span>
           </li>

@@ -97,7 +97,7 @@ export const DivAnalytics = memo(function DivAnalytics({ ds, accounts, store, to
     ),
     'divan-diversification': (
       <Card id="divan-diversification" titleHint={t('The share of each ticker in your annual dividend income: a big slice means the income depends on it. Funds and Stocks choose what is counted')} title={t('Passive income diversification')} lead={<KindFilter value={kind} label={t('Show')} onChange={save('divan-kind')} />}>
-        {shares.length ? <HoldingsDonut slices={shares} /> : <Empty text={none} name="divan-diversification" />}
+        {shares.length ? <HoldingsDonut slices={shares.map((s) => ({ ...s, symbol: s.name }))} /> : <Empty text={none} name="divan-diversification" />}
       </Card>
     ),
     'divan-growth': (

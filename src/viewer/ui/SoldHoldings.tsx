@@ -10,12 +10,13 @@ import { GainLoss } from './GainLoss';
 import { SCRIPT_WITH_REALIZED } from './realized-parts';
 import { useStore } from './useStore';
 import { useTypedTable } from './useTypedTable';
+import { TickerText } from './TickerText';
 
 // The securities sold in full under the map of Holdings performance (app/sold-holdings.ts), shown by Display sold: a list,
 // because a sold security has no value now and so no area on the map. Gain comes right after the name: in the half-width card
 // and on a phone the last columns are reached by a sideways scroll
 const COLS = (): DataColumn<SoldRow>[] => [
-  { key: 'name', label: t('Name'), text: (r) => `${r.name} ${r.description}`.trim(), className: 'max-w-[12rem]', cell: (r) => <><div className="truncate">{r.name}</div>{r.description && <div className="truncate text-xs text-muted">{r.description}</div>}</> },
+  { key: 'name', label: t('Name'), text: (r) => `${r.name} ${r.description}`.trim(), className: 'max-w-[12rem]', cell: (r) => <><div className="truncate">{r.description ? <TickerText symbol={r.name} /> : r.name}</div>{r.description && <div className="truncate text-xs text-muted">{r.description}</div>}</> },
   { key: 'gain', label: t('Gain'), text: (r) => signedUsd(r.gain), value: (r) => r.gain, right: true, cell: (r) => <GainLoss usd={r.gain} pct={r.pct} /> },
   { key: 'sold', label: t('Last sale'), text: (r) => siteDate(r.sold) },
   { key: 'cost', label: t('Cost basis'), text: (r) => usd(r.cost), value: (r) => r.cost, right: true },
