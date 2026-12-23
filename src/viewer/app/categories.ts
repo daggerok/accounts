@@ -95,4 +95,6 @@ export function membersCsv(rows: readonly MemberRow[]): string {
   const lines = rows.map((r) => [r.symbol, r.description, r.quantity ?? '', two(r.value), two(r.invested), two(r.gain), two(r.gainPct), two(r.pct), two(r.income), two(r.incomeShare)]);
   return [head, ...lines].map((l) => l.map(cell).join(',')).join('\n') + '\n';
 }
-export const membersFile = (cut: Cut, name: string, today: string): string => `accounts-categories-${cut}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${today}.csv`;
+/** a name as a word of a file or of an address: lower case, anything else a single dash */
+export const slugOf = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+export const membersFile = (cut: Cut, name: string, today: string): string => `accounts-categories-${cut}-${slugOf(name)}-${today}.csv`;

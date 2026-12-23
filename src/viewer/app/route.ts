@@ -2,6 +2,7 @@
 // The page in the address (owner 2026-12-03, the scope tree plan: "a hash wins on load, a page click writes it"), so a page
 // can be bookmarked and Back goes to the page before. The kinds of address:
 // - the pages of the scope tree: #<page> or #<page>/<all|fidelity|adp>
+// - an opened category (owner 2026-12-22): #categories/<all|fidelity|adp>/<slug>, or #categories/<slug> under the kept scope
 // - the seven pages of before the tree (#fidelity-summary ... #adp-activity, written by the app until 2026-12-05 and so
 //   kept in every open tab and bookmark): aliases of the pages of the tree, read forever and written over at once. They
 //   opened the reference copies in PR 448, so a reload of an open tab landed on a reference copy (owner 2026-12-05: what
@@ -36,7 +37,7 @@ type RouteScope = ScopeWord;
 
 export type Route =
   | { kind: 'reference'; tab: RefTab }
-  | { kind: 'page'; page: Page; scope: RouteScope | null }
+  | { kind: 'page'; page: Page; scope: RouteScope | null; item?: string }
   | { kind: 'sitemap' }
   | { kind: 'notices' };
 
@@ -54,9 +55,13 @@ export function parseHash(hash: string): Route | null {
   const old = REFERENCE_PAGES.find((r) => OLD_HASH[r.tab] === h);
   if (old) return { kind: 'page', page: old.page, scope: old.source === 'adp' ? 'adp' : null };
   const [page, scope, ...rest] = h.split('/');
-  if (rest.length || !isOneOf(PAGES, page)) return null;
+  if (!isOneOf(PAGES, page)) return null;
   if (scope === undefined) return { kind: 'page', page: page as Page, scope: null };
-  return isOneOf(ROUTE_SCOPES, scope) ? { kind: 'page', page: page as Page, scope } : null;
+  const scoped = isOneOf(ROUTE_SCOPES, scope) ? scope : null;
+  // Categories alone has a third word, the opened category, with or without the scope before it
+  const [item, ...more] = scoped ? rest : [scope, ...rest];
+  if (more.length || (item !== undefined && (page !== 'categories' || !/^[a-z0-9-]+$/.test(item)))) return null;
+  return item === undefined ? { kind: 'page', page: page as Page, scope: scoped } : { kind: 'page', page: page as Page, scope: scoped, item };
 }
 
 /** a page -> its address, '#' first */
@@ -64,7 +69,7 @@ export function hashOf(route: Route): string {
   if (route.kind === 'sitemap') return `#${SITEMAP_HASH}`;
   if (route.kind === 'notices') return `#${NOTICES_HASH}`;
   if (route.kind === 'reference') return `#${REFERENCE_HASH[route.tab]}`;
-  return `#${route.page}${route.scope ? `/${route.scope}` : ''}`;
+  return `#${route.page}${route.scope ? `/${route.scope}` : ''}${route.item ? `/${route.item}` : ''}`;
 }
 
 /** what the app draws: a page of the tree (the saved page), a reference copy, the site map or the notifications map */
@@ -73,8 +78,9 @@ export type View = { kind: 'page' } | { kind: 'reference'; tab: RefTab } | { kin
 export const routeView = createStore<View>({ kind: 'page' });
 
 /** the address of what is drawn: the reference copy, a map, or the wanted page with the scope word when there is one */
-export function routeOf(view: View, page: Page, scope: RouteScope | null): Route {
-  return view.kind === 'page' ? { kind: 'page', page, scope } : view;
+export function routeOf(view: View, page: Page, scope: RouteScope | null, item?: string): Route {
+  if (view.kind !== 'page') return view;
+  return page === 'categories' && item ? { kind: 'page', page, scope, item } : { kind: 'page', page, scope };
 }
 
 /** the scope word of an address as the kept scope: the node it names */

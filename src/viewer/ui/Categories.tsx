@@ -1,7 +1,8 @@
 /// <reference lib="esnext" />
-import { memo, useMemo } from 'react';
+import { memo, useLayoutEffect, useMemo } from 'react';
 import type { Account, Dataset } from '../../shared/model';
 import { pickTab } from '../app/alloc-tab';
+import { askedCategory, categorySlug, findCategory, shownCategory } from '../app/category-address';
 import { CUTS, categories, categoriesCsv, categoriesFile, members, membersCsv, membersFile, pickOpen, type Cut, type CategoryRow } from '../app/categories';
 import { positionsIn } from '../app/derive';
 import { lang, t } from '../app/i18n';
@@ -18,6 +19,7 @@ import { Empty } from './Empty';
 import { ExportButton } from './ExportButton';
 import { builtName, HoldingsDonut } from './HoldingsDonut';
 import { Pills } from './Pills';
+import { openCategory } from './useRoute';
 import { usePrefs, useStore } from './useStore';
 import { useTypedTable } from './useTypedTable';
 
@@ -47,7 +49,22 @@ export const Categories = memo(function Categories({ ds, accounts, today }: { ds
   const rows = useMemo(() => categories(ps, cut), [ps, cut]);
   // the opened category is kept per cut like the cut itself; one the cut or the accounts no longer have shows the list
   const open = pickOpen(rows, pr.allocTab[`categories-open-${cut}`]);
-  const openIn = (k: string | undefined) => animate(() => setPrefs({ allocTab: { ...prefs.get().allocTab, [`categories-open-${cut}`]: k ?? '' } }));
+  const openIn = (k: string | undefined) => animate(() => {
+    openCategory(k === undefined ? undefined : categorySlug(cut, k));
+    setPrefs({ allocTab: { ...prefs.get().allocTab, [`categories-open-${cut}`]: k ?? '' } });
+  });
+  // a category named by the address (app/category-address.ts), opened once the positions are here; a word nobody has
+  // shows the list
+  const asked = useStore(askedCategory);
+  useLayoutEffect(() => {
+    if (!asked || !ps.length) return;
+    const hit = findCategory(ps, asked, cut);
+    const { allocTab } = prefs.get();
+    setPrefs({ allocTab: hit ? { ...allocTab, categories: hit.cut, [`categories-open-${hit.cut}`]: hit.name } : { ...allocTab, [`categories-open-${cut}`]: '' } });
+    shownCategory.set(hit ? asked : undefined);
+    askedCategory.set(null);
+  }, [asked, ps]);
+  useLayoutEffect(() => { shownCategory.set(open === undefined ? undefined : categorySlug(cut, open)); }, [cut, open]);
   const inside = useMemo(() => (open === undefined ? [] : members(ps, cut, open)), [ps, cut, open]);
   if (open !== undefined) return <CategoryDetail name={builtName(open)} rows={inside} onBack={() => openIn(undefined)} onExport={() => saveFile(membersFile(cut, open, today), membersCsv(inside), 'text/csv')} />;
   return (
