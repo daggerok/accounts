@@ -46,7 +46,7 @@ export function useChainScroll(box: RefObject<HTMLElement | null>, tabs: RefObje
       const s = frame();
       const els = ids.map(part);
       if (!s || els.some((e) => !e)) return;
-      const at = activePart(els.map((e) => e!.getBoundingClientRect().top - s.line), s.el.scrollTop + s.el.clientHeight >= s.el.scrollHeight - 2, s.el.scrollTop > 1);
+      const at = activePart(els.map((e) => e!.getBoundingClientRect().top - s.line), s.el.scrollTop + s.el.clientHeight >= s.el.scrollHeight - 2, s.el.scrollTop > 1, s.el.getBoundingClientRect().bottom - s.line);
       const to = ids[at];
       if (to && to !== p) { lit.current = to; goChained(to); }
     };
