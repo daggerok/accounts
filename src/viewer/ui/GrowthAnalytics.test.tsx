@@ -118,21 +118,32 @@ test('Performance: the S&P 500 line and its numbers while SPY has a close for ev
   await act(async () => closes.set(null));
 });
 
-test('Dates opens From and To: a typed day moves the line, one outside the history does not', async () => {
+test('Dates is a dropdown of both cards: Done draws the typed days, a day outside the history is refused', async () => {
   const { act } = await import('react');
   const { prefs } = await import('../app/prefs');
   await draw(make(history));
-  await act(async () => pill('growth-value', 'Dates').click());
-  const box = q('[data-line-dates="growth-value"]')!;
-  expect(box.textContent).toContain('The balances are read from');
+  expect(Array.from(document.querySelectorAll('[data-line-dates]')).map((d) => d.getAttribute('data-line-dates'))).toEqual(['growth-value', 'growth-perf']);
+  const open = async () => { await act(async () => q('[data-line-dates="growth-value"] [data-dates-button]')!.click()); };
+  await open();
+  expect(q('[data-dates-panel]')!.className).toContain('absolute'); // over the card, nothing moves
   const type = async (sel: string, v: string) => {
     const input = q(sel) as HTMLInputElement;
     await act(async () => { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')!.set!.call(input, v); input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new Event('change', { bubbles: true })); });
   };
-  await type('[data-dates-to]', '2025-01-11');
-  expect(q('[data-card="growth-value"] [data-div-stat="value"]')!.textContent).toContain('1,010.00');
+  const done = () => q('[data-dates-done]') as HTMLButtonElement;
   await type('[data-dates-from]', '2024-01-01');
-  expect(prefs.get().allocTab['growth-value-from']).toBe('2025-01-01');
+  expect(done().disabled).toBe(true);
+  expect(q('[data-dates-note]')!.getAttribute('data-dates-note')).toBe('refused');
+  await type('[data-dates-from]', '2025-01-05');
+  await type('[data-dates-to]', '2025-01-11');
+  expect(prefs.get().allocTab['growth-value-period']).toBeUndefined(); // nothing before Done
+  await act(async () => done().click());
+  expect(q('[data-dates-panel]')).toBeNull();
+  expect(q('[data-card="growth-value"] [data-div-stat="value"]')!.textContent).toContain('1,010.00');
+  expect(prefs.get().allocTab).toMatchObject({ 'growth-value-period': 'custom', 'growth-value-from': '2025-01-05', 'growth-value-to': '2025-01-11' });
+  expect(q('[data-card="growth-value"] [role=radio][aria-checked=true]')).toBeNull();
+  await act(async () => pill('growth-value', 'All').click());
+  expect(q('[data-card="growth-value"] [data-div-stat="value"]')!.textContent).toContain('1,719.00');
 });
 
 test('a period of the map: the own total return of a holding from its close of the first day; one without closes is grey and counted', async () => {

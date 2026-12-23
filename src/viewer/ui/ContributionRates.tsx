@@ -32,7 +32,7 @@ export function ContributionRates({ rows, hidden, today }: { rows: readonly AdpT
   const of = (r: YearRates, dollars: number) => t('{amount} of {wages} gross wages, YTD to {date}', { amount: usd(dollars), wages: usd(r.wages), date: siteDate(r.payDate) });
   return (
     <div className="mt-3" data-adp-rates>
-      <div className="w-fit cursor-help text-xs text-muted" title={hint}>{t('Rate of pay, year to date')}</div>
+      <div className="w-fit text-xs text-muted" title={hint}>{t('Rate of pay, year to date')}</div>
       <table className="w-full whitespace-nowrap text-xs">
         <thead><tr className="text-muted">
           <th className="text-left font-normal" />

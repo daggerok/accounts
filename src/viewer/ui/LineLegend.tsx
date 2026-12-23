@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 
 // The legend under a chart of two lines (rules/reusable-components.md): the main one solid in its colour, the other dashed
-// and muted, as TwoLines and LineChart draw them. The Portfolio value and Performance cards of Growth analytics
+// and muted, as TwoLines and LineChart draw them. The Value and Performance cards of Growth analytics
 export function LineLegend({ main, other, color = 'var(--brand)' }: { main: string; other: string; color?: string }) {
   return (
     <div className="flex gap-4 text-xs text-muted" data-line-legend>

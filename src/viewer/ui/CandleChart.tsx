@@ -70,7 +70,7 @@ export function CandleChart({ candles, interval, height = 220, format, label, ba
   const balance = hc && balanceAt ? balanceAt(hc.date) : null;
   return (
     // touch-pan-y as on the line: a vertical swipe scrolls the page on a phone
-    <div ref={box} className="relative w-full touch-pan-y select-none" style={{ height }} data-chart data-candle-chart data-window={`${win.from}-${win.to}`} data-fit={cw.max}>
+    <div ref={box} className="relative w-full touch-pan-y select-none" style={{ height }} data-tips data-chart data-candle-chart data-window={`${win.from}-${win.to}`} data-fit={cw.max}>
       <svg width={width} height={height} className="block">
         <ChartGrid frame={frame} width={width} height={height} x={(i) => x(i + win.from)} dates={dates} label={label}>
           {shownCandles.map((c, k) => {

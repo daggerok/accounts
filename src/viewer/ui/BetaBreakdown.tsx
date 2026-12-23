@@ -54,7 +54,7 @@ function BetaBreakdownTable({ breakdown }: { breakdown: BetaBreakdown }) {
           <td className="num text-right">{r.weight === null ? DASH : pct(r.weight * 100)}</td>
           <td className="num text-right">{fixed(r.beta?.beta, 2)}</td>
           <td>{r.beta?.source === 'etf3y'
-            ? <span className="cursor-help underline decoration-dotted underline-offset-2" title={etf3yHint()}>{sourceText(r.beta)}</span>
+            ? <span className="underline decoration-dotted underline-offset-2" title={etf3yHint()}>{sourceText(r.beta)}</span>
             : r.beta ? sourceText(r.beta) : DASH}</td>
           <td className="num text-right">{fixed(r.contribution, 3)}</td>
           <td className="num">{asOfDay(r)}</td>

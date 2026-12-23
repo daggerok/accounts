@@ -4,7 +4,7 @@
 // a plain literal (i18n.test.ts)
 import type { Position, TrCellLike } from '../../shared/model';
 import { periodLabel } from '../../shared/history';
-import type { TrPeriod } from '../app/total-return';
+import type { TrPeriod, TrSpan } from '../app/total-return';
 import { t } from '../app/i18n';
 import type { RateKind } from '../app/rate-text';
 import { isAnnual, perYear } from '../app/xirr';
@@ -90,7 +90,7 @@ export function rateTitle(p: Position, period: TrPeriod, kind: RateKind): string
 }
 
 /** the cell tooltip: the start day, the dollars and the base of a number, else why there is none */
-export function trTitle(p: Position, period: TrPeriod): string {
+export function trTitle(p: Position, period: TrSpan): string {
   const c = p.tr?.[period];
   if (!c) return '';
   const date = siteDate(c.day);

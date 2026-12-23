@@ -32,7 +32,6 @@ export function coveredPeriods(points: readonly Point[]): GrowthPeriod[] {
 
 /** what a line chart of the page shows: a period of the pills or the dates typed by hand */
 export type LinePeriod = GrowthPeriod | 'custom';
-export const linePeriodName = (p: LinePeriod): string => (p === 'custom' ? t('Dates') : periodName(p));
 export interface DayRange { from: string; to: string }
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 /**
@@ -47,6 +46,9 @@ export function lineRange(period: LinePeriod, first: string, last: string, from 
   const b = inside(to, last);
   return a <= b ? { from: a, to: b } : { from: b, to: a };
 }
+
+/** typed dates a chart can show: two whole days inside the history (`within`), the first not after the last */
+export const rangeFits = (r: DayRange, within: DayRange): boolean => ISO.test(r.from) && ISO.test(r.to) && r.from >= within.from && r.to <= within.to && r.from <= r.to;
 
 /** the points of a range of days, both ends in it */
 export const pointsIn = (points: readonly Point[], r: DayRange): Point[] => points.filter((p) => p.date >= r.from && p.date <= r.to);

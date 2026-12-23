@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Position } from '../../shared/model';
 import type { TrCellLike } from '../../shared/model';
-import { MAP_SCALE, NO_CURRENCY, TILE_COLORS, TILE_LINE, TILE_PAD, contrast, luminance, periodGaps, strength, tileFill, tileInk, tileLabel, tileRgb, tiles, type MapTheme } from './growth-map';
+import { MAP_PERIODS, MAP_SCALE, NO_CURRENCY, TILE_COLORS, TILE_LINE, TILE_PAD, asMapPeriod, contrast, luminance, periodGaps, strength, tileFill, tileInk, tileLabel, tileRgb, tiles, trPeriodOf, type MapTheme } from './growth-map';
 
 const pos = (symbol: string, extra: Partial<Position>): Position => ({ account: 'X00001111', kind: 'position', symbol, description: `Demo ${symbol}`, fields: {}, ...extra } as Position);
 const ps: Position[] = [
@@ -18,11 +18,10 @@ const ps: Position[] = [
 ];
 
 test('holdings: the same symbol of two accounts is one tile; cash and pending are left out; largest first', () => {
-  const t = tiles(ps, 'holdings', 'total');
+  const t = tiles(ps, 'holdings', 'today');
   expect(t.map((x) => x.key)).toEqual(['AAAA', 'BBBB', 'CCCC']);
-  expect(t[0]).toMatchObject({ value: 2000, gain: 0, pct: 0 });
-  expect(t[1]!.pct).toBeCloseTo(25, 9);
-  expect(t[2]).toMatchObject({ gain: null, pct: null }); // no cost basis: grey, never a pure profit
+  expect(t[0]).toMatchObject({ value: 2000, gain: 4 });
+  expect(t[2]).toMatchObject({ gain: null, pct: null });
   expect(t.reduce((s, x) => s + x.share, 0)).toBeCloseTo(100, 9);
 });
 
@@ -34,8 +33,8 @@ test('today: the change of the day over the value a day before; none where Fidel
 });
 
 test('sectors and classes group the positions; a fund without a sector is Funds, the rest Other', () => {
-  expect(tiles(ps, 'sectors', 'total').map((x) => [x.key, x.value])).toEqual([['Technology', 2000], ['Funds', 500], ['Other', 100]]);
-  expect(tiles(ps, 'classes', 'total').map((x) => x.key)).toEqual(['Equity', 'ETF', 'Other']);
+  expect(tiles(ps, 'sectors', 'today').map((x) => [x.key, x.value])).toEqual([['Technology', 2000], ['Funds', 500], ['Other', 100]]);
+  expect(tiles(ps, 'classes', 'today').map((x) => x.key)).toEqual(['Equity', 'ETF', 'Other']);
 });
 
 test('the colour strength saturates at 15% and green and red are the theme colours', () => {
@@ -93,7 +92,7 @@ test('a tile says the name and the result while they fit, then the name alone, a
 
 test('currencies: the one Fidelity prices the security in; one with none is named so, never dollars', () => {
   const list = [pos('AAAA', { currentValue: 300, fields: { currency: 'USD' } }), pos('BBBB', { currentValue: 200, fields: { currency: ' cad' } }), pos('CCCC', { currentValue: 100 })];
-  expect(tiles(list, 'currencies', 'total').map((x) => [x.key, x.value])).toEqual([['USD', 300], ['CAD', 200], [NO_CURRENCY, 100]]);
+  expect(tiles(list, 'currencies', 'today').map((x) => [x.key, x.value])).toEqual([['USD', 300], ['CAD', 200], [NO_CURRENCY, 100]]);
 });
 
 const cell = (usd: number | null, pct: number | null, base: number | null, clamped = false): TrCellLike => ({ usd, pct, base, from: '2025-12-14', clamped, why: usd === null ? 'noClose' : 'ok' });
@@ -113,5 +112,13 @@ test('a period: the total return of a holding, the sum over the bases in a group
 
 test('what a period does not cover: the holdings with no number and those bought inside it', () => {
   expect(periodGaps(held, '1y')).toEqual({ of: 3, missing: ['CCCC'], young: 1 });
-  expect(periodGaps(ps, 'total')).toEqual({ of: 3, missing: ['CCCC'], young: 0 });
+  expect(periodGaps(ps, 'today')).toEqual({ of: 3, missing: ['BBBB', 'CCCC'], young: 0 });
+  const all = held.map((p) => ({ ...p, tr: { All: cell(5, 1, 500, true) } }));
+  expect(periodGaps(all, 'all')).toEqual({ of: 3, missing: [], young: 0 }); // All starts at the first buy for everyone
+});
+
+test('the periods in the owner\'s order, each but Today with its total return; an older saved one keeps its meaning', () => {
+  expect(MAP_PERIODS.join(' ')).toBe('today 2d 3d 1w 2w 3w 1m 2m 3m 4m 6m 9m ytd 1y 2y 3y 5y all');
+  expect(MAP_PERIODS.map(trPeriodOf)).toEqual([null, '2D', '3D', '1W', '2W', '3W', '1M', '2M', '1Q', '4M', '6M', '3Q', 'YTD', '1Y', '2Y', '3Y', '5Y', 'All']);
+  expect([undefined, 'total', '7d', '1m', 'x'].map(asMapPeriod)).toEqual(['all', 'all', '1w', '1m', 'all']);
 });
