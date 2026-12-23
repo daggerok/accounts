@@ -61,7 +61,7 @@ export const FindTheDip = memo(function FindTheDip({ ds, accounts, store }: { ds
         lead={<Pills items={DIP_WINDOWS.map(String)} value={w} label={t('Window')} labelOf={(x) => windowName(Number(x) as DipWindow)} onChange={save('dip-window')} />}
         tools={switchHide}>
         {bars.length ? (
-          <BarRows name="dip-bars" rows={bars.map((b) => ({ key: b.symbol, label: b.symbol, note: tip(b, window), text: <span className={tone(b.pct)}>{signedPct(b.pct)}</span>, pct: (Math.abs(b.pct) / top) * 100, negative: b.pct < 0, color: b.pct < 0 ? 'var(--loss)' : 'var(--gain)' }))} />
+          <BarRows name="dip-bars" rows={bars.map((b) => ({ key: b.symbol, label: b.symbol, symbol: b.symbol, note: tip(b, window), text: <span className={tone(b.pct)}>{signedPct(b.pct)}</span>, pct: (Math.abs(b.pct) / top) * 100, negative: b.pct < 0, color: b.pct < 0 ? 'var(--loss)' : 'var(--gain)' }))} />
         ) : <Empty text={rows.length ? noCloses : t('No positions')} name="dip-bars" />}
       </Card>
       <Card id="dip-table" title={t('Price against the averages')} titleHint={t('The last price against the 10, 50, 100 and 200 day simple averages of the daily close; "--" where the stored closes do not cover the window. The Hide no allocation switch above applies here too')}>

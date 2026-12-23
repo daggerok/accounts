@@ -5,6 +5,7 @@ import { expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { LOGOS_INDEX_URL } from '../viewer/app/ticker-logos';
 import { CONNECT, PAGES_SCRIPTS, cspFor, inlineScriptHashes, withCsp } from './csp';
 
 const html = readFileSync(join(__dirname, '..', 'viewer', 'index.html'), 'utf8');
@@ -64,4 +65,9 @@ test('the Pages build allows scripts only from this app folder, a local build ke
   expect(part(cspFor(pages))).not.toContain("'self'");
   expect(part(cspFor(pages))).not.toContain('https://daggerok.github.io/Stocks');
   expect(part(cspFor(html))).toStartWith("script-src 'self' ");
+});
+
+test('the ticker logos come from the Pages origin, which img-src self covers there', () => {
+  expect(new URL(LOGOS_INDEX_URL).origin).toBe('https://daggerok.github.io');
+  expect(cspFor(html)).toContain("img-src 'self'");
 });

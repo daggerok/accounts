@@ -92,7 +92,7 @@ export const DivAnalytics = memo(function DivAnalytics({ ds, accounts, store, to
     ),
     'divan-holdings': (
       <Card id="divan-holdings" titleHint={t('A bar per ticker: pick yield, yield on cost or annual income to see which holdings pay the most')} title={t('Yield by holding')} lead={<Pills items={METRICS} value={metric} label={t('Show')} labelOf={metricName} onChange={save('divan-metric')} />}>
-        {ranked.length ? <BarRows name="divan-holdings" rows={ranked.map((h) => ({ key: h.symbol, label: h.symbol, note: h.description, text: metric === 'income' ? usd(h.of) : pct(h.of), pct: (h.of / (ranked[0]!.of || 1)) * 100 }))} /> : <Empty text={none} name="divan-holdings" />}
+        {ranked.length ? <BarRows name="divan-holdings" rows={ranked.map((h) => ({ key: h.symbol, label: h.symbol, symbol: h.symbol, note: h.description, text: metric === 'income' ? usd(h.of) : pct(h.of), pct: (h.of / (ranked[0]!.of || 1)) * 100 }))} /> : <Empty text={none} name="divan-holdings" />}
       </Card>
     ),
     'divan-diversification': (
@@ -103,7 +103,7 @@ export const DivAnalytics = memo(function DivAnalytics({ ds, accounts, store, to
     'divan-growth': (
       <div className="lg:col-span-2 flex flex-col" key="growth-span">
       <Card id="divan-growth" titleHint={t('The yearly growth of the dividends received from each ticker over whole calendar years of the history; shares you bought raise it too')} title={t('Average annual growth')}>
-        <BarRows name="divan-growth" rows={growth.map((g) => ({ key: g.symbol, label: g.symbol, note: `${g.from} - ${g.to}`, text: signedPct(g.growth), pct: (Math.abs(g.growth) / (top(growth.map((x) => x.growth)) || 1)) * 100, negative: g.growth < 0 }))} />
+        <BarRows name="divan-growth" rows={growth.map((g) => ({ key: g.symbol, label: g.symbol, symbol: g.symbol, note: `${g.from} - ${g.to}`, text: signedPct(g.growth), pct: (Math.abs(g.growth) / (top(growth.map((x) => x.growth)) || 1)) * 100, negative: g.growth < 0 }))} />
       </Card>
       </div>
     ),
@@ -126,7 +126,7 @@ export const DivAnalytics = memo(function DivAnalytics({ ds, accounts, store, to
           <div className="flex flex-col gap-4">
             <DivStat name="received" value={usd(received)} />
             {show === 'monthly' ? <MonthBars name="divan-received" bars={months} /> : byHolding.length ? (
-              <BarRows name="divan-received" rows={byHolding.map((h) => ({ key: h.symbol, label: h.symbol, text: <>{usd(h.usd)} <span className="text-muted">{pct(h.pct)}</span></>, pct: h.pct }))} />
+              <BarRows name="divan-received" rows={byHolding.map((h) => ({ key: h.symbol, label: h.symbol, symbol: h.symbol, text: <>{usd(h.usd)} <span className="text-muted">{pct(h.pct)}</span></>, pct: h.pct }))} />
             ) : <Empty text={t('No dividends received in this period')} name="divan-received" />}
           </div>
         )}
