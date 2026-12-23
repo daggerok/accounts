@@ -187,6 +187,13 @@ html[data-keys] .tb:focus-visible,html[data-keys].dark .tb:focus-visible{color:v
   .card-head:has([data-expand]) .card-tools [data-expand]{order:1;margin-left:auto}
   .card-head:has([data-expand]) .card-tools [data-expand] *{order:0}
   .card-head:has([data-expand])::before{content:"";order:2;flex-basis:100%;height:0;margin-bottom:-.5rem}
+  /* that break costs the gap over it and the gap under it (plan upcoming-card-layout): a head with its chips on the
+     title's line (HeadGroup phone="title") has none; one with a shared line of chips keeps 8 px, the break itself */
+  .card-head:has([data-phone=title])::before{display:none}
+  .card-head:has([data-phone=share]){row-gap:0}
+  /* a long title (the Russian 52-week one) wraps beside ⤢ instead of pushing it to a line of its own */
+  .card-head:has([data-phone=share])>h2{flex:1 1 0;min-width:0}
+  .card-head:has([data-phone=share])::before{height:.5rem;margin-bottom:0}
 }
 /* no leftover after a click (owner 2026-11-28 and 2026-12-02: "I dont want to see these kind of leftovers selections"):
    the browser's focus ring shows only while the keys walk the page (app/focus.ts trackKeys sets <html data-keys>), and a

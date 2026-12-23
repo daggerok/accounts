@@ -97,3 +97,22 @@ test('a dense edge-scrolled row keeps the tight padding, `wide` gives it the pad
   for (const c of classes()) { expect(c).toContain('px-1.5'); expect(c).not.toContain('px-2.5'); }
   await act(async () => root.unmount());
 });
+
+test('`fill`: the track takes the whole width and the pills share it equally; without it neither', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { Pills } = await import('./Pills');
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  const draw = (fill: boolean) => act(async () => root.render(<Pills items={ITEMS} value="Q" label="Interval" labelOf={(v) => v} onChange={() => undefined} fill={fill} />));
+  const track = () => document.querySelector('[role=radiogroup]')!.classList;
+  const radios = () => Array.from(document.querySelectorAll<HTMLElement>('[role=radio]'));
+  await draw(true);
+  expect(track().contains('w-full')).toBe(true);
+  expect(track().contains('w-fit')).toBe(false);
+  expect(radios().every((b) => b.classList.contains('flex-1'))).toBe(true);
+  await draw(false);
+  expect(track().contains('w-fit')).toBe(true);
+  expect(radios().some((b) => b.classList.contains('flex-1'))).toBe(false);
+  await act(async () => root.unmount());
+});
