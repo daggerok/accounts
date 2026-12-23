@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 import { useMemo } from 'react';
-import { MAP_SCALE, TILE_LINE, TILE_PAD, tileFill, tileInk, tileLabel, type Tile } from '../app/growth-map';
+import { MAP_SCALE, TILE_LINE, TILE_PAD, tileFill, tileInk, tileLabel, tileLogo, type Tile } from '../app/growth-map';
 import { treemap } from '../app/treemap';
 import { pct, signedPct, signedUsd, usd } from '../app/format';
 import { lang, t } from '../app/i18n';
@@ -55,7 +55,7 @@ function TileMap({ tiles, name, tip }: { tiles: readonly Tile[]; name: string; t
             // the text takes its colour from the tile's own shade in each theme (app/growth-map.ts tileInk)
             <div key={r.key} data-tile={r.key} title={tip(x)} className="absolute overflow-hidden border border-white/70 text-(--ink-light) dark:border-slate-900/70 dark:text-(--ink-dark)"
               style={{ left: `${r.x}%`, top: `${(r.y / 60) * 100}%`, width: `${r.w}%`, height: `${(r.h / 60) * 100}%`, background: tileFill(x.pct), padding: TILE_PAD, fontSize: label?.size, lineHeight: TILE_LINE, '--ink-light': tileInk(x.pct, 'light'), '--ink-dark': tileInk(x.pct, 'dark') } as React.CSSProperties}>
-              {label && <><div className="truncate font-semibold">{builtName(x.name)}</div>{label.result && <div className="num whitespace-nowrap">{result}</div>}</>}
+              {label && <>{tileLogo(label, !!x.description) ? <div className="ticker-fit font-semibold"><TickerText symbol={x.name} /></div> : <div className="truncate font-semibold">{builtName(x.name)}</div>}{label.result && <div className="num whitespace-nowrap">{result}</div>}</>}
             </div>
           );
         })}

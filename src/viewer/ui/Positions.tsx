@@ -349,7 +349,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
         {cols.map((c) => <td key={c.key}>{c.key === 'currentValue' ? usd(p.currentValue) : c.key === 'secYield' || c.key === 'distRate' ? c.cell(p) : ''}</td>)}
       </> }));
       secs.forEach((p) => { const trade = tradeOf(trades, p); out.push({ key: `${at}-${p.symbol}`, cls: trade ? 'traded-today' : '', cells: () => <>
-        <td><div className="flex items-center gap-1 font-semibold"><TickerButton symbol={p.symbol} p={p} className="min-w-0 truncate has-[[data-ticker-logo]]:text-clip" />{trade && <TradeChips trade={trade} symbol={p.symbol} />}</div><CellScroll className="text-xs text-muted">{p.description}</CellScroll></td>
+        <td><div className="flex items-center gap-1 font-semibold"><TickerButton symbol={p.symbol} p={p} className="ticker-fit min-w-0" />{trade && <TradeChips trade={trade} symbol={p.symbol} />}</div><CellScroll className="text-xs text-muted">{p.description}</CellScroll></td>
         {cols.map((c) => <td key={c.key} className={c.center ? '!px-0 !text-center' : c.text ? '!text-left' : undefined}>{c.cell(p)}</td>)}
       </> }); });
       if (!narrowed) own.filter((p) => p.kind === 'pending').forEach((p) => out.push({ key: `${at}-p`, cls: '', cells: () => <><td>{t('Pending activity')}</td>{cols.map((c) => <td key={c.key}>{c.key === 'currentValue' ? signedUsd(p.currentValue) : ''}</td>)}</> }));

@@ -3,7 +3,7 @@
 // Ticker logos (plan ticker-logos): the index of the Stocks feed, made-up tickers only
 import { expect, test } from 'bun:test';
 import { FEED_RETRY_MS, type Fetcher } from './feeds';
-import { LOGOS_GAP_MS, LOGOS_INDEX_URL, loadLogos, logoBox, logoOf, logoUrl, logosDue, logosFromJson, logosToJson, parseLogos, type Logo, type LogosState } from './ticker-logos';
+import { LOGOS_GAP_MS, LOGO_MIN_SIDE_SMALL, LOGOS_INDEX_URL, loadLogos, logoBox, logoEm, logoOf, logoUrl, logosDue, logosFromJson, logosToJson, parseLogos, type Logo, type LogosState } from './ticker-logos';
 
 const file = {
   schemaVersion: 1, generatedAt: '2026-12-23T04:00:00Z', fields: ['ticker', 'file', 'width', 'height'],
@@ -79,4 +79,15 @@ test('the cache is read back through the same checks', async () => {
   expect(logosFromJson('x')).toBeNull();
   const bad = { ...s, logos: { ...s.logos, BAD: { file: '../x.png', width: 1, height: 1 } } };
   expect(logosFromJson(logosToJson(bad))!.logos).toEqual(s.logos);
+});
+
+test('beside small text a thin logo is left out', () => {
+  expect(logoBox(120, 20)).toEqual({ width: 48, height: 8 });
+  expect(logoBox(120, 20, LOGO_MIN_SIDE_SMALL)).toBeNull();
+  expect(logoBox(120, 40, LOGO_MIN_SIDE_SMALL)).toEqual({ width: 48, height: 16 });
+});
+
+test('the drawn size is in the em of the text: the box at 14 px', () => {
+  expect(logoEm({ width: 48, height: 20 })).toEqual({ width: '3.429em', height: '1.429em' });
+  expect(logoEm({ width: 14, height: 7 })).toEqual({ width: '1em', height: '0.5em' });
 });

@@ -18,6 +18,8 @@ export const LOGO_MAX_W = 48;
 export const LOGO_MAX_H = 20;
 /** a logo whose box would be thinner than this is unreadable: not drawn */
 export const LOGO_MIN_SIDE = 7;
+/** the same beside small text (a calendar tile, 10 px), where the logo is drawn at three quarters: 10 is 7 px there */
+export const LOGO_MIN_SIDE_SMALL = 10;
 
 export interface Logo { file: string; width: number; height: number }
 export interface LogosState { loadedAt: number; generatedAt: string; logos: Record<string, Logo> }
@@ -51,13 +53,21 @@ export function parseLogos(json: unknown): { generatedAt: string; logos: Record<
 export const logoUrl = (file: string): string => `${LOGOS_URL}${encodeURIComponent(file)}`;
 
 /** the size a logo is drawn at: never larger than the file or than 48 x 20; null when a side would be unreadable */
-export function logoBox(width: number, height: number): { width: number; height: number } | null {
+export function logoBox(width: number, height: number, least = LOGO_MIN_SIDE): { width: number; height: number } | null {
   const sides = [width, height];
   if (sides.some((s) => !Number.isFinite(s) || s <= 0)) return null;
   const scale = Math.min(1, LOGO_MAX_H / height, LOGO_MAX_W / width);
   const box = { width: Math.round(width * scale), height: Math.round(height * scale) };
-  return box.width < LOGO_MIN_SIDE || box.height < LOGO_MIN_SIDE ? null : box;
+  return box.width < least || box.height < least ? null : box;
 }
+
+/** the text size the 48 x 20 box is made for (text-sm) */
+const LOGO_TEXT_PX = 14;
+/** the drawn size in the em of the text the logo follows: 48 x 20 at most beside 14 px text, smaller beside smaller text */
+export const logoEm = (box: { width: number; height: number }): { width: string; height: string } => {
+  const em = (px: number): string => `${Math.round((px / LOGO_TEXT_PX) * 1000) / 1000}em`;
+  return { width: em(box.width), height: em(box.height) };
+};
 
 export function logoOf(state: LogosState | null, symbol: string): Logo | null {
   if (!state || !symbol) return null;

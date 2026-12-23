@@ -8,6 +8,7 @@ import { t } from '../app/i18n';
 import { finePointer, openingFocus, trapIndex } from '../app/focus';
 import { CORNER_BUTTON, CloseIcon } from './icons';
 import { Z } from './layers';
+import { TickerText } from './TickerText';
 
 // The breakdown of a compounder score (owner 2026-12-12: "how to know how they were calculated"): a click on the score, the
 // average, the median or the available count of a row opens a small window of that ticker with the nine criteria, their raw
@@ -47,7 +48,6 @@ function Rows({ b, locale }: { b: Breakdown; locale: Locale }) {
 
 /** the window of one row: the four numbers of the computed columns, then the criteria with their values */
 export function ScoreBreakdown({ symbol, entry, src, levelIds, keepNa, locale, onClose }: { symbol: string; entry: CriteriaEntry | undefined; src: CompoundersSource; levelIds: readonly string[]; keepNa: boolean; locale: Locale; onClose: () => void }) {
-  const title = `${symbol}: ${t('Compounder score')}`;
   const root = useRef<HTMLDivElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const id = useId();
@@ -72,7 +72,7 @@ export function ScoreBreakdown({ symbol, entry, src, levelIds, keepNa, locale, o
       <div className="absolute inset-0 bg-slate-950/60" onClick={onClose} />
       <div ref={root} className="card relative flex max-h-full w-full max-w-xl flex-col gap-3 overflow-hidden">
         <div className="flex items-center gap-3">
-          <h2 id={id} className="min-w-0 text-lg font-semibold" style={{ color: 'var(--brand)' }}>{title}</h2>
+          <h2 id={id} className="min-w-0 text-lg font-semibold" style={{ color: 'var(--brand)' }}><TickerText symbol={symbol} /> {t('Compounder score')}</h2>
           <button ref={close} type="button" className={`${CORNER_BUTTON} !ml-auto`} title={t('Close')} aria-label={t('Close')} onClick={onClose}><CloseIcon /></button>
         </div>
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto" data-breakdown-body>
