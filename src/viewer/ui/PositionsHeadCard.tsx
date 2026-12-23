@@ -9,7 +9,7 @@ import { Toggle } from './Toggle';
 // title and the table share one card (owner 2026-12-19: no extra panel, the heading sits above the table on the same page)
 export function PositionsHeadCard({ counts, kind, onChange, tradedToday, onTradedToday }: { counts: KindCounts; kind: Kind; onChange: (k: Kind) => void; tradedToday: boolean; onTradedToday: (on: boolean) => void }) {
   return (
-    <div data-card="positions-head"><CardHead title={t('Positions')}
+    <div data-card="positions-head"><CardHead title={t('Positions')} hint={t('Every position of the shown accounts, a block per account with cash and totals. Funds and Stocks choose what is listed; sort and filter by the column heads, the icon by Symbol chooses the columns')}
       lead={<span className="text-sm text-muted" data-positions-count>{t('{n} securities: {funds} funds, {stocks} stocks', { n: counts.all, funds: counts.fund, stocks: counts.stock })}</span>}
       tools={<>
         <Toggle value={tradedToday ? 'today' : 'all'} label={t('Last trading day')} cell="px-2.5" onChange={(v) => onTradedToday(v === 'today')}

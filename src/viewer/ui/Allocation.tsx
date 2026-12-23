@@ -53,8 +53,8 @@ function Bars({ slices, all }: { slices: Slice[]; all?: boolean }) {
 const SLICE_COLS = (noted: boolean): (TypedColumn<Slice> & HeadColumn)[] => [
   { key: 'name', label: t('Name'), text: (s) => s.name },
   ...(noted ? [{ key: 'note', label: t('Tax'), text: (s: Slice) => s.note ?? '' }] : []),
-  { key: 'value', label: t('Value'), text: (s) => usd(s.value), value: (s) => s.value },
-  { key: 'pct', label: t('% of total'), text: (s) => pct(s.pct), value: (s) => s.pct },
+  { key: 'value', label: t('Value'), text: (s) => usd(s.value), value: (s) => s.value, right: true },
+  { key: 'pct', label: t('% of total'), text: (s) => pct(s.pct), value: (s) => s.pct, right: true },
 ];
 
 function AllocationTable({ slices }: { slices: Slice[] }) {

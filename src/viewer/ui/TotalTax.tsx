@@ -127,7 +127,7 @@ export function TotalTaxCard({ ds, accounts, year }: { ds: Dataset | null; accou
   const freq = FREQUENCY();
   const typed = settings.typed.map((f) => FIELD()[f]);
   return (
-    <Card id="tax-total" pulse={pulse} title={t('Total Tax Summary')}>
+    <Card id="tax-total" titleHint={t("The household's federal and New Jersey income tax of the year against what is already withheld: owed or refund at filing, for the year so far and for the full year")} pulse={pulse} title={t('Total Tax Summary')}>
       {!pay || !c.ytd || !main
         ? <Empty text={t('No ADP pay statement of {year} yet: the total needs its withholding', { year })} name="tax-total" />
         : (

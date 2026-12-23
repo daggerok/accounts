@@ -1,4 +1,5 @@
 /// <reference lib="esnext" />
+import { rightCols } from '../app/head-align';
 import { useRef, useState, type ReactNode } from 'react';
 import type { AccountBetaRow, AccountsBeta, BetaBreakdown, BetaMix, BetaRow } from '../../shared/beta';
 import type { TypedColumn } from '../../shared/typed-columns';
@@ -19,7 +20,7 @@ const fixed = (n: number | null | undefined, digits: number): string => (typeof 
 // the day the beta was read (an ISO time; cash has none)
 const asOfDay = (r: BetaRow): string => (r.beta?.asOf ? siteDate(r.beta.asOf.slice(0, 10)) : DASH);
 
-const COLS = (): (TypedColumn<BetaRow> & HeadColumn)[] => [
+const COLS = (): (TypedColumn<BetaRow> & HeadColumn)[] => rightCols(['value', 'weight', 'beta', 'contribution'], [
   { key: 'symbol', label: t('Symbol'), text: (r) => r.symbol },
   { key: 'name', label: t('Name'), text: (r) => r.description },
   { key: 'value', label: t('Value'), text: (r) => usd(r.value), value: (r) => r.value },
@@ -28,8 +29,7 @@ const COLS = (): (TypedColumn<BetaRow> & HeadColumn)[] => [
   { key: 'source', label: t('Source'), hint: t('Stocks: Fidelity\'s stock screener; the rest computed by us from Fidelity\'s prices against SPY; ETFs 3Y: Morningstar, only when the history is too short'), text: (r) => (r.beta ? sourceText(r.beta) : DASH) },
   { key: 'contribution', label: t('Contribution'), hint: t('What the position adds to the account\'s beta: its value × its beta ÷ the value with a beta; the column sums to the beta'), text: (r) => fixed(r.contribution, 3), value: (r) => r.contribution },
   { key: 'asOf', label: t('As of'), text: asOfDay },
-];
-
+]);
 /** the table of the window: totals in words on top, then one row per position (those without a beta last) */
 function BetaBreakdownTable({ breakdown }: { breakdown: BetaBreakdown }) {
   // a row keeps its key when its value changes, so the number counts to the new one instead of the row being rebuilt;
@@ -66,15 +66,14 @@ function BetaBreakdownTable({ breakdown }: { breakdown: BetaBreakdown }) {
 
 // What each account adds to the beta of several (the Grand total line of the Accounts card, owner 2026-12-08): the account,
 // its value and share, its own beta and covered share, its contribution; the rules are shared/beta.ts accountsBeta
-const ACCOUNT_COLS = (): (TypedColumn<AccountBetaRow> & HeadColumn)[] => [
+const ACCOUNT_COLS = (): (TypedColumn<AccountBetaRow> & HeadColumn)[] => rightCols(['value', 'weight', 'beta', 'coverage', 'contribution'], [
   { key: 'name', label: t('Account'), text: (r) => r.name },
   { key: 'value', label: t('Value'), text: (r) => usd(r.value), value: (r) => r.value },
   { key: 'weight', label: t('Weight'), hint: t('Its share of the value of the shown accounts'), text: (r) => (r.weight === null ? DASH : pct(r.weight * 100)), value: (r) => (r.weight === null ? null : r.weight * 100) },
   { key: 'beta', label: t('Beta'), text: (r) => fixed(r.beta, 2), value: (r) => r.beta },
   { key: 'coverage', label: t('Covered'), hint: t('The share of the account\'s value that has a beta'), text: (r) => pct(r.coverage * 100), value: (r) => r.coverage * 100 },
   { key: 'contribution', label: t('Contribution'), hint: t('What the account adds to the beta: its value × its beta ÷ the value of the accounts with a beta; the column sums to the beta'), text: (r) => fixed(r.contribution, 3), value: (r) => r.contribution },
-];
-
+]);
 function AccountsBetaTable({ mix }: { mix: AccountsBeta }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">

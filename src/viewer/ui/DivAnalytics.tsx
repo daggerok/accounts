@@ -65,7 +65,7 @@ export const DivAnalytics = memo(function DivAnalytics({ ds, accounts, store, to
   const hasGrowth = !!store && growth.length > 0;
   const drawn: Record<CardId, React.ReactNode> = {
     'divan-yield': (
-      <Card id="divan-yield" title={t('Yield')}>
+      <Card id="divan-yield" titleHint={t("What the holdings pay a year: the yield on today's value, the yield on what you invested and the annual income, by Fidelity's estimate")} title={t('Yield')}>
         {figures.income > 0 ? (
           <div className="grid grid-cols-3 gap-4">
             <DivStat name="yield" label={t('Yield')} value={pct(figures.yield)} sub={t('Annual income over the value')} />
@@ -76,7 +76,7 @@ export const DivAnalytics = memo(function DivAnalytics({ ds, accounts, store, to
       </Card>
     ),
     'divan-dividends': (
-      <Card id="divan-dividends" title={t('Dividends')}>
+      <Card id="divan-dividends" titleHint={t('Dividends received this year and this month so far, each against the same span a year or a month earlier, with the change in percent')} title={t('Dividends')}>
         {store ? (
           <div className="grid grid-cols-2 gap-4">
             <DivStat name="year" label={t('This year')} value={usd(cmp.year.usd)} change={cmp.year.change} sub={`${t('Same span last year')}: ${usd(cmp.year.before)}`} />
@@ -91,24 +91,24 @@ export const DivAnalytics = memo(function DivAnalytics({ ds, accounts, store, to
       </div>
     ),
     'divan-holdings': (
-      <Card id="divan-holdings" title={t('Yield by holding')} lead={<Pills items={METRICS} value={metric} label={t('Show')} labelOf={metricName} onChange={save('divan-metric')} />}>
+      <Card id="divan-holdings" titleHint={t('A bar per ticker: pick yield, yield on cost or annual income to see which holdings pay the most')} title={t('Yield by holding')} lead={<Pills items={METRICS} value={metric} label={t('Show')} labelOf={metricName} onChange={save('divan-metric')} />}>
         {ranked.length ? <BarRows name="divan-holdings" rows={ranked.map((h) => ({ key: h.symbol, label: h.symbol, note: h.description, text: metric === 'income' ? usd(h.of) : pct(h.of), pct: (h.of / (ranked[0]!.of || 1)) * 100 }))} /> : <Empty text={none} name="divan-holdings" />}
       </Card>
     ),
     'divan-diversification': (
-      <Card id="divan-diversification" title={t('Passive income diversification')} lead={<KindFilter value={kind} label={t('Show')} onChange={save('divan-kind')} />}>
+      <Card id="divan-diversification" titleHint={t('The share of each ticker in your annual dividend income: a big slice means the income depends on it. Funds and Stocks choose what is counted')} title={t('Passive income diversification')} lead={<KindFilter value={kind} label={t('Show')} onChange={save('divan-kind')} />}>
         {shares.length ? <HoldingsDonut slices={shares} /> : <Empty text={none} name="divan-diversification" />}
       </Card>
     ),
     'divan-growth': (
       <div className="lg:col-span-2 flex flex-col" key="growth-span">
-      <Card id="divan-growth" title={t('Average annual growth')}>
+      <Card id="divan-growth" titleHint={t('The yearly growth of the dividends received from each ticker over whole calendar years of the history; shares you bought raise it too')} title={t('Average annual growth')}>
         <BarRows name="divan-growth" rows={growth.map((g) => ({ key: g.symbol, label: g.symbol, note: `${g.from} - ${g.to}`, text: signedPct(g.growth), pct: (Math.abs(g.growth) / (top(growth.map((x) => x.growth)) || 1)) * 100, negative: g.growth < 0 }))} />
       </Card>
       </div>
     ),
     'divan-future': (
-      <Card id="divan-future" title={t('Future payments')}>
+      <Card id="divan-future" titleHint={t('The next 12 months of dividends by month: each pay date stepped by its frequency, the dividend per share times the shares held now. An estimate')} title={t('Future payments')}>
         {future.total > 0 ? (
           <div className="flex flex-col gap-4">
             <DivStat name="future" label={t('Next 12 months')} value={usd(future.total)} sub={t('Each pay date stepped by its frequency, the dividend per share times the shares held now: an estimate')} />
@@ -119,7 +119,7 @@ export const DivAnalytics = memo(function DivAnalytics({ ds, accounts, store, to
       </Card>
     ),
     'divan-received': (
-      <Card id="divan-received" title={t('Dividends received')}
+      <Card id="divan-received" titleHint={t('Dividends actually paid in the chosen period: the total, then by month or by holding')} title={t('Dividends received')}
         lead={<Pills items={PERIODS} value={period} label={t('Period')} labelOf={periodName} onChange={save('divan-period')} />}
         tools={<Pills items={SHOWS} value={show} label={t('Show')} labelOf={showName} onChange={save('divan-show')} />}>
         {!store ? <Empty text={NEEDS_TXNS()} name="divan-received" /> : (

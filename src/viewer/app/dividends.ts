@@ -186,6 +186,14 @@ export const toggleDivChip = (sorts: DivSort[], chip: DivChip, size: DivSize): D
 /** the $ or % choice: the size in the order, if there, changes its unit in its place */
 export const setDivSize = (sorts: readonly DivSort[], size: DivSize): DivSort[] => sorts.map((k) => (isSize(k) ? size : k));
 
+/** the order in words for its folded chip (ui/UpcomingControls.tsx): `short` = the first chip, its unit when it is the
+ * size, +n for the rest; `full` = every chip in order, for the tooltip and the screen reader */
+export function divSortSummary(sorts: readonly DivSort[], nameOf: (c: DivChip) => string): { short: string; full: string } {
+  const word = (k: DivSort): string => (isSize(k) ? `${nameOf('size')} ${k === 'yield' ? '%' : '$'}` : nameOf(k as DivChip));
+  const words = sorts.map(word);
+  return { short: `${words[0] ?? ''}${words.length > 1 ? ` +${words.length - 1}` : ''}`, full: words.join(', ') };
+}
+
 export const asDivSize = (v: unknown): DivSize => (v === 'yield' ? 'yield' : 'payout');
 
 // bigger first; a row without the number goes last

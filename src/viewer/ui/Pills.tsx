@@ -56,16 +56,17 @@ export function radioKeys<T extends string>(items: readonly T[], value: T, onCha
 // `storeKey`: an edge-scrolled row keeps its scroll position across reloads (EdgeScrollRow)
 // `prevLabel`, `nextLabel`: what the ‹ › of an edge-scrolled row say (the periods by default; the ticker page sections in
 // the Fundamentals window head say sections)
+// `fill`: the track takes the whole width and the pills share it equally (the mode tabs of the Upcoming card on a phone)
 // `disabledOf`: the hint why a pill is off, null when it is on; an off pill is dimmed, a click on it changes nothing and
 // the hint is its tooltip (aria-disabled, so the hint still shows on hover and the keys still reach it)
-export function Pills<T extends string>({ items, value, label, labelOf, onChange, className = '', dense = false, edges = false, wide = false, storeKey, disabledOf, prevLabel, nextLabel }: { items: readonly T[]; value: T; label: string; labelOf: (v: T) => string; onChange: (v: T) => void; className?: string; dense?: boolean; edges?: boolean; wide?: boolean; storeKey?: string; disabledOf?: (v: T) => string | null; prevLabel?: string; nextLabel?: string }) {
+export function Pills<T extends string>({ items, value, label, labelOf, onChange, className = '', dense = false, edges = false, wide = false, storeKey, disabledOf, prevLabel, nextLabel, fill = false }: { items: readonly T[]; value: T; label: string; labelOf: (v: T) => string; onChange: (v: T) => void; className?: string; dense?: boolean; edges?: boolean; wide?: boolean; storeKey?: string; disabledOf?: (v: T) => string | null; prevLabel?: string; nextLabel?: string; fill?: boolean }) {
   const { stop, onKeyDown } = radioKeys(items, value, onChange, disabledOf);
   const pills = items.map((v, i) => {
     const hint = disabledOf?.(v) ?? null;
     return (
       <button key={v} type="button" role="radio" aria-checked={v === value} tabIndex={i === stop ? 0 : -1} aria-disabled={hint === null ? undefined : true} title={hint ?? undefined}
         onClick={() => { if (hint === null) onChange(v); }}
-        className={`${dense ? 'flex-none ' : ''}${segmentClass(v === value, dense && !wide)}${hint === null ? '' : ' cursor-not-allowed opacity-50'}`}>{labelOf(v)}</button>
+        className={`${dense ? 'flex-none ' : ''}${fill ? 'flex-1 ' : ''}${segmentClass(v === value, dense && !wide)}${hint === null ? '' : ' cursor-not-allowed opacity-50'}`}>{labelOf(v)}</button>
     );
   });
   if (dense && edges) {
@@ -78,7 +79,7 @@ export function Pills<T extends string>({ items, value, label, labelOf, onChange
     );
   }
   return (
-    <div className={`flex w-fit max-w-full ${TRACK} ${dense ? 'hit-room scrollbar-hidden flex-nowrap overflow-x-auto' : 'flex-wrap'} ${className}`} role="radiogroup" aria-label={label} data-pills onKeyDown={onKeyDown}>
+    <div className={`flex ${fill ? 'w-full' : 'w-fit max-w-full'} ${TRACK} ${dense ? 'hit-room scrollbar-hidden flex-nowrap overflow-x-auto' : 'flex-wrap'} ${className}`} role="radiogroup" aria-label={label} data-pills onKeyDown={onKeyDown}>
       {pills}
     </div>
   );

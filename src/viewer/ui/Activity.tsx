@@ -1,4 +1,5 @@
 /// <reference lib="esnext" />
+import { rightCols } from '../app/head-align';
 import { memo, useMemo, useRef } from 'react';
 import type { Account, Dataset } from '../../shared/model';
 import type { TxnStore } from '../../shared/transactions';
@@ -27,6 +28,7 @@ import { TickerButton } from './TickerButton';
 import { CellScroll } from './CellScroll';
 import { pendingCents } from '../app/activity-pending';
 
+const RIGHT = ['distYield', 'amount', 'dripShares', 'dripPrice', 'dripUsd'];
 // The Activity page (owner 2026-11-28): for now the dividends and the interest of the shown accounts, ONE line a
 // payment: what was paid and, beside it, what it bought by DRIP (shares, price, dollars) or that it bought nothing. The
 // lines of today are bold, older ones plain. Sorted and filtered like every table; the totals follow the filters
@@ -50,7 +52,7 @@ const securityText = (r: Row): string => (r.security === 'stock' ? t('Stock') : 
 const kindText = (r: Row): string => (r.pending ? t('Pending dividend') : r.kind === 'interest' ? t('Interest') : r.kind === 'capgain' ? t('Capital gain distribution') : r.kind === 'roc' ? t('Return of capital') : t('Dividend'));
 // Symbol first (owner 2026-11-28: "symbol I want to see first"; the default order is still by date, the newest first).
 // Account and Type can be picked from a list by their names: the values are the ones the lines hold
-export const COLS = (rows: Row[]): (TypedColumn<Row> & HeadColumn)[] => [
+export const COLS = (rows: Row[]): (TypedColumn<Row> & HeadColumn)[] => rightCols(RIGHT, [
   { key: 'symbol', label: t('Symbol'), hint: t('The ticker and the name of the security that paid'), text: (r) => `${r.symbol} ${r.name}`.trim() },
   { key: 'account', label: t('Account'), hint: t('The account the payment went into, with its masked number'), text: accountText, choices: choicesOf(rows, accountText) },
   { key: 'date', label: t('Date'), hint: t('The day Fidelity booked the payment in the account'), text: (r) => siteDate(r.date) },
@@ -64,8 +66,7 @@ export const COLS = (rows: Row[]): (TypedColumn<Row> & HeadColumn)[] => [
   { key: 'dripPrice', label: t('DRIP price'), hint: t('The price of a share in the DRIP buy, as Fidelity gives it; empty for an older small buy whose price cannot be worked out'), text: (r) => (r.drip ? usd(r.drip.price) : ''), value: (r) => r.drip?.price },
   // short heads, the tooltip says it all (owner 2026-12-05: "Drip shares, DRIP price and DRIP $", "tooltips will show all")
   { key: 'dripUsd', label: t('DRIP $'), hint: t("DRIP $: the dollars of the payment reinvested by DRIP, as Fidelity gives them: DRIP shares × DRIP price (the shares are shown to 0.001), in the color of the tax mark: a reinvested dividend is taxed like a paid one. Under it \"Cash: $0.01\": what the DRIP did not spend, added to the account as cash, then \"-$0.01 foreign taxes\" or \"-$0.03 ADR fee\" only when Fidelity withheld them (its FOREIGN TAX PAID or FEE CHARGED row of the ticker). Across the DRIP cells: no DRIP, the cash the payment added. \"pending: not paid yet\" before the pay date"), text: (r) => (r.drip ? usd(r.drip.usd) : ''), value: (r) => r.drip?.usd },
-];
-const RIGHT = ['distYield', 'amount', 'dripShares', 'dripPrice', 'dripUsd'];
+]);
 export const Activity = memo(function Activity({ ds, accounts, store, today }: { ds: Dataset; accounts: Account[]; store: TxnStore | null; today: string }) {
   const pr = usePrefs('activityPeriod');
   const box = useRef<HTMLDivElement>(null);
@@ -107,7 +108,7 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
   const cell = (key: string) => `px-2 py-1.5 ${RIGHT.indexOf(key) >= 0 ? 'num text-right' : 'text-left'}`;
   return (
     <section className="card flex min-h-0 flex-col gap-3" data-activity data-pulse={glowing ? 'on' : undefined}>
-      <CardHead title={t('Dividends and interest')} tools={<ActivityPeriods periods={periods} value={period} onChange={(p) => setPrefs({ activityPeriod: p })} />} />
+      <CardHead title={t('Dividends and interest')} hint={t('Every dividend and interest payment of the shown accounts in the period, with what it bought by DRIP. The totals follow the filters of the columns')} tools={<ActivityPeriods periods={periods} value={period} onChange={(p) => setPrefs({ activityPeriod: p })} />} />
       {!store ? (
         <p className="text-sm text-muted" data-activity-empty>{t('Needs the transactions history: update the script (the button in the navbar), then open Fidelity once')}</p>
       ) : (

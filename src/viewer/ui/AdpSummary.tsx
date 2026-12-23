@@ -112,7 +112,7 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today, rest:
           the gain without the money put in during it, All, YTD and the chosen one, the longest first (PnlRows). The facts are Fidelity's in
           the same rows: Total return, Growth, Dividends, Cost basis (what was put in) at the bottom; no Cash or Pending
           (owner: "cash is not applicable for 401k"), the read time in the tabs bar */}
-      <BalanceCard id="adp-balance" head="adp" pulse={mark(value, gain)} title={t('ADP 401k')}
+      <BalanceCard id="adp-balance" titleHint={t('The value of the 401k with its gain or loss and the money put in, and the chart over the period you pick under it')} head="adp" pulse={mark(value, gain)} title={t('ADP 401k')}
         series={series} of="adpPeriod" flows={flows} empty={read ? undefined : noBalance} tall={tall} source={t('ADP 401k')} today={today} progress={progress} value={read ? usd(value) : '--'}
         lines={<PnlRows series={series} of="adpPeriod" flows={flows} />}
         facts={<>
@@ -128,7 +128,7 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today, rest:
       {holdings.map((h) => {
         const info = fundInfo(h.fund);
         return (
-          <Card key={h.fund} id={`adp-fund-${h.fund}`} pulse={mark(h.quantity, h.price, h.value)} title={t('Fund')}>
+          <Card key={h.fund} titleHint={t("The fund the 401k holds: units, the price of one unit and their value, with the links to the fund's official documents")} id={`adp-fund-${h.fund}`} pulse={mark(h.quantity, h.price, h.value)} title={t('Fund')}>
             <div className="flex flex-col gap-2 text-sm" data-adp-fund>
               <div className="font-medium">{info?.name ?? h.fund}</div>
               {info && <div className="text-xs text-muted">{info.kind} · {t('tracks the {index}', { index: info.benchmark })} · ISIN {info.isin}</div>}
@@ -151,7 +151,7 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today, rest:
       {/* my contributions and the employer's: this month, quarter and year, the last year and since the plan began
           (owner 2026-11-30: "add this Q and this M"), the shortest first (owner: "use proper order MTD QTD YTD All time");
           the spans chosen on the chips at the right (owner 2026-12-01) */}
-      <Card id="adp-contributions" pulse={mark(Array.from(sums.values()))} title={t('Contributions')} lead={chips('adpContribSpans')}
+      <Card id="adp-contributions" titleHint={t('What you (Roth, Pre-tax) and your employer put into the 401k in each period. The chips choose the periods, the expand icon lists every contribution')} pulse={mark(Array.from(sums.values()))} title={t('Contributions')} lead={chips('adpContribSpans')}
         expand={<AdpHistoryTable rows={contribRows} resetKey={hidden.join()} name="adp-contributions-history" head={(shown) => <HistoryTotals shown={shown} />} />}>
         {(() => {
           const cols = contribSpans.map((s) => ({ k: s, name: spanName(s), v: sums.get(s)! }));
@@ -192,13 +192,13 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today, rest:
       {/* the money put in since the plan began by its tax advantage: my Roth money tax-free, my pre-tax money and the
           employer's tax-deferred (owner 2026-12-01: "what we have allocated from money perspective by tax advantage"); the
           sources chosen in the navbar */}
-      <Card id="adp-tax" pulse={mark(taxes)} title={t('Tax allocation')} tools={<ViewSwitch id="adp-tax" />} expand={<AllocationBig id="adp-tax" slices={taxes} />}>
+      <Card id="adp-tax" titleHint={t('How the 401k money is taxed when taken out: the tax-free Roth part against the tax-deferred pre-tax and employer money, by what was contributed')} pulse={mark(taxes)} title={t('Tax allocation')} tools={<ViewSwitch id="adp-tax" />} expand={<AllocationBig id="adp-tax" slices={taxes} />}>
         <Allocation id="adp-tax" slices={taxes} />
       </Card>
 
       {/* the fund's dividends and earnings, reinvested in it (the fund pays no cash), above Fund
           allocation (owner 2026-12-03: "move dividends to bottom", then "move Fund alloc. to the bottom") */}
-      <Card id="adp-income" pulse={mark(Array.from(sums.values()).map((v) => v.dividends))} title={t('Dividends and earnings')} lead={chips('adpIncomeSpans')}
+      <Card id="adp-income" titleHint={t('Dividends and earnings the 401k fund paid in each period. The chips choose the periods, the expand icon lists every row')} pulse={mark(Array.from(sums.values()).map((v) => v.dividends))} title={t('Dividends and earnings')} lead={chips('adpIncomeSpans')}
         expand={<AdpHistoryTable rows={incomeRows} resetKey={hidden.join()} name="adp-income-history" head={(shown) => <HistoryTotals shown={shown} />} />}>
         <div className="flex flex-wrap justify-between gap-x-6 gap-y-3" data-adp-income>
           {incomeSpans.map((s) => ({ k: s, name: spanName(s), v: sums.get(s)!.dividends })).map((x) => (
@@ -209,7 +209,7 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today, rest:
 
       {/* the funds held now as an allocation, a donut or bars like Fidelity's allocation cards (owner 2026-12-01: "rename
           Fund to allocation ... table and donut view") */}
-      <Card id="adp-allocation" pulse={mark(slices)} title={t('Fund allocation')} tools={<ViewSwitch id="adp-allocation" />} expand={<AllocationBig id="adp-allocation" slices={slices} />}>
+      <Card id="adp-allocation" titleHint={t('The 401k value split between the funds it holds. The icon switches between a donut and bars')} pulse={mark(slices)} title={t('Fund allocation')} tools={<ViewSwitch id="adp-allocation" />} expand={<AllocationBig id="adp-allocation" slices={slices} />}>
         <Allocation id="adp-allocation" slices={slices} />
       </Card>
 

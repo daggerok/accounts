@@ -23,7 +23,7 @@ import { useTypedTable } from './useTypedTable';
 
 // The Categories page (owner 2026-12-21, after Snowball's Categories): the Portfolio donut on the left, on the right a
 // table of the categories of the shown accounts: Name, Value over Invested, Gain and Allocation with a bar in the donut's
-// colour. Change is the cut (Sector or Security type, saved like the Allocation card's tab); Export saves the table as CSV; a click on a category opens its securities (Portfolio / Category, Back)
+// colour. Change is the cut (Sector or Security type, saved like the Allocation card's tab); the Export icon saves the table as CSV; a click on a category opens its securities (Portfolio / Category, Back)
 const cutName = (c: Cut): string => (c === 'sector' ? t('Sector') : t('Security type'));
 // the two names the cuts make up themselves, in the page's language
 const shown = (name: string): string => (name === 'Other' ? t('Other') : name === 'Cash' ? t('Cash') : name);
@@ -55,10 +55,10 @@ export const Categories = memo(function Categories({ ds, accounts, today }: { ds
   if (open !== undefined) return <CategoryDetail name={shown(open)} rows={inside} onBack={() => openIn(undefined)} onExport={() => saveFile(membersFile(cut, open, today), membersCsv(inside), 'text/csv')} />;
   return (
     <CardRow cols="lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" page="categories" className={PAGE_END}>
-      <Card id="categories-portfolio" title={t('Portfolio')}>
+      <Card id="categories-portfolio" titleHint={t('The value of the shown accounts split by the chosen cut, sector or security type; the bigger the slice, the more depends on it')} title={t('Portfolio')}>
         {rows.length ? <HoldingsDonut slices={rows.map((r) => ({ ...r, name: shown(r.name) }))} /> : <Empty text={t('No positions to group')} name="categories" />}
       </Card>
-      <Card id="categories" title={t('Categories')}
+      <Card id="categories" titleHint={t('A row per sector or security type: value over what you invested, gain, share of the portfolio and annual dividends. A click on a row opens its securities')} title={t('Categories')}
         lead={<Pills items={CUTS} value={cut} label={t('Change')} labelOf={cutName} onChange={(k) => animate(() => setPrefs({ allocTab: { ...prefs.get().allocTab, categories: k } }))} />}
         tools={rows.length ? <ExportButton name="categories" onClick={() => saveFile(categoriesFile(cut, today), categoriesCsv(rows), 'text/csv')} /> : undefined}>
         {rows.length ? <CategoryTable rows={rows} onOpen={openIn} /> : <Empty text={t('No positions to group')} name="categories" />}

@@ -90,7 +90,7 @@ test('no history at all: the TWR card asks for the balance history; no stock has
   expect(q('[data-empty="metrics-pe"]')!.textContent).toContain('No P/E read');
 });
 
-test('XIRR beside the TWR: the period return under a year, a yearly rate from a year on, the same money in SPY; the card is as wide as the page', async () => {
+test('XIRR beside the TWR: the period return under a year, a yearly rate from a year on, the same money in SPY; TWR and XIRR are a card each with the same period pills', async () => {
   const { prefs, setPrefs } = await import('../app/prefs');
   setPrefs({ allocTab: { ...prefs.get().allocTab, 'metrics-twr-period': 'all' } });
   await draw(ds(300, true), true);
@@ -100,8 +100,10 @@ test('XIRR beside the TWR: the period return under a year, a yearly rate from a 
   expect(num('xirr')).toBe(num('twr'));
   expect(num('xirr-spy')).toBe(num('spx'));
   expect(q('[data-div-stat="xirr-diff"]')).not.toBeNull();
-  expect(q('[data-card="metrics-twr"]')!.closest('.lg\\:col-span-2')).not.toBeNull();
-  expect(q('[data-card="metrics-pe"]')!.closest('.lg\\:col-span-2')).toBeNull();
+  expect(q('[data-card="metrics-twr"] [data-div-stat="xirr"]')).toBeNull();
+  expect(q('[data-card="metrics-xirr"] [data-div-stat="xirr"]')).not.toBeNull();
+  ['metrics-twr', 'metrics-xirr'].forEach((id) => expect(q(`[data-card="${id}"] [role=radiogroup]`)).not.toBeNull());
+  expect(document.querySelector('[data-metrics] .lg\\:col-span-2')).toBeNull();
   await draw(ds(500, true), true);
   expect(q('[data-div-stat="xirr"]')!.textContent).toContain('XIRR, a year');
 });

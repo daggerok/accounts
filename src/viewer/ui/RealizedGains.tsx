@@ -1,4 +1,5 @@
 /// <reference lib="esnext" />
+import { rightCols } from '../app/head-align';
 import { Fragment, useMemo, useState } from 'react';
 import type { Account } from '../../shared/model';
 import type { Shelter } from '../../shared/tax';
@@ -131,7 +132,7 @@ function LotTerm({ lot }: { lot: LotRow }) {
 
 const LOT_NOTE = (r: RealizedRow): string | null => (r.lotsState === 'pending' ? t('Lots are not read yet') : r.lotsState === 'none' ? t('Fidelity gives no lots for this one') : r.lotsState === 'off' ? t('The lots do not add up to Fidelity\'s totals') : null);
 
-const REALIZED_COLS = (rows: RealizedRow[]): (TypedColumn<RealizedRow> & HeadColumn)[] => [
+const REALIZED_COLS = (rows: RealizedRow[]): (TypedColumn<RealizedRow> & HeadColumn)[] => rightCols(['quantity', 'cost', 'proceeds', 'shortTerm', 'longTerm', 'total'], [
   { key: 'symbol', label: t('Symbol'), text: (r) => `${r.symbol} ${r.description}` },
   { key: 'account', label: t('Account'), text: (r) => r.account.name, choices: Array.from(new Set(rows.map((r) => r.account.name))) },
   { key: 'tax', label: t('Tax'), text: (r) => shelterWord(r.shelter), choices: [t('Taxable'), t('Tax-free'), t('Tax-deferred')] },
@@ -142,8 +143,7 @@ const REALIZED_COLS = (rows: RealizedRow[]): (TypedColumn<RealizedRow> & HeadCol
   { key: 'shortTerm', label: t('Short-term'), text: (r) => signedUsd(r.shortTerm), value: (r) => r.shortTerm },
   { key: 'longTerm', label: t('Long-term'), text: (r) => signedUsd(r.longTerm), value: (r) => r.longTerm },
   { key: 'total', label: t('Total'), text: (r) => signedUsd(r.total), value: (r) => r.total },
-];
-
+]);
 /** ⤢: every closed position of the period, the totals on top following the filters, a click opens its lots */
 export function RealizedTable({ view }: { view: RealizedView }) {
   const [open, setOpen] = useState<Set<string>>(() => new Set());

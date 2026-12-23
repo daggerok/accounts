@@ -52,9 +52,19 @@ export function yearMonths(today: string, offset: number): string[] {
   return Array.from({ length: 12 }, (_, i) => monthStart(today, offset + i).slice(0, 7));
 }
 
-/** how far the period arrows go: a year back (received dividends of the history) and a year ahead */
+/** how far ahead the arrows go: a year; back they go as far as the history does (earliestOffset) */
 export const MAX_OFFSET = 12;
-export const clampOffset = (n: number): number => Math.max(-MAX_OFFSET, Math.min(MAX_OFFSET, n));
+export const clampOffset = (n: number, min: number): number => Math.max(min, Math.min(MAX_OFFSET, n));
+
+/** how many months the month `month` (`YYYY-MM`) is after the one of `today` (negative: before) */
+const monthsFrom = (today: string, month: string): number => (Number(month.slice(0, 4)) - Number(today.slice(0, 4))) * 12 + Number(month.slice(5, 7)) - Number(today.slice(5, 7));
+
+/** the month of the first dividend of the shown accounts as an offset from this one (owner 2026-12-22: "so we will be
+ * able to move back and forth"); 0 with none read */
+export function earliestOffset(rows: readonly Txn[], numbers: ReadonlySet<string>, today: string): number {
+  const first = rows.reduce((d, t) => (numbers.has(t.account) && t.date < d && isDividend(t) ? t.date : d), today);
+  return monthsFrom(today, first.slice(0, 7));
+}
 
 /**
  * The dividends of [from, to]: the ones of the history up to today, the ones to come from tomorrow on (each position's
@@ -124,11 +134,18 @@ export function dayPayments(ps: readonly CalPayment[], month: string): Map<strin
   return out;
 }
 
-/** a month stepped by `n`, kept inside the months of the period */
-export function stepMonth(month: string, n: number, months: readonly string[]): string {
+/** a month stepped by `n`: past the edge of the twelve months the period moves with it; it stops at `min` months back
+ * (earliestOffset) and at the last month of the furthest period ahead */
+export function stepMonth(month: string, n: number, today: string, offset: number, min: number): { month: string; offset: number } {
   const to = addMonths(`${month}-01`, n).slice(0, 7);
-  return months.includes(to) ? to : month;
+  const at = monthsFrom(today, to);
+  if (at < min || at > MAX_OFFSET + 11) return { month, offset };
+  return { month: to, offset: at < offset ? at : at > offset + 11 ? clampOffset(at - 11, min) : offset };
 }
+
+/** the ex dates of a month that no payment of the month already carries (the List view shows them on their own) */
+export const exOnly = (exs: readonly ExDate[], payments: readonly CalPayment[], month: string): ExDate[] =>
+  exs.filter((e) => e.date.slice(0, 7) === month && !payments.some((p) => p.symbol === e.symbol && p.exDate === e.date));
 
 /** the month the calendar opens on: this month while the period has it, else the period's first */
 export const openMonth = (today: string, months: readonly string[]): string => (months.includes(today.slice(0, 7)) ? today.slice(0, 7) : months[0]!);

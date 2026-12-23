@@ -1,4 +1,5 @@
 /// <reference lib="esnext" />
+import { rightCols } from '../app/head-align';
 import { useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import type { AdpRow } from '../app/adp-sources';
 import type { TypedColumn } from '../../shared/typed-columns';
@@ -11,6 +12,7 @@ import { qty, siteDate, usd } from '../app/format';
 import { useTypedTable } from './useTypedTable';
 import { GutterScrollbars } from './GutterScrollbars';
 
+const RIGHT = ['quantity', 'price', 'net'];
 /**
  * The table of the ADP 401k history, one line a row of mykplan's history (owner 2026-11-30: "ADP Activity", every
  * transaction since the beginning): sort, filters and pick lists, drawn a part at a time as it scrolls. Used by the ADP
@@ -25,7 +27,7 @@ export const COLS = (rows: AdpRow[]): (TypedColumn<AdpRow> & HeadColumn)[] => {
   const kind = KIND_NAME();
   const kindText = (r: AdpRow) => kind[r.kind] ?? r.type;
   const sourceText = (r: AdpRow) => src[r.source] ?? r.source;
-  return [
+  return rightCols(RIGHT, [
     { key: 'date', label: t('Date'), hint: t('The day of the row in the 401k history of mykplan'), text: (r) => siteDate(r.date) },
     { key: 'payDate', label: t('Paycheck'), hint: t('The paycheck a contribution came from; empty for other rows'), text: (r) => (r.payDate ? siteDate(r.payDate) : '') },
     { key: 'kind', label: t('Type'), hint: t("The kind of the row; the site's own words are in its tooltip"), text: kindText, choices: choicesOf(rows, kindText) },
@@ -34,9 +36,8 @@ export const COLS = (rows: AdpRow[]): (TypedColumn<AdpRow> & HeadColumn)[] => {
     { key: 'quantity', label: t('Units'), hint: t('Units of the fund the row bought (minus: sold), as mykplan gives them'), text: (r) => qty(r.quantity), value: (r) => r.quantity },
     { key: 'price', label: t('Price'), hint: t('The price of one unit that day'), text: (r) => usd(r.price), value: (r) => r.price },
     { key: 'net', label: t('Amount'), hint: t('The dollars of the row as mykplan gives them; minus: money out of the fund'), text: (r) => usd(r.net), value: (r) => r.net },
-  ];
+  ]);
 };
-const RIGHT = ['quantity', 'price', 'net'];
 
 // in a ⤢ window (no `box`) the text lines up with the window's title like every ZoomTable, and the box stays inside the
 // window's body: a negative margin made the body scroll sideways for nothing

@@ -1,4 +1,5 @@
 /// <reference lib="esnext" />
+import { ExportIcon } from './icons';
 import { t } from '../app/i18n';
 import { shareFileName, shareJson, shareUrl, type SharedScreen } from '../app/screen-share';
 import { saveFile } from '../app/transfer';
@@ -19,7 +20,7 @@ export function ScreenShareRow({ screen, shared, onDismiss, children }: { screen
     <div className="flex flex-wrap items-center gap-2" data-screen-share>
       <button type="button" className={BTN} data-share-url title={t('Copy a link that opens this screen in another browser. The link holds only the rules, never your positions')}
         onClick={() => void copy(shareUrl(screen, location.origin + location.pathname))}>{copied ? t('Copied') : t('Copy share URL')}</button>
-      <MenuButton name="screen-export" label={t('Export')} title={t('Export this screen as JSON: to the clipboard or to a file')}
+      <MenuButton name="screen-export" icon={<ExportIcon />} title={t('Export this screen as JSON: to the clipboard or to a file')}
         items={[{ key: 'json', label: t('Copy JSON') }, { key: 'file', label: t('File') }]} onPick={pick} />
       {shared && <button type="button" className={BTN} data-dismiss title={t('Dismiss: drop the shared screen without saving it')} onClick={onDismiss}>{t('Dismiss')}</button>}
       {children && <div className="contents" data-screen-actions>{children}</div>}

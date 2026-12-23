@@ -16,7 +16,7 @@ test('a card glows only when a new data version changed its numbers', async () =
   const { Card } = await import('./Card');
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
-  const draw = (key: string, version: string) => act(async () => { root.render(<Card id="movers" title="Movers" pulse={{ key, version }}><p>rows</p></Card>); });
+  const draw = (key: string, version: string) => act(async () => { root.render(<Card titleHint="h" id="movers" title="Movers" pulse={{ key, version }}><p>rows</p></Card>); });
   const frame = () => act(async () => { await new Promise((r) => setTimeout(r, 40)); });
   const glow = () => document.querySelector('[data-card="movers"]')!.getAttribute('data-pulse');
   await draw('a', 'v1');

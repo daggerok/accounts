@@ -4,7 +4,7 @@
 import { expect, test } from 'bun:test';
 import type { Position } from '../../shared/model';
 import type { Txn } from '../../shared/transactions';
-import { byStatus, calendarPayments, clampOffset, dayPayments, exDates, monthGrid, monthSums, openMonth, stats, stepMonth, yearMonths } from './dividend-calendar';
+import { byStatus, calendarPayments, clampOffset, dayPayments, exDates, monthGrid, monthSums, openMonth, stats, earliestOffset, exOnly, stepMonth, yearMonths } from './dividend-calendar';
 
 const pos = (symbol: string, extra: Partial<Position>): Position => ({ account: 'X00001111', kind: 'position', symbol, description: `Demo ${symbol}`, fields: {}, ...extra });
 const tx = (p: Partial<Txn>): Txn => ({ account: 'X00001111', date: '2026-12-10', mnemonic: 'DIV', cat: 'DV', sub: 'VP', dir: 'D', symbol: 'AAAA', qty: 0, net: 10, desc: 'DIVIDEND RECEIVED', cancelled: false, ...p } as Txn);
@@ -19,8 +19,8 @@ const ps: Position[] = [
 test('yearMonths: twelve months from this one, moved by the offset', () => {
   expect(yearMonths(today, 0)).toEqual(['2026-12', '2027-01', '2027-02', '2027-03', '2027-04', '2027-05', '2027-06', '2027-07', '2027-08', '2027-09', '2027-10', '2027-11']);
   expect(yearMonths(today, -12)[0]).toBe('2025-12');
-  expect(clampOffset(40)).toBe(12);
-  expect(clampOffset(-40)).toBe(-12);
+  expect(clampOffset(40, -12)).toBe(12);
+  expect(clampOffset(-40, -30)).toBe(-30);
 });
 
 test('declared is the pay date with the dividend of Fidelity, the later steps and an amount worked out are estimated', () => {
@@ -69,8 +69,6 @@ test('dayPayments sums each day of the month; stepMonth and openMonth stay in th
   expect(Array.from(d.keys())).toEqual(['2027-01-05']);
   expect(d.get('2027-01-05')!.usd).toBe(10);
   const months = yearMonths(today, 0);
-  expect(stepMonth('2026-12', -1, months)).toBe('2026-12');
-  expect(stepMonth('2026-12', 1, months)).toBe('2027-01');
   expect(openMonth(today, months)).toBe('2026-12');
   expect(openMonth(today, yearMonths(today, 6))).toBe('2027-06');
 });
@@ -85,4 +83,25 @@ test('ex dates: only those of Fidelity inside the period, summed across accounts
   expect(exDates(own, '2027-01-01', '2027-11-30')).toEqual([]);
   const paid = calendarPayments(own, [], numbers, today, '2026-12-01', '2027-04-30');
   expect(paid.map((p) => [p.date, p.usd, p.exDate])).toEqual([['2027-01-15', 20, '2026-12-28'], ['2027-04-15', 20, undefined]]);
+});
+
+test('stepMonth moves the period with the month and stops at the history and a year ahead', () => {
+  expect(stepMonth('2026-12', 1, '2026-12-21', 0, -30)).toEqual({ month: '2027-01', offset: 0 });
+  expect(stepMonth('2026-12', -1, '2026-12-21', 0, -30)).toEqual({ month: '2026-11', offset: -1 });
+  expect(stepMonth('2027-11', 1, '2026-12-21', 0, -30)).toEqual({ month: '2027-12', offset: 1 });
+  expect(stepMonth('2026-12', -1, '2026-12-21', 0, 0)).toEqual({ month: '2026-12', offset: 0 });
+  expect(stepMonth('2028-11', 1, '2026-12-21', 12, 0)).toEqual({ month: '2028-11', offset: 12 });
+});
+
+test('earliestOffset: the month of the first dividend of the shown accounts, 0 with none', () => {
+  const tx = (date: string, account: string) => ({ account, date, cat: 'DV', dir: 'D', mnemonic: 'DIV', symbol: 'AAAA', net: 1, desc: 'DIVIDEND RECEIVED', cancelled: false }) as unknown as Txn;
+  const rows = [tx('2025-06-10', 'X00001111'), tx('2020-01-10', 'X00009999')];
+  expect(earliestOffset(rows, new Set(['X00001111']), '2026-12-21')).toBe(-18);
+  expect(earliestOffset([], new Set(['X00001111']), '2026-12-21')).toBe(0);
+});
+
+test('exOnly: the ex dates of the month no payment carries', () => {
+  const e = (symbol: string, date: string) => ({ symbol, description: '', date });
+  const p = { symbol: 'AAAA', description: '', date: '2026-12-30', usd: 1, status: 'declared' as const, exDate: '2026-12-23' };
+  expect(exOnly([e('AAAA', '2026-12-23'), e('BBBB', '2026-12-28'), e('BBBB', '2027-01-02')], [p], '2026-12').map((x) => x.symbol)).toEqual(['BBBB']);
 });

@@ -1,4 +1,5 @@
 /// <reference lib="esnext" />
+import { rightCols } from '../app/head-align';
 import { useMemo } from 'react';
 import type { Account, Position } from '../../shared/model';
 import type { TypedColumn } from '../../shared/typed-columns';
@@ -21,7 +22,7 @@ import { TickerButton } from './TickerButton';
 // To you is the last column, on the right (owner 2026-11-24)
 // The total follows the filters: it sums the rows left
 interface DivRow { u: Upcoming; parts: PayoutPart[]; drip: Drip | null; one: Account | null; tax: SymbolTaxTag }
-const DIV_COLS = (rows: DivRow[]): (TypedColumn<DivRow> & HeadColumn)[] => [
+const DIV_COLS = (rows: DivRow[]): (TypedColumn<DivRow> & HeadColumn)[] => rightCols(['perShare', 'shares', 'drip', 'dripUsd', 'payout'], [
   { key: 'symbol', label: t('Symbol'), text: (r) => `${r.u.symbol} ${r.u.description}` },
   // every account that holds it, so an account's name finds its symbols
   { key: 'account', label: t('Account'), text: (r) => r.parts.map((p) => p.account.name).join(' ') },
@@ -35,8 +36,7 @@ const DIV_COLS = (rows: DivRow[]): (TypedColumn<DivRow> & HeadColumn)[] => [
   // how its dividends are taxed, the card's word (owner 2026-11-30: "why we dont see here what is qualified?"), a pick list
   { key: 'qualified', label: t('Qualified'), hint: t('How the dividends are taxed: qualified or not by the payments of this year, tax-free in a Roth account, likely when no payment was seen yet'), text: (r) => r.tax.text, choices: choicesOf(rows, (r) => r.tax.text) },
   { key: 'payout', label: t('To you'), text: (r) => usd(r.u.payout), value: (r) => r.u.payout },
-];
-
+]);
 export function DividendsTable({ rows, ps, accounts }: { rows: Upcoming[]; ps: Position[]; accounts: Account[] }) {
   // the rows are split by account once per list, not on every filter keystroke, over one symbol map (500 rows times
   // every account filtered all the securities again, ~30 ms a keystroke)
@@ -70,7 +70,7 @@ export function DividendsTable({ rows, ps, accounts }: { rows: Upcoming[]; ps: P
                   <td className="num text-right">{qty(r.shares)}</td>
                   <td className="num text-right">{drip ? <DripValue value={drip.shares} as="shares" /> : '--'}</td>
                   <td className="num text-right">{drip ? <DripValue value={drip.usd} as="usd" /> : '--'}</td>
-                  <td className="text-right">{r.paymentFrequency ?? ''}</td>
+                  <td>{r.paymentFrequency ?? ''}</td>
                   <td><QualifiedTag {...tax} /></td>
                   <td className="num text-right font-medium">{usd(r.payout)}</td>
                 </tr>

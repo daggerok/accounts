@@ -92,7 +92,7 @@ export function headColumns(items: readonly AccountSort[]): { column: AccountCol
  */
 // `shortOf`: a shorter name of an option for a narrow card (owner 2026-12-10: "My if there are no space"); the full name
 // from 38rem of the card's width, where the whole head fits on the title's line
-export function AccountsHead({ title, items, value, label, labelOf, shortOf, onChange }: { title: string; items: readonly AccountSort[]; value: AccountSort; label: string; labelOf: (v: AccountSort) => string; shortOf?: (v: AccountSort) => string | undefined; onChange: (v: AccountSort) => void }) {
+export function AccountsHead({ title, hint, items, value, label, labelOf, shortOf, onChange }: { title: string; hint: string; items: readonly AccountSort[]; value: AccountSort; label: string; labelOf: (v: AccountSort) => string; shortOf?: (v: AccountSort) => string | undefined; onChange: (v: AccountSort) => void }) {
   const columns = headColumns(items);
   const order = columns.flatMap((c) => c.items); // the radios stand in this order in the DOM
   const { stop, onKeyDown } = radioKeys(order, value, onChange);
@@ -111,7 +111,7 @@ export function AccountsHead({ title, items, value, label, labelOf, shortOf, onC
     // wide: a row of the table's grid, each option over its column; narrow: the title's line, the options wrap at its right
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-3 @xl:col-span-full @xl:grid @xl:grid-cols-subgrid @xl:gap-x-0" role="radiogroup" aria-label={label} onKeyDown={onKeyDown} data-accounts-head>
       <div className={`flex grow flex-wrap items-center gap-x-3 gap-y-2 @xl:gap-x-2 ${HEAD_PLACE.name}`}>
-        <CardTitle title={title} className="shrink-0" />
+        <CardTitle title={title} hint={hint} className="shrink-0" />
         {/* My order in the middle between the title and Value (owner 2026-12-10: "like in a middle and it would be fine"),
             wide at the right edge of the names' column (owner 2026-12-17: "My also should be aligned by right side") */}
         <div className="flex flex-1 justify-center @xl:justify-end">{track('name', columns.find((c) => c.column === 'name')?.items ?? [])}</div>

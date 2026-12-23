@@ -23,6 +23,8 @@ export const LineIcon = () => glyph(<path d="M2.5 11.5l3.5-4 3 2.5 4.5-6" stroke
 export const ChevronLeftIcon = () => glyph(<path d="M10 3.5L5.5 8l4.5 4.5" strokeLinejoin="round" />);
 export const ChevronDownIcon = () => glyph(<path d="M3.5 6L8 10.5 12.5 6" strokeLinejoin="round" />);
 export const ChevronRightIcon = () => glyph(<path d="M6 3.5L10.5 8 6 12.5" strokeLinejoin="round" />);
+/** two arrows, up and down: an order, at the size of a pill's letters (the sort chip of ui/FoldPills.tsx) */
+export const SortGlyph = () => glyph(<path d="M5 3v10M2.5 10.5 5 13l2.5-2.5M11 13V3M8.5 5.5 11 3l2.5 2.5" strokeLinejoin="round" />);
 /** two candles, one filled, each with its wick (the Candles view of a balance chart) */
 export const CandlesIcon = () => glyph(<><path d="M5 2.5V5M5 10v3.5M11 2.5v2.2M11 9.8v3.7" /><rect x="3.4" y="5" width="3.2" height="5" rx="0.4" fill="currentColor" stroke="none" /><rect x="9.6" y="4.7" width="2.8" height="5.1" rx="0.4" strokeWidth="1.3" /></>);
 export const ArrowUpIcon = () => svg(<><path d="M12 19V5" /><path d="M5 12l7-7 7 7" /></>);
@@ -35,6 +37,8 @@ export const CloseIcon = () => svg(<path d="M18 6 6 18M6 6l12 12" />);
  * the word in the tooltip); Import is the same tray with the arrow up; the same drawings as fundamentals ui/icons.tsx */
 export const ExportIcon = () => svg(<><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" /></>);
 export const ImportIcon = () => svg(<><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M17 8l-5-5-5 5" /><path d="M12 3v12" /></>);
+/** back to the list this one was opened from */
+export const BackIcon = () => svg(<><path d="M19 12H5" /><path d="M12 19l-7-7 7-7" /></>);
 /** done (Copied) */
 export const CheckIcon = () => svg(<path d="M5 12.5l4.5 4.5L19 7.5" />);
 /** settings sliders: a control that configures what a view shows (the positions columns) */

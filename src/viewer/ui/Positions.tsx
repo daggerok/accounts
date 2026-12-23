@@ -157,7 +157,7 @@ const Cols = memo(function Cols({ cols, phone, needs }: { cols: { key: string; l
 // columns (new with the language too), the sort, the filters or the counts change
 const PositionsHead = memo(function PositionsHead({ cols, control, tableWidth, phone, needs, shown, total, narrowed, showCols, colsButton, onCols }: { cols: Col[]; control: TableControl; tableWidth: number; phone: number; needs: Needs; shown: number; total: number; narrowed: boolean; showCols: boolean; colsButton: React.RefObject<HTMLButtonElement | null>; onCols: (open: boolean) => void }) {
   const head: HeadColumn[] = [{ key: SYMBOL, label: t('Symbol'), wrap: true }];
-  cols.forEach((c) => head.push({ key: c.key, label: c.label, hint: c.hint, full: c.full, noFilter: c.noFilter, center: c.center, choices: c.choices, match: c.match, levels: c.levels, computed: c.computed, examples: c.examples }));
+  cols.forEach((c) => head.push({ key: c.key, label: c.label, hint: c.hint, full: c.full, noFilter: c.noFilter, center: c.center, right: !c.text, choices: c.choices, match: c.match, levels: c.levels, computed: c.computed, examples: c.examples }));
   return (
     <table className={`pos-table border-separate border-spacing-0 text-sm ${phone ? 'compact' : ''}`} style={{ tableLayout: 'fixed', width: tableWidth, minWidth: '100%' }}>
       <Cols cols={cols} phone={phone} needs={needs} />
@@ -359,7 +359,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
       </> }));
       secs.forEach((p) => { const trade = tradeOf(trades, p); out.push({ key: `${at}-${p.symbol}`, cls: trade ? 'traded-today' : '', cells: () => <>
         <td><div className="flex items-center gap-1 font-semibold"><TickerButton symbol={p.symbol} p={p} className="min-w-0 truncate" />{trade && <TradeChips trade={trade} symbol={p.symbol} />}</div><CellScroll className="text-xs text-muted">{p.description}</CellScroll></td>
-        {cols.map((c) => <td key={c.key} className={c.center ? '!px-0 !text-center' : undefined}>{c.cell(p)}</td>)}
+        {cols.map((c) => <td key={c.key} className={c.center ? '!px-0 !text-center' : c.text ? '!text-left' : undefined}>{c.cell(p)}</td>)}
       </> }); });
       if (!narrowed) own.filter((p) => p.kind === 'pending').forEach((p) => out.push({ key: `${at}-p`, cls: '', cells: () => <><td>{t('Pending activity')}</td>{cols.map((c) => <td key={c.key}>{c.key === 'currentValue' ? signedUsd(p.currentValue) : ''}</td>)}</> }));
     };

@@ -20,7 +20,7 @@ export function ClosedHeadCard({ count, totals, kind, onKind, query, onQuery, fr
 }) {
   return (
     <>
-      <CardHead title={t('Closed')}
+      <CardHead title={t('Closed')} hint={t('The positions you closed in the chosen period, with the total short-term and long-term gain. Open a line to see its lots')}
         lead={<>
           <span className="h-4 w-4 text-muted" aria-hidden><FilterIcon /></span>
           <label className="flex h-7 items-center gap-1.5 rounded-md border border-slate-300 px-2 text-xs dark:border-slate-600">

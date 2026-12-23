@@ -4,7 +4,7 @@ import { Tickers } from './Tickers';
 import { cardDistance } from '../app/ranges-view';
 import { ACCOUNT_SORTS, glLastOf, sortAccounts, type AccountSort } from '../app/account-order';
 import { accountsTotal, movers, ofKind } from '../app/derive';
-import { payoutTotal, sortDividends, upcomingEarnings, yieldNote, DIV_CHIPS, DIV_WINDOWS, DIV_WHEN, PAST_WINDOWS, windowStart, divChips, divSizeOf, setDivSize, toggleDivChip, type DivChip } from '../app/dividends';
+import { payoutTotal, sortDividends, upcomingEarnings, yieldNote, windowStart } from '../app/dividends';
 import { type MedianSpan } from '../app/income';
 import { MOVERS_MAX, accountBetas, portfolioBeta, dividendsView, incomeView, summaryBase } from '../app/summary';
 import { PnlRows } from './BalanceChart';
@@ -16,7 +16,6 @@ import { animate } from './animate';
 import { memo, useMemo } from 'react';
 import { Toggle } from './Toggle';
 import { KindFilter } from './KindFilter';
-import { OrderPills, Pills } from './Pills';
 import { useFitRows } from './useFitRows';
 import { AccountBeta, AccountsBetaCell } from './BetaBreakdown';
 import { GainLoss } from './GainLoss';
@@ -30,7 +29,7 @@ import { AllocationCard } from './AllocationCard';
 import { EarningsRows } from './EarningsRows';
 import { DividendsTable } from './DividendsTable';
 import { RangeTable } from './RangeTable';
-import { prefs, setPrefs } from '../app/prefs';
+import { setPrefs } from '../app/prefs';
 import { usePrefs, useStore } from './useStore';
 import { transactions } from '../app/data';
 import { taxLines, type IncomeTax } from '../app/income-tax';
@@ -47,6 +46,8 @@ import { pulseKey, type PulseMark } from '../app/pulse';
 import { Empty } from './Empty';
 import { FillBar } from './FillBar';
 import { HeadGroup } from './HeadGroup';
+import { upcomingControls } from './UpcomingControls';
+import { PHONE_QUERY, useMedia } from './useMedia';
 import { lang, t } from '../app/i18n';
 import { maskAccount, pct, qty, signedUsd, siteDate, usd, usd0 } from '../app/format';
 import { TickerButton } from './TickerButton';
@@ -71,9 +72,10 @@ const INCOME_TILE = (): Record<MedianSpan, IncomeWords> => ({
 // which draws App again, does not draw the cards again; the saved choices are read field by field (usePrefs, review RE2); each part of the numbers is worked out
 // again only when its own inputs change (app/summary.ts)
 // `rest`: only the cards the Combined Summary cannot combine (Movers, Dividends, Income, Near a 52-week high or low, Sweeps), under it
-export const Summary = memo(function Summary({ ds, accounts, title, titleHint, today, rest }: { ds: Dataset; accounts: Account[]; title: string; titleHint?: string; today: string; rest?: boolean }) {
+export const Summary = memo(function Summary({ ds, accounts, title, titleHint, today, rest }: { ds: Dataset; accounts: Account[]; title: string; /** which account it is, when one is shown */ titleHint?: string; today: string; rest?: boolean }) {
   // the words follow the language on their own: App drawing again no longer draws this
   useStore(lang);
+  const phone = useMedia(PHONE_QUERY);
   const pr = usePrefs('accountSort', 'dividendsOf', 'dividendsPastWindow', 'dividendsSize', 'dividendsSort', 'dividendsWhen', 'dividendsWindow', 'incomeOf', 'incomeSpans', 'moversBy', 'moversOf', 'rangeBy', 'rangeOf', 'trCheck');
   const txns = useStore(transactions);
   const { tot, ps, n52, sectors, types, balance } = useMemo(() => summaryBase(ds, accounts), [ds, accounts]);
@@ -93,6 +95,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
   const [moversBox, moversN] = useFitRows(5, MOVERS_MAX, 2, `${pr.moversBy}-${pr.moversOf}-${moverPs.length}`, 2);
   const m = useMemo(() => movers(moverPs, moversN, pr.moversBy), [moverPs, moversN, pr.moversBy]);
   const mBig = useMemo(() => movers(moverPs, Infinity, pr.moversBy), [moverPs, pr.moversBy]);
+  const accountsHint = t("Each shown account with its value, today's and total gain or loss and its beta, and all of them together at the bottom. A column head sorts by it; a tap on a beta shows where it comes from");
   const sortName: Record<AccountSort, string> = { mine: t('My order'), value: t('Value'), todayUsd: t("Today's $"), todayPct: t("Today's %"), totalUsd: t('Total $'), totalPct: t('Total %'), beta: 'β' };
   const betas = useMemo(() => accountBetas(ps, accounts, ds.betas), [ps, accounts, ds.betas]);
   const shownAccounts = useMemo(() => sortAccounts(accounts, pr.accountSort, (n) => betas.get(n)?.beta ?? undefined), [accounts, pr.accountSort, betas]);
@@ -118,24 +121,10 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
   const pastArgs = [txns?.rows ?? [], accounts, ps, pr.dividendsOf, pastFrom, today, pastBy(pr.dividendsSort), symbolSide] as const;
   const pastRows = useMemo(() => (past ? sortPaid(paidDividends(...pastArgs), pr.dividendsSort, today) : []), [past, ...pastArgs, pr.dividendsSort]);
   const pastTax = useMemo(() => (past ? paidTax(...pastArgs) : []), [past, ...pastArgs]);
-  const divChipName: Record<DivChip, string> = { size: t('Dividends'), frequency: t('Frequency'), exDate: t('Ex. date'), payDate: t('Payout date') };
-  const divSize = divSizeOf(pr.dividendsSort, pr.dividendsSize);
-  // the order pills: on their own line in the card, and in the full view before the periods (owner 2026-11-27: "we must
-  // have them to see to the left before existing chips"); there the table keeps this order until a column is sorted
-  // Dividends is one order chip (derive.ts DivChip); the line under the title's: how far ahead (a choice of one) on the
-  // left, the order chips on the right (owner 2026-12-01: "intervals move below"); the unit $ or % is the % $ switch by ⤢
-  const divOrder = (className: string) => (
-    <div className={`flex flex-wrap items-center justify-between gap-2 ${className}`} data-div-order>
-      {/* how far: ahead MTD 1M QTD 1Q (to the end of the month or quarter), back MTD 1M QTD 1Q (from its start); each side keeps its own (Upcoming or Past is by the title) */}
-      <div className="flex flex-wrap items-center gap-2" data-div-when>
-        {past
-          ? <Pills items={PAST_WINDOWS} value={pr.dividendsPastWindow} label={t('Dividends since')} labelOf={(w) => w} onChange={(w) => animate(() => setPrefs({ dividendsPastWindow: w }))} />
-          : <Pills items={DIV_WINDOWS} value={pr.dividendsWindow} label={earn ? t('Earnings dates until') : t('Ex-dividend dates until')} labelOf={(w) => w} onChange={(w) => animate(() => setPrefs({ dividendsWindow: w }))} />}
-      </div>
-      {!earn && <OrderPills items={DIV_CHIPS} value={divChips(pr.dividendsSort)} label={t('Sort dividends by')} labelOf={(k) => divChipName[k]} className="ml-auto justify-end"
-        onToggle={(k) => animate(() => { const p = prefs.get(); setPrefs({ dividendsSort: toggleDivChip(p.dividendsSort, k, divSizeOf(p.dividendsSort, p.dividendsSize)) }); })} />}
-    </div>
-  );
+  // the card's controls, placed for the screen (ui/UpcomingControls.tsx): the order chips and the periods on a line of the
+  // card and before the periods in the full view (owner 2026-11-27: "we must have them to see to the left"), where the
+  // table keeps this order until a column is sorted
+  const divControls = upcomingControls({ when: pr.dividendsWhen, window: pr.dividendsWindow, pastWindow: pr.dividendsPastWindow, of: pr.dividendsOf, sorts: pr.dividendsSort, size: pr.dividendsSize }, phone);
   // how each ticker's dividends were taxed this year, and the year's dollars of the shown accounts (shared/tax.ts)
   // the word after a ticker, the same rule as the ⤢ table's Qualified column (useSymbolTax)
   const symbolTaxOf = useSymbolTax(accounts, ps);
@@ -156,7 +145,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
       {/* each card is placed in a column by its id and the column count alone, never by a height (ui/SummaryColumns.tsx) */}
       {/* the balance with Today and the P&L lines on the left, the facts on the right (ui/BalanceCard.tsx); every P&L sets
           the deposits and transfers aside (app/pnl.ts; owner 2026-11-30: "no needs to see a balance change Fidelity") */}
-      {!rest && <Placed id="balance"><BalanceCard id="balance" head="fidelity" pulse={mark(tot.balance, tot.todayGl, tot.cash)} title={title} titleHint={titleHint}
+      {!rest && <Placed id="balance"><BalanceCard id="balance" titleHint={[titleHint, t("The balance of the shown Fidelity accounts, today's change, the all-time result split into dividends and growth, and the cash. The chart shows the balance over the period you pick under it: deposits are part of the line, it is not a return")].filter(Boolean).join('\n')} head="fidelity" pulse={mark(tot.balance, tot.todayGl, tot.cash)} title={title}
         series={balance} flows={flows} exact={exact} read={read} today={today} value={usd(tot.balance)}
         lines={<>
           <PnlRows series={balance} flows={flows} exact={exact} read={read} />
@@ -173,8 +162,8 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
 
       {/* the Funds Stocks chips in the middle, the % $ switch by ⤢: a choice of one and a set of chips stand apart, the
           same on Upcoming dividends (owner 2026-12-01: "separate options and multiselections", "switch these buttons groups") */}
-      <Placed id="movers"><Card id="movers" pulse={mark(m.top.map((p) => [p.symbol, p.lastPrice]), m.bottom.map((p) => [p.symbol, p.lastPrice]))} title={t('Top & bottom movers')}
-        lead={<HeadGroup place="middle" name="movers-of"><KindFilter value={pr.moversOf} label={t('Movers of')} onChange={(v) => animate(() => setPrefs({ moversOf: v }))} /></HeadGroup>}
+      <Placed id="movers"><Card id="movers" titleHint={t('Your positions that moved most today, the best on top and the worst under them. Funds and Stocks choose what is ranked, % or $ how it is ranked; the expand icon lists more')} pulse={mark(m.top.map((p) => [p.symbol, p.lastPrice]), m.bottom.map((p) => [p.symbol, p.lastPrice]))} title={t('Top & bottom movers')}
+        lead={<HeadGroup place="middle" phone="share" name="movers-of"><KindFilter value={pr.moversOf} label={t('Movers of')} onChange={(v) => animate(() => setPrefs({ moversOf: v }))} /></HeadGroup>}
         tools={<Toggle value={pr.moversBy} label={t('Sort movers by')} a={{ value: 'pct', text: '%', title: t('Movers by %') }} b={{ value: 'usd', text: '$', title: t('Movers by $') }}
           onChange={(v) => animate(() => setPrefs({ moversBy: v }))} />} expand={(
         <div className="grid min-h-0 flex-1 gap-6 md:grid-cols-2 md:grid-rows-[minmax(0,1fr)]"><div className="flex min-h-0 flex-col"><h3 className="mb-1 text-sm font-semibold gain">{t('Top')}</h3><MoversBig list={mBig.top} by={pr.moversBy} pin="left" /></div><div className="flex min-h-0 flex-col"><h3 className="mb-1 text-sm font-semibold loss">{t('Bottom')}</h3><MoversBig list={mBig.bottom} by={pr.moversBy} pin="right" /></div></div>
@@ -184,9 +173,9 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
 
       {/* the order options are the table's column heads, each over the column it sorts, the title at the left (owner
           2026-12-09: "lets implement our options as table headers"; until then one row of pills right of the title) */}
-      {!rest && <Placed id="accounts"><Card id="accounts" ownHead pulse={mark(allAccounts && [allAccounts.balance, allAccounts.todayGl, allAccounts.totalGl], shownAccounts.map((a) => [a.number, a.balance, a.todayGl, a.totalGl]))} title={t('Accounts')}>
+      {!rest && <Placed id="accounts"><Card id="accounts" titleHint={accountsHint} ownHead pulse={mark(allAccounts && [allAccounts.balance, allAccounts.todayGl, allAccounts.totalGl], shownAccounts.map((a) => [a.number, a.balance, a.todayGl, a.totalGl]))} title={t('Accounts')}>
         <AccountsTable>
-          <AccountsHead title={t('Accounts')} items={ACCOUNT_SORTS} value={pr.accountSort} label={t('Sort accounts by')} labelOf={(k) => sortName[k]} shortOf={(k) => (k === 'mine' ? t('My') : undefined)}
+          <AccountsHead title={t('Accounts')} hint={accountsHint} items={ACCOUNT_SORTS} value={pr.accountSort} label={t('Sort accounts by')} labelOf={(k) => sortName[k]} shortOf={(k) => (k === 'mine' ? t('My') : undefined)}
             onChange={(k) => animate(() => setPrefs({ accountSort: k }))} />
           {/* the account's beta from its positions' sizes, the right-most column (owner 2026-11-25); 1.17β with the covered
               share under it instead of the word Beta (owner 2026-11-26), a click opens where it comes from */}
@@ -207,23 +196,16 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
 
       {/* like Movers (owner 2026-12-01: "this is inconsistent"): Funds Stocks in the middle, the % $ switch of the Dividends
           order chip by ⤢, how far ahead on the line below (MTD by default) */}
-      <Placed id="dividends"><Card id="dividends" pulse={past ? markTx(pastRows.map((r) => [r.u.symbol, r.u.payout, r.due])) : earn ? mark(earns.map((p) => [p.symbol, p.earningsOn])) : mark(divs.map((p) => [p.symbol, p.payout, p.exDate]))} title={t('Upcoming')}
-        lead={<>
-          {/* Upcoming or Past right after the title (owner 2026-12-02; 2026-12-03: "upcomming / past is wrongly
-              implemented", "use Dividends and then put this Upcommin / past option"): the title stays one word */}
-          <Pills items={DIV_WHEN} value={pr.dividendsWhen} label={t('Kind of upcoming events')} labelOf={(w) => (w === 'past' ? t('Paid dividends') : w === 'earnings' ? t('Earnings') : t('Dividends'))}
-            onChange={(w) => animate(() => setPrefs({ dividendsWhen: w }))} />
-          <HeadGroup place="middle" name="div-of"><KindFilter value={pr.dividendsOf} label={t('Ex-dividend dates of')} onChange={(v) => animate(() => setPrefs({ dividendsOf: v }))} /></HeadGroup>
-        </>}
-        tools={earn ? undefined : <Toggle value={divSize === 'yield' ? 'pct' : 'usd'} label={t('Dividends in')} a={{ value: 'pct', text: '%', title: t('Dividends in %') }} b={{ value: 'usd', text: '$', title: t('Dividends in $') }}
-          onChange={(v) => animate(() => { const k = v === 'pct' ? 'yield' : 'payout'; const p = prefs.get(); setPrefs({ dividendsSize: k, dividendsSort: setDivSize(p.dividendsSort, k) }); })} />}
-        bigTools={divOrder('')}
+      <Placed id="dividends"><Card id="dividends" titleHint={t('What the held securities pay or report next, or what they paid already: pick Dividends, Earnings or Paid dividends and how far to look. The order chips sort the list, the expand icon opens the table with every number')} pulse={past ? markTx(pastRows.map((r) => [r.u.symbol, r.u.payout, r.due])) : earn ? mark(earns.map((p) => [p.symbol, p.earningsOn])) : mark(divs.map((p) => [p.symbol, p.payout, p.exDate]))} title={t('Upcoming')}
+        lead={divControls.lead}
+        tools={divControls.tools}
+        bigTools={divControls.line('')}
         expand={past ? <PastDividends rows={pastRows} tax={pastTax} taxTag={taxTag} since={pastFrom} /> : earn ? <EarningsRows rows={earns} today={today} /> : <DividendsTable rows={divs} ps={divPs} accounts={shownAccounts} />}>
         {/* the order on its own line under the title's line (owner 2026-11-27: the periods and the kinds stay beside the
             title as they were, this line goes right under them): Dividends $ on the right is the default; several may
             be chosen, the next one orders what the first left equal. It stays with no dividends in the window, like ⤢
             (owner 2026-11-30: every control always shown, "so our plates will jump less") */}
-        {divOrder('mb-1')}
+        {divControls.line('mb-1')}
         {past ? <PastDividends rows={pastRows} tax={pastTax} n={divsN} box={divsBox} taxTag={taxTag} since={pastFrom} /> : earn ? (earns.length ? <EarningsRows rows={earns} today={today} n={divsN} box={divsBox} /> : <Empty text={t('No earnings dates until {date}', { date: siteDate(divsUntil) })} />) : divs.length ? (
           <>
           <div ref={divsBox} className="flex flex-col divide-y divide-slate-100 dark:divide-slate-800">
@@ -258,8 +240,8 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
           is `--` and the bar an empty track until the transactions history is read; the total is the dividends from each
           position's pay date stepped by its frequency (incomeIn); Fidelity's own annual estimate in the bottom line */}
       {/* above Income (owner 2026-12-19: "move near 52w plate above income"; before that under Income, owner 2026-12-02: "move Near a 52-week high or low below Income") */}
-      <Placed id="near52"><Card id="near52" pulse={mark(near.highs.map((p) => p.symbol), near.lows.map((p) => p.symbol))} title={t('Near a 52-week high or low')}
-        lead={<HeadGroup place="middle" name="range-of"><KindFilter value={pr.rangeOf} label={t('52-week window of')} onChange={(v) => animate(() => setPrefs({ rangeOf: v }))} /></HeadGroup>}
+      <Placed id="near52"><Card id="near52" titleHint={t('Held securities within 3% of their 52-week high (green) or low (red), with the distance in % or $. Funds and Stocks narrow the list; the expand icon opens the ranges as a table')} pulse={mark(near.highs.map((p) => p.symbol), near.lows.map((p) => p.symbol))} title={t('Near a 52-week high or low')}
+        lead={<HeadGroup place="middle" phone="share" name="range-of"><KindFilter value={pr.rangeOf} label={t('52-week window of')} onChange={(v) => animate(() => setPrefs({ rangeOf: v }))} /></HeadGroup>}
         tools={<Toggle value={pr.rangeBy} label={t('Range distance in')} a={{ value: 'pct', text: '%', title: t('Range distance in %') }} b={{ value: 'usd', text: '$', title: t('Range distance in $') }}
           onChange={(v) => animate(() => setPrefs({ rangeBy: v }))} />}
         expand={<RangeTable highs={near.highs} lows={near.lows} by={pr.rangeBy} />}>
@@ -276,7 +258,7 @@ export const Summary = memo(function Summary({ ds, accounts, title, titleHint, t
           2026-12-01: "Multiselections MTD/M QTD/Q YTD/Y chips so we will control what we wanna see", "these should be
           viewed separately ... in a middle"); on a phone a line of their own under the title's, at the right edge like
           every line of chips */}
-      <Placed id="income"><Card id="income" pulse={markTx(incM, incQ, incY)} title={t('Income')}
+      <Placed id="income"><Card id="income" titleHint={t("Dividends and interest of the month, the quarter and the year: what was received so far of what is expected in the whole period, with a bar for the received share. The expected total is received plus still to come at today's holdings")} pulse={markTx(incM, incQ, incY)} title={t('Income')}
         lead={<SpanPills place="middle" value={pr.incomeSpans} of={INCOME_SPANS} labelOf={(s) => INCOME_NAME()[s] ?? s} label={t('Time spans of the card')} onChange={(v) => animate(() => setPrefs({ incomeSpans: v }))} />}
         tools={<KindFilter value={pr.incomeOf} label={t('Income of')} onChange={(v) => animate(() => setPrefs({ incomeOf: v }))} />}>
         {/* the shown tiles side by side in equal columns, every line of a tile level with the same line of the others

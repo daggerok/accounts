@@ -15,7 +15,7 @@ import { Card } from './Card';
 // `sources`, `source`, `progress`: the sources of the scope for the Line | Candles view and how far the daily 401k table
 // is (ui/BalanceChart.tsx), the same in the card and in ⤢; the title names the scope, a new one resets the chart's zoom
 export function BalanceCard({ id, head, title, titleHint, pulse, value, lines, facts, series, of, flows, exact, empty, tall, extra, sources, source, today, progress, read }: {
-  id: string; head: string; title: string; titleHint?: string; pulse: PulseMark;
+  id: string; head: string; title: string; titleHint: string; pulse: PulseMark;
   value: string; lines: ReactNode; facts: ReactNode;
   series: Point[]; of?: PeriodPref; flows: Flows; exact?: Exact; empty?: string; tall?: number; extra?: ReactNode;
   sources?: readonly FlowSource[]; source?: string; today?: string; progress?: DaysProgress | null; read?: boolean;

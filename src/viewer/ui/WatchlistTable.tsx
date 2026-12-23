@@ -27,7 +27,7 @@ const COLS = (): Col[] => {
   return [
     { key: 'symbol', label: t('Symbol'), hint: t('The ticker; a click opens its window'), text: (v) => v.row.symbol },
     { key: 'name', label: t('Name'), hint: t('The name of the security'), text: (v) => v.row.name },
-    { key: 'marketCap', label: t('Market cap'), hint: t('Market capitalization, from Fidelity; empty when it gives none, often for funds'), text: (v) => (v.row.marketCap !== undefined ? bigUsd(v.row.marketCap) : capMoney(v.row.marketCapText)), value: (v) => v.row.marketCap ?? parseCellValue(capMoney(v.row.marketCapText), 'currency'), namedRanges: MARKET_CAP_RANGES },
+    { key: 'marketCap', label: t('Market cap'), hint: t('Market capitalization, from Fidelity; empty when it gives none, often for funds'), text: (v) => (v.row.marketCap !== undefined ? bigUsd(v.row.marketCap) : capMoney(v.row.marketCapText)), value: (v) => v.row.marketCap ?? parseCellValue(capMoney(v.row.marketCapText), 'currency'), namedRanges: MARKET_CAP_RANGES, right: true },
     { key: 'dividends', label: t('Dividends'), hint: t('How the dividends of the ticker are taxed'), text: (v) => v.tax?.text ?? '' },
     { key: 'type', label: t('Type'), hint: t('ETF, stock or other, by the security type of Fidelity'), text: (v) => type[v.row.kind], allowed: ['string'] },
     { key: 'accounts', label: t('Accounts'), hint: t('The shown accounts that hold the ticker'), text: (v) => v.row.accounts.join(', ') },
@@ -51,7 +51,7 @@ export function WatchlistTable({ rows }: { rows: WatchView[] }) {
               <td className="num text-right">{r.marketCapText ?? ''}</td>
               <td>{tax ? <QualifiedTag {...tax} /> : ''}</td>
               <td>{type[r.kind]}</td>
-              <td className="text-right text-slate-600 dark:text-slate-300">{r.accounts.join(', ')}</td>
+              <td className="text-slate-600 dark:text-slate-300">{r.accounts.join(', ')}</td>
             </tr>
           ))}
           {table.rows.length === 0 && <tr><NoMatch span={cols.length} /></tr>}

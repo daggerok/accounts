@@ -52,7 +52,7 @@ export function DividendQuality({ positions, holdings }: { positions: Position[]
   const criteria = useFeed(CRITERIA, paysStock, held);
   const q = useMemo(() => dividendQuality(holdings, (s) => factsOf(s, dps, criteria)), [holdings, dps, criteria]);
   return (
-    <Card id="divan-quality" title={t('Dividend quality')}
+    <Card id="divan-quality" titleHint={t('Dividend growth, payout ratio and years of growth of your stocks, weighted by annual dividend income. Funds are not counted; each number says what part of the income it covers, the expand icon shows stock by stock')} title={t('Dividend quality')}
       expand={q.rows.length ? (
         <div className="flex flex-col gap-4">
           <Figures q={q} />

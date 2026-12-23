@@ -22,7 +22,7 @@ export function AllocationCard({ id, tabs, pulse }: { id: string; tabs: Allocati
   const tab = tabs.find((x) => x.key === key)!;
   const nameOf = (k: string) => tabs.find((x) => x.key === k)!.name;
   return (
-    <Card id={id} pulse={pulse} title={t('Allocation')}
+    <Card id={id} titleHint={t('How the value splits by the cut of the chosen tab, such as sector or security type: each slice with its share and dollars. The icon switches between a donut and bars, the expand icon opens the table')} pulse={pulse} title={t('Allocation')}
       lead={<Pills items={keys} value={key} label={t('Allocation by')} labelOf={nameOf} onChange={(k) => animate(() => setPrefs({ allocTab: { ...prefs.get().allocTab, [id]: k } }))} />}
       tools={<ViewSwitch id={id} />} expand={<AllocationBig id={id} slices={tab.slices} />}>
       <Allocation id={id} slices={tab.slices} />

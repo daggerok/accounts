@@ -9,21 +9,23 @@ import { DataTable, type DataColumn } from './DataTable';
 import { rowColor } from './Donut';
 import { Empty } from './Empty';
 import { ExportButton } from './ExportButton';
+import { BackIcon } from './icons';
+import { ToolButton } from './ToolButton';
 import { HoldingsDonut } from './HoldingsDonut';
 import { useStore } from './useStore';
 import { useTypedTable } from './useTypedTable';
 
-// One category of the Categories page opened (owner 2026-12-21, after Snowball): "Portfolio / <Category>" with a Back
-// button, the donut over the category's securities and a row each: ticker, shares, Value over Invested, Gain and the
+// One category of the Categories page opened (owner 2026-12-21, after Snowball): the category's name (owner 2026-12-22, no
+// "Portfolio /") with a Back button, the donut over the category's securities and a row each: ticker, shares, Value over Invested, Gain and the
 // share inside the category with a bar in the donut's colour. The grouping is app/categories.ts members(), this only draws
 export function CategoryDetail({ name, rows, onBack, onExport }: { name: string; rows: MemberRow[]; onBack: () => void; onExport: () => void }) {
-  const back = <button type="button" className="text-xs text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white" onClick={onBack} data-categories-back>← {t('Back')}</button>;
   return (
     <CardRow cols="lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" page="category-detail" pageValue={name} className={PAGE_END}>
-      <Card id="category-donut" title={name}>
+      <Card id="category-donut" titleHint={t('The securities of this category and the share each one has inside it')} title={name}>
         {rows.length ? <HoldingsDonut slices={rows.map((r) => ({ name: r.symbol, value: r.value, pct: r.pct }))} /> : <Empty text={t('No securities in this category')} name="category" />}
       </Card>
-      <Card id="category-rows" title={`${t('Portfolio')} / ${name}`} lead={back} tools={rows.length ? <ExportButton name="categories" onClick={onExport} /> : undefined}>
+      <Card id="category-rows" title={name} titleHint={t('The securities of this category in the shown accounts: shares, value over what you invested, gain, the share inside the category and the annual dividends. Sort and filter by the column heads; the arrow goes back to all categories')}
+        tools={<><ToolButton name="categories-back" icon={<BackIcon />} label={t('Back')} onClick={onBack} />{rows.length ? <ExportButton name="categories" onClick={onExport} /> : null}</>}>
         {rows.length ? (
           <MemberTable rows={rows} />
         ) : <Empty text={t('No securities in this category')} name="category" />}

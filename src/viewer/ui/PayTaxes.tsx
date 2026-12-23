@@ -65,7 +65,7 @@ export function PayCard({ year, pills }: { year: string; pills?: readonly string
     ? <Pills items={pills} value={year} label={t('Tax year')} labelOf={(y) => y} onChange={(y) => animate(() => setPrefs({ taxYear: y }))} />
     : undefined;
   return (
-    <Card id="tax-pay" title={t('ADP Workforce pay')} tools={tools}>
+    <Card id="tax-pay" titleHint={t('The year-to-date lines of the newest ADP pay statement of the year: wages, each tax withheld, the 401(k) and other pre-tax money')} title={t('ADP Workforce pay')} tools={tools}>
       {v.pay
         ? <p className="text-xs text-muted" data-pay-as-of>{t('YTD to the pay date {day}, {n} pay dates in {year}', { day: siteDate(v.pay.readPayDate), n: v.pay.payDates, year })}</p>
         : <Empty text={t('No ADP pay statement of {year} yet', { year })} name="tax-pay" />}

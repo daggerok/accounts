@@ -122,6 +122,12 @@ html[data-keys] .tb:focus-visible,html[data-keys].dark .tb:focus-visible{color:v
 .tb.accent,.dark .tb.accent{background:var(--brand-soft);color:var(--brand)}
 .slide-wrap{display:grid;grid-template-rows:0fr;transition:grid-template-rows .35s cubic-bezier(.4,0,.2,1),opacity .25s ease-out;opacity:0;overflow:hidden}
 .slide-wrap.open{grid-template-rows:1fr;opacity:1}
+/* a fold strip slides out of its chip sideways (ui/FoldPills.tsx): shown from the chip's side, the card does not move;
+   the 8 px outside the box keep its shadow */
+.fold-strip{opacity:0;pointer-events:none;transition:clip-path .2s cubic-bezier(.4,0,.2,1),opacity .15s ease-out}
+.fold-strip[data-side=right]{clip-path:inset(-8px 100% -8px -8px)}
+.fold-strip[data-side=left]{clip-path:inset(-8px -8px -8px 100%)}
+.fold-strip[data-open=yes]{opacity:1;pointer-events:auto;clip-path:inset(-8px)}
 .slide-inner{overflow:hidden;min-height:0}
 /* the Settings panel (ui/SlidePanel.tsx) opens by a clip and a fade, not by animating its height: nothing under it is laid out
    again while it moves. Closed it is clipped away, see-through and 0 high (after the motion, so the page gets no room from
@@ -144,6 +150,7 @@ html[data-keys] .tb:focus-visible,html[data-keys].dark .tb:focus-visible{color:v
 @media (prefers-reduced-motion:reduce){.footer-fade::before{transition:none}}
 @media (min-width:1024px){.panel-halo,.footer-fade{--halo:1.5rem}}
 @media (prefers-reduced-motion:reduce){.slide-wrap{transition:none}}
+@media (prefers-reduced-motion:reduce){.fold-strip{transition:none}}
 /* the tooltip of "How it is computed" (ui/HowCheck.tsx) fades in at its line */
 .how-tip{animation:how-tip-in .18s ease-out}
 @keyframes page-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
