@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference types="node" />
 /// <reference lib="esnext" />
-// The Categories page on made-up positions: the Portfolio donut, the table with value over invested, the gain colours and
+// The Categories page on made-up positions: the Allocation donut, the table with value over invested, the gain colours and
 // the share bars, the Change pills (Sector, Security type) and the Export button
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
@@ -38,8 +38,10 @@ test('the donut, the table rows with their gain colour, the cut pills and Export
   roots.push(root);
   await act(async () => root.render(<Categories ds={ds} accounts={[demo]} today="2026-12-20" />));
   expect(q('[data-card="categories-portfolio"] [data-donut]')).not.toBeNull();
+  expect(q('[data-card="categories-portfolio"] h2')!.textContent).toBe('Allocation');
+  expect(q('[data-card-row="categories"]')!.className).toContain('items-start'); // each card its own height
   const rows = Array.from(document.querySelectorAll('[data-categories-table] tbody tr'));
-  expect(rows.map((r) => r.getAttribute('data-row-key'))).toEqual(['Technology', 'Other', 'Utilities']);
+  expect(rows.map((r) => r.getAttribute('data-row-key'))).toEqual(['Technology', 'Funds', 'Utilities']);
   expect(rows[0]!.textContent).toContain('$600.00$400.00');
   expect(rows[0]!.querySelector('.gain')?.textContent).toBe('+$200.00 (+50.00%)');
   expect(rows[0]!.textContent).toContain('60.00%');
@@ -77,11 +79,14 @@ test('a click on a category opens its securities with the crumbs, Back and Expor
   expect(rows[0]!.querySelector('.gain')?.textContent).toBe('+$200.00 (+50.00%)');
   expect(q('[data-categories-export]')).not.toBeNull();
   expect(prefs.get().allocTab['categories-open-sector']).toBe('Technology');
+  // the arrow back stands on both cards
+  expect(q('[data-card="category-donut"] [data-categories-back]')).not.toBeNull();
+  expect(q('[data-card="category-rows"] [data-categories-back]')).not.toBeNull();
   await act(async () => { q('[data-categories-back]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
   expect(q('[data-categories-table]')).not.toBeNull();
   expect(q('[data-category-detail]')).toBeNull();
-  // Other opens too (the fund has no cost basis, so no gain); a saved category the cut no longer has shows the list
-  await act(async () => { q('[data-row-key="Other"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+  // Funds opens too (the fund has no cost basis, so no gain); a saved category the cut no longer has shows the list
+  await act(async () => { q('[data-row-key="Funds"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
   expect(q('[data-category-table] [data-row-key="FFFF"]')!.textContent).toContain('--');
   await act(async () => { setPrefs({ allocTab: { 'categories-open-sector': 'Gone' } }); });
   expect(q('[data-categories-table]')).not.toBeNull();

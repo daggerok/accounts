@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 import type { Position } from '../../shared/model';
-import { securities, sliceName } from './derive';
+import { sectorName, securities, sliceName } from './derive';
 import { yieldFigures } from './div-analytics';
 import { typeName } from './summary';
 
@@ -11,7 +11,7 @@ import { typeName } from './summary';
 export const CUTS = ['sector', 'type'] as const;
 export type Cut = (typeof CUTS)[number];
 
-const BY: Record<Cut, (p: Position) => string | undefined> = { sector: (p) => p.sector, type: (p) => typeName(p.securityType) };
+const BY: Record<Cut, (p: Position) => string | undefined> = { sector: sectorName, type: (p) => typeName(p.securityType) };
 
 /** `invested`: the cost basis of the category (cash is its own money, so invested = value); `gain` is null while no position of it has a cost basis */
 export interface CategoryRow { name: string; value: number; invested: number; gain: number | null; gainPct: number | null; pct: number; income: number | null; incomeShare: number | null }

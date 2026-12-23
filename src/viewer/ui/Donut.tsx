@@ -14,10 +14,12 @@ const SLOTS = 7;
 // The widths never come from the legend (owner 2026-12-21: "columns and donut charts are not jumping when we switch", "height can be different, but width of elements/columns must be the same"): the grid tracks are fixed by the card (side tracks 1fr from 0, the donut's track its own 140 px (DONUT_PX, written out in the class so Tailwind sees it), the stacked one a single 0-based track), so a longer or shorter legend moves the donut nowhere
 export const DONUT_PX = 140;
 
+/** a slice already named as the folded rest joins it, so no name is ever in the legend twice (it is the React key too) */
 export function foldSlices(slices: DonutSlice[], otherName: string): DonutSlice[] {
   if (slices.length <= SLOTS + 1) return slices;
-  const head = slices.slice(0, SLOTS);
-  const rest = slices.slice(SLOTS);
+  const own = slices.filter((s) => s.name !== otherName);
+  const head = own.slice(0, SLOTS);
+  const rest = own.slice(SLOTS).concat(slices.filter((s) => s.name === otherName));
   return head.concat({ name: otherName, value: rest.reduce((s, x) => s + x.value, 0), pct: rest.reduce((s, x) => s + x.pct, 0) });
 }
 
@@ -30,6 +32,17 @@ const color = (i: number, n: number, other: boolean) => (other && i === n - 1 ? 
 
 /** the colour of row i of n rows as the donut shows them: its own slot, and from the 8th row on, when the donut folds them, the Other grey (the Categories table's bars match the donut) */
 export const rowColor = (i: number, n: number): string => (n > SLOTS + 1 && i >= SLOTS ? 'var(--s-other)' : `var(--s${i + 1})`);
+
+/**
+ * The colour of each name as the donut of these slices shows it: its own slot, and the Other grey for a name the donut
+ * folded (the bars of the Categories tables match the donut, however the table is sorted)
+ */
+export function sliceColors(slices: DonutSlice[], otherName: string): (name: string) => string {
+  const shown = slices.filter((s) => s.value > 0);
+  const list = foldSlices(shown, otherName);
+  const by = new Map(list.map((s, i) => [s.name, color(i, list.length, list.length < shown.length)]));
+  return (name) => by.get(name) ?? 'var(--s-other)';
+}
 
 export function Donut({ slices, otherName, big }: { slices: DonutSlice[]; otherName: string; big?: boolean }) {
   const [hover, setHover] = useState<number | null>(null);

@@ -32,8 +32,8 @@ test('today: the change of the day over the value a day before; none where Fidel
   expect(t[1]!.pct).toBeNull();
 });
 
-test('sectors and classes group the positions; a security without one is Other', () => {
-  expect(tiles(ps, 'sectors', 'total').map((x) => [x.key, x.value])).toEqual([['Technology', 2000], ['Other', 600]]);
+test('sectors and classes group the positions; a fund without a sector is Funds, the rest Other', () => {
+  expect(tiles(ps, 'sectors', 'total').map((x) => [x.key, x.value])).toEqual([['Technology', 2000], ['Funds', 500], ['Other', 100]]);
   expect(tiles(ps, 'classes', 'total').map((x) => x.key)).toEqual(['Equity', 'ETF', 'Other']);
 });
 

@@ -5,10 +5,13 @@
 // (flex-1), so the shorter card grows to the row. The one place for it: a page with 2+ cards side by side uses CardRow,
 // never its own grid with items-start. `cols` is the Tailwind grid-template of the wide screens
 // one column on a phone is as wide as the page, never as its widest content: a table scrolls in its own box
-export const ROW_CLASS = 'grid grid-cols-[minmax(0,1fr)] items-stretch gap-x-4 lg:gap-x-6';
+const GRID_CLASS = 'grid grid-cols-[minmax(0,1fr)] gap-x-4 lg:gap-x-6';
+export const ROW_CLASS = `${GRID_CLASS} items-stretch`;
+// `ownHeight`: each card as tall as its content instead (owner 2026-12-22, Categories: the donut card does not grow with
+// the table beside it)
 // `page`: the page's own data attribute (data-div-analytics, ...), kept so tests and tools find the page
-export function CardRow({ cols, page, pageValue = '', className = '', children }: { cols: string; page: string; pageValue?: string; className?: string; children: React.ReactNode }) {
-  return <div className={`${ROW_CLASS} ${cols} ${className}`.trim()} data-card-row={page} {...{ [`data-${page}`]: pageValue }}>{children}</div>;
+export function CardRow({ cols, page, pageValue = '', className = '', ownHeight = false, children }: { cols: string; page: string; pageValue?: string; className?: string; ownHeight?: boolean; children: React.ReactNode }) {
+  return <div className={`${ownHeight ? `${GRID_CLASS} items-start` : ROW_CLASS} ${cols} ${className}`.trim()} data-card-row={page} {...{ [`data-${page}`]: pageValue }}>{children}</div>;
 }
 
 /**

@@ -51,12 +51,12 @@ test('the allocation cards name Exchange Traded as ETF, other types as Fidelity 
   expect(['Exchange Traded', 'Equity', 'Mutual Fund', undefined].map(typeName)).toEqual(['ETF', 'Equity', 'Mutual Fund', undefined]);
 });
 
-test('sector allocation: the sectors, largest first, then one Other for funds, cash and the rest', () => {
+test('sector allocation: sectors, Funds for a fund with none, Other only for the rest, Cash apart, largest first', () => {
   const pos = (symbol: string, currentValue: number, o: Partial<import('../../shared/model').Position>) => ({ account: 'A', kind: 'position' as const, symbol, description: '', currentValue, fields: {}, ...o });
-  const ps = [pos('VOO', 500, { securityType: 'Exchange Traded' }), pos('KO', 100, { securityType: 'Equity', sector: 'Consumer staples' }), pos('MSFT', 300, { securityType: 'Equity', sector: 'Information technology' }), pos('FXAIX', 50, { securityType: 'Mutual Fund' }), { ...pos('SPAXX', 50, {}), kind: 'core' as const }];
+  const ps = [pos('VOO', 500, { securityType: 'Exchange Traded' }), pos('KO', 100, { securityType: 'Equity', sector: 'Consumer staples' }), pos('MSFT', 300, { securityType: 'Equity', sector: 'Information technology' }), pos('FXAIX', 50, { securityType: 'Mutual Fund' }), { ...pos('SPAXX', 40, {}), kind: 'core' as const }, pos('ZZZZ', 10, { securityType: 'Equity' })];
   const s = sectorAllocation(ps);
-  expect(s.map((x) => [x.name, x.pct, !!x.outside])).toEqual([['Information technology', 30, false], ['Consumer staples', 10, false], ['Other', 60, true]]);
-  expect(sectorAllocation(ps.slice(1, 3)).some((x) => x.outside)).toBe(false); // only sectors: no Other
+  expect(s.map((x) => [x.name, Math.round(x.pct)])).toEqual([['Funds', 55], ['Information technology', 30], ['Consumer staples', 10], ['Cash', 4], ['Other', 1]]);
+  expect(sectorAllocation(ps.slice(1, 3)).map((x) => x.name)).toEqual(['Information technology', 'Consumer staples']);
 });
 
 test('the beta of all accounts weighs each account\'s own beta by its value (made-up Demo accounts 1111 and 2222)', () => {
