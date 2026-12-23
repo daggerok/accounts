@@ -55,6 +55,16 @@ test('typed by hand: the case, a leading slash and spaces do not matter; anythin
   ['', '#', '#nope', '#reference', '#reference/summary', '#reference/fidelity-summary/all', '#summary/X10000001', '#summary/investment', '#summary/all/more', '#account:X10000001'].forEach((h) => expect(parseHash(h)).toBeNull());
 });
 
+test('an opened category: the third word of Categories, with or without the scope; no other page has one', () => {
+  expect(parseHash('#categories/all/information-technology')).toEqual({ kind: 'page', page: 'categories', scope: 'all', item: 'information-technology' });
+  expect(parseHash('#categories/Communication-Services')).toEqual({ kind: 'page', page: 'categories', scope: null, item: 'communication-services' });
+  expect(parseHash('#categories/all')).toEqual({ kind: 'page', page: 'categories', scope: 'all' });
+  ['#categories/all/a/b', '#categories/etf/all', '#categories/all/no such', '#positions/all/etf'].forEach((h) => expect(parseHash(h)).toBeNull());
+  expect(hashOf(routeOf({ kind: 'page' }, 'categories', 'all', 'funds'))).toBe('#categories/all/funds');
+  expect(hashOf(routeOf({ kind: 'page' }, 'categories', null, 'funds'))).toBe('#categories/funds');
+  expect(hashOf(routeOf({ kind: 'page' }, 'metrics', 'all', 'funds'))).toBe('#metrics/all');
+});
+
 test('an address holds only fixed words, never an account number or a group name', () => {
   const routes: Route[] = MAIN_TABS.map((tab): Route => ({ kind: 'reference', tab }))
     .concat(PAGES.flatMap((page) => [null, ...ROUTE_SCOPES].map((scope): Route => ({ kind: 'page', page, scope }))), [{ kind: 'sitemap' }, { kind: 'notices' }]);

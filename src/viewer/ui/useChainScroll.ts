@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 import { useEffect, useRef, type RefObject } from 'react';
-import { activePart, chainOf, easeOut, TAB_SCROLL_MS } from '../app/page-chain';
+import { activePart, chainOf, easeOut, HOLD_MS, TAB_SCROLL_MS } from '../app/page-chain';
 import type { Page } from '../app/pages';
 import { goChained } from './useRoute';
 
@@ -24,6 +24,8 @@ export function useChainScroll(box: RefObject<HTMLElement | null>, tabs: RefObje
   const quietUntil = useRef(0);
   const timer = useRef(0);
   const anim = useRef(0);
+  const unhold = useRef<() => void>(() => {});
+  const holding = useRef(false);
   const frame = () => {
     const el = scrollerOf(box.current, live.current.flow);
     if (!el) return null;
@@ -37,7 +39,8 @@ export function useChainScroll(box: RefObject<HTMLElement | null>, tabs: RefObje
     const read = () => {
       const { page: p, visible: v, blocked: b } = live.current;
       const ids = chainOf(v);
-      if (!p || b || ids.indexOf(p) < 0) return;
+      // a held jump reads nothing: the layout that moves it scrolls before it is put right
+      if (!p || b || holding.current || ids.indexOf(p) < 0) return;
       const wait = quietUntil.current - Date.now();
       if (wait > 0) { clearTimeout(timer.current); timer.current = window.setTimeout(read, wait + 30); return; }
       const s = frame();
@@ -51,6 +54,34 @@ export function useChainScroll(box: RefObject<HTMLElement | null>, tabs: RefObje
     target.addEventListener('scroll', read, { passive: true });
     return () => { target.removeEventListener('scroll', read); clearTimeout(timer.current); cancelAnimationFrame(anim.current); };
   }, [box, flow]);
+  // the parts above may still be coming (an address opened on a fresh load): the part jumped to is kept under the line
+  // while the one page changes its height, until the reader touches the page or HOLD_MS passed. Without this the jump
+  // ended on an earlier part and the spy wrote that part's address over the one asked for
+  const hold = (page: Page, el: HTMLElement, after: number) => {
+    unhold.current();
+    const whole = el.querySelector('[data-chain-page]');
+    if (!whole || typeof ResizeObserver === 'undefined') return;
+    const start = performance.now() + after;
+    const align = () => {
+      const target = part(page);
+      const s = frame();
+      if (!target || !s || performance.now() < start) return;
+      const off = chainOf(live.current.visible)[0] === page ? -s.el.scrollTop : target.getBoundingClientRect().top - s.line;
+      if (Math.abs(off) < 1) return;
+      quietUntil.current = Date.now() + 80;
+      s.el.scrollTop += off;
+    };
+    const sizes = new ResizeObserver(align);
+    const INPUT = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+    const stop = () => { holding.current = false; sizes.disconnect(); clearTimeout(end); clearTimeout(landed); INPUT.forEach((e) => window.removeEventListener(e, stop, true)); };
+    const end = window.setTimeout(stop, HOLD_MS);
+    const landed = window.setTimeout(align, after + 30);
+    INPUT.forEach((e) => window.addEventListener(e, stop, { capture: true, passive: true }));
+    sizes.observe(whole);
+    unhold.current = stop;
+    holding.current = true;
+  };
+  useEffect(() => () => unhold.current(), []);
   // a page that is not the one the spy lit was asked for (a tab, Back, an address): scroll to its part
   useEffect(() => {
     if (!page || blocked || lit.current === page) return;
@@ -65,6 +96,7 @@ export function useChainScroll(box: RefObject<HTMLElement | null>, tabs: RefObje
     const from = s.el.scrollTop;
     const set = (top: number) => { s.el.scrollTop = top; };
     cancelAnimationFrame(anim.current);
+    hold(page, s.el, smooth ? TAB_SCROLL_MS : 0);
     if (!smooth || delta === 0) { set(from + delta); return; }
     // our own quick ease-out, not the browser's slow smooth scroll
     const t0 = performance.now();

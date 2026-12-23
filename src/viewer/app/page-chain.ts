@@ -30,6 +30,8 @@ export const RESERVE_VH = 60;
 
 /** a click on a tab scrolls the page this fast, in ms (owner 2026-12-21: "must be very very fast scrolls"); instant under reduced motion */
 export const TAB_SCROLL_MS = 180;
+/** how long a part jumped to is kept in place while the parts of the one page still arrive, in ms */
+export const HOLD_MS = 8000;
 /** ease-out (cubic): `t` is the share of the time gone, 0 to 1; the result is the share of the way done */
 export const easeOut = (t: number): number => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
 

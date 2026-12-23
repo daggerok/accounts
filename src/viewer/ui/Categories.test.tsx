@@ -92,3 +92,45 @@ test('a click on a category opens its securities with the crumbs, Back and Expor
   expect(q('[data-categories-table]')).not.toBeNull();
   setPrefs({ allocTab: {} });
 });
+
+test('the address: a click adds a step, Back returns, an address opens its category in either cut, an unknown one the list', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { prefs, setPrefs } = await import('../app/prefs');
+  const { useRoute } = await import('./useRoute');
+  const { useStore } = await import('./useStore');
+  const { Categories } = await import('./Categories');
+  setPrefs({ allocTab: {}, tab: 'categories', scope: ['all'] });
+  history.replaceState(null, '', '/#categories/all/technology');
+  function Page() {
+    useRoute(useStore(prefs).tab, 'all');
+    return <Categories ds={ds} accounts={[demo]} today="2026-12-20" />;
+  }
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  roots.push(root);
+  const wait = () => act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+  const click = (sel: string) => act(async () => { q(sel)!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+  const walk = async (hash: string) => { await act(async () => { history.replaceState(null, '', `/${hash}`); window.dispatchEvent(new Event('popstate')); }); await wait(); };
+  await act(async () => root.render(<Page />));
+  await wait();
+  expect(q('[data-category-detail="Technology"]')).not.toBeNull();
+  expect(location.hash).toBe('#categories/all/technology');
+  const steps = history.length;
+  await click('[data-categories-back]');
+  await wait();
+  expect([location.hash, history.length]).toEqual(['#categories/all', steps + 1]);
+  await click('[data-row-key="Funds"]');
+  await wait();
+  expect([location.hash, history.length]).toEqual(['#categories/all/funds', steps + 2]);
+  await walk('#categories/all'); // Back
+  expect(q('[data-categories-table]')).not.toBeNull();
+  await walk('#categories/etf'); // the short form, a security type: the cut follows
+  expect(q('[data-category-detail="ETF"]')).not.toBeNull();
+  expect([location.hash, prefs.get().allocTab.categories]).toEqual(['#categories/all/etf', 'type']);
+  await walk('#categories/all/nobody');
+  expect(q('[data-categories-table]')).not.toBeNull();
+  expect(location.hash).toBe('#categories/all');
+  history.replaceState(null, '', '/');
+  setPrefs({ allocTab: {} });
+});

@@ -1,13 +1,16 @@
 /// <reference lib="esnext" />
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { pickTab } from '../app/alloc-tab';
+import { CUTS } from '../app/categories';
+import { askedCategory, shownCategory } from '../app/category-address';
 import type { Page, RefTab } from '../app/pages';
-import { setPrefs } from '../app/prefs';
+import { prefs, setPrefs } from '../app/prefs';
 import { hashOf, hashStep, parseHash, routeOf, routeView, scopeIdOf, type Route, type View } from '../app/route';
 import type { ScopeWord } from '../app/scope-tree';
 import { useStore } from './useStore';
 
 /** the draw an address asked for: the same view, page or reference copy (an address with no scope word takes any scope) */
-const sameRoute = (asked: Route, drawn: Route): boolean => (asked.kind === 'page' ? drawn.kind === 'page' && drawn.page === asked.page && (!asked.scope || drawn.scope === asked.scope)
+const sameRoute = (asked: Route, drawn: Route): boolean => (asked.kind === 'page' ? drawn.kind === 'page' && drawn.page === asked.page && (!asked.scope || drawn.scope === asked.scope) && (!asked.item || drawn.item === asked.item)
   : asked.kind === 'reference' ? drawn.kind === 'reference' && drawn.tab === asked.tab : drawn.kind === asked.kind);
 
 /** the address of the app with another hash: the path and the query stay (Pages serves the app under /accounts/) */
@@ -21,6 +24,22 @@ const urlWith = (hash: string): string => `${location.pathname}${location.search
 function take(r: Route, word: ScopeWord | null): void {
   if (r.kind === 'page') setPrefs(r.scope && r.scope !== word ? { tab: r.page, scope: [scopeIdOf(r.scope)] } : { tab: r.page });
   routeView.set(r.kind === 'page' ? { kind: 'page' } : r);
+  if (r.kind !== 'page' || r.page !== 'categories') return;
+  // an address of one category is for ui/Categories.tsx to open; the address of the page closes the opened one
+  askedCategory.set(r.item ?? null);
+  if (!r.item) { const { allocTab } = prefs.get(); setPrefs({ allocTab: { ...allocTab, [`categories-open-${pickTab(CUTS, allocTab.categories)}`]: '' } }); }
+}
+
+/** a category opened (its word) or closed (undefined) by a click: a step of history of its own, so Back returns */
+export function openCategory(item: string | undefined): void {
+  const now = parseHash(location.hash);
+  const here = now?.kind === 'page' ? now : null;
+  const list: Route = { kind: 'page', page: 'categories', scope: here?.scope ?? null };
+  // the step Back returns to is the list, also when the tab lit was another part of the one page
+  if (item && here?.page !== 'categories') history.replaceState(history.state, '', urlWith(hashOf(list)));
+  history.pushState(null, '', urlWith(hashOf(item ? { ...list, item } : list)));
+  shownCategory.set(item);
+  goPage('categories');
 }
 
 /** a page of the tree: the tabs, the logo (All, Summary), a link of the site map; `scope`: node or leaf ids to show */
@@ -43,6 +62,8 @@ export const goReference = (tab: RefTab): void => routeView.set({ kind: 'referen
  */
 export function useRoute(tab: Page, word: ScopeWord | null): View {
   const view = useStore(routeView);
+  const asked = useStore(askedCategory);
+  const shownItem = useStore(shownCategory);
   const last = useRef<Route | null>(null);
   // the address found on load, until the draw it asked for is there: the first draw still shows the saved page, and its
   // address must not be written (it would add a step and lose the address)
@@ -62,7 +83,7 @@ export function useRoute(tab: Page, word: ScopeWord | null): View {
     window.addEventListener('hashchange', onWalk);
     return () => { window.removeEventListener('popstate', onWalk); window.removeEventListener('hashchange', onWalk); };
   }, []);
-  const route = routeOf(view, tab, word);
+  const route = routeOf(view, tab, word, asked ?? shownItem);
   const hash = hashOf(route);
   useEffect(() => {
     if (pending.current && !sameRoute(pending.current, route)) return;
