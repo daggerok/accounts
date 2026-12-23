@@ -32,3 +32,14 @@ export const RESERVE_VH = 60;
 export const TAB_SCROLL_MS = 180;
 /** ease-out (cubic): `t` is the share of the time gone, 0 to 1; the result is the share of the way done */
 export const easeOut = (t: number): number => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
+
+/**
+ * The place of Combined | Separate in the tabs panel. It shows with Summary; on the other parts of the one page it is
+ * held, unseen: the scroll-spy moves the tab from Summary while the finger scrolls, and a panel that lost the switch got
+ * 28 px shorter on a phone, so the cards under it jumped (a phone's browser has no scroll anchoring)
+ */
+export function summarySwitchSlot(page: Page | null, visible: readonly Page[]): 'shown' | 'held' | 'none' {
+  if (page === 'summary') return 'shown';
+  const parts = chainOf(visible);
+  return page !== null && parts.indexOf('summary') >= 0 && parts.indexOf(page) >= 0 ? 'held' : 'none';
+}

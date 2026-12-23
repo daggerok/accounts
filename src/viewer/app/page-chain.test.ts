@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { describe, expect, test } from 'bun:test';
-import { activePart, CHAIN, chainOf, easeOut, TAB_SCROLL_MS } from './page-chain';
+import { activePart, CHAIN, chainOf, easeOut, summarySwitchSlot, TAB_SCROLL_MS } from './page-chain';
 
 describe('chainOf', () => {
   test('the chain is Summary, Metrics, Categories, Growth, Top dividend stocks, Dividends, Calendar and Taxes', () => expect(CHAIN).toEqual(['summary', 'metrics', 'categories', 'growth', 'rating', 'dividends', 'calendar', 'taxes']));
@@ -38,5 +38,19 @@ describe('tab scroll', () => {
     expect(easeOut(0.5)).toBeGreaterThan(0.5);
     expect(easeOut(-3)).toBe(0);
     expect(easeOut(9)).toBe(1);
+  });
+});
+
+describe('summarySwitchSlot', () => {
+  const visible = ['summary', 'metrics', 'taxes', 'positions'] as const;
+  test('shown with Summary', () => expect(summarySwitchSlot('summary', visible)).toBe('shown'));
+  test('its place is held on every other part of the one page, so the panel keeps its height while it scrolls', () => {
+    expect(summarySwitchSlot('metrics', visible)).toBe('held');
+    expect(summarySwitchSlot('taxes', visible)).toBe('held');
+  });
+  test('no place off the one page, or on a page with no Summary above it', () => {
+    expect(summarySwitchSlot('positions', visible)).toBe('none');
+    expect(summarySwitchSlot('metrics', ['metrics', 'taxes'])).toBe('none');
+    expect(summarySwitchSlot(null, visible)).toBe('none');
   });
 });
