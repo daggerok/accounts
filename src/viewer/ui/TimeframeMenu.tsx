@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { DEFAULT_FRAME, FIXED_FRAMES, frameRange, previousYears, type ClosedFrame } from '../app/closed-trader';
 import { siteDate } from '../app/format';
 import { t } from '../app/i18n';
+import { DateField } from './DateField';
 import { CheckIcon, ChevronDownIcon, CloseIcon } from './icons';
 import { Z } from './layers';
 import { useOutsidePress } from './useOutsidePress';
@@ -60,10 +61,8 @@ export function TimeframeMenu({ frame, from, to, today, onFrame, onRange }: {
           {previousYears(today).map((y) => row(`year:${y}`, y))}
           {row('custom', t('Custom timeframe'))}
           <div className="mt-1 grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1 px-1 text-xs">
-            <label htmlFor="closed-from">{t('From')}</label>
-            <input id="closed-from" type="date" value={a} max={b} onChange={(e) => setA(e.target.value)} className="tap-text rounded border border-slate-300 bg-white px-1 py-0.5 dark:border-slate-600 dark:bg-slate-900" data-custom-from />
-            <label htmlFor="closed-to">{t('To')}</label>
-            <input id="closed-to" type="date" value={b} min={a} onChange={(e) => setB(e.target.value)} className="tap-text rounded border border-slate-300 bg-white px-1 py-0.5 dark:border-slate-600 dark:bg-slate-900" data-custom-to />
+            <DateField id="closed-from" label={t('From')} value={a} max={b} onChange={setA} mark="custom-from" />
+            <DateField id="closed-to" label={t('To')} value={b} min={a} onChange={setB} mark="custom-to" />
           </div>
           <button type="button" className="mt-2 w-full rounded-md bg-brand py-1 text-xs font-medium text-white dark:text-slate-900" onClick={() => { onRange(a, b); setOpen(false); }} data-custom-done>{t('Done')}</button>
         </div>

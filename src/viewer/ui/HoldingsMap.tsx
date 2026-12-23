@@ -16,22 +16,23 @@ import { useTypedTable } from './useTypedTable';
 // value, its colour the result against the +-15% scale (green profit, red loss, grey while it has none). The tile says
 // its name and result as large as they fit, black or white by its shade; the tooltip always says value, result and share. The list is the same tiles as rows
 
-export function HoldingsMap({ tiles, view, name }: { tiles: readonly Tile[]; view: 'map' | 'list'; name: string }) {
-  const tip = (x: Tile) => `${builtName(x.name)}${x.description ? ` (${x.description})` : ''}: ${usd(x.value)}, ${x.pct === null ? '--' : signedPct(x.pct)}${x.gain === null ? '' : ` (${signedUsd(x.gain)})`}, ${pct(x.share)}`;
-  if (view === 'list') return <TileList tiles={tiles} name={name} />;
+// `noteOf`: a line under a tile's tooltip, also the tooltip of its Gain in the list: where a period counts from or why it has no number
+export function HoldingsMap({ tiles, view, name, noteOf }: { tiles: readonly Tile[]; view: 'map' | 'list'; name: string; noteOf?: (x: Tile) => string }) {
+  const tip = (x: Tile) => `${builtName(x.name)}${x.description ? ` (${x.description})` : ''}: ${usd(x.value)}, ${x.pct === null ? '--' : signedPct(x.pct)}${x.gain === null ? '' : ` (${signedUsd(x.gain)})`}, ${pct(x.share)}${noteOf?.(x) ? `\n${noteOf(x)}` : ''}`;
+  if (view === 'list') return <TileList tiles={tiles} name={name} noteOf={noteOf} />;
   return <TileMap tiles={tiles} name={name} tip={tip} />;
 }
 
-const LIST_COLS = (): DataColumn<Tile>[] => [
+const LIST_COLS = (noteOf?: (x: Tile) => string): DataColumn<Tile>[] => [
   { key: 'name', label: t('Name'), text: (x) => `${builtName(x.name)} ${x.description}`.trim(), className: 'max-w-[18rem]', cell: (x) => <><div className="truncate">{builtName(x.name)}</div>{x.description && <div className="truncate text-xs text-muted">{x.description}</div>}</> },
   { key: 'value', label: t('Value'), text: (x) => usd(x.value), value: (x) => x.value, right: true },
-  { key: 'gain', label: t('Gain'), text: (x) => signedUsd(x.gain), value: (x) => x.gain ?? undefined, right: true, cell: (x) => (x.gain === null ? <span className="text-muted">--</span> : <GainLoss usd={x.gain} pct={x.pct} />) },
+  { key: 'gain', label: t('Gain'), text: (x) => signedUsd(x.gain), value: (x) => x.gain ?? undefined, right: true, cell: (x) => <span title={noteOf?.(x) || undefined}>{x.gain === null ? <span className="text-muted">--</span> : <GainLoss usd={x.gain} pct={x.pct} />}</span> },
   { key: 'share', label: t('Allocation'), text: (x) => pct(x.share), value: (x) => x.share, right: true, className: 'text-muted' },
 ];
 /** the tiles as the app's table */
-function TileList({ tiles, name }: { tiles: readonly Tile[]; name: string }) {
+function TileList({ tiles, name, noteOf }: { tiles: readonly Tile[]; name: string; noteOf?: (x: Tile) => string }) {
   const language = useStore(lang);
-  const cols = useMemo(() => LIST_COLS(), [language]);
+  const cols = useMemo(() => LIST_COLS(noteOf), [language, noteOf]);
   const rows = useMemo(() => tiles.slice(), [tiles]);
   return <DataTable name="holdings-list" cols={cols} table={useTypedTable(cols, rows, null, name)} keyOf={(x) => x.key} />;
 }

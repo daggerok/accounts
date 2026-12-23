@@ -64,6 +64,17 @@ export function candleLine(line: readonly Point[], sources: readonly FlowSource[
  */
 export const changePct = (v: number, base: number): number | null => (base > 0 && Number.isFinite(v) ? (v / base - 1) * 100 : null);
 
+/**
+ * A second series drawn on the scale of the main one: both start at the main one's first value, so the second reads its own
+ * change since that day. Empty when it is not the same days one to one, or either has no positive start
+ */
+export function onScaleOf(main: readonly Point[], other: readonly Point[]): number[] {
+  const a = main[0]?.value ?? 0;
+  const b = other[0]?.value ?? 0;
+  if (!(a > 0) || !(b > 0) || main.length !== other.length || main.some((p, i) => p.date !== other[i]!.date)) return [];
+  return other.map((p) => (p.value / b) * a);
+}
+
 /** the index of the first point on or after a date (the chosen period's first point on a line); 0 when none is */
 export function firstOnOrAfter(points: readonly Point[], date: string | null | undefined): number {
   if (!date) return 0;

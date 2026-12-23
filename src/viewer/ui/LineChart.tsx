@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { dayNumber } from '../../shared/dates';
 import { resample, resampleAt, valueRange, type Point } from '../../shared/history';
 import type { Span } from '../../shared/viewport';
-import { changePct } from '../app/candle-view';
+import { changePct, onScaleOf } from '../app/candle-view';
 import { chartFrame, timePlaces, timeShares } from '../app/chart-frame';
 import { lineWindow, spanOf, LINE_MIN } from '../app/chart-window';
 import { ChartGrid } from './ChartGrid';
@@ -23,10 +23,13 @@ import { useChartWindow, useSpan } from './useChartWindow';
 // The y scale fits the points shown. `plainWheel`: the ⤢ window, where a plain wheel zooms
 // `percent`: the % line of a balance chart (owner 2026-12-08, answer 1a): the levels and the crosshair say each value
 // against the first point shown, `balanceAt` adds the dollars of that day to the crosshair
-export function LineChart({ points, height = 220, up, from = 0, span, onSpan, plainWheel = false, percent = false, balanceAt }: {
+// `other`: a second dashed line on the same days as `points` (the S&P 500 of the Growth analytics Performance card), drawn
+// from the same height as the main one at the first point shown, so both say their change since that day; needs `percent`
+export function LineChart({ points, height = 220, up, from = 0, span, onSpan, plainWheel = false, percent = false, balanceAt, other }: {
   points: Point[]; height?: number; up: boolean; from?: number;
   span?: Span | null; onSpan?: (span: Span | null) => void; plainWheel?: boolean;
   percent?: boolean; balanceAt?: (date: string) => number | null;
+  other?: { name: string; points: readonly Point[] };
 }) {
   const { box, width } = useBoxWidth();
   const [spanNow, setSpan] = useSpan(span, onSpan);
@@ -42,13 +45,14 @@ export function LineChart({ points, height = 220, up, from = 0, span, onSpan, pl
   // changes the old line is blended into the new one over 300 ms, then the exact line is drawn again. Only a new period
   // (or new data) morphs, never a zoom or a pan: the shape is the period's, not the window's. The blend is sampled at equal
   // steps of time, so it ends on the line as the time axis draws it
+  const second = useMemo(() => (percent && other ? onScaleOf(shownPoints, other.points.slice(win.from, win.to + 1)) : []), [percent, other, shownPoints, win.from, win.to]);
   const N = Math.min(400, Math.max(2, shownPoints.length));
   const norm = useMemo(() => {
     if (shownPoints.length < 2) return [];
     const v = shownPoints.map((p) => p.value);
-    const { min: lo, max: hi } = valueRange(v);
+    const { min: lo, max: hi } = valueRange(v.concat(second));
     return resampleAt(at, v.map((x) => (x - lo) / (hi - lo)), N);
-  }, [shownPoints, at, N]);
+  }, [shownPoints, second, at, N]);
   const shown = useRef<number[] | null>(null);
   const [blend, setBlend] = useState<number[] | null>(null);
   const shape = points.length ? `${points[home.from]!.date}|${points[points.length - 1]!.date}|${home.to - home.from + 1}` : '';
@@ -76,7 +80,7 @@ export function LineChart({ points, height = 220, up, from = 0, span, onSpan, pl
   const dates = shownPoints.map((p) => p.date);
   const base = shownPoints[0]!.value;
   const label = percent ? (v: number) => signedPct(changePct(v, base)) : shortUsd;
-  const frame = chartFrame({ values: shownPoints.map((p) => p.value), at, width, height, label, lastDate: siteDate(dates[dates.length - 1]) });
+  const frame = chartFrame({ values: shownPoints.map((p) => p.value).concat(second), at, width, height, label, lastDate: siteDate(dates[dates.length - 1]) });
   const { pad, w, h, y } = frame;
   const place = timePlaces(days, win, frame);
   placing.current = place;
@@ -88,6 +92,7 @@ export function LineChart({ points, height = 220, up, from = 0, span, onSpan, pl
   const area = `${line}L${(pad.l + w).toFixed(1)},${pad.t + h}L${pad.l},${pad.t + h}Z`;
   const color = up ? 'var(--gain)' : 'var(--loss)';
   const hp = hover !== null && hover >= win.from && hover <= win.to ? points[hover]! : null;
+  const hSecond = hp ? second[hover! - win.from] : undefined;
   const hx = hp ? place.x(hover!) : 0;
   const hBalance = hp && percent ? balanceAt?.(hp.date) ?? null : null;
   return (
@@ -104,7 +109,8 @@ export function LineChart({ points, height = 220, up, from = 0, span, onSpan, pl
         </defs>
         <ChartGrid frame={frame} width={width} height={height} x={x} dates={dates} label={label}>
           <path d={area} fill={`url(#${fillId})`} data-fill={fillId} />
-          <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" />
+          {second.length > 1 && <path d={second.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('')} fill="none" stroke="var(--muted)" strokeWidth="2" strokeDasharray="6 5" strokeLinejoin="round" data-line="other" />}
+          <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" data-line="main" />
         </ChartGrid>
         {hp && (
           <g>
@@ -114,8 +120,8 @@ export function LineChart({ points, height = 220, up, from = 0, span, onSpan, pl
         )}
       </svg>
       {hp && (
-        <ChartTip at={hx} width={width}>
-          <span className="num font-semibold">{percent ? signedPct(changePct(hp.value, base)) : usd(hp.value)}</span>{hBalance !== null && <span className="num"> {usd(hBalance)}</span>} <span className="text-muted">{siteDate(hp.date)}</span>
+        <ChartTip at={hx} width={width} fit={!!other}>
+          <span className="num font-semibold">{percent ? signedPct(changePct(hp.value, base)) : usd(hp.value)}</span>{hBalance !== null && <span className="num"> {usd(hBalance)}</span>}{hSecond !== undefined && <span className="num text-muted"> {other!.name} {signedPct(changePct(hSecond, base))}</span>} <span className="text-muted">{siteDate(hp.date)}</span>
         </ChartTip>
       )}
     </div>

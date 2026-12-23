@@ -5,7 +5,7 @@
 // silently wrong number. The bridge from Total G/L to Total return (R0 of section 6.1) is drawn beside it. Pure, made of
 // the rules of app/total-return.ts: a row is of the kind trRowKind says, a share move is priced at the close of its move
 // day (pairDay, split factor), a row with no symbol is in the book '#' + its cusip
-import type { Account, Position } from '../../shared/model';
+import type { Account, Dataset, Position } from '../../shared/model';
 import type { Txn } from '../../shared/transactions';
 import { coversPeriod, periodGain, type History, type Point } from '../../shared/history';
 import { perfChange, perfOf, type Performance, type PerfPeriod } from '../../shared/performance';
@@ -217,6 +217,20 @@ export function trShown(r: Pick<TrCheckRow, 'diff' | 'flowsDiff' | 'movesOff'>):
 /** the accounts whose All row is 'off' */
 export function trOffAccounts(rows: readonly TrCheckRow[]): Set<string> {
   return new Set(rows.filter((r) => r.span === 'All' && r.state === 'off').map((r) => r.account));
+}
+
+/**
+ * The accounts whose transactions do not add up to Fidelity's own result in the check for All, with the dollars they are off
+ * by: the TR numbers of their positions start with ≈ (Positions) or are named so (Growth analytics)
+ */
+export function trOffOf(ds: Pick<Dataset, 'positions' | 'history' | 'performance'>, accounts: readonly Account[], rows: readonly Txn[], index: Map<string, Txn[]>, closeOn: CloseOn, today: string): Map<string, number> {
+  const off = new Map<string, number>();
+  const core = new Set(ds.positions.filter((p) => p.kind === 'core').map((p) => trSymbol(p.symbol)));
+  accounts.forEach((account) => {
+    const r = trCheck({ account, positions: ds.positions, index, rows, history: ds.history, perf: ds.performance, core, span: 'All', today, closeOn });
+    if (r.state === 'off' && r.diff !== null) off.set(account.number, r.diff);
+  });
+  return off;
 }
 
 /**

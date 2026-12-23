@@ -5,7 +5,7 @@
 import { beforeAll, expect, test } from 'bun:test';
 import { addDays } from '../../shared/dates';
 import type { Point } from '../../shared/history';
-import { buildCandles, candleChange, candleLine, candleState, changePct, drawable, firstOnOrAfter, periodStart, supportHint, withOwnCounts, type FlowSource } from './candle-view';
+import { buildCandles, candleChange, candleLine, candleState, changePct, drawable, firstOnOrAfter, onScaleOf, periodStart, supportHint, withOwnCounts, type FlowSource } from './candle-view';
 import { PICK_DEFAULTS, type ChartPick } from './chart-pick';
 import { lang, loadRu } from './i18n';
 import { mergeSeries } from './series';
@@ -162,4 +162,13 @@ test('firstOnOrAfter: the chosen period starts at its first point, also on a lin
   expect(firstOnOrAfter(pts, '2026-01-01')).toBe(0);
   expect(firstOnOrAfter(pts, '2026-02-01')).toBe(0);
   expect(firstOnOrAfter(pts, null)).toBe(0);
+});
+
+test('a second line is drawn from the first value of the main one; other days or no start give none', () => {
+  const at = (date: string, value: number) => ({ date, value });
+  const main = [at('2026-01-02', 50), at('2026-01-05', 60)];
+  expect(onScaleOf(main, [at('2026-01-02', 400), at('2026-01-05', 440)]).map((v) => Math.round(v * 1e6) / 1e6)).toEqual([50, 55]);
+  expect(onScaleOf(main, [at('2026-01-02', 400)])).toEqual([]);
+  expect(onScaleOf(main, [at('2026-01-02', 400), at('2026-01-06', 440)])).toEqual([]);
+  expect(onScaleOf(main, [at('2026-01-02', 0), at('2026-01-05', 440)])).toEqual([]);
 });

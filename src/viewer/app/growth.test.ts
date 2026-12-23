@@ -2,7 +2,8 @@
 /// <reference lib="esnext" />
 // The rules of the Growth analytics charts on made-up balances
 import { expect, test } from 'bun:test';
-import { coveredPeriods, flowsRead, growthIndex, growthStart, indexChange, investedLine, periodTwr, pointsFrom, rebase, yearReturns } from './growth';
+import { packCloses } from '../../shared/closes';
+import { benchmarkLine, coveredPeriods, flowsRead, growthIndex, growthStart, indexChange, investedLine, lineRange, periodTwr, pointsIn, pointsFrom, rebase, yearReturns } from './growth';
 
 const pt = (date: string, value: number) => ({ date, value });
 
@@ -77,4 +78,25 @@ test('flowsRead: only when the transactions of every shown account were read', (
   expect(flowsRead(store, ['X00001111'])).toBe(true);
   expect(flowsRead(store, ['X00001111', 'X00002222'])).toBe(false);
   expect(flowsRead(null, ['X00001111'])).toBe(false);
+});
+
+test('a period ends at the last balance; typed dates stay inside the history, a missing one is its end, reversed ones are put right', () => {
+  const [first, last] = ['2025-03-03', '2026-12-21'];
+  expect(lineRange('1y', first, last, '2026-01-01', '2026-02-01')).toEqual({ from: '2025-12-21', to: last }); // the dates wait for their pill
+  expect(lineRange('custom', first, last, '2026-01-05', '2026-02-02')).toEqual({ from: '2026-01-05', to: '2026-02-02' });
+  expect(lineRange('custom', first, last)).toEqual({ from: first, to: last });
+  expect(lineRange('custom', first, last, '0002-01-01', '2030-01-01')).toEqual({ from: first, to: last });
+  expect(lineRange('custom', first, last, '2026-02-02', '2026-01-05')).toEqual({ from: '2026-01-05', to: '2026-02-02' });
+  expect(lineRange('1m', '', '')).toEqual({ from: '', to: '' });
+  expect(pointsIn([pt('2026-01-04', 1), pt('2026-01-05', 2), pt('2026-02-02', 3), pt('2026-02-03', 4)], { from: '2026-01-05', to: '2026-02-02' }).map((p) => p.value)).toEqual([2, 3]);
+});
+
+test('the benchmark is the stored closes from 100; a weekend takes Friday; one day with no close and there is no line at all', () => {
+  const closes = packCloses([{ date: '2026-12-10', close: 200 }, { date: '2026-12-11', close: 210 }, { date: '2026-12-14', close: 190 }])!;
+  const line = benchmarkLine(closes, [pt('2026-12-10', 100), pt('2026-12-12', 101), pt('2026-12-14', 99)])!;
+  expect(line.map((p) => p.date)).toEqual(['2026-12-10', '2026-12-12', '2026-12-14']);
+  expect(line.map((p) => Math.round(p.value * 100) / 100)).toEqual([100, 105, 95]);
+  expect(benchmarkLine(closes, [pt('2026-12-09', 100), pt('2026-12-10', 101)])).toBeNull(); // starts before the closes
+  expect(benchmarkLine(closes, [pt('2026-12-14', 100), pt('2026-12-30', 101)])).toBeNull(); // ends over a week after them
+  expect(benchmarkLine(undefined, [pt('2026-12-10', 100), pt('2026-12-11', 101)])).toBeNull();
 });

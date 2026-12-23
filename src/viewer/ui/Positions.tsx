@@ -10,7 +10,7 @@ import { isOne, kindCounts, positionsIn, securities } from '../app/derive';
 import { cashFound } from '../app/cash-search';
 import { isCandleKey, isDgrKey, isRangeKey, positionColumn, ratePeriodOf, sortPositions, trPeriodOf } from '../app/position-columns';
 import { TR_PERIODS, trCloseOn, trIndex, trSymbol, withTr } from '../app/total-return';
-import { trCheck, withTrOff } from '../app/tr-check';
+import { trOffOf, withTrOff } from '../app/tr-check';
 import { RANGES, withRanges } from '../app/price-ranges';
 import { heldSymbols } from '../app/feeds';
 import { CANDLES, candleToday, withCandles } from '../app/price-candles';
@@ -282,17 +282,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   const shownSet = useMemo(() => new Set(accounts.map((a) => a.number)), [accounts]);
   // the TR check of Summary for All, per shown account (app/tr-check.ts, plan section 10): the cells of an account that
   // does not add up start with ≈; a merged line takes the biggest difference of its accounts. Only while a TR column is used
-  const trOffBy = useMemo((): Map<string, number> => {
-    const off = new Map<string, number>();
-    if (!trPeriods.length) return off;
-    const rowsAll = txns?.rows ?? [];
-    const core = new Set(ds.positions.filter((p) => p.kind === 'core').map((p) => trSymbol(p.symbol)));
-    accounts.forEach((account) => {
-      const r = trCheck({ account, positions: ds.positions, index: trIndexed, rows: rowsAll, history: ds.history, perf: ds.performance, core, span: 'All', today: candleToday(), closeOn: closeOf });
-      if (r.state === 'off' && r.diff !== null) off.set(account.number, r.diff);
-    });
-    return off;
-  }, [trPeriods, txns, ds.positions, ds.history, ds.performance, accounts, trIndexed, closeOf]);
+  const trOffBy = useMemo(() => (trPeriods.length ? trOffOf(ds, accounts, txns?.rows ?? [], trIndexed, closeOf, candleToday()) : new Map<string, number>()), [trPeriods, txns, ds.positions, ds.history, ds.performance, accounts, trIndexed, closeOf]);
   const rows = useMemo((): Position[] => withTrOff(merging ? withTr(mergePositions(all, accounts), trIndexed, () => shownSet, trPeriods, candleToday(), closeOf, ratePeriods) : all, trOffBy), [all, accounts, merging, trIndexed, shownSet, trPeriods, ratePeriods, closeOf, trOffBy]);
   // the Symbol column and every column of the table, also the hidden ones: a filter keeps working when its column is
   // switched off, as in the investments apps (Clear filters and its number tell that one is on)

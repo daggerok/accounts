@@ -5,8 +5,9 @@
 // its list, and the empty history
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import { packCloses, type ClosesStore } from '../../shared/closes';
 import type { Account, Dataset, Position } from '../../shared/model';
-import type { TxnStore } from '../../shared/transactions';
+import type { Txn, TxnStore } from '../../shared/transactions';
 
 beforeAll(() => {
   GlobalRegistrator.register({ url: 'http://localhost:1239/' });
@@ -96,4 +97,79 @@ test('the map column stretches to the bottom of the left one and the map fills i
   expect(q('[data-growth-col="right"]')!.className).toContain('[&>[data-card-slot]]:flex-1');
   expect(q('[data-holdings-map]')!.className).toContain('flex-auto');
   expect(q('[data-holdings-map]')!.parentElement!.className).toContain('flex-1');
+});
+
+// SPY rises from 400 by 0.1 a day beside a balance that rises by 1 a day
+const spy = (from: string, n: number) => packCloses(days(from, n, (i) => 400 + i / 10).map((p) => ({ date: p.date, close: p.value })))!;
+const closesOf = (symbols: ClosesStore['symbols']): ClosesStore => ({ version: 1, at: 't', symbols, asked: {} });
+
+test('Performance: the S&P 500 line and its numbers while SPY has a close for every day, else a line that says there is none', async () => {
+  const { act } = await import('react');
+  const { closes } = await import('../app/data');
+  closes.set(closesOf({ SPY: spy('2025-12-01', 400) }));
+  await draw(make(history));
+  await act(async () => pill('growth-performance', '1M').click());
+  expect(q('[data-div-stat="performance-spx"]')!.textContent).toMatch(/\+0\.\d\d%/);
+  expect(q('[data-div-stat="performance-diff"]')).not.toBeNull();
+  expect(q('[data-empty="growth-spx"]')).toBeNull();
+  await act(async () => pill('growth-performance', 'All').click()); // starts 2025-01-01, before the closes
+  expect(q('[data-div-stat="performance-spx"]')).toBeNull();
+  expect(q('[data-empty="growth-spx"]')).not.toBeNull();
+  await act(async () => closes.set(null));
+});
+
+test('Dates opens From and To: a typed day moves the line, one outside the history does not', async () => {
+  const { act } = await import('react');
+  const { prefs } = await import('../app/prefs');
+  await draw(make(history));
+  await act(async () => pill('growth-value', 'Dates').click());
+  const box = q('[data-line-dates="growth-value"]')!;
+  expect(box.textContent).toContain('The balances are read from');
+  const type = async (sel: string, v: string) => {
+    const input = q(sel) as HTMLInputElement;
+    await act(async () => { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')!.set!.call(input, v); input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new Event('change', { bubbles: true })); });
+  };
+  await type('[data-dates-to]', '2025-01-11');
+  expect(q('[data-card="growth-value"] [data-div-stat="value"]')!.textContent).toContain('1,010.00');
+  await type('[data-dates-from]', '2024-01-01');
+  expect(prefs.get().allocTab['growth-value-from']).toBe('2025-01-01');
+});
+
+test('a period of the map: the own total return of a holding from its close of the first day; one without closes is grey and counted', async () => {
+  const { act } = await import('react');
+  const { closes } = await import('../app/data');
+  const { candleToday } = await import('../app/price-candles');
+  const day = (n: number) => new Date(Date.parse(`${candleToday()}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  const buy = (symbol: string, qty: number, price: number): Txn => ({ account: demo.number, date: day(-900), symbol, cat: 'TR', sub: 'BY', mnemonic: 'BOT', dir: '', desc: '', cancelled: false, qty, net: -qty * price, price });
+  closes.set(closesOf({ AAAA: packCloses(days(day(-900), 901, () => 200).map((p) => ({ date: p.date, close: p.value })))! }));
+  const ds = make(history);
+  ds.positions.forEach((p) => { p.quantity = 10; });
+  await draw(ds, { ...synced, rows: [buy('AAAA', 10, 200), buy('BBBB', 10, 150)] });
+  await act(async () => pill('growth-map', '1Y').click());
+  expect(q('[data-tile="AAAA"]')!.title).toContain('+50.00% (+$1,000.00)'); // 3000 now, 10 x 200 a year ago
+  expect(q('[data-tile="BBBB"]')!.title).toContain('no closing price for');
+  expect(q('[data-map-missing]')!.textContent).toContain('1 of 2');
+  await act(async () => pill('growth-map', '5Y').click()); // bought 900 days ago: from the first buy
+  expect(q('[data-map-young]')!.textContent).toContain('2 of 2');
+  await act(async () => pill('growth-map', 'Currencies').click());
+  expect(q('[data-tile="No currency"]')!.title).toContain('No currency given');
+  await act(async () => closes.set(null));
+});
+
+test('Display sold lists what was sold in full, a security still held is not in it', async () => {
+  const { act } = await import('react');
+  const { realized } = await import('../app/data');
+  await draw(make(history));
+  const button = () => Array.from(document.querySelectorAll<HTMLElement>('[data-card="growth-map"] [role=switch]')).find((b) => b.textContent === 'Display sold')!;
+  expect(q('[data-sold]')).toBeNull();
+  await act(async () => button().click());
+  expect(q('[data-empty="growth-sold"]')!.textContent).toContain('Update the script');
+  const lots = (cost: number, proceeds: number) => [{ acquired: '2026-01-05', sold: '2026-02-05', quantity: 1, cost, proceeds, gain: proceeds - cost, term: 'short' as const }];
+  const closed = (symbol: string, cost: number, proceeds: number) => ({ symbol, description: `Demo ${symbol}`, cusip: '', cost, proceeds, shortTerm: proceeds - cost, longTerm: null, total: proceeds - cost, lots: lots(cost, proceeds) });
+  await act(async () => realized.set({ version: 1, at: 't', years: { 2026: { [demo.number]: { shortTerm: 0, longTerm: 0, total: 0, washShort: null, washLong: null, positions: [closed('AAAA', 10, 20), closed('ZZZZ', 100, 125)] } } } }));
+  expect(Array.from(document.querySelectorAll('[data-sold-list] tbody tr')).map((r) => r.getAttribute('data-row-key'))).toEqual(['ZZZZ']);
+  expect(q('[data-sold-list] tbody tr')!.children[1]!.textContent).toContain('+$25.00'); // seen without a sideways scroll
+  expect(q('[data-sold-total]')!.textContent).toContain('+$25.00 (+25.00%)');
+  expect(q('[data-sold-note]')!.textContent).toContain('2026');
+  await act(async () => realized.set(null));
 });
