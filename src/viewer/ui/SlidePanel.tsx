@@ -75,20 +75,24 @@ export function SlidePanel({ open, title, icon, onClose, id, children, tools, en
           {/* the look of the navbar and the tabs panel (owner 2026-11-27): the same background, border and corner, plus a
               shadow that lifts it off the page under it */}
           <section ref={box} style={{ maxHeight: room }} className="relative flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/15 dark:border-slate-700 dark:bg-slate-900 dark:shadow-black/60">
+            {/* ✕ never wraps: it stands on the title's line at the far end. On a phone the tools go under that line, right-aligned;
+                on a wider screen they share it (owner 2026-11-24: tools right after the title, endTools right before the ✕) */}
             <div className="panel-head shrink-0 flex-wrap">
               {/* every head is as tall as the Settings one, whose 36 px buttons set the height (owner 2026-12-15: "this is Settings panel header ... why in screener not the same style and size"): the --tb-size min height (index.css) keeps a head with only a title the same */}
-              <div className="order-1 flex min-h-[var(--tb-size)] min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-                <h2 className="flex items-center gap-2 text-sm font-semibold">
-                  {/* the icon sits in a 28 px box, the width of the ▶ button of a list row below it (ScreenRow), so the icons share one centre line and the title starts where the row names start (owner 2026-12-15 screenshot) */}
-                  {icon && <span className="flex w-7 flex-none justify-center" aria-hidden="true">{icon}</span>}
-                  {title}
-                </h2>
-                {tools}
-              </div>
+              <h2 className="flex min-h-[var(--tb-size)] min-w-0 items-center gap-2 text-sm font-semibold max-sm:flex-1">
+                {/* the icon sits in a 28 px box, the width of the ▶ button of a list row below it (ScreenRow), so the icons share one centre line and the title starts where the row names start (owner 2026-12-15 screenshot) */}
+                {icon && <span className="flex w-7 flex-none justify-center" aria-hidden="true">{icon}</span>}
+                {title}
+              </h2>
+              {(tools || endTools) && (
+                <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 max-sm:order-last max-sm:w-full sm:ml-2 sm:min-w-0 sm:flex-1">
+                  {tools && <div className="mr-auto flex items-center gap-x-4 max-sm:contents">{tools}</div>}
+                  {endTools}
+                </div>
+              )}
               {/* the same corner ✕ as the ⤢ windows (owner 2026-12-14: "ugly spacing ... not fixed as i wanted", follow Zoom): its
                   stroke ends at the head's padding, in line with the chevrons below */}
-              <div className="order-2 !ml-auto flex items-center gap-3">
-                {endTools}
+              <div className="ml-auto flex flex-none items-center pl-1">
                 <button type="button" className={CORNER_BUTTON} title={t('Close')} aria-label={t('Close')} onClick={onClose}><CloseIcon /></button>
               </div>
             </div>
