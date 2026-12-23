@@ -99,7 +99,7 @@ export function LineChart({ points, height = 220, up, from = 0, span, onSpan, pl
     // a vertical swipe over the chart scrolls the page on a phone (touch-pan-y; touch-none held the page still); a
     // sideways finger pans, two pinch (useChartWindow); when the browser takes the swipe for the page it cancels the
     // pointer, so the crosshair goes away
-    <div ref={box} className="relative w-full touch-pan-y select-none" style={{ height }} data-chart data-line-chart data-window={`${win.from}-${win.to}`}>
+    <div ref={box} className="relative w-full touch-pan-y select-none" style={{ height }} data-tips data-chart data-line-chart data-window={`${win.from}-${win.to}`}>
       <svg width={width} height={height} className="block">
         <defs>
           <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">

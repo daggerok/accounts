@@ -10,11 +10,12 @@ const account = (number: string): Account => ({ number, name: 'Demo', group: 'In
 const both = [account('X00001111'), account('X00002222')];
 const today = '2026-12-18';
 
-test('the sales of a period: Total from the first year read, Today the day, a period from the day after its base close', () => {
-  expect(soldRange('total', today, ['2026', '2025'])).toEqual({ from: '2025-01-01', to: today });
-  expect(soldRange('total', today, [])).toEqual({ from: today, to: today });
+test('the sales of a period: All from the first year read, Today the day, a period from the day after its base close', () => {
+  expect(soldRange('all', today, ['2026', '2025'])).toEqual({ from: '2025-01-01', to: today });
+  expect(soldRange('all', today, [])).toEqual({ from: today, to: today });
   expect(soldRange('today', today, ['2026'])).toEqual({ from: today, to: today });
   expect(soldRange('ytd', today, ['2026'])).toEqual({ from: '2026-01-01', to: today });
+  expect(soldRange('2d', today, ['2026'])).toEqual({ from: '2026-12-17', to: today }); // Thursday and Friday
 });
 
 test('only what no shown account still holds, the last sold first, the gain over the cost', () => {
@@ -26,6 +27,6 @@ test('only what no shown account still holds, the last sold first, the gain over
 });
 
 test('no store: no rows, no years', () => {
-  expect(soldHoldings(null, both, [], 'total', today)).toEqual({ rows: [], years: [], pending: 0 });
+  expect(soldHoldings(null, both, [], 'all', today)).toEqual({ rows: [], years: [], pending: 0 });
   expect(soldYears(REALIZED_STORE, [account('X00009999')])).toEqual([]);
 });

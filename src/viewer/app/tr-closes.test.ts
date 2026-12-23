@@ -7,7 +7,7 @@ import { expect, test } from 'bun:test';
 import type { Txn } from '../../shared/transactions';
 import type { Position } from '../../shared/model';
 import { packCloses, type ClosesStore } from '../../shared/closes';
-import { TR_PERIODS, closesTrusted, trBaseDay, trCloseOn, trIndex, trSeries, trustedClose, withTr } from './total-return';
+import { TR_PERIODS, closesTrusted, trBaseDay, trCloseOn, trIndex, trSeries, tradingDayBack, trustedClose, withTr } from './total-return';
 
 const today = '2026-12-14';
 const tx = (p: Partial<Txn>): Txn => ({ account: 'A', date: '', mnemonic: '', cat: '', sub: '', dir: '', symbol: 'DEMO', qty: 0, net: 0, desc: '', cancelled: false, ...p });
@@ -90,4 +90,28 @@ test('closes that disagree with the buy prices: no start value, and the cell say
   expect([out!.tr!['1M']!.why, out!.tr!['1M']!.day, out!.tr!['1M']!.usd]).toEqual(['untrusted', '2026-11-14', null]);
   // All needs no close: 360 - 280 = +80
   expect([out!.tr!.All!.why, out!.tr!.All!.usd]).toEqual(['ok', 80]);
+});
+
+test('2D and 3D count trading days: weekends out, a weekday without a bar of SPY was a holiday, the last weekday may have none yet', () => {
+  const bars = ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-28'].map((date) => ({ date, close: 100 }));
+  const spy = packCloses(bars)!;
+  expect(tradingDayBack('2026-12-29', 2, spy)).toBe('2026-12-24'); // Tuesday and Monday; Friday 25 was closed
+  expect(tradingDayBack('2026-12-29', 3, spy)).toBe('2026-12-23');
+  expect(tradingDayBack('2026-12-27', 2, spy)).toBe('2026-12-22'); // a Sunday after the holiday: Thursday is the last one
+  expect(tradingDayBack('2026-12-15', 2)).toBe('2026-12-11');
+  expect(trBaseDay('2D', '2026-12-29', spy)).toBe('2026-12-24');
+  expect(trBaseDay('2W', '2026-12-29')).toBe('2026-12-15');
+});
+
+test('2D needs the close of its very base day: an older one is a longer period, so there is no number and the day is named', () => {
+  const p: Position = { account: 'A', kind: 'position', symbol: 'AAAA', description: 'Demo', fields: {}, quantity: 10, currentValue: 1100 };
+  const buy: Txn = { account: 'A', date: '2026-01-05', symbol: 'AAAA', cat: 'TR', sub: 'BY', mnemonic: 'BOT', dir: '', desc: '', cancelled: false, qty: 10, net: -900, price: 90 };
+  const run = (dates: string[]) => {
+    const store = { version: 1 as const, at: 't', asked: {}, symbols: { AAAA: packCloses(dates.map((date) => ({ date, close: 100 })))! } };
+    const index = trIndex([buy]);
+    return withTr([p], index, () => new Set(['A']), ['2D', '1W'], '2026-12-15', trCloseOn(store, index))[0]!.tr!;
+  };
+  expect(run(['2026-12-08', '2026-12-11'])['2D']).toMatchObject({ why: 'ok', usd: 100, pct: 10, from: '2026-12-11' });
+  expect(run(['2026-12-08'])['2D']).toMatchObject({ why: 'noClose', usd: null, day: '2026-12-11' });
+  expect(run(['2026-12-07'])['1W']).toMatchObject({ why: 'ok', usd: 100 });
 });

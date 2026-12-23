@@ -39,7 +39,7 @@ export function ColumnHelp({ hint, ask, name, overlay, tight, className = '', ch
     </button>
   );
   return (
-    <span ref={box} className={`guide-host ${overlay ? 'relative' : ''} ${className}`} data-column-help
+    <span ref={box} className={`guide-host ${overlay ? 'relative' : ''} ${className}`} data-tips data-column-help
       onPointerEnter={(e) => { if (e.pointerType === 'mouse') rest(); }} onPointerLeave={(e) => { if (e.pointerType === 'mouse') hide(); }}>
       {children(shown ? id : undefined)}
       {link}

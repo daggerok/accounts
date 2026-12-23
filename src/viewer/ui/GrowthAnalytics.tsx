@@ -7,8 +7,8 @@ import { pickTab } from '../app/alloc-tab';
 import { closes, realized } from '../app/data';
 import { positionsIn } from '../app/derive';
 import { signedPct, usd } from '../app/format';
-import { GROUPS, MAP_PERIODS, MAP_VIEWS, periodGaps, tiles, trPeriodOf, type Group, type MapPeriod, type MapView, type Tile } from '../app/growth-map';
-import { GROWTH_PERIODS, benchmarkLine, gainPct, coveredPeriods, flowsRead, growthIndex, noTxnsText, indexChange, investedLine, linePeriodName, lineRange, pointsIn, rebase, yearReturns, type LinePeriod } from '../app/growth';
+import { GROUPS, MAP_VIEWS, asMapPeriod, periodGaps, tiles, trPeriodOf, type Group, type MapView, type Tile } from '../app/growth-map';
+import { GROWTH_PERIODS, benchmarkLine, gainPct, coveredPeriods, flowsRead, growthIndex, noTxnsText, indexChange, investedLine, lineRange, periodName, pointsIn, rebase, yearReturns, type GrowthPeriod, type LinePeriod } from '../app/growth';
 import { lang, t } from '../app/i18n';
 import { mergePositions } from '../app/merge';
 import { fidelityFlows } from '../app/pnl';
@@ -28,6 +28,7 @@ import { HoldingsMap } from './HoldingsMap';
 import { LineChart } from './LineChart';
 import { LineDates } from './LineDates';
 import { LineLegend } from './LineLegend';
+import { MapPeriods } from './MapPeriods';
 import { Pills } from './Pills';
 import { ReturnRow } from './ReturnRow';
 import { SoldHoldings } from './SoldHoldings';
@@ -36,13 +37,12 @@ import { trTitle } from './TrHints';
 import { TwoLines } from './TwoLines';
 import { usePrefs, useStore } from './useStore';
 
-// The Growth analytics page (owner 2026-12-21, after Snowball): Portfolio value (the balance against the money put in),
+// The Growth analytics page (owner 2026-12-21, after Snowball): Value (the balance against the money put in),
 // Portfolio performance (the time-weighted growth), Dynamics of portfolio returns (a bar per calendar year) and Holdings
 // performance (the map and the list). Everything comes from the daily balance history, the money in and out, the positions,
 // the stored daily closes (SPY for the S&P 500 line) and the closed positions the app already has. What they do not cover
 // is said on the card and has no number (owner 2026-12-22: "what is not in the data is not invented")
 const INDEX = 'SPY';
-const mapPeriodName = (p: MapPeriod): string => (p === 'total' ? t('Total') : p === 'today' ? t('Today') : p === 'ytd' ? t('YTD') : p.toUpperCase());
 const groupName = (g: Group): string => (g === 'holdings' ? t('Holdings') : g === 'sectors' ? t('Sectors') : g === 'classes' ? t('Classes') : t('Currencies'));
 const viewName = (v: MapView): string => (v === 'map' ? t('Map') : t('List'));
 
@@ -66,20 +66,24 @@ export const GrowthAnalytics = memo(function GrowthAnalytics({ ds, accounts, sto
   const covered = useMemo(() => coveredPeriods(points), [points]);
   const pick = (key: string, items: readonly string[]) => pickTab(items, pr.allocTab[key]);
   const linePeriods = useMemo((): LinePeriod[] => [...(covered.length ? covered : GROWTH_PERIODS), 'custom'], [covered]);
-  // the period or the typed dates of a line card: its saved choices, the days drawn and its controls
+  // the period or the typed dates of a line card: its saved choices, the days drawn and its controls on the title's line
   const lineOf = (id: 'growth-value' | 'growth-perf') => {
     const period = pickTab(linePeriods, pr.allocTab[`${id}-period`]);
     const range = lineRange(period, first, last, pr.allocTab[`${id}-from`], pr.allocTab[`${id}-to`]);
-    const onRange = (from: string, to: string) => setPrefs({ allocTab: { ...prefs.get().allocTab, [`${id}-from`]: from, [`${id}-to`]: to } });
+    const onRange = (from: string, to: string) => setPrefs({ allocTab: { ...prefs.get().allocTab, [`${id}-period`]: 'custom', [`${id}-from`]: from, [`${id}-to`]: to } });
     return {
       range,
-      lead: covered.length ? <Pills items={linePeriods} value={period} label={t('Period')} labelOf={linePeriodName} onChange={save(`${id}-period`)} /> : undefined,
-      dates: period === 'custom' && points.length ? <LineDates name={id} shown={range} first={first} last={last} onRange={onRange} /> : null,
+      lead: covered.length ? (
+        <>
+          <Pills items={covered} value={period as GrowthPeriod} label={t('Period')} labelOf={periodName} onChange={save(`${id}-period`)} />
+          <LineDates name={id} on={period === 'custom'} shown={range} within={{ from: first, to: last }} onRange={onRange} />
+        </>
+      ) : undefined,
     };
   };
   const value = lineOf('growth-value');
   const growth = lineOf('growth-perf');
-  const mapPeriod = pick('growth-map-period', MAP_PERIODS) as MapPeriod;
+  const mapPeriod = asMapPeriod(pr.allocTab['growth-map-period']);
   const group = pick('growth-map-group', GROUPS) as Group;
   const view = pick('growth-map-view', MAP_VIEWS) as MapView;
   const soldOn = pr.allocTab['growth-map-sold'] === 'on';
@@ -89,7 +93,7 @@ export const GrowthAnalytics = memo(function GrowthAnalytics({ ds, accounts, sto
   const spx = useMemo(() => benchmarkLine(trSeries(stored, INDEX), perf), [stored, perf]);
   const change = indexChange(perf);
   const gain = shownValue.length ? shownValue[shownValue.length - 1]!.value - shownInvested[shownInvested.length - 1]!.value : null;
-  // a period from 7D on: the total return of each ticker over the shown accounts, as the merged TR columns of Positions
+  // a period from 2D on: the total return of each ticker over the shown accounts, as the merged TR columns of Positions
   const tr = trPeriodOf(mapPeriod);
   const txnIndex = useMemo(() => trIndex(rows), [store]);
   const closeAt = useMemo(() => trCloseOn(stored, txnIndex), [stored, txnIndex]);
@@ -102,7 +106,7 @@ export const GrowthAnalytics = memo(function GrowthAnalytics({ ds, accounts, sto
     const of = new Map(mapPs.map((p) => [p.symbol, p]));
     return (x: Tile): string => { const p = of.get(x.key); return p ? trTitle(p, tr) : ''; };
   }, [tr, group, mapPs]);
-  const sold = useMemo(() => (soldOn ? soldHoldings(sales, accounts, ps.filter((p) => p.kind === 'position').map((p) => trSymbol(p.symbol)), mapPeriod, today) : null), [soldOn, sales, accounts, ps, mapPeriod, today]);
+  const sold = useMemo(() => (soldOn ? soldHoldings(sales, accounts, ps.filter((p) => p.kind === 'position').map((p) => trSymbol(p.symbol)), mapPeriod, today, closeAt.index) : null), [soldOn, sales, accounts, ps, mapPeriod, today, closeAt]);
   const noHistory = t('Needs the balance history: update the script (the button in the navbar), then open Fidelity once');
   // without the transactions the deposits would count as gain: the three history cards show no number
   const read = flowsRead(store, numbers);
@@ -120,9 +124,8 @@ export const GrowthAnalytics = memo(function GrowthAnalytics({ ds, accounts, sto
           <BarRows name="growth-returns" rows={years.slice().reverse().map((y) => ({ key: y.year, label: y.year, note: y.partial ? t('Partial year') : undefined, text: <span className={y.pct < 0 ? 'loss' : 'gain'}>{signedPct(y.pct)}{y.partial ? ' *' : ''}</span>, pct: (Math.abs(y.pct) / top) * 100, negative: y.pct < 0 }))} />
         ) : <Empty text={noReturns} name="growth-returns" />}
       </Card>
-      <Card id="growth-value" title={t('Portfolio value')} titleHint={t('The daily balance of the shown accounts against the money you put in (deposits minus withdrawals, the first balance counts as put in): the gap is the market result. The pills pick the period, Dates the first and the last day. Gain is the value less all the money put in up to the last day shown, not only what was put in inside the period')}
+      <Card id="growth-value" title={t('Value')} titleHint={t('The daily balance of the shown accounts against the money you put in (deposits minus withdrawals, the first balance counts as put in): the gap is the market result. The pills pick the period, Dates the first and the last day. Gain is the value less all the money put in up to the last day shown, not only what was put in inside the period')}
         lead={value.lead}>
-        {value.dates}
         {noValue === null ? (
           <div className="flex flex-col gap-4">
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
@@ -137,7 +140,6 @@ export const GrowthAnalytics = memo(function GrowthAnalytics({ ds, accounts, sto
       </Card>
       <Card id="growth-performance" title={t('Performance')} titleHint={t('The growth of the portfolio over the period, time-weighted: the money put in or taken out is not counted as a result. The dashed S&P 500 line is the price change of SPY from its daily closes, from the same first day: no dividends in it, while your own growth includes yours, so the comparison is a little in your favour. It is drawn only when the app stores the closes of SPY for every day shown. The pills pick the period, Dates the first and the last day')}
         lead={growth.lead}>
-        {growth.dates}
         {noPerf === null ? (
           <div className="flex flex-col gap-4">
             <ReturnRow name="performance" label={t('Portfolio')} value={change ?? 0} indexName="performance-spx" indexLabel={t('S&P 500 (SPY price)')} index={spx && indexChange(spx)} diffName="performance-diff" />
@@ -150,13 +152,13 @@ export const GrowthAnalytics = memo(function GrowthAnalytics({ ds, accounts, sto
       </div>
       {/* the map column is as tall as the left one: its slot and card grow, and the treemap fills the card (owner 2026-12-21: "heatmap must be drawn stretched to the bottom") */}
       <div className="flex flex-col [&>[data-card-slot]]:flex-1" data-growth-col="right">
-      <Card id="growth-map" title={t('Holdings performance')} titleHint={t('A tile a holding or group: its size the current value, its colour the result against -15% to +15%. Total is the value over the cost basis, Today the change of the day. 7D to 5Y are your own total return over the period, as the TR columns of Positions: the value now against the value at the close of the first day, your buys, sales and dividends since then counted, a holding bought later from its first buy. Currencies group by the currency Fidelity prices the security in, not the currencies of the companies in a fund. Cash is left out; a holding without the number is grey')}
-        lead={<Pills items={MAP_PERIODS} value={mapPeriod} label={t('Period')} labelOf={mapPeriodName} onChange={save('growth-map-period')} />}
+      <Card id="growth-map" title={t('Holdings performance')} titleHint={t('A tile a holding or group: its size the current value, its colour the result against -15% to +15%. Today is the change of the day. 2D to All are your own total return over the period, as the TR columns of Positions: the value now against the value at the close before the period, your buys, sales and dividends since then counted, a holding bought later from its first buy; All counts every holding from there. 2D and 3D are trading days, today among them; weeks, months and years go by the calendar: 1W is 5D, 1M about 4W, 3M is 1Q, 6M is 2Q, 9M is 3Q. Currencies group by the currency Fidelity prices the security in, not the currencies of the companies in a fund. Cash is left out; a holding without the number is grey')}
+        lead={<MapPeriods value={mapPeriod} onChange={save('growth-map-period')} />}
         tools={<Pills items={MAP_VIEWS} value={view} label={t('Show')} labelOf={viewName} onChange={save('growth-map-view')} />}>
         <div className="flex flex-1 flex-col gap-4">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Pills items={GROUPS} value={group} label={t('Group by')} labelOf={groupName} onChange={save('growth-map-group')} />
-            <span title={t('Lists the securities you sold in full within the period under the map: the gain of the sold lots from the buy to the sale, from Fidelity\'s closed positions, without dividends')}>
+            <span className="ml-auto" title={t('Lists the securities you sold in full within the period under the map: the gain of the sold lots from the buy to the sale, from Fidelity\'s closed positions, without dividends')}>
               <Switch checked={soldOn} onChange={(on) => save('growth-map-sold')(on ? 'on' : 'off')} className="text-xs" trackClassName={soldOn ? 'text-brand' : ''}>{t('Display sold')}</Switch>
             </span>
           </div>

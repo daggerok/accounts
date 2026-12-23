@@ -16,7 +16,7 @@ export function TradeChips({ trade, symbol }: { trade: DayTrade; symbol: string 
   const id = useId();
   const texts = chipTexts(trade);
   return (
-    <span ref={setAnchor} className="flex flex-none items-center gap-1 outline-none keys-focus:ring-1 keys-focus:ring-brand" tabIndex={0} aria-describedby={open ? id : undefined} data-trade-chips={symbol}
+    <span ref={setAnchor} className="flex flex-none items-center gap-1 outline-none keys-focus:ring-1 keys-focus:ring-brand" tabIndex={0} aria-describedby={open ? id : undefined} data-tips data-trade-chips={symbol}
       onPointerEnter={() => setOpen(true)} onPointerLeave={() => setOpen(false)} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); }}>
       {texts.map((text) => <span key={text} className="rounded border border-brand-line bg-brand-soft px-1 text-[10px] font-semibold leading-4 text-brand-ink" data-trade-chip>{text}</span>)}
       {open && <Tip id={id} anchor={anchor} width={240} passive>

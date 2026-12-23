@@ -29,7 +29,7 @@ export function CardTitle({ title, hint, className = '' }: { title: ReactNode; h
   return (
     <h2 className={`text-lg font-semibold ${className}`} style={{ color: 'var(--brand)' }}>
       {hint ? (
-        <button ref={button} type="button" className="cursor-help text-left [font:inherit] outline-none keys-focus:underline" aria-describedby={shown ? id : undefined} data-title-hint={hint}
+        <button ref={button} type="button" data-tips className="text-left [font:inherit] outline-none keys-focus:underline" aria-describedby={shown ? id : undefined} data-title-hint={hint}
           onPointerEnter={(e) => { if (e.pointerType === 'mouse') rest(); }}
           onPointerLeave={(e) => { if (e.pointerType === 'mouse') { tapped.current = false; hide(); } }}
           onFocus={() => { if (document.documentElement.hasAttribute('data-keys')) show(); }}

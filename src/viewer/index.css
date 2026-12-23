@@ -11,6 +11,16 @@
 @font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("./fonts/inter-cyrillic.woff2") format("woff2"); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
 @font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("./fonts/inter-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 
+/* the cursor says what a thing does, here for the whole app (owner 2026-12-22: the ? "everytime and everywhere when we will
+   try to show a tooltips"): everything clickable shows the pointer, everything else with a tooltip the ?. A tooltip is a
+   `title`, or `data-tips` on what opens a drawn one (a card title, a table head, a chart); a control or a clickable row
+   with a title keeps the pointer, its click comes first. In the base layer: a cursor utility on an element still wins */
+@layer base {
+  :where(button:not(:disabled), [role=button], a[href], select, summary) { cursor: pointer; }
+  :where([title]:not([title=""])):where(:not(a, button, input, select, textarea, label, summary, [role=button], [role=option], [role^=menuitem], .cursor-pointer, a *, button *, label *, summary *, [role=button] *, [role=option] *, [role^=menuitem] *, .cursor-pointer *)) { cursor: help; }
+  :where([data-tips]) { cursor: help; }
+}
+
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --text-2xs: .6875rem;
@@ -172,6 +182,8 @@ html[data-keys] .tb:focus-visible,html[data-keys].dark .tb:focus-visible{color:v
 .nav-squash.clip>div{overflow:hidden}
 .nav-squash.flat{grid-template-rows:0fr;padding-top:0}
 @media (prefers-reduced-motion:reduce){.nav-squash{transition:none}}
+/* an open dropdown of a card (ui/DropMenu.tsx) lies over the cards after it: a card is a stacking context of its own (view-transition-name) */
+.card:has([data-drop-panel]){z-index:1}
 /* a card's head on a phone: its chips are laid in the head's own row, so they may share the title's line and wrap
    from there; at least 8 px after the title, 4 px between chips (the pill gap) */
 @media (max-width:639.98px){

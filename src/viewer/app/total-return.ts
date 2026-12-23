@@ -9,7 +9,8 @@
 // that came from a merger keep the rows of the security they replaced (plan tr-mergers-link)
 import type { Txn } from '../../shared/transactions';
 import type { Position } from '../../shared/model';
-import { closeOn, closeSymbol, type ClosesStore, type SymbolCloses } from '../../shared/closes';
+import { closeOn, closeSymbol, workdayOnOrBefore, type ClosesStore, type SymbolCloses } from '../../shared/closes';
+import { BENCHMARK } from '../../shared/beta';
 import { rangeTickers } from '../../shared/price-ranges';
 import { addDays } from '../../shared/dates';
 import { ALL_PERIODS, dayGap, dietzWeight, periodBefore } from '../../shared/history';
@@ -20,8 +21,27 @@ const TR_SET = ['WTD', '1W', 'MTD', '1M', 'QTD', '1Q', '6MTD', '6M', '9MTD', '3Q
 export type TrPeriod = (typeof TR_SET)[number];
 /** the periods of the TR columns: Summary's own list and order (shared/history.ts ALL_PERIODS), 17 of them */
 export const TR_PERIODS: readonly TrPeriod[] = ALL_PERIODS.filter((p): p is TrPeriod => (TR_SET as readonly string[]).indexOf(p) >= 0);
-/** the base day of a period: the day before Summary's start day (periodBefore); '' for All */
-export const trBaseDay = (period: TrPeriod, today: string): string => (period === 'All' ? '' : addDays(periodBefore(period, today), -1));
+/** the periods Holdings performance asks for besides those of the columns (owner 2026-12-22) */
+export type TrSpan = TrPeriod | '2D' | '3D' | '2W' | '3W' | '2M' | '4M';
+/** the trading days of a 2D or a 3D, null for a calendar period */
+export const trDays = (period: TrSpan): number | null => (/^\d+D$/.test(period) ? Number(period.slice(0, -1)) : null);
+/**
+ * The trading day `n` before the last one on or before `today`, that one counted as under way. A weekday without a bar
+ * inside the stored closes of the index (`index`, SPY) was a holiday; outside them every weekday counts, there is no
+ * market calendar here
+ */
+export function tradingDayBack(today: string, n: number, index?: SymbolCloses): string {
+  const open = (day: string): boolean => workdayOnOrBefore(day) === day && !(index && day >= index.from && day <= index.asOf && !closeOn(index, day, 0));
+  let day = today;
+  while (!open(day)) day = addDays(day, -1);
+  for (let i = 0; i < n; i++) do day = addDays(day, -1); while (!open(day));
+  return day;
+}
+/** the base day of a period: the day before Summary's start day (periodBefore); for 2D and 3D that many trading days back; '' for All */
+export function trBaseDay(period: TrSpan, today: string, index?: SymbolCloses): string {
+  const n = trDays(period);
+  return period === 'All' ? '' : n !== null ? tradingDayBack(today, n, index) : addDays(periodBefore(period, today), -1);
+}
 export type TrRowKind = 'trade' | 'reinvest' | 'income' | 'inkind' | 'mergerOut' | 'mergerIn' | 'split' | 'corporate' | 'none';
 /** the codes of rows that move shares with no money besides ZZ BY and ZZ SL TFR: [category, subcategory, mnemonic]
  *  (plan section 6.3, decision rule D3) */
@@ -108,9 +128,10 @@ function oldestFirst<T>(list: readonly T[], day: (x: T) => string): T[] {
   return list.map((x, i) => ({ x, i })).sort((a, b) => (day(a.x) < day(b.x) ? -1 : day(a.x) > day(b.x) ? 1 : a.i - b.i)).map((y) => y.x);
 }
 
-/** the close of the last trading day on or before `day`, at most 7 days back; null when unknown. `trusted`: false when
+/** the close of the last trading day on or before `day`, at most `maxBack` (7) days back; null when unknown. `index`: the
+ *  stored closes of SPY, whose days are the trading days. `trusted`: false when
  *  the ticker has closes that disagree with its buy prices (closesTrusted), so a missing close says so (why 'untrusted') */
-export type CloseOn = ((symbol: string, day: string) => number | null) & { trusted?: (symbol: string) => boolean };
+export type CloseOn = ((symbol: string, day: string, maxBack?: number) => number | null) & { trusted?: (symbol: string) => boolean; index?: SymbolCloses };
 
 /** the stored daily closes of a ticker (shared/closes.ts, the tab fidelity_price_closes): under its own spelling or one
  *  of its rangeTickers spellings (BRKB -> BRK-B); undefined when none is stored */
@@ -164,11 +185,11 @@ export function trCloseOn(store: ClosesStore | null, index: Map<string, Txn[]>):
     if (ok === undefined) { ok = closesTrusted(index.get(sym), c, sym); trust.set(sym, ok); }
     return ok;
   };
-  const on = (symbol: string, day: string): number | null => {
+  const on = (symbol: string, day: string, maxBack?: number): number | null => {
     const c = trSeries(store, symbol);
-    return c && trusted(symbol) ? closeOn(c, day)?.close ?? null : null;
+    return c && trusted(symbol) ? closeOn(c, day, maxBack)?.close ?? null : null;
   };
-  return Object.assign(on, { trusted });
+  return Object.assign(on, { trusted, index: trSeries(store, BENCHMARK) });
 }
 
 /** the rows of a ticker in a scope: those of `accounts`, dated on or before `today`; `all` holds the ticker's rows of
@@ -303,7 +324,7 @@ const cents = (x: number): number => Math.round(x * 100) / 100;
 const none = (why: TrWhy, more: { from?: string | null; clamped?: boolean; day?: string } = {}): TrCell =>
   ({ usd: null, pct: null, base: null, from: more.from ?? null, clamped: more.clamped ?? false, why, ...(more.day ? { day: more.day } : {}) });
 
-export function totalReturn(a: { symbol: string; rows: readonly TrRow[]; qty: number | undefined; value: number | undefined; period: TrPeriod; today: string; closeOn: CloseOn; splits?: readonly TrSplit[]; rates?: boolean }): TrCell {
+export function totalReturn(a: { symbol: string; rows: readonly TrRow[]; qty: number | undefined; value: number | undefined; period: TrSpan; today: string; closeOn: CloseOn; splits?: readonly TrSplit[]; rates?: boolean }): TrCell {
   const { rows, value, period, today, closeOn } = a;
   const symbol = trSymbol(a.symbol);
   // 1. a value to start from, and rows that move shares
@@ -327,7 +348,7 @@ export function totalReturn(a: { symbol: string; rows: readonly TrRow[]; qty: nu
   });
   if (!H) return none('qty');
   // 4. the base day and the clamp
-  const B = trBaseDay(period, today);
+  const B = trBaseDay(period, today, closeOn.index);
   const clamped = period === 'All' || B < H;
   const from = clamped ? H : B;
   // 5. the rows of the period
@@ -357,7 +378,8 @@ export function totalReturn(a: { symbol: string; rows: readonly TrRow[]; qty: nu
   let start = 0;
   let held: TrCell['held'];
   if (!clamped) {
-    const c = closeOn(symbol, B);
+    // a few trading days: only the close of that very day, an older one would be a longer period
+    const c = trDays(period) === null ? closeOn(symbol, B) : closeOn(symbol, B, 0);
     if (c === null || !Number.isFinite(c)) return none(closeOn.trusted?.(symbol) === false ? 'untrusted' : 'noClose', { from, clamped, day: B });
     const f = trSplitFactor(a.splits ?? [], B);
     if (!(f > 0)) return none('corporate', { from, clamped, day: badDay(B) });
@@ -458,7 +480,7 @@ export function trTotal(cells: ReadonlyArray<Pick<TrCell, 'usd' | 'base'> | unde
  * worked out over the ledger of its ticker in the accounts `scope` gives; the other kinds are returned as they are; an
  * empty `periods` returns `ps` itself. `rates`: the periods whose XIRR and TWR are worked out too (their columns are used)
  */
-export function withTr(ps: Position[], index: Map<string, Txn[]>, scope: (p: Position) => ReadonlySet<string>, periods: readonly TrPeriod[], today: string, closeOn: CloseOn, rates: readonly TrPeriod[] = []): Position[] {
+export function withTr(ps: Position[], index: Map<string, Txn[]>, scope: (p: Position) => ReadonlySet<string>, periods: readonly TrSpan[], today: string, closeOn: CloseOn, rates: readonly TrSpan[] = []): Position[] {
   if (!periods.length) return ps;
   return ps.map((p) => {
     if (p.kind !== 'position') return p;

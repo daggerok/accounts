@@ -26,7 +26,7 @@ export function MatchCounter({ tree, kind }: { tree: FilterGroupNode; kind: Kind
       {count.noData.length > 0 && (
         <>
           {' - '}
-          <span tabIndex={0} className="cursor-help underline decoration-dotted underline-offset-2" title={noData} data-no-data>
+          <span tabIndex={0} className="underline decoration-dotted underline-offset-2" title={noData} data-no-data>
             {t('no data: {n}', { n: count.noData.length })}
           </span>
         </>

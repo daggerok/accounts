@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-import { closeSymbol } from '../../shared/closes';
+import { closeSymbol, type SymbolCloses } from '../../shared/closes';
 import { addDays } from '../../shared/dates';
 import type { Account } from '../../shared/model';
 import type { RealizedStore } from '../../shared/realized';
@@ -17,11 +17,12 @@ export interface SoldRow { key: string; name: string; description: string; cost:
 /** `years`: the tax years read; `pending`: closed positions of the span whose lots are not read, so they are in no row */
 export interface SoldView { rows: SoldRow[]; years: string[]; pending: number }
 
-/** the days of the sales a period of the map takes: Total from the first tax year read, Today the day itself */
-export function soldRange(period: MapPeriod, today: string, years: readonly string[]): DayRange {
+/** the days of the sales a period of the map takes: All from the first tax year read, Today the day itself. `index`: the
+ * stored closes of SPY, the trading days of 2D and 3D */
+export function soldRange(period: MapPeriod, today: string, years: readonly string[], index?: SymbolCloses): DayRange {
   if (period === 'today') return { from: today, to: today };
   const tr = trPeriodOf(period);
-  if (tr) return { from: addDays(trBaseDay(tr, today), 1), to: today };
+  if (tr && tr !== 'All') return { from: addDays(trBaseDay(tr, today, index), 1), to: today };
   return { from: years.length ? `${years.slice().sort()[0]}-01-01` : today, to: today };
 }
 
@@ -30,9 +31,9 @@ export const soldYears = (store: RealizedStore | null, accounts: readonly Accoun
   (store ? Object.keys(store.years).filter((y) => accounts.some((a) => !!store.years[y]![a.number])).sort() : []);
 
 /** one row a security sold in full by the accounts within the period, the last sold first; `held`: the symbols they still hold */
-export function soldHoldings(store: RealizedStore | null, accounts: readonly Account[], held: readonly string[], period: MapPeriod, today: string): SoldView {
+export function soldHoldings(store: RealizedStore | null, accounts: readonly Account[], held: readonly string[], period: MapPeriod, today: string, index?: SymbolCloses): SoldView {
   const years = soldYears(store, accounts);
-  const range = soldRange(period, today, years);
+  const range = soldRange(period, today, years, index);
   const view = closedView(store, accounts, range.from, range.to);
   const have = new Set(held.map(closeSymbol));
   const by = new Map<string, SoldRow>();

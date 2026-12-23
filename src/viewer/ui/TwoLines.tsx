@@ -3,7 +3,7 @@ import { dayNumber } from '../../shared/dates';
 import type { Point } from '../../shared/history';
 import { shortUsd, siteDate } from '../app/format';
 
-// Two lines of dollars over one time axis (rules/reusable-components.md): the Growth analytics Portfolio value card, the
+// Two lines of dollars over one time axis (rules/reusable-components.md): the Growth analytics Value card, the
 // balance in the theme colour and the money put in dashed. Every point stands at its date; the y scale fits both lines
 const W = 600;
 const H = 180;
