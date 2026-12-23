@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-// The Look-through page (plan etf-look-through, owner 2026-12-22): the funds of the shown accounts expanded into the
+// The Defunds page (plan etf-look-through, owner 2026-12-22): the funds of the shown accounts expanded into the
 // securities they hold, from the holdings the ETF brands publish. Which rows are one security is the matching of the ETFs
 // hub (app/security-keys.ts, a copy); the directly held stocks go through it together with the holdings rows. Added here:
 // what a row is (security, cash, other), the joins below, the dollars and what stays unexpanded. Weights are used as

@@ -27,7 +27,7 @@ const shownWhen = (p: Page): string => ({
   rating: t('Shown for Fidelity accounts: every stock of the Stocks app judged by the criteria of your screens as a rating from 0 to 100, with the breakdown by criterion and editable thresholds'),
   metrics: t('Shown for Fidelity accounts: the portfolio\'s time-weighted return, P/E, beta, Sharpe and Sortino ratios, worked out from the balance history, the positions and the betas the app already has'),
   dip: t('Shown for Fidelity accounts: the held securities against the 10, 50, 100 and 200 day averages of their daily close, the lowest first, worked out from the closes the app already stores'),
-  lookthrough: t('Shown for Fidelity accounts: your funds expanded into their companies from the published holdings of the 29 ETF brands, with the share of each company, the overlap of the funds and the sectors'),
+  defunds: t('Shown for Fidelity accounts: your funds expanded into their companies from the published holdings of the 29 ETF brands, with the share of each company, the overlap of the funds and the sectors'),
   growth: t('Shown for Fidelity accounts: the balance against the money put in, the growth, the return of each year and the map of the holdings, worked out from the balance history and the positions'),
   reports: t('Shown for Fidelity accounts: Watchlist, Investments, Dividends, DRIPs'),
   taxes: t('Shown for a taxable Fidelity account once its tax summary is read, and for the ADP Workforce pay'),

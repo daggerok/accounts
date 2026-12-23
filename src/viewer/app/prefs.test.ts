@@ -173,6 +173,7 @@ test('the tax year of Fidelity Taxes: a four-digit year, else the newest one', (
   expect(load('{"closedFrame":"week","closedFrom":"x","closedTo":5}')).toMatchObject({ closedFrame: 'ytd', closedFrom: '', closedTo: '' });
   expect(load('{"closedPeriod":"today"}').closedFrame).toBe('ytd'); // the old saved choice is dropped
   expect(load('{"tab":"taxes"}').tab).toBe('taxes');
+  expect(load('{"tab":"lookthrough"}').tab).toBe('summary'); // a saved id of no page (Defunds before its rename)
 });
 
 test('a view saved before version 10 gets 52w $ and 52w % right after DRIP; a default or later order is left as it is', () => {

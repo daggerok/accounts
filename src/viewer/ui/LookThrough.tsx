@@ -17,7 +17,7 @@ import { useFeed } from './useFeed';
 import { useStore } from './useStore';
 import { useTypedTable } from './useTypedTable';
 
-// The Look-through page (plan etf-look-through, owner 2026-12-22): the funds of the shown Fidelity accounts expanded into
+// The Defunds page (plan etf-look-through, owner 2026-12-22): the funds of the shown Fidelity accounts expanded into
 // the companies they hold (app/look-through.ts), read only while the page is open (app/look-through-feed.ts): what could be
 // expanded, the companies held directly and through the funds, the overlap of the funds and the sectors
 const NO_FUNDS: Record<string, LookFund> = {};
