@@ -50,6 +50,7 @@ import { ReferenceNote, SiteMap } from './SiteMap';
 import { goPage, goReference, useRoute } from './useRoute';
 import { summarySwitchSlot } from '../app/page-chain';
 import { useFooterFade } from './useFooterFade';
+import { LOGOS_CREDITS_URL } from '../app/ticker-logos';
 import { useChainScroll } from './useChainScroll';
 import { usePrefs, useStore, useStoreField, useStorePick } from './useStore';
 import { closeGuide, guideState, openGuide } from '../app/guide';
@@ -414,6 +415,9 @@ export function App() {
             footer"): every page, the notifications map, and the pages of before the tree kept to compare */}
         <span aria-hidden className="mx-1.5">·</span>
         <a href="#sitemap" className="shrink-0 whitespace-nowrap underline decoration-dotted hover:text-slate-900 dark:hover:text-slate-200" data-sitemap-link>{t('Site map')}</a>
+        {/* the licences of the company logos ask for their authors to be named: one page of the Stocks feed */}
+        <span aria-hidden className="mx-1.5">·</span>
+        <a href={LOGOS_CREDITS_URL} target="_blank" rel="noreferrer" className="shrink-0 whitespace-nowrap underline decoration-dotted hover:text-slate-900 dark:hover:text-slate-200" data-logo-credits>{t('Logo credits')}</a>
         {/* on a reference copy: what it is and its new page (ui/SiteMap.tsx), on the same line */}
         {refPage && <><span aria-hidden className="mx-1.5">·</span><ReferenceNote name={referenceName(refPage.tab)} page={refPage.page} scope={refPage.source} /></>}
       </footer>

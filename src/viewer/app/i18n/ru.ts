@@ -1540,6 +1540,7 @@ export const RU: Record<string, string> = {
   'Fold or unfold the money sources': 'Свернуть или развернуть источники денег',
   '{hint}. A filter of the 401k rows; the balance is never split': '{hint}. Фильтр строк 401k; баланс не делится',
   'Site map': 'Карта сайта',
+  'Logo credits': 'Авторы логотипов',
   'Shown for any account: the balance, the accounts and the cards of what is ticked': 'Есть для любого счёта: баланс, счета и карточки отмеченного',
   'Shown for Fidelity accounts: the positions held': 'Есть для счетов Fidelity: позиции',
   'Shown for Fidelity transactions or the 401k history': 'Есть для операций Fidelity или истории 401k',
