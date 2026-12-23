@@ -16,18 +16,29 @@ describe('chainOf', () => {
 });
 
 describe('activePart', () => {
-  test('at the top the first part is on screen', () => expect(activePart([0, 900], false, false)).toBe(0));
+  test('at the top the first part is on screen', () => expect(activePart([0, 900], false, false, 0)).toBe(0));
   test('the second part lights once its top reaches the line', () => {
-    expect(activePart([-500, 400], false, true)).toBe(0);
-    expect(activePart([-900, 0], false, true)).toBe(1);
-    expect(activePart([-1200, -300], false, true)).toBe(1);
-    expect(activePart([-900, 0.6], false, true)).toBe(1);
-    expect(activePart([-900, 1.5], false, true)).toBe(0);
+    expect(activePart([-500, 400], false, true, 0)).toBe(0);
+    expect(activePart([-900, 0], false, true, 0)).toBe(1);
+    expect(activePart([-1200, -300], false, true, 0)).toBe(1);
+    expect(activePart([-900, 0.6], false, true, 0)).toBe(1);
+    expect(activePart([-900, 1.5], false, true, 0)).toBe(0);
   });
-  test('the end of a scrolled page is the last part even when it is short', () => expect(activePart([-800, 200], true, true)).toBe(1));
-  test('a page that is not scrolled stays on the first part even when everything fits', () => expect(activePart([0, 300], true, false)).toBe(0));
-  test('scrolling back up gives the first part again', () => expect(activePart([-100, 700], false, true)).toBe(0));
-  test('no parts, no active part', () => expect(activePart([], true, true)).toBe(-1));
+  test('the end of a scrolled page is the last part even when it is short', () => expect(activePart([-800, 200], true, true, 0)).toBe(1));
+  test('a page that is not scrolled stays on the first part even when everything fits', () => expect(activePart([0, 300], true, false, 0)).toBe(0));
+  test('scrolling back up gives the first part again', () => expect(activePart([-100, 700], false, true, 0)).toBe(0));
+  test('no parts, no active part', () => expect(activePart([], true, true, 0)).toBe(-1));
+  // tops as measured: a part 418 px high and the next gap of 24 px under it, a screen of 1070 px
+  test('a part takes over before only a strip of the one above is left', () => {
+    expect(activePart([-1600, -900, -458, 56], false, true, 1070)).toBe(3);
+    expect(activePart([-900, 356], false, true, 1070)).toBe(1);
+    expect(activePart([-900, 357], false, true, 1070)).toBe(0);
+  });
+  test('a short part put on the line by a click stays lit', () => {
+    expect(activePart([-666, 0, 442], false, true, 1070)).toBe(1);
+    expect(activePart([-666, -220, 222], false, true, 1070)).toBe(1);
+    expect(activePart([-666, -221, 221], false, true, 1070)).toBe(2);
+  });
 });
 
 describe('tab scroll', () => {

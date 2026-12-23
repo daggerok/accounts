@@ -13,15 +13,19 @@ export const chainOf = (visible: readonly Page[], chain: readonly Page[] = CHAIN
 
 /**
  * The part that is on screen (scroll-spy). `tops` are the distances, in pixels, of the top of each part from the reading
- * line under the tabs (negative: the part's top is already above the line), in the order of the parts. The active part is
- * the last one whose top has reached the line (or stops less than a pixel short of it: a scroll lands on whole pixels); at the very end of a scrolled page it is the last part, so a short last part
- * still lights its tab. A page that is not scrolled is on its first part
+ * line under the tabs (negative: the part's top is already above the line), in the order of the parts; `view` is the
+ * height of the screen under that line. A part takes over once its top is within a third of the screen of the line, so
+ * the address never names a part of which only a strip is left above the next one. It never has to come nearer than half
+ * of the part before it: a click that puts a short part on the line keeps that part lit. At the very end of a scrolled
+ * page it is the last part, so a short last part still lights its tab. A page that is not scrolled is on its first part
  */
-export function activePart(tops: readonly number[], atEnd: boolean, scrolled: boolean): number {
+export function activePart(tops: readonly number[], atEnd: boolean, scrolled: boolean, view: number): number {
   if (tops.length === 0) return -1;
-  if (atEnd && scrolled) return tops.length - 1;
+  if (!scrolled) return 0;
+  if (atEnd) return tops.length - 1;
   let at = 0;
-  for (let i = 0; i < tops.length; i++) if (tops[i] <= 1) at = i;
+  // less than a pixel short of the line is on it: a scroll lands on whole pixels
+  for (let i = 1; i < tops.length; i++) if (tops[i] <= Math.max(1, Math.min(view / 3, (tops[i] - tops[i - 1]) / 2))) at = i;
   return at;
 }
 
