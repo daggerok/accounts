@@ -3,7 +3,7 @@
 // Ticker logos (plan ticker-logos): the index of the Stocks feed, made-up tickers only
 import { expect, test } from 'bun:test';
 import { FEED_RETRY_MS, type Fetcher } from './feeds';
-import { LOGOS_GAP_MS, LOGO_MIN_SIDE_SMALL, LOGOS_INDEX_URL, loadLogos, logoBox, logoEm, logoOf, logoUrl, logosDue, logosFromJson, logosToJson, parseLogos, type Logo, type LogosState } from './ticker-logos';
+import { LOGOS_GAP_MS, LOGO_MIN_SIDE_SMALL, LOGOS_CREDITS_URL, LOGOS_INDEX_URL, loadLogos, logoBox, logoEm, logoOf, logoUrl, logosDue, logosFromJson, logosToJson, parseLogos, type Logo, type LogosState } from './ticker-logos';
 
 const file = {
   schemaVersion: 1, generatedAt: '2026-12-23T04:00:00Z', fields: ['ticker', 'file', 'width', 'height'],
@@ -12,6 +12,7 @@ const file = {
 const answer = (body: unknown, ok = true): Fetcher => async () => ({ ok, json: async () => body }) as Response;
 
 test('the addresses of the index and of a logo', () => {
+  expect(LOGOS_CREDITS_URL).toBe('https://daggerok.github.io/Stocks/api/stocks/logos/credits.html');
   expect(LOGOS_INDEX_URL).toBe('https://daggerok.github.io/Stocks/api/stocks/logos/index.json');
   expect(logoUrl('BRK-B.png')).toBe('https://daggerok.github.io/Stocks/api/stocks/logos/BRK-B.png');
 });

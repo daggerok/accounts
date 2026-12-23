@@ -10,6 +10,8 @@ import { FEED_RETRY_MS, getJson, type Fetcher } from './feeds';
 
 export const LOGOS_URL = `${STOCKS_URL}api/stocks/logos/`;
 export const LOGOS_INDEX_URL = `${LOGOS_URL}index.json`;
+/** authors and licences of the CC BY and CC BY-SA logos, written by the Stocks data run */
+export const LOGOS_CREDITS_URL = `${LOGOS_URL}credits.html`;
 /** the key inside the IndexedDB database `accounts` */
 export const LOGOS_CACHE_KEY = 'ticker-logos';
 export const LOGOS_CACHE_V = 1;
