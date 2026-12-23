@@ -78,7 +78,7 @@ test('📖 sits right before ⚙️ (owner 2026-12-05) and opens the Guide: the 
   await press(button());
   expect(dialog()).not.toBeNull();
   expect(button().getAttribute('aria-expanded')).toBe('true');
-  expect(topics()).toEqual(['about', 'setup', 'fresh', 'strip', 'pages', 'summary', 'positions', 'tables', 'screens', 'screens-howto', 'categories', 'closed', 'activity', 'dividends', 'calendar', 'growth', 'dip', 'lookthrough', 'rating', 'metrics', 'reports', 'taxes', 'adp', 'settings', 'advice']);
+  expect(topics()).toEqual(['about', 'setup', 'fresh', 'strip', 'pages', 'summary', 'positions', 'tables', 'screens', 'screens-howto', 'categories', 'closed', 'activity', 'dividends', 'calendar', 'growth', 'dip', 'defunds', 'rating', 'metrics', 'reports', 'taxes', 'adp', 'settings', 'advice']);
   // the reference is the tables' own definitions: Positions by the groups of its columns window, Activity, ADP Activity
   const { COLUMNS } = await import('./position-cols');
   const { COLS: activity } = await import('./Activity');
@@ -185,7 +185,7 @@ test('the Guide speaks Russian with the page', async () => {
 test('the topics speak of the pages of the scope tree; the pages of before only as the reference copies of the site map', async () => {
   const { guideTopics } = await import('./guide-words');
   const all = guideTopics();
-  expect(all.map((x) => x.title)).toEqual(['What this app is', 'Get started', 'Fresh numbers: 👀 and a reload', 'Accounts in the navbar', 'Pages', 'Summary and the big view', 'Positions', 'Sort and filter any table', 'Screens: 🔍 Screeners & Filters', 'Screeners: from zero to your own rule', 'Categories', 'Closed', 'Income', 'Dividends analytics', 'Dividend calendar', 'Growth analytics', 'Find the Dip', 'Look-through', 'Top dividend stocks', 'Metrics', 'Watchlists', 'Taxes', 'ADP 401k', 'Settings, language, theme', 'Not investment advice']);
+  expect(all.map((x) => x.title)).toEqual(['What this app is', 'Get started', 'Fresh numbers: 👀 and a reload', 'Accounts in the navbar', 'Pages', 'Summary and the big view', 'Positions', 'Sort and filter any table', 'Screens: 🔍 Screeners & Filters', 'Screeners: from zero to your own rule', 'Categories', 'Closed', 'Income', 'Dividends analytics', 'Dividend calendar', 'Growth analytics', 'Find the Dip', 'Defunds', 'Top dividend stocks', 'Metrics', 'Watchlists', 'Taxes', 'ADP 401k', 'Settings, language, theme', 'Not investment advice']);
   // the Positions topic starts with the block line, then the head card line (owner 2026-12-16)
   const positions = all.find((x) => x.id === 'positions')!.body;
   expect(positions.length).toBe(12);

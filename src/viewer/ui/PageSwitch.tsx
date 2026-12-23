@@ -91,7 +91,7 @@ export function PageSwitch(p: PageSwitchProps) {
     if (page === 'dividends') return ds && accounts.length > 0 ? <DivAnalytics ds={ds} accounts={accounts} store={txns} today={today} /> : null;
     if (page === 'calendar') return ds && accounts.length > 0 ? <DividendCalendar ds={ds} accounts={accounts} store={txns} today={today} /> : null;
     if (page === 'dip') return ds && accounts.length > 0 ? <FindTheDip ds={ds} accounts={accounts} store={txns} /> : null;
-    if (page === 'lookthrough') return ds && accounts.length > 0 ? <LookThrough ds={ds} accounts={accounts} /> : null;
+    if (page === 'defunds') return ds && accounts.length > 0 ? <LookThrough ds={ds} accounts={accounts} /> : null;
     if (page === 'rating') return <DividendRating />;
     if (page === 'metrics') return ds && accounts.length > 0 ? <Metrics ds={ds} accounts={accounts} store={txns} /> : null;
     if (page === 'growth') return ds && accounts.length > 0 ? <GrowthAnalytics ds={ds} accounts={accounts} store={txns} /> : null;

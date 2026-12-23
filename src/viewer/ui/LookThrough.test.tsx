@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference types="node" />
 /// <reference lib="esnext" />
-// The Look-through page on made-up funds and companies: the coverage lines, the shared tables, the fold of a company
+// The Defunds page on made-up funds and companies: the coverage lines, the shared tables, the fold of a company
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { holdingRow, lookThrough, type LookFund, type LookPosition } from '../app/look-through';

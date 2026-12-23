@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-// The published holdings of the held funds for the Look-through page (plan etf-look-through, owner 2026-12-22): the hub index
+// The published holdings of the held funds for the Defunds page (plan etf-look-through, owner 2026-12-22): the hub index
 // says which brand has a fund, the brand's app publishes `funds/<TICKER>/meta.json` and its `holdings/001.json` pages, all on
 // the origin https://daggerok.github.io (CSP connect-src 'self'). The hub's steps: a fund is read completely or not at all.
 // Read only while the page is open (ui/useFeed.ts), at most every 6 hours, 4 funds at a time; kept in the viewer's IndexedDB
