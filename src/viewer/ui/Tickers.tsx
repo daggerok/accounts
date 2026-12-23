@@ -15,7 +15,7 @@ export function Tickers({ ps, tone, title, after }: { ps: Position[]; tone: Tick
     <div title={title} data-tickers={tone}>
       {one.map((p) => (
         <span key={p.symbol} className="mr-3 inline-block whitespace-nowrap">
-          <TickerButton symbol={p.symbol} p={p} className={`${cls} font-medium`} />
+          <TickerButton symbol={p.symbol} p={p} logo={false} className={`${cls} font-medium`} />
           {after?.(p)}
         </span>
       ))}

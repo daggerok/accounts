@@ -11,6 +11,7 @@ import { sliceColors } from './Donut';
 import { Empty } from './Empty';
 import { ExportButton } from './ExportButton';
 import { HoldingsDonut } from './HoldingsDonut';
+import { TickerLogo } from './TickerLogo';
 import { useStore } from './useStore';
 import { useTypedTable } from './useTypedTable';
 
@@ -38,7 +39,7 @@ function MemberTable({ rows }: { rows: MemberRow[] }) {
   const cols = useMemo((): DataColumn<MemberRow>[] => {
     const colorOf = sliceColors(rows.map((r) => ({ name: r.symbol, value: r.value, pct: r.pct })), t('Other'));
     return [
-      { key: 'symbol', label: t('Symbol'), text: (r) => `${r.symbol} ${r.description}`.trim(), cell: (r) => <><span className="font-medium">{r.symbol}</span><span className="block max-w-[14rem] truncate text-xs text-muted">{r.description}</span></> },
+      { key: 'symbol', label: t('Symbol'), text: (r) => `${r.symbol} ${r.description}`.trim(), cell: (r) => <><span className="font-medium">{r.symbol}</span><TickerLogo symbol={r.symbol} /><span className="block max-w-[14rem] truncate text-xs text-muted">{r.description}</span></> },
       { key: 'shares', label: t('Shares'), text: (r) => (r.quantity === null ? '--' : r.quantity.toLocaleString('en-US', { maximumFractionDigits: 4 })), value: (r) => r.quantity ?? undefined, right: true },
       ...allocationCols((r: MemberRow) => colorOf(r.symbol)),
     ];

@@ -56,7 +56,7 @@ export function DividendQuality({ positions, holdings }: { positions: Position[]
       expand={q.rows.length ? (
         <div className="flex flex-col gap-4">
           <Figures q={q} />
-          <BarRows name="divan-quality" rows={q.rows.map((r) => ({ key: r.symbol, label: r.symbol, note: r.description, text: pct(r.share), sub: rowFacts(r), pct: r.share }))} />
+          <BarRows name="divan-quality" rows={q.rows.map((r) => ({ key: r.symbol, label: r.symbol, symbol: r.symbol, note: r.description, text: pct(r.share), sub: rowFacts(r), pct: r.share }))} />
         </div>
       ) : undefined}>
       {q.holdings ? <Figures q={q} /> : <Empty text={t('No dividend-paying positions')} name="divan-quality" />}
