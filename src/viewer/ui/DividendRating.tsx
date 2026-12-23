@@ -10,6 +10,7 @@ import { FIELD_CLASS } from './ColumnSelect';
 import { DataTable, type DataColumn } from './DataTable';
 import { Empty } from './Empty';
 import { FilterIcon, ICON_BUTTON } from './icons';
+import { MoreRows, PAGE_ROWS } from './MoreRows';
 import { RatingThresholds } from './RatingThresholds';
 import { SlideFold } from './SlideFold';
 import { useFeedState } from './useFeedState';
@@ -19,7 +20,6 @@ import { useTypedTable } from './useTypedTable';
 // The tool Top dividend stocks by rating (owner 2026-12-21): every stock of the Stocks universe judged by the criteria of
 // the owner's screens (app/dividend-rating.ts). The table is the ratings, a click on a row slides open the breakdown by criterion
 // with the four colours; the borders, the yellow width, the dark-green share and the badge cuts are tuned in the Thresholds card
-const PAGE_ROWS = 100;
 /** the four colours of a cell (owner words: red does not meet, yellow almost, light green meets, dark green beats) */
 export const CELL_CLASS: Record<Cell, string> = {
   red: 'bg-rose-500/25 text-rose-800 dark:bg-rose-500/30 dark:text-rose-200',
@@ -79,7 +79,7 @@ export const DividendRating = memo(function DividendRating() {
             </div>
             <DataTable name="rating-list" cols={cols} table={table} shown={shown} keyOf={(r) => r.ticker} onRow={(r) => setOpen(open === r.ticker ? null : r.ticker)}
               fold={{ open, of: (r) => <div className="bg-slate-50/60 px-2 pb-3 dark:bg-slate-800/30"><Breakdown r={r} /></div> }} />
-            {shown.length < found.length && <button type="button" className="self-start rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300" onClick={() => setLimit(limit + PAGE_ROWS)} data-rating-more>{t('Show more')}</button>}
+            <MoreRows shown={shown.length} of={found.length} onMore={() => setLimit(limit + PAGE_ROWS)} name="rating" />
           </>
         ) : <Empty text={t('Reading the stocks of the Stocks app')} name="rating-table" />}
       </Card>
