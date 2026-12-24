@@ -6,6 +6,7 @@ import { SheetsClient, chunkPrintsOf, type ChunkPrint, type FetchLike, type Trim
 import { SET_TABS, fingerprint, markUpdated, readTab, pushAdp, pushBetas, pushCloses, pushPerformance, pushRanges, pushPositions, pushRealized, pushSummary, pushTaxSummary, pushTransactions, pushWorkforce, type DataSet, type SetData } from '../shared/sheets/sync';
 import { ADP_DAILY, TRANSACTIONS, UPDATES } from '../shared/sheets/tabs';
 import type { AdpBalance } from '../shared/adp/mykplan';
+import { readStores, seedStores, setsToSeed } from '../shared/sheets/seed';
 
 export const GOOGLE_KEY = 'accounts.google'; // JSON { token, expiresAt, spreadsheetId }
 export interface GoogleHandoff { token: string; expiresAt: number; spreadsheetId: string }
@@ -96,6 +97,18 @@ const clientOf = (g: GoogleHandoff, fetcher: FetchLike): SheetsClient => new She
 export const readAdpDaily = (g: GoogleHandoff, fetcher: FetchLike): Promise<AdpBalance[]> => readTab(clientOf(g, fetcher), ADP_DAILY);
 
 type Prints = Partial<Record<DataSet, string>>;
+
+/**
+ * Before the first write of a set to this spreadsheet (no print of it in `kept`) the script's stores take back what only
+ * the sheet still has (shared/sheets/seed.ts). `stores.get` is asked again after the read, so a copy stored meanwhile is
+ * not lost, and the filled stores are kept before anything is written. A failed read throws: the caller writes nothing
+ */
+export async function fillStores(sets: readonly DataSet[], kept: KeptPrints | null, g: GoogleHandoff, fetcher: FetchLike, stores: { get: () => SetData; set: (d: SetData) => void }): Promise<void> {
+  const missing = setsToSeed(sets, kept && kept.id === g.spreadsheetId ? kept.prints ?? {} : {});
+  if (!missing.length) return;
+  const old = await readStores(clientOf(g, fetcher), missing);
+  stores.set(seedStores(stores.get(), old));
+}
 /** the chunk prints of a tab written in parts, by tab name (only fidelity_transactions has them) */
 type TabChunks = Partial<Record<string, ChunkPrint[]>>;
 

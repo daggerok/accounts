@@ -26,7 +26,7 @@ const common = () => readFileSync(join(__dirname, 'common.ts'), 'utf8');
 
 test('the log of the notifications map is sent to the viewer and goes on Full reset and on Clear map', () => {
   const main = bridge();
-  const forget = /accounts:forget'\) \[([^\]]+)\]/.exec(main)![1]!.split(',').map((s) => s.trim());
+  const forget = /accounts:forget' && fromThisPage\(e\)\) \[([^\]]+)\]/.exec(main)![1]!.split(',').map((s) => s.trim());
   expect(forget).toContain('NOTICE_LOG_KEY');
   expect(main).toContain("gmWatch(NOTICE_LOG_KEY, postNoticeLog)");
   expect(main).toContain("'accounts:notice-log-clear' && fromThisPage(e)) gmDelete(NOTICE_LOG_KEY)");
@@ -37,7 +37,7 @@ test('the log of the notifications map is sent to the viewer and goes on Full re
 
 test('the audit of the actions is sent to the viewer at hello and at every change, and goes on Full reset', () => {
   const main = bridge();
-  const forget = /accounts:forget'\) \[([^\]]+)\]/.exec(main)![1]!.split(',').map((s) => s.trim());
+  const forget = /accounts:forget' && fromThisPage\(e\)\) \[([^\]]+)\]/.exec(main)![1]!.split(',').map((s) => s.trim());
   expect(forget).toContain('ACTION_LOG_KEY');
   expect(main).toContain('gmWatch(ACTION_LOG_KEY, postActionLog)');
   expect(main).toContain('postNoticeLog(); postActionLog(); }');

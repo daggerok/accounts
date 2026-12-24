@@ -36,10 +36,11 @@ import { SENT_KEY, TRIP_KEY, backNow, backToSummary, handAtLoad, pageName, tripF
 import { NOTIFY_KEY, type NoticeLevel } from '../shared/notice';
 import { outageText, sourceSide } from '../shared/site-trouble';
 import { readAsOf, readSidebar } from './read';
-import { GOOGLE_KEY, gmFetch, handoffSheet, usableHandoff, setsAfterRead, trimNote, writeKept, type KeptPrints } from './sheets-gm';
+import { GOOGLE_KEY, gmFetch, handoffSheet, usableHandoff, setsAfterRead, trimNote, writeKept, fillStores, type KeptPrints } from './sheets-gm';
+import { afterRead, seedCloses, seedRealized, seedTaxes, seedTxns } from '../shared/sheets/seed';
 import { NO_POSITIONS, NO_READER, OUTAGE_NOTICE_GAP_MS, VIEW_MISSING, VIEW_NOTICE_GAP_MS, siteOutage, SHEETS_WAITING, balancesRead, betasFailed, betasRead, rangesFailed, rangesRead, closesFailed, closesRead, fidelityChanged, perfRead, taxSummaryRead, realizedRead, REALIZED_NO_TOKEN, REALIZED_WAITING, say, jobFailed, positionsRead, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
 import { PIN_KEY, allowPin, declinePin, idTail, readPin, type PinStep } from './pin';
-import { DATA_SETS, type DataSet } from '../shared/sheets/sync';
+import { DATA_SETS, type DataSet, type SetData } from '../shared/sheets/sync';
 import { memoByRaw } from './memo';
 import { createSheetsQueue } from './sheets-queue';
 import { addAsk, askOf, tabLead } from './fidelity-lead';
@@ -194,6 +195,13 @@ export function onPortfolio(): void {
     }
     return step;
   };
+  // the stores as filled from the sheet: only a changed one is stored
+  const keepStores = (d: SetData) => {
+    if (d.ds && d.ds !== storedDataset()) gmSet(DATASET_KEY, JSON.stringify(d.ds));
+    if (d.store && d.store !== storedTxns()) gmSet(TXNS_KEY, JSON.stringify(d.store));
+    if (d.closes && d.closes !== storedCloses()) gmSet(CLOSES_KEY, JSON.stringify(d.closes));
+    if (d.realized && d.realized !== storedRealized()) gmSet(REALIZED_KEY, JSON.stringify(d.realized));
+  };
   const sheetsQueue = createSheetsQueue({
     ready: () => {
       const g = usableHandoff(gmGet<string | null>(GOOGLE_KEY, null), Date.now());
@@ -209,12 +217,15 @@ export function onPortfolio(): void {
       const g = usableHandoff(gmGet<string | null>(GOOGLE_KEY, null), Date.now());
       if (!g || typeof GM_xmlhttpRequest !== 'function') throw new Error('no Google sign-in');
       if (sheetStep(g.spreadsheetId) !== 'write') throw new Error(`spreadsheet ${idTail(g.spreadsheetId)} waits for Allow on this panel`);
+      const fetcher = gmFetch(GM_xmlhttpRequest);
+      // a store that never wrote this spreadsheet takes back first what only the sheet still has (fillStores)
+      await fillStores(sets, gmGet<KeptPrints | null>(PRINTS_KEY, null), g, fetcher, { get: () => ({ ds: storedDataset(), store: storedTxns(), closes: storedCloses(), realized: storedRealized() }), set: keepStores });
       // the store goes out with the time of the last read, as it did when every read stored the whole store again
       const store = storedTxns();
       const at = txnsAt();
       const data = { ds: storedDataset(), store: store && at !== store.at ? { ...store, at } : store, closes: storedCloses(), realized: storedRealized() };
       // prints belong to one spreadsheet: a new one gets every set (writeKept)
-      const done = await writeKept(sets, data, g, gmFetch(GM_xmlhttpRequest), { get: () => gmGet<KeptPrints | null>(PRINTS_KEY, null), set: (k) => { gmSet(PRINTS_KEY, k); } });
+      const done = await writeKept(sets, data, g, fetcher, { get: () => gmGet<KeptPrints | null>(PRINTS_KEY, null), set: (k) => { gmSet(PRINTS_KEY, k); } });
       // the viewer is told only when something new is in the sheet
       if (done.length) gmSet(SHEETS_KEY, JSON.stringify({ at: Date.now(), sets: done }));
       sheetsSaved = done.length > 0;
@@ -291,7 +302,7 @@ export function onPortfolio(): void {
       report(['transactions.posted'], seen.slice(0, 1));
       if (seen.length) announce('error', fidelityChanged([seen[0]!.problem]));
       if (again.length) gmSet(TXNS_FIELDS_KEY, refilled(fieldsDone, again, read.failed));
-      const store = withMarks(read.store);
+      const store = withMarks(afterRead(read.store, kept, storedTxns(), seedTxns));
       const failed = read.failed;
       // why each account failed, the number masked to its last 4 (a notice can be seen over the shoulder)
       const why = failed.map((n) => `…${n.slice(-4)}: ${read.reasons[n] ?? 'unknown'}`);
@@ -336,11 +347,12 @@ export function onPortfolio(): void {
       const kept = storedCloses();
       const run = await readCloses(closesNow(), tracked, closesRequest(gmFetch(GM_xmlhttpRequest)), new Date());
       report(['closes.chart'], run.problems);
-      if (sameCloses(kept, run.store)) gmSet(CLOSES_CHECKED_KEY, run.store.at);
+      const store = afterRead(run.store, kept, storedCloses(), seedCloses);
+      if (sameCloses(kept, store)) gmSet(CLOSES_CHECKED_KEY, store.at);
       else {
-        const raw = JSON.stringify(run.store);
+        const raw = JSON.stringify(store);
         gmSet(CLOSES_KEY, raw);
-        closesMemo.prime(raw, run.store);
+        closesMemo.prime(raw, store);
       }
       const failed = run.problems.length > 0;
       badge.status(`${failed ? '!' : ''}daily closes: ${run.found} of ${tracked.length} tickers, ${run.today} read${failedIds(run.problems)} · ${time()}`);
@@ -505,7 +517,7 @@ export function onPortfolio(): void {
       }
       return { mine, years, summary, n };
     },
-    merge: (latest, { summary }) => ({ ...latest, taxSummary: summary, taxSummaryAt: new Date().toISOString() }),
+    merge: (latest, { summary }) => ({ ...latest, taxSummary: seedTaxes(summary, latest.taxSummary), taxSummaryAt: new Date().toISOString() }),
     kept: ({ mine }) => wasRead(mine, 'taxSummary'),
     set: 'taxes',
     // it speaks the first time and when the sheet got new numbers, so a read every hour or after each read of
@@ -558,11 +570,12 @@ export function onPortfolio(): void {
       const mine = here();
       const run = await readRealized(prev, mine.map((a) => a.number), ctx, nyDay(new Date()), new Date().toISOString(), { postJson: pagePost, postText: pagePostText, wait: (ms) => new Promise<void>((r) => setTimeout(r, ms)) });
       report(REALIZED_CHECKS, run.problems);
-      const changed = !sameRealized(prev, run.store);
+      const store = afterRead(run.store, prev, storedRealized(), seedRealized);
+      const changed = !sameRealized(prev, store);
       if (changed) {
-        const raw = JSON.stringify(run.store);
+        const raw = JSON.stringify(store);
         gmSet(REALIZED_KEY, raw);
-        realizedMemo.prime(raw, run.store);
+        realizedMemo.prime(raw, store);
       }
       wasRead(mine, 'realized');
       const failed = run.problems.some((p) => p.level === 'error');
