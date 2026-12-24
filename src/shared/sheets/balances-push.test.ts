@@ -78,7 +78,7 @@ test('a backfill of earlier days falls back to the full write, sorted as before'
 
 // a second read a few days later (a Tuesday) that holds one account only
 const SECOND = '200000002';
-const oneRead = (sidebar: typeof SIDEBAR) => buildDataset({ rows: ROWS.filter((r) => r.actNum === SECOND), sidebar, asOf: 'As of Nov-24-2026 4:01 p.m. ET', builtAt: '2026-11-24T21:01:00.000Z' });
+const oneRead = (sidebar: typeof SIDEBAR, number = SECOND) => buildDataset({ rows: ROWS.filter((r) => r.actNum === number), sidebar, asOf: 'As of Nov-24-2026 4:01 p.m. ET', builtAt: '2026-11-24T21:01:00.000Z' });
 const todayRows = (ds: Dataset) => balanceRows(ds).filter((r) => r.date === '2026-11-24');
 
 test('an account kept from an earlier read gets no balance row for today', () => {
@@ -89,16 +89,17 @@ test('an account kept from an earlier read gets no balance row for today', () =>
 
 test('an account listed with its positions not read gets the balance and today only', () => {
   const earlier: Dataset = { ...base, accounts: base.accounts.map((a) => ({ ...a, totalGl: 5, costBasis: 100, cash: 7 })) };
-  const ds = mergeDatasets(earlier, oneRead(SIDEBAR));
+  const picked = 'X10000001'; // the fixture account with a cash position and a cost basis
+  const ds = mergeDatasets(earlier, oneRead(SIDEBAR, picked));
   const rows = todayRows(ds);
   expect(rows.map((r) => r.account).sort()).toEqual(ds.accounts.map((a) => a.number).sort());
-  const kept = ds.accounts.find((a) => a.number !== SECOND)!;
+  const kept = ds.accounts.find((a) => a.number !== picked)!;
   expect([kept.totalGl, kept.costBasis]).toEqual([5, 100]); // the merged copy still holds the old numbers
   const other = rows.find((r) => r.account === kept.number)!;
   expect(other.balance).toBe(kept.balance!);
   expect([other.totalGl, other.costBasis, other.cash]).toEqual([undefined, undefined, undefined]);
-  const read = ds.accounts.find((a) => a.number === SECOND)!;
-  const own = rows.find((r) => r.account === SECOND)!;
+  const read = ds.accounts.find((a) => a.number === picked)!;
+  const own = rows.find((r) => r.account === picked)!;
   expect([own.totalGl, own.costBasis, own.cash]).toEqual([read.totalGl, read.costBasis, read.cash]);
-  expect(own.cash).toBeDefined();
+  expect([own.costBasis, own.cash].every((v) => v !== undefined && v !== 100 && v !== 7)).toBe(true);
 });
