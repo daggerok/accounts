@@ -19,7 +19,7 @@ export function SettingsResets() {
         className={`pl-2.5 pr-1.5 transition-colors ${full ? 'text-rose-700 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-400/10' : 'text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-400/10'}`}
         title={full
           ? t('Everything this app keeps in this browser: the Google setup, the cached data and the view; the script forgets its data and Google token')
-          : t('Selected account, tab, sort, columns, theme, palette and language back to their defaults; the setup stays')}>{t('Reset')}</button>
+          : t('Selected account, tab, sort, columns, theme, palette and language back to their defaults; the setup stays. Your own screens come back from the Google Sheet; without one they are deleted')}>{t('Reset')}</button>
       <label className="flex cursor-pointer items-center gap-1.5 pl-1.5 pr-2.5 text-rose-700 transition-colors hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-400/10"
         title={t('Ticked: Reset also forgets the Google setup and the cached data')}>
         {/* the box is red as the word (owner: "checkbox with Full can be both in red color"): the real checkbox is kept

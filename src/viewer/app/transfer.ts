@@ -7,7 +7,8 @@
 // and is another sign-in away) and anything the script keeps on Fidelity
 import { EARLIER_NAME, renamedKey } from '../../shared/rename';
 import { CONFIG_KEY } from '../../shared/sheets/gis';
-import { VIEW_KEYS } from './prefs';
+import { KEY, VIEW_KEYS } from './prefs';
+import { SCREENS_SYNCED_KEY } from './screens';
 import { HOUSEHOLD_KEY } from './tax-household';
 
 export const FILE_APP = 'accounts';
@@ -29,7 +30,7 @@ async function keyOf(password: string, salt: Uint8Array<ArrayBuffer>, iterations
 }
 
 type Reads = Pick<Storage, 'getItem'>;
-type Writes = Pick<Storage, 'setItem'>;
+type Writes = Pick<Storage, 'setItem' | 'removeItem'>;
 
 /** the settings of this browser that travel: key -> stored text */
 export function collectSettings(storage: Reads): Record<string, string> {
@@ -65,6 +66,8 @@ export async function decryptSettings(text: string, password: string): Promise<R
 
 export function applySettings(settings: Record<string, string>, storage: Writes): number {
   const keys = Object.keys(settings).filter((k) => TRANSFER_KEYS.includes(k));
+  // the view of the file brings its own list of screens: the ones it lacks were not deleted, so the sheet keeps them
+  if (keys.includes(KEY)) storage.removeItem(SCREENS_SYNCED_KEY);
   keys.forEach((k) => storage.setItem(k, settings[k]));
   return keys.length;
 }

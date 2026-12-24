@@ -564,7 +564,7 @@ export const RU: Record<string, string> = {
   'not saved': 'не сохранён',
   'Open Fidelity': 'Открыть Fidelity',
   'Reset': 'Сброс',
-  'Selected account, tab, sort, columns, theme, palette and language back to their defaults; the setup stays': 'Выбранный счёт, вкладка, сортировка, столбцы, тема, палитра и язык вернутся к значениям по умолчанию; настройка остаётся',
+  'Selected account, tab, sort, columns, theme, palette and language back to their defaults; the setup stays. Your own screens come back from the Google Sheet; without one they are deleted': 'Выбранный счёт, вкладка, сортировка, столбцы, тема, палитра и язык вернутся к значениям по умолчанию; настройка остаётся. Свои скринеры вернутся из Google-таблицы, без неё они удаляются',
   'Full': 'Полный',
   'Ticked: Reset also forgets the Google setup and the cached data': 'С галочкой сброс забудет ещё настройку Google и сохранённые данные',
   'Everything this app keeps in this browser: the Google setup, the cached data and the view; the script forgets its data and Google token': 'Всё, что приложение хранит в этом браузере: настройка Google, кэш данных и вид; скрипт забывает свои данные и токен Google',

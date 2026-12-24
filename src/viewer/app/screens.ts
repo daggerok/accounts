@@ -77,6 +77,16 @@ export function pillGroups(screens: readonly Screen[]): { group: ScreenGroup; la
 
 /** the saved own screens and the edits kept for each screen id (pref `screensOwn` and `screenDrafts`) */
 export type OwnScreen = { id: string; name: string; def: ScreenDef };
+/** localStorage: the own screens this browser and the sheet both had after the last sync (screens-sync.ts) */
+export const SCREENS_SYNCED_KEY = 'accounts-screens-synced';
+
+/** a new list of own screens that did not come from the panel (the sheet, another tab of this browser): the edits of a screen
+ * that got a new id go with it, the edits of a deleted one are dropped */
+export function ownPatch(p: Pick<Prefs, 'screenDrafts' | 'screenPick'>, own: OwnScreen[], moved: Record<string, string> = {}): Pick<Prefs, 'screensOwn' | 'screenDrafts' | 'screenPick'> {
+  const drafts: Record<string, ScreenDef> = {};
+  Object.keys(p.screenDrafts).forEach((id) => { const to = moved[id] ?? id; if (!/^own-/.test(to) || own.some((o) => o.id === to)) drafts[to] = p.screenDrafts[id]!; });
+  return { screensOwn: own, screenDrafts: drafts, screenPick: p.screenPick.map((id) => moved[id] ?? id) };
+}
 
 /** the columns the DRIPs screen turns on (owner 2026-12-14: "columns DRIP $ and DRIP must be show", then "I see Non adj, but
  * requested was only DRIP $ and DRIP"): the adjusted ones, named plainly DRIP $ and DRIP (keys `dripAdjUsd` and `dripAdj`),
