@@ -83,7 +83,7 @@ test('positions without lots: the reason of each, found by the search, named in 
   expect(v.left.map((l) => [l.symbol, l.noLots])).toEqual([['OTHER', false], ['GONE', true]]);
   expect(searchClosed(v.left, 'gone').map((l) => l.symbol)).toEqual(['GONE']);
   const lines = closedCsv(v.rows, v.left).trim().split('\n');
-  expect(lines.slice(-3)).toEqual(['Totals,,,150,175.5,5.5,20,25.5,17,,,', 'Not in the totals: 1,lots not read yet: OTHER,,,,,,,,,,', 'Not in the totals: 1,Fidelity gives no lots: GONE,,,,,,,,,,']);
+  expect(lines.slice(-3)).toEqual(['Totals,,,150,175.5,5.5,20,25.5,17,,,,', 'Not in the totals: 1,lots not read yet: OTHER,,,,,,,,,,,', 'Not in the totals: 1,Fidelity gives no lots: GONE,,,,,,,,,,,']);
   // the same position without lots in two years: one to read is enough to wait for a read
   store.years['2025'] = { X00001111: { ...store.years['2026']!.X00001111!, positions: [{ symbol: 'GONE', description: 'GONE DEMO INC', cusip: '000000FF6', ...none }] } };
   expect(closedView(store, [A], '2025-01-01', '2026-12-19').left.map((l) => [l.symbol, l.noLots])).toEqual([['GONE', false], ['OTHER', false]]);
@@ -92,9 +92,9 @@ test('positions without lots: the reason of each, found by the search, named in 
 test('the CSV has the table columns, the account tail and a Totals line', () => {
   const rows = closedView(REALIZED_STORE, [A], '2026-01-01', '2026-12-19').rows;
   const lines = closedCsv(rows).trim().split('\n');
-  expect(lines[0]).toBe('Symbol,Description,Quantity,Cost,Proceeds,Short-term G/L,Long-term G/L,Total G/L,Total G/L %,Avg Cost,Avg Proceeds,Account');
-  expect(lines[1]).toBe('AAAA,AAAA DEMO CORP,3,100,130.5,10.5,20,30.5,30.5,33.33,43.5,Demo *1111');
-  expect(lines.at(-1)).toBe('Totals,,,150,175.5,5.5,20,25.5,17,,,');
+  expect(lines[0]).toBe('Symbol,Description,Quantity,Cost,Proceeds,Short-term G/L,Long-term G/L,Total G/L,Total G/L %,Avg Cost,Avg Proceeds,Fill Price,Account');
+  expect(lines[1]).toBe('AAAA,AAAA DEMO CORP,3,100,130.5,10.5,20,30.5,30.5,33.33,43.5,,Demo *1111');
+  expect(lines.at(-1)).toBe('Totals,,,150,175.5,5.5,20,25.5,17,,,,');
 });
 
 test('the percent is the gain over the cost, of all rows together in the Totals, none without a cost', () => {

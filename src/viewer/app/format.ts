@@ -17,6 +17,9 @@ export const rate = (r: number | undefined | null): string => (typeof r === 'num
 export const signedPct = (n: number | undefined | null): string => (typeof n === 'number' && Number.isFinite(n) ? `${n > 0 ? '+' : ''}${n.toFixed(2)}%` : DASH);
 /** "+$12.30 (+1.25%)" */
 export const signedUsdPct = (usd: number | undefined | null, pct: number | undefined | null): string => `${signedUsd(usd)} (${signedPct(pct)})`;
+const priceFmt = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 4 });
+/** the price of one share as a trade was filled: the cents, and up to four decimals when it has them ($234.445) */
+export const sharePrice = (n: number | undefined | null): string => (typeof n === 'number' && Number.isFinite(n) ? priceFmt.format(n) : DASH);
 export const qty = (n: number | undefined | null): string => (typeof n === 'number' && Number.isFinite(n) ? String(Math.round(n * 1000) / 1000) : DASH);
 /** a number for the clipboard, only the value (owner 2026-12-07: "do not copy pluses or minuses", "only the values"): no
  * sign, no $, no thousands comma; shares to 0.001, dollars to the cent: -0.0291 shares -> "0.029", +$1,234.5 -> "1234.50" */

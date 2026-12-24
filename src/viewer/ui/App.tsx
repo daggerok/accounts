@@ -59,6 +59,7 @@ import { PHONE_QUERY, useMedia } from './useMedia';
 import { useSweepNotice } from './useSweepNotice';
 import { Z } from './layers';
 import { FrameLoading } from './FrameLoading';
+import { useSectors } from './useSectors';
 import { firstReadWaits } from '../app/frame-loading';
 import { Activity, AdpActivity, FundamentalsHost, Guide, NoticesMap, PayTaxes, Reports, SettingsPanel, SettingsTools, Taxes } from './lazyPages';
 
@@ -87,7 +88,8 @@ export function App() {
   // nothing to show and we should not")
   const taxYearsRead = taxYears(rawDs?.taxSummary).length > 0;
   // the owner's own order of accounts applies everywhere: the bar, Positions, the Accounts card
-  const ds = useMemo(() => (rawDs ? orderAccounts(rawDs, pr.accountOrder, pr.groupOrder) : null), [rawDs, pr.accountOrder, pr.groupOrder]);
+  const ordered = useMemo(() => (rawDs ? orderAccounts(rawDs, pr.accountOrder, pr.groupOrder) : null), [rawDs, pr.accountOrder, pr.groupOrder]);
+  const ds = useSectors(ordered);
   // the take profit notice of the Sweeps over every held position, on any page (app/sweep-notice.ts)
   useSweepNotice(rawDs);
   // a browser with only the 401k (or only the Workforce pay) read shows it too (the scope tree plan: "a 401k-only browser works")

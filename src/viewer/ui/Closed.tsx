@@ -1,10 +1,11 @@
 /// <reference lib="esnext" />
 import { useMemo, useRef, useState } from 'react';
 import type { Account, Position } from '../../shared/model';
-import { realized } from '../app/data';
+import { realized, transactions } from '../app/data';
 import { securityKinds } from '../app/activity';
 import { isOne } from '../app/derive';
 import { asClosedFrame, closedCsv, closedFile, closedTotals, closedView, frameRange, searchClosed } from '../app/closed-trader';
+import { fillsOf } from '../app/fill-price';
 import { lang, t } from '../app/i18n';
 import { setPrefs } from '../app/prefs';
 import { saveFile } from '../app/transfer';
@@ -26,11 +27,13 @@ import { memoWords } from './memoWords';
 export const Closed = memoWords(function Closed({ accounts, positions, today }: { accounts: Account[]; positions: ReadonlyArray<Position>; today: string }) {
   useStore(lang); // the words follow the language chosen while the page is open (the page is memoised)
   const store = useStore(realized);
+  const txns = useStore(transactions);
+  const fills = useMemo(() => fillsOf(txns?.rows ?? []), [txns]);
   const pr = usePrefs('closedFrame', 'closedFrom', 'closedTo', 'closedOf');
   const frame = asClosedFrame(pr.closedFrame);
   const [query, setQuery] = useState('');
   const { from, to } = frameRange(frame, today, pr.closedFrom, pr.closedTo);
-  const view = useMemo(() => closedView(store, accounts, from, to), [store, accounts, from, to]);
+  const view = useMemo(() => closedView(store, accounts, from, to, fills), [store, accounts, from, to, fills]);
   const kinds = useMemo(() => securityKinds(positions), [positions]);
   // Funds and Stocks (owner 2026-12-19): the kind of a symbol comes from Positions, a fully closed ticker has none and is hidden once a chip is on
   // the same choices narrow the positions that are in no row, so the note under the totals counts what these totals miss
