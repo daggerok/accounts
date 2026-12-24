@@ -140,7 +140,7 @@ export function guideTopics(): GuideTopic[] {
       id: 'closed',
       title: t('Closed'),
       body: [
-        t('The positions you closed in the period, one line each with its account, the dates and its lots when you open it (the arrow before the ticker): acquired, sold, quantity, cost, proceeds, gain and short or long term. The numbers are Fidelity\'s closed positions as they are, never recomputed. Period Today, Month or Year, and the year when more than one is read; sort and filter every column, the totals under the head follow the filters. Shown for Fidelity accounts with closed positions, a Roth too'),
+        t('The positions you closed in the period, one line each with its account, the dates and its lots when you open it (the arrow before the ticker): acquired, sold, quantity, cost, proceeds, gain and short or long term. The numbers are Fidelity\'s closed positions as they are, never recomputed. Period Today, Month or Year, and the year when more than one is read; sort and filter every column, the totals under the head follow the filters. A position without lots is not in the totals, a line under them says how many. Shown for Fidelity accounts with closed positions, a Roth too'),
       ],
     },
     {

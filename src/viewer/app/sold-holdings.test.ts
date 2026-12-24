@@ -27,6 +27,6 @@ test('only what no shown account still holds, the last sold first, the gain over
 });
 
 test('no store: no rows, no years', () => {
-  expect(soldHoldings(null, both, [], 'all', today)).toEqual({ rows: [], years: [], pending: 0 });
+  expect(soldHoldings(null, both, [], 'all', today)).toEqual({ rows: [], years: [], left: [] });
   expect(soldYears(REALIZED_STORE, [account('X00009999')])).toEqual([]);
 });

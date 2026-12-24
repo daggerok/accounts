@@ -132,3 +132,39 @@ test('Funds and Stocks chips: the kind of a symbol comes from Positions, a ticke
   await act(async () => setPrefs({ closedOf: 'all' }));
   expect(q('[data-closed-count]')?.textContent).toBe('Positions: 3');
 });
+
+test('positions without lots: a line under the totals for each reason, following the search', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { REALIZED_STORE } = await import('../../shared/fixtures/realized-store');
+  const { realized } = await import('../app/data');
+  const { setPrefs } = await import('../app/prefs');
+  const { Closed } = await import('./Closed');
+  const none = { cost: 500, proceeds: 0, shortTerm: -500, longTerm: null, total: -500 };
+  const other = { symbol: 'OTHER', description: 'OTHER DEMO INC', cusip: '000000EE5', ...none };
+  const gone = { symbol: 'GONE', description: 'GONE DEMO INC', cusip: '000000FF6', ...none, noLots: true as const };
+  const store = structuredClone(REALIZED_STORE);
+  store.years['2026']!.X00001111!.positions.push(other, gone);
+  realized.set(REALIZED_STORE);
+  setPrefs({ closedFrame: 'ytd', closedFrom: '', closedTo: '', closedOf: 'all' });
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  roots.push(root);
+  await act(async () => root.render(<Closed accounts={[a1111, a2222]} positions={[]} today="2026-12-19" />));
+  expect(q('[data-left-out]')).toBeNull(); // every position has its lots
+  await act(async () => realized.set(store));
+  expect(q('[data-closed-total]')?.textContent).toBe('+$37.75');
+  expect(q('[data-left-pending]')?.textContent).toBe('Not in the totals, their lots and sale days are not read yet: 1. Open Fidelity Positions once');
+  expect(q('[data-left-pending]')?.getAttribute('title')).toBe('OTHER');
+  expect(q('[data-left-nolots]')?.textContent).toBe('Not in the totals, Fidelity gives no lots and no sale days for them: 1');
+  const search = async (v: string) => act(async () => { const el = q('[data-closed-search]') as HTMLInputElement; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); });
+  await search('gone');
+  expect(q('[data-left-pending]')).toBeNull();
+  expect(q('[data-left-nolots]')).not.toBeNull();
+  await search('');
+  // only positions Fidelity gives no lots for: the empty text does not send the owner to Fidelity
+  const only = structuredClone(REALIZED_STORE);
+  only.years['2026'] = { X00001111: { ...only.years['2026']!.X00001111!, positions: [gone] } };
+  await act(async () => realized.set(only));
+  expect(q('[data-empty="closed"]')?.textContent).toBe('No closed positions with lots in this timeframe');
+});

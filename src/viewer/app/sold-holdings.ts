@@ -3,7 +3,7 @@ import { closeSymbol, type SymbolCloses } from '../../shared/closes';
 import { addDays } from '../../shared/dates';
 import type { Account } from '../../shared/model';
 import type { RealizedStore } from '../../shared/realized';
-import { closedView } from './closed-trader';
+import { closedView, type LeftOut } from './closed-trader';
 import { trPeriodOf, type MapPeriod } from './growth-map';
 import type { DayRange } from './growth';
 import { trBaseDay } from './total-return';
@@ -14,8 +14,8 @@ import { trBaseDay } from './total-return';
 // Pure: ui/SoldHoldings.tsx draws it
 
 export interface SoldRow { key: string; name: string; description: string; cost: number; proceeds: number; gain: number; pct: number | null; sold: string }
-/** `years`: the tax years read; `pending`: closed positions of the span whose lots are not read, so they are in no row */
-export interface SoldView { rows: SoldRow[]; years: string[]; pending: number }
+/** `years`: the tax years read; `left`: closed positions of the span without lots, so they are in no row */
+export interface SoldView { rows: SoldRow[]; years: string[]; left: LeftOut[] }
 
 /** the days of the sales a period of the map takes: All from the first tax year read, Today the day itself. `index`: the
  * stored closes of SPY, the trading days of 2D and 3D */
@@ -51,5 +51,5 @@ export function soldHoldings(store: RealizedStore | null, accounts: readonly Acc
   });
   const rows = Array.from(by.values(), (r) => ({ ...r, pct: r.cost > 0 ? (r.gain / r.cost) * 100 : null }));
   rows.sort((a, b) => (a.sold === b.sold ? (a.key < b.key ? -1 : 1) : a.sold < b.sold ? 1 : -1));
-  return { rows, years, pending: view.pending };
+  return { rows, years, left: view.left };
 }

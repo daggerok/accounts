@@ -1,9 +1,10 @@
 import { signedUsd, tone } from '../app/format';
 import type { Kind } from '../app/derive';
 import { t } from '../app/i18n';
-import type { ClosedTotals } from '../app/closed-trader';
+import type { ClosedTotals, LeftOut } from '../app/closed-trader';
 import { CardHead } from './CardHead';
 import { KindFilter } from './KindFilter';
+import { LeftOutNote } from './LeftOutNote';
 import { FilterIcon, SearchIcon } from './icons';
 import { ExportButton } from './ExportButton';
 import { TimeframeMenu } from './TimeframeMenu';
@@ -11,11 +12,12 @@ import { TimeframeMenu } from './TimeframeMenu';
 // The head card of Closed (owner 2026-12-19, like Trader+ Closed Positions): the title and how many positions the timeframe
 // closed, and in the one head line (owner 2026-12-19) the filter icon, the search box, the Timeframe dropdown (ui/TimeframeMenu.tsx) and
 // the count right after the title, Export and then Funds and Stocks at the right end; the line "Total realized G/L, Short-term
-// G/L, Long-term G/L" in green or red comes under it. It only draws
+// G/L, Long-term G/L" in green or red comes under it, then how many positions are
+// not in it (ui/LeftOutNote.tsx). It only draws
 const Money = ({ label, v, attr }: { label: string; v: number; attr: string }) => <span>{label} <span className={`num font-medium ${tone(v)}`} {...{ [attr]: true }}>{signedUsd(v)}</span></span>;
 
-export function ClosedHeadCard({ count, totals, kind, onKind, query, onQuery, frame, from, to, today, onFrame, onRange, onExport }: {
-  count: number; totals: ClosedTotals; kind: Kind; onKind: (k: Kind) => void; query: string; onQuery: (q: string) => void;
+export function ClosedHeadCard({ count, totals, left, kind, onKind, query, onQuery, frame, from, to, today, onFrame, onRange, onExport }: {
+  count: number; totals: ClosedTotals; left: readonly LeftOut[]; kind: Kind; onKind: (k: Kind) => void; query: string; onQuery: (q: string) => void;
   frame: string; from: string; to: string; today: string; onFrame: (f: string) => void; onRange: (from: string, to: string) => void; onExport: () => void;
 }) {
   return (
@@ -39,6 +41,7 @@ export function ClosedHeadCard({ count, totals, kind, onKind, query, onQuery, fr
         <Money label={t('Short-term G/L')} v={totals.shortTerm} attr="data-closed-short" />
         <Money label={t('Long-term G/L')} v={totals.longTerm} attr="data-closed-long" />
       </p>
+      <LeftOutNote left={left} />
     </>
   );
 }
