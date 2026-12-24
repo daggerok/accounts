@@ -3,6 +3,8 @@
 // owner's screens. Pure rules, no DOM; ui/DividendRating.tsx draws them.
 // - a criterion is a field, a direction and a border: the owner's threshold, or "our variant" (the median of the stocks that
 //   have the field: the better half passes) where the screens gave none
+// - only dividend payers are on the page (owner 2026-12-24): `payersOf` drops every other stock before anything is counted, so
+//   the medians, the dark-green cuts, the counter, the search and the sector list are about payers only
 // - four colours per cell: red fails, yellow almost (within `yellow` of the border on the failing side), light green meets,
 //   dark green beats (in the better `dark` share of all stocks); no data = no colour. Only light and dark green pass
 // - rating = 100 * passed / counted criteria; a criterion with no data for the stock counts as not passed; a criterion no
@@ -144,6 +146,12 @@ export function stocksOf(criteriaJson: unknown, compounders: { fields: string[];
   });
   return out;
 }
+
+/** does the stock pay a dividend now: a current yield above 0. The Stocks feed writes 0 for no payments in the last 12 months (never paid, suspended
+ *  or cut to zero) and null when it has no price to tell; neither is a candidate for a dividend list, a past streak or payout ratio does not make one */
+export const paysDividend = (stock: RatingStock): boolean => { const y = stock.values.dividendYield; return finite(y) && y > 0; };
+/** the universe of the page: the payers only */
+export const payersOf = (stocks: readonly RatingStock[]): RatingStock[] => stocks.filter(paysDividend);
 
 /** what the whole universe says about one criterion */
 export interface Stat { spec: RatingSpec; /** stocks with data */ coverage: number; /** the border in use */ border: number | null; /** the value a stock must reach to beat the rest */ darkCut: number | null }

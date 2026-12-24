@@ -35,7 +35,7 @@ export function RatingThresholds() {
   return (
     <div className="flex flex-col gap-2 pb-1" data-rating-thresholds>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-semibold" title={t('The border of every criterion, in the unit of its metric. Empty means the default: the number of your screens, or for our variant the median of all stocks that have data. The yellow width (percent of the border), the dark-green share (percent of all stocks) and the badge cuts are our variant too')}>{t('Thresholds')}</span>
+        <span className="text-sm font-semibold" title={t('The border of every criterion, in the unit of its metric. Empty means the default: the number of your screens, or for our variant the median of all listed payers that have data. The yellow width (percent of the border), the dark-green share (percent of all listed payers) and the badge cuts are our variant too')}>{t('Thresholds')}</span>
         <button type="button" className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300" onClick={() => setPrefs({ ratingParams: DEFAULT_PARAMS })} data-rating-reset>{t('Reset')}</button>
       </div>
       <div className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2">

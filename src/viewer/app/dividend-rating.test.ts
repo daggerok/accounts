@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { RATING_SPECS, derivedOf, asRatingParams, cellOf, counted, DEFAULT_PARAMS, DEFAULT_TONE_DARK, DEFAULT_TONE_LIGHT, DEFAULT_TONE_YELLOW, distinctSectors, filterRated, quantile, ratingTone, ratingNum, withBorder, withShare, withTone, rate, rateAll, byRating, statsOf, stocksOf, type RatingStock } from './dividend-rating';
+import { RATING_SPECS, derivedOf, asRatingParams, cellOf, counted, DEFAULT_PARAMS, DEFAULT_TONE_DARK, DEFAULT_TONE_LIGHT, DEFAULT_TONE_YELLOW, distinctSectors, filterRated, quantile, ratingTone, ratingNum, paysDividend, payersOf, withBorder, withShare, withTone, rate, rateAll, byRating, statsOf, stocksOf, type RatingStock } from './dividend-rating';
 
 // made-up stocks (Demo names, FAKE tickers): only the fields the test needs, the rest is no data
 const stock = (ticker: string, values: Record<string, number | null>, extra: Partial<RatingStock> = {}): RatingStock => ({ ticker, name: `Demo ${ticker}`, sector: 'Demo sector', values, ...extra });
@@ -227,4 +227,21 @@ test('a P/E or PEG of 0 is no data: no colour, not in the median', () => {
   const pe = stats.find((s) => s.spec.id === 'pe')!;
   expect([pe.coverage, pe.border]).toEqual([3, 20]);
   expect(rateAll(out).map((s) => s.rating)).toEqual([0, 100, 100, 0]);
+});
+
+test('only a current payer is a candidate: no yield, a zero yield and a suspended dividend with a past streak are out', () => {
+  const stocks = [
+    stock('FAKE1', { dividendYield: 3 }),
+    stock('FAKE2', { dividendYield: 0, roe: 90 }), // never paid, however good the rest is
+    stock('FAKE3', { dividendYield: 0, dividendStreak: 4, payoutRatio: 30 }), // suspended or cut to zero
+    stock('FAKE4', { dividendYield: null }), // the feed cannot tell
+    stock('FAKE5', {}),
+  ];
+  expect(stocks.map(paysDividend)).toEqual([true, false, false, false, false]);
+  expect(payersOf(stocks).map((s) => s.ticker)).toEqual(['FAKE1']);
+});
+
+test('the medians are taken over the payers, not over the zeros of the others', () => {
+  const stocks = [0, 0, 0, 2, 4].map((y, i) => stock(`FAKE${i}`, { dividendYield: y }));
+  expect(statsOf(payersOf(stocks)).find((x) => x.spec.id === 'dividendYield')!.border).toBe(3);
 });
