@@ -7,7 +7,7 @@ import type { TaxSummary } from '../../shared/tax-summary';
 import type { TypedColumn } from '../../shared/typed-columns';
 import { realized } from '../app/data';
 import { DASH, maskAccount, qty, signedUsd, siteDate, tone, usd } from '../app/format';
-import { lang, t } from '../app/i18n';
+import { t } from '../app/i18n';
 import { setPrefs } from '../app/prefs';
 import type { PulseMark } from '../app/pulse';
 import { realizedTotals, realizedView, type LotRow, type RealizedRow, type RealizedView } from '../app/realized-view';
@@ -20,6 +20,7 @@ import type { HeadColumn } from './TypedHead';
 import { usePrefs, useStore } from './useStore';
 import { ZoomTable } from './ZoomTable';
 import { TickerText } from './TickerText';
+import { useMemoWords } from './memoWords';
 
 // The Realized gains card of the Taxes page (plan closed-positions, owner 2026-12-18): what was sold in the year, the
 // short-term and the long-term gain of each taxable account, one not-taxable number for a Roth or another sheltered
@@ -148,8 +149,7 @@ const REALIZED_COLS = (rows: RealizedRow[]): (TypedColumn<RealizedRow> & HeadCol
 /** ⤢: every closed position of the period, the totals on top following the filters, a click opens its lots */
 export function RealizedTable({ view }: { view: RealizedView }) {
   const [open, setOpen] = useState<Set<string>>(() => new Set());
-  const language = useStore(lang); // the head names follow the language chosen while the table is open
-  const cols = useMemo(() => REALIZED_COLS(view.rows), [view.rows, language]);
+  const cols = useMemoWords(() => REALIZED_COLS(view.rows), [view.rows]);
   const toggle = (key: string): void => setOpen((s) => { const n = new Set(s); if (n.has(key)) n.delete(key); else n.add(key); return n; });
   const cell = 'num text-right';
   return (

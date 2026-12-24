@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-import { memo, useMemo } from 'react';
+import { useMemo } from 'react';
 import type { Account, Dataset } from '../../shared/model';
 import { workforce } from '../app/data';
 import { t } from '../app/i18n';
@@ -15,6 +15,7 @@ import { siteDate, usd } from '../app/format';
 import { Pills } from './Pills';
 import { TotalTaxCard } from './TotalTax';
 import { usePref, useStore } from './useStore';
+import { memoWords } from './memoWords';
 
 // The ADP Workforce pay on the Taxes page (the scope tree plan: "All -> ADP -> ADP Workforce: salary, taxes, statements,
 // tax forms"; Taxes "ADP pay -> wages, deductions, withholding"): drawn while the Work leaf is shown, the year of the
@@ -107,7 +108,7 @@ export function PayCard({ year, pills }: { year: string; pills?: readonly string
  * Taxes with only the pay (the Work leaf without a taxable Fidelity account shown): the Total Tax Summary and the pay card
  * in the page's columns; `ds` and `accounts`: the shown Fidelity accounts, whose investments the total counts
  */
-export const PayTaxes = memo(function PayTaxes({ ds, accounts }: { ds: Dataset | null; accounts: readonly Account[] }) {
+export const PayTaxes = memoWords(function PayTaxes({ ds, accounts }: { ds: Dataset | null; accounts: readonly Account[] }) {
   const wf = useStore(workforce);
   const chosen = usePref('taxYear');
   const years = useMemo(() => payYears(wf), [wf]);

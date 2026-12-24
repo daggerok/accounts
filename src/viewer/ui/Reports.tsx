@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-import { memo, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useCopied } from './useCopied';
 import type { Account, Dataset, Position } from '../../shared/model';
 import { ofKind } from '../app/derive';
@@ -7,7 +7,7 @@ import { dividendTable, dividendsCsv, type DividendLine, type DividendTable } fr
 import { dripTable, dripsCsv, type DripLine, type DripTable } from '../app/drips-report';
 import { investmentTable, investmentsCsv, type InvestmentLine, type InvestmentTable } from '../app/investments-report';
 import { parseCellValue } from '../../shared/filter-engine';
-import { lang, t } from '../app/i18n';
+import { t } from '../app/i18n';
 import { pairKeeps } from '../app/pair';
 import { REPORTS, prefs, setPrefs, type Report } from '../app/prefs';
 import { saveFile } from '../app/transfer';
@@ -22,11 +22,12 @@ import { CheckIcon, ExportIcon } from './icons';
 import { pulseKey } from '../app/pulse';
 import { GROUP_GAP } from './Pills';
 import { QualifiedTag } from './QualifiedTag';
-import { usePrefs, useStore } from './useStore';
+import { usePrefs } from './useStore';
 import { useSymbolTax, useTaxSide, type SymbolTaxTag } from './useSymbolTax';
 import { useTypedTable } from './useTypedTable';
 import { TickerButton } from './TickerButton';
 import { WatchlistTable, type WatchView } from './WatchlistTable';
+import { memoWords, useMemoWords } from './memoWords';
 
 // Fidelity Reports (owner 2026-12-01: the reports of fidelity-reports, built from the positions this viewer already has,
 // no files): Watchlist, Investments, Dividends, DRIPs. The navbar's account chips choose the accounts; every report has its own Funds
@@ -35,7 +36,7 @@ import { WatchlistTable, type WatchView } from './WatchlistTable';
 const KIND_WORD = (): Record<string, string> => ({ fund: t('Funds'), stock: t('Stocks') });
 const REPORT_NAME = (): Record<Report, string> => ({ watchlist: t('Watchlist'), investments: t('Investments'), dividends: t('Dividends'), drips: 'DRIPs' });
 
-export const Reports = memo(function Reports({ ds, accounts, title, today }: { ds: Dataset; accounts: Account[]; title: string; today: string }) {
+export const Reports = memoWords(function Reports({ ds, accounts, title, today }: { ds: Dataset; accounts: Account[]; title: string; today: string }) {
   const pr = usePrefs('report', 'reportOf', 'reportTax');
   const report = pr.report;
   const kind = pr.reportOf[report] ?? 'all';
@@ -83,7 +84,7 @@ function WatchlistReport({ ps, accounts, name, today, version, tools }: Props) {
     if (k === 'copy') void copy(watchlistTxt(rows));
   };
   const bySymbol = useMemo(() => new Map(ps.map((p) => [p.symbol, p] as [string, Position])), [ps]);
-  const views = useMemo((): WatchView[] => rows.map((row) => { const p = bySymbol.get(row.symbol); return { row, tax: p ? taxOf(p) : null }; }), [rows, bySymbol, taxOf]);
+  const views = useMemoWords((): WatchView[] => rows.map((row) => { const p = bySymbol.get(row.symbol); return { row, tax: p ? taxOf(p) : null }; }), [rows, bySymbol, taxOf]);
   return (
     // how many tickers and what is left out, right after the title (owner 2026-12-01)
     <Card id="watchlist" titleHint={t('Every ticker of the shown accounts once, with market cap, tax kind and the accounts that hold it. Export it for a watchlist or a TradingView list')} pulse={{ key: pulseKey(rows.map((r) => [r.symbol, r.marketCap])), version }} title={t('Watchlist')}
@@ -120,8 +121,7 @@ const stepCols = <T extends ReportLine>(steps: readonly number[], usdName: (n: n
 
 /** a table an account, its name and positions over it; the tables of a report share one sort and one set of filters (`name`) */
 function AccountTable<T extends { symbol: string }>({ name, account, lines, columns }: { name: Report; account: Account; lines: T[]; columns: () => DataColumn<T>[] }) {
-  const language = useStore(lang);
-  const cols = useMemo(columns, [lines, columns, language]);
+  const cols = useMemoWords(columns, [lines, columns]);
   const table = useTypedTable(cols, lines, null, `report-${name}`);
   return (
     <section className="flex flex-col gap-1" data-report-account={account.number}>

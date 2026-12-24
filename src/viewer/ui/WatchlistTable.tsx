@@ -1,18 +1,17 @@
 /// <reference lib="esnext" />
-import { useMemo } from 'react';
 import { MARKET_CAP_RANGES } from '../../shared/named-ranges';
 import { parseCellValue } from '../../shared/filter-engine';
 import type { TypedColumn } from '../../shared/typed-columns';
 import { bigUsd, capMoney } from '../app/format';
-import { lang, t } from '../app/i18n';
+import { t } from '../app/i18n';
 import type { WatchRow } from '../app/watchlist';
 import { QualifiedTag } from './QualifiedTag';
 import { TickerButton } from './TickerButton';
 import { NoMatch, TypedHead, type HeadColumn } from './TypedHead';
 import type { SymbolTaxTag } from './useSymbolTax';
-import { useStore } from './useStore';
 import { useTypedTable } from './useTypedTable';
 import { ZOOM_HEAD } from './ZoomTable';
+import { useMemoWords } from './memoWords';
 
 // The Watchlist table drawn like Positions, Closed and Interest (owner 2026-12-19: "watchlist page table must be implemented
 // in exactly same way like all our other tables implemented, with filters inputs and so on"): the typed head (sort by a click,
@@ -35,8 +34,7 @@ const COLS = (): Col[] => {
 };
 
 export function WatchlistTable({ rows }: { rows: WatchView[] }) {
-  const language = useStore(lang); // the head names follow the language chosen while the page is open
-  const cols = useMemo(() => COLS(), [language]);
+  const cols = useMemoWords(() => COLS(), []);
   const table = useTypedTable(cols, rows);
   const type = TYPE();
   return (

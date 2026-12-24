@@ -13,7 +13,7 @@ import { ChangeRow, FactRow, ReturnFacts } from './BalanceHead';
 import { estimateFacts, fidelityFacts, fidelityFlows, fidelityPnl, paidIn } from '../app/pnl';
 import { flowsRead } from '../app/growth';
 import { animate } from './animate';
-import { memo, useMemo } from 'react';
+import { useMemo } from 'react';
 import { Toggle } from './Toggle';
 import { KindFilter } from './KindFilter';
 import { useFitRows } from './useFitRows';
@@ -51,6 +51,7 @@ import { PHONE_QUERY, useMedia } from './useMedia';
 import { lang, t } from '../app/i18n';
 import { maskAccount, pct, qty, signedUsd, siteDate, usd, usd0 } from '../app/format';
 import { TickerButton } from './TickerButton';
+import { memoWords } from './memoWords';
 
 // the Income tiles' and chips' words: received this month / the month's total
 const INCOME_NAME = (): Partial<Record<Span, string>> => ({ MTD: t('MTD / M'), QTD: t('QTD / Q'), YTD: t('YTD / Y') });
@@ -72,7 +73,7 @@ const INCOME_TILE = (): Record<MedianSpan, IncomeWords> => ({
 // which draws App again, does not draw the cards again; the saved choices are read field by field (usePrefs, review RE2); each part of the numbers is worked out
 // again only when its own inputs change (app/summary.ts)
 // `rest`: only the cards the Combined Summary cannot combine (Movers, Dividends, Income, Near a 52-week high or low, Sweeps), under it
-export const Summary = memo(function Summary({ ds, accounts, title, titleHint, today, rest }: { ds: Dataset; accounts: Account[]; title: string; /** which account it is, when one is shown */ titleHint?: string; today: string; rest?: boolean }) {
+export const Summary = memoWords(function Summary({ ds, accounts, title, titleHint, today, rest }: { ds: Dataset; accounts: Account[]; title: string; /** which account it is, when one is shown */ titleHint?: string; today: string; rest?: boolean }) {
   // the words follow the language on their own: App drawing again no longer draws this
   useStore(lang);
   const phone = useMedia(PHONE_QUERY);

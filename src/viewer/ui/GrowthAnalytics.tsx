@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-import { memo, useMemo } from 'react';
+import { useMemo } from 'react';
 import { combine } from '../../shared/history';
 import type { Account, Dataset } from '../../shared/model';
 import type { TxnStore } from '../../shared/transactions';
@@ -36,6 +36,7 @@ import { Switch } from './Switch';
 import { trTitle } from './TrHints';
 import { TwoLines } from './TwoLines';
 import { usePrefs, useStore } from './useStore';
+import { memoWords, useMemoWords } from './memoWords';
 
 // The Growth analytics page (owner 2026-12-21, after Snowball): Value (the balance against the money put in),
 // Portfolio performance (the time-weighted growth), Dynamics of portfolio returns (a bar per calendar year) and Holdings
@@ -46,7 +47,7 @@ const INDEX = 'SPY';
 const groupName = (g: Group): string => (g === 'holdings' ? t('Holdings') : g === 'sectors' ? t('Sectors') : g === 'classes' ? t('Classes') : t('Currencies'));
 const viewName = (v: MapView): string => (v === 'map' ? t('Map') : t('List'));
 
-export const GrowthAnalytics = memo(function GrowthAnalytics({ ds, accounts, store }: { ds: Dataset; accounts: Account[]; store: TxnStore | null }) {
+export const GrowthAnalytics = memoWords(function GrowthAnalytics({ ds, accounts, store }: { ds: Dataset; accounts: Account[]; store: TxnStore | null }) {
   useStore(lang);
   const pr = usePrefs('allocTab');
   const stored = useStore(closes);
@@ -101,7 +102,7 @@ export const GrowthAnalytics = memo(function GrowthAnalytics({ ds, accounts, sto
   const off = useMemo(() => (tr ? trOffOf(ds, accounts, rows, txnIndex, closeAt, today).size : 0), [tr, ds, accounts, store, txnIndex, closeAt, today]);
   const mapTiles = useMemo(() => tiles(mapPs, group, mapPeriod), [mapPs, group, mapPeriod]);
   const gaps = useMemo(() => periodGaps(mapPs, mapPeriod), [mapPs, mapPeriod]);
-  const noteOf = useMemo(() => {
+  const noteOf = useMemoWords(() => {
     if (!tr || group !== 'holdings') return undefined;
     const of = new Map(mapPs.map((p) => [p.symbol, p]));
     return (x: Tile): string => { const p = of.get(x.key); return p ? trTitle(p, tr) : ''; };

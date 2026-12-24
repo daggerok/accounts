@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
-import { memo, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { distinctSectors, byRating, filterRated, ratingNum, ratingTone, rateAll, type Cell, type Judged, type RatedStock, type RatingParams } from '../app/dividend-rating';
-import { lang, t } from '../app/i18n';
+import { t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
 import { RATING } from '../app/rating-feed';
 import { Card } from './Card';
@@ -14,9 +14,10 @@ import { MoreRows, PAGE_ROWS } from './MoreRows';
 import { RatingThresholds } from './RatingThresholds';
 import { SlideFold } from './SlideFold';
 import { useFeedState } from './useFeedState';
-import { usePrefs, useStore } from './useStore';
+import { usePrefs } from './useStore';
 import { useTypedTable } from './useTypedTable';
 import { TickerText } from './TickerText';
+import { memoWords, useMemoWords } from './memoWords';
 
 // The tool Top dividend stocks by rating (owner 2026-12-21): every stock of the Stocks universe judged by the criteria of
 // the owner's screens (app/dividend-rating.ts). The table is the ratings, a click on a row slides open the breakdown by criterion
@@ -42,8 +43,7 @@ const COLS = (params: RatingParams): DataColumn<RatedStock>[] => [
 ];
 const BEST_FIRST = { key: 'rating', dir: -1 } as const;
 
-export const DividendRating = memo(function DividendRating() {
-  const language = useStore(lang);
+export const DividendRating = memoWords(function DividendRating() {
   const pr = usePrefs('ratingParams', 'ratingTuning', 'allocTab');
   const params = pr.ratingParams;
   const state = useFeedState(RATING);
@@ -56,7 +56,7 @@ export const DividendRating = memo(function DividendRating() {
   const sector = sectors.find((c) => c === pr.allocTab['rating-sector']) ?? '';
   const setSector = (c: string) => setPrefs({ allocTab: { ...prefs.get().allocTab, 'rating-sector': c } });
   const picked = useMemo(() => byRating(filterRated(rated, { search, sector })), [rated, search, sector]);
-  const cols = useMemo(() => COLS(params), [params, language]);
+  const cols = useMemoWords(() => COLS(params), [params]);
   const table = useTypedTable(cols, picked, BEST_FIRST, 'rating');
   const found = table.rows;
   const shown = found.slice(0, limit);
@@ -97,8 +97,7 @@ const CRITERIA_COLS = (): DataColumn<Judged>[] => [
 
 /** the breakdown of one stock: criterion, value, border and the colour; its sort and filters are kept from one stock to the next */
 function Breakdown({ r }: { r: RatedStock }) {
-  const language = useStore(lang);
-  const cols = useMemo(() => CRITERIA_COLS(), [language]);
+  const cols = useMemoWords(() => CRITERIA_COLS(), []);
   const table = useTypedTable(cols, r.judged, null, 'rating-criteria');
   return <DataTable name="rating-breakdown" className="text-xs" cols={cols} table={table} keyOf={(j) => j.spec.id} />;
 }

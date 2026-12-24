@@ -5,6 +5,9 @@
 // through `host.shadowRoot`, read the password while it is typed or press Save with other values, and press Allow of a
 // new spreadsheet (review 2026-11-25). A page script that replaces attachShadow before this script runs could still
 // catch it; that is beyond what a userscript panel can prevent
+import { sayMessage, type Messages } from '../shared/messages';
+import { MESSAGES_RU, PANEL_RU } from '../shared/messages/ru';
+
 // where the panel used to remember being minimized (until 0.1.52); it now always opens minimized and the key is removed
 export const MIN_KEY = 'accounts-badge-minimized';
 
@@ -35,13 +38,22 @@ interface LoginHooks {
 }
 
 /** open or minimized: one switch for every panel, kept in the script's storage, set on a panel or in the viewer's ⚙️ */
-export interface PanelHooks { open: () => boolean; setOpen: (on: boolean) => void }
+export interface PanelHooks {
+  open: () => boolean;
+  setOpen: (on: boolean) => void;
+  /** the viewer's language is Russian, and a call when it changes: the panel says every line again in the new one */
+  russian: () => boolean;
+  onLanguage: (fn: () => void) => void;
+}
+const RU: Messages = { ...MESSAGES_RU, ...PANEL_RU };
 
 // `site`: on mykplan (the ADP 401k) the same buttons with their 401k meaning
 export function mountBadge(version: string, onAction: (a: Action) => void, login: LoginHooks | null, site: 'fidelity' | 'adp' = 'fidelity', panel?: PanelHooks): Badge {
   const host = document.createElement('div');
   host.id = 'accounts-badge';
   const root = host.attachShadow({ mode: 'closed' });
+  // every word of the panel goes through here; the lines themselves stay English for the audit and the notices
+  const say = (line: string): string => (panel?.russian() ? sayMessage(line, RU) : line);
   root.innerHTML = `
     <style>
       .b { position: fixed; right: 12px; bottom: 12px; z-index: 2147483647; display: flex; flex-direction: column; gap: 6px;
@@ -78,18 +90,18 @@ export function mountBadge(version: string, onAction: (a: Action) => void, login
       @keyframes wd { 50% { opacity: .5; } }
       @media (prefers-reduced-motion: reduce) { .wd { animation: none; } }
     </style>
-    <button class="mini" data-m="restore" title="accounts: show the panel" hidden><span class="dot"></span><span class="ml"></span></button>
+    <button class="mini" data-m="restore" hidden><span class="dot"></span><span class="ml"></span></button>
     <div class="b" role="status">
       <!-- one line (owner 2026-11-30): the name, then the buttons, then minimize at the end -->
-      <div class="row"><span class="dot"></span><b>accounts ${version}</b><span class="hint">read only</span>
-        <button data-a="watch" title="Watch: refresh Positions every 10 minutes and hand the changes to the viewer"><span class="eye">👀<i class="wd"></i></span></button>
-        <button data-a="json" class="ic json" title="Download the last read as JSON">{}</button>
-        <button data-a="notify" title="Notifications: off. Click to get one when a job is done or fails">🔕</button>
-        <button class="min" data-m="minimize" title="Minimize to a small icon">–</button></div>
+      <div class="row"><span class="dot"></span><b>accounts ${version}</b><span class="hint" data-read-only></span>
+        <button data-a="watch"><span class="eye">👀<i class="wd"></i></span></button>
+        <button data-a="json" class="ic json">{}</button>
+        <button data-a="notify">🔕</button>
+        <button class="min" data-m="minimize">–</button></div>
       <div class="st"></div>
       <div class="line" data-sheets-line></div>
       <div class="row ask" data-sheet-ask hidden><span class="ask-text"></span>
-        <button data-a="sheet-allow" title="Write the Fidelity data to this spreadsheet from now on">Allow</button>
+        <button data-a="sheet-allow"></button>
         <button data-a="sheet-keep" class="keep"></button></div>
       <div class="line" data-login-line></div>
     </div>`;
@@ -105,18 +117,60 @@ export function mountBadge(version: string, onAction: (a: Action) => void, login
   // and save a position for the next time"); the viewer's ⚙️ has the same switch
   q('[data-m="minimize"]').addEventListener('click', () => { setMin(true); panel?.setOpen(false); });
   q('[data-m="restore"]').addEventListener('click', () => { setMin(false); panel?.setOpen(true); });
+  // what the panel shows now, kept to be said again when the language changes
+  const now: { status: string; sheets: string; watching: boolean | null; notifying: boolean; ask: SheetAsk | null } = { status: '', sheets: '', watching: null, notifying: false, ask: null };
+  const title = (selector: string, text: string): void => { q(selector).title = say(text); };
   // the saved login is set up in the viewer (⚙️ Settings, owner 2026-11-30): the panel only says whether there is one
   const showSaved = () => {
     if (!login) return;
     const u = login.saved();
-    q('[data-login-line]').textContent = u ? `🔑 login saved: ${maskUser(u)} / *****${login.auto() ? ', logs in by itself' : ''} (set in the viewer, ⚙️)` : '🔑 login not saved: you log in yourself (save one in the viewer, ⚙️)';
+    q('[data-login-line]').textContent = `🔑 ${say(u ? `login saved: ${maskUser(u)} / *****${login.auto() ? ', logs in by itself' : ''} (set in the viewer, ⚙️)` : 'login not saved: you log in yourself (save one in the viewer, ⚙️)')}`;
   };
-  showSaved();
+  const showStatus = () => {
+    const box = q('.st');
+    box.textContent = '';
+    now.status.split('\n').filter(Boolean).forEach((l) => {
+      const div = document.createElement('div');
+      const imp = l.startsWith('!');
+      const warn = l.startsWith('~');
+      div.textContent = say(imp || warn ? l.slice(1) : l);
+      div.title = div.textContent;
+      if (imp) div.className = 'imp';
+      if (warn) div.className = 'warn';
+      box.appendChild(div);
+    });
+  };
+  const showSheets = () => { const note = say(now.sheets); q('[data-sheets-line]').textContent = note; q('[data-sheets-line]').title = note; };
+  const showWatching = () => {
+    const on = now.watching;
+    // one 👀 like in the viewer's navbar (owner 2026-11-24): a blinking blue dot on it while watching, the title says what a click does
+    title('[data-a="watch"]', site === 'adp'
+      ? on ? 'Watching: read again every hour while this tab is open. Click to stop' : 'Watch: read the 401k history again every hour while this tab is open (the same 👀 as the viewer)'
+      : on ? 'Watching: Positions refresh every 10 minutes. Click to stop' : 'Watch: refresh Positions every 10 minutes and hand the changes to the viewer');
+    title('.mini', on === null ? 'accounts: show the panel' : on ? 'accounts: watching · show the panel' : 'accounts: not watching · show the panel');
+  };
+  const showNotifying = () => title('[data-a="notify"]', now.notifying ? 'Notifications: on, one per finished job or error. Click to stop' : 'Notifications: off. Click to get one when a job is done or fails');
+  const showAsk = () => {
+    const ask = now.ask;
+    if (!ask) return;
+    q('.ask-text').textContent = say(ask.declined ? `Spreadsheet ${ask.tail} was declined: nothing is written to it.` : `Write your data to spreadsheet ${ask.tail}?`);
+    // a declined one keeps only Allow (changed my mind); the other button names what stays
+    const keep = q('[data-a="sheet-keep"]');
+    keep.hidden = ask.declined;
+    keep.textContent = say(ask.current ? 'Keep the current one' : 'Not now');
+    keep.title = say(ask.current ? `Keep writing to spreadsheet ${ask.current}; this one is not asked again` : 'Write nowhere; this spreadsheet is not asked again');
+  };
+  const showWords = () => {
+    q('[data-read-only]').textContent = say('read only');
+    q('[data-a="sheet-allow"]').textContent = say('Allow');
+    title('[data-a="sheet-allow"]', 'Write the Fidelity data to this spreadsheet from now on');
+    title('[data-a="json"]', site === 'adp' ? 'Download the 401k history as JSON' : 'Download the last read as JSON');
+    title('[data-m="minimize"]', 'Minimize to a small icon');
+    [showSaved, showStatus, showSheets, showWatching, showNotifying, showAsk].forEach((show) => show());
+  };
+  showWords();
+  panel?.onLanguage(showWords);
   if (!login) q('[data-login-line]').hidden = true;
-  if (site === 'adp') {
-    q('[data-a="watch"]').title = 'Watch: read the 401k history again every hour while this tab is open (the same 👀 as the viewer)';
-    q('[data-a="json"]').title = 'Download the 401k history as JSON';
-  }
   // minimized unless it was opened (owner 2026-11-30: "open both userscripts on site in minimized view"); nothing opens
   // it by itself, a question waiting shows "!" on the round icon. The key of the earlier per-site memory goes
   try { localStorage.removeItem(MIN_KEY); } catch { /* not kept */ }
@@ -124,54 +178,34 @@ export function mountBadge(version: string, onAction: (a: Action) => void, login
   return {
     host,
     status(line) {
-      const box = q('.st');
-      box.textContent = '';
-      line.split('\n').filter(Boolean).forEach((l) => {
-        const div = document.createElement('div');
-        const imp = l.startsWith('!');
-        const warn = l.startsWith('~');
-        div.textContent = imp || warn ? l.slice(1) : l;
-        div.title = div.textContent;
-        if (imp) div.className = 'imp';
-        if (warn) div.className = 'warn';
-        box.appendChild(div);
-      });
+      now.status = line;
+      showStatus();
       q('.ml').textContent = /^read:/.test(line) ? '✓' : '';
     },
-    sheets(note) { q('[data-sheets-line]').textContent = note; q('[data-sheets-line]').title = note; },
+    sheets(note) { now.sheets = note; showSheets(); },
     panelOpen(on) { setMin(!on); },
     watching(on) {
-      const b = q('[data-a="watch"]');
-      // one 👀 like in the viewer's navbar (owner 2026-11-24): a blinking blue dot on it while watching, the title says what a click does
-      b.title = on ? 'Watching: Positions refresh every 10 minutes. Click to stop' : 'Watch: refresh Positions every 10 minutes and hand the changes to the viewer';
-      b.classList.toggle('on', on);
+      now.watching = on;
+      showWatching();
+      q('[data-a="watch"]').classList.toggle('on', on);
       host.dataset.watching = on ? 'yes' : 'no';
       // the dot is green while 👀 watches, grey when it does not (owner 2026-11-24)
       root.querySelectorAll('.dot').forEach((d) => d.classList.toggle('on', on));
-      q('.mini').title = on ? 'accounts: watching · show the panel' : 'accounts: not watching · show the panel';
     },
     notifying(on) {
       // 🔔 on, 🔕 off: the same switch as Notifications in the viewer's ⚙️ (shared/notice.ts)
-      const b = q('[data-a="notify"]');
-      b.textContent = on ? '🔔' : '🔕';
-      b.title = on ? 'Notifications: on, one per finished job or error. Click to stop' : 'Notifications: off. Click to get one when a job is done or fails';
+      now.notifying = on;
+      showNotifying();
+      q('[data-a="notify"]').textContent = on ? '🔔' : '🔕';
       host.dataset.notifying = on ? 'yes' : 'no';
     },
     askSheet(ask) {
-      const row = q('[data-sheet-ask]');
-      row.hidden = !ask;
+      now.ask = ask;
+      q('[data-sheet-ask]').hidden = !ask;
       host.dataset.sheetAsk = ask ? (ask.declined ? 'declined' : 'ask') : 'no';
-      if (!ask) return;
-      q('.ask-text').textContent = ask.declined
-        ? `Spreadsheet ${ask.tail} was declined: nothing is written to it.`
-        : `Write your data to spreadsheet ${ask.tail}?`;
-      // a declined one keeps only Allow (changed my mind); the other button names what stays
-      const keep = q('[data-a="sheet-keep"]');
-      keep.hidden = ask.declined;
-      keep.textContent = ask.current ? 'Keep the current one' : 'Not now';
-      keep.title = ask.current ? `Keep writing to spreadsheet ${ask.current}; this one is not asked again` : 'Write nowhere; this spreadsheet is not asked again';
+      showAsk();
       // the question waits on the round icon ("!"); the panel opens only on a click (owner 2026-11-30)
-      if (!ask.declined) q('.ml').textContent = '!';
+      if (ask && !ask.declined) q('.ml').textContent = '!';
     },
   };
 }

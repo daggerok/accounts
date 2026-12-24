@@ -1,9 +1,9 @@
 /// <reference lib="esnext" />
-import { memo, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Account, Dataset } from '../../shared/model';
 import { positionsIn } from '../app/derive';
 import { pct, usd } from '../app/format';
-import { lang, t } from '../app/i18n';
+import { t } from '../app/i18n';
 import { lookPositions, lookSlices, lookThrough, type Company, type CompanyVia, type FundLine, type FundStatus, type LookFund, type LookResult, type Overlap } from '../app/look-through';
 import { LOOK, heldFunds } from '../app/look-through-feed';
 import { AllocationCard } from './AllocationCard';
@@ -14,8 +14,8 @@ import { Empty } from './Empty';
 import { MoreRows, PAGE_ROWS } from './MoreRows';
 import { TickerButton } from './TickerButton';
 import { useFeed } from './useFeed';
-import { useStore } from './useStore';
 import { useTypedTable } from './useTypedTable';
+import { memoWords, useMemoWords } from './memoWords';
 
 // The Defunds page (plan etf-look-through, owner 2026-12-22): the funds of the shown Fidelity accounts expanded into
 // the companies they hold (app/look-through.ts), read only while the page is open (app/look-through-feed.ts): what could be
@@ -79,15 +79,13 @@ const OVERLAP_COLS = (): DataColumn<Overlap>[] => [
 
 /** the funds one company comes through; its sort and filters are kept from one company to the next */
 function Via({ rows }: { rows: CompanyVia[] }) {
-  const language = useStore(lang);
-  const cols = useMemo(() => VIA_COLS(), [language]);
+  const cols = useMemoWords(() => VIA_COLS(), []);
   const table = useTypedTable(cols, rows, VALUE_FIRST, 'look-via');
   return rows.length ? <DataTable name="look-via" className="text-xs" cols={cols} table={table} keyOf={(v) => v.fund} /> : <Empty text={t('Held directly only: none of the expanded funds has it')} name="look-via" />;
 }
 
 function FundsCard({ r, loading }: { r: LookResult; loading: boolean }) {
-  const language = useStore(lang);
-  const cols = useMemo(() => FUND_COLS(), [language]);
+  const cols = useMemoWords(() => FUND_COLS(), []);
   const table = useTypedTable(cols, r.funds, VALUE_FIRST, 'look-funds');
   const left = r.rest + r.notCovered;
   return (
@@ -109,11 +107,10 @@ function FundsCard({ r, loading }: { r: LookResult; loading: boolean }) {
 }
 
 function CompaniesCard({ r }: { r: LookResult }) {
-  const language = useStore(lang);
   const [open, setOpen] = useState<string | null>(null);
   const [limit, setLimit] = useState(PAGE_ROWS);
   const atLeast = isLeft(r);
-  const cols = useMemo(() => COMPANY_COLS(atLeast), [atLeast, language]);
+  const cols = useMemoWords(() => COMPANY_COLS(atLeast), [atLeast]);
   const table = useTypedTable(cols, r.companies, TOTAL_FIRST, 'look-companies');
   const shown = table.rows.slice(0, limit);
   return (
@@ -131,8 +128,7 @@ function CompaniesCard({ r }: { r: LookResult }) {
 }
 
 function OverlapCard({ r }: { r: LookResult }) {
-  const language = useStore(lang);
-  const cols = useMemo(() => OVERLAP_COLS(), [language]);
+  const cols = useMemoWords(() => OVERLAP_COLS(), []);
   const table = useTypedTable(cols, r.overlap, OVERLAP_FIRST, 'look-overlap');
   const expanded = r.funds.filter((f) => f.status === 'ok').length;
   return (
@@ -147,11 +143,10 @@ const isLeft = (r: LookResult): boolean => Math.abs(r.rest) >= 0.005 || r.notCov
 
 /** the drawing alone: `loading` while the holdings are read for the first time, the companies wait for them */
 export function LookThroughView({ result, loading }: { result: LookResult; loading: boolean }) {
-  const language = useStore(lang);
-  const tabs = useMemo(() => {
+  const tabs = useMemoWords(() => {
     const names = { none: t('No sector data'), rest: t('Rest of expanded funds'), notCovered: t('Funds not expanded'), cash: t('Cash'), funds: t('Funds') };
     return [{ key: 'through', name: t('Looked through'), slices: lookSlices(result, names, true) }, { key: 'held', name: t('As held'), slices: lookSlices(result, names, false) }];
-  }, [result, language]);
+  }, [result]);
   const waits = loading && result.funds.length > 0;
   return (
     <div className={`grid grid-cols-[minmax(0,1fr)] items-start gap-x-4 lg:gap-x-6 ${PAGE_END}`} data-look-through>
@@ -163,7 +158,7 @@ export function LookThroughView({ result, loading }: { result: LookResult; loadi
   );
 }
 
-export const LookThrough = memo(function LookThrough({ ds, accounts }: { ds: Dataset; accounts: Account[] }) {
+export const LookThrough = memoWords(function LookThrough({ ds, accounts }: { ds: Dataset; accounts: Account[] }) {
   const held = useMemo(() => heldFunds(ds.positions), [ds]);
   const state = useFeed(LOOK, true, held);
   const positions = useMemo(() => lookPositions(positionsIn(ds, accounts)), [ds, accounts]);

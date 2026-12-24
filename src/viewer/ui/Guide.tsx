@@ -8,7 +8,7 @@
 // is read from the same column definitions the tables draw (Positions COLUMNS, Activity and ADP Activity COLS), so it never
 // tells another story than the tables. The search finds by the English and the Russian words in either language (owner
 // 2026-12-09); a jump from a column (ui/ColumnHelp.tsx) types its name and scrolls to its entry, marked for a moment
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { entryKey, markTarget, matches, queryWords, setGuideQuery, guideState, type GuidePage } from '../app/guide';
 import { lang, loadRu, t, withLang, type Lang } from '../app/i18n';
 import { pageName } from '../app/pages';
@@ -18,6 +18,7 @@ import { guideTopics } from './guide-words';
 import { COLUMNS as positionCols } from './position-cols';
 import { useStore } from './useStore';
 import { Zoom } from './Zoom';
+import { memoWords, useMemoWords } from './memoWords';
 
 const MUTED = 'text-muted';
 // as many columns as fit, each at least ~26rem; an entry or a topic stays whole in one column
@@ -80,13 +81,13 @@ function index(shown: Lang) {
 }
 
 // memoised: App draws again on every status message of the script, the Guide only when it opens, closes or the language changes
-export const Guide = memo(function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
+export const Guide = memoWords(function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
   const language = useStore(lang);
   const { query, target, jump } = useStore(guideState);
   // the Russian words are a chunk of their own (review PERF1): the Guide loads them once it opens, for the search
   const [ruReady, setRuReady] = useState(false);
   useEffect(() => { if (open && !ruReady) loadRu().then(() => setRuReady(true), () => undefined); }, [open, ruReady]);
-  const all = useMemo(() => index(language), [language, ruReady]);
+  const all = useMemoWords(() => index(language), [language, ruReady]);
   const words = queryWords(query);
   const topics = all.topics.filter((g) => matches(words, g.words));
   const found = all.groups.map((g) => ({ ...g, entries: g.entries.filter((e) => matches(words, e.words)) })).filter((g) => g.entries.length);

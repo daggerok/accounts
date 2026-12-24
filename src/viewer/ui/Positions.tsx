@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { animate } from './animate';
 import { useFlip } from './useFlip';
 import { ClearFilters } from './ClearFilters';
@@ -64,6 +64,7 @@ import { chipRoom } from '../app/trade-chip';
 import { nyDay } from '../../shared/dates';
 import { tradeOf, tradeWindow, tradedIn } from '../../shared/trades-today';
 import { TickerText } from './TickerText';
+import { memoWords, useMemoWords } from './memoWords';
 
 // Positions: the columns of Fidelity's "My View", sortable, one block per account with its cash and its total, and a
 // grand total when several accounts are shown (merged: one line per ticker over them, app/merge.ts). Our own columns come first (owner 2026-11-24: DRIP and DRIP $), then
@@ -150,13 +151,13 @@ const dividerCss = (starts: number[]): string =>
   (starts.length ? `${starts.map((i) => `[data-positions-box] .pos-table tr>:nth-child(${i + 2})`).join(',')}{box-shadow:inset 1px 0 0 var(--pos-divide)}` : '');
 const symbolWidth = (phone: number, chips = 0): number => (phone ? PHONE_SYMBOL_W + PHONE_EDGE : SYMBOL_W + EDGE) + chips;
 /** the column widths both tables share: Symbol, then every chosen column (memo: the widths measure the names in a canvas) */
-const Cols = memo(function Cols({ cols, phone, needs }: { cols: { key: string; label: string; levels?: boolean }[]; phone: number; needs: Needs }) {
+const Cols = memoWords(function Cols({ cols, phone, needs }: { cols: { key: string; label: string; levels?: boolean }[]; phone: number; needs: Needs }) {
   return <colgroup><col style={{ width: symbolWidth(phone, needs.chips) }} />{cols.map((c, i) => <col key={c.key} style={{ width: colWidth(cols, i, phone, needs) }} />)}</colgroup>;
 });
 
 // The header table, a child of its own so a scroll of the rows does not draw it again: its props stay the same until the
 // columns (new with the language too), the sort, the filters or the counts change
-const PositionsHead = memo(function PositionsHead({ cols, control, tableWidth, phone, needs, shown, total, narrowed, showCols, colsButton, onCols }: { cols: Col[]; control: TableControl; tableWidth: number; phone: number; needs: Needs; shown: number; total: number; narrowed: boolean; showCols: boolean; colsButton: React.RefObject<HTMLButtonElement | null>; onCols: (open: boolean) => void }) {
+const PositionsHead = memoWords(function PositionsHead({ cols, control, tableWidth, phone, needs, shown, total, narrowed, showCols, colsButton, onCols }: { cols: Col[]; control: TableControl; tableWidth: number; phone: number; needs: Needs; shown: number; total: number; narrowed: boolean; showCols: boolean; colsButton: React.RefObject<HTMLButtonElement | null>; onCols: (open: boolean) => void }) {
   const head: HeadColumn[] = [{ key: SYMBOL, label: t('Symbol'), wrap: true }];
   cols.forEach((c) => head.push({ key: c.key, label: c.label, hint: c.hint, full: c.full, noFilter: c.noFilter, center: c.center, right: !c.text, choices: c.choices, match: c.match, levels: c.levels, computed: c.computed, examples: c.examples }));
   return (
@@ -187,7 +188,7 @@ interface Line { key: string; cls: string; cells: () => React.ReactNode }
 // does not draw the table again
 // `onAsk`: what a scroll of the rows asks of the page on a phone (app/squash.ts); `layout` changes when the page around
 // the table changed its height, so the table measures its room again
-export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }: { ds: Dataset; accounts: Account[]; onAsk?: (ask: 'squash' | 'open') => void; layout?: unknown }) {
+export const Positions = memoWords(function Positions({ ds, accounts, onAsk, layout }: { ds: Dataset; accounts: Account[]; onAsk?: (ask: 'squash' | 'open') => void; layout?: unknown }) {
   const pr = usePrefs('buySeen', 'columns', 'filters', 'hidden', 'merge', 'positionsOf', 'tradedToday', 'screenTree', 'search', 'grandTotal', 'sort', 'totalAtBottom', 'types');
   // the column names are words: built again on a switch of the language only, not on every draw (~93 columns, ~250 t())
   const language = useStore(lang);
@@ -203,7 +204,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   // the computed compounder columns follow the N/A switch of their own filter (shared/compounder-score.ts)
   const keepSig = Object.keys(pr.filters).filter((k) => isComputedKey(k) && hasKeepNa(pr.filters[k]!)).sort().join(',');
   const keepNa = useMemo(() => new Set(keepSig ? keepSig.split(',') : []), [keepSig]);
-  const every = useMemo(() => COLUMNS().concat(criteriaCols(buyState, language), compounderCols(csState, language, keepNa)), [language, buyState, csState, keepNa]);
+  const every = useMemoWords(() => COLUMNS().concat(criteriaCols(buyState, language), compounderCols(csState, language, keepNa)), [language, buyState, csState, keepNa]);
   const buyKeys = useMemo(() => every.filter((c) => isBuyKey(c.key) || isCsKey(c.key)).map((c) => c.key), [every]);
   const hiddenNow = useMemo(() => hideNewKeys(pr.hidden, pr.buySeen, buyKeys).hidden, [pr.hidden, pr.buySeen, buyKeys]);
   useEffect(() => {
@@ -222,7 +223,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   const txns = useStore(transactions);
   const qualified = useMemo(() => qualifiedBySymbol(txns?.rows ?? []), [txns]);
   const shelters = useMemo(() => new Map(ds.accounts.map((a) => [a.number, shelterOf(a)] as [string, ReturnType<typeof shelterOf>])), [ds.accounts]);
-  const base = useMemo(() => withQualified(positionsIn(ds, accounts), qualified, shelters, t), [ds, accounts, qualified, shelters, language]);
+  const base = useMemoWords(() => withQualified(positionsIn(ds, accounts), qualified, shelters, t), [ds, accounts, qualified, shelters, language]);
   // the price ranges 1W to 10Y (app/price-ranges.ts): read only while a range column is shown, sorted by or filtered;
   // looked for over every held symbol, so a switch of the accounts shown asks for nothing new
   const held = useMemo(() => heldSymbols(ds.positions), [ds.positions]);
@@ -292,7 +293,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   // types come from all the securities shown, before any filter, so a filter never changes the type of its own column
   const { types, detected } = useMemo(() => columnTypes(typed, securities(rows), pr.types), [typed, rows, pr.types]);
   // the rules of an applied screen's tree (app/screen-predicates.ts): its column rules match exactly as the header filters do
-  const registry = useMemo(() => buildRegistry({ typed, types, label: columnLabel }), [typed, types]);
+  const registry = useMemoWords(() => buildRegistry({ typed, types, label: columnLabel }), [typed, types]);
   const filters = useMemo(() => withFilter(pr.filters, SYMBOL, pr.search), [pr.filters, pr.search]);
   // the header filters and the rules of an applied screen's tree: Clear Filters counts both, never the head card
   const on = activeFilters(filters) + (pr.screenTree ? countRules(pr.screenTree) : 0);
@@ -313,7 +314,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
   // every security of the shown accounts: the text of the head card does not change with the pills
   const counts = useMemo(() => kindCounts(rows), [rows]);
   // the cash lines the Symbol search finds (app/cash-search.ts): a cash line is no security, the filters above skip it
-  const cash = useMemo(() => cashFound(rows, filters, t('Cash')), [rows, filters, language]);
+  const cash = useMemoWords(() => cashFound(rows, filters, t('Cash')), [rows, filters, language]);
   // the quick lists of the enum-like columns (Freq, Qualified, Sector, ...), from every security shown, before the filters;
   // Symbol is the search by symbol or name, never a list
   const enums = useMemo(() => enumColumns(typed.filter((c) => c.key !== SYMBOL), securities(rows)), [typed, rows]);
@@ -325,7 +326,7 @@ export const Positions = memo(function Positions({ ds, accounts, onAsk, layout }
     onType: (key, reset) => setPrefs({ types: withType(prefs.get().types, key, types[key] ?? 'string', detected[key] ?? 'string', reset, typed.find((c) => c.key === key)?.allowed) }),
   }), [pr.sort, filters, types, detected, enums, ranges, typed]);
 
-  const lines = useMemo(() => {
+  const lines = useMemoWords(() => {
     const out: Line[] = [];
     const places = totalPlaces(pr.totalAtBottom, accounts.length, narrowed, pr.grandTotal);
     // the total cells of some positions in the columns of the table: the Account total row, the account's header row and the Grand total

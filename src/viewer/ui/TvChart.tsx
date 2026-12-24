@@ -1,4 +1,5 @@
 /// <reference lib="esnext" />
+import { t } from '../app/i18n';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FrameState } from '../app/frame-loading';
 import { brandColor, hideUntilLoaded, tvCard, tvConfig, tvFrameUrl, type TvInterval } from '../app/tv-chart';
@@ -36,7 +37,7 @@ export function TvChart({ ticker, interval, dark, language, className, loading, 
     try {
       // the attributes tv.js gave its frame
       const frame = document.createElement('iframe');
-      frame.title = 'advanced chart TradingView widget';
+      frame.title = t('TradingView chart');
       frame.lang = language;
       frame.style.cssText = 'width: 100%; height: 100%; margin: 0; padding: 0; border: 0;';
       frame.setAttribute('frameBorder', '0');

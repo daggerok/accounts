@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 import { rightCols } from '../app/head-align';
-import { memo, useMemo, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import type { Account, Dataset } from '../../shared/model';
 import type { TxnStore } from '../../shared/transactions';
 import type { TypedColumn } from '../../shared/typed-columns';
@@ -27,6 +27,7 @@ import { pulseKey } from '../app/pulse';
 import { TickerButton } from './TickerButton';
 import { CellScroll } from './CellScroll';
 import { pendingCents } from '../app/activity-pending';
+import { memoWords, useMemoWords } from './memoWords';
 
 const RIGHT = ['distYield', 'amount', 'dripShares', 'dripPrice', 'dripUsd'];
 // The Activity page (owner 2026-11-28): for now the dividends and the interest of the shown accounts, ONE line a
@@ -67,7 +68,7 @@ export const COLS = (rows: Row[]): (TypedColumn<Row> & HeadColumn)[] => rightCol
   // short heads, the tooltip says it all (owner 2026-12-05: "Drip shares, DRIP price and DRIP $", "tooltips will show all")
   { key: 'dripUsd', label: t('DRIP $'), hint: t("DRIP $: the dollars of the payment reinvested by DRIP, as Fidelity gives them: DRIP shares × DRIP price (the shares are shown to 0.001), in the color of the tax mark: a reinvested dividend is taxed like a paid one. Under it \"Cash: $0.01\": what the DRIP did not spend, added to the account as cash, then \"-$0.01 foreign taxes\" or \"-$0.03 ADR fee\" only when Fidelity withheld them (its FOREIGN TAX PAID or FEE CHARGED row of the ticker). Across the DRIP cells: no DRIP, the cash the payment added. \"pending: not paid yet\" before the pay date"), text: (r) => (r.drip ? usd(r.drip.usd) : ''), value: (r) => r.drip?.usd },
 ]);
-export const Activity = memo(function Activity({ ds, accounts, store, today }: { ds: Dataset; accounts: Account[]; store: TxnStore | null; today: string }) {
+export const Activity = memoWords(function Activity({ ds, accounts, store, today }: { ds: Dataset; accounts: Account[]; store: TxnStore | null; today: string }) {
   const pr = usePrefs('activityPeriod');
   const box = useRef<HTMLDivElement>(null);
   const { fill } = useFill(box, undefined, 240, !!store);
@@ -90,7 +91,7 @@ export const Activity = memo(function Activity({ ds, accounts, store, today }: {
     const security = kinds.get(l.symbol);
     return { ...rest, ...(qualified && !shelter ? { qualified } : {}), accountName: names.get(l.account) ?? '', tax: paymentTaxOf(l, shelter, mark), ...(mark ? { likely: mark } : {}), ...(distYield !== undefined ? { distYield } : {}), ...(security ? { security } : {}) };
   }), [all, likely, yields, kinds, period, today, names, shelters]);
-  const cols = useMemo(() => COLS(rows), [rows]);
+  const cols = useMemoWords(() => COLS(rows), [rows]);
   const table = useTypedTable(cols, rows);
   // drawn a part at a time: the search, the order and the totals always cover every line, only the drawing is cut
   const found = table.rows.length;

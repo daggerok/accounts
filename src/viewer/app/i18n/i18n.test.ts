@@ -4,8 +4,9 @@
 import { beforeAll, expect, test } from 'bun:test';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { lang, loadRu, ruPlural, setLang, t, withLang } from '.';
+import { lang, loadRu, ruPlural, setLang, t, tMessage, withLang } from '.';
 import { THEME_MODES, themeTitle } from '../../../shared/theme';
+import { FUNDS } from '../adp-fund';
 import { RU } from './ru';
 
 beforeAll(() => loadRu()); // the Russian lines are a chunk of their own (review PERF1)
@@ -97,4 +98,14 @@ test('setLang switches to Russian only once its lines are loaded, so no English 
   expect(t('{n} payouts', { n: 2 })).toBe('2 выплаты');
   await setLang('en');
   expect(t('{n} payouts', { n: 2 })).toBe('2 payouts');
+});
+
+test('the known facts of a 401k fund have Russian lines', () => {
+  expect(FUNDS.flatMap((f) => [f.kind].concat(f.docs.map((d) => d.label))).filter((s) => !(s in RU))).toEqual([]);
+});
+
+test('the reason of a failure is said in the language of the page too', () => {
+  expect(withLang('ru', () => t('Last error: {error}', { error: 'could not read the sheet: Failed to fetch' }))).toBe('Последняя ошибка: не удалось прочитать таблицу: запрос не прошёл (нет сети или сайт не ответил)');
+  expect(withLang('ru', () => tMessage('mykplan session ended'))).toBe('сеанс mykplan закончился');
+  expect(withLang('en', () => t('Last error: {error}', { error: 'nothing new' }))).toBe('Last error: nothing new');
 });

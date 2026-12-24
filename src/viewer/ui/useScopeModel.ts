@@ -7,6 +7,7 @@ import { t } from '../app/i18n';
 import { pageFacts } from '../app/pages';
 import type { Prefs } from '../app/prefs';
 import { FIDELITY_LEAF, LEAF_401K, buildTree, leafNodes, scopeOf, shownLeaves, tickedOf, treeWords } from '../app/scope-tree';
+import { useMemoWords } from './memoWords';
 
 // one empty list for no data, so the screens below see the same accounts from draw to draw
 const NO_ACCOUNTS: Account[] = [];
@@ -19,7 +20,7 @@ export const accountsOf = (accounts: Account[], leaves: ReadonlySet<string>): Ac
  * (the tree, the Fidelity part of a reference copy, the money sources of the 401k). Moved out of App (review RE5).
  */
 export function useScopeModel(ds: Dataset | null, adp: AdpStore | null, pay: boolean, pr: Pick<Prefs, 'scope' | 'adpHidden'>, language: string, closed?: ReadonlySet<string>) {
-  const words = useMemo(() => treeWords(), [language]);
+  const words = useMemoWords(() => treeWords(), [language]);
   const k401 = !!adp;
   // All -> ADP -> 401k, Work once the Workforce pay is read (the plan: "with Workforce pay it becomes ADP -> 401k, Pay")
   const tree = useMemo(() => buildTree({ fidelity: ds?.accounts ?? NO_ACCOUNTS, k401, pay }, words), [ds, k401, pay, words]);
@@ -40,7 +41,7 @@ export function useScopeModel(ds: Dataset | null, adp: AdpStore | null, pay: boo
   const fidTicked = useMemo(() => new Set(scopeOf(fidTree, ticked)), [fidTree, ticked]);
   const refAccounts = useMemo(() => (ds ? (fidTicked.size ? accountsOf(ds.accounts, fidTicked) : ds.accounts) : NO_ACCOUNTS), [ds, fidTicked]);
   // the reference copies of the ADP pages keep their strip of today: All sources and the money sources of the 401k
-  const adpTree = useMemo(() => buildTree({ fidelity: NO_ACCOUNTS, k401: true }, { ...words, all: t('All sources'), allShort: undefined }), [words]);
+  const adpTree = useMemoWords(() => buildTree({ fidelity: NO_ACCOUNTS, k401: true }, { ...words, all: t('All sources'), allShort: undefined }), [words]);
   const adpTicked = useMemo(() => new Set(pr.adpHidden.length < ADP_SOURCES.length ? [LEAF_401K] : []), [pr.adpHidden]);
   return { words, k401, tree, ticked, auditScope, leaves, facts, accounts, fidTree, fidTicked, refAccounts, adpTree, adpTicked };
 }

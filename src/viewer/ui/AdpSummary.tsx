@@ -1,12 +1,12 @@
 /// <reference lib="esnext" />
-import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { adpFlows, adpHoldings, adpIn, adpSeries, adpTotals, daysProgress, type AdpStore } from '../../shared/adp/mykplan';
 import { AdpHistoryTable } from './AdpHistoryTable';
 import { ContributionRates } from './ContributionRates';
 import { adpSlices, fundInfo } from '../app/adp-fund';
 import { adpRows, adpShown, sourceTone, taxSlices, type AdpRow, type AdpSourceChip, type SourceKey } from '../app/adp-sources';
 import { TONE_CLASS } from './taxTone';
-import { lang, t } from '../app/i18n';
+import { t } from '../app/i18n';
 import { setPrefs } from '../app/prefs';
 import { shownSpans, spanBounds, type Span } from '../app/spans';
 import { CARD_CHART_HEIGHT, PnlRows } from './BalanceChart';
@@ -19,9 +19,10 @@ import { pulseKey, type PulseMark } from '../app/pulse';
 import { qty, usd } from '../app/format';
 import { SpanPills, spanName } from './SpanPills';
 import { animate } from './animate';
-import { usePrefs, useStore } from './useStore';
+import { usePrefs } from './useStore';
 import { fitHeight, useFill, useFitColumn } from './useFill';
 import { useMedia } from './useMedia';
+import { memoWords, useMemoWords } from './memoWords';
 
 // ADP Summary (owner 2026-11-30): the 401k at a glance, from the history the script reads on mykplan. The balance is
 // the funds' value at the end of each month read and on the last price day (owner: the chart by month ends and today,
@@ -43,10 +44,10 @@ function HistoryTotals({ shown }: { shown: AdpRow[] }) {
 // `rest`: only the cards the Combined Summary cannot combine (Fund, Contributions, Tax allocation, Dividends and earnings,
 // Fund allocation), in columns under it
 // `fit`: drawn under another part of the page (Separate under Fidelity Summary), where the footer is far below the card
-export const AdpSummary = memo(function AdpSummary({ store, hidden, today, rest: onlyRest, fit }: { store: AdpStore; hidden: readonly AdpSourceChip[]; today: string; rest?: boolean; fit?: boolean }) {
+export const AdpSummary = memoWords(function AdpSummary({ store, hidden, today, rest: onlyRest, fit }: { store: AdpStore; hidden: readonly AdpSourceChip[]; today: string; rest?: boolean; fit?: boolean }) {
   const series = useMemo(() => adpSeries(store), [store]);
   // how far the daily table is: the hint of a W or M candle pill while the past days are read
-  const progress = useMemo(() => ({ source: t('ADP 401k'), ...daysProgress(store) }), [store]);
+  const progress = useMemoWords(() => ({ source: t('ADP 401k'), ...daysProgress(store) }), [store]);
   const holdings = useMemo(() => adpHoldings(store), [store]);
   const slices = useMemo(() => adpSlices(holdings), [holdings]);
   // the balance is the whole 401k (mykplan gives it per fund, not per source); the contributions and the earnings
@@ -55,8 +56,7 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today, rest:
   // each span's sums once (owner 2026-12-01: MTD QTD YTD 1Y All, each card shows the spans chosen on it)
   const sums = useMemo(() => new Map((['MTD', 'QTD', 'YTD', '1Y', 'All'] as const).map((s) => { const [from, to] = spanBounds(s, today); return [s, adpIn(rows, from, to)] as const; })), [rows, today]);
   const pr = usePrefs('adpContribSpans', 'adpIncomeSpans');
-  const language = useStore(lang);
-  const taxes = useMemo(() => taxSlices(sums.get('All')!, { roth: t('Roth'), pretax: t('Pre-tax'), employer: t('Employer') }, { free: t('Tax-free'), deferred: t('Tax-deferred') }), [sums, language]);
+  const taxes = useMemoWords(() => taxSlices(sums.get('All')!, { roth: t('Roth'), pretax: t('Pre-tax'), employer: t('Employer') }, { free: t('Tax-free'), deferred: t('Tax-deferred') }), [sums]);
   const contribSpans = shownSpans(pr.adpContribSpans);
   // the full views of Contributions and of Dividends and earnings: every such row since the plan began, the newest first,
   // in the table of ADP Activity (owner 2026-12-02: "zoom contributions window ... a complete history in reverse order
@@ -131,7 +131,7 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today, rest:
           <Card key={h.fund} titleHint={t("The fund the 401k holds: units, the price of one unit and their value, with the links to the fund's official documents")} id={`adp-fund-${h.fund}`} pulse={mark(h.quantity, h.price, h.value)} title={t('Fund')}>
             <div className="flex flex-col gap-2 text-sm" data-adp-fund>
               <div className="font-medium">{info?.name ?? h.fund}</div>
-              {info && <div className="text-xs text-muted">{info.kind} · {t('tracks the {index}', { index: info.benchmark })} · ISIN {info.isin}</div>}
+              {info && <div className="text-xs text-muted">{t(info.kind)} · {t('tracks the {index}', { index: info.benchmark })} · ISIN {info.isin}</div>}
               {/* one row under its heads, to take less room (owner 2026-12-01: "header Units, Unit price and Value and then
                   next row is actual values") */}
               {/* a strip of three facts, not a table to compare down (one row): three equal thirds, the edges at the card's
@@ -142,7 +142,7 @@ export const AdpSummary = memo(function AdpSummary({ store, hidden, today, rest:
               </tr></thead><tbody><tr className="num [&>td]:pt-0.5">
                 <td className="text-left">{qty(h.quantity)}</td><td className="text-center">{usd(h.price)}</td><td className="text-right font-semibold">{usd(h.value)}</td>
               </tr></tbody></table>
-              {info && <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">{info.docs.map((d) => <a key={d.url} href={d.url} target="_blank" rel="noreferrer" className="underline decoration-dotted hover:text-slate-900 dark:hover:text-slate-200">{d.label}</a>)}</div>}
+              {info && <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">{info.docs.map((d) => <a key={d.url} href={d.url} target="_blank" rel="noreferrer" className="underline decoration-dotted hover:text-slate-900 dark:hover:text-slate-200">{t(d.label)}</a>)}</div>}
             </div>
           </Card>
         );

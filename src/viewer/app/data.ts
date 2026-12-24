@@ -17,7 +17,7 @@ import { actionLog } from './action-audit';
 import type { Word } from '../../shared/notice-words';
 import { FIDELITY_TAB_NAME, MYKPLAN_ROOT, SUMMARY_URL } from '../../shared/sites';
 import { cacheGet, cacheSet } from './cache';
-import { t } from './i18n';
+import { t, type Lang } from './i18n';
 import { AWAIT_MS, awaitingNow } from './awaiting';
 import { noteOwn, scriptNoticeLog } from './notice-logs';
 
@@ -63,6 +63,8 @@ export function handFeedless(symbols: readonly string[] | null): void {
   feedlessSent = key;
   postToScript({ type: 'accounts:feedless', symbols: list });
 }
+/** the script's panels on the sites speak the language of the viewer: handed over at the start and after every 🇺🇸 🇷🇺 (ui/App.tsx) */
+export const handLang = (language: Lang): void => postToScript({ type: 'accounts:lang', lang: language });
 export function setPanelOpen(on: boolean): void {
   postToScript({ type: 'accounts:panel-set', on });
   panelOpen.set(on);

@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-import { memo, useMemo } from 'react';
+import { useMemo } from 'react';
 import type { AdpStore } from '../../shared/adp/mykplan';
 import { adpIn, daysProgress } from '../../shared/adp/mykplan';
 import { combine, periodLabel, periodSlice, shownPeriod, withZeroStart } from '../../shared/history';
@@ -27,6 +27,7 @@ import { CheckLine, How } from './HowCheck';
 import { MoneyCell as Money } from './MoneyCell';
 import { maskAccount, pct, signedPct, signedUsd, usd } from '../app/format';
 import { usePrefs, useStore } from './useStore';
+import { memoWords, useMemoWords } from './memoWords';
 
 // The Combined Summary of Fidelity and the 401k (the scope tree plan, owner 2026-12-03: "where data can be combined" one
 // set of numbers, "mathematically everything should be correct"): Balance, Accounts with the 401k as a row, Profit and
@@ -42,7 +43,7 @@ const COLUMN_NAME = (): Record<string, [string, string]> => ({
   taxable: [t('Investment'), t('taxable')], free: [t('Roth'), t('tax-free later')], deferred: [t('Retirement'), t('taxed when taken out')], k401: [t('401k'), t('in the plan')],
 });
 const SPANS = ['MTD', 'QTD', 'YTD'] as const;
-export const CombinedSummary = memo(function CombinedSummary({ ds, accounts, adp, title, today }: { ds: Dataset; accounts: Account[]; adp: AdpStore; title: string; today: string }) {
+export const CombinedSummary = memoWords(function CombinedSummary({ ds, accounts, adp, title, today }: { ds: Dataset; accounts: Account[]; adp: AdpStore; title: string; today: string }) {
   useStore(lang);
   const pr = usePrefs('mixPeriod');
   const txns = useStore(transactions);
@@ -61,8 +62,8 @@ export const CombinedSummary = memo(function CombinedSummary({ ds, accounts, adp
   const list = useMemo((): Series[] => [{ id: 'fidelity', points: withZeroStart(combine(ds.history, numbers)), flows: fFlows }, { id: 'k401', points: k.series, flows: k.flows }], [ds.history, numbers, fFlows, k]);
   const merged = useMemo(() => mergeSeries(list), [list]);
   // the same two sources under their names, for the Line | Candles view: a candle interval only when both support it
-  const sources = useMemo(() => list.map((s) => ({ ...s, id: s.id === 'k401' ? t('ADP 401k') : 'Fidelity' })), [list, lang.get()]);
-  const progress = useMemo(() => ({ source: t('ADP 401k'), ...daysProgress(adp) }), [adp, lang.get()]);
+  const sources = useMemoWords(() => list.map((s) => ({ ...s, id: s.id === 'k401' ? t('ADP 401k') : 'Fidelity' })), [list, lang.get()]);
+  const progress = useMemoWords(() => ({ source: t('ADP 401k'), ...daysProgress(adp) }), [adp, lang.get()]);
   const flows = useMemo(() => fFlows.concat(k.flows), [fFlows, k]);
   const exact = useMemo(() => mixExact(list, merged, head ? { change: head.total, pct: head.totalPct } : null, read), [list, merged, head?.total, head?.totalPct, read]);
   const mark = (...parts: unknown[]): PulseMark => ({ key: pulseKey(...parts), version: `${ds.builtAt}|${adp.at}|${txns?.at ?? ''}`, site: 'fidelity' });

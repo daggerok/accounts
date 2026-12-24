@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-import { memo, useMemo } from 'react';
+import { useMemo } from 'react';
 import { closeSymbol } from '../../shared/closes';
 import { combine, dayGap } from '../../shared/history';
 import type { Account, Dataset } from '../../shared/model';
@@ -24,6 +24,7 @@ import { Pills } from './Pills';
 import { ReturnRow } from './ReturnRow';
 import { ScaleBar } from './ScaleBar';
 import { usePrefs, useStore } from './useStore';
+import { memoWords } from './memoWords';
 
 // The Metrics page (owner 2026-12-21, after Snowball): TWR, XIRR, P/E, Volatility (beta), Sharpe and Sortino, each a
 // card with the number, a word and a scale with the portfolio's mark. Every number comes from what the app already has
@@ -35,7 +36,7 @@ const BETA_WORDS = (): Record<'low' | 'market' | 'high', string> => ({ low: t('C
 const x = (n: number): string => `${Math.round(n * 10) / 10}x`;
 const two = (n: number): string => n.toFixed(2);
 
-export const Metrics = memo(function Metrics({ ds, accounts, store }: { ds: Dataset; accounts: Account[]; store: TxnStore | null }) {
+export const Metrics = memoWords(function Metrics({ ds, accounts, store }: { ds: Dataset; accounts: Account[]; store: TxnStore | null }) {
   useStore(lang);
   const pr = usePrefs('allocTab');
   const stored = useStore(closes);

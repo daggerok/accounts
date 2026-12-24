@@ -13,11 +13,11 @@ import { usePrefs } from './useStore';
 const num = ratingNum;
 
 /** one number box: keeps every usable number at once, a box that reads as none is framed red */
-function Border({ id, value, placeholder, onSave }: { id: string; value: number | undefined; placeholder: string; onSave: (n: number | null) => void }) {
+function Border({ id, label, value, placeholder, onSave }: { id: string; label: string; value: number | undefined; placeholder: string; onSave: (n: number | null) => void }) {
   const [text, setText] = useState(value === undefined ? '' : String(value));
   useEffect(() => { setText(value === undefined ? '' : String(value)); }, [value]);
   const bad = text.trim() !== '' && !Number.isFinite(Number(text));
-  return <input type="text" inputMode="decimal" autoComplete="off" spellCheck={false} value={text} placeholder={placeholder} aria-label={id} aria-invalid={bad || undefined} data-rating-border={id}
+  return <input type="text" inputMode="decimal" autoComplete="off" spellCheck={false} value={text} placeholder={placeholder} aria-label={label} aria-invalid={bad || undefined} data-rating-border={id}
     className={`tap-text num h-7 w-24 rounded-md border bg-white px-2 text-right dark:bg-slate-900 ${bad ? 'border-rose-500' : 'border-slate-300 dark:border-slate-600'}`}
     onChange={(e) => { setText(e.target.value); const v = e.target.value.trim(); if (v === '') onSave(null); else if (Number.isFinite(Number(v))) onSave(Number(v)); }} />;
 }
@@ -45,17 +45,17 @@ export function RatingThresholds() {
           return (
             <label key={s.id} className={`flex items-center justify-between gap-2 text-xs ${off ? 'opacity-50' : ''}`} data-rating-spec={s.id}>
               <span className="min-w-0 truncate" title={off ? t('No stock has data: left out') : undefined}>{t(s.name)} <span className="text-muted">{s.yesNo ? '' : s.dir === 'above' ? '≥' : '≤'}{s.border === null ? ` (${t('our variant')})` : ''}</span></span>
-              {s.yesNo ? <span className="text-muted" data-rating-yesno={s.id}>{t('Passes on Yes, no border')}</span> : <Border id={s.id} value={params.borders[s.id]} placeholder={num(st?.border ?? s.border)} onSave={(n) => save((p) => withBorder(p, s.id, n))} />}
+              {s.yesNo ? <span className="text-muted" data-rating-yesno={s.id}>{t('Passes on Yes, no border')}</span> : <Border id={s.id} label={t(s.name)} value={params.borders[s.id]} placeholder={num(st?.border ?? s.border)} onSave={(n) => save((p) => withBorder(p, s.id, n))} />}
             </label>
           );
         })}
         {SHARES.map(({ key, label }) => (
           <label key={key} className="flex items-center justify-between gap-2 text-xs"><span>{t(label)} <span className="text-muted">({t('our variant')})</span></span>
-            <Border id={key} value={params[key] === DEFAULT_PARAMS[key] ? undefined : params[key] * 100} placeholder={String(DEFAULT_PARAMS[key] * 100)} onSave={(n) => save((p) => withShare(p, key, n))} /></label>
+            <Border id={key} label={t(label)} value={params[key] === DEFAULT_PARAMS[key] ? undefined : params[key] * 100} placeholder={String(DEFAULT_PARAMS[key] * 100)} onSave={(n) => save((p) => withShare(p, key, n))} /></label>
         ))}
         {TONES.map(({ key, label }) => (
           <label key={key} className="flex items-center justify-between gap-2 text-xs"><span>{t(label)} <span className="text-muted">({t('our variant')})</span></span>
-            <Border id={key} value={params[key] === DEFAULT_PARAMS[key] ? undefined : params[key]} placeholder={String(DEFAULT_PARAMS[key])} onSave={(n) => save((p) => withTone(p, key, n))} /></label>
+            <Border id={key} label={t(label)} value={params[key] === DEFAULT_PARAMS[key] ? undefined : params[key]} placeholder={String(DEFAULT_PARAMS[key])} onSave={(n) => save((p) => withTone(p, key, n))} /></label>
         ))}
       </div>
     </div>

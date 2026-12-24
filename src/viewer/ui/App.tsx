@@ -5,7 +5,7 @@ import { moveChip, orderAccounts } from '../app/account-order';
 import { localToday } from '../../shared/dates';
 import { ADP_SOURCES } from '../app/adp-sources';
 import { FIDELITY_LEAF, LEAF_401K, ROOT, buildTree, leafNodes, scopeOf, scopeTitle, scopeWord, shownLeaves, tickedOf, toggleFolded, treeWords } from '../app/scope-tree';
-import { adpHistory, autoWatch, dataset, loginSaved, realized, sheetPin, transactions, watchChosen, watching, workforce } from '../app/data';
+import { adpHistory, autoWatch, dataset, handLang, loginSaved, realized, sheetPin, transactions, watchChosen, watching, workforce } from '../app/data';
 import { config, connectGoogle, sheets } from '../app/google';
 import { lang, t } from '../app/i18n';
 import { fundWindow, held, heldBySymbol, reopenFundamentals } from '../app/fund-window';
@@ -74,6 +74,7 @@ const panelOpen = (): boolean => { try { return localStorage.getItem(PANEL_KEY) 
 export function App() {
   const theme = useTheme();
   const language = useStore(lang);
+  useEffect(() => handLang(language), [language]);
   const pr = usePrefs('accountOrder', 'adpHidden', 'collapsed', 'groupOrder', 'scope', 'tab', 'search', 'filters', 'sort', 'hidden', 'screensOwn', 'screenShared', 'screenDrafts', 'screenTree', 'screenPick', 'screenOp');
   const shown = appliedScreens(pr.screensOwn, pr.screenDrafts, pr, pr.screenShared, pr.screenPick, pr.screenOp);
   const { ds: rawDs, error } = useStore(dataset);

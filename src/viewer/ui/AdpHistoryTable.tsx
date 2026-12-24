@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 import { rightCols } from '../app/head-align';
-import { useMemo, useRef, type ReactNode, type RefObject } from 'react';
+import { useRef, type ReactNode, type RefObject } from 'react';
 import type { AdpRow } from '../app/adp-sources';
 import type { TypedColumn } from '../../shared/typed-columns';
 import { choicesOf } from '../../shared/choice-filter';
@@ -11,6 +11,7 @@ import { ZOOM_HEAD } from './ZoomTable';
 import { qty, siteDate, usd } from '../app/format';
 import { useTypedTable } from './useTypedTable';
 import { GutterScrollbars } from './GutterScrollbars';
+import { useMemoWords } from './memoWords';
 
 const RIGHT = ['quantity', 'price', 'net'];
 /**
@@ -45,7 +46,7 @@ const WINDOW_EDGES = '[&_td:first-child]:pl-0 [&_th:first-child]:pl-0 [&_td:last
 export function AdpHistoryTable({ rows, resetKey, head, box, maxHeight, name = 'adp-table' }: { rows: AdpRow[]; resetKey: string; head?: (shown: AdpRow[]) => ReactNode; box?: RefObject<HTMLDivElement | null>; maxHeight?: number; name?: string }) {
   const own = useRef<HTMLDivElement>(null);
   const scroller = box ?? own;
-  const cols = useMemo(() => COLS(rows), [rows]);
+  const cols = useMemoWords(() => COLS(rows), [rows]);
   const table = useTypedTable(cols, rows);
   const found = table.rows.length;
   const key = `${resetKey}|${JSON.stringify(table.control.filters)}|${table.control.sort?.key ?? ''}|${table.control.sort?.dir ?? ''}`;

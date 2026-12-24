@@ -3,12 +3,12 @@ import { rightCols } from '../app/head-align';
 import type { TypedColumn } from '../../shared/typed-columns';
 import { DEFAULT_LOT_SORT, lotDate, sortLots, type ClosedRow } from '../app/closed-trader';
 import { qty, tone, usd } from '../app/format';
-import { lang, t } from '../app/i18n';
+import { t } from '../app/i18n';
 import type { LotRow } from '../app/realized-view';
 import { CloseIcon } from './icons';
 import { NoMatch, TypedHead, type HeadColumn } from './TypedHead';
-import { useStore } from './useStore';
 import { useTypedTable } from './useTypedTable';
+import { useMemoWords } from './memoWords';
 
 // The nested "Lots" table of a Closed row (Trader+): Date Sold, Date Acquired, Quantity, $ Cost, $ Proceeds, $ Short-term
 // G/L, $ Long-term G/L, Avg Cost, Avg Proceeds. Drawn with the typed head of every other table (owner 2026-12-19: "use our
@@ -31,8 +31,7 @@ const COLS = (): (TypedColumn<LotRow> & HeadColumn)[] => rightCols(['quantity', 
   { key: 'avgProceeds', label: t('Avg Proceeds'), hint: t('The price a share of the lot sold for'), text: (l) => orNull(l.proceedsPerShare), value: (l) => l.proceedsPerShare },
 ]);
 export function ClosedLots({ row, onClose }: { row: ClosedRow; onClose: () => void }) {
-  const language = useStore(lang); // the head names follow the language chosen while the page is open
-  const cols = useMemo(COLS, [language]);
+  const cols = useMemoWords(COLS, []);
   const ordered = useMemo(() => sortLots(row.lots, DEFAULT_LOT_SORT), [row.lots]); // the order to begin with: Date Sold newest first, the acquired day breaks a tie
   const table = useTypedTable(cols, ordered, { key: 'sold', dir: -1 });
   return (

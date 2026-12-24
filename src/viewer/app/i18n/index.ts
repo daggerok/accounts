@@ -3,16 +3,18 @@
 // dictionary and a missing Russian line falls back to English. A flag button switches, the choice is remembered.
 // Placeholders: t('{n} positions', { n }). Keys must be plain literals: i18n.test.ts checks every t('...') in src
 import { createStore } from '../../../shared/store';
+import { sayMessage, type Messages } from '../../../shared/messages';
 
 // The Russian dictionary is a fifth of the whole app (review PERF1, 2026-12-08), so it is a chunk of its own: an English
 // session never loads it. main.tsx waits for it before the first draw when the saved language is Russian, and setLang
 // loads it before it switches, so no English line flashes; t() stays synchronous
 let RU: Readonly<Record<string, string>> | null = null;
+let MESSAGES: Messages | null = null;
 let loading: Promise<void> | null = null;
 /** the Russian lines, loaded once; later calls get the same promise */
 export function loadRu(): Promise<void> {
   if (RU) return Promise.resolve();
-  if (!loading) loading = import('./ru').then((m) => { RU = m.RU; }, (e: unknown) => { loading = null; throw e; });
+  if (!loading) loading = import('./ru').then((m) => { RU = m.RU; MESSAGES = m.MESSAGES_RU; }, (e: unknown) => { loading = null; throw e; });
   return loading;
 }
 
@@ -62,9 +64,15 @@ export function withLang<T>(l: Lang, fn: () => T): T {
   try { return fn(); } finally { forced = before; }
 }
 
+const speaking = (): Lang => forced ?? lang.get();
+
+/** a message made as a finished English line (the script's, an error's: shared/messages) in the language of the page */
+export const tMessage = (line: string): string => (speaking() === 'ru' && MESSAGES ? sayMessage(line, MESSAGES) : line);
+
+/** {error} in a text is such a message, so it is said in the language too */
 export function t(text: string, params?: Record<string, string | number>): string {
-  let out = (forced ?? lang.get()) === 'ru' ? RU?.[text] ?? text : text;
+  let out = speaking() === 'ru' ? RU?.[text] ?? text : text;
   if (out.includes('|') && typeof params?.n === 'number') out = out.split('|')[ruPlural(params.n)] ?? out;
-  if (params) Object.keys(params).forEach((k) => { out = out.split(`{${k}}`).join(String(params[k])); });
+  if (params) Object.keys(params).forEach((k) => { out = out.split(`{${k}}`).join(k === 'error' ? tMessage(String(params[k])) : String(params[k])); });
   return out;
 }
