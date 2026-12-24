@@ -180,6 +180,15 @@ test("mykplan's own trouble page (GlobalError.aspx) is asked once more, then the
   expect(n).toBe(2);
 });
 
+test('the history error page "attempting to retrieve" is the site\'s trouble: asked once more, then the read waits', async () => {
+  const before: AdpStore = { version: 1, at: 'x', through: '2026-10-31', balances: [{ date: '2026-10-31', fund: 'F', quantity: 1, price: 1, value: 1 }], rows: [] };
+  const url = 'https://mykplan.adp.com/ParticipantSecure_Net/ErrorP.aspx';
+  const html = '<body><div>Ok</div>\n<p>An error occurred while attempting to retrieve your\n transaction history.</p></body>';
+  let n = 0;
+  await expect(readAdpHistory(before, '2026-10-31', async () => { n++; return { url, html }; }, () => 'now')).rejects.toBeInstanceOf(SiteTrouble);
+  expect(n).toBe(2);
+});
+
 test('a day mykplan has not priced yet (units, price 0, $0) is not a balance, a fund sold out is', async () => {
   expect(priced({ quantity: 10, price: 0 })).toBe(false);
   expect(priced({ quantity: 10, price: 13.08 })).toBe(true);

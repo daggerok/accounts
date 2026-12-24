@@ -239,6 +239,12 @@ export class NoPriceDay extends Error { constructor() { super('mykplan gives no 
  * try again."; seen 2026-11-30 on its own balance pages too): the site's side, the read waits as for NoPriceDay
  */
 const GLOBAL_ERROR = /GlobalError\.aspx/i;
+/**
+ * The same kind of trouble on the history's own error page (ErrorP.aspx), seen 2026-12-24 for a month that answered
+ * with its table to the same query later that day
+ */
+const HISTORY_TROUBLE = /error occurred while attempting to retrieve your transaction history/i;
+const siteTrouble = (url: string, html: string): boolean => GLOBAL_ERROR.test(url) || (/ErrorP/i.test(url) && HISTORY_TROUBLE.test(errorText(html)));
 export class SiteTrouble extends Error { constructor() { super('mykplan answers its own error page right now (its side): the 401k read waits'); } }
 /** the date rule's answer with the date left empty */
 export const noPriceDay = (html: string): boolean => /last price date\s*:?\s*\.?\s*(12:00:00\s*AM)?\s*\.?\s*(<|$)/i.test(html) && !lastPriceDay(html);
@@ -299,7 +305,7 @@ export async function readAdpHistory(store: AdpStore | null, today: string, post
     const winEnds: AdpBalance[] = win ? win.ends.map((e) => ({ date: b, ...e })) : [];
     ends.push(...winEnds);
     lastEnds = winEnds;
-    if (rows === null && GLOBAL_ERROR.test(page.url)) throw new SiteTrouble();
+    if (rows === null && siteTrouble(page.url, page.html)) throw new SiteTrouble();
     if (rows === null && /ErrorP/i.test(page.url)) throw new Error(`mykplan answered an error page for ${a}..${b}: ${errorText(page.html)}`);
     // a month after the first one that had the table always has it (its beginning and ending balance at least), and so
     // does a month with stored rows: an answer without it there is not "nothing happened", and nothing read so far may
