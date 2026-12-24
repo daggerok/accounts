@@ -23,6 +23,7 @@ export interface FeedState<E> {
   failed: string[]; // the files that failed or are not there yet
   brands: Brand[]; // the brands of that load: the list used when the hub's brands.json fails next time
   asked: string[]; // the held symbols that load looked for: a symbol bought later is looked for soon (feedDue)
+  from?: Record<string, string>; // the file each entry of `etfs` came from: what a file that fails next time keeps
   read?: FeedRead; // what that load read (the log line)
 }
 /** the feed files a load read (Stocks and brands) of all it could read, and the hub index it went by (its asOf) or null */
@@ -110,12 +111,12 @@ export async function getJson(url: string, fetcher: Fetcher): Promise<unknown> {
   }
 }
 
-/** the entries of the held symbols only, under any spelling a symbol is looked up by (shared/price-ranges.ts rangeTickers) */
+/** the entries of the held symbols only, under any spelling a symbol is looked up by (shared/price-ranges.ts rangeTickers); an entry already there stays, `added` hears of each new one */
 function keepOf<E>(symbols: string[]) {
   const wanted = new Set<string>();
   symbols.forEach((s) => rangeTickers(s).forEach((n) => wanted.add(n)));
-  return (all: Record<string, E>, into: Record<string, E>): void => {
-    Object.keys(all).forEach((k) => { if (wanted.has(k) && !into[k]) into[k] = all[k]!; });
+  return (all: Record<string, E>, into: Record<string, E>, added?: (k: string) => void): void => {
+    Object.keys(all).forEach((k) => { if (wanted.has(k) && !into[k]) { into[k] = all[k]!; added?.(k); } });
   };
 }
 
@@ -132,14 +133,19 @@ function readIndex(fetcher: Fetcher, now: number): Promise<unknown> {
 /**
  * Reads the files of a kind at once: the Stocks file together with the hub index, then the brand files the index names
  * for the held symbols (without a fresh index the hub's brand list and every brand file), each (the Stocks file together with the hub's brand list, then the brand files), each
- * given 15 s. A failed file is listed in `failed` and keeps the earlier entries of its source when no file of that source
- * answered. When nothing answered at all the load counts as an old one, so it is tried again in 10 minutes, not in 6 hours
+ * given 15 s. A failed file is listed in `failed` and keeps the earlier entries that came from it (`from`), so a fund gone
+ * from a file that answered is gone; a cache without `from` keeps every earlier entry no file gave. When nothing answered at
+ * all, or a file failed otherwise than by not being there (404), the load counts as an old one: tried again in 10 minutes,
+ * not in 6 hours
  */
 export async function loadFeed<E>(kind: FeedKind<E>, symbols: string[], fetcher: Fetcher = fetch, now: number = Date.now(), prev: FeedState<E> | null = null): Promise<FeedState<E>> {
   const keep = keepOf<E>(symbols);
   const failed: string[] = [];
+  const absent = new Set<string>(); // answered 404: not there (yet), no reason to ask again soon
+  const read404: Fetcher = async (u, init) => { const res = await fetcher(u, init); if (res.status === 404) absent.add(u); return res; };
+  let broken = false; // a file gave no JSON and is not absent: a passing failure
   const stocksAt = stocksUrl(kind.file);
-  const stocksFile = getJson(stocksAt, fetcher);
+  const stocksFile = getJson(stocksAt, read404);
   const index = parseFeedIndex(await readIndex(fetcher, now), now);
   let brands: Brand[];
   if (index) brands = index.brands;
@@ -148,7 +154,7 @@ export async function loadFeed<E>(kind: FeedKind<E>, symbols: string[], fetcher:
     if (!brands.length) { failed.push(BRANDS_URL); brands = prev?.brands ?? []; }
   }
   let files = feedUrls(index ? indexedBrands(index, symbols) : brands, kind.file).slice(1);
-  const asked = await Promise.all([stocksFile].concat(files.map((f) => getJson(f.url, fetcher))));
+  const asked = await Promise.all([stocksFile].concat(files.map((f) => getJson(f.url, read404))));
   let answers = asked;
   let gap = 0;
   if (index && asked[0] !== undefined) {
@@ -158,28 +164,36 @@ export async function loadFeed<E>(kind: FeedKind<E>, symbols: string[], fetcher:
     if (gap) {
       const done = new Set(files.map((f) => f.url));
       const rest = feedUrls(index.brands, kind.file).slice(1).filter((f) => !done.has(f.url));
-      const more = await Promise.all(rest.map((f) => getJson(f.url, fetcher)));
+      const more = await Promise.all(rest.map((f) => getJson(f.url, read404)));
       files = files.concat(rest);
       answers = asked.concat(more);
     }
   }
   const stocks: Record<string, E> = {};
   const etfs: Record<string, E> = {};
+  const from: Record<string, string> = {};
   let stocksOk = false;
   let etfsOk = !!index && !files.length && !gap; // the index says no held symbol is in a brand: nothing to read is not a failure
   answers.forEach((json, i) => {
     const url = i === 0 ? stocksAt : files[i - 1]!.url;
+    if (json === undefined && !absent.has(url)) broken = true;
     const parsed = json === undefined ? null : kind.parse(json, i === 0 ? 'stocks' : 'etfs');
     // a foreign shape reads as no file: the parser gives no entries for it, a real feed has its entries object
     if (!parsed || (!Object.keys(parsed).length && !(json && typeof json === 'object' && kind.doc in json))) { failed.push(url); return; }
-    if (i === 0) { stocksOk = true; keep(parsed, stocks); } else { etfsOk = true; keep(parsed, etfs); }
+    if (i === 0) { stocksOk = true; keep(parsed, stocks); } else { etfsOk = true; keep(parsed, etfs, (k) => { from[k] = url; }); }
   });
   if (!stocksOk && prev) keep(prev.bySource.stocks, stocks);
-  if (!etfsOk && prev) keep(prev.bySource.etfs, etfs);
-  const loadedAt = stocksOk || etfsOk ? now : now - FEED_GAP_MS + FEED_RETRY_MS;
+  if (prev) {
+    const old = prev.bySource.etfs;
+    const origin = prev.from ?? {};
+    const failedEtf = failed.some((u) => u !== stocksAt && u !== BRANDS_URL);
+    const stays = (k: string): boolean => !etfsOk || (failedEtf && (!origin[k] || failed.indexOf(origin[k]!) >= 0));
+    keep(Object.fromEntries(Object.entries(old).filter(([k]) => stays(k))), etfs, (k) => { if (origin[k]) from[k] = origin[k]!; });
+  }
+  const loadedAt = (stocksOk || etfsOk) && !broken ? now : now - FEED_GAP_MS + FEED_RETRY_MS;
   const read: FeedRead = { files: files.length + 1, of: brands.length + 1, index: index ? index.asOf : null };
   if (gap) read.gap = gap;
-  return { bySource: { stocks, etfs }, loadedAt, failed, brands, asked: symbols.slice(), read };
+  return { bySource: { stocks, etfs }, loadedAt, failed, brands, asked: symbols.slice(), from, read };
 }
 
 /** a load is due: never loaded, 6 hours old, or 10 minutes old while a held symbol was not looked for yet (bought since) */
@@ -192,14 +206,15 @@ export function feedDue<E>(state: FeedState<E> | null, symbols: string[], now: n
 
 /** the state as the cache keeps it: each source in the file's format, read back through the same checks as a file */
 export function feedToJson<E>(kind: FeedKind<E>, s: FeedState<E>): string {
-  return JSON.stringify({ v: 1, loadedAt: s.loadedAt, failed: s.failed, brands: s.brands, asked: s.asked, read: s.read, stocks: kind.toFeed(s.bySource.stocks), etfs: kind.toFeed(s.bySource.etfs) });
+  return JSON.stringify({ v: 1, loadedAt: s.loadedAt, failed: s.failed, brands: s.brands, asked: s.asked, from: s.from, read: s.read, stocks: kind.toFeed(s.bySource.stocks), etfs: kind.toFeed(s.bySource.etfs) });
 }
 export function feedFromJson<E>(kind: FeedKind<E>, text: string | null): FeedState<E> | null {
   try {
-    const d = JSON.parse(text ?? '') as { v?: unknown; loadedAt?: unknown; failed?: unknown; brands?: unknown; asked?: unknown; read?: unknown; stocks?: unknown; etfs?: unknown };
+    const d = JSON.parse(text ?? '') as { v?: unknown; loadedAt?: unknown; failed?: unknown; brands?: unknown; asked?: unknown; from?: unknown; read?: unknown; stocks?: unknown; etfs?: unknown };
     if (!d || d.v !== 1 || typeof d.loadedAt !== 'number' || !Number.isFinite(d.loadedAt)) return null;
     const strings = (x: unknown): string[] => (Array.isArray(x) ? x.filter((v): v is string => typeof v === 'string') : []);
     const state: FeedState<E> = { bySource: { stocks: kind.parse(d.stocks, 'stocks'), etfs: kind.parse(d.etfs, 'etfs') }, loadedAt: d.loadedAt, failed: strings(d.failed), brands: parseBrands(d.brands), asked: strings(d.asked) };
+    if (d.from && typeof d.from === 'object' && !Array.isArray(d.from)) state.from = Object.fromEntries(Object.entries(d.from).filter((e): e is [string, string] => typeof e[1] === 'string'));
     const r = d.read as Partial<FeedRead> | undefined;
     if (r && typeof r.files === 'number' && typeof r.of === 'number' && (typeof r.index === 'string' || r.index === null)) {
       state.read = { files: r.files, of: r.of, index: r.index };

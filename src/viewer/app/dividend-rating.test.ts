@@ -217,3 +217,14 @@ test('the ten criteria of the rating part are read from the joined compounders t
   expect(rate(out[1]!, stats).checked).toBe(0);
   expect(asRatingParams({ borders: { roe5y: 12, nope: 3 } }).borders).toEqual({ roe5y: 12 });
 });
+
+test('a P/E or PEG of 0 is no data: no colour, not in the median', () => {
+  const rows = [0, 10, 20, 30].map((x, i) => [`FAKE${i}`, `Demo ${i}`, 'Demo sector', x, x / 10]);
+  const out = stocksOf({ schemaVersion: 1, criteriaVersion: 1, generatedAt: 't', asOf: { feed: 't', price: null }, defs: [], stops: [], fields: ['ticker', 'name', 'sector', 'pe', 'peg'], rows }, null);
+  expect(out.map((s) => s.values.pe)).toEqual([null, 10, 20, 30]);
+  expect(out.map((s) => s.values.peg)).toEqual([null, 1, 2, 3]);
+  const stats = statsOf(out);
+  const pe = stats.find((s) => s.spec.id === 'pe')!;
+  expect([pe.coverage, pe.border]).toEqual([3, 20]);
+  expect(rateAll(out).map((s) => s.rating)).toEqual([0, 100, 100, 0]);
+});
