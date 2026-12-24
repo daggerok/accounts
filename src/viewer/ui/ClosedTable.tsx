@@ -3,7 +3,7 @@ import { rightCols } from '../app/head-align';
 import { choicesOf } from '../../shared/choice-filter';
 import type { TypedColumn } from '../../shared/typed-columns';
 import { closedTotals, type ClosedRow } from '../app/closed-trader';
-import { DASH, qty, signedPct, tone, usd } from '../app/format';
+import { DASH, qty, sharePrice, signedPct, tone, usd } from '../app/format';
 import { t } from '../app/i18n';
 import { ClosedLots } from './ClosedLots';
 import { NoMatch, TypedHead, type HeadColumn } from './TypedHead';
@@ -16,7 +16,7 @@ import { useMemoWords } from './memoWords';
 // "why did you do a different ux ui style for Closed"): the typed head of Positions and Interest (sort by a click, a
 // filter box under every name, the quick lists of Account), the same row height and dividers. Symbol (a chevron opens the
 // lots, several may stay open), Description, Quantity, $ Cost, $ Proceeds, $ Short-term G/L, $ Long-term G/L, $ Total G/L, % Total G/L
-// (our own, owner 2026-12-24: the one total of a rate that means something, the whole gain over the whole cost), Avg Cost, Avg Proceeds, Account (name and the tail); positive green, negative red, zero in the normal text; the Totals row
+// (our own, owner 2026-12-24: the one total of a rate that means something, the whole gain over the whole cost), Avg Cost, Avg Proceeds, Fill Price, Account (name and the tail); positive green, negative red, zero in the normal text; the Totals row
 // follows the filters and stays at the bottom while the rows scroll. "Last" (the last price) is left out: the store of
 // closed positions has no price. It only draws
 const num = 'num px-2 py-1.5 text-right whitespace-nowrap';
@@ -25,7 +25,7 @@ const GlPercent = ({ v, bold = false }: { v: number | null; bold?: boolean }) =>
 const accountText = (r: ClosedRow): string => `${r.account.name} *${r.account.number.slice(-4)}`;
 const money = (key: keyof ClosedRow & ('cost' | 'proceeds' | 'shortTerm' | 'longTerm' | 'total'), label: string, hint: string): TypedColumn<ClosedRow> & HeadColumn =>
   ({ key, label, hint, text: (r) => usd(r[key]), value: (r) => r[key] });
-const COLS = (rows: ClosedRow[]): (TypedColumn<ClosedRow> & HeadColumn)[] => rightCols(['quantity', 'cost', 'proceeds', 'shortTerm', 'longTerm', 'total', 'totalPercent', 'avgCost', 'avgProceeds'], [
+const COLS = (rows: ClosedRow[]): (TypedColumn<ClosedRow> & HeadColumn)[] => rightCols(['quantity', 'cost', 'proceeds', 'shortTerm', 'longTerm', 'total', 'totalPercent', 'avgCost', 'avgProceeds', 'fillPrice'], [
   { key: 'symbol', label: t('Symbol'), hint: t('The ticker of the closed position; the chevron opens its lots'), text: (r) => r.symbol },
   { key: 'description', label: t('Description'), hint: t('The name of the security'), text: (r) => r.description },
   { key: 'quantity', label: t('Quantity'), hint: t('The shares sold inside the timeframe'), text: (r) => qty(r.quantity), value: (r) => r.quantity },
@@ -37,6 +37,7 @@ const COLS = (rows: ClosedRow[]): (TypedColumn<ClosedRow> & HeadColumn)[] => rig
   { key: 'totalPercent', label: t('% Total G/L'), hint: t('The total gain or loss in percent of the cost. In Totals: the whole gain over the whole cost'), text: (r) => signedPct(r.totalPercent), value: (r) => r.totalPercent },
   { key: 'avgCost', label: t('Avg Cost'), hint: t('Per share: the average price you bought one share for ($ Cost / Quantity)'), text: (r) => (r.avgCost === null ? DASH : usd(r.avgCost)), value: (r) => r.avgCost },
   { key: 'avgProceeds', label: t('Avg Proceeds'), hint: t('Per share: the average price you sold one share for ($ Proceeds / Quantity). Minus Avg Cost it is the gain on one share'), text: (r) => (r.avgProceeds === null ? DASH : usd(r.avgProceeds)), value: (r) => r.avgProceeds },
+  { key: 'fillPrice', label: t('Fill Price'), hint: t('Per share: the price Fidelity filled the sale at, from its history of transactions. Several sales: the average by shares. Avg Proceeds is near it: worked out from money rounded to the cent'), text: (r) => sharePrice(r.fillPrice), value: (r) => r.fillPrice },
   { key: 'account', label: t('Account'), hint: t('The account the position was closed in, with the end of its number'), text: accountText, choices: choicesOf(rows, accountText) },
 ]);
 export function ClosedTable({ rows }: { rows: ClosedRow[] }) {
@@ -61,7 +62,7 @@ export function ClosedTable({ rows }: { rows: ClosedRow[] }) {
                 <td className="px-2 py-1.5">{r.description}</td>
                 <td className={num}>{qty(r.quantity)}</td><td className={num}>{usd(r.cost)}</td><td className={num}>{usd(r.proceeds)}</td>
                 <Gl v={r.shortTerm} /><Gl v={r.longTerm} /><Gl v={r.total} /><GlPercent v={r.totalPercent} />
-                <td className={num}>{usd(r.avgCost)}</td><td className={num}>{usd(r.avgProceeds)}</td>
+                <td className={num}>{usd(r.avgCost)}</td><td className={num}>{usd(r.avgProceeds)}</td><td className={num}>{sharePrice(r.fillPrice)}</td>
                 <td className="px-2 py-1.5">{accountText(r)}</td>
               </tr>
               {isOpen && <tr><td colSpan={cols.length} className="px-2"><ClosedLots row={r} onClose={() => flip(r.key)} /></td></tr>}
@@ -73,7 +74,7 @@ export function ClosedTable({ rows }: { rows: ClosedRow[] }) {
           <tr>
             <td className="px-2 py-1.5">{t('Totals')}</td><td /><td />
             <td className={num}>{usd(sums.cost)}</td><td className={num}>{usd(sums.proceeds)}</td>
-            <Gl v={sums.shortTerm} bold /><Gl v={sums.longTerm} bold /><Gl v={sums.total} bold /><GlPercent v={sums.totalPercent} bold /><td /><td /><td />
+            <Gl v={sums.shortTerm} bold /><Gl v={sums.longTerm} bold /><Gl v={sums.total} bold /><GlPercent v={sums.totalPercent} bold /><td /><td /><td /><td />
           </tr>
         </tfoot>
       </table>

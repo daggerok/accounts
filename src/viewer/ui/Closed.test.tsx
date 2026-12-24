@@ -47,9 +47,9 @@ test('the page: totals line, the Trader+ columns, a chevron opens the lots, time
   expect(q('[data-closed-long]')?.textContent).toBe('+$32.25');
   expect(q('[data-closed-total]')?.className).toContain('gain');
   // the typed head: the name of each column comes first, its filter box (with the type badge) after it
-  const names = ['Symbol', 'Description', 'Quantity', '$ Cost', '$ Proceeds', '$ Short-term G/L', '$ Long-term G/L', '$ Total G/L', '% Total G/L', 'Avg Cost', 'Avg Proceeds', 'Account'];
+  const names = ['Symbol', 'Description', 'Quantity', '$ Cost', '$ Proceeds', '$ Short-term G/L', '$ Long-term G/L', '$ Total G/L', '% Total G/L', 'Avg Cost', 'Avg Proceeds', 'Fill Price', 'Account'];
   const heads = Array.from(document.querySelectorAll('[data-closed-table] thead tr:first-child th'));
-  expect(heads.map((th) => th.getAttribute('data-col'))).toEqual(['symbol', 'description', 'quantity', 'cost', 'proceeds', 'shortTerm', 'longTerm', 'total', 'totalPercent', 'avgCost', 'avgProceeds', 'account']);
+  expect(heads.map((th) => th.getAttribute('data-col'))).toEqual(['symbol', 'description', 'quantity', 'cost', 'proceeds', 'shortTerm', 'longTerm', 'total', 'totalPercent', 'avgCost', 'avgProceeds', 'fillPrice', 'account']);
   heads.forEach((th, i) => expect(th.textContent!.startsWith(names[i]!)).toBe(true));
   expect(q('[data-realized-row="CCCC"]')!.textContent).toContain('Demo ROTH IRA *2222');
   expect(q('[data-closed-totals]')!.textContent).toContain('$190.00');
