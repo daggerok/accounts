@@ -172,7 +172,7 @@ Live: https://daggerok.github.io/accounts/
 **ADP 401k**
 - Summary: balance and chart, gain against contributions, contributions by source, earnings, fund held, tax and fund allocation, contribution rates
 - Activity: every row since the plan began, periods, totals of contributions, employer money and earnings
-- Work: pay of the year, wages, 401(k), taxes withheld and W-2s from ADP Workforce
+- Work: pay of the year, wages, 401(k), every tax withheld by kind with its share and ADP line names, additional withholding (its own ADP line, or an estimate from the pay statements of the year) and W-2s from ADP Workforce
 - Session kept alive while 👀 is on
 
 **Settings and Guide**
@@ -289,7 +289,7 @@ Live: https://daggerok.github.io/accounts/
 **ADP 401k**
 - Сводка: баланс и график, прибыль относительно взносов, взносы по источникам, доходы, фонд, распределение по налогам и фондам, ставки взносов
 - Операции: все строки с начала плана, периоды, итоги взносов, денег работодателя и доходов
-- Work: зарплата за год, оклад, 401(k), удержанные налоги и W-2 из ADP Workforce
+- Work: зарплата за год, оклад, 401(k), каждый удержанный налог по видам с долей и названиями строк ADP, дополнительное удержание (отдельная строка ADP или оценка по расчётным листам за год) и W-2 из ADP Workforce
 - Сессия держится, пока включён 👀
 
 **Настройки и Гайд**

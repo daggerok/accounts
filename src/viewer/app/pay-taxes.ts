@@ -3,7 +3,8 @@
 // statements, tax forms"; "only ADP Workforce -> only salary and taxes pages"): the Work leaf of the strip stands while the
 // Workforce read has a pay year or a W-2, and the Taxes page shows the pay of its year (the household the tax estimate
 // starts from) whenever the Work leaf is shown. Pure: ui/PayTaxes.tsx draws it
-import { TAX_COLUMNS, type PayYear, type W2, type WorkforceStore } from '../../shared/adp/workforce';
+import { PERIOD_YEARS, TAX_COLUMNS, type PayYear, type W2, type WorkforceStore } from '../../shared/adp/workforce';
+import { allDatesRead, extraWithholding, periodsAddUp, type ExtraView } from './pay-periods';
 
 /** the Workforce read has something to show: the Work leaf of the strip */
 export const hasPay = (wf: WorkforceStore | null | undefined): boolean => !!wf && (wf.years.length > 0 || wf.w2.length > 0);
@@ -52,18 +53,29 @@ interface PayView {
   year: string;
   pay: PayYear | null;
   wages: Array<{ key: WageKey; amount: number }>;
-  taxes: Array<{ key: TaxKey; amount: number; names: string[] }>;
+  taxes: Array<{ key: TaxKey; amount: number; names: string[]; share: number; lines: Array<{ name: string; amount: number }> }>; // share: percent of taxTotal; lines: the ADP lines of the kind
   taxTotal: number; // the lines above, summed from cents
   adpTaxTotal: number; // every ADP tax line by its name, summed from cents: the check that no line was lost
   deductions: Array<{ key: DeductionKey; amount: number }>;
   w2: W2[];
+  extra: ExtraView[]; // the additional withholding, federal then New Jersey; a year whose statements are not read: exact ones only
+  periodsOk: boolean | null; // the statements add up to the YTD amounts; null while not every one is read
 }
 
 export function payView(wf: WorkforceStore | null | undefined, year: string): PayView {
   const pay = wf?.years.find((y) => y.year === year) ?? null;
   const w2 = (wf?.w2 ?? []).filter((w) => w.year === year);
-  if (!pay) return { year, pay, wages: [], taxes: [], taxTotal: 0, adpTaxTotal: 0, deductions: [], w2 };
-  const taxes = TAX_LINES.filter((l) => l.always || pay[l.key] !== 0).map((l) => ({ key: l.key, amount: pay[l.key], names: taxNamesOf(pay.taxes, l.key) }));
+  if (!pay) return { year, pay, wages: [], taxes: [], taxTotal: 0, adpTaxTotal: 0, deductions: [], w2, extra: [], periodsOk: null };
+  const shown = TAX_LINES.filter((l) => l.always || pay[l.key] !== 0);
+  const taxTotal = sumUsd(shown.map((l) => pay[l.key]));
+  const taxes = shown.map((l) => {
+    const names = taxNamesOf(pay.taxes, l.key);
+    const share = taxTotal ? Math.round((cents(pay[l.key]) / cents(taxTotal)) * 10000) / 100 : 0;
+    return { key: l.key, amount: pay[l.key], names, share, lines: names.map((name) => ({ name, amount: pay.taxes[name]! })) };
+  });
+  const tracked = (wf?.years ?? []).map((y) => y.year).sort().reverse().slice(0, PERIOD_YEARS).includes(year);
+  const statements = wf?.statements ?? [];
+  const extra = (['federalTax', 'stateTax'] as const).map((key) => extraWithholding(pay, statements, key)).filter((x) => tracked || x.kind === 'exact');
   return {
     year,
     pay,
@@ -73,10 +85,12 @@ export function payView(wf: WorkforceStore | null | undefined, year: string): Pa
       { key: 'njWages', amount: njWages(pay) },
     ],
     taxes,
-    taxTotal: sumUsd(taxes.map((x) => x.amount)),
+    taxTotal,
     adpTaxTotal: sumUsd(Object.keys(pay.taxes).map((name) => pay.taxes[name]!)),
     deductions: DEDUCTION_KEYS.map((key) => ({ key, amount: pay[key] })),
     w2,
+    extra,
+    periodsOk: tracked && allDatesRead(pay, statements) ? periodsAddUp(pay, statements) : null,
   };
 }
 

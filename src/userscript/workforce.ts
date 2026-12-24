@@ -56,7 +56,7 @@ export function onWorkforceLogout(): void {
 
 // ADP Workforce Now (owner 2026-12-05): on Myself -> Pay -> Pay & Tax Statements the pay statements list, the newest
 // statement of each year and the W-2 list, three GETs of the page's own API with its session, READ ONLY
-// (shared/adp/workforce.ts, workforce-sync.ts); kept here, written to adp_workforce_pay and adp_workforce_w2
+// (shared/adp/workforce.ts, workforce-sync.ts); kept here, written to the adp_workforce_* tabs
 export function onWorkforce(): void {
   markAlive(WORKFORCE_LIFE_KEY); // a signed-in Workforce page loaded: the session was active now
   beatTab(WORKFORCE_TAB_KEY);
@@ -156,7 +156,7 @@ export function onWorkforce(): void {
     const kept = parseWorkforceStore(gmGet<string>(WORKFORCE_KEY, ''));
     if (!asked && kept && !workforceDue(kept.at, Date.now())) {
       badge.status(`pay statements: ${kept.years.length} years, read ${clock(Date.parse(kept.at))} (👀 or a reload of the viewer reads again)`);
-      try { await writeAdpSet('workforce', { ds: null, store: null, workforce: kept }, badge, 'adp_workforce_pay, adp_workforce_w2'); } catch (err) { badge.sheets(`!sheets: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200)); }
+      try { await writeAdpSet('workforce', { ds: null, store: null, workforce: kept }, badge, 'adp_workforce_pay, adp_workforce_w2, adp_workforce_statements'); } catch (err) { badge.sheets(`!sheets: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200)); }
       checkDrawn();
       return;
     }
@@ -183,7 +183,7 @@ export function onWorkforce(): void {
       gmDelete(WORKFORCE_RELOAD_KEY);
       siteWorks('workforce'); // a maintenance kept for Workforce is over (onSorry)
       badge.status(`pay statements: ${store.years.length} years (${statements} statements read), W-2: ${store.w2.length} · ${time()}`);
-      const saved = await writeAdpSet('workforce', { ds: null, store: null, workforce: store }, badge, 'adp_workforce_pay, adp_workforce_w2');
+      const saved = await writeAdpSet('workforce', { ds: null, store: null, workforce: store }, badge, 'adp_workforce_pay, adp_workforce_w2, adp_workforce_statements');
       if (asked || saved || changed) announceNotice('ok', workforceRead(workforceNews(kept, store), store.years.length, store.w2.length), 'adp');
       checkDrawn();
     } catch (err) {

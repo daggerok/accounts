@@ -3,6 +3,7 @@
 // The ADP Workforce pay under the scope tree: the Work leaf, its years, the lines of the pay card. Made-up amounts only
 import { expect, test } from 'bun:test';
 import type { PayYear, WorkforceStore } from '../../shared/adp/workforce';
+import { SIX_STORE, SIX_YEAR } from '../../shared/fixtures/pay-six';
 import { federalWages, hasPay, njWages, payView, payYears, sumUsd, taxNamesOf } from './pay-taxes';
 
 const year = (y: string, taxes: Record<string, number>): PayYear => ({
@@ -32,11 +33,11 @@ test('the pay card of a year: wages like box 1 and 16, the taxes by kind, the 40
   expect(v.wages).toEqual([{ key: 'wages', amount: 1000.1 }, { key: 'federalWages', amount: 879.5 }, { key: 'njWages', amount: 899.9 }]);
   // the four main taxes always, the New Jersey payroll taxes and the rest only when not zero; each with its ADP lines
   expect(v.taxes).toEqual([
-    { key: 'federalTax', amount: 0.2, names: ['Federal Income Tax'] },
-    { key: 'socialSecurityTax', amount: 0.2, names: ['Social Security Tax'] },
-    { key: 'medicareTax', amount: 0.1, names: ['Medicare Tax'] },
-    { key: 'stateTax', amount: 0.3, names: ['NJ State Income Tax'] },
-    { key: 'stateUnemploymentTax', amount: 0.05, names: ['NJ SUI Tax'] },
+    { key: 'federalTax', amount: 0.2, names: ['Federal Income Tax'], share: 23.53, lines: [{ name: 'Federal Income Tax', amount: 0.2 }] },
+    { key: 'socialSecurityTax', amount: 0.2, names: ['Social Security Tax'], share: 23.53, lines: [{ name: 'Social Security Tax', amount: 0.2 }] },
+    { key: 'medicareTax', amount: 0.1, names: ['Medicare Tax'], share: 11.76, lines: [{ name: 'Medicare Tax', amount: 0.1 }] },
+    { key: 'stateTax', amount: 0.3, names: ['NJ State Income Tax'], share: 35.29, lines: [{ name: 'NJ State Income Tax', amount: 0.3 }] },
+    { key: 'stateUnemploymentTax', amount: 0.05, names: ['NJ SUI Tax'], share: 5.88, lines: [{ name: 'NJ SUI Tax', amount: 0.05 }] },
   ]);
   // 0.2 + 0.2 + 0.1 + 0.3 + 0.05 in floats is 0.8500000000000001
   expect(v.taxTotal).toBe(0.85);
@@ -52,6 +53,22 @@ test('a year with no taxes keeps the four main lines at zero; an unnamed tax goe
   // the same words as the script's columns: a disability line is SDI, not state income
   expect(taxNamesOf({ 'NJ SDI': 1, 'NJ State Income Tax': 2, 'NJ FLI': 3 }, 'stateDisabilityTax')).toEqual(['NJ SDI']);
   expect(taxNamesOf({ 'NJ SDI': 1, 'NJ State Income Tax': 2, 'NJ FLI': 3 }, 'familyLeaveTax')).toEqual(['NJ FLI']);
+});
+
+test('every ADP line of a kind with its amount, the share of the kind', () => {
+  const v = payView(store([{ ...year('2026', { 'Federal Income Tax': 90, 'Federal Addl Tax': 10, 'City Wage Tax': 3, 'Local Tax': 2 }), federalTax: 100, otherTaxes: 5 }]), '2026');
+  const of = (key: string) => v.taxes.find((x) => x.key === key)!;
+  expect([of('federalTax').share, of('federalTax').lines]).toEqual([95.24, [{ name: 'Federal Addl Tax', amount: 10 }, { name: 'Federal Income Tax', amount: 90 }]]);
+  expect([of('otherTaxes').share, of('otherTaxes').lines]).toEqual([4.76, [{ name: 'City Wage Tax', amount: 3 }, { name: 'Local Tax', amount: 2 }]]);
+});
+
+test('the additional withholding of the tracked years only', () => {
+  const v = payView(SIX_STORE, '2026');
+  expect(v.extra.map((x) => [x.key, x.kind, x.amount])).toEqual([['federalTax', 'estimate', 375], ['stateTax', 'estimate', 0]]);
+  expect(v.periodsOk).toBe(true);
+  const three = { ...SIX_STORE, years: ['2026', '2025', '2024'].map((y) => ({ ...SIX_YEAR, year: y })) };
+  expect([payView(three, '2024').extra, payView(three, '2024').periodsOk]).toEqual([[], null]);
+  expect(payView(three, '2025').extra.map((x) => x.kind)).toEqual(['reading', 'reading']);
 });
 
 test('federal and New Jersey wages from cents', () => {
