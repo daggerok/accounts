@@ -127,7 +127,7 @@ test('the app: Work in the tree once Workforce is read; Work alone shows only Ta
   expect(document.querySelector('[data-taxes-pay]')!.getAttribute('data-taxes')).toBe('2026');
   const lines = Array.from(document.querySelectorAll('[data-pay-line]')).map((el) => el.getAttribute('data-pay-line'));
   // the wages like box 1 and 16, the taxes by kind (the four main ones, even at $0), the 401(k) lines
-  expect(lines).toEqual(['wages', 'federalWages', 'njWages', 'taxes', 'federalTax', 'socialSecurityTax', 'medicareTax', 'stateTax', 'pretax401k', 'roth401k', 'otherPretax']);
+  expect(lines).toEqual(['wages', 'federalWages', 'njWages', 'taxes', 'federalTax', 'socialSecurityTax', 'medicareTax', 'stateTax', 'retirement', 'pretax401k', 'roth401k', 'otherPretax']);
   expect(document.querySelector('[data-pay-line="taxes"]')!.textContent).toContain('$175.00');
   // 1234.50 - 60 - 20 = 1154.50
   expect(document.querySelector('[data-pay-line="federalWages"]')!.textContent).toContain('$1,154.50');

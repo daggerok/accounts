@@ -159,7 +159,7 @@ test('the Total Tax Summary under Work: first card, YTD and Full year, owed or r
   const data = ds();
   await act(async () => root.render(<Taxes ds={data} accounts={[A, B]} pay today="2026-12-18" />));
   const cards = Array.from(document.querySelectorAll('[data-card]')).map((el) => el.getAttribute('data-card'));
-  expect(cards).toEqual(['tax-total', 'tax-added', 'tax-room', 'tax-income', 'tax-realized', 'tax-pay']);
+  expect(cards).toEqual(['tax-total', 'tax-added', 'tax-realized', 'tax-income', 'tax-pay', 'tax-room']);
   const page = taxPage(data, [A, B], '2026', settings);
   const c = totalCard(RULES_2026, settings, store, '2026', page.income, localToday());
   const cell = (line: string, col: 1 | 2) => document.querySelector(`[data-total-line="${line}"]`)!.children[col]!.textContent;
@@ -196,6 +196,9 @@ test('the pay card: the share of each tax, the additional withholding as an esti
   const text = (sel: string) => document.querySelector(sel)?.textContent;
   const count = (sel: string) => document.querySelectorAll(sel).length;
   expect(text('[data-pay-line="federalTax"] [data-pay-share]')).toBe('80.59%');
+  // Retirement: the three deductions under their total, each with its share of it
+  expect(text('[data-pay-line="retirement"]')).toContain('$3,500.00');
+  expect(['pretax401k', 'roth401k', 'otherPretax'].map((k) => text(`[data-pay-line="${k}"] [data-pay-share]`))).toEqual(['82.86%', '0.00%', '17.14%']);
   expect(text('[data-pay-line="extra-federalTax"]')).toContain('≈ $375.00');
   expect(text('[data-pay-line="extra-federalTax"]')).toContain('estimate');
   expect(count('[data-pay-extra-run]')).toBe(2);

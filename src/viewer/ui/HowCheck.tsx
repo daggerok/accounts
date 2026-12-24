@@ -52,7 +52,7 @@ export function How({ children }: { children: ReactNode }) {
   useEffect(() => () => clearTimeout(leave.current), []);
   return (
     <div className="text-xs text-muted" data-how={shown ? 'open' : 'shut'}>
-      <button ref={line} type="button" data-tips className={`${LINE} select-none text-left hover:text-slate-700 dark:hover:text-slate-200`} aria-expanded={shown} aria-describedby={shown ? id : undefined}
+      <button ref={line} type="button" data-tips className={`${LINE} text-left hover:text-slate-700 dark:hover:text-slate-200`} aria-expanded={shown} aria-describedby={shown ? id : undefined}
         onPointerEnter={(e) => { if (e.pointerType === 'mouse') open(); }} onPointerLeave={(e) => { if (e.pointerType === 'mouse') later(); }} onFocus={open} onBlur={later} onClick={() => (shown ? shut() : open())}>
         <span aria-hidden className={`${MARK} self-center`} data-how-mark><span className={`grid size-3.5 place-items-center rounded-full border border-current text-[0.5625rem] font-semibold leading-none ${shown ? '!border-brand text-brand' : ''}`}>?</span></span>
         <span>{t('How it is computed')}</span>

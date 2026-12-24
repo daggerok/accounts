@@ -8,8 +8,8 @@ export type ColumnCount = 1 | 2 | 3;
 
 export type ColumnEnds = Record<ColumnCount, string[]>;
 export const COLUMN_ENDS: ColumnEnds = { 1: [], 2: ['dividends'], 3: ['movers', 'dividends'] };
-/** the Taxes cards, placed the same way (owner 2026-12-21: columns must not jump when the tax year is switched): the left ends after the tax added, the middle after Income */
-export const TAX_COLUMN_ENDS: ColumnEnds = { 1: [], 2: ['room'], 3: ['added', 'income'] };
+/** the Taxes cards, placed the same way (owner 2026-12-21: columns must not jump when the tax year is switched): the left ends after the tax added, the middle after Income; in two columns the left ends after Realized gains. Room stands under the pay (owner 2026-12-24) */
+export const TAX_COLUMN_ENDS: ColumnEnds = { 1: [], 2: ['realized'], 3: ['added', 'income'] };
 
 // `ids`: the cards shown, in the order of the page; the result has `count` columns (an empty one when nothing falls in it)
 export function summaryColumns(ids: string[], count: ColumnCount, columnEnds: ColumnEnds = COLUMN_ENDS): string[][] {
