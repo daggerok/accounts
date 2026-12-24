@@ -76,3 +76,21 @@ test('the first read: one line in the funds card, the companies wait for it', as
   expect(q('[data-empty="look-funds"]')!.textContent).toBe('Reading the holdings of your funds');
   expect(q('[data-card="look-companies"]')).toBeNull();
 });
+
+test('the funds list over the companies narrows them and says which of the chosen funds hold each; the sums stay', async () => {
+  const { act } = await import('react');
+  await draw(main());
+  const click = (sel: string) => act(async () => { q(sel)!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+  const filters = () => document.querySelectorAll('[data-look-companies-table] [data-filter]').length;
+  expect(q('[data-look-funds-pick]')!.textContent).toBe('All funds');
+  await click('[data-look-funds-pick] [data-choice-button]');
+  expect(Array.from(document.querySelectorAll('[data-choice]')).map((c) => c.getAttribute('data-choice'))).toEqual(['FNDA', 'FNDB']);
+  await click('[data-choice="FNDB"] input, [data-choice="FNDB"] button');
+  const list = rows('look-companies-table');
+  expect(list.map((r) => r.children[1]!.textContent)).toEqual(['FNDB', 'FNDB']);
+  expect(list[0]!.textContent).toContain('48.00%');
+  expect(q('[data-look-companies-table] thead')!.textContent).toContain('Held by');
+  expect([filters(), q('[data-look-funds-pick]')!.textContent]).toEqual([8, 'FNDB']);
+  await click('[data-choice-none]');
+  expect([rows('look-companies-table').length, filters()]).toEqual([3, 7]);
+});

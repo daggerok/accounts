@@ -1,33 +1,32 @@
 /// <reference lib="esnext" />
 import { useMemo, useState } from 'react';
 import type { Account, Dataset } from '../../shared/model';
-import { positionsIn } from '../app/derive';
 import { pct, usd } from '../app/format';
 import { t } from '../app/i18n';
-import { lookPositions, lookSlices, lookThrough, type Company, type CompanyVia, type FundLine, type FundStatus, type LookFund, type LookResult, type Overlap } from '../app/look-through';
+import { fundRules, heldBy, inFunds, isLeft, lookSlices, type Company, type FundLine, type FundStatus, type LookResult, type Overlap } from '../app/look-through';
 import { LOOK, heldFunds } from '../app/look-through-feed';
+import { prefs, setPrefs } from '../app/prefs';
+import { lookOf } from '../app/xray';
 import { AllocationCard } from './AllocationCard';
 import { Card } from './Card';
+import { ChoiceFilter } from './ChoiceFilter';
 import { PAGE_END } from './CardRow';
 import { DataTable, type DataColumn } from './DataTable';
 import { Empty } from './Empty';
 import { MoreRows, PAGE_ROWS } from './MoreRows';
-import { TickerButton } from './TickerButton';
+import { VALUE_FIRST, Via, ticker } from './LookVia';
 import { useFeed } from './useFeed';
+import { usePrefs } from './useStore';
 import { useTypedTable } from './useTypedTable';
 import { memoWords, useMemoWords } from './memoWords';
 
 // The Defunds page (plan etf-look-through, owner 2026-12-22): the funds of the shown Fidelity accounts expanded into
 // the companies they hold (app/look-through.ts), read only while the page is open (app/look-through-feed.ts): what could be
 // expanded, the companies held directly and through the funds, the overlap of the funds and the sectors
-const NO_FUNDS: Record<string, LookFund> = {};
-const NO_SECTORS: Record<string, string> = {};
-const VALUE_FIRST = { key: 'value', dir: -1 } as const;
 const TOTAL_FIRST = { key: 'total', dir: -1 } as const;
 const OVERLAP_FIRST = { key: 'pct', dir: -1 } as const;
 
 const statusName = (s: FundStatus): string => ({ ok: t('Expanded'), 'no-brand': t('Not in the 29 brands'), 'no-holdings': t('Holdings or weights not published'), failed: t('Could not be read in full') })[s];
-const ticker = (symbol: string) => <span onClick={(e) => e.stopPropagation()}><TickerButton symbol={symbol} className="font-semibold" /></span>;
 const oddSum = (n: number | null): boolean => n !== null && (n < 98 || n > 102);
 
 const FUND_COLS = (): DataColumn<FundLine>[] => [
@@ -47,7 +46,7 @@ const marksOf = (c: Company): Array<{ key: string; text: string; hint: string }>
   ...(c.classes > 1 ? [{ key: 'classes', text: c.debt ? t('{n} securities of one issuer', { n: c.classes }) : t('{n} share classes', { n: c.classes }), hint: t('Different CUSIPs of one issuer, added up as one company') }] : []),
 ];
 
-const COMPANY_COLS = (atLeast: boolean): DataColumn<Company>[] => [
+const COMPANY_COLS = (atLeast: boolean, picks: readonly string[]): DataColumn<Company>[] => [
   { key: 'company', label: t('Company'), hint: t('The tickers and the name; a click on the row shows the funds it comes through'), text: (c) => `${c.tickers.join(', ')} ${c.name} ${marksOf(c).map((m) => m.text).join(', ')}`, className: 'max-w-[20rem]', allowed: ['string'],
     cell: (c) => (
       <>
@@ -56,18 +55,13 @@ const COMPANY_COLS = (atLeast: boolean): DataColumn<Company>[] => [
         {marksOf(c).map((m) => <span key={m.key} className="mr-1 inline-block rounded-full bg-slate-100 px-2 text-[0.6875rem] text-slate-600 dark:bg-slate-800 dark:text-slate-300" title={m.hint} data-look-mark={m.key}>{m.text}</span>)}
       </>
     ) },
-  { key: 'sector', label: t('Sector'), hint: t('The sector the Stocks app gives the ticker; a dash when it has none'), text: (c) => c.sector || '-', allowed: ['string'] },
+  ...(picks.length ? [{ key: 'heldBy', label: t('Held by'), hint: t('Which of the chosen funds hold the company'), text: (c: Company) => heldBy(c, picks), allowed: ['string'] as DataColumn<Company>['allowed'] }] : []),
+  { key: 'sector', label: t('Sector'), hint: t('The sector the Stocks app gives the ticker, in Fidelity\'s names; a dash when it has none'), text: (c) => c.sector || '-', allowed: ['string'] },
   { key: 'direct', label: t('Direct'), hint: t('What the shown accounts hold of the company itself, not through a fund'), text: (c) => usd(c.direct), value: (c) => c.direct, right: true },
   { key: 'through', label: t('Through funds'), hint: t('The value of each fund times the published weight of the company in it; nothing is rescaled'), text: (c) => usd(c.through), value: (c) => c.through, right: true },
   { key: 'total', label: t('Total'), hint: t('Direct plus through funds, all the money that depends on this company'), text: (c) => usd(c.total), value: (c) => c.total, right: true },
   { key: 'share', label: atLeast ? t('Share of portfolio, at least') : t('Share of portfolio'), hint: t('Direct plus through funds, over everything the shown accounts hold. While some fund money is not expanded this is a lower bound'), text: (c) => pct(c.pct), value: (c) => c.pct, type: 'percent', right: true },
   { key: 'funds', label: t('Funds'), hint: t('How many of your expanded funds hold the company'), text: (c) => String(c.via.length), value: (c) => c.via.length, type: 'number', right: true },
-];
-
-const VIA_COLS = (): DataColumn<CompanyVia>[] => [
-  { key: 'fund', label: t('Fund'), text: (v) => v.fund, cell: (v) => ticker(v.fund) },
-  { key: 'weight', label: t('Weight in fund'), hint: t('The weight the brand publishes, several rows of the company added up'), text: (v) => pct(v.weight), value: (v) => v.weight, type: 'percent', right: true },
-  { key: 'value', label: t('Your part'), hint: t('The value of the fund in the shown accounts times that weight'), text: (v) => usd(v.value), value: (v) => v.value, right: true },
 ];
 
 const OVERLAP_COLS = (): DataColumn<Overlap>[] => [
@@ -76,13 +70,6 @@ const OVERLAP_COLS = (): DataColumn<Overlap>[] => [
   { key: 'common', label: t('Common companies'), hint: t('How many companies both funds hold'), text: (o) => String(o.common), value: (o) => o.common, type: 'number', right: true },
   { key: 'pct', label: t('Overlap by weight'), hint: t('The sum, over the common companies, of the smaller of the two weights'), text: (o) => pct(o.pct), value: (o) => o.pct, type: 'percent', right: true },
 ];
-
-/** the funds one company comes through; its sort and filters are kept from one company to the next */
-function Via({ rows }: { rows: CompanyVia[] }) {
-  const cols = useMemoWords(() => VIA_COLS(), []);
-  const table = useTypedTable(cols, rows, VALUE_FIRST, 'look-via');
-  return rows.length ? <DataTable name="look-via" className="text-xs" cols={cols} table={table} keyOf={(v) => v.fund} /> : <Empty text={t('Held directly only: none of the expanded funds has it')} name="look-via" />;
-}
 
 function FundsCard({ r, loading }: { r: LookResult; loading: boolean }) {
   const cols = useMemoWords(() => FUND_COLS(), []);
@@ -110,11 +97,24 @@ function CompaniesCard({ r }: { r: LookResult }) {
   const [open, setOpen] = useState<string | null>(null);
   const [limit, setLimit] = useState(PAGE_ROWS);
   const atLeast = isLeft(r);
-  const cols = useMemoWords(() => COMPANY_COLS(atLeast), [atLeast]);
-  const table = useTypedTable(cols, r.companies, TOTAL_FIRST, 'look-companies');
+  // the funds chosen over the table narrow it to the companies they hold; the sums stay those of the whole portfolio
+  const text = usePrefs('allocTab').allocTab['look-companies-funds'] ?? '';
+  const funds = useMemo(() => r.funds.filter((f) => f.status === 'ok').map((f) => f.symbol).sort(), [r]);
+  const rules = useMemo(() => fundRules(funds), [funds]);
+  const picks = useMemo(() => rules.picked(text), [rules, text]);
+  const companies = useMemo(() => inFunds(r.companies, picks), [r, picks]);
+  const save = (v: string) => setPrefs({ allocTab: { ...prefs.get().allocTab, 'look-companies-funds': v } });
+  const cols = useMemoWords(() => COMPANY_COLS(atLeast, picks), [atLeast, picks]);
+  const table = useTypedTable(cols, companies, TOTAL_FIRST, 'look-companies');
   const shown = table.rows.slice(0, limit);
   return (
-    <Card id="look-companies" title={t('Companies, direct and through funds')} titleHint={t('Every company the shown accounts depend on: what is held directly plus your part of each fund. Cash, derivatives and rows that cannot be identified are never companies')}>
+    <Card id="look-companies" title={t('Companies, direct and through funds')} titleHint={t('Every company the shown accounts depend on: what is held directly plus your part of each fund. Cash, derivatives and rows that cannot be identified are never companies')}
+      lead={funds.length > 0 && (
+        <span className="flex min-w-0 items-center gap-1.5 text-xs" title={t('Shows only the companies the chosen funds hold; the sums stay those of the whole portfolio')} data-look-funds-pick>
+          <ChoiceFilter label={t('Funds')} choices={funds} rules={rules} value={text} onChange={save} />
+          <span className="max-w-[16rem] truncate">{picks.length ? picks.join(', ') : t('All funds')}</span>
+        </span>
+      )}>
       {r.companies.length ? (
         <>
           <span className="text-xs text-muted" data-look-count>{t('Search result: {n}, rows displayed: {m}', { n: table.rows.length, m: shown.length })}</span>
@@ -138,9 +138,6 @@ function OverlapCard({ r }: { r: LookResult }) {
   );
 }
 
-/** some fund money is in no company (half a cent and up): the shares are a lower bound */
-const isLeft = (r: LookResult): boolean => Math.abs(r.rest) >= 0.005 || r.notCovered >= 0.005;
-
 /** the drawing alone: `loading` while the holdings are read for the first time, the companies wait for them */
 export function LookThroughView({ result, loading }: { result: LookResult; loading: boolean }) {
   const tabs = useMemoWords(() => {
@@ -161,7 +158,6 @@ export function LookThroughView({ result, loading }: { result: LookResult; loadi
 export const LookThrough = memoWords(function LookThrough({ ds, accounts }: { ds: Dataset; accounts: Account[] }) {
   const held = useMemo(() => heldFunds(ds.positions), [ds]);
   const state = useFeed(LOOK, true, held);
-  const positions = useMemo(() => lookPositions(positionsIn(ds, accounts)), [ds, accounts]);
-  const result = useMemo(() => lookThrough({ positions, funds: state?.funds ?? NO_FUNDS, sectors: state?.sectors ?? NO_SECTORS, fundTickers: new Set(state?.fundTickers ?? []) }), [positions, state]);
+  const result = useMemo(() => lookOf(ds, accounts, state), [ds, accounts, state]);
   return <LookThroughView result={result} loading={!state} />;
 });

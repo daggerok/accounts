@@ -5,6 +5,7 @@
 // what a row is (security, cash, other), the joins below, the dollars and what stays unexpanded. Weights are used as
 // published, never rescaled; what is not identified stays an amount of its own. No DOM, no fetch
 import type { Position } from '../../shared/model';
+import type { ListRules } from '../../shared/choice-filter';
 import { rangeTickers } from '../../shared/price-ranges';
 import { securityKind, type Slice } from './derive';
 import { OTHER_ISSUE, SECURITY_ID_COLUMNS, cleanKeyPart, firstCell, identifierKeys, isDebtRow, isSameCompanyName, numberOrNull, securityKeys, securityNameKey } from './security-keys';
@@ -22,6 +23,7 @@ export interface Company {
   key: string; tickers: string[]; name: string; sector: string; direct: number; through: number; total: number; pct: number; via: CompanyVia[];
   isFund: boolean; /** some of its rows share no identifier with the others */ joinedByTicker: boolean; /** no row has an identifier, nothing to join */ byTickerOnly: boolean;
   /** distinct CUSIPs of one issuer */ classes: number; debt: boolean;
+  /** the symbols of its direct positions */ held: string[]; /** a brand publishes one of its rows as a share */ share: boolean;
 }
 export interface FundLine { symbol: string; status: FundStatus; value: number; asOf: string; rows: number; identifiedPct: number | null; weightSum: number | null; rest: number }
 export interface Overlap { a: string; b: string; common: number; pct: number }
@@ -77,6 +79,9 @@ export function holdingRow(cells: Cells, weight: number | null, cls: HoldingClas
     ticker: exchange && !US_EXCHANGE.test(exchange) ? '' : usTicker(raw), hadTicker: cleanKeyPart(raw) !== '', cusip: rowCusip(cells), cls,
   };
 }
+
+/** the brand publishes the class of the row as a share */
+const isShareRow = (cells: Cells): boolean => cleanKeyPart(cells['Asset Category']) === 'EC' || SHARE_CLASS.test(CLASS_COLUMNS.map((c) => cleanKeyPart(cells[c])).join(' '));
 
 function classOf(all: Cells, weight: number | null): HoldingClass {
   const text = CLASS_COLUMNS.map((c) => cleanKeyPart(all[c])).join(' ').trim();
@@ -281,6 +286,7 @@ export function lookThrough({ positions, funds, sectors, fundTickers }: LookInpu
       direct, through, total: direct + through, pct: total ? ((direct + through) / total) * 100 : 0, via,
       isFund: tickers.some((s) => fundTickers.has(s)), joinedByTicker: g.joins > 0, byTickerOnly: inFunds.length > 0 && !g.items.some((i) => i.identified),
       classes: cusipsOf(g).length, debt: g.items.some((i) => i.debt),
+      held: g.items.reduce<string[]>((all, i) => (i.position ? all.concat(i.position.symbol) : all), []), share: g.items.some((i) => i.fund !== null && isShareRow(i.cells)),
     };
   }).sort((a, b) => b.total - a.total || byText(a.key, b.key));
 
@@ -300,6 +306,20 @@ export function lookThrough({ positions, funds, sectors, fundTickers }: LookInpu
     overlap: Array.from(pairs.values()).sort((a, b) => b.pct - a.pct || byText(a.a, b.a) || byText(a.b, b.b)),
   };
 }
+
+/** some fund money is in no company (half a cent and up): the shares are a lower bound */
+export const isLeft = (r: LookResult): boolean => Math.abs(r.rest) >= 0.005 || r.notCovered >= 0.005;
+
+/** the funds chosen on the Companies card, kept as "FNDA,FNDB"; ones the shown accounts have no more are ignored */
+const pickList = (text: string): string[] => text.split(',').filter(Boolean);
+export const fundRules = (funds: readonly string[]): ListRules => ({
+  picked: (text) => funds.filter((f) => pickList(text).indexOf(f) >= 0),
+  toggle: (text, f) => { const on = pickList(text); return (on.indexOf(f) >= 0 ? on.filter((x) => x !== f) : on.concat(f)).join(','); },
+  all: () => funds.join(','), none: () => '',
+});
+/** the companies at least one of the chosen funds holds; nothing chosen: all of them */
+export const inFunds = (companies: Company[], picks: readonly string[]): Company[] => (picks.length ? companies.filter((c) => c.via.some((v) => picks.indexOf(v.fund) >= 0)) : companies);
+export const heldBy = (c: Company, picks: readonly string[]): string => c.via.map((v) => v.fund).filter((f) => picks.indexOf(f) >= 0).join(', ');
 
 /** the slices of the sectors card: looked through the funds, or as the accounts hold it (the funds one slice) */
 export function lookSlices(r: LookResult, names: { none: string; rest: string; notCovered: string; cash: string; funds: string }, through: boolean): Slice[] {

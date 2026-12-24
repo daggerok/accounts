@@ -77,10 +77,10 @@ export function members(ps: readonly Position[], cut: Cut, name: string): Member
 }
 
 /** the category the page shows opened: the saved one while the cut still has it, else none (the list) */
-export const pickOpen = (rows: readonly CategoryRow[], saved: string | undefined): string | undefined => rows.find((r) => r.name === saved)?.name;
+export const pickOpen = (rows: readonly { name: string }[], saved: string | undefined): string | undefined => rows.find((r) => r.name === saved)?.name;
 
-const cell = (v: string | number): string => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
-const two = (n: number | null): string | number => (n === null ? '' : Math.round(n * 100) / 100);
+export const cell = (v: string | number): string => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+export const two = (n: number | null): string | number => (n === null ? '' : Math.round(n * 100) / 100);
 
 /** the file of the Export button: the columns of the table, one line a category */
 export function categoriesCsv(rows: readonly CategoryRow[]): string {
