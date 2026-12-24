@@ -61,8 +61,8 @@ export const RATING_SPECS: readonly RatingSpec[] = [
   { id: 'roic5y', name: '5 Year Average ROIC', field: 'roic5y', source: 'rating', dir: 'above', border: null, unit: '%' },
 ];
 
-/** fields where a value of exactly 0 is a gap of the feed, not a number (checked on criteria.json 2026-12-21: no negatives) */
-const ZERO_IS_NO_DATA = new Set(['forwardPe', 'pFcf']);
+/** fields where a value of exactly 0 is a gap of the feed, not a number (checked on criteria.json 2026-12-21 and, for P/E and PEG, 2026-12-24: no negatives) */
+const ZERO_IS_NO_DATA = new Set(['forwardPe', 'pFcf', 'pe', 'peg']);
 /** the derived values of one stock from its read fields: FCF yield in percent (only for pFcf above 0), and Yes (1) / No (0) for FCF yield above dividend yield (only for a payer with pFcf above 0) */
 export function derivedOf(v: Record<string, number | null>): { fcfYield: number | null; fcfAboveDividend: number | null } {
   const p = v.pFcf;

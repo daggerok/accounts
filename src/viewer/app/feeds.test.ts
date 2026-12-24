@@ -6,7 +6,7 @@
 import { expect, test } from 'bun:test';
 import type { Position } from '../../shared/model';
 import { RANGE_WINDOWS } from '../../shared/price-ranges';
-import { BRANDS_URL, INDEX_MAX_AGE_MS, INDEX_URL, feedFromJson, feedLog, feedToJson, feedless, heldSymbols, indexedBrands, loadFeed, parseFeedIndex, type FeedState, type Fetcher } from './feeds';
+import { BRANDS_URL, FEED_GAP_MS, FEED_RETRY_MS, INDEX_MAX_AGE_MS, INDEX_URL, feedDue, feedFromJson, feedLog, feedToJson, feedless, heldSymbols, indexedBrands, loadFeed, parseFeedIndex, type FeedState, type Fetcher } from './feeds';
 import { CANDLES_KIND, STOCKS_CANDLES_URL } from './price-candles';
 import { RANGES_KIND, STOCKS_RANGES_URL } from './price-ranges';
 
@@ -174,4 +174,56 @@ test('feedless: the held symbols a load looked for and no source has under any s
   expect(feedless(held, [st(['BBBB'], [], []), candles])).toEqual(['BBBB', 'DDDD']);
   expect(feedless(held, [null, null])).toBeNull();
   expect(feedless([], [candles])).toEqual([]);
+});
+
+/** `fake` with some files down: 503, not 404 */
+const partly = (table: Record<string, unknown>, down: string[]): Fetcher => async (u, init) => (down.indexOf(u) >= 0 ? new Response('', { status: 503 }) : fake(table)(u, init));
+
+test('one failed file keeps the entries that came from it and is asked again in 10 minutes; the others are new', async () => {
+  const T1 = NOW + FEED_GAP_MS;
+  const T2 = T1 + FEED_RETRY_MS;
+  const first = await loadFeed(RANGES_KIND, HELD, fake(files(index(NOW))), NOW);
+  // Brand-03 (EEEE) is down; Brand-05 answers without BRK-B any more; Brand-07 has a new close
+  const next = files(index(NOW));
+  next[url('05')] = feed({});
+  next[url('07')] = feed({ GGGG: entry(22) });
+  const cached = feedFromJson(RANGES_KIND, feedToJson(RANGES_KIND, first)); // the origins survive the cache
+  const half = await loadFeed(RANGES_KIND, HELD, partly(next, [url('03')]), T1, cached);
+  expect(half.failed).toEqual([url('03')]);
+  expect(half.bySource.etfs.EEEE!.close).toBe(50);
+  expect(half.bySource.etfs.GGGG!.close).toBe(22);
+  expect('BRK-B' in half.bySource.etfs).toBe(false); // gone from a file that answered
+  expect(feedless(HELD, [half])).toEqual(['BRK/B']);
+  expect(feedDue(half, HELD, T2 - 1)).toBe(false);
+  expect(feedDue(half, HELD, T2)).toBe(true);
+  // down again: still kept; then back: new, and 6 hours to the next load
+  const still = await loadFeed(RANGES_KIND, HELD, partly(next, [url('03')]), T2, half);
+  expect(still.bySource.etfs.EEEE!.close).toBe(50);
+  next[url('03')] = feed({ EEEE: entry(55) });
+  const back = await loadFeed(RANGES_KIND, HELD, fake(next), T2 + FEED_RETRY_MS, still);
+  expect(back.bySource.etfs.EEEE!.close).toBe(55);
+  expect(back.loadedAt).toBe(T2 + FEED_RETRY_MS);
+  // the fund leaves the live file: it leaves the state
+  next[url('03')] = feed({});
+  expect('EEEE' in (await loadFeed(RANGES_KIND, HELD, fake(next), T2 + FEED_GAP_MS * 2, back)).bySource.etfs).toBe(false);
+});
+
+test('Stocks alone down keeps its entries and is asked again soon; a cache without origins keeps what no file gave', async () => {
+  const first = await loadFeed(RANGES_KIND, HELD, fake(files(index(NOW))), NOW);
+  const noStocks = await loadFeed(RANGES_KIND, HELD, partly(files(index(NOW)), [STOCKS_RANGES_URL]), NOW + FEED_GAP_MS, first);
+  expect(noStocks.bySource).toEqual(first.bySource);
+  expect(noStocks.loadedAt).toBe(NOW + FEED_RETRY_MS);
+  const { from: _from, ...old } = first;
+  const half = await loadFeed(RANGES_KIND, HELD, partly(files(index(NOW)), [url('03')]), NOW + FEED_GAP_MS, old);
+  expect(half.bySource.etfs.EEEE!.close).toBe(50);
+});
+
+test('a brand file that is not there (404) is not asked for again before 6 hours, its earlier entries stay', async () => {
+  const first = await loadFeed(RANGES_KIND, HELD, fake(files(index(NOW))), NOW);
+  const table = files(index(NOW));
+  delete table[url('03')];
+  const s = await loadFeed(RANGES_KIND, HELD, fake(table), NOW + FEED_GAP_MS, first);
+  expect(s.failed).toEqual([url('03')]);
+  expect(s.loadedAt).toBe(NOW + FEED_GAP_MS);
+  expect(s.bySource.etfs.EEEE!.close).toBe(50);
 });

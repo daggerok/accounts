@@ -3,7 +3,7 @@
 // the criteria it lacks, the `values` and `rating` parts of the data repo compounders-scores (the parts that hold the fields asked, so an older index without `rating` still gives the rest), both on the origin https://daggerok.github.io.
 // Not the held symbols: every stock of the files. Read only while the page is open, at most every 6 hours, the slim result
 // (only the fields the rating reads) kept in the viewer's IndexedDB database `accounts` under its own key. A file that does not
-// answer leaves the earlier copy; nothing at all reads as empty, quietly
+// answer leaves what it gave before and both are asked again in 10 minutes; nothing at all reads as empty, quietly
 import { joinParts, loadDataset } from 'scores-core/loader';
 import { COMPOUNDERS_ITEM } from '../../shared/compounders';
 import { createStore, type Store } from '../../shared/store';
@@ -14,19 +14,33 @@ import { FEED_GAP_MS, FEED_RETRY_MS, getJson, type Fetcher } from './feeds';
 import { STOCKS_CRITERIA_URL } from './criteria-feed';
 
 export const RATING_CACHE_KEY = 'dividend-rating';
-export const RATING_CACHE_V = 4;
+export const RATING_CACHE_V = 5;
 export interface RatingState { loadedAt: number; stocks: RatingStock[] }
 
 const here = (): string | undefined => (typeof location !== 'undefined' && /^https?:/.test(location.href) ? location.href : undefined);
 
-/** Reads both files at once; the criteria file is the base (without it the earlier state stays), the compounders part only adds fields */
+/** The stocks with the compounders fields of the earlier copy, by ticker: the compounders part did not answer */
+function withEarlier(stocks: RatingStock[], prev: RatingState | null): RatingStock[] {
+  const before = new Map((prev?.stocks ?? []).map((s) => [s.ticker, s.values] as const));
+  return stocks.map((s) => {
+    const old = before.get(s.ticker);
+    if (!old) return s;
+    const values = { ...s.values };
+    COMPOUNDERS_FIELDS.forEach((f) => { values[f] = old[f] ?? null; });
+    return { ...s, values };
+  });
+}
+
+/** Reads both files at once; the criteria file is the base (without it the earlier state stays), the compounders part only adds fields (without it the earlier fields stay). A part that did not answer is asked again in 10 minutes */
 export async function loadRating(fetcher: Fetcher, now: number, prev: RatingState | null, bases: string[] = compoundersBases()): Promise<RatingState | null> {
   const [json, loaded] = await Promise.all([
     getJson(STOCKS_CRITERIA_URL, fetcher),
     loadDataset(bases, COMPOUNDERS_ITEM, { fields: COMPOUNDERS_FIELDS }, (u, init) => fetcher(u, { ...init, cache: 'no-cache' }), 30000, here()).catch(() => null),
   ]);
   const stocks = json === undefined ? [] : stocksOf(json, loaded ? joinParts(loaded) : null);
-  if (!stocks.length) return prev && prev.stocks.length ? { loadedAt: now - FEED_GAP_MS + FEED_RETRY_MS, stocks: prev.stocks } : null;
+  const soon = now - FEED_GAP_MS + FEED_RETRY_MS;
+  if (!stocks.length) return prev && prev.stocks.length ? { loadedAt: soon, stocks: prev.stocks } : null;
+  if (!loaded && bases.length) return { loadedAt: soon, stocks: withEarlier(stocks, prev) };
   return { loadedAt: now, stocks };
 }
 

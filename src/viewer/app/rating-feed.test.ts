@@ -2,6 +2,7 @@
 import { expect, test } from 'bun:test';
 import { loadRating, ratingFromJson, ratingToJson } from './rating-feed';
 import { STOCKS_CRITERIA_URL } from './criteria-feed';
+import { FEED_GAP_MS, FEED_RETRY_MS } from './feeds';
 
 // made-up criteria file of two Demo stocks; the compounders bases are empty, so only the first file is read
 const file = { schemaVersion: 1, criteriaVersion: 1, generatedAt: 't', asOf: { feed: 't', price: null }, defs: [], stops: [], fields: ['ticker', 'name', 'sector', 'pe'], rows: [['FAKE1', 'Demo One', 'Tech', 10], ['FAKE2', 'Demo Two', 'Tech', 30]] };
@@ -49,4 +50,31 @@ test('the rating part is read with the values part and joined by ticker; an inde
   const old = await loadRating(serve([values]), 1000, null, ['https://demo.test/api/']);
   expect(old?.stocks[0]?.values.roce).toBe(25);
   expect(old?.stocks[0]?.values.epsGrowthTtm).toBeNull();
+});
+
+test('compounders-scores does not answer: its earlier fields stay, the criteria are new, both are asked again in 10 minutes', async () => {
+  const BASE = 'https://demo.test/api/';
+  const serve = (pe: number, roce: number | null) => (url: string | URL | Request): Promise<Response> => {
+    const u = String(url);
+    if (u === STOCKS_CRITERIA_URL) return Promise.resolve(new Response(JSON.stringify({ ...file, rows: [['FAKE1', 'Demo One', 'Tech', pe], ['FAKE3', 'Demo Three', 'Tech', 9]] })));
+    if (roce === null) return Promise.resolve(new Response('', { status: 503 }));
+    const head = { dataset: 'compounders-scores', generatedAt: '2026-01-01T00:00:00Z' };
+    const part = { name: 'values', fields: ['ticker', 'roce'], rows: 1, shards: 1, files: ['values.json'], bytes: 1 };
+    if (u.endsWith('/index.json')) return Promise.resolve(new Response(JSON.stringify({ ...head, schemaVersion: 1, asOf: {}, key: 'ticker', counts: { rows: 1 }, bytes: 1, budget: 1000, meta: {}, parts: [part] })));
+    return Promise.resolve(new Response(JSON.stringify({ ...head, part: 'values', of: 1, shard: 0, fields: part.fields, rows: [['FAKE1', roce]] })));
+  };
+  const good = await loadRating(serve(10, 25), 1000, null, [BASE]);
+  expect(good?.loadedAt).toBe(1000);
+  const later = 1000 + FEED_GAP_MS;
+  const half = await loadRating(serve(12, null), later, good, [BASE]);
+  expect(half?.stocks[0]?.values).toMatchObject({ pe: 12, roce: 25 });
+  expect(half?.stocks[1]?.values.roce).toBeNull(); // a stock the earlier copy did not have
+  expect(half!.loadedAt + FEED_GAP_MS).toBe(later + FEED_RETRY_MS); // due in 10 minutes
+  const again = await loadRating(serve(12, null), later + FEED_RETRY_MS, half, [BASE]);
+  expect(again?.stocks[0]?.values.roce).toBe(25);
+  const back = await loadRating(serve(13, 30), later + 2 * FEED_RETRY_MS, again, [BASE]);
+  expect(back?.stocks[0]?.values).toMatchObject({ pe: 13, roce: 30 });
+  expect(back?.loadedAt).toBe(later + 2 * FEED_RETRY_MS);
+  // nothing before: the criteria alone, but not for 6 hours
+  expect((await loadRating(serve(10, null), later, null, [BASE]))!.loadedAt).toBeLessThan(later);
 });
