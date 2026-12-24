@@ -196,7 +196,7 @@ export class GoogleAuth {
   private pending: Promise<Token> | null = null;
   private connectedOnce = false;
   private disabled = false;
-  // Google Sheets was left out of the last sign-in: the next connect shows Google's consent again
+  // Disconnect, or Google Sheets left out of the last sign-in: the next connect shows Google's consent again
   private askAgain = false;
   private readonly opts: GoogleAuthOptions;
 
@@ -302,11 +302,12 @@ export class GoogleAuth {
     this.askAgain = true;
   }
 
-  /** Disconnect: revoke and forget the token; get() fails until the next connect(). */
+  /** Disconnect: revoke and forget the token; get() fails until the next connect(), which shows Google's consent again. */
   disconnect(): void {
     const t = this.token;
     this.token = null;
     this.disabled = true;
+    this.askAgain = true;
     if (!t) return;
     try {
       const g = windowGis();

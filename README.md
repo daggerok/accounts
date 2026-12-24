@@ -188,23 +188,15 @@ Your own viewer of your accounts and your own Google Sheet in English and Russia
 
 ### Google does not ask for Google Sheets access again
 
-Disconnect in ⚙️ Settings forgets the sign-in but keeps your email in this browser, and with a saved email the app does not ask Google for the consent screen again
+Disconnect in ⚙️ Settings forgets the sign-in and your saved email, so the next connect always shows Google's consent screen
 
 If Google signs you in without access to Google Sheets, the app says so and forgets the email by itself: press ☁️ (or Connect Google in ⚙️ Settings) again and tick the Google Sheets box
 
-If you still need the consent screen:
+If you want the consent screen again:
 
 1. Open https://daggerok.github.io/accounts/
-2. In ⚙️ Settings press Disconnect, if the button is there
-3. Press ⌥⌘I, open Console, paste this line and press Enter
-
-   ```js
-   const c = JSON.parse(localStorage.getItem('accounts-gs-config')); c.email = ''; localStorage.setItem('accounts-gs-config', JSON.stringify(c))
-   ```
-
-4. Press ⌘R, then ☁️ (or Connect Google in ⚙️ Settings) and tick Google Sheets if the box is shown
-
-The line changes only the saved email of this app. Do not use `localStorage.clear()`: all apps on daggerok.github.io share one storage
+2. In ⚙️ Settings press Disconnect (if there is no such button, connect first)
+3. Press ☁️ (or Connect Google in ⚙️ Settings) and tick Google Sheets if the box is shown
 
 [back to contents](#toc)
 
@@ -410,23 +402,15 @@ Company logos come from the Stocks feed (Wikimedia Commons: public domain, CC0, 
 
 ### Google не спрашивает доступ к Google Sheets заново
 
-«Отключить» в ⚙️ Настройках забывает вход, но оставляет твой email в этом браузере, а с сохранённым email приложение не просит у Google экран согласия заново
+«Отключить» в ⚙️ Настройках забывает вход и сохранённый email, поэтому следующее подключение всегда показывает экран согласия Google
 
 Если Google впустил без доступа к Google Sheets, приложение пишет об этом и само забывает email: нажми ☁️ (или «Подключить Google» в ⚙️ Настройках) ещё раз и отметь галочку Google Sheets
 
-Если экран согласия всё равно нужен:
+Если экран согласия нужен заново:
 
 1. Открой https://daggerok.github.io/accounts/
-2. В ⚙️ Настройках нажми «Отключить», если эта кнопка есть
-3. Нажми ⌥⌘I, открой Console, вставь эту строку и нажми Enter
-
-   ```js
-   const c = JSON.parse(localStorage.getItem('accounts-gs-config')); c.email = ''; localStorage.setItem('accounts-gs-config', JSON.stringify(c))
-   ```
-
-4. Нажми ⌘R, затем ☁️ (или «Подключить Google» в ⚙️ Настройках) и отметь Google Sheets, если галочка будет
-
-Строка меняет только сохранённый email этого приложения. Не используй `localStorage.clear()`: у всех приложений на daggerok.github.io одно общее хранилище
+2. В ⚙️ Настройках нажми «Отключить» (если такой кнопки нет, сначала подключись)
+3. Нажми ☁️ (или «Подключить Google» в ⚙️ Настройках) и отметь Google Sheets, если галочка будет
 
 [к оглавлению](#toc)
 

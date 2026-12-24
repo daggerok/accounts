@@ -196,10 +196,12 @@ async function connected(line: string): Promise<void> {
   }
 }
 
+/** Disconnect forgets the saved email too: the next connect shows Google's consent, after a reload as well */
 export function disconnectGoogle(): void {
   auth.disconnect();
   dropToken();
   giveNoToken();
+  setConfig({ email: '' });
   sheets.set((s) => ({ ...s, connected: false }));
   add(t('disconnected'));
 }
