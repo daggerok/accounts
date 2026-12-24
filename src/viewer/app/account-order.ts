@@ -75,7 +75,7 @@ export const ACCOUNT_SORTS = ['mine', 'value', 'todayUsd', 'todayPct', 'totalUsd
 export type AccountSort = (typeof ACCOUNT_SORTS)[number];
 
 /** the unit a gain column shows last, at its right edge (app/gain-loss-parts.ts): the sorted one when the card is sorted
- * by that column's $ or %, else the usual "$ (%)" (owner 2026-12-17: "if we sort by $ then ... (+4.86%) +$3651.39") */
+ * by that column's $ or %, else the usual "$ (%)" (owner 2026-12-17: "if we sort by $ then ... (+1.25%) +$12.30") */
 export function glLastOf(sort: AccountSort, column: 'daily' | 'total'): GlUnit {
   return sort === (column === 'daily' ? 'todayUsd' : 'totalUsd') ? 'usd' : 'pct';
 }

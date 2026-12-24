@@ -32,7 +32,7 @@ export const isFlow = (t: Pick<Txn, 'cat' | 'sub' | 'mnemonic' | 'cancelled'>): 
 /**
  * Shares moved in or out with no cash (ZZ/BY or ZZ/SL TFR, "TRANSFERRED FROM ..." from another broker): the row carries
  * no dollars, so their value is the day's balance change less the cash flows of that day (the market's move of that one
- * day stays in it). Seen 2026-11-30: one account got shares worth about $31k this way three days after its first value
+ * day stays in it)
  */
 export const isShareTransfer = (t: Pick<Txn, 'cat' | 'sub' | 'mnemonic' | 'cancelled' | 'net' | 'qty'>): boolean =>
   !t.cancelled && t.cat === 'ZZ' && (t.sub === 'BY' || t.sub === 'SL') && t.mnemonic === 'TFR' && t.net === 0 && t.qty !== 0;

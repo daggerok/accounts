@@ -9,7 +9,7 @@ import { mountBadge, type Badge } from './badge';
 import { act, audited } from './audit';
 import { SCOPE_FIDELITY, fidelityScope } from '../shared/action-log';
 import { COMMAND_KEY, SYNC_AT_KEY, freshCommand, syncAllowed } from './command';
-import { DATASET_KEY, FEEDLESS_KEY, RUN_KEY, SHEETS_KEY, VIEW_NOTICE_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, TXNS_PARSER_KEY, CLOSES_CHECKED_KEY, CLOSES_KEY, REALIZED_KEY, gmDelete, gmGet, gmSet, gmWatch } from './gm';
+import { DATASET_KEY, FEEDLESS_KEY, RUN_KEY, VIEW_NOTICE_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, TXNS_PARSER_KEY, CLOSES_CHECKED_KEY, CLOSES_KEY, REALIZED_KEY, gmDelete, gmGet, gmSet, gmWatch } from './gm';
 import { POSITIONS_URL } from './header';
 import { SUMMARY_URL } from '../shared/sites';
 import { type RunState } from '../shared/bridge';
@@ -44,7 +44,7 @@ import { DATA_SETS, type DataSet, type SetData } from '../shared/sheets/sync';
 import { memoByRaw } from './memo';
 import { createSheetsQueue } from './sheets-queue';
 import { addAsk, askOf, tabLead } from './fidelity-lead';
-import { VERSION, PRINTS_KEY, ASKED_KEY, RESUME_KEY, FIDELITY_OPENED_KEY, FIDELITY_LEAD_KEY, FIDELITY_ASK_KEY, panelHooks, followPanel, RESUME_MAX_AGE_MS, loginWorked, PAGE_ID, beatFidelityTab, report, pinFor, time, onPositions, download, loginHooks, announceNotice, failedJob, failedWrite } from './common';
+import { VERSION, PRINTS_KEY, tellViewer, ASKED_KEY, RESUME_KEY, FIDELITY_OPENED_KEY, FIDELITY_LEAD_KEY, FIDELITY_ASK_KEY, panelHooks, followPanel, RESUME_MAX_AGE_MS, loginWorked, PAGE_ID, beatFidelityTab, report, pinFor, time, onPositions, download, loginHooks, announceNotice, failedJob, failedWrite } from './common';
 declare const GM_xmlhttpRequest: Parameters<typeof gmFetch>[0] | undefined;
 
 // what a read of the positions grid checks (contract.ts ids)
@@ -227,10 +227,8 @@ export function onPortfolio(): void {
       const store = storedTxns();
       const at = txnsAt();
       const data = { ds: storedDataset(), store: store && at !== store.at ? { ...store, at } : store, closes: storedCloses(), realized: storedRealized() };
-      // prints belong to one spreadsheet: a new one gets every set (writeKept)
-      const done = await writeKept(sets, data, g, fetcher, { get: () => gmGet<KeptPrints | null>(PRINTS_KEY, null), set: (k) => { gmSet(PRINTS_KEY, k); } });
-      // the viewer is told only when something new is in the sheet
-      if (done.length) gmSet(SHEETS_KEY, JSON.stringify({ at: Date.now(), sets: done }));
+      // prints belong to one spreadsheet: a new one gets every set (writeKept). The viewer is told only when something new is in the sheet
+      const done = await writeKept(sets, data, g, fetcher, { get: () => gmGet<KeptPrints | null>(PRINTS_KEY, null), set: (k) => { gmSet(PRINTS_KEY, k); }, wrote: tellViewer });
       sheetsSaved = done.length > 0;
       sheetsNote = (done.length ? `sheets: ${done.join(', ')} written` : 'sheets: nothing new') + trimNote(g.spreadsheetId);
       badge.sheets(`${sheetsNote} ${time()}`);

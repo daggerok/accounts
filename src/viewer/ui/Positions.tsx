@@ -120,7 +120,7 @@ const measureValue = (text: string): number => {
   ruler.font = '400 14px Inter, ui-sans-serif, system-ui, sans-serif';
   // the cells use tabular figures, a little wider than the ones the canvas measures, and the page font may not be in
   // yet when this runs: every digit is measured as the widest one and 8% is added (measured in the browser: without
-  // it "$17,508.35" was cut by 3 px)
+  // it "$12,345.67" was cut by 3 px)
   return ruler.measureText(text.replace(/\d/g, '0')).width * 1.08 + 18;
 };
 // `phone` is the width of a plain column on a phone (app/fit.ts phoneColumnWidth), 0 elsewhere: there the names wrap

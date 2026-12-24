@@ -191,6 +191,17 @@ test('paychecks kept with a minus by the scripts 0.1.156 and 0.1.157 are turned 
   expect((await readWorkforce(get, W, kept, 'T')).store).toEqual(right);
 });
 
+test('a kept year the statement list no longer reaches stays, and so do the pay dates of its oldest year (A-6)', async () => {
+  const { store: first } = await readWorkforce(server(), W, null, 'T1');
+  const old: WorkforceStore = { ...first, years: first.years.concat({ ...first.years[2]!, year: '2023', lastPayDate: '2023-12-29', readPayDate: '2023-12-29', payDates: 26 }).map((y) => (y.year === '2025' ? { ...y, payDates: 26 } : y)) };
+  // the list now ends in December 2025
+  const get = async (url: string): Promise<unknown> => (url === payListUrl(W) ? { payStatements: listJson.payStatements.slice(0, 4) } : server()(url));
+  const { store } = await readWorkforce(get, W, old, 'T2');
+  expect(store.years.map((y) => [y.year, y.payDates])).toEqual([['2026', 2], ['2025', 26], ['2024', 1], ['2023', 26]]);
+  expect(store.years.slice(2)).toEqual(old.years.slice(2));
+  expect(workforceNews(old, store)).toEqual({ payDates: 0, lastPayDate: '', w2: 0, years: [] });
+});
+
 test('the W-2 list: year, form, jurisdiction, amount and label; ids and the employer left out', () => {
   const w = parseW2(w2Json, 'T');
   expect(w).toEqual([

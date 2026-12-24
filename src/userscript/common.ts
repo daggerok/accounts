@@ -377,12 +377,14 @@ export function adpSheet(badge: Badge): { g: GoogleHandoff; fetcher: ReturnType<
   return { g, fetcher: gmFetch(GM_xmlhttpRequest) };
 }
 
+/** the signal that the sheet has new sets: the viewer reads them from the sheet (viewer-bridge.ts) */
+export const tellViewer = (sets: DataSet[]): void => { gmSet(SHEETS_KEY, JSON.stringify({ at: Date.now(), sets })); };
+
 // a set read on an ADP tab (the 401k history, the Workforce pay) to the pinned spreadsheet only (pin.ts), like the Fidelity
 // sets; `tabs` names them on the panel; `sheet`: the one adpSheet gave the caller already. True when the sheet got something new
 export async function writeAdpSet(set: DataSet, data: SetData, badge: Badge, tabs: string, sheet = adpSheet(badge)): Promise<boolean> {
   if (!sheet) return false;
-  const done = await writeKept([set], data, sheet.g, sheet.fetcher, { get: () => gmGet<KeptPrints | null>(PRINTS_KEY, null), set: (k) => { gmSet(PRINTS_KEY, k); } });
-  if (done.length) gmSet(SHEETS_KEY, JSON.stringify({ at: Date.now(), sets: done }));
+  const done = await writeKept([set], data, sheet.g, sheet.fetcher, { get: () => gmGet<KeptPrints | null>(PRINTS_KEY, null), set: (k) => { gmSet(PRINTS_KEY, k); }, wrote: tellViewer });
   badge.sheets(`sheets: ${done.length ? `${tabs} written` : 'nothing new'}${trimNote(sheet.g.spreadsheetId)} ${time()}`);
   return done.length > 0;
 }

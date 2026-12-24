@@ -13,7 +13,7 @@ import { TickerButton } from './TickerButton';
 // the big window's names apart (a name used twice cancels the whole transition). A table with no borders (owner
 // 2026-11-24): tickers, names and values ("$ (%)" as one column) each aligned; the lists share one table so the top and
 // the bottom line up too. The $ and the (%) are two columns, each right-aligned, the one the movers are sorted by last
-// (owner 2026-12-17: "if we sort by $ then ... (+4.86%) +$3651.39")
+// (owner 2026-12-17: "if we sort by $ then ... (+1.25%) +$12.30")
 const MoverRow = ({ p, at, by }: { p: Position; at: 'card' | 'big'; by: 'pct' | 'usd' }) => (
   <tr data-fit-row data-row-key={p.symbol} style={{ viewTransitionName: `mv-${at}-${p.symbol.replace(/\W/g, '_')}` } as React.CSSProperties}>
     <td className="whitespace-nowrap py-1 pr-2 align-baseline font-semibold"><TickerButton symbol={p.symbol} p={p} /></td>

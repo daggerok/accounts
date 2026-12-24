@@ -103,8 +103,8 @@ export function signinStep(doc: Document, login: Login, allow: { user: boolean; 
   const f = findFields(doc);
   if (f.code) return 'mfa';
   if (f.pass && !f.pass.value) {
-    // a sign-in that remembers the user shows only the password field and names the user in its text ("User ID:
-    // maksim.k..." on ADP, seen 2026-11-30): that page asks for the saved login's own password
+    // a sign-in that remembers the user shows only the password field and names the user in its text (a
+    // shortened "User ID: ..." on ADP, seen 2026-11-30): that page asks for the saved login's own password
     const named = namesUser(doc, login.user);
     if (!loginShaped({ passwords: f.passwords, userShown: f.userShown, flow: allow.flow === true || named })) return 'not-login';
     if (!allow.pass) return 'too-soon';

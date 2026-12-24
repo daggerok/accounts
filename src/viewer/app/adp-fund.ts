@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 // The official documents of the 401k's fund (owner 2026-11-30: "better to get official info from official site of that
 // fund", the links the owner gave): fact sheet, disclosure, fees and guidelines of the State Street S&P 500 Index
-// Securities Lending Series Fund, Class X (CUSIP 856917737, a collective investment trust with no public ticker)
+// Securities Lending Series Fund, Class X (a collective investment trust with no public ticker)
 interface FundDoc { label: string; url: string }
 interface FundInfo { match: RegExp; name: string; kind: string; benchmark: string; isin: string; docs: FundDoc[] }
 

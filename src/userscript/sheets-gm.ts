@@ -2,7 +2,7 @@
 // Writing the fidelity_* tabs from the Fidelity tab, the only writer of the sheet (one way data flow, shared/sheets/
 // sync.ts): the viewer hands over its Google token and the spreadsheet id through Tampermonkey storage after ☁️ and on
 // every silent renew; requests to sheets.googleapis.com go through GM_xmlhttpRequest (page CSP and CORS do not apply)
-import { SheetsClient, chunkPrintsOf, type ChunkPrint, type FetchLike, type TrimResult } from '../shared/sheets/client';
+import { SheetsClient, chunkPrintsOf, statusOf, type ChunkPrint, type FetchLike, type TrimResult } from '../shared/sheets/client';
 import { SET_TABS, fingerprint, markUpdated, readTab, pushAdp, pushBetas, pushCloses, pushPerformance, pushRanges, pushPositions, pushRealized, pushSummary, pushTaxSummary, pushTransactions, pushWorkforce, type DataSet, type SetData } from '../shared/sheets/sync';
 import { ADP_DAILY, TRANSACTIONS, UPDATES } from '../shared/sheets/tabs';
 import type { AdpBalance } from '../shared/adp/mykplan';
@@ -172,15 +172,23 @@ export async function fillStores(sets: readonly DataSet[], kept: KeptPrints | nu
 type TabChunks = Partial<Record<string, ChunkPrint[]>>;
 
 /**
+ * Whether the sets after a failed one would fail the same way: a rejected sign-in, or Google and the network still not
+ * answering after the client's own retries (no status, 429, 5xx). Any other answer of Sheets is about that one tab
+ */
+const stopsRun = (err: unknown): boolean => { const status = statusOf(err); return err instanceof TokenRejected || status === 0 || status === 429 || status >= 500; };
+
+/**
  * Write the given sets (summary, positions, transactions, betas, ranges, ...) from the script's copies, skipping a set with nothing in it
  * or with the same content as its last write (`prints`), then mark the written ones in fidelity_updates. Returns the
  * sets written and the prints to keep. `chunks`: the parts of fidelity_transactions as last written to this spreadsheet
  * (sync.ts pushTransactions); `starting` is called right before a set is written, so the caller can drop what it keeps
  * about that set first: a write cut short (an error, the page left) must not leave prints that claim the new content.
  * `laidOut`: fidelity_updates of this spreadsheet is in DATA_SETS order already (sync.ts markUpdated); `laidOut` comes back
- * true once a mark went in, so the caller keeps it for the next run
+ * true once a mark went in, so the caller keeps it for the next run. A set whose tab cannot be written (a protected
+ * range, a header of another version) does not hold up the others: the rest is written and marked, and the first error
+ * comes back as `failed` for the caller to throw once it kept the prints. An error every set would meet ends the run
  */
-export async function writeSets(sets: readonly DataSet[], data: SetData, prints: Prints, g: GoogleHandoff, fetcher: FetchLike, log: (line: string) => void, more: { chunks?: TabChunks; starting?: (set: DataSet) => void; laidOut?: boolean; heartbeat?: (set: DataSet) => boolean } = {}): Promise<{ done: DataSet[]; prints: Prints; chunks: TabChunks; laidOut: boolean; checked: DataSet[]; at: string }> {
+export async function writeSets(sets: readonly DataSet[], data: SetData, prints: Prints, g: GoogleHandoff, fetcher: FetchLike, log: (line: string) => void, more: { chunks?: TabChunks; starting?: (set: DataSet) => void; laidOut?: boolean; heartbeat?: (set: DataSet) => boolean } = {}): Promise<{ done: DataSet[]; prints: Prints; chunks: TabChunks; laidOut: boolean; checked: DataSet[]; at: string; failed: { err: unknown } | null }> {
   const client = clientOf(g, fetcher);
   const done: DataSet[] = [];
   const next: Prints = { ...prints };
@@ -195,33 +203,44 @@ export async function writeSets(sets: readonly DataSet[], data: SetData, prints:
   };
   // the sets found unchanged whose heartbeat is due (review FT3): only their checked_at goes to fidelity_updates
   const beat: DataSet[] = [];
+  let failed: { err: unknown } | null = null;
   for (const set of sets) {
-    const print = fingerprint(set, data);
-    if (!print) continue;
-    if (print === prints[set] && (await tabsThere(set))) {
-      if (more.heartbeat && more.heartbeat(set)) beat.push(set);
-      continue;
+    try {
+      const print = fingerprint(set, data);
+      if (!print) continue;
+      if (print === prints[set] && (await tabsThere(set))) {
+        if (more.heartbeat && more.heartbeat(set)) beat.push(set);
+        continue;
+      }
+      if (more.starting) more.starting(set);
+      if (set === 'summary') await pushSummary(client, data.ds!, log);
+      if (set === 'positions') await pushPositions(client, data.ds!, log);
+      if (set === 'transactions') chunks[TRANSACTIONS.name] = await pushTransactions(client, data.store!, log, chunkPrintsOf(chunks[TRANSACTIONS.name]));
+      if (set === 'betas') await pushBetas(client, data.ds!, log);
+      if (set === 'ranges') await pushRanges(client, data.ds!, log);
+      if (set === 'performance') await pushPerformance(client, data.ds!, log);
+      if (set === 'taxes') await pushTaxSummary(client, data.ds!, log);
+      if (set === 'adp') await pushAdp(client, data.adp!, log);
+      if (set === 'workforce') await pushWorkforce(client, data.workforce!, log);
+      if (set === 'closes') await pushCloses(client, data.closes!, log);
+      if (set === 'realized') await pushRealized(client, data.realized!, log);
+      next[set] = print;
+      done.push(set);
+    } catch (err) {
+      failed = failed ?? { err };
+      if (stopsRun(err)) break;
     }
-    if (more.starting) more.starting(set);
-    if (set === 'summary') await pushSummary(client, data.ds!, log);
-    if (set === 'positions') await pushPositions(client, data.ds!, log);
-    if (set === 'transactions') chunks[TRANSACTIONS.name] = await pushTransactions(client, data.store!, log, chunkPrintsOf(chunks[TRANSACTIONS.name]));
-    if (set === 'betas') await pushBetas(client, data.ds!, log);
-    if (set === 'ranges') await pushRanges(client, data.ds!, log);
-    if (set === 'performance') await pushPerformance(client, data.ds!, log);
-    if (set === 'taxes') await pushTaxSummary(client, data.ds!, log);
-    if (set === 'adp') await pushAdp(client, data.adp!, log);
-    if (set === 'workforce') await pushWorkforce(client, data.workforce!, log);
-    if (set === 'closes') await pushCloses(client, data.closes!, log);
-    if (set === 'realized') await pushRealized(client, data.realized!, log);
-    next[set] = print;
-    done.push(set);
     tabs = null; // the write may have added tabs
   }
   const at = new Date().toISOString();
   const checked = done.concat(beat);
-  if (checked.length) await markUpdated(client, done, at, !!more.laidOut, { checked: beat });
-  return { done, prints: next, chunks, laidOut: !!more.laidOut || checked.length > 0, checked, at };
+  try {
+    if (checked.length) await markUpdated(client, done, at, !!more.laidOut, { checked: beat });
+  } catch (err) {
+    // the marks usually fail for the reason the set did: that first error is the one to tell
+    throw failed ? failed.err : err;
+  }
+  return { done, prints: next, chunks, laidOut: !!more.laidOut || checked.length > 0, checked, at, failed };
 }
 
 /**
@@ -278,11 +297,12 @@ export function mergeKept(now: KeptPrints | null, id: string, done: readonly Dat
  * writeSets with the prints kept in storage. They belong to one spreadsheet: a new one gets every set. Right before the
  * transactions go out, their print and parts are dropped from storage, so a write cut short (an error, the page left
  * on the way back) writes that tab whole next time and never trusts parts it may have changed. The new prints are
- * stored only after the whole run succeeded, as the set prints always were. Each store reads storage again and changes
- * only this run's sets (mergeKept). A set found unchanged gets its checked_at in fidelity_updates at most once an hour
- * (`checked` per set, review FT3), so the sheet tells a script that runs from one that stopped. Returns the sets written
+ * stored once the written sets are marked, also when another set failed: its error is thrown after that. Each store
+ * reads storage again and changes only this run's sets (mergeKept). A set found unchanged gets its checked_at in fidelity_updates at most once an hour
+ * (`checked` per set, review FT3), so the sheet tells a script that runs from one that stopped. `wrote` hears of the sets
+ * written, before the error of another one is thrown. Returns the sets written
  */
-export async function writeKept(sets: readonly DataSet[], data: SetData, g: GoogleHandoff, fetcher: FetchLike, storage: { get: () => KeptPrints | null; set: (k: KeptPrints) => void }): Promise<DataSet[]> {
+export async function writeKept(sets: readonly DataSet[], data: SetData, g: GoogleHandoff, fetcher: FetchLike, storage: { get: () => KeptPrints | null; set: (k: KeptPrints) => void; wrote?: (sets: DataSet[]) => void }): Promise<DataSet[]> {
   const kept = storage.get() ?? {};
   const same = kept.id === g.spreadsheetId;
   const starting = (set: DataSet) => {
@@ -297,7 +317,9 @@ export async function writeKept(sets: readonly DataSet[], data: SetData, g: Goog
   };
   // the heartbeat of a set found unchanged: at most once an hour per set, by what storage holds NOW (another tab may have just beaten it)
   const heartbeat = (set: DataSet): boolean => { const now = storage.get(); return heartbeatDue(now && now.id === g.spreadsheetId ? now.checked?.[set] : undefined, Date.now()); };
-  const { done, prints, chunks, laidOut, checked, at } = await writeSets(sets, data, same ? kept.prints ?? {} : {}, g, fetcher, () => {}, { chunks: same ? kept.chunks ?? {} : {}, starting, laidOut: same && laidOutNow(kept), heartbeat });
+  const { done, prints, chunks, laidOut, checked, at, failed } = await writeSets(sets, data, same ? kept.prints ?? {} : {}, g, fetcher, () => {}, { chunks: same ? kept.chunks ?? {} : {}, starting, laidOut: same && laidOutNow(kept), heartbeat });
   storage.set(mergeKept(storage.get(), g.spreadsheetId, done, { prints, chunks, laidOut, checked: Object.fromEntries(checked.map((set) => [set, at])) }));
+  if (done.length && storage.wrote) storage.wrote(done);
+  if (failed) throw failed.err;
   return done;
 }
