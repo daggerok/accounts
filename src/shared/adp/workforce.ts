@@ -284,7 +284,8 @@ export function wantedStatements(items: readonly PayListItem[], years = PERIOD_Y
  * statements of the two newest years not kept yet, the newest first, at most `cap` a run: a kept one is never asked
  * again unless an older script read it without its deduction lines (then its old row stays until the new one is there),
  * and one that fails ends them until the next run (the rest is read already). A kept year that was not read again
- * keeps its amounts with the list's pay dates. `seen` tells each step for the panel
+ * keeps its amounts with the list's pay dates, and one the list no longer reaches (ADP lists only so many statements)
+ * stays as it is. `seen` tells each step for the panel
  */
 export async function readWorkforce(get: WorkforceGet, worker: string, kept: WorkforceStore | null, now: string, seen: (step: string) => void = () => {}, cap = STATEMENTS_PER_RUN): Promise<{ store: WorkforceStore; statements: number }> {
   if (!worker) throw new Error('the page gives no worker id yet');
@@ -308,11 +309,16 @@ export async function readWorkforce(get: WorkforceGet, worker: string, kept: Wor
     read.set(p.href, st);
     fresh.set(st.payDate.slice(0, 4), payYear(st, dates[st.payDate.slice(0, 4)], now));
   }
-  const years = Object.keys(dates).sort().reverse().map((y) => {
+  const listed = Object.keys(dates).sort();
+  const years = Array.from(new Set(listed.concat((kept?.years ?? []).map((y) => y.year)))).sort().reverse().map((y) => {
     const f = fresh.get(y);
-    if (f) return f;
     const k = kept?.years.find((x) => x.year === y);
-    return k ? { ...recolumn(k), lastPayDate: dates[y]!.last, payDates: dates[y]!.count } : null;
+    const d = dates[y];
+    if (!d) return k ? recolumn(k) : null;
+    // the list may start in the middle of its oldest year: the pay dates counted before stay
+    const payDates = listed.length > 1 && y === listed[0] ? Math.max(d.count, k?.payDates ?? 0) : d.count;
+    if (f) return { ...f, payDates };
+    return k ? { ...recolumn(k), lastPayDate: d.last, payDates } : null;
   }).filter((y): y is PayYear => !!y);
   seen('tax statements');
   const w2 = parseW2(await get(taxStatementsUrl(worker)), now);

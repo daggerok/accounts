@@ -6,6 +6,8 @@ import { fakeSheets, type FakeCall } from '../shared/sheets/fake-sheets';
 import { TRANSACTIONS } from '../shared/sheets/tabs';
 import type { Txn, TxnStore } from '../shared/transactions';
 import { seedDays, type AdpStore } from '../shared/adp/mykplan';
+import { ROWS, SIDEBAR } from '../shared/fixtures/grid';
+import { buildDataset } from '../shared/parse';
 import { setChunkChars, setRetrySleep } from '../shared/sheets/client';
 import { GOOGLE_KEY, REJECTED_KEY, TokenRejected, gmFetch, handoffSheet, handoffWait, readAdpDaily, rejectedNow, setsAfterRead, storedHandoff, takesHandoff, tellsFailure, usableHandoff, writeKept, writeSets, type KeptPrints } from './sheets-gm';
 
@@ -264,4 +266,41 @@ test('a store that lost its daily rows reads them back from the tab, so its whol
   expect(back.daily).toEqual([day('2026-11-20', 190), day('2026-11-23', 200), day('2026-11-24', 211)]);
   await writeSets(['adp'], { ds: null, store: null, adp: back }, {}, g, f.fetch, () => {});
   expect(f.tabs['adp_mykplan_balances_daily']!.values.length).toBe(4);
+});
+
+describe('one set that cannot be written (A-5)', () => {
+  // made-up rows and amounts (public repo)
+  const g = { token: 't', expiresAt: Date.now() + 3600_000, spreadsheetId: 'book' };
+  const data = { ds: buildDataset({ rows: ROWS, sidebar: SIDEBAR, asOf: null, builtAt: '2026-11-20T10:00:00.000Z' }), store: null, adp: { version: 1, at: 'x', through: '2026-11-24', rows: [{ date: '2026-11-20', payDate: '', fund: 'DEMO INDEX FUND', type: 't', kind: 'dividend', source: '', quantity: 0, price: 0, net: 1 }], balances: [], daily: [{ date: '2026-11-24', fund: 'DEMO INDEX FUND', quantity: 10, price: 21, value: 210 }], closed: [] } satisfies AdpStore };
+  const sets = ['summary', 'positions', 'adp'] as const;
+  const run = async (status: number, times: number) => {
+    const f = fakeSheets();
+    let kept: KeptPrints | null = null;
+    const told: string[][] = [];
+    const storage = { get: () => kept, set: (k: KeptPrints) => { kept = k; }, wrote: (s: string[]) => { told.push(s); } };
+    for (let i = 0; i < times; i++) f.failures.push({ when: (c) => c.method === 'PUT' && decodeURIComponent(c.url).includes('fidelity_positions'), status });
+    const err = await writeKept(sets, data, g, f.fetch, storage).catch((e: unknown) => e);
+    const marks = () => (f.tabs.fidelity_updates?.values ?? []).map((v) => v[0]).filter((x) => sets.includes(x as 'adp'));
+    return { f, err, told, marks, storage, prints: () => Object.keys(kept?.prints ?? {}) };
+  };
+  beforeAll(() => { setRetrySleep(async () => {}); });
+  afterAll(() => { setRetrySleep(); });
+
+  test('the others are written, marked, kept and told; its error is thrown and only it goes out again', async () => {
+    const r = await run(403, 1);
+    expect(String(r.err)).toContain('403');
+    expect(r.marks()).toEqual(['summary', 'adp']);
+    expect(r.prints()).toEqual(['summary', 'adp']);
+    expect(r.told).toEqual([['summary', 'adp']]);
+    expect(await writeKept(sets, data, g, r.f.fetch, r.storage)).toEqual(['positions']);
+    expect(r.marks()).toEqual(['summary', 'positions', 'adp']);
+  });
+
+  test('Google not answering after every retry ends the run; what was written before is marked', async () => {
+    const r = await run(503, 4);
+    expect(String(r.err)).toContain('503');
+    expect(r.marks()).toEqual(['summary']);
+    expect(r.told).toEqual([['summary']]);
+    expect(r.f.tabs.adp_mykplan_balances_daily).toBeUndefined();
+  });
 });

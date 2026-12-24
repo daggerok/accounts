@@ -49,7 +49,7 @@ test('the Accounts table: two accounts, then their Total; Daily and Total on eve
     expect(r.querySelector('[data-gl="total"]')!.textContent).toContain('Total');
   });
   // the $ and the (%) are two cells of their own; the unit the card is sorted by stands last, at the column's right edge
-  // (owner 2026-12-17: "if we sort by $ then ... (+4.86%) +$3651.39"), only in the sorted column
+  // (owner 2026-12-17: "if we sort by $ then ... (+1.25%) +$12.30"), only in the sorted column
   const { setPrefs } = await import('../app/prefs');
   const parts = (r: Element, gl: string) => Array.from(r.querySelectorAll(`[data-gl="${gl}"] [data-gl-part]`)).map((x) => x.textContent ?? '');
   const pctFirst = (xs: string[]) => xs.length === 2 && xs[0]!.startsWith('(') && !xs[1]!.startsWith('(');

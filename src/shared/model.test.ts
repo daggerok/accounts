@@ -52,6 +52,28 @@ test('an account the list no longer shows goes when it was empty (under $1), wit
   expect(mergeDatasets(prev, none).accounts.map((a) => a.number)).toContain(empty.number);
 });
 
+test('an account the grid lists with no rows and no money loses its old positions and totals; rows only missing stay (A-7)', () => {
+  const ACC = '200000002';
+  const read = (grid: 'none' | 'account' | 'total', balance: number, total = balance) => buildDataset({
+    rows: ROWS.filter((r) => r.actNum !== ACC || (grid !== 'none' && r.rowType === 'ACCOUNT') || (grid === 'total' && r.rowType === 'ACCOUNT_TOTAL')).map((r) => (r.actNum === ACC && r.rowType === 'ACCOUNT_TOTAL' ? { ...r, curVal: { val: total, disp: `$${total}` } } : r)),
+    sidebar: SIDEBAR.map((s) => (s.number === ACC ? { ...s, balance } : s)), asOf: null, builtAt: '2026-11-21T10:00:00.000Z',
+  });
+  const prev = { ...full, accounts: full.accounts.map((a) => (a.number === ACC ? { ...a, totalGl: 5, costBasis: 100 } : a)) };
+  const held = (next: ReturnType<typeof read>) => mergeDatasets(prev, next).positions.filter((p) => p.account === ACC).length;
+  expect(held(read('total', 0))).toBe(0);
+  expect(held(read('account', 0))).toBe(0);
+  const m = mergeDatasets(prev, read('account', 0));
+  const acc = m.accounts.find((a) => a.number === ACC)!;
+  expect([acc.balance, acc.totalGl, acc.costBasis]).toEqual([0, undefined, undefined]);
+  expect(m.positions.filter((p) => p.account === 'X10000001')).toHaveLength(3);
+  expect('emptied' in m).toBe(false);
+  // only in the sidebar; with money by the sidebar or by the grid: the rows are not known to be gone
+  expect(held(read('none', 0))).toBe(1);
+  expect(held(read('total', 800))).toBe(1);
+  expect(held(read('total', 800, 0))).toBe(1);
+  expect(held(read('total', 0, 800))).toBe(1);
+});
+
 test('the betas survive a stored copy and a later read of the grid; broken entries are dropped', () => {
   const withBetas = { ...full, betas: { AAAA: { beta: 1.2, source: 'stock5y' as const, asOf: 'x' } }, betasAt: '2026-11-20T11:00:00.000Z' };
   const back = parseDataset(JSON.stringify({ ...withBetas, betas: { ...withBetas.betas, BAD: { beta: 'x', source: 'stock5y' }, ODD: { beta: 1, source: 'guess' } } }))!;

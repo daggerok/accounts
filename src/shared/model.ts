@@ -140,6 +140,9 @@ export interface Dataset {
   candles?: Record<string, SymbolCandles>;
   // the symbols that run asked for: a symbol added to the list later (bought, or a feed dropped it) is asked for soon
   rangesAsked?: string[];
+  // the accounts the grid of this read listed with no row and no money (shared/parse.ts): mergeDatasets drops their old
+  // positions; never stored
+  emptied?: string[];
 }
 
 export const emptyDataset = (builtAt: string): Dataset => ({ version: DATASET_VERSION, builtAt, asOf: null, accounts: [], positions: [], warnings: [] });
@@ -215,17 +218,21 @@ export const EMPTY_ACCOUNT_USD = 1;
 // One exception: an account the read's list no longer shows and that was last seen with less than $1 is gone, with its
 // positions. Fidelity stops listing an account once it is emptied (owner 2026-12-08: "Cash acc has no money at all, why
 // we have 0.01$?": its last copy, $0.01 in the money market, stayed on for days after the site dropped it); an account
-// with money is never dropped this way, and an empty one of another login comes back with that login's next read
+// with money is never dropped this way, and an empty one of another login comes back with that login's next read.
+// An account the grid lists with no rows and no money is read too: its old positions and totals go. One the read knows only
+// from the sidebar says nothing about its positions
 export function mergeDatasets(prev: Dataset | null, next: Dataset): Dataset {
   if (!prev) return next;
   const listed = new Set(next.accounts.map((a) => a.number));
   const gone = new Set(listed.size ? prev.accounts.filter((a) => !listed.has(a.number) && Math.abs(a.balance ?? 0) < EMPTY_ACCOUNT_USD).map((a) => a.number) : []);
-  const fresh = new Set(next.positions.map((p) => p.account).concat(next.accounts.filter((a) => next.positions.some((p) => p.account === a.number)).map((a) => a.number)));
+  const emptied = new Set(next.emptied ?? []);
+  const fresh = new Set(next.positions.map((p) => p.account).concat(next.accounts.filter((a) => next.positions.some((p) => p.account === a.number)).map((a) => a.number), next.emptied ?? []));
   const accounts = new Map(prev.accounts.filter((a) => !gone.has(a.number)).map((a) => [a.number, a]));
-  next.accounts.forEach((a) => accounts.set(a.number, { ...accounts.get(a.number), ...a }));
+  next.accounts.forEach((a) => accounts.set(a.number, emptied.has(a.number) ? a : { ...accounts.get(a.number), ...a }));
   const positions = prev.positions.filter((p) => !fresh.has(p.account) && !gone.has(p.account)).concat(keepViewValues(prev.positions, next.positions));
   const history = prev.history || next.history ? mergeHistory(prev.history, next.history) : undefined;
   const historyAt = [prev.historyAt, next.historyAt].filter(Boolean).sort().pop();
   // the betas and the price ranges come from their own daily runs, a read of the grid has none: the stored ones stay
-  return { ...next, accounts: Array.from(accounts.values()), positions, history, historyAt, betas: next.betas ?? prev.betas, betasAt: next.betasAt ?? prev.betasAt, performance: next.performance ?? prev.performance, performanceAt: next.performanceAt ?? prev.performanceAt, taxSummary: next.taxSummary ?? prev.taxSummary, taxSummaryAt: next.taxSummaryAt ?? prev.taxSummaryAt, ranges: next.ranges ?? prev.ranges, rangesAt: next.rangesAt ?? prev.rangesAt, candles: next.candles ?? prev.candles, rangesAsked: next.rangesAsked ?? prev.rangesAsked };
+  const { emptied: _emptied, ...read } = next;
+  return { ...read, accounts: Array.from(accounts.values()), positions, history, historyAt, betas: next.betas ?? prev.betas, betasAt: next.betasAt ?? prev.betasAt, performance: next.performance ?? prev.performance, performanceAt: next.performanceAt ?? prev.performanceAt, taxSummary: next.taxSummary ?? prev.taxSummary, taxSummaryAt: next.taxSummaryAt ?? prev.taxSummaryAt, ranges: next.ranges ?? prev.ranges, rangesAt: next.rangesAt ?? prev.rangesAt, candles: next.candles ?? prev.candles, rangesAsked: next.rangesAsked ?? prev.rangesAsked };
 }

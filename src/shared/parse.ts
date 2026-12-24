@@ -5,7 +5,7 @@
 //   ACCOUNT_TOTAL, SPACER, GRAND_TOTAL). Values come as { val, disp }: percents are in percent units (4.06 = 4.06%),
 //   money in dollars, dates as epoch seconds with disp "Dec-12-2026" (the disp is used, so no time zone shift)
 import { readableKeys, snakeCase } from './snake';
-import { DATASET_VERSION, hasViewColumns, type Account, type Dataset, type Position, type PositionKind } from './model';
+import { DATASET_VERSION, EMPTY_ACCOUNT_USD, hasViewColumns, type Account, type Dataset, type Position, type PositionKind } from './model';
 
 export interface SidebarAccount {
   group: string;
@@ -165,9 +165,11 @@ export function buildDataset(input: { rows: GridRow[]; sidebar: SidebarAccount[]
     accounts.set(s.number, { number: s.number, name: s.name, group: s.group || 'Other', balance: s.balance, todayGl: s.todayGl, todayGlPct: s.todayGlPct, asOf: input.builtAt });
   });
   const positions: Position[] = [];
+  const inGrid = new Set<string>();
   input.rows.forEach((row) => {
     const type = String(row.rowType);
     const number = typeof row.actNum === 'string' ? row.actNum : '';
+    if ((type === 'ACCOUNT' || type === 'ACCOUNT_TOTAL') && number) inGrid.add(number);
     if (type === 'ACCOUNT' && number) {
       const meta = isObj(row.meta) ? row.meta : {};
       const a = accounts.get(number) ?? { number, name: String(row.actNam ?? number), group: 'Other', asOf: input.builtAt };
@@ -198,7 +200,14 @@ export function buildDataset(input: { rows: GridRow[]; sidebar: SidebarAccount[]
   });
   if (!input.rows.length) warnings.push('the positions grid had no rows');
   else if (!hasViewColumns(positions)) warnings.push('the positions view has no Sector, Ex-date or Dist. yield columns');
-  return { version: DATASET_VERSION, builtAt: input.builtAt, asOf: input.asOf, accounts: Array.from(accounts.values()), positions, warnings };
+  // listed by the grid with no row of its own, and without money by every balance the page shows: really empty. With money
+  // the rows are only missing from this read (a grid still filling), so the old ones stay
+  const noMoney = (v: number | undefined) => v === undefined || Math.abs(v) < EMPTY_ACCOUNT_USD;
+  const emptied = Array.from(inGrid).filter((n) => {
+    const balance = accounts.get(n)?.balance;
+    return !positions.some((p) => p.account === n) && balance !== undefined && noMoney(balance) && noMoney(input.sidebar.find((s) => s.number === n)?.balance);
+  });
+  return { ...(emptied.length ? { emptied } : {}), version: DATASET_VERSION, builtAt: input.builtAt, asOf: input.asOf, accounts: Array.from(accounts.values()), positions, warnings };
 }
 
 /**
