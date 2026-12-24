@@ -150,6 +150,47 @@ test('a tax given back on a paycheck is negative there; an additional line count
   expect(recolumn(bare)).toBe(bare);
 });
 
+/** a paycheck as ADP sends it: `ytd` and `per` the signs of money taken in the two amounts */
+const signed = (payDate: string, n: number, ytd: number, per: number, extra: Array<[string, string, number, number]> = []) => {
+  const lines: Array<[string, string, number, number]> = [['Federal Income Tax', 'Taxes', 400 * n, 400], ['Medical', 'Benefits', 75 * n, 75], ['401K', 'Retirement', 300 * n, 300], ['Loan', 'Other', 20 * n, 20], ['Reimbursement', 'Other', -5 * n, -5], ...extra];
+  return { payStatement: {
+    payDate, grossPayAmount: money(3_000), grossPayYTDAmount: money(3_000 * n), netPayAmount: money(3_000 - lines.reduce((sum, l) => sum + l[3], 0)),
+    deductions: lines.map(([CodeName, deductionCategoryCodeName, y, p]) => ({ CodeName, deductionCategoryCodeName, deductionYTDAmount: money(ytd * y), deductionAmount: money(per * p), preTaxIndicator: /Benefits|Retirement/.test(deductionCategoryCodeName) }))
+      .concat([{ CodeName: 'Checking', deductionCategoryCodeName: 'Banking', deductionYTDAmount: money(ytd * 9), deductionAmount: money(per * 9), preTaxIndicator: false }]),
+  } };
+};
+
+test('the paycheck amounts are money taken whatever sign ADP gives them and their year', () => {
+  ([[1, -1], [-1, 1], [-1, -1], [1, 1]] as const).forEach(([ytd, per]) => {
+    const st = parseStatement(signed('2026-02-27', 2, ytd, per));
+    expect(st.period).toMatchObject({ gross: 3_000, pretax401k: 300, otherPretax: 75, taxes: { 'Federal Income Tax': 400 } });
+    expect(st.period.deductions.map((d) => [d.name, d.amount])).toEqual([['Medical', 75], ['401K', 300], ['Loan', 20], ['Reimbursement', -5]]);
+    expect(st.deductions.map((d) => [d.name, d.amount])).toEqual([['Medical', 150], ['401K', 600], ['Loan', 40], ['Reimbursement', -10]]);
+    // more tax given back than taken: still negative on this paycheck
+    const refund = parseStatement(signed('2026-02-27', 2, ytd, per, [['State Income Tax', 'Taxes', 100, -900]]));
+    expect(refund.period.taxes).toEqual({ 'Federal Income Tax': 400, 'State Income Tax': -900 });
+  });
+});
+
+test('paychecks kept with a minus by the scripts 0.1.156 and 0.1.157 are turned back, their names read again', async () => {
+  const good = parseStatement(signed('2026-01-30', 1, 1, -1));
+  const year = payYear(good, { count: 1, last: '2026-01-30' }, 'T');
+  const { deductions, ...amounts } = good.period;
+  const right: WorkforceStore = { version: 1, at: 'T', years: [year], w2: [], statements: [{ payDate: '2026-01-30', order: 0, ...amounts, deductions }] };
+  expect(parseWorkforceStore(JSON.stringify(right))).toEqual(right);
+  const minus = { payDate: '2026-01-30', order: 0, gross: 3_000, pretax401k: -300, otherPretax: -75, taxes: { 'Federal Income Tax': -400 }, deductions };
+  const { deductions: _names, ...bare } = year;
+  const back = { ...right, years: [bare], statements: [{ payDate: '2026-01-30', order: 0, ...amounts }] };
+  const kept = parseWorkforceStore(JSON.stringify({ ...right, statements: [minus] }));
+  expect(kept).toEqual(back);
+  expect(parseWorkforceStore(JSON.stringify(kept))).toEqual(back);
+  expect(workforceFromRows([bare], [], 'T', [{ ...minus, deductions: undefined }])).toEqual(back);
+  // the next read asks for it and keeps it right
+  const list = { payStatements: [{ payDate: '2026-01-30', payDetailUri: { href: href('S1') } }] };
+  const get = async (url: string): Promise<unknown> => (url === payListUrl(W) ? list : url === taxStatementsUrl(W) ? { workerTaxStatements: [] } : signed('2026-01-30', 1, 1, -1));
+  expect((await readWorkforce(get, W, kept, 'T')).store).toEqual(right);
+});
+
 test('the W-2 list: year, form, jurisdiction, amount and label; ids and the employer left out', () => {
   const w = parseW2(w2Json, 'T');
   expect(w).toEqual([

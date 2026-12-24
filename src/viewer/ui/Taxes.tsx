@@ -95,7 +95,7 @@ export const Taxes = memoWords(function Taxes({ ds, accounts, pay, today }: { ds
         {!income && check && <QualifiedLine check={check} />}
       </Card></Placed>
       {pay && <Placed id="pay"><PayCard year={year} today={today} /></Placed>}
-      <Placed id="room"><Card id="tax-room" titleHint={t('How much more income fits before the next line. Two lines are tax brackets: the federal 22% one and the next New Jersey one. The third is not a bracket of its own: up to that income qualified dividends and long-term gains pay 0%, above it {rate}. Use it before selling or converting', { rate: rate(rulesFor(year).rules.federal.preferential[1]?.rate) })} pulse={mark(view.room.map((r) => r.left))} title={t('Room before the next tax bracket')} tools={yearPills}>
+      <Placed id="room"><Card id="tax-room" titleHint={t('How much more income fits before the next line. The first and the last line are tax brackets: the federal 22% one and the next New Jersey one. The middle one is not a bracket of its own: up to that income qualified dividends and long-term gains pay 0%, above it {rate}. Use it before selling or converting', { rate: rate(rulesFor(year).rules.federal.preferential[1]?.rate) })} pulse={mark(view.room.map((r) => r.left))} title={t('Room before the next tax bracket')} tools={yearPills}>
         {empty ? <Empty text={empty} name="tax-room" /> : <Room rows={view.room} />}
       </Card></Placed>
     </SummaryColumns>

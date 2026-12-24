@@ -4,7 +4,7 @@ import { pct, usd } from '../app/format';
 import { t } from '../app/i18n';
 
 // The lines of the ADP Workforce pay card (ui/PayTaxes.tsx): PayLine one line, PayGroup a heading with its total over its
-// lines (Retirement and Benefits next to each other)
+// lines (Retirement, Benefits under it)
 
 export const PAY_ROW = 'flex items-baseline justify-between gap-3 py-1.5';
 export const PAY_LIST = 'flex flex-col divide-y divide-slate-100 text-sm dark:divide-slate-800';

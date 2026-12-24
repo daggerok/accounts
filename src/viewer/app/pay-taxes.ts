@@ -80,7 +80,7 @@ interface PayView {
   notSplitShare: number;
   benefitsOk: boolean | null; // the pre-tax benefits add up to ADP's other pre-tax money; null while names are missing
   w2: W2[]; // YTD only, like extra and periodsOk
-  extra: ExtraView[]; // the additional withholding, federal then New Jersey; a year whose statements are not read: exact ones only
+  extra: ExtraView[]; // the additional withholding, federal then New Jersey; only with an amount or still reading; a year whose statements are not read: exact ones only
   periodsOk: boolean | null; // the statements add up to the YTD amounts; null while not every one is read
 }
 
@@ -190,7 +190,7 @@ export function payView(wf: WorkforceStore | null | undefined, year: string, per
     taxTotal,
     adpTaxTotal: sumUsd(Object.keys(pay.taxes).map((name) => pay.taxes[name]!)),
     ...deductionGroups(parts),
-    extra: ytd ? (['federalTax', 'stateTax'] as const).map((key) => extraWithholding(pay, statements, key)).filter((x) => tracked || x.kind === 'exact') : [],
+    extra: ytd ? (['federalTax', 'stateTax'] as const).map((key) => extraWithholding(pay, statements, key)).filter((x) => (tracked || x.kind === 'exact') && (x.kind === 'reading' || x.amount !== 0)) : [],
     periodsOk: ytd && tracked && allDatesRead(pay, statements) ? periodsAddUp(pay, statements) : null,
   };
 }
