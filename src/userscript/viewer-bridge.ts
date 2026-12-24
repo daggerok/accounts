@@ -101,9 +101,9 @@ export function onViewer(): void {
     if (m.type === 'accounts:request') { postRawToViewer('accounts:run', gmGet(RUN_KEY, null)); postRawToViewer('accounts:contract', gmGet(CONTRACT_KEY, null)); }
     // Full reset in the viewer: the script forgets its copy of the data, the last read and the Google token (the
     // Fidelity login stays: 🔑 on Fidelity manages it). The spreadsheet pin (PIN_KEY) and the time of the last sync command
-    // stay too: any page of this origin can post this message, so a reset must not open the way to another sheet. With
+    // stay too: only this page itself is listened to, and a reset must not open the way to another sheet. With
     // the prints gone the next handoff cannot be adopted either: the same sheet as the pin writes on, another one asks
-    if (m.type === 'accounts:forget') [DATASET_KEY, RUN_KEY, GOOGLE_KEY, COMMAND_KEY, RESUME_KEY, WATCH_KEY, CONTRACT_KEY, TXNS_KEY, CLOSES_KEY, CLOSES_CHECKED_KEY, REALIZED_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, PRINTS_KEY, TRIP_KEY, SENT_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, ACTION_LOG_KEY, ADP_LIFE_KEY, WORKFORCE_LIFE_KEY, READS_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY, FEEDLESS_KEY].forEach(gmDelete);
+    if (m.type === 'accounts:forget' && fromThisPage(e)) [DATASET_KEY, RUN_KEY, GOOGLE_KEY, COMMAND_KEY, RESUME_KEY, WATCH_KEY, CONTRACT_KEY, TXNS_KEY, CLOSES_KEY, CLOSES_CHECKED_KEY, REALIZED_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, PRINTS_KEY, TRIP_KEY, SENT_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, ACTION_LOG_KEY, ADP_LIFE_KEY, WORKFORCE_LIFE_KEY, READS_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY, FEEDLESS_KEY].forEach(gmDelete);
     if (m.type === 'accounts:hello') { postToViewer('accounts:login', { saved: !!gmGet<Login | null>(LOGIN_KEY, null) }); postLogins(); postWatch(); postNotify(); postPin(); postNoticeLog(); postActionLog(); }
     // Clear map on the notifications map: the log alone goes, from this page only (any page of this origin can post)
     if (m.type === 'accounts:notice-log-clear' && fromThisPage(e)) gmDelete(NOTICE_LOG_KEY);

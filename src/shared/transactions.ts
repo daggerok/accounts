@@ -140,7 +140,7 @@ export function splitWindow([from, to]: [string, string]): Array<[string, string
 /** the day after every day: a window that ends here takes the rows dated ahead too (pending payments) */
 export const OPEN_END = '9999-12-31';
 /** what makes two rows the same row of Fidelity's history */
-const rowKey = (r: Txn): string => [r.account, r.date, r.mnemonic, r.cat, r.sub, r.dir, r.symbol, r.qty, r.net, r.desc, r.cancelled].join('|');
+export const rowKey = (r: Txn): string => [r.account, r.date, r.mnemonic, r.cat, r.sub, r.dir, r.symbol, r.qty, r.net, r.desc, r.cancelled].join('|');
 /**
  * The stored rows with one account's window [from, to] replaced by a fresh read of it. A read can bring a row dated
  * before the window: Fidelity finds rows by the day they post, while a foreign tax or a fee is dated by its trade day,
