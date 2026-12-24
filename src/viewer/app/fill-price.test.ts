@@ -39,3 +39,10 @@ test('a Closed row: the average of its lots by shares, a dash while a lot has no
   expect(closedCsv(rows).split('\n')[1]).toBe('AAAA,AAAA DEMO CORP,3,100,130.5,10.5,20,30.5,30.5,33.33,43.5,43.5033,Demo *1111');
   expect([sharePrice(234.445), sharePrice(37.2), sharePrice(null)]).toEqual(['$234.445', '$37.20', '--']);
 });
+
+test('a class share: `AAA B` of the closed positions finds the sale the history writes as AAAB', () => {
+  const f = fillsOf([sale(1, 58.735, { symbol: 'AAAB' })]);
+  expect(fillPrice(f, 'X00001111', 'AAA B', lot(1, 58.74))).toBe(58.735);
+  expect(fillPrice(f, 'X00001111', 'AAA.B', lot(1, 58.74))).toBe(58.735);
+  expect(fillPrice(f, 'X00001111', 'AAA', lot(1, 58.74))).toBeNull();
+});

@@ -10,7 +10,8 @@ import type { Txn } from '../../shared/transactions';
 interface Fill { shares: number; price: number }
 /** the sales by account, ticker and day */
 export type Fills = ReadonlyMap<string, readonly Fill[]>;
-const keyOf = (account: string, symbol: string, day: string): string => `${account}|${closeSymbol(symbol)}|${day}`;
+/** Fidelity writes a class share as `XYZ B` on the closed positions and `XYZB` in the history: letters and digits only */
+const keyOf = (account: string, symbol: string, day: string): string => `${account}|${closeSymbol(symbol).replace(/[^A-Z0-9]/gi, '')}|${day}`;
 
 export function fillsOf(rows: readonly Txn[]): Fills {
   const out = new Map<string, Fill[]>();
