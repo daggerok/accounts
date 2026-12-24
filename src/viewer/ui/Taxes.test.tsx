@@ -182,3 +182,32 @@ test('the Total Tax Summary under Work: first card, YTD and Full year, owed or r
   saveHousehold(DEFAULT_SETTINGS, undefined);
   setPrefs({ taxYear: '' });
 });
+
+test('the pay card: the share of each tax, the additional withholding as an estimate with its paychecks, two checks', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { PayCard } = await import('./PayTaxes');
+  const { workforce } = await import('../app/data');
+  const { SIX, SIX_STORE } = await import('../../shared/fixtures/pay-six');
+  workforce.set(SIX_STORE);
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  await act(async () => root.render(<PayCard year="2026" />));
+  const text = (sel: string) => document.querySelector(sel)?.textContent;
+  const count = (sel: string) => document.querySelectorAll(sel).length;
+  expect(text('[data-pay-line="federalTax"] [data-pay-share]')).toBe('80.59%');
+  expect(text('[data-pay-line="extra-federalTax"]')).toContain('≈ $375.00');
+  expect(text('[data-pay-line="extra-federalTax"]')).toContain('estimate');
+  expect(count('[data-pay-extra-run]')).toBe(2);
+  ['Feb-13-2026', '2 × $150.00', '$300.00'].forEach((s) => expect(text('[data-pay-extra-run]')).toContain(s));
+  expect(text('[data-pay-line="extra-stateTax"]')).toContain('≈ $0.00');
+  expect(count('[data-card="tax-pay"] [data-check="ok"]')).toBe(2);
+  // one ADP line of a kind stays in the tooltip, no row of its own
+  expect(count('[data-pay-name]')).toBe(0);
+  // one pay date is still to come: how far the read is, no estimate
+  await act(async () => workforce.set({ ...SIX_STORE, statements: SIX.slice(1) }));
+  expect(text('[data-pay-extra-reading]')).toContain('5 of 6');
+  expect([count('[data-pay-extra-run]'), count('[data-pay-line^="extra-"]'), count('[data-check]')]).toEqual([0, 0, 1]);
+  await act(async () => root.unmount());
+  workforce.set(null);
+});

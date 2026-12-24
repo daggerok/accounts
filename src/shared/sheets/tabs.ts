@@ -12,7 +12,7 @@ import { RANGE_WINDOWS, type RangeWindow } from '../price-ranges';
 import type { Account, Position } from '../model';
 import type { Txn } from '../transactions';
 import type { AdpBalance, AdpTxn } from '../adp/mykplan';
-import type { PayYear, W2 } from '../adp/workforce';
+import type { PayStatement, PayYear, W2 } from '../adp/workforce';
 export type Cell = string | number | boolean;
 
 // text: as is; cents: integer (rounded); num: any finite number; bool: TRUE/FALSE; json: an array or object
@@ -450,6 +450,15 @@ export const WORKFORCE_W2 = defineTab<W2>('adp_workforce_w2', [
 ], (r) => key(r.year, r.form, r.jurisdiction, r.label));
 WORKFORCE_W2.repeats = true;
 WORKFORCE_W2.previous = [WORKFORCE_W2.columns.concat(['as_of'])];
+// one row per pay statement of the two newest years: the amounts of that paycheck, for the additional withholding
+export const WORKFORCE_STATEMENTS = defineTab<PayStatement>('adp_workforce_statements', [
+  { key: 'payDate', as: 'pay_date', kind: 'text' },
+  { key: 'order', as: 'statement_order', kind: 'num' },
+  { key: 'gross', as: 'gross_wages', kind: 'num' },
+  { key: 'pretax401k', as: 'pretax_401k', kind: 'num' },
+  { key: 'otherPretax', as: 'other_pretax', kind: 'num' },
+  { key: 'taxes', kind: 'json', empty: '{}' },
+], (r) => key(r.payDate, String(r.order)));
 
 // when each data set was last written (one row per set: summary, positions, transactions, betas, ranges, performance, taxes, adp): the viewer watches this
 // small tab and reads back only the sets that changed. checked_at (review FT3, 2026-12-08) was added at the end: when the
@@ -464,4 +473,4 @@ export const UPDATES = defineTab<UpdateRow>('fidelity_updates', [
 // rows and script_version (review FT3) were read by no code (2026-12-09)
 UPDATES.previous = [UPDATES.columns.concat(['rows', 'script_version'])];
 
-export const TAB_NAMES = [ACCOUNTS.name, POSITIONS.name, BALANCES.name, TRANSACTIONS.name, TXN_SYNCED.name, BETAS.name, PRICE_RANGES.name, PRICE_CANDLES.name, PERFORMANCE.name, TAX_SUMMARY.name, UPDATES.name, ADP_TRANSACTIONS.name, ADP_BALANCES.name, ADP_DAILY.name, WORKFORCE_PAY.name, WORKFORCE_W2.name, PRICE_CLOSES.name, CLOSED_POSITIONS.name, CLOSED_LOTS.name];
+export const TAB_NAMES = [ACCOUNTS.name, POSITIONS.name, BALANCES.name, TRANSACTIONS.name, TXN_SYNCED.name, BETAS.name, PRICE_RANGES.name, PRICE_CANDLES.name, PERFORMANCE.name, TAX_SUMMARY.name, UPDATES.name, ADP_TRANSACTIONS.name, ADP_BALANCES.name, ADP_DAILY.name, WORKFORCE_PAY.name, WORKFORCE_W2.name, WORKFORCE_STATEMENTS.name, PRICE_CLOSES.name, CLOSED_POSITIONS.name, CLOSED_LOTS.name];

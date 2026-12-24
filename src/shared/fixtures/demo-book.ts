@@ -114,11 +114,16 @@ export function demoBook(today: string): DemoBook {
   adpRows.push({ date: day(100), payDate: '', fund: FUND, type: 'Withdrawal', kind: 'withdrawal', source: '', quantity: -1, price: 20, net: -20 });
   const adpBalances = Array.from({ length: 14 }, (_, i) => ({ date: day(419 - i * 32), fund: FUND, quantity: 25 + i * 18, price: 20 + i * 0.2, value: Math.round((25 + i * 18) * (20 + i * 0.2) * 100) / 100 }));
 
-  const payYear = (y: string, last: string, payDates: number): WorkforceStore['years'][number] => ({
-    year: y, lastPayDate: last, payDates, readPayDate: last, wages: 4_000 * payDates, federalTax: 500 * payDates, socialSecurityTax: 240 * payDates, medicareTax: 58 * payDates, stateTax: 150 * payDates, stateDisabilityTax: 5 * payDates,
-    familyLeaveTax: 3 * payDates, stateUnemploymentTax: 4 * payDates, otherTaxes: 1, taxes: { 'Federal Income Tax': 500 * payDates }, pretax401k: 400 * payDates, roth401k: 100 * payDates, otherPretax: 50 * payDates, asOf: at,
+  const payYear = (y: string, last: string, payDates: number, extra = 0): WorkforceStore['years'][number] => ({
+    year: y, lastPayDate: last, payDates, readPayDate: last, wages: 4_000 * payDates, federalTax: 500 * payDates + extra, socialSecurityTax: 240 * payDates, medicareTax: 58 * payDates, stateTax: 150 * payDates, stateDisabilityTax: 5 * payDates,
+    familyLeaveTax: 3 * payDates, stateUnemploymentTax: 4 * payDates, otherTaxes: 1, taxes: { 'Federal Income Tax': 500 * payDates + extra }, pretax401k: 400 * payDates, roth401k: 100 * payDates, otherPretax: 50 * payDates, asOf: at,
   });
   const semimonthly = 2 * (Number(today.slice(5, 7)) - 1) + 1;
+  // the 1st and the 15th of every month before, the 1st of this one; the two newest with $50 more federal tax
+  const months = Array.from({ length: Number(today.slice(5, 7)) }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
+  const statements = months.flatMap((m) => [`${m}-01`, `${m}-15`]).slice(0, semimonthly).map((payDate, i) => ({
+    payDate, order: 0, gross: 4_000, pretax401k: 400, otherPretax: 50, taxes: { 'Federal Income Tax': semimonthly >= 3 && i >= semimonthly - 2 ? 550 : 500 },
+  }));
   const closeDays = Array.from({ length: 200 }, (_, i) => i * 4);
   const series = (p: number): ClosesStore['symbols'][string] => ({ from: day(HISTORY_DAYS), asOf: day(4), days: closeDays, closes: closeDays.map((d) => Math.round(p * (0.8 + (0.2 * d) / 800) * 100) / 100) });
 
@@ -129,7 +134,7 @@ export function demoBook(today: string): DemoBook {
     dataset,
     transactions: { version: 1, at, synced: { [TAXABLE]: today, [ROTH]: today }, rows },
     adp: { version: 1, at, through: day(1), rows: adpRows, balances: adpBalances },
-    workforce: { version: 1, at, years: [payYear(year, `${today.slice(0, 7)}-01`, semimonthly), payYear(String(Number(year) - 1), `${Number(year) - 1}-12-15`, 24)], w2: [{ year: String(Number(year) - 1), form: 'W-2', jurisdiction: 'Federal', amount: 90_000, label: 'W-2', asOf: at }] },
+    workforce: { version: 1, at, years: [payYear(year, `${today.slice(0, 7)}-01`, semimonthly, semimonthly >= 3 ? 100 : 0), payYear(String(Number(year) - 1), `${Number(year) - 1}-12-15`, 24)], w2: [{ year: String(Number(year) - 1), form: 'W-2', jurisdiction: 'Federal', amount: 90_000, label: 'W-2', asOf: at }], statements },
     closes: { version: 1, at, symbols: { AAAA: series(100), BBBB: series(50), CCCC: series(40), DDDD: series(60), GGGG: series(100), SPY: series(500) }, asked: {} },
     realized: { version: 1, at, years: { [year]: { [TAXABLE]: inYear(closedYear.X00001111!), [ROTH]: inYear(closedYear.X00002222!) } } },
   };

@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import type { Account, Dataset } from '../../shared/model';
 import { workforce } from '../app/data';
 import { t } from '../app/i18n';
+import { statementsOfYear, type ExtraRun, type ExtraView, type IncomeTaxKey } from '../app/pay-periods';
 import { payView, payYears, type DeductionKey, type TaxKey, type WageKey } from '../app/pay-taxes';
 import { setPrefs } from '../app/prefs';
 import { shownYear } from '../app/taxes-page';
@@ -11,7 +12,7 @@ import { Card } from './Card';
 import { Empty } from './Empty';
 import { CheckLine, How } from './HowCheck';
 import { sameUsd } from '../app/combined';
-import { siteDate, usd } from '../app/format';
+import { pct, siteDate, usd } from '../app/format';
 import { Pills } from './Pills';
 import { TotalTaxCard } from './TotalTax';
 import { usePref, useStore } from './useStore';
@@ -45,11 +46,52 @@ const DEDUCTIONS = (): Record<DeductionKey, { name: string; hint: string }> => (
 const ROW = 'flex items-baseline justify-between gap-3 py-1.5';
 const LIST = 'flex flex-col divide-y divide-slate-100 text-sm dark:divide-slate-800';
 
-/** one line of the card: the name on the left, the dollars on the right; `sub`: a part of the line above it */
-function PayLine({ name, hint, amount, sub, strong, line }: { name: string; hint: string; amount: number; sub?: boolean; strong?: boolean; line: string }) {
+/** one line of the card: the name on the left, the dollars on the right; `sub`: a part of the line above it; `share`: percent of the taxes withheld; `approx`: an estimate */
+function PayLine({ name, hint, amount, sub, strong, line, share, approx }: { name: string; hint: string; amount: number | null; sub?: boolean; strong?: boolean; line: string; share?: number; approx?: boolean }) {
   return (
     <div className={`${ROW} ${sub ? 'pl-4 text-xs' : ''} ${strong ? 'font-semibold' : ''}`} title={hint} data-pay-line={line}>
-      <span className="min-w-0">{name}</span><span className="num whitespace-nowrap">{usd(amount)}</span>
+      <span className="min-w-0">{name}{approx && <span className="text-muted"> {t('estimate')}</span>}</span>
+      <span className="flex items-baseline gap-3 whitespace-nowrap">
+        {share !== undefined && <span className="num whitespace-nowrap text-muted" title={t('Share of the taxes withheld')} data-pay-share>{pct(share)}</span>}
+        <span className="num whitespace-nowrap">{approx ? '≈ ' : ''}{usd(amount)}</span>
+      </span>
+    </div>
+  );
+}
+
+/** neighbouring paychecks with the same additional amount: when, how many times how much, the sum */
+function ExtraRunLine({ run }: { run: ExtraRun }) {
+  return (
+    <div className={`${ROW} pl-4 text-xs`} data-pay-extra-run>
+      <span className="min-w-0">
+        {run.from === run.to ? siteDate(run.from) : t('{from} to {to}', { from: siteDate(run.from), to: siteDate(run.to) })}
+        <span className="text-muted"> · <span className="num whitespace-nowrap">{run.n} × {usd(run.each)}</span></span>
+      </span>
+      <span className="num whitespace-nowrap">{usd(run.total)}</span>
+    </div>
+  );
+}
+
+/** the additional withholding of the year: per income tax its own ADP line, or the estimate with its paychecks (app/pay-periods.ts) */
+function PayExtra({ views, year }: { views: readonly ExtraView[]; year: string }) {
+  const names: Record<IncomeTaxKey, string> = { federalTax: t('Federal'), stateTax: t('New Jersey') };
+  const hint = t('What was withheld on top of the usual income tax of a paycheck: the amount of its own ADP line when the pay statement has one, else an estimate from comparing the pay statements of the year');
+  const reading = views.find((x) => x.kind === 'reading');
+  const note = (text: string) => <p className="pl-4 text-xs text-muted">{text}</p>;
+  return (
+    <div className="flex flex-col gap-1 text-sm" data-pay-extra>
+      <p className="text-xs font-semibold" title={hint}>{t('Additional withholding')}</p>
+      {reading && <p className="text-xs text-muted" data-pay-extra-reading>{t('Reading the pay statements of {year}: {read} of {of} pay dates so far, the rest come with the next reads of ADP Workforce', { year, read: reading.read, of: reading.of })}</p>}
+      {views.filter((x) => x.kind !== 'reading').map((x) => (
+        <div key={x.key}>
+          <PayLine line={`extra-${x.key}`} name={names[x.key]} hint={hint} amount={x.kind === 'none' ? null : x.amount} approx={x.kind === 'estimate'} />
+          {x.kind === 'exact' && note(t('ADP: {names}', { names: x.names.join(', ') }))}
+          {x.runs.map((r) => <ExtraRunLine key={`${r.from}-${r.to}-${r.each}`} run={r} />)}
+          {x.kind === 'estimate' && x.amount === 0 && note(t('No additional withholding seen: every compared paycheck withheld the same'))}
+          {x.kind === 'none' && note(t('Nothing to compare: every pay statement of {year} has a different taxable pay', { year }))}
+          {x.kind === 'estimate' && x.notCompared > 0 && note(t('Not compared: pay statements with a taxable pay no other one has (a bonus, a raise, an adjustment): {n}', { n: x.notCompared }))}
+        </div>
+      ))}
     </div>
   );
 }
@@ -75,19 +117,28 @@ export function PayCard({ year, pills }: { year: string; pills?: readonly string
           <div className={LIST} data-pay-lines>
             {v.wages.map((w) => <PayLine key={w.key} line={w.key} name={wages[w.key].name} hint={wages[w.key].hint} amount={w.amount} sub={w.key !== 'wages'} />)}
             <PayLine line="taxes" name={t('Taxes withheld')} hint={t('Every tax of the pay statements of the year so far')} amount={v.taxTotal} strong />
-            {v.taxes.map((x) => (
-              <PayLine key={x.key} line={x.key} name={taxes[x.key].name} amount={x.amount} sub
-                hint={x.names.length ? `${taxes[x.key].hint}. ${t('ADP: {names}', { names: x.names.join(', ') })}` : taxes[x.key].hint} />
-            ))}
+            {v.taxes.flatMap((x) => [
+              <PayLine key={x.key} line={x.key} name={taxes[x.key].name} amount={x.amount} sub share={x.share}
+                hint={x.names.length ? `${taxes[x.key].hint}. ${t('ADP: {names}', { names: x.names.join(', ') })}` : taxes[x.key].hint} />,
+              // the ADP lines where the name above does not say it all
+              ...(x.key === 'otherTaxes' || x.lines.length > 1 ? x.lines : []).map((l) => (
+                <div key={`${x.key}-${l.name}`} className={`${ROW} pl-8 text-xs text-muted`} data-pay-name={l.name}>
+                  <span className="min-w-0">{l.name}</span><span className="num whitespace-nowrap">{usd(l.amount)}</span>
+                </div>
+              )),
+            ])}
             {v.deductions.map((d) => <PayLine key={d.key} line={d.key} name={deductions[d.key].name} hint={deductions[d.key].hint} amount={d.amount} />)}
           </div>
+          {v.extra.length > 0 && <PayExtra views={v.extra} year={year} />}
           <CheckLine ok={sameUsd(v.taxTotal, v.adpTaxTotal)} text={t('the tax lines add up to every tax of the pay statement ({total})', { total: usd(v.adpTaxTotal) })} />
+          {v.periodsOk !== null && <CheckLine ok={v.periodsOk} text={t('the pay statements of {year} add up to the year-to-date amounts (statements: {n})', { year, n: statementsOfYear(wf?.statements ?? [], year).length })} />}
           <How>
             <p>{t('Every line is the year-to-date amount of the newest pay statement of {year}, of the pay date {day}', { year, day: siteDate(v.pay.readPayDate) })}</p>
             <p><b>{wages.federalWages.name}</b> = {t('gross wages − pre-tax 401(k) − other pre-tax')} = {amount('wages')} − {amount('pretax401k')} − {amount('otherPretax')} = {amount('federalWages')}</p>
             <p><b>{wages.njWages.name}</b> = {t('gross wages − pre-tax 401(k)')} = {amount('wages')} − {amount('pretax401k')} = {amount('njWages')}</p>
             <p><b>{t('Taxes withheld')}</b> = Σ {v.taxes.map((x) => usd(x.amount)).join(' + ')} = {usd(v.taxTotal)}. {t('Each tax line sums the ADP lines whose names say what it is (Federal Income, Social Security, Medicare, State Income, SDI, SUI, Family Leave); the rest is Other taxes')}</p>
             <p>{t('Only the federal and New Jersey income tax count toward the tax of the year; Social Security, Medicare and the New Jersey payroll taxes do not')}</p>
+            {v.extra.some((x) => x.kind === 'estimate') && <p>{t('Additional withholding, estimate: pay statements with the same taxable pay (to the dollar) are compared; the lowest income tax among them is taken as the usual one, what is above it counts as additional. A change of the W-4 other than the extra amount looks the same; an extra amount that never changed for a taxable pay is not seen; a paycheck with a taxable pay no other one has is not compared')}</p>}
           </How>
         </>
       )}

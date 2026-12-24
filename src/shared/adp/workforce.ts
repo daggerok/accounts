@@ -2,9 +2,10 @@
 // ADP Workforce Now pay statements and W-2 list (owner 2026-12-05: the Taxes page needs the real wages, the pre-tax
 // 401(k) and the other pre-tax money; the pay statements have them). READ ONLY: three GET shapes of the page's own
 // API, nothing else is asked (`workforceAllowed`). Per calendar year the newest statement is read: its YTD amounts are
-// the year so far. What is kept: wages, each tax, the pre-tax 401(k), the Roth, the other pre-tax money, the pay dates;
-// per W-2 its year, form, jurisdiction and summary amount. Never kept: Banking lines, pay distributions, direct
-// deposits, account numbers, the employer, any id. Pure: the fetch comes from the caller (userscript/workforce-sync.ts)
+// the year so far; of the two newest years every statement is read once, for the amounts of each paycheck. What is kept:
+// wages, each tax, the pre-tax 401(k), the Roth, the other pre-tax money, the pay dates; per statement its pay date, gross,
+// pre-tax money and tax lines; per W-2 its year, form, jurisdiction and summary amount. Never kept: Banking and Other
+// lines, net pay, pay distributions, direct deposits, account numbers, the employer, any id. Pure: the fetch comes from the caller (userscript/workforce-sync.ts)
 import type { WorkforceNews } from '../notice-words';
 
 /** the API's root as the page calls it; the worker id and the statement ids are personal, never written anywhere */
@@ -59,7 +60,18 @@ export interface PayYear {
 /** one W-2 (or another tax form) of the list */
 export interface W2 { year: string; form: string; jurisdiction: string; amount: number; label: string; asOf: string }
 
-export interface WorkforceStore { version: 1; at: string; years: PayYear[]; w2: W2[] }
+/** one pay statement of the tracked years: the amounts of that paycheck alone, never its id, net pay or bank lines */
+export interface PayStatement {
+  payDate: string;
+  order: number; // its place among the statements of the same day, 0 first as ADP lists them
+  gross: number;
+  pretax401k: number;
+  otherPretax: number;
+  taxes: Record<string, number>; // every tax line by its name
+}
+
+/** `statements`: left out until one is read (a store of an older script has none) */
+export interface WorkforceStore { version: 1; at: string; years: PayYear[]; w2: W2[]; statements?: PayStatement[] }
 
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : null);
@@ -113,6 +125,8 @@ export function payDatesByYear(items: readonly PayListItem[]): Record<string, { 
   return out;
 }
 
+/** a tax line of its own for an additional withholding ("Federal Addl Tax") */
+export const EXTRA_NAME = /\b(addl|additional|extra)\b/i;
 // the columns of the main taxes, by the words of their names (state names differ: "NJ State Income Tax"); the first that
 // matches wins, a name none matches goes to otherTaxes (the viewer's pay card names the ADP lines of each column with it)
 export const TAX_COLUMNS: ReadonlyArray<[keyof PayYear, RegExp]> = [
@@ -123,43 +137,68 @@ export const TAX_COLUMNS: ReadonlyArray<[keyof PayYear, RegExp]> = [
   ['familyLeaveTax', /family leave|\bFLI\b/i],
   ['stateUnemploymentTax', /\bSUI\b|unemployment/i],
   ['stateTax', /state income/i],
+  // an additional withholding on a line of its own is income tax withheld too
+  ['federalTax', /^(?=.*\bfed(eral)?\b)(?=.*\b(addl|additional|extra)\b)/i],
+  ['stateTax', /^(?=.*\bstate\b)(?=.*\b(addl|additional|extra)\b)/i],
 ];
 
-/** the parts of one statement this app keeps: the YTD amounts by kind; Banking and Other lines are left out */
-interface StatementYtd { payDate: string; wages: number; taxes: Record<string, number>; pretax401k: number; roth401k: number; otherPretax: number }
+/** the amounts of one paycheck alone */
+type PayPeriod = Omit<PayStatement, 'payDate' | 'order'>;
+/** the parts of one statement this app keeps: the YTD amounts by kind and those of its own `period`; Banking and Other lines are left out */
+interface StatementYtd { payDate: string; wages: number; taxes: Record<string, number>; pretax401k: number; roth401k: number; otherPretax: number; period: PayPeriod }
 export function parseStatement(json: unknown): StatementYtd {
   const s = obj(obj(json)?.payStatement);
   if (!s) throw new Error('ADP Workforce changed: the statement answer has no payStatement');
   const payDate = text(s.payDate).slice(0, 10);
   const wages = amountOf(s.grossPayYTDAmount);
   if (!DAY.test(payDate) || wages === undefined) throw new Error('ADP Workforce changed: the statement has no pay date or gross pay YTD');
-  const out: StatementYtd = { payDate, wages: cents(wages), taxes: {}, pretax401k: 0, roth401k: 0, otherPretax: 0 };
+  const period: PayPeriod = { gross: cents(amountOf(s.grossPayAmount) ?? 0), pretax401k: 0, otherPretax: 0, taxes: {} };
+  const out: StatementYtd = { payDate, wages: cents(wages), taxes: {}, pretax401k: 0, roth401k: 0, otherPretax: 0, period };
   list(s.deductions).forEach((d) => {
     const category = text(d.deductionCategoryCodeName);
     const name = text(d.CodeName ?? d.codeName);
     // deductions come negative on a statement: the size is what counts here
     const ytd = Math.abs(amountOf(d.deductionYTDAmount) ?? 0);
     if (!name || !ytd) return;
+    // the amount of this paycheck has the sign of its YTD: money given back (a correction) comes out negative
+    const flip = (amountOf(d.deductionYTDAmount) ?? 0) < 0 ? -1 : 1;
+    const per = cents(flip * (amountOf(d.deductionAmount) ?? 0));
     const pretax = d.preTaxIndicator === true;
-    if (/^taxes$/i.test(category)) out.taxes[name] = cents((out.taxes[name] ?? 0) + ytd);
-    else if (/^retirement$/i.test(category) && pretax) out.pretax401k = cents(out.pretax401k + ytd);
+    if (/^taxes$/i.test(category)) {
+      out.taxes[name] = cents((out.taxes[name] ?? 0) + ytd);
+      if (per !== 0) period.taxes[name] = cents((period.taxes[name] ?? 0) + per);
+    } else if (/^retirement$/i.test(category) && pretax) {
+      out.pretax401k = cents(out.pretax401k + ytd);
+      period.pretax401k = cents(period.pretax401k + per);
+    }
     else if (/^retirement$/i.test(category) && /roth/i.test(name)) out.roth401k = cents(out.roth401k + ytd);
-    else if (/^benefits$/i.test(category) && pretax) out.otherPretax = cents(out.otherPretax + ytd);
+    else if (/^benefits$/i.test(category) && pretax) {
+      out.otherPretax = cents(out.otherPretax + ytd);
+      period.otherPretax = cents(period.otherPretax + per);
+    }
     // Banking (checking, savings), Other (a reimbursement) and the rest are not kept
   });
   return out;
 }
 
+const TAX_KEYS = ['federalTax', 'socialSecurityTax', 'medicareTax', 'stateTax', 'stateDisabilityTax', 'familyLeaveTax', 'stateUnemploymentTax', 'otherTaxes'] as const;
+/** the tax columns of a year summed from its tax lines (TAX_COLUMNS) */
+function taxColumns(taxes: Record<string, number>): Pick<PayYear, (typeof TAX_KEYS)[number]> {
+  const out = { federalTax: 0, socialSecurityTax: 0, medicareTax: 0, stateTax: 0, stateDisabilityTax: 0, familyLeaveTax: 0, stateUnemploymentTax: 0, otherTaxes: 0 };
+  Object.keys(taxes).forEach((name) => {
+    const hit = TAX_COLUMNS.find(([, re]) => re.test(name));
+    const k = (hit ? hit[0] : 'otherTaxes') as keyof typeof out;
+    out[k] = cents(out[k] + taxes[name]!);
+  });
+  return out;
+}
+/** a kept year with its tax columns by today's TAX_COLUMNS (an older script knew fewer names); no tax lines kept: as it is */
+export const recolumn = (y: PayYear): PayYear => (Object.keys(y.taxes ?? {}).length ? { ...y, ...taxColumns(y.taxes) } : y);
+
 /** one year's row: the statement's YTD amounts, the taxes in their columns, the pay dates of the list */
 export function payYear(st: StatementYtd, dates: { count: number; last: string } | undefined, asOf: string): PayYear {
   const year = st.payDate.slice(0, 4);
-  const y: PayYear = { year, lastPayDate: dates?.last ?? st.payDate, payDates: dates?.count ?? 1, readPayDate: st.payDate, wages: st.wages, federalTax: 0, socialSecurityTax: 0, medicareTax: 0, stateTax: 0, stateDisabilityTax: 0, familyLeaveTax: 0, stateUnemploymentTax: 0, otherTaxes: 0, taxes: { ...st.taxes }, pretax401k: st.pretax401k, roth401k: st.roth401k, otherPretax: st.otherPretax, asOf };
-  Object.keys(st.taxes).forEach((name) => {
-    const hit = TAX_COLUMNS.find(([, re]) => re.test(name));
-    const k = (hit ? hit[0] : 'otherTaxes') as 'otherTaxes';
-    y[k] = cents(y[k] + st.taxes[name]!);
-  });
-  return y;
+  return { year, lastPayDate: dates?.last ?? st.payDate, payDates: dates?.count ?? 1, readPayDate: st.payDate, wages: st.wages, ...taxColumns(st.taxes), taxes: { ...st.taxes }, pretax401k: st.pretax401k, roth401k: st.roth401k, otherPretax: st.otherPretax, asOf };
 }
 
 /** the W-2 list: year, form, jurisdiction and the summary amount with its label; ids, addresses and the employer left out */
@@ -180,31 +219,63 @@ export function parseW2(json: unknown, asOf: string): W2[] {
 /** one GET of an allowed address, its JSON back */
 export type WorkforceGet = (url: string) => Promise<unknown>;
 
+/** the newest years whose every statement is read, and at most this many of them in one run (one second each) */
+export const PERIOD_YEARS = 2;
+export const STATEMENTS_PER_RUN = 30;
+/** every statement of the `years` newest calendar years of the list, in its order; `order`: the place among those of the same day */
+export function wantedStatements(items: readonly PayListItem[], years = PERIOD_YEARS): Array<PayListItem & { order: number }> {
+  const newest = Array.from(new Set(items.map((s) => s.payDate.slice(0, 4)))).sort().reverse().slice(0, years);
+  const seen: Record<string, number> = {};
+  return items.filter((s) => newest.includes(s.payDate.slice(0, 4))).map((s) => {
+    const order = seen[s.payDate] ?? 0;
+    seen[s.payDate] = order + 1;
+    return { ...s, order };
+  });
+}
+
 /**
- * The whole read: the list, the newest statement of each year that needs it (statementsToRead), the W-2 list. A kept
- * year that was not read again keeps its amounts with the list's pay dates. `seen` tells each step for the panel
+ * The whole read: the list, the newest statement of each year that needs it (statementsToRead), the W-2 list, then the
+ * statements of the two newest years not kept yet, the newest first, at most `cap` a run: a kept one is never asked
+ * again, and one that fails ends them until the next run (the rest is read already). A kept year that was not read again
+ * keeps its amounts with the list's pay dates. `seen` tells each step for the panel
  */
-export async function readWorkforce(get: WorkforceGet, worker: string, kept: WorkforceStore | null, now: string, seen: (step: string) => void = () => {}): Promise<{ store: WorkforceStore; statements: number }> {
+export async function readWorkforce(get: WorkforceGet, worker: string, kept: WorkforceStore | null, now: string, seen: (step: string) => void = () => {}, cap = STATEMENTS_PER_RUN): Promise<{ store: WorkforceStore; statements: number }> {
   if (!worker) throw new Error('the page gives no worker id yet');
   seen('pay statements list');
   const items = parsePayList(await get(payListUrl(worker)));
   const dates = payDatesByYear(items);
   const picks = statementsToRead(items, kept?.years ?? []);
   const fresh = new Map<string, PayYear>();
+  const read = new Map<string, StatementYtd>();
   for (const p of picks) {
     seen(`statement of ${p.payDate}`);
     const st = parseStatement(await get(statementUrl(p.href)!));
+    read.set(p.href, st);
     fresh.set(st.payDate.slice(0, 4), payYear(st, dates[st.payDate.slice(0, 4)], now));
   }
   const years = Object.keys(dates).sort().reverse().map((y) => {
     const f = fresh.get(y);
     if (f) return f;
     const k = kept?.years.find((x) => x.year === y);
-    return k ? { ...k, lastPayDate: dates[y]!.last, payDates: dates[y]!.count } : null;
+    return k ? { ...recolumn(k), lastPayDate: dates[y]!.last, payDates: dates[y]!.count } : null;
   }).filter((y): y is PayYear => !!y);
   seen('tax statements');
   const w2 = parseW2(await get(taxStatementsUrl(worker)), now);
-  return { store: { version: 1, at: now, years, w2 }, statements: picks.length };
+  const had = new Map((kept?.statements ?? []).map((s) => [`${s.payDate}|${s.order}`, s] as const));
+  const statements: PayStatement[] = [];
+  let extra = 0;
+  let failed = false;
+  for (const p of wantedStatements(items)) {
+    let st = read.get(p.href);
+    const old = had.get(`${p.payDate}|${p.order}`);
+    if (!st && old) { statements.push(old); continue; }
+    if (!st && !failed && extra < cap) {
+      seen(`statement of ${p.payDate}`);
+      try { st = parseStatement(await get(statementUrl(p.href)!)); extra += 1; } catch { failed = true; }
+    }
+    if (st) statements.push({ payDate: p.payDate, order: p.order, ...st.period });
+  }
+  return { store: { version: 1, at: now, years, w2, statements }, statements: picks.length + extra };
 }
 
 /**
@@ -230,8 +301,14 @@ export function workforceNews(kept: WorkforceStore | null, now: WorkforceStore):
 
 /** the same pay and W-2 numbers, whatever the read times */
 export function sameWorkforce(a: WorkforceStore, b: WorkforceStore): boolean {
-  const plain = (s: WorkforceStore) => JSON.stringify([s.years.map(({ asOf: _asOf, ...y }) => y), s.w2.map(({ asOf: _asOf, ...w }) => w)]);
+  const plain = (s: WorkforceStore) => JSON.stringify([s.years.map(({ asOf: _asOf, ...y }) => y), s.w2.map(({ asOf: _asOf, ...w }) => w), s.statements ?? []]);
   return plain(a) === plain(b);
+}
+
+/** the well formed statement rows as the store's `statements`; none: the key is left out */
+function statementsPart(rows: unknown): Pick<WorkforceStore, 'statements'> {
+  const good = (list(rows) as unknown as PayStatement[]).filter((s) => DAY.test(text(s.payDate))).map((s) => ({ ...s, taxes: s.taxes ?? {} }));
+  return good.length ? { statements: good } : {};
 }
 
 /** the stored copy back: well formed or null */
@@ -239,17 +316,17 @@ export function parseWorkforceStore(raw: unknown): WorkforceStore | null {
   try {
     const s = obj(typeof raw === 'string' ? JSON.parse(raw) : raw);
     if (!s || s.version !== 1 || typeof s.at !== 'string' || !Array.isArray(s.years) || !Array.isArray(s.w2)) return null;
-    return { version: 1, at: s.at, years: s.years.filter((y) => /^\d{4}$/.test(text(obj(y)?.year))) as PayYear[], w2: s.w2.filter((w) => /^\d{4}$/.test(text(obj(w)?.year))) as W2[] };
+    return { version: 1, at: s.at, years: s.years.filter((y) => /^\d{4}$/.test(text(obj(y)?.year))) as PayYear[], w2: s.w2.filter((w) => /^\d{4}$/.test(text(obj(w)?.year))) as W2[], ...statementsPart(s.statements) };
   } catch {
     return null;
   }
 }
 
-/** the store from the sheet's two tabs; null when the pay tab is empty */
-export function workforceFromRows(pay: readonly PayYear[], w2: readonly W2[], at: string): WorkforceStore | null {
+/** the store from the sheet's three tabs; null when the pay tab is empty */
+export function workforceFromRows(pay: readonly PayYear[], w2: readonly W2[], at: string, statements: readonly PayStatement[] = []): WorkforceStore | null {
   const years = pay.filter((y) => /^\d{4}$/.test(y.year)).map((y) => ({ ...y, taxes: y.taxes ?? {} })).sort((a, b) => (a.year < b.year ? 1 : -1));
   if (!years.length) return null;
-  return { version: 1, at, years, w2: w2.filter((w) => /^\d{4}$/.test(w.year)).slice() };
+  return { version: 1, at, years, w2: w2.filter((w) => /^\d{4}$/.test(w.year)).slice(), ...statementsPart(statements) };
 }
 
 /** the pay of one tax year, or null */

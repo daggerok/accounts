@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { WORKFORCE_API, parsePayList, parseStatement, parseW2, parseWorkforceStore, payDatesByYear, payListUrl, payOfYear, payYear, readWorkforce, sameWorkforce, statementUrl, statementsToRead, taxStatementsUrl, workforceAllowed, workforceFromRows, workforceNews, type PayYear } from './workforce';
+import { WORKFORCE_API, parsePayList, parseStatement, parseW2, parseWorkforceStore, payDatesByYear, payListUrl, payOfYear, payYear, readWorkforce, recolumn, sameWorkforce, statementUrl, statementsToRead, taxStatementsUrl, workforceAllowed, workforceFromRows, workforceNews, type PayYear, type WorkforceStore } from './workforce';
 
 // every id and amount here is made up (public repo)
 const W = 'WORKER0FAKE';
@@ -31,19 +31,19 @@ const statementJson = (payDate: string, wagesYtd: number) => ({
     deductionCategoryDetails: [{ deductionCategoryCodeName: 'Taxes', deductionCategoryTotalPeriodAmount: money(-700), deductionCategoryTotalYTDAmount: money(-15000) }],
     deductions: [
       { CodeName: 'Federal Income Tax   ', deductionCategoryCodeName: 'Taxes ', deductionAmount: money(-400), deductionYTDAmount: money(-9000) },
-      { CodeName: 'Social Security Tax', deductionCategoryCodeName: 'Taxes', deductionYTDAmount: money(-4960) },
-      { CodeName: 'Medicare Tax', deductionCategoryCodeName: 'Taxes', deductionYTDAmount: money(-1160) },
-      { CodeName: 'XX State Income Tax', deductionCategoryCodeName: 'Taxes', deductionYTDAmount: money(-2500) },
+      { CodeName: 'Social Security Tax', deductionCategoryCodeName: 'Taxes', deductionAmount: money(-217), deductionYTDAmount: money(-4960) },
+      { CodeName: 'Medicare Tax', deductionCategoryCodeName: 'Taxes', deductionAmount: money(-50.75), deductionYTDAmount: money(-1160) },
+      { CodeName: 'XX State Income Tax', deductionCategoryCodeName: 'Taxes', deductionAmount: money(-120), deductionYTDAmount: money(-2500) },
       { CodeName: 'XX SDI Tax', deductionCategoryCodeName: 'Taxes', deductionYTDAmount: money(-100) },
       { CodeName: 'XX Paid Family Leave Ins', deductionCategoryCodeName: 'Taxes', deductionYTDAmount: money(-50) },
       { CodeName: 'XX SUI Tax', deductionCategoryCodeName: 'Taxes', deductionYTDAmount: money(-120) },
       { CodeName: 'City Wage Tax', deductionCategoryCodeName: 'Taxes', deductionYTDAmount: money(-30) },
-      { CodeName: 'Medical  ', deductionCategoryCodeName: 'Benefits', deductionYTDAmount: money(-1800), preTaxIndicator: true },
-      { CodeName: 'Ts Dental', deductionCategoryCodeName: 'Benefits', deductionYTDAmount: money(-400), preTaxIndicator: true },
+      { CodeName: 'Medical  ', deductionCategoryCodeName: 'Benefits', deductionAmount: money(-75), deductionYTDAmount: money(-1800), preTaxIndicator: true },
+      { CodeName: 'Ts Dental', deductionCategoryCodeName: 'Benefits', deductionAmount: money(-10), deductionYTDAmount: money(-400), preTaxIndicator: true },
       { CodeName: 'Ts Vision', deductionCategoryCodeName: 'Benefits', deductionYTDAmount: money(-200), preTaxIndicator: true },
       { CodeName: 'Life After Tax', deductionCategoryCodeName: 'Benefits', deductionYTDAmount: money(-90), preTaxIndicator: false },
-      { CodeName: '401K', deductionCategoryCodeName: 'Retirement', deductionYTDAmount: money(-6000), preTaxIndicator: true },
-      { CodeName: 'Roth', deductionCategoryCodeName: 'Retirement', deductionYTDAmount: money(-3000), preTaxIndicator: false },
+      { CodeName: '401K', deductionCategoryCodeName: 'Retirement', deductionAmount: money(-300), deductionYTDAmount: money(-6000), preTaxIndicator: true },
+      { CodeName: 'Roth', deductionCategoryCodeName: 'Retirement', deductionAmount: money(-150), deductionYTDAmount: money(-3000), preTaxIndicator: false },
       // no preTaxIndicator at all: a reimbursement and a checking line, never kept
       { CodeName: 'Reimbursement', deductionCategoryCodeName: 'Other', deductionYTDAmount: money(75) },
       { CodeName: 'Checking 1', deductionCategoryCodeName: 'Banking', deductionAmount: money(-2000), deductionYTDAmount: money(-44000) },
@@ -107,12 +107,27 @@ test('a statement: YTD amounts by kind, names trimmed, deductions as sizes, Bank
     pretax401k: 6_000,
     roth401k: 3_000,
     otherPretax: 2_400,
+    // this paycheck alone
+    period: { gross: 3_500, pretax401k: 300, otherPretax: 85, taxes: { 'Federal Income Tax': 400, 'Social Security Tax': 217, 'Medicare Tax': 50.75, 'XX State Income Tax': 120 } },
   });
   expect(JSON.stringify(st)).not.toMatch(/Checking|9999|Reimbursement|Employer/);
   const y = payYear(st, { count: 23, last: '2026-11-27' }, '2026-11-28T00:00:00.000Z');
   expect(y).toMatchObject({ year: '2026', lastPayDate: '2026-11-27', payDates: 23, readPayDate: '2026-11-27', federalTax: 9_000, socialSecurityTax: 4_960, medicareTax: 1_160, stateTax: 2_500, stateDisabilityTax: 100, familyLeaveTax: 50, stateUnemploymentTax: 120, otherTaxes: 30 });
   expect(() => parseStatement({})).toThrow('payStatement');
   expect(() => parseStatement({ payStatement: { payDate: '2026-11-27' } })).toThrow('gross pay YTD');
+});
+
+test('a tax given back on a paycheck is negative there; an additional line counts as its income tax', () => {
+  const line = (CodeName: string, ytd: number, amount: number) => ({ CodeName, deductionCategoryCodeName: 'Taxes', deductionAmount: money(amount), deductionYTDAmount: money(ytd) });
+  const st = parseStatement({ payStatement: { payDate: '2026-11-27', grossPayAmount: money(1), grossPayYTDAmount: money(2), deductions: [line('Federal Income Tax', -9000, 50)] } });
+  expect(st.period.taxes).toEqual({ 'Federal Income Tax': -50 });
+  const y = payYear({ ...st, taxes: { 'Federal Addl Tax': 10, 'Additional Medicare Tax': 5, 'State Extra Withholding': 3, 'City Wage Tax': 2 } }, undefined, 'T');
+  expect(y).toMatchObject({ federalTax: 10, medicareTax: 5, stateTax: 3, otherTaxes: 2 });
+  // a year kept by an older script, before the additional names were known
+  const old = { ...y, taxes: { 'Federal Income Tax': 90, 'Federal Addl Tax': 10 }, federalTax: 90, medicareTax: 0, stateTax: 0, otherTaxes: 10 };
+  expect(recolumn(old)).toEqual({ ...old, federalTax: 100, otherTaxes: 0 });
+  const bare = { ...old, taxes: {} };
+  expect(recolumn(bare)).toBe(bare);
 });
 
 test('the W-2 list: year, form, jurisdiction, amount and label; ids and the employer left out', () => {
@@ -125,21 +140,32 @@ test('the W-2 list: year, form, jurisdiction, amount and label; ids and the empl
   expect(() => parseW2({}, 'T')).toThrow('workerTaxStatements');
 });
 
+const DAYS: Record<string, string> = { S6: '2026-11-27', S5: '2026-11-13', S4: '2025-12-26', S4A: '2025-12-26', S3: '2025-12-12', S2: '2024-12-27' };
+/** answers the three reads from the made-up JSON; `asked` collects the addresses, `broken` is a statement that fails */
+const server = (asked: string[] = [], broken = '') => async (url: string): Promise<unknown> => {
+  asked.push(url);
+  if (url === payListUrl(W)) return listJson;
+  if (url === taxStatementsUrl(W)) return w2Json;
+  const sid = url.split('/').pop()!;
+  if (sid === broken) throw new Error('boom');
+  return statementJson(DAYS[sid]!, Number(DAYS[sid]!.slice(0, 4)) * 10);
+};
+const rowsOf = (s: WorkforceStore) => s.statements!.map((x) => `${x.payDate}|${x.order}`);
+
 test('the whole read: list, the statements due, the W-2 list, through the given GET only', async () => {
   const asked: string[] = [];
-  const get = async (url: string) => {
-    asked.push(url);
-    if (url === payListUrl(W)) return listJson;
-    if (url === taxStatementsUrl(W)) return w2Json;
-    const day = { S6: '2026-11-27', S4: '2025-12-26', S2: '2024-12-27' }[url.split('/').pop()!]!;
-    return statementJson(day, Number(day.slice(0, 4)) * 10);
-  };
+  const get = server(asked);
   const { store, statements } = await readWorkforce(get, W, null, 'T1');
-  expect(statements).toBe(3);
+  expect(statements).toBe(6);
+  expect(asked.length).toBe(8);
+  // every statement of the two newest years, nothing of 2024
+  expect(rowsOf(store)).toEqual(['2026-11-27|0', '2026-11-13|0', '2025-12-26|0', '2025-12-26|1', '2025-12-12|0']);
+  expect(store.statements!.every((s) => s.gross === 3_500)).toBe(true);
+  expect(JSON.stringify(store.statements)).not.toMatch(/href|pay-statements|FAKE|netPay|Checking|9999/);
   expect(asked.every(workforceAllowed)).toBe(true);
   expect(store.years.map((y) => [y.year, y.wages, y.payDates])).toEqual([['2026', 20_260, 2], ['2025', 20_250, 2], ['2024', 20_240, 1]]);
   expect(store.w2.length).toBe(2);
-  // again: only the newest year is read, the others kept
+  // again: only the newest statement is read, the others kept
   asked.length = 0;
   const again = await readWorkforce(get, W, store, 'T2');
   expect(again.statements).toBe(1);
@@ -159,6 +185,21 @@ test('the whole read: list, the statements due, the W-2 list, through the given 
   expect(workforceNews(store, fixed)).toEqual({ ...none, w2: 1, years: ['2025'] });
 });
 
+test('the statements of the two newest years: at most the cap a run, the next run goes on', async () => {
+  const first = await readWorkforce(server(), W, null, 'T', undefined, 1);
+  expect(first.statements).toBe(4);
+  expect(rowsOf(first.store)).toEqual(['2026-11-27|0', '2026-11-13|0', '2025-12-26|0']);
+  const second = await readWorkforce(server(), W, first.store, 'T', undefined, 1);
+  expect(second.statements).toBe(2);
+  expect(rowsOf(second.store)).toEqual(['2026-11-27|0', '2026-11-13|0', '2025-12-26|0', '2025-12-26|1']);
+});
+
+test('a statement that fails ends the older ones of this run, the years and the W-2s stay read', async () => {
+  const { store, statements } = await readWorkforce(server([], 'S5'), W, null, 'T');
+  expect([store.years.length, store.w2.length, statements]).toEqual([3, 2, 3]);
+  expect(rowsOf(store)).toEqual(['2026-11-27|0', '2025-12-26|0']);
+});
+
 test('the stored copy and the sheet rows read back', () => {
   const y = payYear(parseStatement(statementJson('2026-11-27', 80_000)), undefined, 'T');
   const store = { version: 1 as const, at: 'T', years: [y], w2: [] };
@@ -167,6 +208,10 @@ test('the stored copy and the sheet rows read back', () => {
   expect(parseWorkforceStore(JSON.stringify({ version: 2 }))).toBeNull();
   expect(workforceFromRows([y], [], 'T')).toEqual(store);
   expect(workforceFromRows([], [], 'T')).toBeNull();
+  const row = { payDate: '2026-11-27', order: 0, gross: 3_500, pretax401k: 300, otherPretax: 85, taxes: { 'Federal Income Tax': 400 } };
+  expect(parseWorkforceStore(JSON.stringify({ ...store, statements: [row, { payDate: 'junk' }] }))).toEqual({ ...store, statements: [row] });
+  expect(workforceFromRows([y], [], 'T', [row])).toEqual({ ...store, statements: [row] });
+  expect(sameWorkforce(store, { ...store, statements: [row] })).toBe(false);
   expect(payOfYear(store, '2026')).toBe(y);
   expect(payOfYear(store, '2025')).toBeNull();
   expect(payOfYear(null, '2026')).toBeNull();
