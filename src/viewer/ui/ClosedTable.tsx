@@ -3,7 +3,7 @@ import { rightCols } from '../app/head-align';
 import { choicesOf } from '../../shared/choice-filter';
 import type { TypedColumn } from '../../shared/typed-columns';
 import { closedTotals, type ClosedRow } from '../app/closed-trader';
-import { DASH, qty, tone, usd } from '../app/format';
+import { DASH, qty, signedPct, tone, usd } from '../app/format';
 import { t } from '../app/i18n';
 import { ClosedLots } from './ClosedLots';
 import { NoMatch, TypedHead, type HeadColumn } from './TypedHead';
@@ -15,26 +15,28 @@ import { useMemoWords } from './memoWords';
 // The table of Closed in the order of Trader+ Closed Positions, drawn like the other tables of the app (owner 2026-12-19:
 // "why did you do a different ux ui style for Closed"): the typed head of Positions and Interest (sort by a click, a
 // filter box under every name, the quick lists of Account), the same row height and dividers. Symbol (a chevron opens the
-// lots, several may stay open), Description, Quantity, $ Cost, $ Proceeds, $ Short-term G/L, $ Long-term G/L, $ Total G/L,
-// Avg Cost, Avg Proceeds, Account (name and the tail); positive green, negative red, zero in the normal text; the Totals row
+// lots, several may stay open), Description, Quantity, $ Cost, $ Proceeds, $ Short-term G/L, $ Long-term G/L, $ Total G/L, % Total G/L
+// (our own, owner 2026-12-24: the one total of a rate that means something, the whole gain over the whole cost), Avg Cost, Avg Proceeds, Account (name and the tail); positive green, negative red, zero in the normal text; the Totals row
 // follows the filters and stays at the bottom while the rows scroll. "Last" (the last price) is left out: the store of
 // closed positions has no price. It only draws
 const num = 'num px-2 py-1.5 text-right whitespace-nowrap';
 const Gl = ({ v, bold = false }: { v: number; bold?: boolean }) => <td className={`${num} ${tone(v)} ${bold ? 'font-medium' : ''}`}>{usd(v)}</td>;
+const GlPercent = ({ v, bold = false }: { v: number | null; bold?: boolean }) => <td className={`${num} ${tone(v ?? 0)} ${bold ? 'font-medium' : ''}`}>{signedPct(v)}</td>;
 const accountText = (r: ClosedRow): string => `${r.account.name} *${r.account.number.slice(-4)}`;
 const money = (key: keyof ClosedRow & ('cost' | 'proceeds' | 'shortTerm' | 'longTerm' | 'total'), label: string, hint: string): TypedColumn<ClosedRow> & HeadColumn =>
   ({ key, label, hint, text: (r) => usd(r[key]), value: (r) => r[key] });
-const COLS = (rows: ClosedRow[]): (TypedColumn<ClosedRow> & HeadColumn)[] => rightCols(['quantity', 'cost', 'proceeds', 'shortTerm', 'longTerm', 'total', 'avgCost', 'avgProceeds'], [
+const COLS = (rows: ClosedRow[]): (TypedColumn<ClosedRow> & HeadColumn)[] => rightCols(['quantity', 'cost', 'proceeds', 'shortTerm', 'longTerm', 'total', 'totalPercent', 'avgCost', 'avgProceeds'], [
   { key: 'symbol', label: t('Symbol'), hint: t('The ticker of the closed position; the chevron opens its lots'), text: (r) => r.symbol },
   { key: 'description', label: t('Description'), hint: t('The name of the security'), text: (r) => r.description },
   { key: 'quantity', label: t('Quantity'), hint: t('The shares sold inside the timeframe'), text: (r) => qty(r.quantity), value: (r) => r.quantity },
-  money('cost', t('$ Cost'), t('What the shares sold cost')),
-  money('proceeds', t('$ Proceeds'), t('What the shares sold brought')),
+  money('cost', t('$ Cost'), t('What you paid for all the shares sold')),
+  money('proceeds', t('$ Proceeds'), t('The money all the shares sold brought: your cost plus the gain or loss')),
   money('shortTerm', t('$ Short-term G/L'), t('Gain or loss of the lots held a year or less')),
   money('longTerm', t('$ Long-term G/L'), t('Gain or loss of the lots held more than a year')),
   money('total', t('$ Total G/L'), t('Short-term and long-term together')),
-  { key: 'avgCost', label: t('Avg Cost'), hint: t('The cost of a share, on average'), text: (r) => (r.avgCost === null ? DASH : usd(r.avgCost)), value: (r) => r.avgCost },
-  { key: 'avgProceeds', label: t('Avg Proceeds'), hint: t('The price a share sold for, on average'), text: (r) => (r.avgProceeds === null ? DASH : usd(r.avgProceeds)), value: (r) => r.avgProceeds },
+  { key: 'totalPercent', label: t('% Total G/L'), hint: t('The total gain or loss in percent of the cost. In Totals: the whole gain over the whole cost'), text: (r) => signedPct(r.totalPercent), value: (r) => r.totalPercent },
+  { key: 'avgCost', label: t('Avg Cost'), hint: t('Per share: the average price you bought one share for ($ Cost / Quantity)'), text: (r) => (r.avgCost === null ? DASH : usd(r.avgCost)), value: (r) => r.avgCost },
+  { key: 'avgProceeds', label: t('Avg Proceeds'), hint: t('Per share: the average price you sold one share for ($ Proceeds / Quantity). Minus Avg Cost it is the gain on one share'), text: (r) => (r.avgProceeds === null ? DASH : usd(r.avgProceeds)), value: (r) => r.avgProceeds },
   { key: 'account', label: t('Account'), hint: t('The account the position was closed in, with the end of its number'), text: accountText, choices: choicesOf(rows, accountText) },
 ]);
 export function ClosedTable({ rows }: { rows: ClosedRow[] }) {
@@ -58,7 +60,7 @@ export function ClosedTable({ rows }: { rows: ClosedRow[] }) {
                 </td>
                 <td className="px-2 py-1.5">{r.description}</td>
                 <td className={num}>{qty(r.quantity)}</td><td className={num}>{usd(r.cost)}</td><td className={num}>{usd(r.proceeds)}</td>
-                <Gl v={r.shortTerm} /><Gl v={r.longTerm} /><Gl v={r.total} />
+                <Gl v={r.shortTerm} /><Gl v={r.longTerm} /><Gl v={r.total} /><GlPercent v={r.totalPercent} />
                 <td className={num}>{usd(r.avgCost)}</td><td className={num}>{usd(r.avgProceeds)}</td>
                 <td className="px-2 py-1.5">{accountText(r)}</td>
               </tr>
@@ -71,7 +73,7 @@ export function ClosedTable({ rows }: { rows: ClosedRow[] }) {
           <tr>
             <td className="px-2 py-1.5">{t('Totals')}</td><td /><td />
             <td className={num}>{usd(sums.cost)}</td><td className={num}>{usd(sums.proceeds)}</td>
-            <Gl v={sums.shortTerm} bold /><Gl v={sums.longTerm} bold /><Gl v={sums.total} bold /><td /><td /><td />
+            <Gl v={sums.shortTerm} bold /><Gl v={sums.longTerm} bold /><Gl v={sums.total} bold /><GlPercent v={sums.totalPercent} bold /><td /><td /><td />
           </tr>
         </tfoot>
       </table>
