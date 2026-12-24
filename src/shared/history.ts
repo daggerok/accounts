@@ -161,6 +161,16 @@ export function periodBefore(period: Period, last: string): string {
   const back = unit === 'W' ? addDays(last, -7 * n) : unit === 'M' ? addMonths(last, -n) : unit === 'Q' ? addMonths(last, -3 * n) : addMonths(last, -12 * n);
   return addDays(back, 1); // on or before `back`
 }
+/**
+ * The points a return since `day` is counted over: from the last one on or before `day`, its base (a weekend or a holiday
+ * has no balance of its own, the move after it still belongs to the period), to the end. A series younger than `day`
+ * starts at its first point. ONE rule for the balance charts (periodSlice) and TWR, XIRR and the lines (app/growth.ts)
+ */
+export function sinceBase(series: readonly Point[], day: string): Point[] {
+  let base = 0;
+  for (let i = series.length - 1; i >= 0; i--) { if (series[i]!.date <= day) { base = i; break; } }
+  return series.slice(base);
+}
 export function periodSlice(series: Point[], period: Period): Point[] {
   if (series.length < 2 || period === 'All') return series.slice();
   const lastDate = series[series.length - 1]!.date;
@@ -176,10 +186,7 @@ export function periodSlice(series: Point[], period: Period): Point[] {
     for (let i = series.length - 2; i >= 0; i--) { if (series[i]!.date <= floor) { byDate = i; break; } }
     return series.slice(Math.max(byCount, Math.min(byDate, series.length - 2)));
   }
-  const before = periodBefore(period, lastDate); // base = the last point with date < before
-  let base = 0;
-  for (let i = series.length - 1; i >= 0; i--) { if (series[i]!.date < before) { base = i; break; } }
-  return series.slice(base);
+  return sinceBase(series, addDays(periodBefore(period, lastDate), -1)); // base = the last point before the period's day
 }
 
 export interface Change { from: Point; to: Point; change: number; pct: number | null }

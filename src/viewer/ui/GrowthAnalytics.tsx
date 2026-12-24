@@ -139,7 +139,7 @@ export const GrowthAnalytics = memoWords(function GrowthAnalytics({ ds, accounts
           </div>
         ) : <Empty text={noValue} name="growth-value" />}
       </Card>
-      <Card id="growth-performance" title={t('Performance')} titleHint={t('The growth of the portfolio over the period, time-weighted: the money put in or taken out is not counted as a result. The dashed S&P 500 line is the price change of SPY from its daily closes, from the same first day: no dividends in it, while your own growth includes yours, so the comparison is a little in your favour. It is drawn only when the app stores the closes of SPY for every day shown. The pills pick the period, Dates the first and the last day')}
+      <Card id="growth-performance" title={t('Performance')} titleHint={t('The growth of the portfolio over the period, time-weighted: the money put in or taken out is not counted as a result. It starts at the last balance on or before the first day (YTD: December 31), as on Summary. The dashed S&P 500 line is the price change of SPY from its daily closes, from the same first day: no dividends in it, while your own growth includes yours, so the comparison is a little in your favour. It is drawn only when the app stores the closes of SPY for every day shown. The pills pick the period, Dates the first and the last day')}
         lead={growth.lead}>
         {noPerf === null ? (
           <div className="flex flex-col gap-4">
