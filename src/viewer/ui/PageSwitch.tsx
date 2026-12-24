@@ -106,7 +106,7 @@ export function PageSwitch(p: PageSwitchProps) {
     }
     // Taxes: the Fidelity Taxes cards for the taxable accounts shown (with the pay as a fourth card under the Work leaf),
     // or only the pay when the Work leaf is shown without them (app/pages.ts shownPages)
-    if (page === 'taxes') return ds && accounts.length && facts.taxable && p.taxYearsRead ? <Taxes ds={ds} accounts={accounts} pay={facts.pay} today={today} /> : facts.pay ? <PayTaxes ds={ds} accounts={accounts} /> : null;
+    if (page === 'taxes') return ds && accounts.length && facts.taxable && p.taxYearsRead ? <Taxes ds={ds} accounts={accounts} pay={facts.pay} today={today} /> : facts.pay ? <PayTaxes ds={ds} accounts={accounts} today={today} /> : null;
     if (!ds || !accounts.length) return null;
     if (page === 'reports') return <Reports ds={ds} accounts={accounts} title={p.fidelityTitle} today={today} />;
     if (page === 'categories') return <Categories ds={ds} accounts={accounts} today={today} />;

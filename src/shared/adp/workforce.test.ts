@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { WORKFORCE_API, parsePayList, parseStatement, parseW2, parseWorkforceStore, payDatesByYear, payListUrl, payOfYear, payYear, readWorkforce, recolumn, sameWorkforce, statementUrl, statementsToRead, taxStatementsUrl, workforceAllowed, workforceFromRows, workforceNews, type PayYear, type WorkforceStore } from './workforce';
+import { WORKFORCE_API, deductionRows, parsePayList, parseStatement, parseW2, parseWorkforceStore, payDatesByYear, payListUrl, payOfYear, payYear, readWorkforce, recolumn, sameWorkforce, statementUrl, statementsToRead, taxStatementsUrl, workforceAllowed, workforceFromRows, workforceNews, type PayYear, type WorkforceStore } from './workforce';
 
 // every id and amount here is made up (public repo)
 const W = 'WORKER0FAKE';
@@ -44,7 +44,7 @@ const statementJson = (payDate: string, wagesYtd: number) => ({
       { CodeName: 'Life After Tax', deductionCategoryCodeName: 'Benefits', deductionYTDAmount: money(-90), preTaxIndicator: false },
       { CodeName: '401K', deductionCategoryCodeName: 'Retirement', deductionAmount: money(-300), deductionYTDAmount: money(-6000), preTaxIndicator: true },
       { CodeName: 'Roth', deductionCategoryCodeName: 'Retirement', deductionAmount: money(-150), deductionYTDAmount: money(-3000), preTaxIndicator: false },
-      // no preTaxIndicator at all: a reimbursement and a checking line, never kept
+      // no preTaxIndicator at all: a reimbursement is money paid to you, a checking line is never kept
       { CodeName: 'Reimbursement', deductionCategoryCodeName: 'Other', deductionYTDAmount: money(75) },
       { CodeName: 'Checking 1', deductionCategoryCodeName: 'Banking', deductionAmount: money(-2000), deductionYTDAmount: money(-44000) },
     ],
@@ -92,13 +92,15 @@ test('the list: pay dates and addresses, broken lines left out; no list throws',
 test('one statement a year: the newest; past years only when not read or changed', () => {
   const items = parsePayList(listJson);
   expect(statementsToRead(items).map((i) => i.href)).toEqual([href('S6'), href('S4'), href('S2')]);
-  const kept = [{ year: '2026', readPayDate: '2026-11-13' }, { year: '2025', readPayDate: '2025-12-26' }, { year: '2024', readPayDate: '2024-12-20' }] as PayYear[];
+  const kept = [{ year: '2026', readPayDate: '2026-11-13', deductions: [] }, { year: '2025', readPayDate: '2025-12-26', deductions: [] }, { year: '2024', readPayDate: '2024-12-20', deductions: [] }] as unknown as PayYear[];
   // the newest year always, 2025 unchanged, 2024 got a later statement (an adjustment)
   expect(statementsToRead(items, kept).map((i) => i.href)).toEqual([href('S6'), href('S2')]);
+  // kept by a script that did not read the deduction lines: once more
+  expect(statementsToRead(items, kept.map(({ deductions: _deductions, ...y }) => y)).map((i) => i.href)).toEqual([href('S6'), href('S4'), href('S2')]);
   expect(statementsToRead([])).toEqual([]);
 });
 
-test('a statement: YTD amounts by kind, names trimmed, deductions as sizes, Banking and Other ignored', () => {
+test('a statement: YTD amounts by kind, names trimmed, deductions as sizes and by their names, Banking ignored', () => {
   const st = parseStatement(statementJson('2026-11-27', 80_000));
   expect(st).toEqual({
     payDate: '2026-11-27',
@@ -107,14 +109,32 @@ test('a statement: YTD amounts by kind, names trimmed, deductions as sizes, Bank
     pretax401k: 6_000,
     roth401k: 3_000,
     otherPretax: 2_400,
+    deductions: [
+      { category: 'Benefits', name: 'Medical', pretax: true, amount: 1_800 }, { category: 'Benefits', name: 'Ts Dental', pretax: true, amount: 400 }, { category: 'Benefits', name: 'Ts Vision', pretax: true, amount: 200 },
+      { category: 'Benefits', name: 'Life After Tax', pretax: false, amount: 90 }, { category: 'Retirement', name: '401K', pretax: true, amount: 6_000 }, { category: 'Retirement', name: 'Roth', pretax: false, amount: 3_000 },
+      { category: 'Other', name: 'Reimbursement', pretax: false, amount: -75 },
+    ],
     // this paycheck alone
-    period: { gross: 3_500, pretax401k: 300, otherPretax: 85, taxes: { 'Federal Income Tax': 400, 'Social Security Tax': 217, 'Medicare Tax': 50.75, 'XX State Income Tax': 120 } },
+    period: {
+      deductions: [{ category: 'Benefits', name: 'Medical', pretax: true, amount: 75 }, { category: 'Benefits', name: 'Ts Dental', pretax: true, amount: 10 }, { category: 'Retirement', name: '401K', pretax: true, amount: 300 }, { category: 'Retirement', name: 'Roth', pretax: false, amount: 150 }],
+      gross: 3_500, pretax401k: 300, otherPretax: 85, taxes: { 'Federal Income Tax': 400, 'Social Security Tax': 217, 'Medicare Tax': 50.75, 'XX State Income Tax': 120 } },
   });
-  expect(JSON.stringify(st)).not.toMatch(/Checking|9999|Reimbursement|Employer/);
+  expect(JSON.stringify(st)).not.toMatch(/Checking|9999|Employer/);
   const y = payYear(st, { count: 23, last: '2026-11-27' }, '2026-11-28T00:00:00.000Z');
   expect(y).toMatchObject({ year: '2026', lastPayDate: '2026-11-27', payDates: 23, readPayDate: '2026-11-27', federalTax: 9_000, socialSecurityTax: 4_960, medicareTax: 1_160, stateTax: 2_500, stateDisabilityTax: 100, familyLeaveTax: 50, stateUnemploymentTax: 120, otherTaxes: 30 });
   expect(() => parseStatement({})).toThrow('payStatement');
   expect(() => parseStatement({ payStatement: { payDate: '2026-11-27' } })).toThrow('gross pay YTD');
+});
+
+test('the deduction lines: no account number in a name, a line without one, the same line once, a line back at zero', () => {
+  const line = (CodeName: string, category: string, ytd: number, amount: number, preTaxIndicator = false) => ({ CodeName, deductionCategoryCodeName: category, deductionAmount: money(amount), deductionYTDAmount: money(ytd), preTaxIndicator });
+  const st = parseStatement({ payStatement: { payDate: '2026-11-27', grossPayAmount: money(1), grossPayYTDAmount: money(2), deductions: [
+    line('Loan 123456', 'Loans', -20, -20), line('', 'Garnishment', -7, -7), line('', '', -1, 0), line('Medical', 'Benefits', -30, -10, true), line('Medical ', 'Benefits', -5, -5, true),
+    line('Dental', 'Benefits', 0, 12, true), line('Checking', 'Direct Deposit', -9, -9), line('Net', 'Net Pay', -9, -9),
+  ] } });
+  expect(st.deductions.map((d) => [d.category, d.name, d.amount])).toEqual([['Loans', 'Loan …', 20], ['Garnishment', 'Garnishment', 7], ['', 'Unnamed', 1], ['Benefits', 'Medical', 35]]);
+  // the dental money of the paychecks before is given back: nothing in the year, a minus on this paycheck
+  expect(st.period.deductions.map((d) => [d.name, d.amount])).toEqual([['Loan …', 20], ['Garnishment', 7], ['Medical', 15], ['Dental', -12]]);
 });
 
 test('a tax given back on a paycheck is negative there; an additional line counts as its income tax', () => {
@@ -198,6 +218,33 @@ test('a statement that fails ends the older ones of this run, the years and the 
   const { store, statements } = await readWorkforce(server([], 'S5'), W, null, 'T');
   expect([store.years.length, store.w2.length, statements]).toEqual([3, 2, 3]);
   expect(rowsOf(store)).toEqual(['2026-11-27|0', '2025-12-26|0']);
+});
+
+test('a store of an older script: every year and paycheck is read again for its deduction names, no row is lost', async () => {
+  const { store: now } = await readWorkforce(server(), W, null, 'T1');
+  const bare = <T extends { deductions?: unknown }>({ deductions: _deductions, ...x }: T) => x;
+  const old: WorkforceStore = { ...now, years: now.years.map(bare), statements: now.statements!.map(bare) };
+  const all = rowsOf(now);
+  const named = (s: WorkforceStore) => s.statements!.filter((x) => x.deductions).length;
+  const first = await readWorkforce(server(), W, old, 'T2', undefined, 1);
+  expect([first.statements, rowsOf(first.store), named(first.store)]).toEqual([4, all, 3]); // three years and one more paycheck
+  expect(first.store.years.every((y) => y.deductions)).toBe(true);
+  expect(workforceNews(old, first.store)).toEqual({ payDates: 0, lastPayDate: '', w2: 0, years: [] });
+  // a statement that fails keeps its old row, also one of an earlier year; the newest one still fails the read
+  const broken = await readWorkforce(server([], 'S5'), W, old, 'T2');
+  expect(rowsOf(broken.store)).toEqual(all);
+  expect(broken.store.statements![1]).toEqual(old.statements![1]!);
+  const year = await readWorkforce(server([], 'S2'), W, old, 'T2');
+  expect(year.store.years.map((y) => [y.year, !!y.deductions])).toEqual([['2026', true], ['2025', true], ['2024', false]]);
+  await expect(readWorkforce(server([], 'S6'), W, old, 'T2')).rejects.toThrow('boom');
+  let s = first.store;
+  for (let i = 0; i < 2; i += 1) s = (await readWorkforce(server(), W, s, 'T3', undefined, 1)).store;
+  expect(named(s)).toBe(5);
+  expect((await readWorkforce(server(), W, s, 'T4')).statements).toBe(1);
+  // the sheet: the deduction rows go back on their year and paycheck, also a paycheck read with none
+  const none: WorkforceStore = { ...s, statements: s.statements!.map((x, i) => (i === 1 ? { ...x, deductions: [] } : x)) };
+  expect(workforceFromRows(none.years.map(bare), none.w2, none.at, none.statements!.map(bare), deductionRows(none))).toEqual(none);
+  expect(deductionRows(old)).toEqual([]);
 });
 
 test('the stored copy and the sheet rows read back', () => {

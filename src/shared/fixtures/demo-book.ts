@@ -3,7 +3,7 @@
 // Demo with the tail 1111, tickers that do not exist, round amounts. Nothing here is anybody's holding (public repo).
 // Every day is counted from `today`, so the calendar, the periods and the late marks always have something to show
 import type { AdpStore, AdpTxn } from '../adp/mykplan';
-import type { WorkforceStore } from '../adp/workforce';
+import type { PayDeduction, WorkforceStore } from '../adp/workforce';
 import type { ClosesStore } from '../closes';
 import { addDays } from '../dates';
 import type { Account, Dataset, Position } from '../model';
@@ -114,15 +114,18 @@ export function demoBook(today: string): DemoBook {
   adpRows.push({ date: day(100), payDate: '', fund: FUND, type: 'Withdrawal', kind: 'withdrawal', source: '', quantity: -1, price: 20, net: -20 });
   const adpBalances = Array.from({ length: 14 }, (_, i) => ({ date: day(419 - i * 32), fund: FUND, quantity: 25 + i * 18, price: 20 + i * 0.2, value: Math.round((25 + i * 18) * (20 + i * 0.2) * 100) / 100 }));
 
+  // the names of the deductions, `n` paychecks of them: the pre-tax benefits are the $50 of otherPretax
+  const named = (n: number): PayDeduction[] => ([['Retirement', '401K', true, 400], ['Retirement', 'Roth', false, 100], ['Benefits', 'Demo Medical', true, 40], ['Benefits', 'Demo Dental', true, 10], ['Benefits', 'Demo Life', false, 3], ['Other', 'Demo Reimbursement', false, -2]] as const)
+    .map(([category, name, pretax, amount]) => ({ category, name, pretax, amount: amount * n }));
   const payYear = (y: string, last: string, payDates: number, extra = 0): WorkforceStore['years'][number] => ({
     year: y, lastPayDate: last, payDates, readPayDate: last, wages: 4_000 * payDates, federalTax: 500 * payDates + extra, socialSecurityTax: 240 * payDates, medicareTax: 58 * payDates, stateTax: 150 * payDates, stateDisabilityTax: 5 * payDates,
-    familyLeaveTax: 3 * payDates, stateUnemploymentTax: 4 * payDates, otherTaxes: 1, taxes: { 'Federal Income Tax': 500 * payDates + extra }, pretax401k: 400 * payDates, roth401k: 100 * payDates, otherPretax: 50 * payDates, asOf: at,
+    familyLeaveTax: 3 * payDates, stateUnemploymentTax: 4 * payDates, otherTaxes: 1, taxes: { 'Federal Income Tax': 500 * payDates + extra }, pretax401k: 400 * payDates, roth401k: 100 * payDates, otherPretax: 50 * payDates, deductions: named(payDates), asOf: at,
   });
   const semimonthly = 2 * (Number(today.slice(5, 7)) - 1) + 1;
   // the 1st and the 15th of every month before, the 1st of this one; the two newest with $50 more federal tax
   const months = Array.from({ length: Number(today.slice(5, 7)) }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
   const statements = months.flatMap((m) => [`${m}-01`, `${m}-15`]).slice(0, semimonthly).map((payDate, i) => ({
-    payDate, order: 0, gross: 4_000, pretax401k: 400, otherPretax: 50, taxes: { 'Federal Income Tax': semimonthly >= 3 && i >= semimonthly - 2 ? 550 : 500 },
+    payDate, order: 0, gross: 4_000, pretax401k: 400, otherPretax: 50, taxes: { 'Federal Income Tax': semimonthly >= 3 && i >= semimonthly - 2 ? 550 : 500 }, deductions: named(1),
   }));
   const closeDays = Array.from({ length: 200 }, (_, i) => i * 4);
   const series = (p: number): ClosesStore['symbols'][string] => ({ from: day(HISTORY_DAYS), asOf: day(4), days: closeDays, closes: closeDays.map((d) => Math.round(p * (0.8 + (0.2 * d) / 800) * 100) / 100) });

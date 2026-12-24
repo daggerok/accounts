@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-import { isIncome, isInterest, type Txn } from '../../shared/transactions';
+import { isIncome, isInterest, isPaidIn, payKind, type Txn } from '../../shared/transactions';
 import { shelterOf } from '../../shared/tax';
 
 /**
@@ -20,6 +20,16 @@ export function incomeTax(rows: readonly Txn[], accounts: ReadonlyArray<{ number
   });
   (Object.keys(sum) as Array<keyof IncomeTax>).forEach((k) => { sum[k] = Math.round(sum[k] * 100) / 100; });
   return sum;
+}
+
+/** the capital gain distributions paid into an account in a period; Fidelity's words tell a short-term one, the rest are long-term */
+export function capGainsPaid(rows: readonly Txn[], account: { number: string }, from: string, to: string): { long: number; short: number } {
+  const sum = { long: 0, short: 0 };
+  rows.forEach((t) => {
+    if (t.account !== account.number || t.date < from || t.date > to || !isPaidIn(t) || payKind(t.desc) !== 'capgain') return;
+    sum[/^\s*SHORT/i.test(t.desc) ? 'short' : 'long'] += t.net;
+  });
+  return { long: Math.round(sum.long * 100) / 100, short: Math.round(sum.short * 100) / 100 };
 }
 
 /** everything paid into the taxable accounts */

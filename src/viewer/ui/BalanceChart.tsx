@@ -15,7 +15,7 @@ import { CandleChart } from './CandleChart';
 import { ChartControls } from './ChartControls';
 import { shortUsd, usd } from '../app/format';
 import { LineChart } from './LineChart';
-import { Pills } from './Pills';
+import { PeriodRow } from './PeriodScale';
 import { ChangeRow } from './BalanceHead';
 import { GainLoss } from './GainLoss';
 import { useBoxHeight } from './useBoxHeight';
@@ -117,8 +117,8 @@ export function BalanceChart({ series, big, empty, of = 'period', flows, exact, 
   // every period on the card and in the zoom, in an EdgeScrollRow: what does not fit scrolls sideways, the fading side
   // with ‹ › says more are there and the chosen period is brought into view (owner 2026-11-28)
   const chips = (
-    <Pills items={periodsFor(series)} value={period} label={t('Period')}
-      labelOf={(p) => (p === 'All' ? t('All') : periodLabel(p))} dense edges onChange={(p) => { setSpan(null); setPrefs({ [of]: p }); }}
+    <PeriodRow items={periodsFor(series)} value={period}
+      labelOf={(p) => (p === 'All' ? t('All') : periodLabel(p))} onChange={(p) => { setSpan(null); setPrefs({ [of]: p }); }}
       storeKey={`accounts.periods-scroll.${of}${big ? '.big' : ''}`} />
   );
   const head = ch ? <div className="text-sm"><GainLoss usd={ch.change} pct={ch.pct} /> <span className="text-muted" title={pnlHint(ch.own)}>{text}</span></div>

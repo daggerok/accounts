@@ -16,6 +16,7 @@ import { Empty } from './Empty';
 import { DASH, siteDate, usd, usd0 } from '../app/format';
 import { CheckLine, How } from './HowCheck';
 import { noteText } from './taxNotes';
+import { TaxYearPills } from './PeriodScale';
 import { useStore } from './useStore';
 
 // The Total Tax Summary on the Taxes page (F20, owner 2026-12-03: "and then later we will have Total Tax Summary"; "I
@@ -108,8 +109,8 @@ function TotalTable({ ytd, full }: { ytd: TotalView; full: TotalView | null }) {
   );
 }
 
-/** the card of a year; `ds` and `accounts`: the shown Fidelity accounts whose investment income counts */
-export function TotalTaxCard({ ds, accounts, year }: { ds: Dataset | null; accounts: readonly Account[]; year: string }) {
+/** the card of a year (`years`: the ones to choose from); `ds` and `accounts`: the shown Fidelity accounts whose investment income counts */
+export function TotalTaxCard({ ds, accounts, year, years }: { ds: Dataset | null; accounts: readonly Account[]; year: string; years: readonly string[] }) {
   const wf = useStore(workforce);
   const settings = useStore(household);
   // the owner's own day (local): how far the tax year has gone
@@ -127,7 +128,7 @@ export function TotalTaxCard({ ds, accounts, year }: { ds: Dataset | null; accou
   const freq = FREQUENCY();
   const typed = settings.typed.map((f) => FIELD()[f]);
   return (
-    <Card id="tax-total" titleHint={t("The household's federal and New Jersey income tax of the year against what is already withheld: owed or refund at filing, for the year so far and for the full year")} pulse={pulse} title={t('Total Tax Summary')}>
+    <Card id="tax-total" titleHint={t("The household's federal and New Jersey income tax of the year against what is already withheld: owed or refund at filing, for the year so far and for the full year")} pulse={pulse} title={t('Total Tax Summary')} tools={<TaxYearPills years={years} year={year} />}>
       {!pay || !c.ytd || !main
         ? <Empty text={t('No ADP pay statement of {year} yet: the total needs its withholding', { year })} name="tax-total" />
         : (

@@ -166,9 +166,13 @@ test('the tax year of Fidelity Taxes: a four-digit year, else the newest one', (
   expect(load('{"taxYear":"2025"}').taxYear).toBe('2025');
   expect(load('{"taxYear":"25"}').taxYear).toBe('');
   expect(load('{"taxYear":2025}').taxYear).toBe('');
-  expect(load('{"realizedPeriod":"month"}').realizedPeriod).toBe('month');
-  expect(load('{"realizedPeriod":"week"}').realizedPeriod).toBe('year');
-  expect(load('{}').realizedPeriod).toBe('year');
+  expect(load('{"realizedPeriod":"month"}').realizedPeriod).toBe('MTD');
+  expect(load('{"realizedPeriod":"today"}').realizedPeriod).toBe('1W');
+  expect(load('{"realizedPeriod":"year"}').realizedPeriod).toBe('YTD');
+  expect(load('{"realizedPeriod":"3Q","taxIncomePeriod":"MTD","taxPayPeriod":"2M"}')).toMatchObject({ realizedPeriod: '3Q', taxIncomePeriod: 'MTD', taxPayPeriod: '2M' });
+  expect(load('{"taxIncomePeriod":"x"}')).toMatchObject({ taxIncomePeriod: 'YTD', taxPayPeriod: 'YTD' });
+  expect(load('{"realizedPeriod":"week"}').realizedPeriod).toBe('YTD');
+  expect(load('{}').realizedPeriod).toBe('YTD');
   expect(load('{"closedFrame":"year:2025","closedFrom":"2026-01-02","closedTo":"2026-02-03"}')).toMatchObject({ closedFrame: 'year:2025', closedFrom: '2026-01-02', closedTo: '2026-02-03' });
   expect(load('{"closedFrame":"week","closedFrom":"x","closedTo":5}')).toMatchObject({ closedFrame: 'ytd', closedFrom: '', closedTo: '' });
   expect(load('{"closedPeriod":"today"}').closedFrame).toBe('ytd'); // the old saved choice is dropped

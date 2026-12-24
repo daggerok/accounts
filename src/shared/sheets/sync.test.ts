@@ -8,7 +8,7 @@ import { mergeDatasets } from '../model';
 import { SheetsClient, SheetsError } from './client';
 import { fakeSheets } from './fake-sheets';
 import { CLOSES_CELL_CHARS, DATA_SETS, SET_TABS, balanceRows, closeRows, closesFromRows, betaRows, betasFromRows, rangeRows, rangesFromRows, candleRows, candlesFromRows, changedSets, readSets, datasetFromTabs, dayOf, fingerprint, parseSignal, positionRows, pushPositions, pushWorkforce, syncedRows, txnStoreFromTabs } from './sync';
-import { ACCOUNTS, ADP_BALANCES, ADP_DAILY, ADP_TRANSACTIONS, BALANCES, BETAS, POSITIONS, PRICE_CANDLES, PRICE_CLOSES, PRICE_RANGES, TAB_NAMES, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED, WORKFORCE_STATEMENTS } from './tabs';
+import { ACCOUNTS, ADP_BALANCES, ADP_DAILY, ADP_TRANSACTIONS, BALANCES, BETAS, POSITIONS, PRICE_CANDLES, PRICE_CLOSES, PRICE_RANGES, TAB_NAMES, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED, WORKFORCE_DEDUCTIONS, WORKFORCE_STATEMENTS } from './tabs';
 import { sheetFields } from '../position-fields';
 import { addDays } from '../dates';
 import { taxSummaryRows, type TaxSummary } from '../tax-summary';
@@ -46,6 +46,7 @@ test('rows of the fidelity_* tabs round-trip and keep account numbers as text', 
   expect(TAB_NAMES).toContain('adp_workforce_pay');
   expect(TAB_NAMES).toContain('adp_workforce_w2');
   expect(TAB_NAMES).toContain('adp_workforce_statements');
+  expect(TAB_NAMES).toContain('adp_workforce_deductions');
   expect(ADP_BALANCES.columns).toEqual(['date', 'fund_name', 'quantity', 'price', 'balance']);
   const adp = { date: '2026-10-09', payDate: '2026-10-09', fund: 'DEMO FUND', type: 'Contribution - Employee Roth 401k', kind: 'contribution' as const, source: 'roth' as const, quantity: 2.5, price: 20, net: 50 };
   expect(ADP_TRANSACTIONS.columns).toEqual(['date', 'pay_date', 'fund_name', 'transaction_type', 'category', 'source', 'quantity', 'price', 'net_amount']);
@@ -407,8 +408,11 @@ test('an old tab row with extra keys in fields still reads with both keys', () =
   expect(POSITIONS.fromRow(row)!.fields).toEqual({ volume: 10, meta_row_id: 7 });
 });
 
-test('workforce: the pay statements are its third tab, printed without the run time, written and read back', async () => {
-  expect(SET_TABS.workforce).toEqual(['adp_workforce_pay', 'adp_workforce_w2', 'adp_workforce_statements']);
+test('workforce: the pay statements are its third tab, the deduction lines its fourth, printed without the run time, written and read back', async () => {
+  expect(SET_TABS.workforce).toEqual(['adp_workforce_pay', 'adp_workforce_w2', 'adp_workforce_statements', 'adp_workforce_deductions']);
+  expect(WORKFORCE_DEDUCTIONS.columns).toEqual(['tax_year', 'span', 'pay_date', 'statement_order', 'category', 'deduction_name', 'pre_tax', 'amount']);
+  const dental = { year: '2026', span: 'paycheck' as const, payDate: '2026-12-18', order: 0, category: 'Benefits', name: 'Ts Dental', pretax: true, amount: 10 };
+  expect(WORKFORCE_DEDUCTIONS.fromRow(WORKFORCE_DEDUCTIONS.toRow(dental))).toEqual(dental);
   expect(WORKFORCE_STATEMENTS.columns).toEqual(['pay_date', 'statement_order', 'gross_wages', 'pretax_401k', 'other_pretax', 'taxes']);
   expect(WORKFORCE_STATEMENTS.fromRow(WORKFORCE_STATEMENTS.toRow(SIX[0]!))).toEqual(SIX[0]!);
   const print = (workforce: typeof SIX_STORE) => fingerprint('workforce', { ds: null, store: null, workforce })!;
@@ -417,9 +421,11 @@ test('workforce: the pay statements are its third tab, printed without the run t
   const writes: Array<[string, number]> = [];
   const counting = { writeAll: async (spec: { name: string }, rows: unknown[]) => { writes.push([spec.name, rows.length]); return { written: rows.length }; } } as unknown as SheetsClient;
   await pushWorkforce(counting, SIX_STORE, () => {});
-  expect(writes).toEqual([['adp_workforce_pay', 1], ['adp_workforce_w2', 0], ['adp_workforce_statements', 6]]);
+  expect(writes).toEqual([['adp_workforce_pay', 1], ['adp_workforce_w2', 0], ['adp_workforce_statements', 6], ['adp_workforce_deductions', 0]]);
   const reading = { readMany: async (specs: Array<{ name: string }>) => specs.map((s) => [s.name]) } as unknown as SheetsClient;
-  expect((await readSets(reading, ['workforce'])).workforceStatements).toEqual(['adp_workforce_statements'] as never);
+  const read = await readSets(reading, ['workforce']);
+  expect(read.workforceStatements).toEqual(['adp_workforce_statements'] as never);
+  expect(read.workforceDeductions).toEqual(['adp_workforce_deductions'] as never);
 });
 
 test('closed positions: the realized set is the last, writes its two tabs, prints without the run time and reads back', async () => {

@@ -10,19 +10,20 @@ import { DASH, maskAccount, qty, signedUsd, siteDate, tone, usd } from '../app/f
 import { t } from '../app/i18n';
 import { setPrefs } from '../app/prefs';
 import type { PulseMark } from '../app/pulse';
-import { realizedTotals, realizedView, type LotRow, type RealizedRow, type RealizedView } from '../app/realized-view';
-import { animate } from './animate';
+import { realizedFirst, realizedTotals, realizedView, type LotRow, type RealizedRow, type RealizedView } from '../app/realized-view';
 import { Card } from './Card';
 import { Empty } from './Empty';
 import { QualifiedTag } from './QualifiedTag';
-import { RealizedPeriodPills, realizedEmpty } from './realized-parts';
+import { shownScale } from '../app/tax-periods';
+import { TaxScale, rangeWords } from './PeriodScale';
+import { realizedEmpty } from './realized-parts';
 import type { HeadColumn } from './TypedHead';
 import { usePrefs, useStore } from './useStore';
 import { ZoomTable } from './ZoomTable';
 import { TickerText } from './TickerText';
 import { useMemoWords } from './memoWords';
 
-// The Realized gains card of the Taxes page (plan closed-positions, owner 2026-12-18): what was sold in the year, the
+// The Realized gains card of the Taxes page (plan closed-positions, owner 2026-12-18): what was sold in a period, the
 // short-term and the long-term gain of each taxable account, one not-taxable number for a Roth or another sheltered
 // account, checked against Fidelity's tax summary; ⤢ opens every closed position with its lots. The numbers come from
 // app/realized-view.ts; this file only draws
@@ -40,20 +41,26 @@ const ShelterTag = ({ shelter }: { shelter: Shelter }) => <QualifiedTag text={sh
 export function RealizedCard({ accounts, year, today, summary, mark }: { accounts: Account[]; year: string; today: string; summary?: TaxSummary; mark: (...parts: unknown[]) => PulseMark }) {
   const store = useStore(realized);
   const { realizedPeriod } = usePrefs('realizedPeriod');
-  const view = useMemo(() => realizedView(store, accounts, year, realizedPeriod, today, summary), [store, accounts, year, realizedPeriod, today, summary]);
-  const pills = <RealizedPeriodPills value={view.period} year={year} today={today} onChange={(p) => animate(() => setPrefs({ realizedPeriod: p }))} />;
+  const first = useMemo(() => realizedFirst(store, accounts, year), [store, accounts, year]);
+  const period = shownScale(realizedPeriod, first, year, today);
+  const view = useMemo(() => realizedView(store, accounts, year, period, today, summary), [store, accounts, year, period, today, summary]);
+  const scale = <TaxScale value={realizedPeriod} first={first} year={year} today={today} onChange={(p) => setPrefs({ realizedPeriod: p })} />;
   const empty = realizedEmpty(view, year);
   return (
-    <Card id="tax-realized" title={t('Realized gains')} titleHint={t('What you closed in the year: Fidelity\'s closed positions and their lots')}
-      pulse={mark(view.taxable.total, view.sheltered.total, view.rows.length)} tools={pills} expand={<RealizedTable view={view} />}>
+    <Card id="tax-realized" title={t('Realized gains')} titleHint={t("What you sold in the period: Fidelity's closed positions and their lots. The sales of today alone: page Closed, Timeframe Today")}
+      pulse={mark(view.taxable.total, view.sheltered.total, view.rows.length)} lead={scale} expand={<RealizedTable view={view} />}>
+      <p className={`text-xs ${QUIET}`} data-realized-range>{rangeWords(view.from, view.to)}</p>
+      {/* a period that reaches into a year not read: said, never shown as if it were whole */}
+      {first !== null && view.from !== '' && first > view.from && <p className={`text-xs ${WARN}`} data-realized-short>{t('Closed positions are not read for all of this period')}</p>}
       {empty ? <Empty text={empty} name="tax-realized" /> : <RealizedBody view={view} />}
+      {view.undated > 0 && <p className={`text-xs ${QUIET}`} data-realized-undated>{t('{n} positions have no lots, so no sold date: they count only in YTD and All', { n: view.undated })}</p>}
     </Card>
   );
 }
 
 function RealizedBody({ view }: { view: RealizedView }) {
   const { taxable, sheltered, check } = view;
-  const washLines = view.period === 'year' ? taxable.lines.filter((l) => Math.abs(l.washShort ?? 0) + Math.abs(l.washLong ?? 0) > 0) : [];
+  const washLines = taxable.lines.filter((l) => Math.abs(l.washShort ?? 0) + Math.abs(l.washLong ?? 0) > 0); // whole years only
   const many = taxable.lines.length > 1;
   return (
     <>

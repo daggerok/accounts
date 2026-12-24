@@ -27,7 +27,7 @@ import { SCREENS_SYNCED_KEY, asBefore, asDrafts, asOwn, ownPatch, type OwnScreen
 import { parseTree, type FilterGroupNode } from '../../shared/filter-tree';
 import { oneOf } from '../../shared/one-of';
 import { asClosedDate, asClosedFrame } from './closed-trader';
-import { asRealizedPeriod, type RealizedPeriod } from './realized-view';
+import { asScalePeriod, type ScalePeriod } from './tax-periods';
 import { migrateGroupNames } from './column-groups';
 
 // the reports of the Fidelity Reports page (owner 2026-12-01: Watchlist, then Dividends)
@@ -121,8 +121,10 @@ export interface Prefs {
   fundamentalsStock: boolean;
   // the tax year of the Fidelity Taxes page ('' = the newest Fidelity has; app/taxes-page.ts shownYear)
   taxYear: string;
-  // the period of the Realized gains card of the Taxes page (app/realized-view.ts)
-  realizedPeriod: RealizedPeriod;
+  // the period of each Taxes card that has one, its own choice (app/tax-periods.ts): Realized gains, Income, ADP Workforce pay
+  realizedPeriod: ScalePeriod;
+  taxIncomePeriod: ScalePeriod;
+  taxPayPeriod: ScalePeriod;
   // the Closed page (owner 2026-12-19): its own timeframe (Trader+ list, default YTD) and the custom range, apart from the card of Taxes
   closedFrame: string; // Trader+ timeframe (app/closed-trader.ts)
   closedFrom: string;
@@ -137,7 +139,7 @@ export interface Prefs {
   totalAtBottom: boolean; // Positions: the account total as a row under each account; off (default) = in the account's header row (app/account-total.ts)
 }
 
-export const DEFAULT_PREFS: Prefs = { scope: [ROOT], tab: 'summary', navV: 2, sort: { key: 'marketCap', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), buySeen: [], columnsV: 21, columns: [], period: '1Y', views: {}, tables: {}, allocTab: {}, ratingParams: DEFAULT_PARAMS, moversBy: 'pct', rangeBy: 'pct', rangeOf: 'all', moversOf: 'all', incomeOf: 'all', closedOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', positionsOf: 'all', tradedToday: false, screensOwn: [], screenBefore: null, screenDrafts: {}, screenShared: null, screenPick: [], screenOp: 'AND', screenTree: null, activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'MTD', dividendsWhen: 'upcoming', dividendsPastWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', mixPeriod: '1Y', balanceChart: {}, summaryView: 'combined', adpActivityPeriod: asActivityPeriod(undefined), fundamentalsView: 'page', fundamentalsIntervals: ['D'], fundamentalsBefore: [], fundamentalsSplit: {}, tvShield: true, noticesAt: 'top-right', fundamentalsOpen: '', fundamentalsStock: false, taxYear: '', realizedPeriod: 'year', closedFrame: 'ytd', closedFrom: '', closedTo: '', noticesFilter: 'all', columnGroupsClosed: [], sweepNotices: false, trCheck: false, ratingTuning: false, totalAtBottom: false, grandTotal: 'bottom' };
+export const DEFAULT_PREFS: Prefs = { scope: [ROOT], tab: 'summary', navV: 2, sort: { key: 'marketCap', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), buySeen: [], columnsV: 21, columns: [], period: '1Y', views: {}, tables: {}, allocTab: {}, ratingParams: DEFAULT_PARAMS, moversBy: 'pct', rangeBy: 'pct', rangeOf: 'all', moversOf: 'all', incomeOf: 'all', closedOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', positionsOf: 'all', tradedToday: false, screensOwn: [], screenBefore: null, screenDrafts: {}, screenShared: null, screenPick: [], screenOp: 'AND', screenTree: null, activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'MTD', dividendsWhen: 'upcoming', dividendsPastWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', mixPeriod: '1Y', balanceChart: {}, summaryView: 'combined', adpActivityPeriod: asActivityPeriod(undefined), fundamentalsView: 'page', fundamentalsIntervals: ['D'], fundamentalsBefore: [], fundamentalsSplit: {}, tvShield: true, noticesAt: 'top-right', fundamentalsOpen: '', fundamentalsStock: false, taxYear: '', realizedPeriod: 'YTD', taxIncomePeriod: 'YTD', taxPayPeriod: 'YTD', closedFrame: 'ytd', closedFrom: '', closedTo: '', noticesFilter: 'all', columnGroupsClosed: [], sweepNotices: false, trCheck: false, ratingTuning: false, totalAtBottom: false, grandTotal: 'bottom' };
 export const KEY = 'accounts.prefs';
 
 /** what a table remembers (ui/useTypedTable.ts) */
@@ -248,7 +250,9 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
       fundamentalsOpen: typeof p.fundamentalsOpen === 'string' ? p.fundamentalsOpen.slice(0, 24) : '',
       fundamentalsStock: p.fundamentalsStock === true,
       taxYear: typeof p.taxYear === 'string' && /^\d{4}$/.test(p.taxYear) ? p.taxYear : '',
-      realizedPeriod: asRealizedPeriod(p.realizedPeriod),
+      realizedPeriod: asScalePeriod(p.realizedPeriod),
+      taxIncomePeriod: asScalePeriod(p.taxIncomePeriod),
+      taxPayPeriod: asScalePeriod(p.taxPayPeriod),
       closedFrame: asClosedFrame(p.closedFrame),
       closedFrom: asClosedDate(p.closedFrom),
       closedTo: asClosedDate(p.closedTo),

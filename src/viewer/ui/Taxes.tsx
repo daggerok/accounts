@@ -4,13 +4,17 @@ import type { Account, Dataset } from '../../shared/model';
 import { rulesFor } from '../../shared/tax-rules-2026';
 import type { TypedColumn } from '../../shared/typed-columns';
 import { t } from '../app/i18n';
+import { earliestDay } from '../app/activity';
 import { setPrefs } from '../app/prefs';
 import { pulseKey, type PulseMark } from '../app/pulse';
 import { payOfYear } from '../../shared/adp/workforce';
-import { transactions, workforce } from '../app/data';
+import { realized, transactions, workforce } from '../app/data';
+import { realizedFirst, realizedView } from '../app/realized-view';
+import { periodIncome, type PeriodIncomeKey, type PeriodIncomeRow } from '../app/tax-income';
+import { scaleRange, shownScale } from '../app/tax-periods';
+import { taxable } from '../../shared/tax';
 import { household, householdFor } from '../app/tax-household';
-import { qualifiedCheck, shownYear, taxPage, taxYears, type IncomeKey, type IncomeRow, type QualifiedCheck, type RoomRow, type TaxPageView } from '../app/taxes-page';
-import { animate } from './animate';
+import { qualifiedCheck, shownYear, taxPage, taxYears, type QualifiedCheck, type RoomRow, type TaxPageView } from '../app/taxes-page';
 import { BalanceHead, FactRow } from './BalanceHead';
 import { Card } from './Card';
 import { Empty } from './Empty';
@@ -20,7 +24,7 @@ import { PayCard } from './PayTaxes';
 import { RealizedCard } from './RealizedGains';
 import { noteText } from './taxNotes';
 import { TotalTaxCard } from './TotalTax';
-import { Pills } from './Pills';
+import { TaxScale, TaxYearPills, rangeWords } from './PeriodScale';
 import type { HeadColumn } from './TypedHead';
 import { usePrefs, useStore } from './useStore';
 import { ZoomTable } from './ZoomTable';
@@ -30,8 +34,8 @@ import { memoWords } from './memoWords';
 
 // Fidelity Taxes (owner 2026-12-03: "I have a buffer about [amount] but this is exactly info what I want to
 // see on line and constantly updating / calculation on my viewer"): for the year chosen and the taxable accounts of the
-// strip, what the investments add to the household's federal and New Jersey tax, the room left before the next rates
-// and the income as Fidelity's Tax Info page lists it. The numbers come from app/taxes-page.ts, the household from
+// strip, what the investments add to the household's federal and New Jersey tax, the room left before the next tax
+// brackets and the income as Fidelity's Tax Info page lists it, or over a period from the transactions (app/tax-income.ts). The numbers come from app/taxes-page.ts, the household from
 // ⚙️ Settings -> Taxes; this file only draws. An estimate from Fidelity's preliminary numbers, the page says so
 
 // the script that reads Fidelity's tax summary first (userscript 0.1.89)
@@ -40,7 +44,7 @@ const SCRIPT_WITH_SUMMARY = '0.1.89';
 // `pay`: while the scope tree shows the Work leaf, the Total Tax Summary first (ui/TotalTax.tsx) and the ADP Workforce pay
 // of the same year before Room (ui/PayTaxes.tsx); the reference copy of Fidelity Taxes never passes it
 export const Taxes = memoWords(function Taxes({ ds, accounts, pay, today }: { ds: Dataset; accounts: Account[]; pay?: boolean; today: string }) {
-  const pr = usePrefs('taxYear');
+  const pr = usePrefs('taxYear', 'taxIncomePeriod');
   const h = useStore(household);
   const years = useMemo(() => taxYears(ds.taxSummary), [ds.taxSummary]);
   const year = shownYear(years, pr.taxYear);
@@ -60,26 +64,38 @@ export const Taxes = memoWords(function Taxes({ ds, accounts, pay, today }: { ds
     : view.yearRead
       ? t('Fidelity\'s tax summary of {year} has none of the shown accounts yet: open Fidelity Positions once', { year })
       : t('Update the script to {version} and open Fidelity Positions once', { version: SCRIPT_WITH_SUMMARY });
-  // the years as a choice of one, only when Fidelity has more than one (the filing season keeps last year too)
-  const yearPills = years.length > 1
-    ? <Pills items={years} value={year} label={t('Tax year')} labelOf={(y) => y} onChange={(y) => animate(() => setPrefs({ taxYear: y }))} />
-    : undefined;
+  // a tax is counted for a whole year: the cards of a tax have the tax year as their only period
+  const yearPills = <TaxYearPills years={years} year={year} />;
+  // Income: YTD from Fidelity's summary, another period from the transactions and the lots sold
+  const store = useStore(realized);
+  const paidFrom = useMemo(() => earliestDay(txns?.rows ?? [], new Set(accounts.filter(taxable).map((a) => a.number))), [txns, accounts]);
+  const incomePeriod = shownScale(pr.taxIncomePeriod, paidFrom, year, today);
+  const income = useMemo(() => {
+    if (incomePeriod === 'YTD') return null;
+    const { from, to } = scaleRange(incomePeriod, year, today);
+    return { from, to, ...periodIncome(txns?.rows, realizedView(store, accounts, year, incomePeriod, today), realizedFirst(store, accounts, year), accounts, from, to) };
+  }, [incomePeriod, year, today, txns, store, accounts]);
+  const incomeColumns = income ? income.columns : view.columns.map((c) => c.account);
+  const incomeRows = income ? income.rows : view.rows;
+  const incomeEmpty = !income ? empty : view.taxableShown === 0 ? empty : income.read ? null : t('No transactions read yet: open Fidelity Positions once');
   return (
     // the space between cards equals the space from the screen edge to the navbar, as on Summary
     <div data-taxes={year}>
     <SummaryColumns ends={TAX_COLUMN_ENDS} page="tax-columns">
-      {pay && <Placed id="total"><TotalTaxCard ds={ds} accounts={accounts} year={year} /></Placed>}
+      {pay && <Placed id="total"><TotalTaxCard ds={ds} accounts={accounts} year={year} years={years} /></Placed>}
       <Placed id="added"><Card id="tax-added" titleHint={t("What the investments add to the household's federal and New Jersey tax of the year, the effective rate and the rates of the next dollar. An estimate from Fidelity's preliminary numbers; set the household in Settings, Taxes")} pulse={mark(view.tax?.total, view.tax?.nextDollar.shortTerm)} title={t('Tax added by the investments')} tools={yearPills}>
         {empty ? <Empty text={empty} name="tax-added" /> : <TaxAdded view={view} />}
       </Card></Placed>
       <Placed id="realized"><RealizedCard accounts={accounts} year={year} today={today} summary={ds.taxSummary} mark={mark} /></Placed>
-      <Placed id="income"><Card id="tax-income" titleHint={t("The taxable income of the year as Fidelity's Tax Info page lists it: dividends, interest and gains. The expand icon splits it by account")} pulse={mark(view.rows.map((r) => r.total))} title={t('Income')} expand={<IncomeTable view={view} />}>
-        {empty && <Empty text={empty} name="tax-income" />}
-        <IncomeList view={view} />
-        {check && <QualifiedLine check={check} />}
+      <Placed id="income"><Card id="tax-income" titleHint={t("The taxable income: dividends, interest and gains. YTD: as Fidelity's Tax Info page lists it; another period: from the transactions by the day paid and the lots sold. The expand icon splits it by account")} pulse={mark(incomePeriod, incomeRows.map((r) => r.total))} title={t('Income')}
+        lead={<TaxScale value={pr.taxIncomePeriod} first={paidFrom} year={year} today={today} onChange={(p) => setPrefs({ taxIncomePeriod: p })} />} expand={<IncomeTable year={year} columns={incomeColumns} rows={incomeRows} />}>
+        {income && <p className="text-xs text-muted" data-income-range>{t('By the day paid, from the transactions; the 1099 boxes are the YTD view')}. {rangeWords(income.from, income.to)}</p>}
+        {incomeEmpty && <Empty text={incomeEmpty} name="tax-income" />}
+        {incomeRows.length > 0 && <IncomeList year={year} rows={incomeRows} />}
+        {!income && check && <QualifiedLine check={check} />}
       </Card></Placed>
-      {pay && <Placed id="pay"><PayCard year={year} /></Placed>}
-      <Placed id="room"><Card id="tax-room" titleHint={t('How much more income fits before the next tax rate or line starts. Use it before selling or converting')} pulse={mark(view.room.map((r) => r.left))} title={t('Room before the next rate')}>
+      {pay && <Placed id="pay"><PayCard year={year} today={today} /></Placed>}
+      <Placed id="room"><Card id="tax-room" titleHint={t('How much more income fits before the next line. Two lines are tax brackets: the federal 22% one and the next New Jersey one. The third is not a bracket of its own: up to that income qualified dividends and long-term gains pay 0%, above it {rate}. Use it before selling or converting', { rate: rate(rulesFor(year).rules.federal.preferential[1]?.rate) })} pulse={mark(view.room.map((r) => r.left))} title={t('Room before the next tax bracket')} tools={yearPills}>
         {empty ? <Empty text={empty} name="tax-room" /> : <Room rows={view.room} />}
       </Card></Placed>
     </SummaryColumns>
@@ -165,13 +181,14 @@ function QualifiedLine({ check }: { check: QualifiedCheck }) {
 }
 
 // the names of the Income lines, their tooltip and, where it matters, a short hint under the line
-const INCOME_WORDS = (year: string): Record<IncomeKey, { name: string; hint: string; note?: string }> => {
+const INCOME_WORDS = (year: string): Record<PeriodIncomeKey, { name: string; hint: string; note?: string }> => {
   const f = rulesFor(year).rules.federal;
   const limit = usd0(f.capitalLossLimit);
   return {
     ordinaryDividends: { name: t('Ordinary dividends'), hint: t('1099-DIV box 1a: qualified and non-qualified together') },
     qualified: { name: t('Qualified'), hint: t('1099-DIV box 1b: taxed at 0, 15 or 20% federally, as ordinary income by New Jersey'), note: t('Only when the shares were held more than 60 days of the 121 around the ex-date') },
     nonQualified: { name: t('Non-qualified'), hint: t('Taxed as ordinary income') },
+    unmarked: { name: t('Not marked yet'), hint: t('Dividends the tax info of Fidelity does not list yet as qualified or non-qualified') },
     capGainDistributions: { name: t('Capital gain distributions'), hint: t('1099-DIV box 2a: long-term, whatever the holding period') },
     interest: { name: t('Interest'), hint: t('1099-INT box 1: ordinary income, federal and New Jersey') },
     treasuryInterest: { name: t('Treasury interest'), hint: t('1099-INT box 3: U.S. Treasury interest, federal only'), note: t('Not taxed by New Jersey') },
@@ -185,16 +202,19 @@ const INCOME_WORDS = (year: string): Record<IncomeKey, { name: string; hint: str
   };
 };
 const QUIET = 'text-slate-400 dark:text-slate-500';
+/** why a line of a period has no number */
+const noNumber = (key: PeriodIncomeKey): string => (key === 'shortTerm' || key === 'longTerm' ? t('Closed positions are not read for all of this period') : t('Fidelity gives this line for the whole tax year only: pick YTD'));
+const quietRow = (total: number | null): boolean => total === null || total === 0;
 
 /** the lines like Fidelity's Tax Info page: the sums of the shown accounts, a zero line dimmed but kept */
-function IncomeList({ view }: { view: TaxPageView }) {
-  const words = INCOME_WORDS(view.year);
+function IncomeList({ year, rows }: { year: string; rows: readonly PeriodIncomeRow[] }) {
+  const words = INCOME_WORDS(year);
   return (
     <div className="flex flex-col divide-y divide-slate-100 text-sm dark:divide-slate-800" data-tax-income>
-      {view.rows.map((r) => {
+      {rows.map((r) => {
         const w = words[r.key];
         return (
-          <div key={r.key} className={`py-1.5 ${r.sub ? 'pl-4' : ''} ${r.total === 0 ? QUIET : ''}`} title={w.hint} data-income-line={r.key} data-zero={r.total === 0 ? '' : undefined}>
+          <div key={r.key} className={`py-1.5 ${r.sub ? 'pl-4' : ''} ${quietRow(r.total) ? QUIET : ''}`} title={r.total === null ? noNumber(r.key) : w.hint} data-income-line={r.key} data-zero={r.total === 0 ? '' : undefined}>
             <div className="flex items-baseline justify-between gap-3">
               <span className={`min-w-0 ${r.sub ? 'text-xs' : ''}`}>{w.name}</span>
               <span className={`num whitespace-nowrap ${r.sub ? 'text-xs' : ''}`}>{usd(r.total)}</span>
@@ -208,17 +228,17 @@ function IncomeList({ view }: { view: TaxPageView }) {
 }
 
 /** ⤢: the same lines with an account a column and the Total last */
-function IncomeTable({ view }: { view: TaxPageView }) {
-  const words = INCOME_WORDS(view.year);
-  const cols: (TypedColumn<IncomeRow> & HeadColumn)[] = [
+function IncomeTable({ year, columns, rows }: { year: string; columns: readonly Account[]; rows: PeriodIncomeRow[] }) {
+  const words = INCOME_WORDS(year);
+  const cols: (TypedColumn<PeriodIncomeRow> & HeadColumn)[] = [
     { key: 'line', label: t('Line'), text: (r) => words[r.key].name },
-    ...view.columns.map((c, i): TypedColumn<IncomeRow> & HeadColumn => ({ key: `a${i}`, label: c.account.name, hint: maskAccount(c.account.number), text: (r) => usd(r.byAccount[i]), value: (r) => r.byAccount[i], right: true })),
+    ...columns.map((a, i): TypedColumn<PeriodIncomeRow> & HeadColumn => ({ key: `a${i}`, label: a.name, hint: maskAccount(a.number), text: (r) => usd(r.byAccount[i]), value: (r) => r.byAccount[i], right: true })),
     { key: 'total', label: t('Total'), text: (r) => usd(r.total), value: (r) => r.total, right: true },
   ];
   return (
-    <ZoomTable cols={cols} rows={view.rows} name="tax-income-table" className="w-full whitespace-nowrap text-sm"
+    <ZoomTable cols={cols} rows={rows} name="tax-income-table" className="w-full whitespace-nowrap text-sm"
       row={(r) => (
-        <tr key={r.key} data-row-key={r.key} className={`border-t border-slate-100 dark:border-slate-800 [&>td]:px-2 [&>td]:py-1.5 ${r.total === 0 ? QUIET : ''}`} title={words[r.key].hint}>
+        <tr key={r.key} data-row-key={r.key} className={`border-t border-slate-100 dark:border-slate-800 [&>td]:px-2 [&>td]:py-1.5 ${quietRow(r.total) ? QUIET : ''}`} title={r.total === null ? noNumber(r.key) : words[r.key].hint}>
           <td className={r.sub ? '!pl-6' : ''}>{words[r.key].name}</td>
           {r.byAccount.map((v, i) => <td key={i} className="num text-right">{usd(v)}</td>)}
           <td className="num text-right font-semibold">{usd(r.total)}</td>

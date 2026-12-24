@@ -3,8 +3,8 @@
 // The ADP Workforce pay under the scope tree: the Work leaf, its years, the lines of the pay card. Made-up amounts only
 import { expect, test } from 'bun:test';
 import type { PayYear, WorkforceStore } from '../../shared/adp/workforce';
-import { SIX_STORE, SIX_YEAR } from '../../shared/fixtures/pay-six';
-import { federalWages, hasPay, njWages, payView, payYears, sumUsd, taxNamesOf } from './pay-taxes';
+import { PAY_LINES, SIX_STORE, SIX_YEAR } from '../../shared/fixtures/pay-six';
+import { federalWages, hasPay, njWages, payFirst, payView, payYears, sumUsd, taxNamesOf } from './pay-taxes';
 
 const year = (y: string, taxes: Record<string, number>): PayYear => ({
   year: y, lastPayDate: `${y}-11-28`, payDates: 24, readPayDate: `${y}-11-28`, wages: 1000.1, federalTax: 0, socialSecurityTax: 0, medicareTax: 0,
@@ -42,8 +42,8 @@ test('the pay card of a year: wages like box 1 and 16, the taxes by kind, the 40
   // 0.2 + 0.2 + 0.1 + 0.3 + 0.05 in floats is 0.8500000000000001
   expect(v.taxTotal).toBe(0.85);
   expect(v.adpTaxTotal).toBe(0.85);
-  expect(v.deductions).toEqual([{ key: 'pretax401k', amount: 100.2, share: 58.63 }, { key: 'roth401k', amount: 50.3, share: 29.43 }, { key: 'otherPretax', amount: 20.4, share: 11.94 }]);
-  expect(v.retirementTotal).toBe(170.9);
+  expect(v.retirement).toEqual([{ key: 'pretax401k', amount: 100.2, share: 66.58 }, { key: 'roth401k', amount: 50.3, share: 33.42 }]);
+  expect(v.retirementTotal).toBe(150.5);
   expect(sumUsd([0.1, 0.2])).toBe(0.3);
 });
 
@@ -79,5 +79,44 @@ test('federal and New Jersey wages from cents', () => {
 
 test('a year with no statement: no lines, the W-2s of that year only', () => {
   const v = payView(store([year('2026', {})], [{ year: '2025', form: 'W-2', jurisdiction: 'Federal', amount: 10, label: 'Wages', asOf: '' }]), '2025');
-  expect([v.pay, v.wages, v.taxes, v.taxTotal, v.deductions, v.w2.map((w) => w.year)]).toEqual([null, [], [], 0, [], ['2025']]);
+  expect([v.pay, v.wages, v.taxes, v.taxTotal, v.benefits, v.w2.map((w) => w.year)]).toEqual([null, [], [], 0, [], ['2025']]);
+});
+
+const DAY = '2026-12-24';
+const amounts = (period: Parameters<typeof payView>[2], today = DAY) => {
+  const v = payView(PAY_LINES, '2026', period, today);
+  return [v.payDates, ...v.wages.map((w) => w.amount), v.retirementTotal, v.benefitsTotal];
+};
+
+test('the pay of a period: the paychecks by pay date, YTD the year itself', () => {
+  expect(amounts('1W')).toEqual([1, 3_000, 2_610, 2_700, 400, 93]);
+  expect(amounts('MTD')).toEqual([2, 6_000, 5_220, 5_400, 800, 186]);
+  expect(amounts('2M')).toEqual([3, 9_000, 7_830, 8_100, 1_200, 279]);
+  expect(amounts('YTD')).toEqual([3, 9_000, 7_830, 8_100, 1_200, 279]);
+  const m = payView(PAY_LINES, '2026', 'MTD', DAY);
+  expect([m.taxTotal, m.adpTaxTotal, m.benefitsOk, m.unread, m.extra, m.w2, m.periodsOk]).toEqual([800, 800, true, null, [], [], null]);
+  expect(m.retirement.map((x) => x.share)).toEqual([75, 25]);
+  expect(m.benefits.map((b) => [b.name, b.amount, b.share, b.back])).toEqual([['Medical', 150, 80.65, false], ['Ts Dental', 20, 10.75, false], ['Ts Vision', 10, 5.38, false], ['Life After Tax', 6, 3.23, false], ['Reimbursement', -25, null, true]]);
+  const none = payView(PAY_LINES, '2026', '1W', '2026-12-31');
+  expect([none.pay, none.payDates, none.tracked]).toEqual([null, 0, true]);
+});
+
+test('names not read yet: the old sum is one line in the total, the Roth of a paycheck is not known', () => {
+  const y = payView(SIX_STORE, '2026');
+  expect([y.notSplit, y.notSplitShare, y.benefitsTotal, y.retirementTotal, y.benefitsOk]).toEqual([600, 100, 600, 2_900, null]);
+  expect(y.retirement.map((x) => x.share)).toEqual([100, 0]);
+  const m = payView(SIX_STORE, '2026', 'MTD', '2026-03-31');
+  expect([m.payDates, m.notSplit, m.retirementTotal, m.retirement[1]!.amount]).toEqual([2, 200, null, null]);
+});
+
+test('All sums the years up to the chosen one; a period says how many pay dates are read', () => {
+  const y25 = { ...PAY_LINES.years[0]!, year: '2025', lastPayDate: '2025-12-19', readPayDate: '2025-12-19', taxes: {}, federalTax: 1_000 };
+  const two: WorkforceStore = { ...PAY_LINES, years: [PAY_LINES.years[0]!, y25] };
+  const all = payView(two, '2026', 'All', DAY);
+  expect([all.payDates, all.pay!.wages, all.pay!.federalTax, all.retirementTotal, all.benefitsTotal, all.benefits.length]).toEqual([6, 18_000, 2_200, 2_400, 558, 5]);
+  expect(payView(two, '2025', 'All', DAY).pay!.wages).toBe(9_000);
+  expect(payView(two, '2026', '1Y', DAY).unread).toEqual({ read: 3, of: 6 });
+  expect([payFirst(PAY_LINES, '2026'), payFirst(two, '2026'), payFirst(two, '2025'), payFirst(null, '2026')]).toEqual(['2026-01-01', '2026-01-01', null, null]);
+  const read = { ...two, statements: PAY_LINES.statements!.concat(PAY_LINES.statements!.map((s) => ({ ...s, payDate: s.payDate.replace('2026', '2025') }))) };
+  expect(payFirst(read, '2026')).toBe('2025-01-01');
 });

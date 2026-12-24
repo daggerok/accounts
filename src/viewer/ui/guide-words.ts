@@ -214,10 +214,11 @@ export function guideTopics(): GuideTopic[] {
       id: 'taxes',
       title: t('Taxes'),
       body: [
-        t('For the year chosen and the taxable accounts shown: the tax the investments add to the household, the room left before the next rate and the income as the Tax Info of Fidelity lists it. The household is set in ⚙️ Settings, Taxes; the wages can come from the ADP pay statements. An estimate from the preliminary numbers of Fidelity'),
+        t('For the year chosen and the taxable accounts shown: the tax the investments add to the household, the room left before the next tax bracket and the income as the Tax Info of Fidelity lists it. A tax is counted for a whole tax year, so these cards have the tax year as their only period. The household is set in ⚙️ Settings, Taxes; the wages can come from the ADP pay statements. An estimate from the preliminary numbers of Fidelity'),
         t('With Work shown, the Total Tax Summary comes first: the household\'s federal and New Jersey income tax of the year on the wages and the investments shown, minus the ADP and Fidelity withholding and the child tax credit, as owed or refund at filing, for the year so far and for the full year (the pay and its withholding carried on to December 31 by the pay dates read, the investments as they are)'),
-        t('With Work shown, the ADP Workforce pay of the year so far: the gross wages, the federal and New Jersey wages, each tax withheld (federal and New Jersey income tax, Social Security, Medicare, the New Jersey payroll taxes), the pre-tax and Roth 401(k), the other pre-tax money and the W-2s'),
-        t('Realized gains: what you sold in the year, short-term and long-term per taxable account; Roth and other sheltered accounts show one number that is not taxed. ⤢ opens every closed position with its lots'),
+        t('With Work shown, the ADP Workforce pay of the year so far: the gross wages, the federal and New Jersey wages, each tax withheld (federal and New Jersey income tax, Social Security, Medicare, the New Jersey payroll taxes), Retirement (the pre-tax and Roth 401(k)), Benefits (medical, dental, vision and every other deduction by the name ADP gives it) with totals and shares, and the W-2s'),
+        t('Realized gains, Income and ADP Workforce pay each have a period of their own: 1W, 2W, 3W, MTD, 4W/1M, 2M, QTD, 3M/1Q, 6M/2Q, 9M/3Q, YTD, 1Y, 2Y, 3Y, 5Y and All, the shortest first on the day. YTD shows the yearly numbers of Fidelity and ADP; another period sums the lots by the day sold, the transactions by the day paid and the paychecks by pay date. A year period the data does not cover yet is dimmed, its tooltip says from which day the data is read'),
+        t('Realized gains: what you sold in the period, short-term and long-term per taxable account; Roth and other sheltered accounts show one number that is not taxed. ⤢ opens every closed position with its lots'),
       ],
     },
     {

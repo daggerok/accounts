@@ -22,12 +22,12 @@ import { DATASET_VERSION, parseDataset, type Account, type Dataset } from '../mo
 import { nyDay } from '../dates';
 import type { Txn, TxnStore } from '../transactions';
 import type { AdpBalance, AdpStore, AdpTxn } from '../adp/mykplan';
-import type { PayStatement, PayYear, W2, WorkforceStore } from '../adp/workforce';
+import { deductionRows, type PayStatement, type PayYear, type W2, type WorkforceDeductionRow, type WorkforceStore } from '../adp/workforce';
 import { statusOf, type ChunkPrint, type SheetsClient } from './client';
 import type { Cell, TabSpec } from './tabs';
 import { planUpsert } from './upsert-rows';
 import { sheetFields } from '../position-fields';
-import { ACCOUNTS, ADP_BALANCES, ADP_DAILY, ADP_TRANSACTIONS, BALANCES, BETAS, CLOSED_LOTS, CLOSED_POSITIONS, PERFORMANCE, POSITIONS, PRICE_CANDLES, PRICE_CLOSES, PRICE_RANGES, RANGE_COLUMNS, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED, UPDATES, WORKFORCE_PAY, WORKFORCE_STATEMENTS, WORKFORCE_W2, type BalanceRow, type BetaRow, type ClosedLotRow, type ClosedPositionRow, type PositionRow, type PriceCandleRow, type PriceCloseRow, type PriceRangeRow, type TxnSyncedRow, type UpdateRow } from './tabs';
+import { ACCOUNTS, ADP_BALANCES, ADP_DAILY, ADP_TRANSACTIONS, BALANCES, BETAS, CLOSED_LOTS, CLOSED_POSITIONS, PERFORMANCE, POSITIONS, PRICE_CANDLES, PRICE_CLOSES, PRICE_RANGES, RANGE_COLUMNS, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED, UPDATES, WORKFORCE_DEDUCTIONS, WORKFORCE_PAY, WORKFORCE_STATEMENTS, WORKFORCE_W2, type BalanceRow, type BetaRow, type ClosedLotRow, type ClosedPositionRow, type PositionRow, type PriceCandleRow, type PriceCloseRow, type PriceRangeRow, type TxnSyncedRow, type UpdateRow } from './tabs';
 
 // adp: the ADP 401k history, written from a mykplan tab (owner 2026-11-30); taxes: Fidelity's Tax Info YTD summary
 // (owner 2026-12-03; `tax` is the name of the qualified marks' read time, here.ts); workforce: the ADP pay statements
@@ -49,7 +49,7 @@ export const SET_TABS: Record<DataSet, string[]> = {
   adp: [ADP_TRANSACTIONS.name, ADP_BALANCES.name, ADP_DAILY.name],
   performance: [PERFORMANCE.name],
   taxes: [TAX_SUMMARY.name],
-  workforce: [WORKFORCE_PAY.name, WORKFORCE_W2.name, WORKFORCE_STATEMENTS.name],
+  workforce: [WORKFORCE_PAY.name, WORKFORCE_W2.name, WORKFORCE_STATEMENTS.name, WORKFORCE_DEDUCTIONS.name],
   closes: [PRICE_CLOSES.name],
   realized: [CLOSED_POSITIONS.name, CLOSED_LOTS.name],
 };
@@ -162,7 +162,7 @@ export async function pushAdp(client: SheetsClient, adp: AdpStore, log: Log): Pr
   log(`${ADP_DAILY.name}: ${d.written} rows`);
 }
 
-/** workforce: one row per year of the ADP pay statements, one per W-2 and one per statement of the two newest years */
+/** workforce: one row per year of the ADP pay statements, one per W-2, one per statement of the two newest years and one per deduction line */
 export async function pushWorkforce(client: SheetsClient, wf: WorkforceStore, log: Log): Promise<void> {
   const p = await client.writeAll(WORKFORCE_PAY, wf.years);
   log(`${WORKFORCE_PAY.name}: ${p.written} rows`);
@@ -170,6 +170,8 @@ export async function pushWorkforce(client: SheetsClient, wf: WorkforceStore, lo
   log(`${WORKFORCE_W2.name}: ${w.written} rows`);
   const s = await client.writeAll(WORKFORCE_STATEMENTS, wf.statements ?? []);
   log(`${WORKFORCE_STATEMENTS.name}: ${s.written} rows`);
+  const d = await client.writeAll(WORKFORCE_DEDUCTIONS, deductionRows(wf));
+  log(`${WORKFORCE_DEDUCTIONS.name}: ${d.written} rows`);
 }
 
 export const betaRows = (betas: Betas): BetaRow[] => Object.keys(betas).sort().map((symbol) => ({ symbol, ...betas[symbol]! }));
@@ -436,7 +438,7 @@ export function changedSets(sheet: Partial<Record<DataSet, string>>, seen: Parti
 }
 
 /** what the viewer reads back for some sets; a set left out stays undefined */
-interface SheetTabs { accounts?: Account[]; positions?: PositionRow[]; days?: BalanceRow[]; txns?: Txn[]; synced?: TxnSyncedRow[]; betas?: BetaRow[]; ranges?: PriceRangeRow[]; candles?: PriceCandleRow[]; adp?: AdpTxn[]; adpBalances?: AdpBalance[]; adpDaily?: AdpBalance[]; performance?: PerfRow[]; taxes?: TaxSummaryRow[]; workforcePay?: PayYear[]; workforceW2?: W2[]; workforceStatements?: PayStatement[]; closes?: PriceCloseRow[]; realizedPositions?: ClosedPositionRow[]; realizedLots?: ClosedLotRow[] }
+interface SheetTabs { accounts?: Account[]; positions?: PositionRow[]; days?: BalanceRow[]; txns?: Txn[]; synced?: TxnSyncedRow[]; betas?: BetaRow[]; ranges?: PriceRangeRow[]; candles?: PriceCandleRow[]; adp?: AdpTxn[]; adpBalances?: AdpBalance[]; adpDaily?: AdpBalance[]; performance?: PerfRow[]; taxes?: TaxSummaryRow[]; workforcePay?: PayYear[]; workforceW2?: W2[]; workforceStatements?: PayStatement[]; workforceDeductions?: WorkforceDeductionRow[]; closes?: PriceCloseRow[]; realizedPositions?: ClosedPositionRow[]; realizedLots?: ClosedLotRow[] }
 /** the rows of a tab; a tab not created yet (400 "Unable to parse range") reads as empty, other errors surface */
 export async function readTab<T>(client: Pick<SheetsClient, 'readRows'>, spec: TabSpec<T>): Promise<T[]> {
   try {
@@ -459,7 +461,7 @@ export async function readSets(client: Pick<SheetsClient, 'readMany'>, sets: rea
     ranges: sets.includes('ranges') ? take(PRICE_RANGES, PRICE_CANDLES) : -1,
     performance: sets.includes('performance') ? take(PERFORMANCE) : -1,
     taxes: sets.includes('taxes') ? take(TAX_SUMMARY) : -1,
-    workforce: sets.includes('workforce') ? take(WORKFORCE_PAY, WORKFORCE_W2, WORKFORCE_STATEMENTS) : -1,
+    workforce: sets.includes('workforce') ? take(WORKFORCE_PAY, WORKFORCE_W2, WORKFORCE_STATEMENTS, WORKFORCE_DEDUCTIONS) : -1,
     adp: sets.includes('adp') ? take(ADP_TRANSACTIONS, ADP_BALANCES, ADP_DAILY) : -1,
     closes: sets.includes('closes') ? take(PRICE_CLOSES) : -1,
     realized: sets.includes('realized') ? take(CLOSED_POSITIONS, CLOSED_LOTS) : -1,
@@ -473,7 +475,7 @@ export async function readSets(client: Pick<SheetsClient, 'readMany'>, sets: rea
   if (at.ranges >= 0) { out.ranges = got[at.ranges] as PriceRangeRow[]; out.candles = got[at.ranges + 1] as PriceCandleRow[]; }
   if (at.performance >= 0) out.performance = got[at.performance] as PerfRow[];
   if (at.taxes >= 0) out.taxes = got[at.taxes] as TaxSummaryRow[];
-  if (at.workforce >= 0) { out.workforcePay = got[at.workforce] as PayYear[]; out.workforceW2 = got[at.workforce + 1] as W2[]; out.workforceStatements = got[at.workforce + 2] as PayStatement[]; }
+  if (at.workforce >= 0) { out.workforcePay = got[at.workforce] as PayYear[]; out.workforceW2 = got[at.workforce + 1] as W2[]; out.workforceStatements = got[at.workforce + 2] as PayStatement[]; out.workforceDeductions = got[at.workforce + 3] as WorkforceDeductionRow[]; }
   if (at.closes >= 0) out.closes = got[at.closes] as PriceCloseRow[];
   if (at.realized >= 0) { out.realizedPositions = got[at.realized] as ClosedPositionRow[]; out.realizedLots = got[at.realized + 1] as ClosedLotRow[]; }
   if (at.adp >= 0) { out.adp = got[at.adp] as AdpTxn[]; out.adpBalances = got[at.adp + 1] as AdpBalance[]; out.adpDaily = got[at.adp + 2] as AdpBalance[]; }

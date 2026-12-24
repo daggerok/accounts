@@ -12,7 +12,7 @@ import { RANGE_WINDOWS, type RangeWindow } from '../price-ranges';
 import type { Account, Position } from '../model';
 import type { Txn } from '../transactions';
 import type { AdpBalance, AdpTxn } from '../adp/mykplan';
-import type { PayStatement, PayYear, W2 } from '../adp/workforce';
+import type { PayStatement, PayYear, W2, WorkforceDeductionRow } from '../adp/workforce';
 export type Cell = string | number | boolean;
 
 // text: as is; cents: integer (rounded); num: any finite number; bool: TRUE/FALSE; json: an array or object
@@ -459,6 +459,18 @@ export const WORKFORCE_STATEMENTS = defineTab<PayStatement>('adp_workforce_state
   { key: 'otherPretax', as: 'other_pretax', kind: 'num' },
   { key: 'taxes', kind: 'json', empty: '{}' },
 ], (r) => key(r.payDate, String(r.order)));
+// one row per deduction line of a year and of a paycheck, by ADP's own name (owner 2026-12-24); a tab of its own, so a
+// viewer and a script of different versions keep reading the three above. pay_date of a year row: the statement read
+export const WORKFORCE_DEDUCTIONS = defineTab<WorkforceDeductionRow>('adp_workforce_deductions', [
+  { key: 'year', as: 'tax_year', kind: 'text' },
+  { key: 'span', kind: 'text' },
+  { key: 'payDate', as: 'pay_date', kind: 'text' },
+  { key: 'order', as: 'statement_order', kind: 'num' },
+  { key: 'category', kind: 'text' },
+  { key: 'name', as: 'deduction_name', kind: 'text' },
+  { key: 'pretax', as: 'pre_tax', kind: 'bool' },
+  { key: 'amount', kind: 'num' },
+], (r) => key(r.year, r.span, r.payDate, String(r.order), r.category, r.name, String(r.pretax)));
 
 // when each data set was last written (one row per set: summary, positions, transactions, betas, ranges, performance, taxes, adp): the viewer watches this
 // small tab and reads back only the sets that changed. checked_at (review FT3, 2026-12-08) was added at the end: when the
@@ -473,4 +485,4 @@ export const UPDATES = defineTab<UpdateRow>('fidelity_updates', [
 // rows and script_version (review FT3) were read by no code (2026-12-09)
 UPDATES.previous = [UPDATES.columns.concat(['rows', 'script_version'])];
 
-export const TAB_NAMES = [ACCOUNTS.name, POSITIONS.name, BALANCES.name, TRANSACTIONS.name, TXN_SYNCED.name, BETAS.name, PRICE_RANGES.name, PRICE_CANDLES.name, PERFORMANCE.name, TAX_SUMMARY.name, UPDATES.name, ADP_TRANSACTIONS.name, ADP_BALANCES.name, ADP_DAILY.name, WORKFORCE_PAY.name, WORKFORCE_W2.name, WORKFORCE_STATEMENTS.name, PRICE_CLOSES.name, CLOSED_POSITIONS.name, CLOSED_LOTS.name];
+export const TAB_NAMES = [ACCOUNTS.name, POSITIONS.name, BALANCES.name, TRANSACTIONS.name, TXN_SYNCED.name, BETAS.name, PRICE_RANGES.name, PRICE_CANDLES.name, PERFORMANCE.name, TAX_SUMMARY.name, UPDATES.name, ADP_TRANSACTIONS.name, ADP_BALANCES.name, ADP_DAILY.name, WORKFORCE_PAY.name, WORKFORCE_W2.name, WORKFORCE_STATEMENTS.name, WORKFORCE_DEDUCTIONS.name, PRICE_CLOSES.name, CLOSED_POSITIONS.name, CLOSED_LOTS.name];

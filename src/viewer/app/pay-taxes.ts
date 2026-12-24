@@ -3,8 +3,10 @@
 // statements, tax forms"; "only ADP Workforce -> only salary and taxes pages"): the Work leaf of the strip stands while the
 // Workforce read has a pay year or a W-2, and the Taxes page shows the pay of its year (the household the tax estimate
 // starts from) whenever the Work leaf is shown. Pure: ui/PayTaxes.tsx draws it
-import { PERIOD_YEARS, TAX_COLUMNS, type PayYear, type W2, type WorkforceStore } from '../../shared/adp/workforce';
-import { allDatesRead, extraWithholding, periodsAddUp, type ExtraView } from './pay-periods';
+import { PERIOD_YEARS, TAX_COLUMNS, taxColumns, type PayDeduction, type PayStatement, type PayYear, type W2, type WorkforceStore } from '../../shared/adp/workforce';
+import { localToday } from '../../shared/dates';
+import { scaleRange, type ScalePeriod } from './tax-periods';
+import { allDatesRead, datesRead, extraWithholding, periodsAddUp, type ExtraView } from './pay-periods';
 
 /** the Workforce read has something to show: the Work leaf of the strip */
 export const hasPay = (wf: WorkforceStore | null | undefined): boolean => !!wf && (wf.years.length > 0 || wf.w2.length > 0);
@@ -22,11 +24,12 @@ export const sumUsd = (xs: readonly number[]): number => xs.reduce((s, x) => s +
  * statement in the order of a W-2. The wages: gross, then the federal wages (like W-2 box 1: gross minus the pre-tax
  * 401(k) and the other pre-tax money) and the New Jersey wages (like box 16: New Jersey taxes the other pre-tax money,
  * only the 401(k) comes off). The taxes withheld by kind; the four main ones always stand, the New Jersey payroll taxes
- * and the rest only when the year has them. Then Retirement: the 401(k) and the other pre-tax money under one total
+ * and the rest only when the year has them. Then two groups (owner 2026-12-24): Retirement, the pre-tax and the Roth
+ * 401(k), and Benefits, every other deduction by ADP's own name
  */
 export type WageKey = 'wages' | 'federalWages' | 'njWages';
 export type TaxKey = 'federalTax' | 'socialSecurityTax' | 'medicareTax' | 'stateTax' | 'stateDisabilityTax' | 'stateUnemploymentTax' | 'familyLeaveTax' | 'otherTaxes';
-export type DeductionKey = 'pretax401k' | 'roth401k' | 'otherPretax';
+export type DeductionKey = 'pretax401k' | 'roth401k';
 /** the tax lines in the card's order; `always`: shown at $0 too */
 const TAX_LINES: ReadonlyArray<{ key: TaxKey; always?: boolean }> = [
   { key: 'federalTax', always: true },
@@ -38,7 +41,6 @@ const TAX_LINES: ReadonlyArray<{ key: TaxKey; always?: boolean }> = [
   { key: 'familyLeaveTax' },
   { key: 'otherTaxes' },
 ];
-const DEDUCTION_KEYS: readonly DeductionKey[] = ['pretax401k', 'roth401k', 'otherPretax'];
 
 /** the ADP tax lines that make one column, by the same words the script sorts them with (shared/adp/workforce.ts) */
 export function taxNamesOf(taxes: Record<string, number>, key: TaxKey): string[] {
@@ -51,25 +53,124 @@ export function taxNamesOf(taxes: Record<string, number>, key: TaxKey): string[]
 /** percent of a part in its total, 2 decimals; 0 of nothing */
 const shareOf = (part: number, total: number): number => (total ? Math.round((cents(part) / cents(total)) * 10000) / 100 : 0);
 
-/** what the pay card shows for a year */
+/** a part of the Retirement heading; null: the paychecks were read without the names of their deductions */
+export interface RetirementLine { key: DeductionKey; amount: number | null; share: number | null }
+/** a deduction by ADP's own name; `back`: money paid to you (a reimbursement), no share and not in the total */
+export interface BenefitLine { name: string; category: string; pretax: boolean; amount: number; share: number | null; back: boolean }
+
+/** what the pay card shows for a year or a period */
 interface PayView {
   year: string;
-  pay: PayYear | null;
+  period: ScalePeriod;
+  from: string; // '': All
+  to: string;
+  pay: PayYear | null; // the amounts shown: a year's own, or the years or paychecks of the period summed in its shape
+  payDates: number;
+  tracked: boolean; // the single paychecks of the year are read (the newest years only)
+  unread: { read: number; of: number } | null; // pay dates of the years the period touches, while some are still to be read
   wages: Array<{ key: WageKey; amount: number }>;
   taxes: Array<{ key: TaxKey; amount: number; names: string[]; share: number; lines: Array<{ name: string; amount: number }> }>; // share: percent of taxTotal; lines: the ADP lines of the kind
   taxTotal: number; // the lines above, summed from cents
   adpTaxTotal: number; // every ADP tax line by its name, summed from cents: the check that no line was lost
-  deductions: Array<{ key: DeductionKey; amount: number; share: number }>; // share: percent of retirementTotal
-  retirementTotal: number; // the three deductions, summed from cents: the Retirement heading (owner 2026-12-24)
-  w2: W2[];
+  retirement: RetirementLine[]; // the two 401(k) lines (owner 2026-12-24), share: percent of retirementTotal
+  retirementTotal: number | null;
+  benefits: BenefitLine[]; // every other deduction, the largest first, money paid to you last; share: percent of benefitsTotal
+  benefitsTotal: number;
+  notSplit: number; // the other pre-tax money whose names are not read yet, in benefitsTotal
+  notSplitShare: number;
+  benefitsOk: boolean | null; // the pre-tax benefits add up to ADP's other pre-tax money; null while names are missing
+  w2: W2[]; // YTD only, like extra and periodsOk
   extra: ExtraView[]; // the additional withholding, federal then New Jersey; a year whose statements are not read: exact ones only
   periodsOk: boolean | null; // the statements add up to the YTD amounts; null while not every one is read
 }
 
-export function payView(wf: WorkforceStore | null | undefined, year: string): PayView {
-  const pay = wf?.years.find((y) => y.year === year) ?? null;
-  const w2 = (wf?.w2 ?? []).filter((w) => w.year === year);
-  if (!pay) return { year, pay, wages: [], taxes: [], taxTotal: 0, adpTaxTotal: 0, deductions: [], retirementTotal: 0, w2, extra: [], periodsOk: null };
+const isBenefit = (d: PayDeduction): boolean => /^benefits$/i.test(d.category);
+const isRetirement = (d: PayDeduction): boolean => /^retirement$/i.test(d.category);
+// the same words the script sorts the 401(k) money with (shared/adp/workforce.ts parseStatement)
+const isRoth = (d: PayDeduction): boolean => isRetirement(d) && !d.pretax && /roth/i.test(d.name);
+const isPretax401k = (d: PayDeduction): boolean => isRetirement(d) && d.pretax;
+
+/** what a period sums: whole years or single paychecks. `roth401k` is null where only the deduction lines can tell it */
+type PayPart = Pick<PayYear, 'wages' | 'pretax401k' | 'otherPretax' | 'taxes' | 'deductions'> & { day: string; dates: number; roth401k: number | null; columns: Pick<PayYear, TaxKey> };
+const ofYear = (y: PayYear): PayPart => ({ ...y, day: y.readPayDate, dates: y.payDates, columns: y });
+const ofPaycheck = (s: PayStatement): PayPart => ({
+  day: s.payDate, dates: 0, wages: s.gross, pretax401k: s.pretax401k, otherPretax: s.otherPretax, taxes: s.taxes, deductions: s.deductions, columns: taxColumns(s.taxes),
+  roth401k: s.deductions ? sumUsd(s.deductions.filter(isRoth).map((d) => d.amount)) : null,
+});
+
+/** records of amounts by name as one, summed from cents */
+function byName(list: ReadonlyArray<Record<string, number>>): Record<string, number> {
+  const out: Record<string, number> = {};
+  list.forEach((x) => Object.keys(x).forEach((name) => { out[name] = sumUsd([out[name] ?? 0, x[name]!]); }));
+  return out;
+}
+
+/** the parts of a period (not empty, the oldest first) as one record in the shape of a year */
+function sumPay(year: string, parts: readonly PayPart[], payDates: number, asOf: string): PayYear {
+  const sum = (key: 'wages' | 'pretax401k' | 'otherPretax'): number => sumUsd(parts.map((x) => x[key]));
+  const last = parts[parts.length - 1]!.day;
+  const tax = (key: TaxKey): number => sumUsd(parts.map((x) => x.columns[key]));
+  return {
+    year, lastPayDate: last, payDates, readPayDate: last, asOf, wages: sum('wages'), pretax401k: sum('pretax401k'), otherPretax: sum('otherPretax'), roth401k: sumUsd(parts.map((x) => x.roth401k ?? 0)),
+    federalTax: tax('federalTax'), socialSecurityTax: tax('socialSecurityTax'), medicareTax: tax('medicareTax'), stateTax: tax('stateTax'), stateDisabilityTax: tax('stateDisabilityTax'),
+    familyLeaveTax: tax('familyLeaveTax'), stateUnemploymentTax: tax('stateUnemploymentTax'), otherTaxes: tax('otherTaxes'), taxes: byName(parts.map((x) => x.taxes)),
+  };
+}
+
+/** the two groups of deductions: Retirement (the 401(k) lines) and Benefits (every other line by its name) */
+function deductionGroups(parts: readonly PayPart[]): Pick<PayView, 'retirement' | 'retirementTotal' | 'benefits' | 'benefitsTotal' | 'notSplit' | 'notSplitShare' | 'benefitsOk'> {
+  const pretax401k = sumUsd(parts.map((x) => x.pretax401k));
+  const roth401k = parts.some((x) => x.roth401k === null) ? null : sumUsd(parts.map((x) => x.roth401k!));
+  const retirementTotal = roth401k === null ? null : sumUsd([pretax401k, roth401k]);
+  const retirement = ([['pretax401k', pretax401k], ['roth401k', roth401k]] as const).map(([key, amount]) => ({ key, amount, share: amount === null || retirementTotal === null ? null : shareOf(amount, retirementTotal) }));
+
+  const lines = new Map<string, PayDeduction>();
+  parts.flatMap((x) => x.deductions ?? []).filter((d) => !isPretax401k(d) && !isRoth(d)).forEach((d) => {
+    const key = [d.category, d.name, d.pretax].join('|');
+    lines.set(key, { ...d, amount: sumUsd([lines.get(key)?.amount ?? 0, d.amount]) });
+  });
+  const missing = parts.filter((x) => !x.deductions);
+  const notSplit = sumUsd(missing.map((x) => x.otherPretax));
+  const all = Array.from(lines.values()).filter((d) => d.amount !== 0).map((d) => ({ ...d, back: !isBenefit(d) && !isRetirement(d) && d.amount < 0 }));
+  const benefitsTotal = sumUsd(all.filter((d) => !d.back).map((d) => d.amount).concat(notSplit));
+  const benefits = all.map((d): BenefitLine => ({ name: d.name, category: d.category, pretax: d.pretax, amount: d.amount, back: d.back, share: d.back ? null : shareOf(d.amount, benefitsTotal) }))
+    .sort((x, y) => Number(x.back) - Number(y.back) || y.amount - x.amount || (x.name < y.name ? -1 : 1));
+  const named = sumUsd(all.filter((d) => isBenefit(d) && d.pretax).map((d) => d.amount));
+  return { retirement, retirementTotal, benefits, benefitsTotal, notSplit, notSplitShare: shareOf(notSplit, benefitsTotal), benefitsOk: missing.length ? null : named === sumUsd(parts.map((x) => x.otherPretax)) };
+}
+
+/** the first day the paychecks are read from without a gap: January 1 of the earliest year in a row back from `year` with every pay date read; null when `year` itself is not */
+export function payFirst(wf: WorkforceStore | null | undefined, year: string): string | null {
+  const full = (y: string): boolean => { const pay = wf?.years.find((x) => x.year === y); return !!pay && allDatesRead(pay, wf?.statements ?? []); };
+  if (!full(year)) return null;
+  let y = Number(year);
+  while (full(String(y - 1))) y -= 1;
+  return `${y}-01-01`;
+}
+
+/**
+ * YTD: the year-to-date amounts of the newest statement of `year`; All: those of every year up to it; any other period:
+ * the paychecks by pay date
+ */
+export function payView(wf: WorkforceStore | null | undefined, year: string, period: ScalePeriod = 'YTD', today: string = localToday()): PayView {
+  const { from, to } = scaleRange(period, year, today);
+  const ytd = period === 'YTD';
+  const whole = ytd || period === 'All';
+  const statements = wf?.statements ?? [];
+  const newestYears = (wf?.years ?? []).map((y) => y.year).sort().reverse().slice(0, PERIOD_YEARS);
+  const tracked = newestYears.includes(year);
+  const oldestFirst = (wf?.years ?? []).filter((y) => (ytd ? y.year === year : y.year <= year)).sort((a, b) => (a.year < b.year ? -1 : 1));
+  const checks = whole ? [] : statements.filter((s) => s.payDate >= from && s.payDate <= to).sort((a, b) => (a.payDate === b.payDate ? a.order - b.order : a.payDate < b.payDate ? -1 : 1));
+  const parts = whole ? oldestFirst.map(ofYear) : checks.map(ofPaycheck);
+  const payDates = whole ? parts.reduce((n, x) => n + x.dates, 0) : new Set(checks.map((s) => s.payDate)).size;
+  const pay = ytd ? oldestFirst[0] ?? null : parts.length ? sumPay(year, parts, payDates, wf!.at) : null;
+
+  const touched = whole ? [] : oldestFirst.filter((y) => y.year >= from.slice(0, 4) && newestYears.includes(y.year));
+  const read = touched.reduce((n, y) => n + Math.min(y.payDates, datesRead(statements, y.year)), 0);
+  const of = touched.reduce((n, y) => n + y.payDates, 0);
+  const head = { year, period, from, to, payDates, tracked, unread: read < of ? { read, of } : null, w2: ytd ? (wf?.w2 ?? []).filter((w) => w.year === year) : [] };
+  if (!pay) return { ...head, pay, wages: [], taxes: [], taxTotal: 0, adpTaxTotal: 0, retirement: [], retirementTotal: 0, benefits: [], benefitsTotal: 0, notSplit: 0, notSplitShare: 0, benefitsOk: null, extra: [], periodsOk: null };
+
   const shown = TAX_LINES.filter((l) => l.always || pay[l.key] !== 0);
   const taxTotal = sumUsd(shown.map((l) => pay[l.key]));
   const taxes = shown.map((l) => {
@@ -77,12 +178,8 @@ export function payView(wf: WorkforceStore | null | undefined, year: string): Pa
     const share = shareOf(pay[l.key], taxTotal);
     return { key: l.key, amount: pay[l.key], names, share, lines: names.map((name) => ({ name, amount: pay.taxes[name]! })) };
   });
-  const retirementTotal = sumUsd(DEDUCTION_KEYS.map((key) => pay[key]));
-  const tracked = (wf?.years ?? []).map((y) => y.year).sort().reverse().slice(0, PERIOD_YEARS).includes(year);
-  const statements = wf?.statements ?? [];
-  const extra = (['federalTax', 'stateTax'] as const).map((key) => extraWithholding(pay, statements, key)).filter((x) => tracked || x.kind === 'exact');
   return {
-    year,
+    ...head,
     pay,
     wages: [
       { key: 'wages', amount: pay.wages },
@@ -92,11 +189,9 @@ export function payView(wf: WorkforceStore | null | undefined, year: string): Pa
     taxes,
     taxTotal,
     adpTaxTotal: sumUsd(Object.keys(pay.taxes).map((name) => pay.taxes[name]!)),
-    deductions: DEDUCTION_KEYS.map((key) => ({ key, amount: pay[key], share: shareOf(pay[key], retirementTotal) })),
-    retirementTotal,
-    w2,
-    extra,
-    periodsOk: tracked && allDatesRead(pay, statements) ? periodsAddUp(pay, statements) : null,
+    ...deductionGroups(parts),
+    extra: ytd ? (['federalTax', 'stateTax'] as const).map((key) => extraWithholding(pay, statements, key)).filter((x) => tracked || x.kind === 'exact') : [],
+    periodsOk: ytd && tracked && allDatesRead(pay, statements) ? periodsAddUp(pay, statements) : null,
   };
 }
 
