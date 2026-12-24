@@ -21,7 +21,11 @@ const scaleLabel = (p: ScalePeriod): string => (p === 'All' ? t('All') : p === '
 /** the days of a period in words */
 export const rangeWords = (from: string, to: string): string => (from ? t('{from} to {to}', { from: siteDate(from), to: siteDate(to) }) : t('Everything read'));
 
-/** the periods of a Taxes card on a line of their own under its title; `first`: the day its data starts, a year period before it is off */
+/**
+ * the periods of a Taxes card on its title's line, at the right end like the year pill of the cards beside it (owner
+ * 2026-12-24: "position like here"): at most the width left after the title, what does not fit scrolls; the place itself is
+ * index.css .period-scale. `first`: the day its data starts, a year period before it is off
+ */
 export function TaxScale({ value, first, year, today, onChange }: { value: ScalePeriod; first: string | null; year: string; today: string; onChange: (p: ScalePeriod) => void }) {
   const range = (p: ScalePeriod) => scaleRange(p, year, today);
   const off = (p: ScalePeriod): string | null => {
@@ -31,7 +35,7 @@ export function TaxScale({ value, first, year, today, onChange }: { value: Scale
   };
   return (
     <PeriodRow items={scaleOrder(year, today)} value={shownScale(value, first, year, today)} onChange={(p) => animate(() => onChange(p))}
-      labelOf={scaleLabel} titleOf={(p) => rangeWords(range(p).from, range(p).to)} disabledOf={off} className="order-last basis-full" />
+      labelOf={scaleLabel} titleOf={(p) => rangeWords(range(p).from, range(p).to)} disabledOf={off} className="period-scale" />
   );
 }
 

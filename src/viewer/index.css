@@ -172,7 +172,7 @@ html[data-keys] .tb:focus-visible,html[data-keys].dark .tb:focus-visible{color:v
 @media (min-width:1024px){.panel-halo,.footer-fade{--halo:1.5rem}}
 @media (prefers-reduced-motion:reduce){.slide-wrap{transition:none}}
 @media (prefers-reduced-motion:reduce){.fold-strip{transition:none}}
-/* the tooltip of "How it is computed" (ui/HowCheck.tsx) fades in at its line */
+/* the tooltip of a card's ? (ui/HowCheck.tsx) fades in at it */
 .how-tip{animation:how-tip-in .18s ease-out}
 @keyframes page-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .page-in{animation:page-in 200ms cubic-bezier(.2,.8,.2,1)}
@@ -195,6 +195,13 @@ html[data-keys] .tb:focus-visible,html[data-keys].dark .tb:focus-visible{color:v
 @media (prefers-reduced-motion:reduce){.nav-squash{transition:none}}
 /* an open dropdown of a card (ui/DropMenu.tsx) lies over the cards after it: a card is a stacking context of its own (view-transition-name) */
 .card:has([data-drop-panel]){z-index:1}
+/* the periods of a Taxes card (ui/PeriodScale.tsx TaxScale) stand on the title's line at every width: they grow to the free
+   width up to their own, at the right end before the ? and ⤢, and a title too long for that wraps. On a phone they take
+   the next line only with less than 7.5rem left */
+.card-head>.period-scale{flex:1 1 0;min-width:5rem;max-width:max-content;margin-left:auto}
+.card-head>.period-scale+.card-tools{margin-left:0}
+.card-head>.period-scale+.card-tools:empty{display:none}
+@media (min-width:640px){.card-head:has(>.period-scale){flex-wrap:nowrap}}
 /* a card's head on a phone: its chips are laid in the head's own row, so they may share the title's line and wrap
    from there; at least 8 px after the title, 4 px between chips (the pill gap) */
 @media (max-width:639.98px){
@@ -209,6 +216,17 @@ html[data-keys] .tb:focus-visible,html[data-keys].dark .tb:focus-visible{color:v
   .card-head:has([data-expand]) .card-tools *{order:3}
   .card-head:has([data-expand]) .card-tools [data-expand]{order:1;margin-left:auto}
   .card-head:has([data-expand]) .card-tools [data-expand] *{order:0}
+  .card-head>.period-scale{min-width:7.5rem}
+  /* the ? of the card stands right before that button, and the chips of `lead` go under the title with the others */
+  .card-head:has([data-expand]):has([data-how])>[data-pills]{order:3}
+  .card-head:has([data-expand]) .card-tools [data-how]{order:1;margin-left:auto}
+  .card-head .card-tools [data-how]+[data-expand]{margin-left:0}
+  /* ⤢ of a card with periods keeps the corner when they wrap under a long title */
+  .card-head:has(>.period-scale):has([data-expand]){position:relative;padding-right:1.75rem}
+  .card-head>.period-scale+.card-tools [data-expand]{position:absolute;top:1px;right:0;margin:0 -5px 0 0}
+  /* with no such button the ? itself keeps the corner, whatever wraps under the title */
+  .card-head:has([data-how]):not(:has([data-expand])){position:relative;padding-right:1.75rem}
+  .card-head:not(:has([data-expand])) .card-tools [data-how]{position:absolute;top:2px;right:-4px;margin:0}
   .card-head:has([data-expand])::before{content:"";order:2;flex-basis:100%;height:0;margin-bottom:-.5rem}
   /* that break costs the gap over it and the gap under it (plan upcoming-card-layout): a head with its chips on the
      title's line (HeadGroup phone="title") has none; one with a shared line of chips keeps 8 px, the break itself */

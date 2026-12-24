@@ -14,7 +14,7 @@ import { BalanceHead, FactRow } from './BalanceHead';
 import { Card } from './Card';
 import { Empty } from './Empty';
 import { DASH, siteDate, usd, usd0 } from '../app/format';
-import { CheckLine, How } from './HowCheck';
+import { CheckLine } from './HowCheck';
 import { noteText } from './taxNotes';
 import { TaxYearPills } from './PeriodScale';
 import { useStore } from './useStore';
@@ -127,8 +127,22 @@ export function TotalTaxCard({ ds, accounts, year, years }: { ds: Dataset | null
   const counted = page?.columns.length ?? 0;
   const freq = FREQUENCY();
   const typed = settings.typed.map((f) => FIELD()[f]);
+  // the ? of the head
+  const how = main && c.ytd && pay && (
+    <>
+      <p>{c.full ? t('With the numbers of the Full year column:') : t('With the numbers of the YTD column:')}</p>
+      <p><b>{t('Federal wages')}</b> = {t('household wages − pre-tax 401(k) − other pre-tax')} = {usd(main.federal.wages)}</p>
+      <p><b>{t('Tax on wages and investments')}</b> = {t('the {year} brackets on (federal wages − deduction {deduction} + investment income), ordinary income first, qualified dividends and long-term gains on top', { year: rules.year, deduction: usd0(main.federal.deduction) })} = {usd(main.federal.tax)}</p>
+      <p><b>{t('Child tax credit')}</b> = {t('{n} × {each}, less {step} per {per} of income over {from}; up to the tax, the rest refundable up to {refundable} a child and {rate} of the wages over {floor}', { n: main.children, each: usd0(rules.federal.childCredit.perChild), step: usd0(rules.federal.childCredit.phaseOutPerStep), per: usd0(rules.federal.childCredit.phaseOutStep), from: usd0(rules.federal.childCredit.phaseOutFrom), refundable: usd0(rules.federal.childCredit.refundablePerChild), rate: `${rules.federal.childCredit.earnedRate * 100}%`, floor: usd0(rules.federal.childCredit.earnedFloor) })} = {usd(main.federal.childCredit)} + {usd(main.federal.refundableChildCredit)}</p>
+      <p><b>{t('Federal at filing')}</b> = {usd(main.federal.tax)} − {usd(main.federal.foreignCredit)} − {usd(main.federal.childCredit)} − {usd(main.federal.withheldAdp)} − {usd(main.federal.withheldFidelity)} − {usd(main.federal.refundableChildCredit)} = {usd(main.federal.balance)}</p>
+      <p><b>{t('New Jersey tax')}</b> = {t('Table B on (New Jersey wages {wages} − exemptions {exemptions} + dividends, interest and gains; Treasury interest and a net loss not counted)', { wages: usd(main.nj.wages), exemptions: usd0(main.nj.exemptions) })} = {usd(main.nj.tax)}; − {usd(main.nj.withheld)} = {usd(main.nj.balance)}</p>
+      <p><b>{t('Total at filing')}</b> = {usd(main.federal.balance)} + {operand(main.nj.balance)} = {usd(main.balance)}; {t('above zero is owed, below zero a refund')}</p>
+      {p?.kind === 'projected' && <p><b>{t('Full year')}</b>: {t('each amount of the pay statements (wages, pre-tax 401(k), other pre-tax, withholding) × (pay dates so far + pay dates left) ÷ pay dates so far = × {total} ÷ {done}; amounts typed in Settings and the other household wages as typed; the investments as read', { total: p.done + p.left, done: p.done })}</p>}
+      <p>{t('Social Security, Medicare and the New Jersey payroll taxes are not income tax: not counted')}</p>
+    </>
+  );
   return (
-    <Card id="tax-total" titleHint={t("The household's federal and New Jersey income tax of the year against what is already withheld: owed or refund at filing, for the year so far and for the full year")} pulse={pulse} title={t('Total Tax Summary')} tools={<TaxYearPills years={years} year={year} />}>
+    <Card id="tax-total" titleHint={t("The household's federal and New Jersey income tax of the year against what is already withheld: owed or refund at filing, for the year so far and for the full year")} pulse={pulse} title={t('Total Tax Summary')} how={how} tools={<TaxYearPills years={years} year={year} />}>
       {!pay || !c.ytd || !main
         ? <Empty text={t('No ADP pay statement of {year} yet: the total needs its withholding', { year })} name="tax-total" />
         : (
@@ -167,17 +181,6 @@ export function TotalTaxCard({ ds, accounts, year, years }: { ds: Dataset | null
                 ? t('Child tax credit: {n} children under 17 (⚙️ Settings, Taxes). Not counted: estimated tax payments, the New Jersey property tax deduction or credit, other credits', { n: main.children })
                 : t('No child tax credit: no children under 17 in ⚙️ Settings, Taxes. Not counted: estimated tax payments, the New Jersey property tax deduction or credit, other credits')}
             </p>
-            <How>
-              <p>{c.full ? t('With the numbers of the Full year column:') : t('With the numbers of the YTD column:')}</p>
-              <p><b>{t('Federal wages')}</b> = {t('household wages − pre-tax 401(k) − other pre-tax')} = {usd(main.federal.wages)}</p>
-              <p><b>{t('Tax on wages and investments')}</b> = {t('the {year} brackets on (federal wages − deduction {deduction} + investment income), ordinary income first, qualified dividends and long-term gains on top', { year: rules.year, deduction: usd0(main.federal.deduction) })} = {usd(main.federal.tax)}</p>
-              <p><b>{t('Child tax credit')}</b> = {t('{n} × {each}, less {step} per {per} of income over {from}; up to the tax, the rest refundable up to {refundable} a child and {rate} of the wages over {floor}', { n: main.children, each: usd0(rules.federal.childCredit.perChild), step: usd0(rules.federal.childCredit.phaseOutPerStep), per: usd0(rules.federal.childCredit.phaseOutStep), from: usd0(rules.federal.childCredit.phaseOutFrom), refundable: usd0(rules.federal.childCredit.refundablePerChild), rate: `${rules.federal.childCredit.earnedRate * 100}%`, floor: usd0(rules.federal.childCredit.earnedFloor) })} = {usd(main.federal.childCredit)} + {usd(main.federal.refundableChildCredit)}</p>
-              <p><b>{t('Federal at filing')}</b> = {usd(main.federal.tax)} − {usd(main.federal.foreignCredit)} − {usd(main.federal.childCredit)} − {usd(main.federal.withheldAdp)} − {usd(main.federal.withheldFidelity)} − {usd(main.federal.refundableChildCredit)} = {usd(main.federal.balance)}</p>
-              <p><b>{t('New Jersey tax')}</b> = {t('Table B on (New Jersey wages {wages} − exemptions {exemptions} + dividends, interest and gains; Treasury interest and a net loss not counted)', { wages: usd(main.nj.wages), exemptions: usd0(main.nj.exemptions) })} = {usd(main.nj.tax)}; − {usd(main.nj.withheld)} = {usd(main.nj.balance)}</p>
-              <p><b>{t('Total at filing')}</b> = {usd(main.federal.balance)} + {operand(main.nj.balance)} = {usd(main.balance)}; {t('above zero is owed, below zero a refund')}</p>
-              {p?.kind === 'projected' && <p><b>{t('Full year')}</b>: {t('each amount of the pay statements (wages, pre-tax 401(k), other pre-tax, withholding) × (pay dates so far + pay dates left) ÷ pay dates so far = × {total} ÷ {done}; amounts typed in Settings and the other household wages as typed; the investments as read', { total: p.done + p.left, done: p.done })}</p>}
-              <p>{t('Social Security, Medicare and the New Jersey payroll taxes are not income tax: not counted')}</p>
-            </How>
           </>
         )}
     </Card>

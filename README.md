@@ -175,7 +175,7 @@ Live: https://daggerok.github.io/accounts/
 **ADP 401k**
 - Summary: balance and chart, gain against contributions, contributions by source, earnings, fund held, tax and fund allocation, contribution rates
 - Activity: every row since the plan began, periods, totals of contributions, employer money and earnings
-- Work: pay of the year or a period, wages, Retirement (Pre-tax 401(k), Roth 401(k)) and Benefits (each ADP deduction by its name: medical, dental, vision and the rest) with totals and shares, every tax withheld by kind with its share and ADP line names, additional withholding (its own ADP line, or an estimate from the pay statements of the year; shown only when there is some) and W-2s from ADP Workforce
+- Work: pay of the year or a period, wages, Retirement (Pre-tax 401(k), Roth 401(k)) and Benefits (each ADP deduction by its name: medical, dental, vision and the rest) with totals and shares, a reimbursement as a line of its own, every tax withheld by kind with its share and ADP line names, additional withholding (its own ADP line, or an estimate from the pay statements of the year; shown only when there is some) and W-2s from ADP Workforce
 - Session kept alive while 👀 is on
 
 **Settings and Guide**
@@ -294,7 +294,7 @@ Live: https://daggerok.github.io/accounts/
 **ADP 401k**
 - Сводка: баланс и график, прибыль относительно взносов, взносы по источникам, доходы, фонд, распределение по налогам и фондам, ставки взносов
 - Операции: все строки с начала плана, периоды, итоги взносов, денег работодателя и доходов
-- Work: зарплата за год или период, оклад, пенсионные накопления (401(k) до налогов, Roth 401(k)) и льготы (каждое удержание ADP под своим названием: медицина, стоматология, зрение и прочее) с итогами и долями, каждый удержанный налог по видам с долей и названиями строк ADP, дополнительное удержание (отдельная строка ADP или оценка по расчётным листам за год; видно, только когда оно есть) и W-2 из ADP Workforce
+- Work: зарплата за год или период, оклад, пенсионные накопления (401(k) до налогов, Roth 401(k)) и льготы (каждое удержание ADP под своим названием: медицина, стоматология, зрение и прочее) с итогами и долями, возмещение отдельной строкой, каждый удержанный налог по видам с долей и названиями строк ADP, дополнительное удержание (отдельная строка ADP или оценка по расчётным листам за год; видно, только когда оно есть) и W-2 из ADP Workforce
 - Сессия держится, пока включён 👀
 
 **Настройки и Гайд**

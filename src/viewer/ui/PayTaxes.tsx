@@ -10,7 +10,7 @@ import { shownScale } from '../app/tax-periods';
 import { shownYear } from '../app/taxes-page';
 import { Card } from './Card';
 import { Empty } from './Empty';
-import { CheckLine, How } from './HowCheck';
+import { CheckLine } from './HowCheck';
 import { sameUsd } from '../app/combined';
 import { siteDate, usd } from '../app/format';
 import { PAY_LIST, PAY_ROW, PayGroup, PayLine } from './PayGroup';
@@ -64,7 +64,8 @@ function PayExtra({ views, year }: { views: readonly ExtraView[]; year: string }
   const note = (text: string) => <p className="pl-4 text-xs text-muted">{text}</p>;
   return (
     <div className="flex flex-col gap-1 text-sm" data-pay-extra>
-      <p className="text-xs font-semibold" title={hint}>{t('Additional withholding')}</p>
+      {/* the size of the group headings above (PayGroup; owner 2026-12-24: "font size is too small") */}
+      <p className="font-semibold" title={hint}>{t('Additional withholding')}</p>
       {reading && <p className="text-xs text-muted" data-pay-extra-reading>{t('Reading the pay statements of {year}: {read} of {of} pay dates so far, the rest come with the next reads of ADP Workforce', { year, read: reading.read, of: reading.of })}</p>}
       {views.filter((x) => x.kind !== 'reading').map((x) => (
         <div key={x.key}>
@@ -104,8 +105,21 @@ export function PayCard({ year, today }: { year: string; today: string }) {
   const nothing = ytd ? t('No ADP pay statement of {year} yet', { year })
     : period === 'All' ? t('No ADP pay statement read yet')
       : v.tracked ? t('No pay date from {from} to {to}', range) : t('Single paychecks are read for the two newest years only: pick YTD or All');
+  // the ? of the head
+  const how = v.pay && (
+    <>
+      <p>{ytd ? t('Every line is the year-to-date amount of the newest pay statement of {year}, of the pay date {day}', { year, day: siteDate(v.pay.readPayDate) })
+        : period === 'All' ? t('Every line sums the year-to-date amounts of the newest pay statement of each year read, up to {year}', { year })
+        : t('Every line sums the pay statements with a pay date from {from} to {to}', range)}</p>
+      <p><b>{wages.federalWages.name}</b> = {t('gross wages − pre-tax 401(k) − other pre-tax')} = {amount('wages')} − {usd(v.pay.pretax401k)} − {usd(v.pay.otherPretax)} = {amount('federalWages')}</p>
+      <p><b>{wages.njWages.name}</b> = {t('gross wages − pre-tax 401(k)')} = {amount('wages')} − {usd(v.pay.pretax401k)} = {amount('njWages')}</p>
+      <p><b>{t('Taxes withheld')}</b> = Σ {v.taxes.map((x) => usd(x.amount)).join(' + ')} = {usd(v.taxTotal)}. {t('Each tax line sums the ADP lines whose names say what it is (Federal Income, Social Security, Medicare, State Income, SDI, SUI, Family Leave); the rest is Other taxes')}</p>
+      <p>{t('Only the federal and New Jersey income tax count toward the tax of the year; Social Security, Medicare and the New Jersey payroll taxes do not')}</p>
+      {v.extra.some((x) => x.kind === 'estimate') && <p>{t('Additional withholding, estimate: pay statements with the same taxable pay (to the dollar) are compared; the lowest income tax among them is taken as the usual one, what is above it counts as additional. A change of the W-4 other than the extra amount looks the same; an extra amount that never changed for a taxable pay is not seen; a paycheck with a taxable pay no other one has is not compared')}</p>}
+    </>
+  );
   return (
-    <Card id="tax-pay" titleHint={t('Wages, each tax withheld, the 401(k) and every other deduction of the ADP pay statements. YTD: the year-to-date lines of the newest statement of the year; another period: the paychecks by pay date, summed')} title={t('ADP Workforce pay')}
+    <Card id="tax-pay" titleHint={t('Wages, each tax withheld, the 401(k) and every other deduction of the ADP pay statements. YTD: the year-to-date lines of the newest statement of the year; another period: the paychecks by pay date, summed')} title={t('ADP Workforce pay')} how={how}
       lead={<TaxScale value={chosen} first={first} year={year} today={today} onChange={(p) => setPrefs({ taxPayPeriod: p })} />}>
       {v.pay
         ? (
@@ -148,18 +162,14 @@ export function PayCard({ year, today }: { year: string; today: string }) {
             )}
             {v.benefitsOk !== null && (hasBenefits || !v.benefitsOk) && <CheckLine ok={v.benefitsOk} text={t('the pre-tax benefit lines add up to the pre-tax money of ADP ({total})', { total: usd(v.pay.otherPretax) })} />}
           </div>
+          {/* not a benefit (owner 2026-12-24): a line of its own, in no total */}
+          {v.reimbursements.length > 0 && (
+            <div className={PAY_LIST} data-pay-reimbursements>
+              {v.reimbursements.map((d) => <PayLine key={`${d.category}|${d.name}|${d.pretax}`} line="reimbursement" name={d.name} amount={d.amount} hint={d.back ? t('Money paid to you, not a deduction: not in the total') : t('ADP: {names}', { names: d.category })} />)}
+            </div>
+          )}
           {v.extra.length > 0 && <PayExtra views={v.extra} year={year} />}
           {!ytd && <p className="text-xs text-muted" data-pay-year-only>{t('Additional withholding and the W-2s are per tax year: pick YTD')}</p>}
-          <How>
-            <p>{ytd ? t('Every line is the year-to-date amount of the newest pay statement of {year}, of the pay date {day}', { year, day: siteDate(v.pay.readPayDate) })
-              : period === 'All' ? t('Every line sums the year-to-date amounts of the newest pay statement of each year read, up to {year}', { year })
-                : t('Every line sums the pay statements with a pay date from {from} to {to}', range)}</p>
-            <p><b>{wages.federalWages.name}</b> = {t('gross wages − pre-tax 401(k) − other pre-tax')} = {amount('wages')} − {usd(v.pay.pretax401k)} − {usd(v.pay.otherPretax)} = {amount('federalWages')}</p>
-            <p><b>{wages.njWages.name}</b> = {t('gross wages − pre-tax 401(k)')} = {amount('wages')} − {usd(v.pay.pretax401k)} = {amount('njWages')}</p>
-            <p><b>{t('Taxes withheld')}</b> = Σ {v.taxes.map((x) => usd(x.amount)).join(' + ')} = {usd(v.taxTotal)}. {t('Each tax line sums the ADP lines whose names say what it is (Federal Income, Social Security, Medicare, State Income, SDI, SUI, Family Leave); the rest is Other taxes')}</p>
-            <p>{t('Only the federal and New Jersey income tax count toward the tax of the year; Social Security, Medicare and the New Jersey payroll taxes do not')}</p>
-            {v.extra.some((x) => x.kind === 'estimate') && <p>{t('Additional withholding, estimate: pay statements with the same taxable pay (to the dollar) are compared; the lowest income tax among them is taken as the usual one, what is above it counts as additional. A change of the W-4 other than the extra amount looks the same; an extra amount that never changed for a taxable pay is not seen; a paycheck with a taxable pay no other one has is not compared')}</p>}
-          </How>
         </>
       )}
       {v.w2.length > 0 && (

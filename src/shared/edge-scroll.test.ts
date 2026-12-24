@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 // ported with src/shared/edge-scroll.ts from daggerok/gex
 import { describe, expect, test } from 'bun:test';
-import { edgeFadeMask, edgeScrollTarget, revealTarget, scrollEdges } from './edge-scroll';
+import { edgeFadeMask, edgeFadePx, edgeScrollTarget, revealTarget, scrollEdges } from './edge-scroll';
 
 // five chips 100 px wide with 10 px gaps: 0-100, 110-210, 220-320, 330-430, 440-540 (scrollWidth 540)
 const CHIPS = [0, 110, 220, 330, 440].map((left) => ({ left, right: left + 100 }));
@@ -64,6 +64,12 @@ describe('revealTarget', () => {
     expect(revealTarget({ left: 400, right: 440 }, 0, 300, 600, 64)).toBe(204); // 440 - 300 + 64
     expect(revealTarget({ left: 250, right: 290 }, 0, 300, 600, 64)).toBe(54); // under the right arrow
     expect(revealTarget({ left: 100, right: 140 }, 300, 300, 600, 64)).toBe(36); // left of the view
+  });
+
+  test('a row too narrow for both bands holds the chip in its middle', () => {
+    expect(revealTarget({ left: 300, right: 340 }, 0, 100, 600, 64)).toBe(270);
+    expect(revealTarget({ left: 300, right: 340 }, 270, 100, 600, 64)).toBeNull();
+    expect([400, 172, 130, 100, 60].map((w) => edgeFadePx(w, 40, 24))).toEqual([40, 40, 19, 4, 4]);
   });
 
   test('the ends need no band, a row that fits never scrolls', () => {
