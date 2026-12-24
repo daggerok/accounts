@@ -20,8 +20,17 @@ test('How it is computed shows its formula in the shared tip on focus, Esc close
   const inWin = createRoot(document.getElementById('inwin')!);
   try {
     await act(async () => { root.render(<How><b>1 + 2</b> = 3</How>); inWin.render(<How>in the window</How>); });
-    const [line, winLine] = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-how] button'));
+    const [line, winLine] = Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-how]'));
+    // a tap gives the focus first: that alone opens nothing, the click after it does
     await act(async () => { line!.focus(); });
+    expect(document.querySelector('[data-how-tip]')).toBeNull();
+    await act(async () => { line!.click(); });
+    expect(document.querySelector('[data-how-tip]')).not.toBeNull();
+    await act(async () => { line!.click(); line!.blur(); });
+    document.documentElement.setAttribute('data-keys', '');
+    await act(async () => { line!.focus(); });
+    expect(line!.getAttribute('aria-label')).toBe('How it is computed');
+    expect(line!.textContent).toBe('?');
     const tip = document.querySelector<HTMLElement>('[data-how-tip]')!;
     expect(tip.getAttribute('role')).toBe('tooltip');
     expect(tip.parentElement).toBe(document.body);
@@ -34,6 +43,7 @@ test('How it is computed shows its formula in the shared tip on focus, Esc close
     await act(async () => { winLine!.focus(); });
     expect(document.querySelector('[data-how-tip]')!.parentElement).toBe(document.getElementById('win'));
   } finally {
+    document.documentElement.removeAttribute('data-keys');
     await act(async () => { root.unmount(); inWin.unmount(); });
   }
 });

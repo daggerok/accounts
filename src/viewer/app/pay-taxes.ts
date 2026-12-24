@@ -25,7 +25,7 @@ export const sumUsd = (xs: readonly number[]): number => xs.reduce((s, x) => s +
  * 401(k) and the other pre-tax money) and the New Jersey wages (like box 16: New Jersey taxes the other pre-tax money,
  * only the 401(k) comes off). The taxes withheld by kind; the four main ones always stand, the New Jersey payroll taxes
  * and the rest only when the year has them. Then two groups (owner 2026-12-24): Retirement, the pre-tax and the Roth
- * 401(k), and Benefits, every other deduction by ADP's own name
+ * 401(k), and Benefits, every other deduction by ADP's own name. A reimbursement is neither: a line of its own after them
  */
 export type WageKey = 'wages' | 'federalWages' | 'njWages';
 export type TaxKey = 'federalTax' | 'socialSecurityTax' | 'medicareTax' | 'stateTax' | 'stateDisabilityTax' | 'stateUnemploymentTax' | 'familyLeaveTax' | 'otherTaxes';
@@ -74,6 +74,7 @@ interface PayView {
   adpTaxTotal: number; // every ADP tax line by its name, summed from cents: the check that no line was lost
   retirement: RetirementLine[]; // the two 401(k) lines (owner 2026-12-24), share: percent of retirementTotal
   retirementTotal: number | null;
+  reimbursements: BenefitLine[]; // not a benefit (owner 2026-12-24): apart from the group and its total
   benefits: BenefitLine[]; // every other deduction, the largest first, money paid to you last; share: percent of benefitsTotal
   benefitsTotal: number;
   notSplit: number; // the other pre-tax money whose names are not read yet, in benefitsTotal
@@ -85,6 +86,8 @@ interface PayView {
 }
 
 const isBenefit = (d: PayDeduction): boolean => /^benefits$/i.test(d.category);
+/** ADP's Reimbursement line, whatever its category: only this name, no guess about others */
+const isReimbursement = (d: PayDeduction): boolean => /^reimbursements?$/i.test(d.name.trim());
 const isRetirement = (d: PayDeduction): boolean => /^retirement$/i.test(d.category);
 // the same words the script sorts the 401(k) money with (shared/adp/workforce.ts parseStatement)
 const isRoth = (d: PayDeduction): boolean => isRetirement(d) && !d.pretax && /roth/i.test(d.name);
@@ -117,8 +120,8 @@ function sumPay(year: string, parts: readonly PayPart[], payDates: number, asOf:
   };
 }
 
-/** the two groups of deductions: Retirement (the 401(k) lines) and Benefits (every other line by its name) */
-function deductionGroups(parts: readonly PayPart[]): Pick<PayView, 'retirement' | 'retirementTotal' | 'benefits' | 'benefitsTotal' | 'notSplit' | 'notSplitShare' | 'benefitsOk'> {
+/** the two groups of deductions: Retirement (the 401(k) lines) and Benefits (every other line by its name), and the reimbursements apart */
+function deductionGroups(parts: readonly PayPart[]): Pick<PayView, 'retirement' | 'retirementTotal' | 'reimbursements' | 'benefits' | 'benefitsTotal' | 'notSplit' | 'notSplitShare' | 'benefitsOk'> {
   const pretax401k = sumUsd(parts.map((x) => x.pretax401k));
   const roth401k = parts.some((x) => x.roth401k === null) ? null : sumUsd(parts.map((x) => x.roth401k!));
   const retirementTotal = roth401k === null ? null : sumUsd([pretax401k, roth401k]);
@@ -132,11 +135,13 @@ function deductionGroups(parts: readonly PayPart[]): Pick<PayView, 'retirement' 
   const missing = parts.filter((x) => !x.deductions);
   const notSplit = sumUsd(missing.map((x) => x.otherPretax));
   const all = Array.from(lines.values()).filter((d) => d.amount !== 0).map((d) => ({ ...d, back: !isBenefit(d) && !isRetirement(d) && d.amount < 0 }));
-  const benefitsTotal = sumUsd(all.filter((d) => !d.back).map((d) => d.amount).concat(notSplit));
-  const benefits = all.map((d): BenefitLine => ({ name: d.name, category: d.category, pretax: d.pretax, amount: d.amount, back: d.back, share: d.back ? null : shareOf(d.amount, benefitsTotal) }))
+  const benefitsTotal = sumUsd(all.filter((d) => !d.back && !isReimbursement(d)).map((d) => d.amount).concat(notSplit));
+  const sorted = (list: typeof all): BenefitLine[] => list.map((d): BenefitLine => ({ name: d.name, category: d.category, pretax: d.pretax, amount: d.amount, back: d.back, share: d.back || isReimbursement(d) ? null : shareOf(d.amount, benefitsTotal) }))
     .sort((x, y) => Number(x.back) - Number(y.back) || y.amount - x.amount || (x.name < y.name ? -1 : 1));
+  const reimbursements = sorted(all.filter(isReimbursement));
+  const benefits = sorted(all.filter((d) => !isReimbursement(d)));
   const named = sumUsd(all.filter((d) => isBenefit(d) && d.pretax).map((d) => d.amount));
-  return { retirement, retirementTotal, benefits, benefitsTotal, notSplit, notSplitShare: shareOf(notSplit, benefitsTotal), benefitsOk: missing.length ? null : named === sumUsd(parts.map((x) => x.otherPretax)) };
+  return { retirement, retirementTotal, reimbursements, benefits, benefitsTotal, notSplit, notSplitShare: shareOf(notSplit, benefitsTotal), benefitsOk: missing.length ? null : named === sumUsd(parts.map((x) => x.otherPretax)) };
 }
 
 /** the first day the paychecks are read from without a gap: January 1 of the earliest year in a row back from `year` with every pay date read; null when `year` itself is not */
@@ -169,7 +174,7 @@ export function payView(wf: WorkforceStore | null | undefined, year: string, per
   const read = touched.reduce((n, y) => n + Math.min(y.payDates, datesRead(statements, y.year)), 0);
   const of = touched.reduce((n, y) => n + y.payDates, 0);
   const head = { year, period, from, to, payDates, tracked, unread: read < of ? { read, of } : null, w2: ytd ? (wf?.w2 ?? []).filter((w) => w.year === year) : [] };
-  if (!pay) return { ...head, pay, wages: [], taxes: [], taxTotal: 0, adpTaxTotal: 0, retirement: [], retirementTotal: 0, benefits: [], benefitsTotal: 0, notSplit: 0, notSplitShare: 0, benefitsOk: null, extra: [], periodsOk: null };
+  if (!pay) return { ...head, pay, wages: [], taxes: [], taxTotal: 0, adpTaxTotal: 0, retirement: [], retirementTotal: 0, reimbursements: [], benefits: [], benefitsTotal: 0, notSplit: 0, notSplitShare: 0, benefitsOk: null, extra: [], periodsOk: null };
 
   const shown = TAX_LINES.filter((l) => l.always || pay[l.key] !== 0);
   const taxTotal = sumUsd(shown.map((l) => pay[l.key]));

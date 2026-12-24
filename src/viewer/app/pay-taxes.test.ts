@@ -96,9 +96,19 @@ test('the pay of a period: the paychecks by pay date, YTD the year itself', () =
   const m = payView(PAY_LINES, '2026', 'MTD', DAY);
   expect([m.taxTotal, m.adpTaxTotal, m.benefitsOk, m.unread, m.extra, m.w2, m.periodsOk]).toEqual([800, 800, true, null, [], [], null]);
   expect(m.retirement.map((x) => x.share)).toEqual([75, 25]);
-  expect(m.benefits.map((b) => [b.name, b.amount, b.share, b.back])).toEqual([['Medical', 150, 80.65, false], ['Ts Dental', 20, 10.75, false], ['Ts Vision', 10, 5.38, false], ['Life After Tax', 6, 3.23, false], ['Reimbursement', -25, null, true]]);
+  expect(m.benefits.map((b) => [b.name, b.amount, b.share, b.back])).toEqual([['Medical', 150, 80.65, false], ['Ts Dental', 20, 10.75, false], ['Ts Vision', 10, 5.38, false], ['Life After Tax', 6, 3.23, false]]);
+  expect(m.reimbursements.map((b) => [b.name, b.amount, b.share, b.back])).toEqual([['Reimbursement', -25, null, true]]);
   const none = payView(PAY_LINES, '2026', '1W', '2026-12-31');
   expect([none.pay, none.payDates, none.tracked]).toEqual([null, 0, true]);
+});
+
+test('a reimbursement is no benefit whatever ADP calls its category; another line of money paid to you stays where it was', () => {
+  const y = PAY_LINES.years[0]!;
+  const line = (category: string, name: string, amount: number) => ({ category, name, pretax: false, amount });
+  const view = payView({ ...PAY_LINES, years: [{ ...y, deductions: y.deductions!.filter((d) => d.name !== 'Reimbursement').concat(line('Benefits', 'REIMBURSEMENT ', 40), line('Other', 'Demo Refund', -15)) }] }, '2026');
+  expect(view.reimbursements.map((b) => [b.name, b.amount, b.share])).toEqual([['REIMBURSEMENT ', 40, null]]);
+  expect(view.benefits.map((b) => b.name)).toEqual(['Medical', 'Ts Dental', 'Ts Vision', 'Life After Tax', 'Demo Refund']);
+  expect([view.benefitsTotal, view.benefitsOk]).toEqual([279, true]);
 });
 
 test('names not read yet: the old sum is one line in the total, the Roth of a paycheck is not known', () => {
@@ -113,7 +123,7 @@ test('All sums the years up to the chosen one; a period says how many pay dates 
   const y25 = { ...PAY_LINES.years[0]!, year: '2025', lastPayDate: '2025-12-19', readPayDate: '2025-12-19', taxes: {}, federalTax: 1_000 };
   const two: WorkforceStore = { ...PAY_LINES, years: [PAY_LINES.years[0]!, y25] };
   const all = payView(two, '2026', 'All', DAY);
-  expect([all.payDates, all.pay!.wages, all.pay!.federalTax, all.retirementTotal, all.benefitsTotal, all.benefits.length]).toEqual([6, 18_000, 2_200, 2_400, 558, 5]);
+  expect([all.payDates, all.pay!.wages, all.pay!.federalTax, all.retirementTotal, all.benefitsTotal, all.benefits.length, all.reimbursements.map((b) => b.amount)]).toEqual([6, 18_000, 2_200, 2_400, 558, 4, [-50]]);
   expect(payView(two, '2025', 'All', DAY).pay!.wages).toBe(9_000);
   expect(payView(two, '2026', '1Y', DAY).unread).toEqual({ read: 3, of: 6 });
   expect([payFirst(PAY_LINES, '2026'), payFirst(two, '2026'), payFirst(two, '2025'), payFirst(null, '2026')]).toEqual(['2026-01-01', '2026-01-01', null, null]);

@@ -8,8 +8,13 @@ export type ColumnCount = 1 | 2 | 3;
 
 export type ColumnEnds = Record<ColumnCount, string[]>;
 export const COLUMN_ENDS: ColumnEnds = { 1: [], 2: ['dividends'], 3: ['movers', 'dividends'] };
-/** the Taxes cards, placed the same way (owner 2026-12-21: columns must not jump when the tax year is switched): the left ends after the tax added, the middle after Income; in two columns the left ends after Realized gains. Room stands under the pay (owner 2026-12-24) */
-export const TAX_COLUMN_ENDS: ColumnEnds = { 1: [], 2: ['realized'], 3: ['added', 'income'] };
+/**
+ * the Taxes cards, placed the same way (owner 2026-12-21: columns must not jump when the tax year is switched): the left
+ * ends after Room, which stands under the tax added (owner 2026-12-24), the middle after Income and the right holds the pay;
+ * without the pay (`pay`: the Work leaf is shown) Income is the right one, so no column is empty. In two columns the left
+ * ends after Realized gains
+ */
+export const taxColumnEnds = (pay: boolean): ColumnEnds => ({ 1: [], 2: ['realized'], 3: pay ? ['room', 'income'] : ['room', 'realized'] });
 
 // `ids`: the cards shown, in the order of the page; the result has `count` columns (an empty one when nothing falls in it)
 export function summaryColumns(ids: string[], count: ColumnCount, columnEnds: ColumnEnds = COLUMN_ENDS): string[][] {
@@ -17,7 +22,7 @@ export function summaryColumns(ids: string[], count: ColumnCount, columnEnds: Co
   const out: string[][] = [[]];
   for (const id of ids) {
     out[out.length - 1].push(id);
-    if (ends.includes(id) && out.length <= ends.length) out.push([]);
+    if (ends.some((x) => x === id) && out.length <= ends.length) out.push([]);
   }
   while (out.length < count) out.push([]);
   return out;

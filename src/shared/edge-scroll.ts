@@ -47,17 +47,21 @@ export function edgeScrollTarget(
 }
 
 /**
- * The scrollLeft that brings one chip (the chosen one) fully into view, `inset` px inside the edge a button covers, or
- * null when it is in view already. A chip at an end of the row needs no inset there: no button shows at that end.
+ * The scrollLeft that brings one chip (the chosen one) fully into view, `band` px inside the edge a button covers, or
+ * null when it is in view already. A row too narrow for the band on both sides holds the chip in its middle. A chip at an end of the row needs no inset there: no button shows at that end.
  */
-export function revealTarget(chip: { left: number; right: number }, scrollLeft: number, clientWidth: number, scrollWidth: number, inset: number): number | null {
+export function revealTarget(chip: { left: number; right: number }, scrollLeft: number, clientWidth: number, scrollWidth: number, band: number): number | null {
   const max = Math.max(0, scrollWidth - clientWidth);
   const clamp = (x: number) => Math.min(max, Math.max(0, x));
+  const inset = Math.min(band, Math.max(0, (clientWidth - (chip.right - chip.left)) / 2));
   const hiddenLeft = chip.left < scrollLeft + (scrollLeft > EDGE_EPSILON_PX ? inset : 0) - EDGE_EPSILON_PX;
   const hiddenRight = chip.right > scrollLeft + clientWidth - (scrollLeft < max - EDGE_EPSILON_PX ? inset : 0) + EDGE_EPSILON_PX;
   const target = hiddenLeft ? clamp(chip.left - inset) : hiddenRight ? clamp(chip.right - clientWidth + inset) : scrollLeft;
   return Math.abs(target - scrollLeft) > EDGE_EPSILON_PX ? target : null;
 }
+
+/** the fade of a row this wide: `px`, less in a narrow row, so one chip of 44 px between the two arrows (`clear` px each) stays opaque */
+export const edgeFadePx = (width: number, px: number, clear: number): number => Math.max(4, Math.min(px, Math.floor((width - 2 * clear - 44) / 2)));
 
 /**
  * The CSS mask that fades the clipped sides of the row (`px` wide) and leaves the rest opaque; null with nothing clipped.

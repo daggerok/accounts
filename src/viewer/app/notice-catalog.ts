@@ -93,6 +93,9 @@ export const NOTICE_CATALOG: readonly CatalogEntry[] = [
   // a session that keeps ending is told as the failed read itself, orange like a trouble of the site
   of('adp', 'warning', jobTrouble('adp', down), jobFailed('adp', new Error('The mykplan session ended'))),
   of('adp', 'warning', jobTrouble('workforce', down), jobFailed('workforce', new Error('Signed out of ADP'))),
+  // a write of the ADP tabs' data that failed, told apart from the read (userscript/common.ts failedWrite)
+  of('adp', 'warning', sheetsFailed(down)),
+  of('adp', 'error', sheetsFailed(oops)),
   of('adp', 'error', jobFailed('adp', oops)),
   of('adp', 'error', jobFailed('workforce', oops)),
   ...logins('adp', 'ADP'),

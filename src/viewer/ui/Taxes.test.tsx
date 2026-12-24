@@ -177,7 +177,7 @@ test('the Total Tax Summary under Work: first card, YTD and Full year, owed or r
   const data = ds();
   await act(async () => root.render(<Taxes ds={data} accounts={[A, B]} pay today="2026-12-18" />));
   const cards = Array.from(document.querySelectorAll('[data-card]')).map((el) => el.getAttribute('data-card'));
-  expect(cards).toEqual(['tax-total', 'tax-added', 'tax-realized', 'tax-income', 'tax-pay', 'tax-room']);
+  expect(cards).toEqual(['tax-total', 'tax-added', 'tax-room', 'tax-realized', 'tax-income', 'tax-pay']);
   const page = taxPage(data, [A, B], '2026', settings);
   const c = totalCard(RULES_2026, settings, store, '2026', page.income, localToday());
   const cell = (line: string, col: 1 | 2) => document.querySelector(`[data-total-line="${line}"]`)!.children[col]!.textContent;
@@ -238,12 +238,13 @@ test('the pay card: the share of each tax, the additional withholding as an esti
   await act(async () => workforce.set({ ...SIX_STORE, statements: SIX.slice(1) }));
   expect(text('[data-pay-extra-reading]')).toContain('5 of 6');
   expect([count('[data-pay-extra-run]'), count('[data-pay-line^="extra-"]'), count('[data-check]')]).toEqual([0, 0, 1]);
-  // the names read: Retirement has only its two lines, Benefits every other one, money paid to you last
+  // the names read: Retirement has only its two lines, Benefits every other one, the reimbursement a line of its own under them
   await act(async () => workforce.set(PAY_LINES));
   const names = (group: string) => Array.from(document.querySelectorAll(`[data-pay-group="${group}"] [data-pay-line]`)).slice(1).map((el) => el.querySelector('span')!.textContent);
   expect(names('retirement')).toEqual(['Pre-tax 401(k)', 'Roth 401(k)']);
-  expect(names('benefits')).toEqual(['Medical', 'Ts Dental', 'Ts Vision', 'Life After Tax', 'Reimbursement']);
-  expect(document.querySelector('[data-pay-line="benefit-Reimbursement"] [data-pay-share]')).toBeNull();
+  expect(names('benefits')).toEqual(['Medical', 'Ts Dental', 'Ts Vision', 'Life After Tax']);
+  expect(text('[data-pay-reimbursements]')).toBe('Reimbursement-$25.00');
+  expect(count('[data-pay-reimbursements] [data-pay-share]')).toBe(0);
   // a period of its own
   await act(async () => pillsOf('tax-pay').find((b) => b.textContent === 'MTD')!.click());
   expect(text('[data-pay-as-of]')).toBe('2 pay dates from Dec-01-2026 to Dec-24-2026');

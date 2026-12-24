@@ -29,7 +29,7 @@ import type { HeadColumn } from './TypedHead';
 import { usePrefs, useStore } from './useStore';
 import { ZoomTable } from './ZoomTable';
 import { Placed, SummaryColumns } from './SummaryColumns';
-import { TAX_COLUMN_ENDS } from '../app/summary-columns';
+import { taxColumnEnds } from '../app/summary-columns';
 import { memoWords } from './memoWords';
 
 // Fidelity Taxes (owner 2026-12-03: "I have a buffer about [amount] but this is exactly info what I want to
@@ -81,10 +81,13 @@ export const Taxes = memoWords(function Taxes({ ds, accounts, pay, today }: { ds
   return (
     // the space between cards equals the space from the screen edge to the navbar, as on Summary
     <div data-taxes={year}>
-    <SummaryColumns ends={TAX_COLUMN_ENDS} page="tax-columns">
+    <SummaryColumns ends={taxColumnEnds(!!pay)} page="tax-columns">
       {pay && <Placed id="total"><TotalTaxCard ds={ds} accounts={accounts} year={year} years={years} /></Placed>}
       <Placed id="added"><Card id="tax-added" titleHint={t("What the investments add to the household's federal and New Jersey tax of the year, the effective rate and the rates of the next dollar. An estimate from Fidelity's preliminary numbers; set the household in Settings, Taxes")} pulse={mark(view.tax?.total, view.tax?.nextDollar.shortTerm)} title={t('Tax added by the investments')} tools={yearPills}>
         {empty ? <Empty text={empty} name="tax-added" /> : <TaxAdded view={view} />}
+      </Card></Placed>
+      <Placed id="room"><Card id="tax-room" titleHint={t('How much more income fits before the next line. The first and the last line are tax brackets: the federal 22% one and the next New Jersey one. The middle one is not a bracket of its own: up to that income qualified dividends and long-term gains pay 0%, above it {rate}. Use it before selling or converting', { rate: rate(rulesFor(year).rules.federal.preferential[1]?.rate) })} pulse={mark(view.room.map((r) => r.left))} title={t('Room before the next tax bracket')} tools={yearPills}>
+        {empty ? <Empty text={empty} name="tax-room" /> : <Room rows={view.room} />}
       </Card></Placed>
       <Placed id="realized"><RealizedCard accounts={accounts} year={year} today={today} summary={ds.taxSummary} mark={mark} /></Placed>
       <Placed id="income"><Card id="tax-income" titleHint={t("The taxable income: dividends, interest and gains. YTD: as Fidelity's Tax Info page lists it; another period: from the transactions by the day paid and the lots sold. The expand icon splits it by account")} pulse={mark(incomePeriod, incomeRows.map((r) => r.total))} title={t('Income')}
@@ -95,9 +98,6 @@ export const Taxes = memoWords(function Taxes({ ds, accounts, pay, today }: { ds
         {!income && check && <QualifiedLine check={check} />}
       </Card></Placed>
       {pay && <Placed id="pay"><PayCard year={year} today={today} /></Placed>}
-      <Placed id="room"><Card id="tax-room" titleHint={t('How much more income fits before the next line. The first and the last line are tax brackets: the federal 22% one and the next New Jersey one. The middle one is not a bracket of its own: up to that income qualified dividends and long-term gains pay 0%, above it {rate}. Use it before selling or converting', { rate: rate(rulesFor(year).rules.federal.preferential[1]?.rate) })} pulse={mark(view.room.map((r) => r.left))} title={t('Room before the next tax bracket')} tools={yearPills}>
-        {empty ? <Empty text={empty} name="tax-room" /> : <Room rows={view.room} />}
-      </Card></Placed>
     </SummaryColumns>
     </div>
   );

@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { edgeFadeMask, edgeScrollTarget, revealTarget, scrollEdges, type ScrollEdges } from '../../shared/edge-scroll';
+import { edgeFadeMask, edgeFadePx, edgeScrollTarget, revealTarget, scrollEdges, type ScrollEdges } from '../../shared/edge-scroll';
 
 // A horizontal strip with no scrollbar, ported from daggerok/gex components/EdgeScrollRow.tsx (owner 2026-11-24: the
 // accounts and groups in the navbar scroll smoothly like the gex Expirations panel). A side with more chips fades out
@@ -31,6 +31,7 @@ function EdgeButton({ dir, label, show, onClick }: { dir: 1 | -1; label: string;
 export function EdgeScrollRow({ prevLabel, nextLabel, items, label, storeKey, reveal, revealKey, className = '', children }: { prevLabel: string; nextLabel: string; items: string; label: string; storeKey?: string; reveal?: string; revealKey?: string; className?: string; children: React.ReactNode }) {
   const rowRef = useRef<HTMLElement>(null);
   const [edges, setEdges] = useState<ScrollEdges>(NO_EDGES);
+  const [fade, setFade] = useState(EDGE_FADE_PX);
   useLayoutEffect(() => {
     const row = rowRef.current;
     if (!row) return undefined;
@@ -46,6 +47,7 @@ export function EdgeScrollRow({ prevLabel, nextLabel, items, label, storeKey, re
       } else if (storeKey && saved === null) {
         try { localStorage.setItem(storeKey, String(Math.round(row.scrollLeft))); } catch { /* private window */ }
       }
+      setFade(edgeFadePx(row.clientWidth, EDGE_FADE_PX, ARROW_PX));
       const e = scrollEdges(row.scrollLeft, row.clientWidth, row.scrollWidth);
       setEdges((prev) => (prev.left === e.left && prev.right === e.right ? prev : e));
     };
@@ -93,7 +95,7 @@ export function EdgeScrollRow({ prevLabel, nextLabel, items, label, storeKey, re
     const target = edgeScrollTarget(chips, row.scrollLeft, row.clientWidth, row.scrollWidth, dir, EDGE_FADE_PX + ARROW_PX);
     if (target !== null) row.scrollTo({ left: target, behavior: 'smooth' });
   }, [items]);
-  const mask = edgeFadeMask(edges, EDGE_FADE_PX, ARROW_PX) ?? undefined;
+  const mask = edgeFadeMask(edges, fade, ARROW_PX) ?? undefined;
   return (
     <div className={`relative flex min-w-0 ${className}`} data-strip>
       {/* hit-room: on a touch screen the chips' larger hit areas (index.css .hit) fit inside the scroll box */}

@@ -2,8 +2,8 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { afterEach, describe, expect, test } from 'bun:test';
-import { SheetsError } from './client';
-import { CONFIG_KEY, GoogleAuth, SCOPE, accountEmail, authFailed, hintOf, loadConfig, mask, maskSpreadsheetUrl, parseSpreadsheetId, renewDue, saveConfig, type Gis, type GsConfig } from './gis';
+import { NO_SHEETS_ACCESS, SheetsError } from './client';
+import { CONFIG_KEY, GoogleAuth, SCOPE, accountEmail, authFailed, grantsSheets, hintOf, loadConfig, mask, maskSpreadsheetUrl, parseSpreadsheetId, renewDue, saveConfig, type Gis, type GsConfig } from './gis';
 
 // placeholders only: no real client id, spreadsheet id or token anywhere in tests
 const SHEET_ID = 'sheet_ID-0123456789abcdef';
@@ -156,6 +156,40 @@ describe('GoogleAuth', () => {
     auth.disconnect();
     expect(auth.peek()).toBeNull();
     await expect(auth.get()).rejects.toThrow('disconnected');
+  });
+});
+
+describe('the Google Sheets scope of a sign-in', () => {
+  const S = 'https://www.googleapis.com/auth/spreadsheets';
+  test('granted only when it is in the list; an answer without the list is let through', () => {
+    expect(grantsSheets(`openid ${S} https://www.googleapis.com/auth/userinfo.email`)).toBe(true);
+    expect(grantsSheets('openid https://www.googleapis.com/auth/userinfo.email')).toBe(false);
+    expect(grantsSheets(`${S}.readonly openid`)).toBe(false);
+    expect(grantsSheets('')).toBe(false);
+    expect(grantsSheets(undefined)).toBe(true);
+  });
+
+  test('a sign-in without it gives no token, and the next connect asks for consent until it is there', async () => {
+    const prompts: string[] = [];
+    let scope = 'openid email';
+    const gis: Gis = { accounts: { oauth2: {
+      initTokenClient: (o) => ({ requestAccessToken: (r) => { prompts.push(r.prompt); setTimeout(() => o.callback({ access_token: 'tok', expires_in: 3600, scope }), 0); } }),
+      revoke: () => { /* nothing */ },
+    } } };
+    const auth = new GoogleAuth({ config: () => ({ clientId: 'client.example', spreadsheetId: SHEET_ID, email: 'me@example.com' }), gis: async () => gis });
+    const err = await auth.connect().catch((e: unknown) => e);
+    expect((err as Error).message).toBe(NO_SHEETS_ACCESS);
+    expect(authFailed(err)).toBe(true);
+    expect(auth.peek()).toBeNull();
+    scope = `openid ${S}`;
+    await auth.connect();
+    expect(auth.peek()?.value).toBe('tok');
+    await auth.connect();
+    expect(prompts).toEqual(['', 'consent', '']);
+    auth.forgetUnscoped(); // Sheets refused a token restored or let through
+    expect(auth.peek()).toBeNull();
+    await auth.connect();
+    expect(prompts[3]).toBe('consent');
   });
 });
 

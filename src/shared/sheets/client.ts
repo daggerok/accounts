@@ -58,6 +58,12 @@ export class SheetsError extends Error {
   }
 }
 
+/** the sign-in works but was given without the Google Sheets scope: another sign-in helps, another spreadsheet does not */
+export const NO_SHEETS_ACCESS = 'Google did not give access to Google Sheets: press ☁️ in the viewer and tick the Google Sheets box in the Google window';
+export const lacksSheetsAccess = (e: unknown): boolean => e instanceof Error && e.message === NO_SHEETS_ACCESS;
+/** Google's words of a 403 for a token without the scope, unlike the 403 of an account that may not open the spreadsheet */
+const isScopeRefusal = (status: number, msg: string): boolean => status === 403 && /insufficient authentication scopes/i.test(msg);
+
 export const statusOf = (e: unknown): number =>
   typeof e === 'object' && e !== null && typeof (e as { status?: unknown }).status === 'number' ? (e as { status: number }).status : 0;
 
@@ -151,6 +157,7 @@ export class SheetsClient {
     if (!res.ok) {
       const err = json as { error?: { message?: string } } | null;
       const msg = (err && err.error && err.error.message) || textBody.slice(0, 200) || 'HTTP ' + res.status;
+      if (isScopeRefusal(res.status, msg)) throw new SheetsError(NO_SHEETS_ACCESS, res.status);
       const hint = res.status === 401 ? ' (sign in to Google again)'
         : res.status === 403 ? ' (no access to this spreadsheet with this Google account)'
         : res.status === 404 ? ' (spreadsheet not found: check its URL)'

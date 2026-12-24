@@ -7,9 +7,13 @@ import { SET_TABS, fingerprint, markUpdated, readTab, pushAdp, pushBetas, pushCl
 import { ADP_DAILY, TRANSACTIONS, UPDATES } from '../shared/sheets/tabs';
 import type { AdpBalance } from '../shared/adp/mykplan';
 import { readStores, seedStores, setsToSeed } from '../shared/sheets/seed';
+import { parseRejected, withRejected } from '../shared/sheets/rejected';
+import { gmGet, gmSet } from './gm';
 
 export const GOOGLE_KEY = 'accounts.google'; // JSON { token, expiresAt, spreadsheetId }
 export interface GoogleHandoff { token: string; expiresAt: number; spreadsheetId: string }
+// the handed-over tokens Google Sheets rejected (shared/sheets/rejected.ts): JSON of their expiry times, never a token
+export const REJECTED_KEY = 'accounts.googleRejected';
 
 type GmRequest = (d: {
   method: string; url: string; headers?: Record<string, string>; data?: string; responseType?: 'text';
@@ -35,12 +39,13 @@ export function gmFetch(request: GmRequest): FetchLike {
   });
 }
 
-// a token is used only with a minute left; otherwise the data waits for the viewer (☁️ or its silent renew)
-export function usableHandoff(raw: unknown, now: number): GoogleHandoff | null {
+// a token is used only with a minute left and while Sheets did not reject it (`rejected`: the marks); otherwise the data
+// waits for the viewer (☁️ or its silent renew)
+export function usableHandoff(raw: unknown, now: number, rejected: readonly number[] = []): GoogleHandoff | null {
   if (typeof raw !== 'string') return null;
   try {
     const g = JSON.parse(raw) as GoogleHandoff;
-    return g.token && g.spreadsheetId && g.expiresAt - now > 60_000 ? g : null;
+    return g.token && g.spreadsheetId && g.expiresAt - now > 60_000 && rejected.indexOf(g.expiresAt) < 0 ? g : null;
   } catch {
     return null;
   }
@@ -56,6 +61,45 @@ export function handoffSheet(raw: unknown): string {
     return '';
   }
 }
+
+/**
+ * Whether a handoff of a viewer tab replaces the kept one: not when its token was rejected already while the kept one still
+ * works for the same spreadsheet (a second viewer tab hands over its older token when it loads)
+ */
+export const takesHandoff = (kept: unknown, given: string, now: number, rejected: readonly number[]): boolean => {
+  const good = usableHandoff(kept, now, rejected);
+  return !good || !!usableHandoff(given, now, rejected) || !usableHandoff(given, now) || handoffSheet(given) !== good.spreadsheetId;
+};
+
+/** the marks of the rejected tokens kept now */
+export const rejectedNow = (): number[] => parseRejected(gmGet<unknown>(REJECTED_KEY, null)) ?? [];
+/** the handed-over sign-in the script may write with now, null when there is none */
+export const storedHandoff = (): GoogleHandoff | null => usableHandoff(gmGet<unknown>(GOOGLE_KEY, null), Date.now(), rejectedNow());
+const REJECTED = 'Google did not accept the sign-in: click anywhere in the viewer, it renews it';
+/** the panel's words while no sign-in is usable: `rejected` the kept token still has time left but Sheets refused it */
+export function handoffWait(raw: unknown, now: number, rejected: readonly number[]): { rejected: boolean; note: string } {
+  const refused = !!usableHandoff(raw, now) && !usableHandoff(raw, now, rejected);
+  return { rejected: refused, note: refused ? `sheets: ${REJECTED}` : 'sheets: waiting for ☁️ in the viewer (it hands over the Google sign-in)' };
+}
+export const handoffWaitNow = (): ReturnType<typeof handoffWait> => handoffWait(gmGet<unknown>(GOOGLE_KEY, null), Date.now(), rejectedNow());
+
+/** Sheets answered 401 to the handed-over token; `first`: this write is the first one that saw it, so it alone is told */
+export class TokenRejected extends Error {
+  readonly first: boolean;
+  /** how long the token should still have worked by its own clock */
+  readonly minutesLeft: number;
+  constructor(first: boolean, minutesLeft: number) {
+    super(REJECTED);
+    this.name = 'TokenRejected';
+    this.first = first;
+    this.minutesLeft = minutesLeft;
+  }
+}
+/**
+ * Whether a failed write gets a notice. One rejected token fails the writes of every open tab: it is told once, by the
+ * first. Any other failure is told unless the write was a `quiet` one (the kept copy offered again), which only the panel says
+ */
+export const tellsFailure = (err: unknown, quiet: boolean): boolean => (err instanceof TokenRejected ? err.first : !quiet);
 
 // what became of the empty columns of each tab in this script session, per spreadsheet (client.ts trimColumns): each tab is
 // looked at once a page load, so a tab the owner keeps notes in is read once, never on every write
@@ -82,13 +126,28 @@ export function trimNote(spreadsheetId: string): string {
     + (failed.length ? `; trimming the empty columns failed in ${failed.join(', ')}` : '');
 }
 
-/** a client of the handed-over spreadsheet; no renew here: an expired token fails clearly and the data waits for the viewer */
-const clientOf = (g: GoogleHandoff, fetcher: FetchLike): SheetsClient => new SheetsClient({
-  fetch: fetcher,
-  spreadsheetId: g.spreadsheetId,
-  trim: trimsOf(g.spreadsheetId),
-  getToken: async (force) => { if (force) throw new Error('the Google token expired: open the viewer, it renews it'); return g.token; },
-});
+/**
+ * A client of the handed-over spreadsheet. It cannot renew a token: one that Sheets rejects (`force`) is marked for the
+ * viewer, and the write goes on only when the viewer handed over another one for this spreadsheet meanwhile; else it fails
+ * with TokenRejected and the data waits
+ */
+const clientOf = (g: GoogleHandoff, fetcher: FetchLike): SheetsClient => {
+  let now = g;
+  return new SheetsClient({
+    fetch: fetcher,
+    spreadsheetId: g.spreadsheetId,
+    trim: trimsOf(g.spreadsheetId),
+    getToken: async (force) => {
+      if (!force) return now.token;
+      const { marks, first } = withRejected(rejectedNow(), now.expiresAt, Date.now());
+      if (first) gmSet(REJECTED_KEY, JSON.stringify(marks));
+      const next = storedHandoff();
+      if (!next || next.spreadsheetId !== g.spreadsheetId || next.expiresAt === now.expiresAt) throw new TokenRejected(first, Math.max(0, Math.round((now.expiresAt - Date.now()) / 60_000)));
+      now = next;
+      return now.token;
+    },
+  });
+};
 
 /**
  * The rows of adp_mykplan_balances_daily as the sheet holds them (a missing tab reads as empty): a mykplan tab whose
