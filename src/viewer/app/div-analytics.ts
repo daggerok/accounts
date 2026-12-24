@@ -18,7 +18,7 @@ export const isDividend = (t: Txn): boolean => isIncome(t) && !isInterest(t);
 
 // ---- yield (positions) ------------------------------------------------------------------------------------------------
 
-/** the portfolio yield (the estimated annual income over the value of the securities) and the yield on cost (over the cost basis of the securities with one), in percent; null while there is nothing to divide */
+/** the portfolio yield (the estimated annual income over the value of the securities) and the yield on cost (over the cost basis of the securities with one, a security that pays nothing counts as 0), in percent; null while there is nothing to divide */
 export interface YieldFigures { income: number; yield: number | null; onCost: number | null }
 
 export function yieldFigures(ps: readonly Position[]): YieldFigures {
@@ -28,7 +28,7 @@ export function yieldFigures(ps: readonly Position[]): YieldFigures {
     const i = p.estAnnualIncome ?? 0;
     value += v;
     income += i;
-    if (p.costBasisTotal !== undefined && p.costBasisTotal > 0 && i > 0) { cost += p.costBasisTotal; costIncome += i; }
+    if (p.costBasisTotal !== undefined && p.costBasisTotal > 0) { cost += p.costBasisTotal; costIncome += i; }
   });
   return { income: cents(income), yield: value > 0 && income > 0 ? hundredth((income / value) * 100) : null, onCost: cost > 0 ? hundredth((costIncome / cost) * 100) : null };
 }
