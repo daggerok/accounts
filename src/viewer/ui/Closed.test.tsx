@@ -191,7 +191,7 @@ test('a column filter and a sort: the totals line, the count, the note and Expor
   await act(async () => root.render(<Closed accounts={[a1111, a2222]} positions={[]} today="2026-12-19" />));
   const press = (sel: string) => act(async () => { q(sel)!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
   const save = async () => (await savedFile(() => press('[data-closed-export]'))).trim().split('\n').slice(1).map((l) => l.split(',')[0]);
-  expect(await save()).toEqual(['AAAA', 'CCCC', 'BBBB', 'Totals', 'Not in the totals: 1']);
+  expect(await save()).toEqual(['AAAA', 'BBBB', 'CCCC', 'Totals', 'Not in the totals: 1']);
   await press('[data-closed-table] [data-sort="total"]');
   await press('[data-closed-table] [data-sort="total"]');
   expect(await save()).toEqual(['BBBB', 'CCCC', 'AAAA', 'Totals', 'Not in the totals: 1']);

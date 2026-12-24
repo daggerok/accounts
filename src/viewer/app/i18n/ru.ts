@@ -1164,7 +1164,7 @@ export const RU: Record<string, string> = {
   'Payment Date': 'Дата выплаты',
   Report: 'Отчёт',
   'the report as it is on the screen, as a file': 'отчёт, как он на экране, файлом',
-  'What you paid for the position; -- when Fidelity gives no cost basis, then what is still to put in is unknown too': 'Сколько вы заплатили за позицию; --, когда Fidelity не даёт стоимость покупки, тогда неизвестно и сколько ещё вложить',
+  'What you paid for the position; -- when Fidelity gives no cost basis, then what is still to put in is unknown too': 'Сколько ты заплатил за позицию; --, когда Fidelity не даёт стоимость покупки, тогда неизвестно и сколько ещё вложить',
   'The bars are the last {n} months, the total is for the whole period': 'Столбцы - последние {n} месяцев, сумма - за весь период',
   'Every shown account in one file, an Account column first': 'Все показанные счета в одном файле, первым столбец Account',
   'How much more to put in so one payment buys 0.001 share (1x), or 2x, 3x ... as many: the dollars, then the shares to buy, rounded up. Only positions with a distribution yield and a payment frequency; the smallest first': 'Сколько ещё вложить, чтобы одна выплата покупала 0.001 акции (1x), или в 2, 3 ... раза больше: доллары, затем акции к покупке, с округлением вверх. Только позиции с доходностью выплат и частотой выплат; сначала меньшие',

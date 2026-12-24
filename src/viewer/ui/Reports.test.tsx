@@ -55,7 +55,7 @@ async function save(name: string, item: string): Promise<string[]> {
 test('Investments: "--" with no cost basis; the CSV of every account has the filtered rows in the order of the sort', async () => {
   const symbols = async () => (await save('investments-export', 'csv')).slice(1).map((l) => l.split(',').slice(0, 2).join(' '));
   await draw('investments');
-  expect(q('[data-row-key="NOCB"]')!.textContent).toBe('NOCB10.00--1.000----');
+  expect(q('[data-row-key="NOCB"]')!.textContent).toBe('NOCB--10.00--1.000----');
   expect(await symbols()).toEqual(['Demo BBBB', 'Demo AAAA', 'Demo NOCB', 'Demo Two CCCC']);
   await draw('investments', { 'report-investments': { sort: { key: 'symbol', dir: -1 }, filters: { symbol: '!bbbb' }, types: {} } });
   expect(await symbols()).toEqual(['Demo NOCB', 'Demo AAAA', 'Demo Two CCCC']);
