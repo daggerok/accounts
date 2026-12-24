@@ -23,7 +23,7 @@ import { asAllocTabs } from './alloc-tab';
 import { DEFAULT_PARAMS, asRatingParams, type RatingParams } from './dividend-rating';
 import { asKind, type Kind } from './derive';
 import { asShared, type SharedScreen } from './screen-share';
-import { asBefore, asDrafts, asOwn, type OwnScreen, type ScreenBefore, type ScreenDef, type ScreenOp } from './screens';
+import { SCREENS_SYNCED_KEY, asBefore, asDrafts, asOwn, ownPatch, type OwnScreen, type ScreenBefore, type ScreenDef, type ScreenOp } from './screens';
 import { parseTree, type FilterGroupNode } from '../../shared/filter-tree';
 import { oneOf } from '../../shared/one-of';
 import { asClosedDate, asClosedFrame } from './closed-trader';
@@ -138,7 +138,7 @@ export interface Prefs {
 }
 
 export const DEFAULT_PREFS: Prefs = { scope: [ROOT], tab: 'summary', navV: 2, sort: { key: 'marketCap', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), buySeen: [], columnsV: 21, columns: [], period: '1Y', views: {}, tables: {}, allocTab: {}, ratingParams: DEFAULT_PARAMS, moversBy: 'pct', rangeBy: 'pct', rangeOf: 'all', moversOf: 'all', incomeOf: 'all', closedOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', positionsOf: 'all', tradedToday: false, screensOwn: [], screenBefore: null, screenDrafts: {}, screenShared: null, screenPick: [], screenOp: 'AND', screenTree: null, activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'MTD', dividendsWhen: 'upcoming', dividendsPastWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', mixPeriod: '1Y', balanceChart: {}, summaryView: 'combined', adpActivityPeriod: asActivityPeriod(undefined), fundamentalsView: 'page', fundamentalsIntervals: ['D'], fundamentalsBefore: [], fundamentalsSplit: {}, tvShield: true, noticesAt: 'top-right', fundamentalsOpen: '', fundamentalsStock: false, taxYear: '', realizedPeriod: 'year', closedFrame: 'ytd', closedFrom: '', closedTo: '', noticesFilter: 'all', columnGroupsClosed: [], sweepNotices: false, trCheck: false, ratingTuning: false, totalAtBottom: false, grandTotal: 'bottom' };
-const KEY = 'accounts.prefs';
+export const KEY = 'accounts.prefs';
 
 /** what a table remembers (ui/useTypedTable.ts) */
 export interface TableView { sort: Sort | null; filters: Record<string, string>; types: Record<string, ColumnType> }
@@ -346,18 +346,57 @@ function withNewColumns(hidden: string[], v: unknown): string[] {
   return hidden.concat(added.filter((k, i) => hidden.indexOf(k) < 0 && added.indexOf(k) === i));
 }
 
+/** the own screens as the browser keeps them; null when it cannot say: nothing saved, a broken text, a screen it cannot read */
+export function storedScreens(storage: Pick<Storage, 'getItem'>): OwnScreen[] | null {
+  try {
+    const list = (JSON.parse(storage.getItem(KEY) ?? 'null') as Partial<Prefs> | null)?.screensOwn;
+    const own = asOwn(list);
+    return Array.isArray(list) && own.length === list.length ? own : null;
+  } catch { return null; }
+}
+/** at start: screens that could not be read were not deleted by the owner, so the sheet must give them back (screens-sync.ts) */
+export function forgetLostScreens(storage: Pick<Storage, 'getItem' | 'removeItem'>): void {
+  if (!storedScreens(storage)) storage.removeItem(SCREENS_SYNCED_KEY);
+}
+try { if (globalThis.localStorage) forgetLostScreens(globalThis.localStorage); } catch { /* private window */ }
+
 export const prefs = createStore<Prefs>(loadPrefs());
+let saved = true; // the browser took the last write
+let adopting = false;
 prefs.subscribe(() => {
-  try { globalThis.localStorage?.setItem(KEY, JSON.stringify(prefs.get())); } catch { /* private window */ }
+  if (adopting) return;
+  try { globalThis.localStorage?.setItem(KEY, JSON.stringify(prefs.get())); saved = true; } catch { saved = false; /* private window */ }
 });
 
 export const setPrefs = (p: Partial<Prefs>): void => prefs.set({ ...prefs.get(), ...p });
 
+let adopted: OwnScreen[] | null = null;
+/** the list last taken from another tab: that tab writes it to the sheet itself */
+export const adoptedScreens = (): OwnScreen[] | null => adopted;
+/**
+ * The own screens saved by another tab of this browser: every tab writes the whole view from its memory, so an old tab would
+ * put its old list back over them. Only the screens are taken (each tab keeps its own page and filters) and nothing is
+ * written here, so the view the other tab saved stays
+ */
+export function adoptStoredScreens(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): void {
+  const own = saved && storage ? storedScreens(storage) : null;
+  if (!own || JSON.stringify(own) === JSON.stringify(asOwn(prefs.get().screensOwn))) return;
+  adopted = own;
+  adopting = true;
+  try { setPrefs(ownPatch(prefs.get(), own)); } finally { adopting = false; }
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => { if (e.key === KEY) adoptStoredScreens(); });
+  // a tab the browser had put to sleep
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') adoptStoredScreens(); });
+}
+
 // what "Reset view" clears: the look and the remembered choices, never the setup (owner 2026-11-23)
 export const VIEW_KEYS = [KEY, 'accounts.strip-scroll', 'accounts.periods-scroll.period', 'accounts.periods-scroll.period.big', 'accounts.periods-scroll.adpPeriod', 'accounts.periods-scroll.adpPeriod.big', 'accounts.periods-scroll.mixPeriod', 'accounts.periods-scroll.mixPeriod.big', 'accounts-theme', 'accounts-palette', 'accounts.lang', 'accounts-panel-settings', 'accounts-settings-sections', 'accounts.watch', 'accounts.notify', 'accounts.panel-open', 'accounts.scrollbars'];
 
-/** Reset view: account, tab, sort, columns, theme, language and open panels back to their defaults; the page reloads */
+/** Reset view: account, tab, sort, columns, theme, language and open panels back to their defaults; the page reloads. The own
+ * screens go with the view and come back from the sheet: with the list of the last sync gone too, their absence deletes nothing */
 export function resetView(storage: Pick<Storage, 'removeItem'> | undefined = globalThis.localStorage, reload: () => void = () => location.reload()): void {
-  try { VIEW_KEYS.forEach((k) => storage?.removeItem(k)); } catch { /* private window */ }
+  try { VIEW_KEYS.concat(SCREENS_SYNCED_KEY).forEach((k) => storage?.removeItem(k)); } catch { /* private window */ }
   reload();
 }

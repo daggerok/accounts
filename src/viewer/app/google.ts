@@ -18,7 +18,8 @@ import { autoSectorPe } from './sector-pe-sync';
 import { announceSectorPe } from './sector-pe-notice';
 import { autoScreens } from './screens-sync';
 import { announceScreens } from './screens-notice';
-import { prefs, setPrefs } from './prefs';
+import { adoptStoredScreens, adoptedScreens, prefs, setPrefs } from './prefs';
+import { ownPatch } from './screens';
 
 export const auth = new GoogleAuth({ config: loadConfig });
 
@@ -309,7 +310,10 @@ function mirrorSectorPe(): void {
 /** the own screens of the 🔍 panel into their tab: on connect, on every change of the list and on every tick (throttled inside) */
 function mirrorScreens(): void {
   if (!loadConfig().spreadsheetId || !sheets.get().connected) return;
-  void autoScreens(client, () => prefs.get().screensOwn, (own) => setPrefs({ screensOwn: own }), announceScreens);
+  void autoScreens(client, {
+    current: () => { adoptStoredScreens(); return prefs.get().screensOwn; },
+    apply: (own, moved) => setPrefs(ownPatch(prefs.get(), own, moved)),
+  }, announceScreens);
 }
 
 const CHECK_EVERY_MS = 10 * 60_000; // rare (owner 2026-11-24: "very not often" polling when no signal comes)
@@ -318,9 +322,9 @@ function watchSheet(): void {
   if (watchTimer || typeof window === 'undefined') return;
   watchTimer = setInterval(() => { if (document.visibilityState === 'visible') { void checkSheet(); mirrorSectorPe(); mirrorScreens(); } }, CHECK_EVERY_MS);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { void checkSheet(); mirrorSectorPe(); mirrorScreens(); } });
-  // a screen saved, renamed or deleted goes to the sheet at once
+  // a screen saved, renamed or deleted goes to the sheet at once (one taken from another tab: that tab writes it)
   let ownSeen = prefs.get().screensOwn;
-  prefs.subscribe(() => { const now = prefs.get().screensOwn; if (now !== ownSeen) { ownSeen = now; mirrorScreens(); } });
+  prefs.subscribe(() => { const now = prefs.get().screensOwn; if (now !== ownSeen) { ownSeen = now; if (now !== adoptedScreens()) mirrorScreens(); } });
   // the script's signal after a write in the Fidelity tab of this computer: check at once
   window.addEventListener('message', (e) => {
     if (e.origin === location.origin && readScriptMessage(e.data)?.type === 'accounts:sheets') {

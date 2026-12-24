@@ -7,7 +7,7 @@ import { TRANSFER_KEYS, applySettings, collectSettings, decryptSettings, encrypt
 const ROUNDS = 1000;
 const store = (seed: Record<string, string>) => {
   const m = new Map(Object.entries(seed));
-  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); }, m };
+  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); }, removeItem: (k: string) => { m.delete(k); }, m };
 };
 
 test('only the setup and the view travel: never the Google token or a neighbour app key', () => {
