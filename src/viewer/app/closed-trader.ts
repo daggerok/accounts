@@ -9,7 +9,8 @@ import { lotRow, type LotRow } from './realized-view';
 // timeframe (Today, Last business day, This month, Last 31 days, YTD, the previous five calendar years, a custom range), one
 // row per account and symbol with the lots sold inside the timeframe, totals under the rows, a lots table per row that
 // sorts by the date sold or acquired, and a CSV of the rows. The numbers are the sums of the lots of the realized store
-// (shared/realized.ts); a position whose lots are not read yet has no sold dates and waits (`pending`). Pure, no DOM
+// (shared/realized.ts); a position without lots has no sold dates, so it is in no row and no total (`left`): the page and
+// the CSV say how many there are. Pure, no DOM
 
 export type ClosedFrame = string; // 'today' | 'lastBusinessDay' | 'month' | 'last31' | 'ytd' | 'custom' | 'year:YYYY'
 export const DEFAULT_FRAME: ClosedFrame = 'ytd';
@@ -52,25 +53,31 @@ export interface ClosedRow {
   quantity: number; cost: number; proceeds: number; shortTerm: number; longTerm: number; total: number;
   avgCost: number | null; avgProceeds: number | null; lots: LotRow[];
 }
-export interface ClosedView { rows: ClosedRow[]; pending: number; from: string; to: string }
+/** a closed position of the tax years of the range that is in no row; `noLots`: Fidelity gives none, else they are not read yet */
+export interface LeftOut { key: string; account: Account; symbol: string; description: string; noLots: boolean }
+export interface ClosedView { rows: ClosedRow[]; left: LeftOut[]; from: string; to: string }
 export interface ClosedTotals { cost: number; proceeds: number; shortTerm: number; longTerm: number; total: number }
 
 const sum = (xs: readonly number[]): number => xs.reduce((s, x) => s + x, 0);
 
 /** one row per account and symbol with the lots sold from `from` to `to` (every stored year the range touches) */
 export function closedView(store: RealizedStore | null, accounts: readonly Account[], from: string, to: string): ClosedView {
-  const out: ClosedView = { rows: [], pending: 0, from, to };
+  const out: ClosedView = { rows: [], left: [], from, to };
   if (!store) return out;
   const wanted = new Map<string, Account>(accounts.map((a) => [a.number, a]));
   const found = new Map<string, { account: Account; symbol: string; description: string; lots: RealizedLot[] }>();
-  const pending = new Set<string>();
+  const left = new Map<string, LeftOut>();
   for (let y = Number(from.slice(0, 4)); y <= Number(to.slice(0, 4)); y += 1) {
     Object.entries(store.years[String(y)] ?? {}).forEach(([number, stored]) => {
       const account = wanted.get(number);
       if (!account) return;
       stored.positions.forEach((p) => {
         const key = `${number}|${positionKey(p)}`;
-        if (!p.lots?.length) { pending.add(key); return; }
+        if (!p.lots?.length) {
+          // the same position in two years: still to read wins, a read can bring it in
+          left.set(key, { key, account, symbol: p.symbol, description: p.description, noLots: !!p.noLots && (left.get(key)?.noLots ?? true) });
+          return;
+        }
         const inside = p.lots.filter((l) => l.sold >= from && l.sold <= to);
         if (!inside.length) return;
         const at = found.get(key) ?? { account, symbol: p.symbol, description: p.description, lots: [] };
@@ -79,7 +86,7 @@ export function closedView(store: RealizedStore | null, accounts: readonly Accou
       });
     });
   }
-  out.pending = pending.size;
+  out.left = Array.from(left.values());
   found.forEach((f, key) => {
     const quantity = sum(f.lots.map((l) => l.quantity));
     const cost = sum(f.lots.map((l) => l.cost));
@@ -103,8 +110,13 @@ export const closedTotals = (rows: readonly ClosedRow[]): ClosedTotals => ({
   shortTerm: sum(rows.map((r) => r.shortTerm)), longTerm: sum(rows.map((r) => r.longTerm)), total: sum(rows.map((r) => r.total)),
 });
 
+/** the positions left out, by the reason: a read can bring in `pending`, never `noLots` */
+export const leftByReason = (left: readonly LeftOut[]): { pending: LeftOut[]; noLots: LeftOut[] } => ({ pending: left.filter((l) => !l.noLots), noLots: left.filter((l) => l.noLots) });
+/** their tickers, each once; the description where there is no ticker */
+export const leftNames = (left: readonly LeftOut[]): string => Array.from(new Set(left.map((l) => l.symbol || l.description))).join(', ');
+
 /** the rows whose symbol, description or account contains every word of `query` */
-export function searchClosed(rows: readonly ClosedRow[], query: string): ClosedRow[] {
+export function searchClosed<T extends Pick<LeftOut, 'symbol' | 'description' | 'account'>>(rows: readonly T[], query: string): T[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return rows.slice();
   return rows.filter((r) => { const hay = `${r.symbol} ${r.description} ${r.account.name} ${r.account.number.slice(-4)}`.toLowerCase(); return words.every((w) => hay.includes(w)); });
@@ -120,12 +132,16 @@ export function sortLots(lots: readonly LotRow[], s: LotSort): LotRow[] {
 
 const cell = (v: string | number | null): string => (v === null ? '' : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
 const two = (n: number | null): string | number => (n === null ? '' : Math.round(n * 100) / 100);
-/** the file of the export: the columns of the table, one line a row, the Totals line last */
-export function closedCsv(rows: readonly ClosedRow[]): string {
+/** the file of the export: the columns of the table, one line a row, the Totals line, then a line for each reason positions are not in it */
+export function closedCsv(rows: readonly ClosedRow[], left: readonly LeftOut[] = []): string {
   const head = ['Symbol', 'Description', 'Quantity', 'Cost', 'Proceeds', 'Short-term G/L', 'Long-term G/L', 'Total G/L', 'Avg Cost', 'Avg Proceeds', 'Account'];
   const lines = rows.map((r) => [r.symbol, r.description, Math.round(r.quantity * 1000) / 1000, two(r.cost), two(r.proceeds), two(r.shortTerm), two(r.longTerm), two(r.total), two(r.avgCost), two(r.avgProceeds), `${r.account.name} *${r.account.number.slice(-4)}`]);
   const t = closedTotals(rows);
   lines.push(['Totals', '', '', two(t.cost), two(t.proceeds), two(t.shortTerm), two(t.longTerm), two(t.total), '', '', '']);
+  const { pending, noLots } = leftByReason(left);
+  ([['lots not read yet', pending], ['Fidelity gives no lots', noLots]] as const).forEach(([why, of]) => {
+    if (of.length) lines.push([`Not in the totals: ${of.length}`, `${why}: ${leftNames(of)}`, '', '', '', '', '', '', '', '', '']);
+  });
   return [head, ...lines].map((l) => l.map(cell).join(',')).join('\n') + '\n';
 }
 export const closedFile = (frame: ClosedFrame, today: string): string => `accounts-closed-${frame.replace(':', '-')}-${today}.csv`;

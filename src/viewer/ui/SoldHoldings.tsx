@@ -6,6 +6,7 @@ import { sum } from '../app/derive';
 import { DataTable, type DataColumn } from './DataTable';
 import { Empty } from './Empty';
 import { GainLoss } from './GainLoss';
+import { LeftOutNote } from './LeftOutNote';
 import { SCRIPT_WITH_REALIZED } from './realized-parts';
 import { useTypedTable } from './useTypedTable';
 import { TickerText } from './TickerText';
@@ -39,9 +40,9 @@ export function SoldHoldings({ view, read }: { view: SoldView; read: boolean }) 
       {read && view.years.length > 0 && (
         <div className="text-xs text-muted" data-sold-note>
           {t('Closed positions read for the tax years: {years}. Earlier sales are not in the data', { years: view.years.join(', ') })}
-          {view.pending > 0 && <>. {t('Closed positions whose lots are not read yet and are not in the list: {n}', { n: view.pending })}</>}
         </div>
       )}
+      {read && <LeftOutNote left={view.left} />}
     </div>
   );
 }

@@ -57,7 +57,7 @@ test('a range over two years joins the lots of one account and symbol; a positio
   const v = closedView(store, [A, B], '2025-12-01', '2026-01-31');
   expect(v.rows.length).toBe(1);
   expect(v.rows[0]).toMatchObject({ quantity: 2, total: 4 });
-  expect(v.pending).toBe(1);
+  expect(v.left.map((l) => [l.key, l.noLots])).toEqual([['X00002222|000000DD4', false]]);
 });
 
 test('search by symbol, description or account; lots sort by date sold or acquired', () => {
@@ -70,6 +70,23 @@ test('search by symbol, description or account; lots sort by date sold or acquir
   expect(sortLots(lots, { by: 'acquired', dir: 1 }).map((l) => l.acquired)).toEqual(['2025-01-05', '2026-11-20']);
   expect(lotDate('2026-05-06')).toBe('May-6-2026');
   expect(lotDate('2026-12-18')).toBe('Dec-18-2026');
+});
+
+test('positions without lots: the reason of each, found by the search, named in the CSV after the Totals', () => {
+  const store = structuredClone(REALIZED_STORE);
+  const none = { cost: 500, proceeds: 0, shortTerm: -500, longTerm: null, total: -500 };
+  store.years['2026']!.X00001111!.positions.push(
+    { symbol: 'OTHER', description: 'OTHER DEMO INC', cusip: '000000EE5', ...none },
+    { symbol: 'GONE', description: 'GONE DEMO INC', cusip: '000000FF6', ...none, noLots: true },
+  );
+  const v = closedView(store, [A], '2026-01-01', '2026-12-19');
+  expect(v.left.map((l) => [l.symbol, l.noLots])).toEqual([['OTHER', false], ['GONE', true]]);
+  expect(searchClosed(v.left, 'gone').map((l) => l.symbol)).toEqual(['GONE']);
+  const lines = closedCsv(v.rows, v.left).trim().split('\n');
+  expect(lines.slice(-3)).toEqual(['Totals,,,150,175.5,5.5,20,25.5,,,', 'Not in the totals: 1,lots not read yet: OTHER,,,,,,,,,', 'Not in the totals: 1,Fidelity gives no lots: GONE,,,,,,,,,']);
+  // the same position without lots in two years: one to read is enough to wait for a read
+  store.years['2025'] = { X00001111: { ...store.years['2026']!.X00001111!, positions: [{ symbol: 'GONE', description: 'GONE DEMO INC', cusip: '000000FF6', ...none }] } };
+  expect(closedView(store, [A], '2025-01-01', '2026-12-19').left.map((l) => [l.symbol, l.noLots])).toEqual([['GONE', false], ['OTHER', false]]);
 });
 
 test('the CSV has the table columns, the account tail and a Totals line', () => {

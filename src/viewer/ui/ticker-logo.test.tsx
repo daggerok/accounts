@@ -129,7 +129,7 @@ test('the list of holdings performance and the sold list draw the logo of a secu
   setPrefs({ tables: {} });
   await draw(<>
     <HoldingsMap view="list" name="t-map" tiles={[{ key: 'DEMO', name: 'DEMO', description: 'MADE UP INC', value: 1, gain: null, pct: null, share: 100 }]} />
-    <SoldHoldings read view={{ rows: [{ key: 'DEMO', name: 'DEMO', description: 'MADE UP INC', cost: 1, proceeds: 2, gain: 1, pct: 100, sold: '2026-01-02' }], years: [], pending: 0 }} />
+    <SoldHoldings read view={{ rows: [{ key: 'DEMO', name: 'DEMO', description: 'MADE UP INC', cost: 1, proceeds: 2, gain: 1, pct: 100, sold: '2026-01-02' }], years: [], left: [] }} />
   </>);
   expect(logoIn('[data-row-key="DEMO"]')).not.toBeNull();
   expect(logoIn('[data-sold]')).not.toBeNull();

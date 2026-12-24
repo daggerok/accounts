@@ -33,20 +33,24 @@ export const Closed = memoWords(function Closed({ accounts, positions, today }: 
   const view = useMemo(() => closedView(store, accounts, from, to), [store, accounts, from, to]);
   const kinds = useMemo(() => securityKinds(positions), [positions]);
   // Funds and Stocks (owner 2026-12-19): the kind of a symbol comes from Positions, a fully closed ticker has none and is hidden once a chip is on
-  const ofKind = useMemo(() => (isOne(pr.closedOf) ? view.rows.filter((r) => kinds.get(r.symbol) === pr.closedOf) : view.rows), [view.rows, kinds, pr.closedOf]);
-  const rows = useMemo(() => searchClosed(ofKind, query), [ofKind, query]);
+  // the same choices narrow the positions that are in no row, so the note under the totals counts what these totals miss
+  const [rows, left] = useMemo(() => {
+    const ofKind = <T extends { symbol: string }>(xs: T[]): T[] => (isOne(pr.closedOf) ? xs.filter((x) => kinds.get(x.symbol) === pr.closedOf) : xs);
+    return [searchClosed(ofKind(view.rows), query), searchClosed(ofKind(view.left), query)] as const;
+  }, [view, kinds, pr.closedOf, query]);
   const totals = useMemo(() => closedTotals(rows), [rows]);
   const wrap = useRef<HTMLDivElement>(null);
-  const { fill } = useFill(wrap, `${frame}|${from}|${to}|${rows.length}`);
+  const { fill } = useFill(wrap, `${frame}|${from}|${to}|${rows.length}|${left.length}`);
   const empty = !store ? t('Update the script to {version} and open Fidelity Positions once', { version: SCRIPT_WITH_REALIZED })
     : rows.length ? null : view.rows.length ? t('No position matches the search or the Funds and Stocks chips')
-      : view.pending ? t('Closed positions are not read yet: open Fidelity Positions once') : t('No closed positions in this timeframe');
+      : view.left.some((l) => !l.noLots) ? t('Closed positions are not read yet: open Fidelity Positions once')
+        : view.left.length ? t('No closed positions with lots in this timeframe') : t('No closed positions in this timeframe');
   return (
     <section className="card flex min-h-0 flex-col gap-3" data-closed>
       <div className={`relative flex flex-col gap-3 ${Z.over}`}>{/* the Timeframe panel hangs over the table box below */}
-      <ClosedHeadCard count={rows.length} totals={totals} kind={pr.closedOf} onKind={(k) => animate(() => setPrefs({ closedOf: k }))} query={query} onQuery={setQuery} frame={frame} from={pr.closedFrom} to={pr.closedTo} today={today}
+      <ClosedHeadCard count={rows.length} totals={totals} left={left} kind={pr.closedOf} onKind={(k) => animate(() => setPrefs({ closedOf: k }))} query={query} onQuery={setQuery} frame={frame} from={pr.closedFrom} to={pr.closedTo} today={today}
         onFrame={(f) => animate(() => setPrefs({ closedFrame: f }))} onRange={(a, b) => animate(() => setPrefs({ closedFrame: 'custom', closedFrom: a, closedTo: b }))}
-        onExport={() => saveFile(closedFile(frame, today), closedCsv(rows), 'text/csv')} />
+        onExport={() => saveFile(closedFile(frame, today), closedCsv(rows, left), 'text/csv')} />
       </div>
       <div ref={wrap} className="flex min-h-0 flex-col overflow-hidden" style={{ height: fill ?? '70vh' }} data-closed-box>
         {empty ? <div className="py-3"><Empty text={empty} name="closed" /></div> : <ClosedTable rows={rows} />}

@@ -154,6 +154,7 @@ Live: https://daggerok.github.io/accounts/
 
 **Closed**
 - Positions you closed in the period (Today, Month, Year, and the year when more than one is read), the table of the Realized gains card of Taxes as a page of its own: account, sold date, quantity, cost, proceeds, short-term, long-term and total, each row opens its lots; sort, filters and totals that follow them; shown for every Fidelity account with closed positions, a Roth too
+- A position without lots (not read yet, or Fidelity gives none) has no sale day, so it is not in the totals: a line under them says how many, and so does the CSV
 
 **Income** (the page id and address stay `activity`)
 - Dividends and interest, one line a payment: DRIP bought, cash left, foreign tax and ADR fee

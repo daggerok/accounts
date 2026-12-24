@@ -13,6 +13,9 @@ import {
 import type { Finding } from '../shared/contract';
 import type { Post } from './history-sync';
 
+// a request that fails skips its position; this many positions failing in a row end the lots of the run (signed out, no network)
+const LOT_FAILS_MAX = 3;
+
 export interface RealizedDeps { postJson: Post; postText: (url: string, body: unknown, headers?: Record<string, string>) => Promise<string>; wait: (ms: number) => Promise<void> }
 /** what a run did: the store after it, the years asked, the positions of those years, the positions whose lots were read now and those left for the next run */
 export interface RealizedRun { store: RealizedStore; years: number[]; positions: number; lotsRead: number; lotsLeft: number; problems: Finding[] }
@@ -39,6 +42,7 @@ export async function readRealized(prev: RealizedStore | null, mine: readonly st
   let posts = 0;
   let lotsRead = 0;
   let stopped = false;
+  let failed = 0; // positions in a row whose request failed
   for (let y = 0; y < lotYears.length && !stopped; y++) {
     const year = lotYears[y]!;
     const asks = lotsToRead(store, year, mine);
@@ -52,6 +56,7 @@ export async function readRealized(prev: RealizedStore | null, mine: readonly st
           if (posts >= LOT_POSTS_PER_RUN) { stopped = true; break; }
           posts += 1;
           const html = await deps.postText(CLOSED_LOTS_URL, closedLotsRequest(account, cusip, Number(year), today, page, ctx), contextHeaders(ctx));
+          failed = 0;
           await deps.wait(LOT_GAP_MS);
           const parsed = parseClosedLots(html);
           parsed.problems.forEach((p) => problems.push(p));
@@ -67,9 +72,11 @@ export async function readRealized(prev: RealizedStore | null, mine: readonly st
           }
         }
       } catch {
-        // a request that failed ends the lots of this run; what was read stays, this position is asked again next time
-        stopped = true;
-        break;
+        // this position is asked again next time, the ones after it are still read: one that always fails blocks nobody
+        failed += 1;
+        if (failed >= LOT_FAILS_MAX) stopped = true;
+        else await deps.wait(LOT_GAP_MS);
+        continue;
       }
       if (refused) {
         // asked and refused: not asked again until the position's numbers change

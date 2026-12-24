@@ -76,11 +76,30 @@ test('at most 40 lots requests a run, the rest left for the next run', async () 
   expect([run.lotsRead, run.lotsLeft]).toEqual([40, 5]);
 });
 
-test('a lots request that fails ends the lots of the run, what was read stays', async () => {
+test('a lots request that fails skips its position only', async () => {
   const f = fake(() => CLOSED_POSITIONS, (_body, n) => { if (n === 2) throw new Error('closedlots 500'); return CLOSED_LOTS_HTML; });
   const run = await readRealized(BOTH_YEARS, MINE, ctx, TODAY, 'T1', f.deps);
   expect(run.store.years['2026']!.X00001111!.positions[0]!.lots!.length).toBe(3);
-  expect([run.lotsRead, run.lotsLeft]).toEqual([1, 2]);
+  expect([run.lotsRead, run.lotsLeft]).toEqual([2, 1]);
+});
+
+test('a first position that always answers 500 does not block the others, and is asked again next time', async () => {
+  const answer = (body: Record<string, unknown>): string => { if (body.cusip === '000000AA1') throw new Error('closedlots 500'); return CLOSED_LOTS_HTML; };
+  const run = await readRealized(BOTH_YEARS, MINE, ctx, TODAY, 'T1', fake(() => CLOSED_POSITIONS, answer).deps);
+  expect([run.lotsRead, run.lotsLeft]).toEqual([2, 1]);
+  expect(run.store.years['2026']!.X00001111!.positions[0]!.lots).toBeUndefined();
+  const f = fake(() => CLOSED_POSITIONS, answer);
+  await readRealized(run.store, MINE, ctx, TODAY, 'T2', f.deps);
+  expect(f.texts.map((c) => c.body.cusip)).toEqual(['000000AA1']);
+});
+
+test('three positions failing in a row end the lots of the run, an answer between them starts the count again', async () => {
+  const empty = { val: '', disp: '--' };
+  const rows = Array.from({ length: 8 }, (_, i) => ({ actNum: 'X00001111', rowType: 'POSITION', sym: { name: `D${i}`, desc: 'DEMO', cusip: `0000${100 + i}X1` }, cstBasCloPos: { val: 1, disp: '$1.00' }, proceedsAmt: { val: 1, disp: '$1.00' }, stGL: empty, ltGL: empty, totGLCloPos: empty, meta: { isEligibleForLots: true } }));
+  const f = fake(() => ({ rowData: rows, actGroupData: {} }), (_body, n) => { if (n !== 3) throw new Error('closedlots 500'); return CLOSED_LOTS_HTML; });
+  const run = await readRealized(BOTH_YEARS, ['X00001111'], ctx, TODAY, 'T1', f.deps);
+  expect(f.texts.length).toBe(6); // two fail, one answers, three fail
+  expect([run.lotsRead, run.lotsLeft]).toEqual([1, 7]);
 });
 
 test('a broken answer keeps the year as it was and asks no lots for it', async () => {
