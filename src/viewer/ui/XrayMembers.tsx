@@ -15,7 +15,7 @@ import { useMemoWords } from './memoWords';
 // The securities of a category opened with X-ray on (app/xray.ts xrayMembers): what is held directly and through the funds, the
 // share inside the category and of the whole portfolio. Thousands of rows are possible, so they are drawn in steps; a click
 // on a row unfolds the funds it comes through, as on Defunds
-export function XrayMembers({ rows, atLeast }: { rows: XrayMember[]; atLeast: boolean }) {
+export function XrayMembers({ rows, atLeast, onShown }: { rows: XrayMember[]; atLeast: boolean; onShown?: (rows: XrayMember[]) => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const [limit, setLimit] = useState(PAGE_ROWS);
   const cols = useMemoWords((): DataColumn<XrayMember>[] => {
@@ -33,7 +33,7 @@ export function XrayMembers({ rows, atLeast }: { rows: XrayMember[]; atLeast: bo
       { key: 'funds', label: t('Funds'), hint: t('How many of your expanded funds hold the company'), text: (r) => String(r.via.length), value: (r) => r.via.length, type: 'number', right: true },
     ];
   }, [rows, atLeast]);
-  const table = useTypedTable(cols, rows, null, 'category-xray');
+  const table = useTypedTable(cols, rows, null, 'category-xray', onShown);
   const shown = table.rows.slice(0, limit);
   return (
     <>

@@ -67,9 +67,10 @@ export function earliestOffset(rows: readonly Txn[], numbers: ReadonlySet<string
 }
 
 /**
- * The dividends of [from, to]: the ones of the history up to today, the ones to come from tomorrow on (each position's
- * pay date stepped by its frequency, the dividend per share times the shares held now, as app/div-analytics.ts
- * futureByMonth). One line per symbol, day and status; a position with no pay date or no amount known is left out
+ * The dividends of [from, to]: the ones of the history up to today, the ones to come from today on (each position's
+ * pay date stepped by its frequency, the dividend per share times the shares held now). A payment due today that the
+ * account's history already has is received, not to come. One line per symbol, day and status; a position with no pay
+ * date or no amount known is left out
  */
 export function calendarPayments(ps: readonly Position[], rows: readonly Txn[], numbers: ReadonlySet<string>, today: string, from: string, to: string): CalPayment[] {
   const by = new Map<string, CalPayment>();
@@ -81,12 +82,16 @@ export function calendarPayments(ps: readonly Position[], rows: readonly Txn[], 
     const p = named.get(t.symbol);
     add({ symbol: t.symbol, description: p?.description ?? '', date: t.date, usd: t.net, status: 'received', rate: p ? yieldRate(p) : undefined });
   });
-  const first = from > addDays(today, 1) ? from : addDays(today, 1);
+  const first = from > today ? from : today;
+  const paidToday = new Set(rows.filter((t) => t.date === today && isDividend(t)).map((t) => `${t.account}|${t.symbol}`));
   own.forEach((p) => {
     const per = perPayment(p);
     if (!p.payDate || !p.quantity || per === undefined) return;
     const declared = p.dividendAmount !== undefined;
-    payDatesIn(p.payDate, STEPS[p.paymentFrequency ?? ''], first, to).forEach((d) => add({ symbol: p.symbol, description: p.description, date: d, usd: per * p.quantity!, status: declared && d === p.payDate ? 'declared' : 'estimated', rate: yieldRate(p) }));
+    payDatesIn(p.payDate, STEPS[p.paymentFrequency ?? ''], first, to).forEach((d) => {
+      if (d === today && paidToday.has(`${p.account}|${p.symbol}`)) return;
+      add({ symbol: p.symbol, description: p.description, date: d, usd: per * p.quantity!, status: declared && d === p.payDate ? 'declared' : 'estimated', rate: yieldRate(p) });
+    });
   });
   // the payment on the pay date Fidelity gives carries the ex date of that dividend
   const exOf = new Map(own.filter((p) => p.exDate && p.payDate && p.payDate >= p.exDate).map((p) => [`${p.symbol}|${p.payDate}`, p.exDate!] as const));
@@ -110,8 +115,8 @@ export function monthSums(ps: readonly CalPayment[], months: readonly string[]):
 export const total = (ps: readonly CalPayment[]): number => cents(ps.reduce((s, p) => s + p.usd, 0));
 
 /** the left stats: the estimated annual income (Fidelity's) as a month and a day, and what is still to come in the period */
-export function stats(annual: number, ps: readonly CalPayment[], today: string): { annual: number; monthly: number; daily: number; toReceive: number } {
-  return { annual, monthly: cents(annual / 12), daily: cents(annual / 365), toReceive: total(ps.filter((p) => p.date > today)) };
+export function stats(annual: number, ps: readonly CalPayment[]): { annual: number; monthly: number; daily: number; toReceive: number } {
+  return { annual, monthly: cents(annual / 12), daily: cents(annual / 365), toReceive: total(ps.filter((p) => p.status !== 'received')) };
 }
 
 /** a day of the month grid; `inMonth` is false for the days of the neighbour months that fill the first and last week */

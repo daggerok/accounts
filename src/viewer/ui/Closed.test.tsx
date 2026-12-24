@@ -7,6 +7,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import type { Account, Position } from '../../shared/model';
 import type { TaxSummary, TaxYtd } from '../../shared/tax-summary';
+import { savedFile } from '../../shared/fixtures/saved-file';
 
 beforeAll(() => {
   GlobalRegistrator.register({ url: 'http://localhost:1237/' });
@@ -171,4 +172,33 @@ test('positions without lots: a line under the totals for each reason, following
   only.years['2026'] = { X00001111: { ...only.years['2026']!.X00001111!, positions: [gone] } };
   await act(async () => realized.set(only));
   expect(q('[data-empty="closed"]')?.textContent).toBe('No closed positions with lots in this timeframe');
+});
+
+test('a column filter and a sort: the totals line, the count, the note and Export are of the rows on the screen', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { REALIZED_STORE } = await import('../../shared/fixtures/realized-store');
+  const { realized } = await import('../app/data');
+  const { setPrefs } = await import('../app/prefs');
+  const { Closed } = await import('./Closed');
+  const year = REALIZED_STORE.years['2026']!;
+  const noLots = { symbol: 'DDDD', description: 'DDDD DEMO INC', cusip: '000000DD4', cost: 1, proceeds: 1, shortTerm: null, longTerm: null, total: 0, noLots: true };
+  realized.set({ ...REALIZED_STORE, years: { '2026': { ...year, X00002222: { ...year.X00002222!, positions: [...year.X00002222!.positions, noLots] } } } } as typeof REALIZED_STORE);
+  setPrefs({ closedFrame: 'ytd', closedFrom: '', closedTo: '', closedOf: 'all' });
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  roots.push(root);
+  await act(async () => root.render(<Closed accounts={[a1111, a2222]} positions={[]} today="2026-12-19" />));
+  const press = (sel: string) => act(async () => { q(sel)!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+  const save = async () => (await savedFile(() => press('[data-closed-export]'))).trim().split('\n').slice(1).map((l) => l.split(',')[0]);
+  expect(await save()).toEqual(['AAAA', 'BBBB', 'CCCC', 'Totals', 'Not in the totals: 1']);
+  await press('[data-closed-table] [data-sort="total"]');
+  await press('[data-closed-table] [data-sort="total"]');
+  expect(await save()).toEqual(['BBBB', 'CCCC', 'AAAA', 'Totals', 'Not in the totals: 1']);
+  const type = (key: string, v: string) => act(async () => { const el = q(`[data-closed-table] [data-filter="${key}"]`) as HTMLInputElement; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+  await type('symbol', 'bbbb');
+  expect(await save()).toEqual(['BBBB', 'Totals']);
+  expect(q('[data-closed-count]')?.textContent).toBe('Positions: 1');
+  expect(q('[data-closed-total]')?.textContent).toBe('-$5.00');
+  expect(q('[data-closed-totals]')!.textContent).toContain('$45.00');
 });

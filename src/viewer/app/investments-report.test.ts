@@ -31,3 +31,12 @@ test('equal needs: the larger market cap first; CSV with an Account column', () 
   expect(investmentsCsv([t]).split('\n')[0]).toBe('Account,Symbol,Current $,Costs $,Shares,Market cap,$2 Diff,$2 Shares Diff');
   expect(investmentsCsv([t]).split('\n')[1]).toBe('Joint,L,0.00,0.00,0.000,,2.00,0.500');
 });
+
+test('no cost basis is not a cost of $0: no step, no advice to buy, the last line, empty in the CSV', () => {
+  const t = investmentTable(A, [p('NOCB', { currentValue: 900, lastPrice: 9, marketCap: 99 }), p('AAA', { costBasisTotal: 1, currentValue: 1, lastPrice: 10 })]);
+  expect(t.steps).toEqual([2]);
+  expect(t.lines.map((l) => [l.symbol, l.cost, l.diffs[0], l.diffShares[0]])).toEqual([['AAA', 1, 1, 0.1], ['NOCB', null, null, null]]);
+  expect(investmentsCsv([t]).split('\n')[2]).toBe('Joint,NOCB,900.00,,100.000,,,');
+  // alone it opens no steps
+  expect(investmentTable(A, [p('NOCB', { currentValue: 900, lastPrice: 9 })]).steps).toEqual([]);
+});

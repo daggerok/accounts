@@ -35,7 +35,7 @@ export function CategoryDetail({ name, slices, hint, note, children, onBack, onE
   );
 }
 
-export function MemberTable({ rows }: { rows: MemberRow[] }) {
+export function MemberTable({ rows, onShown }: { rows: MemberRow[]; onShown?: (rows: MemberRow[]) => void }) {
   const cols = useMemoWords((): DataColumn<MemberRow>[] => {
     const colorOf = sliceColors(rows.map((r) => ({ name: r.symbol, value: r.value, pct: r.pct })), t('Other'));
     return [
@@ -44,5 +44,5 @@ export function MemberTable({ rows }: { rows: MemberRow[] }) {
       ...allocationCols((r: MemberRow) => colorOf(r.symbol)),
     ];
   }, [rows]);
-  return <DataTable name="category-table" cols={cols} table={useTypedTable(cols, rows, null, 'category')} keyOf={(r) => r.symbol} />;
+  return <DataTable name="category-table" cols={cols} table={useTypedTable(cols, rows, null, 'category', onShown)} keyOf={(r) => r.symbol} />;
 }

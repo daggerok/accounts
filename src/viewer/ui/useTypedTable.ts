@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import { enumColumns } from '../../shared/choice-filter';
 import { rangeColumns } from '../../shared/named-ranges';
 import { columnTypes, filterRows, nextSort, sortRows, withFilter, withType, type ColumnType, type Sort, type TypedColumn } from '../../shared/typed-columns';
@@ -13,9 +13,10 @@ import { usePrefs, useStore } from './useStore';
  * of a page opens as it was left; without it they are kept in the component (the ⤢ tables: nothing to remember after the
  * window closes). Returns the rows to draw and the control its TypedHead needs. With no sort chosen the rows keep the
  * order they came in, so each table keeps its own default order. Worked out again only when the columns, the rows, the
- * choices or the language change: hand it columns kept with useMemo when the table is long
+ * choices or the language change: hand it columns kept with useMemo when the table is long. `onShown` gets the rows as the
+ * table shows them, filtered and sorted, for a card whose Export saves what is on the screen
  */
-export function useTypedTable<T>(cols: TypedColumn<T>[], rows: T[], initial: Sort | null = null, saveAs?: string): { rows: T[]; control: TableControl } {
+export function useTypedTable<T>(cols: TypedColumn<T>[], rows: T[], initial: Sort | null = null, saveAs?: string, onShown?: (rows: T[]) => void): { rows: T[]; control: TableControl } {
   const [own, setOwn] = useState<TableView>({ sort: initial, filters: {}, types: {} });
   const saved = usePrefs('tables').tables;
   const language = useStore(lang);
@@ -33,6 +34,7 @@ export function useTypedTable<T>(cols: TypedColumn<T>[], rows: T[], initial: Sor
     const col = sort ? cols.find((c) => c.key === sort.key) : undefined;
     return col && sort ? sortRows(kept, col, types[col.key] ?? 'string', sort.dir) : kept;
   }, [cols, kept, types, sort, language]);
+  useLayoutEffect(() => { onShown?.(sorted); }, [sorted]);
   // the quick lists of the enum-like columns come from every row, so a pick never takes its own values away
   const enums = useMemo(() => enumColumns(cols, rows), [cols, rows]);
   const ranges = useMemo(() => rangeColumns(cols, rows), [cols, rows]);

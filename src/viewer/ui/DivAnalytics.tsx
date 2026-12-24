@@ -35,6 +35,8 @@ const periodName = (p: Period): string => (p === 'ytd' ? t('YTD') : p === '1y' ?
 const NEEDS_TXNS = (): string => t('Needs the transactions history: update the script (the button in the navbar), then open Fidelity once');
 const SHOWS = ['monthly', 'holding'] as const;
 type Show = (typeof SHOWS)[number];
+/** the most bars that still read on a phone; a longer period says that its bars are the last ones */
+const MAX_BARS = 36;
 const showName = (s: Show): string => (s === 'monthly' ? t('Monthly') : t('By holding'));
 
 export const DivAnalytics = memoWords(function DivAnalytics({ ds, accounts, store, today }: { ds: Dataset; accounts: Account[]; store: TxnStore | null; today: string }) {
@@ -59,7 +61,7 @@ export const DivAnalytics = memoWords(function DivAnalytics({ ds, accounts, stor
   const show = pick('divan-show', SHOWS) as Show;
   const from = periodStart(period, today, earliest);
   const received = useMemo(() => paidTotal(rows, numbers, from, today), [rows, numbers, from, today]);
-  const months = useMemo(() => monthSeries(paidByMonth(rows, numbers, from, today), from, today).slice(-36), [rows, numbers, from, today]);
+  const months = useMemo(() => monthSeries(paidByMonth(rows, numbers, from, today), from, today), [rows, numbers, from, today]);
   const byHolding = useMemo(() => paidBySymbol(rows, numbers, from, today), [rows, numbers, from, today]);
   const top = (xs: number[]) => xs.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
   const none = t('No dividend-paying positions');
@@ -126,7 +128,12 @@ export const DivAnalytics = memoWords(function DivAnalytics({ ds, accounts, stor
         {!store ? <Empty text={NEEDS_TXNS()} name="divan-received" /> : (
           <div className="flex flex-col gap-4">
             <DivStat name="received" value={usd(received)} />
-            {show === 'monthly' ? <MonthBars name="divan-received" bars={months} /> : byHolding.length ? (
+            {show === 'monthly' ? (
+              <>
+                {months.length > MAX_BARS && <p className="text-sm text-muted" data-received-note>{t('The bars are the last {n} months, the total is for the whole period', { n: MAX_BARS })}</p>}
+                <MonthBars name="divan-received" bars={months.slice(-MAX_BARS)} />
+              </>
+            ) : byHolding.length ? (
               <BarRows name="divan-received" rows={byHolding.map((h) => ({ key: h.symbol, label: h.symbol, symbol: h.symbol, text: <>{usd(h.usd)} <span className="text-muted">{pct(h.pct)}</span></>, pct: h.pct }))} />
             ) : <Empty text={t('No dividends received in this period')} name="divan-received" />}
           </div>
