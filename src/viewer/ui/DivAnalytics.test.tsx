@@ -75,6 +75,9 @@ test('Yield and Dividends stand in one stretched row and fill it, like every pai
   const row = q('[data-div-analytics]')!;
   expect(row.getAttribute('data-card-row')).toBe('div-analytics');
   expect(row.className).toContain('items-stretch');
+  const slot = (id: string) => q(`[data-card="${id}"]`)!.closest('[data-card-slot]')!.className;
+  expect(slot('divan-diversification')).toContain('self-start'); // as tall as its content beside the long Yield by holding
+  expect(slot('divan-holdings')).not.toContain('self-start');
   expect(row.className).not.toContain('items-start');
   ['divan-yield', 'divan-dividends'].forEach((id) => {
     const card = q(`[data-card="${id}"]`)!;
