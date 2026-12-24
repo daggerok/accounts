@@ -5,6 +5,7 @@ import { expect, test } from 'bun:test';
 import type { Position } from '../../shared/model';
 import type { Txn } from '../../shared/transactions';
 import { changePct, comparisons, futureByMonth, growthBySymbol, holdings, incomeShares, isDividend, monthSeries, paidByMonth, paidBySymbol, paidTotal, periodStart, rankBy, yieldFigures } from './div-analytics';
+import { yieldOnCostTotal } from './dividend-columns';
 
 const pos = (symbol: string, extra: Partial<Position>): Position => ({ account: 'X00001111', kind: 'position', symbol, description: `Demo ${symbol}`, fields: {}, ...extra });
 const ps: Position[] = [
@@ -17,9 +18,17 @@ const ps: Position[] = [
 const tx = (p: Partial<Txn>): Txn => ({ account: 'X00001111', date: '2026-01-10', mnemonic: 'DIV', cat: 'DV', sub: 'VP', dir: 'D', symbol: 'AAAA', qty: 0, net: 10, desc: 'DIVIDEND RECEIVED', cancelled: false, ...p });
 const numbers = new Set(['X00001111']);
 
-test('yield and yield on cost: income over value of the securities, over the cost of the ones with a cost and income; cash is not a security', () => {
+test('yield and yield on cost: income over value of the securities, over the cost of the ones with a cost; cash is not a security', () => {
   expect(yieldFigures(ps)).toEqual({ income: 100, yield: 2, onCost: 2.5 });
   expect(yieldFigures([])).toEqual({ income: 0, yield: null, onCost: null });
+});
+
+test('yield on cost counts the cost of a security that pays nothing, as the YoC total of Positions does', () => {
+  const paying = pos('AAAA', { currentValue: 1000, costBasisTotal: 1000, costBasisPerShare: 100, quantity: 10, estAnnualIncome: 40, dividendAmount: 1, paymentFrequency: 'Quarterly' });
+  const silent = pos('BBBB', { currentValue: 1000, costBasisTotal: 1000, costBasisPerShare: 100, quantity: 10 });
+  expect(yieldFigures([paying, silent])).toEqual({ income: 40, yield: 2, onCost: 2 });
+  expect(yieldFigures([paying, silent]).onCost).toBe(yieldOnCostTotal([paying, silent])!);
+  expect(yieldFigures([paying]).onCost).toBe(yieldOnCostTotal([paying])!);
 });
 
 test('holdings: one row a symbol across accounts, only the payers, the largest income first', () => {
