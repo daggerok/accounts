@@ -78,7 +78,9 @@ export function dayOf(ds: Dataset): string {
 // each position with its own read time (review FT4): positions kept from an earlier read are not stamped with this one
 export const positionRows = (ds: Dataset): PositionRow[] => ds.positions.map((p) => ({ ...p, fields: sheetFields(p.fields), asOf: p.asOf ?? ds.builtAt }));
 
-// every day of BalanceHistory (value only) plus today's row of each account with its gains, cost basis and cash
+// every day of BalanceHistory (value only) plus today's row of each account this read listed, with its gains, cost basis
+// and cash. An account kept from an earlier read (another login) gets no row for today; one listed with its positions not
+// read (one account chosen on the site) gets the balance and today's gain only, the rest would be old numbers
 export const balanceRows = (ds: Dataset): BalanceRow[] => {
   const names = new Map(ds.accounts.map((a) => [a.number, a.name]));
   const rows: BalanceRow[] = [];
@@ -86,7 +88,12 @@ export const balanceRows = (ds: Dataset): BalanceRow[] => {
   // no row for a Saturday or a Sunday: the markets were shut, the numbers are Friday's
   const day = dayOf(ds);
   const dow = new Date(`${day}T00:00:00Z`).getUTCDay();
-  if (dow !== 0 && dow !== 6) ds.accounts.forEach((a) => rows.push({ date: day, account: a.number, name: a.name, balance: a.balance, todayGl: a.todayGl, totalGl: a.totalGl, costBasis: a.costBasis, cash: a.cash }));
+  if (dow === 0 || dow === 6) return rows;
+  const unread = new Set(ds.positions.filter((p) => p.asOf && p.asOf !== ds.builtAt).map((p) => p.account));
+  ds.accounts.filter((a) => a.asOf === ds.builtAt).forEach((a) => {
+    const read = unread.has(a.number) ? {} : { totalGl: a.totalGl, costBasis: a.costBasis, cash: a.cash };
+    rows.push({ date: day, account: a.number, name: a.name, balance: a.balance, todayGl: a.todayGl, ...read });
+  });
   return rows;
 };
 
