@@ -27,6 +27,8 @@ import { CheckLine } from './HowCheck';
 import { MoneyCell as Money } from './MoneyCell';
 import { maskAccount, pct, signedPct, signedUsd, usd } from '../app/format';
 import { usePrefs, useStore } from './useStore';
+import { useXray } from './useXray';
+import { xraySlices } from '../app/xray';
 import { memoWords, useMemoWords } from './memoWords';
 
 // The Combined Summary of Fidelity and the 401k (the scope tree plan, owner 2026-12-03: "where data can be combined" one
@@ -48,6 +50,10 @@ export const CombinedSummary = memoWords(function CombinedSummary({ ds, accounts
   const pr = usePrefs('mixPeriod');
   const txns = useStore(transactions);
   const base = useMemo(() => summaryBase(ds, accounts), [ds, accounts]);
+  // with X-ray on the Fidelity slices have every fund replaced by what it holds; the 401k's fund publishes no holdings
+  const x = useXray(ds, accounts);
+  const fSectors = useMemo(() => (x.view ? xraySlices(x.view, 'sector') : base.sectors), [x.view, base]);
+  const fTypes = useMemo(() => (x.view ? xraySlices(x.view, 'type') : base.types), [x.view, base]);
   const numbers = useMemo(() => accounts.map((a) => a.number), [accounts]);
   // each source as on its own page
   const f = useMemo(() => ({ ...fidelityReturn(ds, accounts, txns, today), today: base.tot.todayGl }), [ds, accounts, txns, today, base]);
@@ -113,10 +119,12 @@ export const CombinedSummary = memoWords(function CombinedSummary({ ds, accounts
   const sheltered = (id: string) => sumUsd(byShelter(accounts).filter((g) => g.id === id).flatMap((g) => g.accounts.map((a) => a.balance ?? 0)));
   const tax = taxTreatment({ taxable: sheltered('taxable'), roth: sheltered('free'), deferred: sheltered('deferred'), k401: { balance: k.balance, putIn: k.bySource } }, words);
   const fundName = t('401k');
-  const types = slicesOf(base.types.map((s) => [s.name, s.value] as const).concat([[fundName, k.balance] as const]));
-  const sectorName = t('401k');
-  const sectors = slicesOf(base.sectors.map((s) => [s.name, s.value] as const).concat([[sectorName, k.balance] as const]));
+  const withK401 = (xs: Slice[]) => slicesOf(xs.map((s) => [s.name, s.value] as const).concat([[fundName, k.balance] as const]));
+  const types = withK401(fTypes);
+  const sectors = withK401(fSectors);
   const fPositions = (xs: Slice[]) => sumUsd(xs.map((s) => s.value));
+  // what the slices are checked against: with X-ray on the total of its own calculation
+  const fOf = (xs: Slice[]) => (x.view ? x.view.total : fPositions(xs));
   const sliceCheck = (xs: Slice[], of: number) => sameUsd(sumUsd(xs.map((s) => s.value)), of) && whole(xs.map((s) => s.pct));
   const allocHow = (total: number, extra: string) => (
     <><p>{t('Value of a slice = Σ of its dollars over the shown Fidelity accounts and the 401k; % = the slice ÷ Σ of all slices ({total}), worked out again from the summed dollars', { total: usd(total) })}</p><p>{extra}</p></>
@@ -227,14 +235,14 @@ export const CombinedSummary = memoWords(function CombinedSummary({ ds, accounts
       </Card>
 
       {/* one Allocation plate, a tab per cut; each keeps its own check line and how it is counted (owner 2026-12-21) */}
-      <AllocationCard id="mix-allocation" pulse={mark(sectors, types, tax)} tabs={[
-        { key: 'sector', name: t('Sector'), slices: sectors, how: allocHow(sumUsd([fPositions(base.sectors), k.balance]), t('The 401k fund has no sector split, so it is its own slice and is not hidden inside Other; the Fidelity slices keep their dollars and their percents get smaller')), below: <>
-        <CheckLine ok={sliceCheck(sectors, sumUsd([fPositions(base.sectors), k.balance]))} text={t('slices add up to the Fidelity positions + the 401k and to 100%')} />
+      <AllocationCard id="mix-allocation" pulse={mark(withK401(base.sectors), withK401(base.types), tax)} xray={x} tabs={[
+        { key: 'sector', name: t('Sector'), slices: sectors, how: allocHow(sumUsd([fOf(base.sectors), k.balance]), t('The 401k fund has no sector split, so it is its own slice and is not hidden inside Other; the Fidelity slices keep their dollars and their percents get smaller')), below: <>
+        <CheckLine ok={sliceCheck(sectors, sumUsd([fOf(base.sectors), k.balance]))} text={t('slices add up to the Fidelity positions + the 401k and to 100%')} />
         </> },
-        { key: 'type', name: t('Security type'), slices: types, how: allocHow(sumUsd([fPositions(base.types), k.balance]), t('The 401k fund is its own slice: its whole value')), below: <>
-        <CheckLine ok={sliceCheck(types, sumUsd([fPositions(base.types), k.balance]))} text={t('slices add up to the Fidelity positions + the 401k and to 100%')} />
+        { key: 'type', name: t('Security type'), slices: types, how: allocHow(sumUsd([fOf(base.types), k.balance]), t('The 401k fund is its own slice: its whole value')), below: <>
+        <CheckLine ok={sliceCheck(types, sumUsd([fOf(base.types), k.balance]))} text={t('slices add up to the Fidelity positions + the 401k and to 100%')} />
         </> },
-        { key: 'tax', name: t('Tax treatment'), slices: tax, how: allocHow(sumUsd([f.balance, k.balance]), t('Taxable: the taxable accounts; tax-free later: the Roth accounts + the 401k\'s Roth part; taxed when taken out: the other retirement accounts + the 401k\'s pre-tax and employer parts. The 401k\'s balance is cut by the money each of its sources put in, the last part takes the rounding')), below: <>
+        { key: 'tax', name: t('Tax treatment'), slices: tax, plain: true, how: allocHow(sumUsd([f.balance, k.balance]), t('Taxable: the taxable accounts; tax-free later: the Roth accounts + the 401k\'s Roth part; taxed when taken out: the other retirement accounts + the 401k\'s pre-tax and employer parts. The 401k\'s balance is cut by the money each of its sources put in, the last part takes the rounding')), below: <>
         <CheckLine ok={sliceCheck(tax, sumUsd([f.balance, k.balance]))} text={t('slices add up to the balance and to 100%')} />
         </> },
       ]} />

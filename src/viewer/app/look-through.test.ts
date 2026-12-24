@@ -3,7 +3,7 @@
 // The look-through math on made-up funds, tickers and CUSIPs (valid check digits)
 import { expect, test } from 'bun:test';
 import type { Position } from '../../shared/model';
-import { hasNoWeights, holdingRow, lookPositions, lookSlices, lookThrough, parseHoldingsMeta, parseHoldingsPage, rowCusip, tickersTrusted, usTicker, type HoldingRow, type LookFund, type LookPosition } from './look-through';
+import { fundRules, hasNoWeights, heldBy, holdingRow, inFunds, lookPositions, lookSlices, lookThrough, parseHoldingsMeta, parseHoldingsPage, rowCusip, tickersTrusted, usTicker, type HoldingRow, type LookFund, type LookPosition } from './look-through';
 
 const sec = (Name: string, Ticker: string, Identifier: string, weight: number, extra: Record<string, string> = {}): HoldingRow => holdingRow({ Name, Ticker, Identifier, ...extra }, weight, 'security');
 const cash = (weight: number): HoldingRow => holdingRow({ Name: 'Cash' }, weight, 'cash');
@@ -144,4 +144,14 @@ test('the slices of the sectors: looked through and as held', () => {
   const short = (through: boolean) => lookSlices(MAIN, names, through).map((s) => [s.name, s.value, round(s.pct)]);
   expect(short(true)).toEqual([['Technology', 2400, 48], ['Health Care', 800, 16], ['none', 350, 7], ['rest', 450, 9], ['not', 500, 10], ['cash', 500, 10]]);
   expect(short(false)).toEqual([['Technology', 1000, 20], ['funds', 3500, 70], ['cash', 500, 10]]);
+});
+
+test('the companies of the chosen funds, and which of them hold each one', () => {
+  expect(inFunds(MAIN.companies, ['FNDB']).map((c) => c.tickers)).toEqual([['AAAA'], ['CCCC']]);
+  expect(inFunds(MAIN.companies, [])).toBe(MAIN.companies);
+  expect(MAIN.companies.map((c) => heldBy(c, ['FNDA', 'FNDB']))).toEqual(['FNDA, FNDB', 'FNDA', 'FNDB']);
+  const rules = fundRules(['FNDA', 'FNDB']);
+  expect([rules.toggle('', 'FNDA'), rules.toggle('FNDA', 'FNDB'), rules.toggle('FNDA,FNDB', 'FNDA'), rules.all(''), rules.none('FNDA')]).toEqual(['FNDA', 'FNDA,FNDB', 'FNDB', 'FNDA,FNDB', '']);
+  expect(rules.picked('FNDA,GONE')).toEqual(['FNDA']);
+  expect(MAIN.companies.map((c) => c.held)).toEqual([['AAAA'], [], []]);
 });

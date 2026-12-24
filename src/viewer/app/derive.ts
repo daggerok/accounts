@@ -84,11 +84,14 @@ export interface Slice { name: string; /** set when the slice is one security: i
 /** the slice a position belongs to: cash is its own slice, a pending line has none (''), the rest by the field */
 export const sliceName = (p: Position, by: (p: Position) => string | undefined): string => (p.kind === 'core' ? 'Cash' : p.kind === 'pending' ? '' : by(p) || 'Other');
 
+/** an ETF or a mutual fund by its security type */
+export const isFundType = (p: Position): boolean => p.securityType === 'Exchange Traded' || p.securityType === 'Mutual Fund';
+
 /**
  * The name of a position in the Sector cut: its sector; a fund with none (an ETF or a mutual fund) is Funds (owner
  * 2026-12-22: "your others are not others but funds"); anything else with none is left to sliceName's Other
  */
-export const sectorName = (p: Position): string | undefined => p.sector || (p.securityType === 'Exchange Traded' || p.securityType === 'Mutual Fund' ? 'Funds' : undefined);
+export const sectorName = (p: Position): string | undefined => p.sector || (isFundType(p) ? 'Funds' : undefined);
 
 /** value by a field (sector, security type), largest first; cash is its own slice */
 export function allocation(ps: Position[], by: (p: Position) => string | undefined): Slice[] {

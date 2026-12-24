@@ -214,6 +214,7 @@ html[data-keys] .tb:focus-visible,html[data-keys].dark .tb:focus-visible{color:v
      start on the next line (owner 2026-11-27: "X should be in opposite side and it prio"). `order` places them: the
      title, the button, an empty full line as the break, then the chips */
   .card-head:has([data-expand]) .card-tools *{order:3}
+  .card-head:has([data-expand]) .card-tools [role=switch] *{order:0} /* the track of a switch stays before its text */
   .card-head:has([data-expand]) .card-tools [data-expand]{order:1;margin-left:auto}
   .card-head:has([data-expand]) .card-tools [data-expand] *{order:0}
   .card-head>.period-scale{min-width:7.5rem}

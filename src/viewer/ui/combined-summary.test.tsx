@@ -75,6 +75,23 @@ test('a mix: Combined first with every check passing, then Fidelity only and the
   expect(document.querySelector('[data-summary] [data-card="balance"]')).toBeNull();
   expect(document.querySelector('[data-summary] [data-card="movers"]')).not.toBeNull();
   expect(document.querySelector('[data-adp-summary="rest"] [data-card="adp-contributions"]')).not.toBeNull();
+  // X-ray on: the slices add up to the total of its own calculation; Tax treatment is about accounts, its switch is disabled
+  const { LOOK, heldFunds } = await import('../app/look-through-feed');
+  const ensure = LOOK.ensure;
+  LOOK.ensure = async () => undefined;
+  await act(async () => { LOOK.store.set({ loadedAt: Date.now(), asked: heldFunds(ds.positions), funds: {}, sectors: {}, fundTickers: [] }); setPrefs({ xray: true }); });
+  const allocation = () => document.querySelector('[data-card="mix-allocation"]')!;
+  const xraySwitch = () => allocation().querySelector<HTMLButtonElement>('[data-xray-switch] [role="switch"]')!;
+  for (const key of ['sector', 'type']) {
+    await act(async () => setPrefs({ allocTab: { 'mix-allocation': key } }));
+    expect(allocation().querySelector('[data-xray-note]')).not.toBeNull();
+    expect(allocation().querySelectorAll('[data-check="ok"]').length).toBe(1);
+    expect(xraySwitch().disabled).toBe(false);
+  }
+  await act(async () => setPrefs({ allocTab: { 'mix-allocation': 'tax' } }));
+  expect([xraySwitch().disabled, allocation().querySelector('[data-xray-note]'), allocation().querySelectorAll('[data-check="fail"]').length]).toEqual([true, null, 0]);
+  await act(async () => { setPrefs({ xray: false, allocTab: {} }); LOOK.store.set(null); });
+  LOOK.ensure = ensure;
   // Separate: Fidelity first, then ADP 401k, each as on its own page; the cards carry the names, no panel (owner 2026-12-06)
   await act(async () => (document.querySelector('[data-summary-view] [role="radio"]:nth-child(2)') as HTMLElement).click());
   expect(prefs.get().summaryView).toBe('separate');

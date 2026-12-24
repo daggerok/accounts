@@ -18,3 +18,9 @@ test('a word finds its category in either cut, the chosen one first; an unknown 
   expect(findCategory(ps, 'funds', 'sector')).toEqual({ cut: 'sector', name: 'Funds' });
   expect(findCategory(ps, 'nobody', 'sector')).toBeNull();
 });
+
+test('with X-ray on a word is looked up in the categories X-ray gives', () => {
+  const names = (cut: 'sector' | 'type') => (cut === 'sector' ? ['Bonds'] : []);
+  expect(findCategory(ps, 'bonds', 'type', names)).toEqual({ cut: 'sector', name: 'Bonds' });
+  expect(findCategory(ps, 'funds', 'sector', names)).toBeNull();
+});

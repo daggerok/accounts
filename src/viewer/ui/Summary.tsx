@@ -31,6 +31,8 @@ import { DividendsTable } from './DividendsTable';
 import { RangeTable } from './RangeTable';
 import { setPrefs } from '../app/prefs';
 import { usePrefs, useStore } from './useStore';
+import { useXray } from './useXray';
+import { xraySlices } from '../app/xray';
 import { transactions } from '../app/data';
 import { taxLines, type IncomeTax } from '../app/income-tax';
 import { IncomeTaxBar, IncomeTaxRow } from './IncomeTaxSplit';
@@ -80,6 +82,9 @@ export const Summary = memoWords(function Summary({ ds, accounts, title, titleHi
   const pr = usePrefs('accountSort', 'dividendsOf', 'dividendsPastWindow', 'dividendsSize', 'dividendsSort', 'dividendsWhen', 'dividendsWindow', 'incomeOf', 'incomeSpans', 'moversBy', 'moversOf', 'rangeBy', 'rangeOf', 'trCheck');
   const txns = useStore(transactions);
   const { tot, ps, n52, sectors, types, balance } = useMemo(() => summaryBase(ds, accounts), [ds, accounts]);
+  // the slices of the Allocation card: with X-ray on every fund is replaced by what it holds
+  const x = useXray(ds, accounts, !rest);
+  const alloc = useMemo(() => (x.view ? { sector: xraySlices(x.view, 'sector'), type: xraySlices(x.view, 'type') } : { sector: sectors, type: types }), [x.view, sectors, types]);
   // the money put in or taken out of the shown accounts, and the head's facts: Total return = the all-time P&L,
   // Dividends = paid in, Growth = the rest (app/pnl.ts)
   const numbers = useMemo(() => accounts.map((a) => a.number), [accounts]);
@@ -307,8 +312,8 @@ export const Summary = memoWords(function Summary({ ds, accounts, title, titleHi
       </Card></Placed>
 
       {/* one Allocation plate with a tab per cut and one donut or bars switch (owner 2026-12-21) */}
-      {!rest && <Placed id="allocation"><AllocationCard id="allocation" pulse={mark(sectors.map((x) => [x.name, x.value]), types.map((x) => [x.name, x.value]))}
-        tabs={[{ key: 'sector', name: t('Sector'), slices: sectors }, { key: 'type', name: t('Security type'), slices: types }]} /></Placed>}
+      {!rest && <Placed id="allocation"><AllocationCard id="allocation" pulse={mark(sectors.map((x) => [x.name, x.value]), types.map((x) => [x.name, x.value]))} xray={x}
+        tabs={[{ key: 'sector', name: t('Sector'), slices: alloc.sector }, { key: 'type', name: t('Security type'), slices: alloc.type }]} /></Placed>}
     </SummaryColumns>
   );
 });

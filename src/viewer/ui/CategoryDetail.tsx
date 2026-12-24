@@ -1,5 +1,6 @@
 /// <reference lib="esnext" />
 import type { MemberRow } from '../app/categories';
+import type { Slice } from '../app/derive';
 import { t } from '../app/i18n';
 import { allocationCols } from './allocation-cols';
 import { Card } from './Card';
@@ -13,27 +14,28 @@ import { HoldingsDonut } from './HoldingsDonut';
 import { TickerText } from './TickerText';
 import { useTypedTable } from './useTypedTable';
 import { useMemoWords } from './memoWords';
+import { XraySwitch } from './XraySwitch';
 
 // One category of the Categories page opened (owner 2026-12-21, after Snowball): the category's name (owner 2026-12-22, no
 // "Portfolio /") with a Back button on both cards (owner 2026-12-22), the donut over the category's securities and a row each: ticker, shares, Value over Invested, Gain and the
-// share inside the category with a bar in the donut's colour. The grouping is app/categories.ts members(), this only draws
-export function CategoryDetail({ name, rows, onBack, onExport }: { name: string; rows: MemberRow[]; onBack: () => void; onExport: () => void }) {
+// share inside the category with a bar in the donut's colour. The grouping is app/categories.ts members(), this only draws. The
+// frame is common to both modes: `children` is the table, MemberTable or with X-ray on XrayMembers, `note` what X-ray left out
+export function CategoryDetail({ name, slices, hint, note, children, onBack, onExport }: { name: string; slices: Array<Slice & { symbol?: string }>; hint: string; note?: React.ReactNode; children: React.ReactNode; onBack: () => void; onExport: () => void }) {
   return (
     <CardRow cols="lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" page="category-detail" pageValue={name} className={PAGE_END} ownHeight>
-      <Card id="category-donut" titleHint={t('The securities of this category and the share each one has inside it')} title={name} tools={<CategoryBack onBack={onBack} />}>
-        {rows.length ? <HoldingsDonut slices={rows.map((r) => ({ name: r.symbol, symbol: r.symbol, value: r.value, pct: r.pct }))} /> : <Empty text={t('No securities in this category')} name="category" />}
+      <Card id="category-donut" titleHint={t('The securities of this category and the share each one has inside it')} title={name} tools={<><XraySwitch /><CategoryBack onBack={onBack} /></>}>
+        {slices.length ? <HoldingsDonut slices={slices} /> : <Empty text={t('No securities in this category')} name="category" />}
+        {note}
       </Card>
-      <Card id="category-rows" title={name} titleHint={t('The securities of this category in the shown accounts: shares, value over what you invested, gain, the share inside the category and the annual dividends. Sort and filter by the column heads; the arrow goes back to all categories')}
-        tools={<><CategoryBack onBack={onBack} />{rows.length ? <ExportButton name="categories" onClick={onExport} /> : null}</>}>
-        {rows.length ? (
-          <MemberTable rows={rows} />
-        ) : <Empty text={t('No securities in this category')} name="category" />}
+      <Card id="category-rows" title={name} titleHint={hint}
+        tools={<><CategoryBack onBack={onBack} />{slices.length ? <ExportButton name="categories" onClick={onExport} /> : null}</>}>
+        {slices.length ? children : <Empty text={t('No securities in this category')} name="category" />}
       </Card>
     </CardRow>
   );
 }
 
-function MemberTable({ rows }: { rows: MemberRow[] }) {
+export function MemberTable({ rows }: { rows: MemberRow[] }) {
   const cols = useMemoWords((): DataColumn<MemberRow>[] => {
     const colorOf = sliceColors(rows.map((r) => ({ name: r.symbol, value: r.value, pct: r.pct })), t('Other'));
     return [

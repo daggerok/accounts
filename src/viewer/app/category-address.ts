@@ -8,11 +8,11 @@ import { CUTS, categories, slugOf, type Cut } from './categories';
 /** the word of a category in the address; `Other` is in both cuts with other securities, so the type cut's own is type-other (Cash is the same money in both) */
 export const categorySlug = (cut: Cut, name: string): string => (cut === 'type' && name === 'Other' ? 'type-other' : slugOf(name));
 
-/** the category a word names, the chosen cut first; null for a word neither cut has */
-export function findCategory(ps: readonly Position[], slug: string, chosen: Cut): { cut: Cut; name: string } | null {
+/** the category a word names, the chosen cut first; null for a word neither cut has. `namesOf`: the categories of a cut when they are not the ones of the positions (X-ray) */
+export function findCategory(ps: readonly Position[], slug: string, chosen: Cut, namesOf: (cut: Cut) => readonly string[] = (cut) => categories(ps, cut).map((r) => r.name)): { cut: Cut; name: string } | null {
   for (const cut of [chosen, ...CUTS.filter((c) => c !== chosen)]) {
-    const row = categories(ps, cut).find((r) => categorySlug(cut, r.name) === slug);
-    if (row) return { cut, name: row.name };
+    const name = namesOf(cut).find((n) => categorySlug(cut, n) === slug);
+    if (name !== undefined) return { cut, name };
   }
   return null;
 }

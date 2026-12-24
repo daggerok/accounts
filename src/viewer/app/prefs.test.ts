@@ -357,3 +357,7 @@ test('screenPick and screenOp: the screens selected together and how they join (
   expect(load(JSON.stringify({ screenPick: 'x', screenOp: 'XOR' })).screenPick).toEqual([]);
   expect(load(JSON.stringify({ screenOp: 'XOR' })).screenOp).toBe('AND');
 });
+
+test('xray is one saved switch, off by default', () => {
+  expect([load(null).xray, load('{"xray":true}').xray, load('{"xray":"yes"}').xray]).toEqual([false, true, false]);
+});
