@@ -18,8 +18,9 @@ import { mergeReport, type Finding, type Report } from '../shared/contract';
 import { NOTICE_KEY, NOTICE_LOG_KEY, NOTIFY_KEY, noticeOf, type NoticeLevel, type NoticeSite } from '../shared/notice';
 import { parseNoticeLog, recordNotice } from '../shared/notice-log';
 import { sourceSide } from '../shared/site-trouble';
-import { GOOGLE_KEY, gmFetch, trimNote, usableHandoff, writeKept, type GoogleHandoff, type KeptPrints } from './sheets-gm';
-import { jobTrouble, jobFailed, type Word } from '../shared/notice-words';
+import { GOOGLE_KEY, TokenRejected, gmFetch, handoffWaitNow, storedHandoff, tellsFailure, trimNote, writeKept, type GoogleHandoff, type KeptPrints } from './sheets-gm';
+import { createSheetsQueue } from './sheets-queue';
+import { jobTrouble, jobFailed, sheetsFailed, type Word } from '../shared/notice-words';
 import { PIN_KEY, allowPin, idTail, pinStep, readPin, type PinStep } from './pin';
 import { type DataSet, type SetData } from '../shared/sheets/sync';
 import { focusBackDue, type Login } from './signin';
@@ -356,10 +357,20 @@ export function failedJob(job: Parameters<typeof jobFailed>[0], err: unknown, si
   else announceNotice('error', jobFailed(job, err), site);
 }
 
+/**
+ * A write of the sheet that failed, never told as a failed read of the site: one rejected Google token is told once for
+ * every tab (sheets-gm.ts tellsFailure), and the audit keeps how long it should still have worked
+ */
+export function failedWrite(err: unknown, site: NoticeSite, quiet = false): void {
+  if (!tellsFailure(err, quiet)) return;
+  if (err instanceof TokenRejected) act(site === 'fidelity' ? 'Fidelity' : 'ADP', site === 'fidelity' ? SCOPE_FIDELITY : SCOPE_ADP, 'Google sign-in rejected', 'warning', `${err.minutesLeft} min before its own end`);
+  announceNotice(sourceSide(err) ? 'warning' : 'error', sheetsFailed(err), site);
+}
+
 // the pinned spreadsheet (pin.ts) an ADP tab may use now with the fetch that reaches it, or null with the reason on the panel
 export function adpSheet(badge: Badge): { g: GoogleHandoff; fetcher: ReturnType<typeof gmFetch> } | null {
-  const g = usableHandoff(gmGet<string | null>(GOOGLE_KEY, null), Date.now());
-  if (!g || typeof GM_xmlhttpRequest !== 'function') { badge.sheets('sheets: waiting for ☁️ in the viewer (it hands over the Google sign-in)'); return null; }
+  const g = storedHandoff();
+  if (!g || typeof GM_xmlhttpRequest !== 'function') { badge.sheets(handoffWaitNow().note); return null; }
   let step = pinFor(g.spreadsheetId);
   if (step === 'adopt') { gmSet(PIN_KEY, allowPin(g.spreadsheetId)); step = 'write'; }
   if (step !== 'write') { badge.sheets(`sheets: spreadsheet ${idTail(g.spreadsheetId)} waits for Allow on the panel of a Fidelity tab`); return null; }
@@ -374,6 +385,36 @@ export async function writeAdpSet(set: DataSet, data: SetData, badge: Badge, tab
   if (done.length) gmSet(SHEETS_KEY, JSON.stringify({ at: Date.now(), sets: done }));
   badge.sheets(`sheets: ${done.length ? `${tabs} written` : 'nothing new'}${trimNote(sheet.g.spreadsheetId)} ${time()}`);
   return done.length > 0;
+}
+
+/**
+ * The sheet writes of an ADP tab, apart from its reads: `write` saves the newest copy kept in storage with the sheet given.
+ * The returned function asks for one write and resolves to whether the sheet got something new; it never throws, a failed
+ * write is told by itself (failedWrite). What could not be written goes out when the viewer hands over a new sign-in or
+ * the spreadsheet is allowed
+ */
+export function adpWriter(set: DataSet, badge: Badge, write: (sheet: NonNullable<ReturnType<typeof adpSheet>>) => Promise<boolean>): (quiet?: boolean) => Promise<boolean> {
+  let saved = false;
+  let silent = false;
+  const queue = createSheetsQueue({
+    ready: () => adpSheet(badge) !== null,
+    waiting: () => { /* adpSheet said why on the panel */ },
+    failed: (err) => { badge.sheets(`!sheets: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200)); failedWrite(err, 'adp', silent); },
+    write: async () => {
+      const sheet = adpSheet(badge);
+      if (!sheet) throw new Error('no Google sign-in');
+      saved = await write(sheet);
+    },
+  });
+  const retry = () => { if (queue.pending().length) { silent = false; void queue.retry(); } };
+  gmWatch(GOOGLE_KEY, retry);
+  gmWatch(PIN_KEY, retry);
+  return async (quiet = false) => {
+    saved = false;
+    silent = quiet;
+    await queue.add([set]);
+    return saved;
+  };
 }
 
 // How long an ADP session lives (owner 2026-12-07, F29 option a: measure first): the last activity of the script on a

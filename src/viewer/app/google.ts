@@ -5,12 +5,13 @@
 // fidelity_updates marks newer. The sheet is watched with a small read of fidelity_updates every 10 minutes while the page
 // is visible (Google sends no change events to a browser) and at once when the script signals a write
 import { SheetsClient } from '../../shared/sheets/client';
-import { GoogleAuth, accountEmail, authFailed, hintOf, loadConfig, parseSpreadsheetId, renewDue, saveConfig, type GsConfig } from '../../shared/sheets/gis';
+import { GoogleAuth, accountEmail, authFailed, hintOf, loadConfig, parseSpreadsheetId, saveConfig, type GsConfig } from '../../shared/sheets/gis';
+import { rejectedStep, renewNeeded, tellingGetter } from '../../shared/sheets/rejected';
 import { DATA_SETS, changedSets, closesFromRows, datasetFromTabs, readMarks, readSets, txnStoreFromTabs, type DataSet, type Marks } from '../../shared/sheets/sync';
 import { createStore } from '../../shared/store';
 import { postToScript, readScriptMessage } from '../../shared/bridge';
 import { realizedFromRows } from '../../shared/realized';
-import { accept, acceptAdp, acceptCloses, acceptRealized, acceptTxns, acceptWorkforce, cacheRestored, clearData, dataset, requestSync } from './data';
+import { accept, acceptAdp, acceptCloses, acceptRealized, acceptTxns, acceptWorkforce, cacheRestored, clearData, dataset, rejectedTokens, requestSync } from './data';
 import { adpStoreFromRows } from '../../shared/adp/mykplan';
 import { workforceFromRows } from '../../shared/adp/workforce';
 import { t } from './i18n';
@@ -77,7 +78,9 @@ export const sheets = createStore<SheetsState>({ connected: false, busy: false, 
 const keepChecked = (m: Marks): void => sheets.set((s) => (JSON.stringify(s.checked) === JSON.stringify(m.checked) ? s : { ...s, checked: m.checked }));
 
 const add = (line: string) => sheets.set((s) => ({ ...s, log: [...s.log.slice(-50), `${new Date().toLocaleTimeString()} ${line}`] }));
-const client = () => new SheetsClient({ fetch: window.fetch.bind(window), getToken: auth.getter(), spreadsheetId: loadConfig().spreadsheetId });
+// a token this page renewed for its own call (after a 401) goes to the script and into this tab's copy too
+const tokens = tellingGetter(auth, () => handOff());
+const client = () => new SheetsClient({ fetch: window.fetch.bind(window), getToken: tokens, spreadsheetId: loadConfig().spreadsheetId });
 
 // the token for the userscript, handed over after every renewal
 export function handOff(): void {
@@ -91,9 +94,12 @@ export function handOff(): void {
 // 2026-12-02: "ask for google auth only when its really needed? and not so often?"): a renewal opens Google's window,
 // which a browser blocks without a gesture, so a renewal on a timer failed in the background and brought ☁️ back each
 // hour. With the email as login_hint the window closes by itself. A renewal that fails means the sign-in is gone: ☁️
-// comes back in the navbar, so the "press ☁️" of the banner has a button to press
+// comes back in the navbar, so the "press ☁️" of the banner has a button to press.
+// A token the script saw rejected by Sheets before its time is renewed the same way, at the next click or key
 let renewTimer: ReturnType<typeof setInterval> | null = null;
 let armed = false;
+// when this page last renewed a rejected token: a new one rejected right after it brings ☁️, not a window at every click
+let rejectedRenewAt = 0;
 function renewOnNextGesture(doc: Document = document): void {
   if (armed) return;
   armed = true;
@@ -101,19 +107,30 @@ function renewOnNextGesture(doc: Document = document): void {
     doc.removeEventListener('pointerdown', go, true);
     doc.removeEventListener('keydown', go, true);
     armed = false;
-    if (!sheets.get().connected) return;
-    void auth.get(true).then(handOff, (err: unknown) => {
+    const now = Date.now();
+    // renewed meanwhile (after a 401 of this page itself): no second window
+    if (!sheets.get().connected || !renewNeeded(auth.peek(), rejectedTokens.get(), now)) return;
+    const rejected = rejectedStep(auth.peek(), rejectedTokens.get(), 0, now) === 'renew';
+    void auth.get(true).then(() => { if (rejected) rejectedRenewAt = Date.now(); handOff(); }, (err: unknown) => {
       sheets.set((st) => ({ ...st, connected: false, error: `could not renew the Google token: ${err instanceof Error ? err.message : String(err)}; press ☁️` }));
     });
   };
   doc.addEventListener('pointerdown', go, true);
   doc.addEventListener('keydown', go, true);
 }
+/** the script's marks of rejected tokens (shared/sheets/rejected.ts): on every new mark and on every connect */
+function tendRejected(): void {
+  if (!sheets.get().connected) return;
+  const step = rejectedStep(auth.peek(), rejectedTokens.get(), rejectedRenewAt, Date.now());
+  if (step === 'renew') renewOnNextGesture();
+  if (step === 'handOver') handOff();
+  if (step === 'signIn') sheets.set((s) => ({ ...s, connected: false, error: 'Google does not accept the sign-in right after a renewal; press ☁️' }));
+}
 function keepFresh(): void {
   if (renewTimer) return;
+  rejectedTokens.subscribe(tendRejected);
   renewTimer = setInterval(() => {
-    const tok = auth.peek();
-    if (sheets.get().connected && tok && renewDue(tok.expiresAt, Date.now())) renewOnNextGesture();
+    if (sheets.get().connected && renewNeeded(auth.peek(), rejectedTokens.get(), Date.now())) renewOnNextGesture();
   }, 60 * 1000);
 }
 
@@ -148,6 +165,7 @@ async function connected(line: string): Promise<void> {
     void rememberEmail();
     handOff();
     keepFresh();
+    tendRejected();
     watchSheet();
     // connected = the data comes by itself (owner 2026-11-23: "without any other clicks"): the sets changed since the
     // cached copy, or every set when nothing is shown yet
@@ -201,7 +219,7 @@ export async function createSpreadsheet(): Promise<string | null> {
   if (!sheets.get().connected) return null;
   sheets.set((s) => ({ ...s, busy: true, error: null }));
   try {
-    const c = new SheetsClient({ fetch: window.fetch.bind(window), getToken: auth.getter(), spreadsheetId: '' });
+    const c = new SheetsClient({ fetch: window.fetch.bind(window), getToken: tokens, spreadsheetId: '' });
     const { id } = await c.createSpreadsheet('accounts');
     setConfig({ spreadsheetId: id });
     sheets.set((s) => ({ ...s, busy: false }));

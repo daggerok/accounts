@@ -7,7 +7,7 @@ import { TRANSACTIONS } from '../shared/sheets/tabs';
 import type { Txn, TxnStore } from '../shared/transactions';
 import { seedDays, type AdpStore } from '../shared/adp/mykplan';
 import { setChunkChars, setRetrySleep } from '../shared/sheets/client';
-import { gmFetch, handoffSheet, readAdpDaily, setsAfterRead, usableHandoff, writeKept, writeSets, type KeptPrints } from './sheets-gm';
+import { GOOGLE_KEY, REJECTED_KEY, TokenRejected, gmFetch, handoffSheet, handoffWait, readAdpDaily, rejectedNow, setsAfterRead, storedHandoff, takesHandoff, tellsFailure, usableHandoff, writeKept, writeSets, type KeptPrints } from './sheets-gm';
 
 test('gmFetch turns GM_xmlhttpRequest into a Response', async () => {
   const seen: Array<{ method: string; url: string; headers?: Record<string, string>; data?: string }> = [];
@@ -28,6 +28,86 @@ test('a handed-over token is used only with more than a minute left', () => {
   expect(usableHandoff(raw(now + 30_000), now)).toBeNull();
   expect(usableHandoff('{bad', now)).toBeNull();
   expect(usableHandoff(JSON.stringify({ token: 't', expiresAt: now + 999_999 }), now)).toBeNull();
+});
+
+describe('a handed-over token that Sheets rejects (made-up tokens)', () => {
+  const now = 1_000_000;
+  const raw = (token: string, expiresAt: number, spreadsheetId = 'book') => JSON.stringify({ token, expiresAt, spreadsheetId });
+
+  test('is not used again, and the panel says to click in the viewer instead of ☁️', () => {
+    const kept = raw('t1', now + 900_000);
+    expect(usableHandoff(kept, now, [now + 900_000])).toBeNull();
+    expect(usableHandoff(kept, now, [now + 800_000])?.token).toBe('t1');
+    expect(handoffWait(kept, now, [now + 900_000])).toEqual({ rejected: true, note: 'sheets: Google did not accept the sign-in: click anywhere in the viewer, it renews it' });
+    expect(handoffWait(null, now, []).rejected).toBe(false);
+    expect(handoffWait(raw('t1', now - 1), now, [now - 1]).rejected).toBe(false); // it ran out: the usual wait for ☁️
+  });
+
+  test('never replaces a good one handed over by another viewer tab', () => {
+    const good = raw('t2', now + 900_000);
+    const bad = raw('t1', now + 800_000);
+    const marks = [now + 800_000];
+    expect(takesHandoff(good, bad, now, marks)).toBe(false);
+    expect(takesHandoff(bad, good, now, marks)).toBe(true);
+    expect(takesHandoff(null, bad, now, marks)).toBe(true);
+    // another spreadsheet and a disconnect always go through
+    expect(takesHandoff(good, raw('t1', now + 800_000, 'other'), now, marks)).toBe(true);
+    expect(takesHandoff(good, JSON.stringify({ token: '', expiresAt: 0, spreadsheetId: '' }), now, marks)).toBe(true);
+  });
+
+  test('one rejected token is told once; a quiet write keeps any other failure to the panel', () => {
+    expect(tellsFailure(new TokenRejected(true, 5), true)).toBe(true);
+    expect(tellsFailure(new TokenRejected(false, 5), false)).toBe(false);
+    expect(tellsFailure(new Error('403'), false)).toBe(true);
+    expect(tellsFailure(new Error('403'), true)).toBe(false);
+  });
+
+  // Tampermonkey's storage as globals, only for these tests
+  const gm = globalThis as unknown as Record<string, unknown>;
+  const withStorage = async (start: Record<string, unknown>, fn: (kept: Record<string, unknown>) => Promise<void>) => {
+    const kept = { ...start };
+    gm.GM_getValue = (k: string, d: unknown) => (k in kept ? kept[k] : d);
+    gm.GM_setValue = (k: string, v: unknown) => { kept[k] = v; };
+    try { await fn(kept); } finally { delete gm.GM_getValue; delete gm.GM_setValue; }
+  };
+  const refusing = (bad: string, f: ReturnType<typeof fakeSheets>): { fetch: typeof f.fetch; used: string[] } => {
+    const used: string[] = [];
+    return { used, fetch: async (url, init) => {
+      const token = new Headers(init?.headers).get('authorization')!.slice(7);
+      used.push(token);
+      return token === bad ? new Response(JSON.stringify({ error: { message: 'Invalid Credentials' } }), { status: 401 }) : f.fetch(url, init);
+    } };
+  };
+
+  test('a 401 marks the token by its expiry time only; the second write is not the first to see it', async () => {
+    const g = { token: 'secret-t1', expiresAt: Date.now() + 1_800_000, spreadsheetId: 'book' };
+    await withStorage({ [GOOGLE_KEY]: JSON.stringify(g) }, async (kept) => {
+      const { fetch } = refusing('secret-t1', fakeSheets());
+      const first = await readAdpDaily(g, fetch).catch((e: unknown) => e);
+      expect(first).toBeInstanceOf(TokenRejected);
+      expect(first).toMatchObject({ first: true, minutesLeft: 30 });
+      expect(kept[REJECTED_KEY]).toBe(JSON.stringify([g.expiresAt]));
+      expect(rejectedNow()).toEqual([g.expiresAt]);
+      expect(storedHandoff()).toBeNull();
+      expect(await readAdpDaily(g, fetch).catch((e: unknown) => e)).toMatchObject({ first: false });
+    });
+  });
+
+  test('a token handed over while the write ran is taken and the write goes on', async () => {
+    const g = { token: 't1', expiresAt: Date.now() + 1_800_000, spreadsheetId: 'book' };
+    const next = { ...g, token: 't2', expiresAt: Date.now() + 3_600_000 };
+    await withStorage({ [GOOGLE_KEY]: JSON.stringify(next) }, async () => {
+      const { fetch, used } = refusing('t1', fakeSheets());
+      expect(await readAdpDaily(g, fetch)).toEqual([]);
+      expect(used[0]).toBe('t1');
+      expect(used.slice(1).every((x) => x === 't2')).toBe(true);
+      expect(rejectedNow()).toEqual([g.expiresAt]);
+    });
+    // another spreadsheet's sign-in is never taken for this write
+    await withStorage({ [GOOGLE_KEY]: JSON.stringify({ ...next, spreadsheetId: 'other' }) }, async () => {
+      await expect(readAdpDaily(g, refusing('t1', fakeSheets()).fetch)).rejects.toThrow('Google did not accept the sign-in');
+    });
+  });
 });
 
 test('the spreadsheet of a handoff is known even when its token expired', () => {

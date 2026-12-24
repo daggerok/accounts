@@ -23,6 +23,7 @@ test('every script message round-trips through its JSON text', () => {
     { type: 'accounts:notice-log', payload: {} },
     { type: 'accounts:action-log', payload: {} },
     { type: 'accounts:sheets', payload: { at: AT, sets: ['positions'] } },
+    { type: 'accounts:token-rejected', payload: [AT] },
   ];
   all.forEach((m) => {
     const sent = scriptMessage(m.type, m.payload as never);
@@ -48,6 +49,7 @@ test('a wrong script message is dropped', () => {
     { type: 'accounts:logins', json: 'nope' },
     { type: 'accounts:notice', json: JSON.stringify({ at: AT, level: 'info', text: 'x' }) },
     { type: 'accounts:sheets', json: JSON.stringify({ at: AT, sets: ['nothing-known'] }) },
+    { type: 'accounts:token-rejected', json: '["x"]' },
     { type: 'accounts:other', json: '{}' },
     { type: 'toString', json: '{}' },
   ].forEach((data) => expect(readScriptMessage(data)).toBeNull());

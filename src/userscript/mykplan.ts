@@ -19,7 +19,7 @@ import { DUE_TICK_MS } from './schedule';
 import { NOTIFY_KEY } from '../shared/notice';
 import { readAdpDaily } from './sheets-gm';
 import { adpGaps, adpDaysDone, adpDaysStart, adpLogoffLoop, adpMaintenance, adpRead, adpSiteDown, jobFailed } from '../shared/notice-words';
-import { VERSION, ADP_RESUME_KEY, ADP_COMMAND_KEY, ADP_RELOAD_KEY, ADP_TAB_KEY, ADP_REENTER_KEY, ADP_LOGOFF_KEY, WORKFORCE_TAB_KEY, WORKFORCE_OPENED_KEY, ADP_LIFE_KEY, MYKPLAN_SIGNED_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, ADP_SORRY_LEFT_KEY, panelHooks, followPanel, RESUME_MAX_AGE_MS, loginWorked, beatTab, adpLeads, beatAdpTab, spareAdpTab, downNow, siteWorks, openWorkforceTab, lastProblem, report, time, download, loginHooks, announceNotice, failedJob, adpSheet, writeAdpSet, markAlive, countLife } from './common';
+import { VERSION, ADP_RESUME_KEY, ADP_COMMAND_KEY, ADP_RELOAD_KEY, ADP_TAB_KEY, ADP_REENTER_KEY, ADP_LOGOFF_KEY, WORKFORCE_TAB_KEY, WORKFORCE_OPENED_KEY, ADP_LIFE_KEY, MYKPLAN_SIGNED_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, ADP_SORRY_LEFT_KEY, panelHooks, followPanel, RESUME_MAX_AGE_MS, loginWorked, beatTab, adpLeads, beatAdpTab, spareAdpTab, downNow, siteWorks, openWorkforceTab, lastProblem, report, time, download, loginHooks, announceNotice, failedJob, adpWriter, writeAdpSet, markAlive, countLife } from './common';
 
 
 // the ADP 401k history on mykplan (owner 2026-11-30): read month by month, kept here, written to adp_mykplan_* tabs.
@@ -60,17 +60,21 @@ export function onMykplan(): void {
   gmWatch(NOTIFY_KEY, () => badge.notifying(notifying()));
   // The store to the adp_mykplan_* tabs. A store without its daily rows (a reinstall, a reset) first reads them back from
   // the tab once (seedDays), with the same spreadsheet and token as the write: the whole-tab write never replaces the
-  // tab's days with fewer. Returns the store as written (seeded) and whether the sheet got something new
-  const write = async (adp: AdpStore): Promise<{ store: AdpStore; saved: boolean }> => {
-    const sheet = adpSheet(badge);
-    if (!sheet) return { store: adp, saved: false };
-    let store = adp;
+  // tab's days with fewer. A failed write is told as one and never stops the read (common.ts adpWriter)
+  const storedAdp = (): AdpStore | null => parseAdpStore(gmGet<string>(ADP_KEY, ''));
+  const saveAdp = adpWriter('adp', badge, async (sheet) => {
+    let store = storedAdp();
+    if (!store) return false;
     if (!store.fill?.seeded) {
-      store = seedDays(store, await readAdpDaily(sheet.g, sheet.fetcher));
+      const days = await readAdpDaily(sheet.g, sheet.fetcher);
+      // the copy as it is after that read: a history read may have stored a newer one meanwhile
+      store = seedDays(storedAdp() ?? store, days);
       gmSet(ADP_KEY, JSON.stringify(store));
     }
-    return { store, saved: await writeAdpSet('adp', { ds: null, store: null, adp: store }, badge, 'adp_mykplan_transactions', sheet) };
-  };
+    return writeAdpSet('adp', { ds: null, store: null, adp: store }, badge, 'adp_mykplan_transactions', sheet);
+  });
+  // the stored copy to the sheet; returns that copy, seeded when the write got that far
+  const write = async (adp: AdpStore, quiet = false): Promise<AdpStore> => { await saveAdp(quiet); return storedAdp() ?? adp; };
   // The past days of the 401k (owner 2026-12-07: every trading day since the first money, on autopilot): one part of
   // the missing days after each run, at most one part per 10 minutes (shared/adp/mykplan.ts readAdpDays); the store is
   // kept every 5 days, the sheet written once per part. A sign-in page or the empty price day throw as in the history read
@@ -104,9 +108,7 @@ export function onMykplan(): void {
       // 2026-11-30: "its fine to re read something")
       if (!asked && kept && !adpDue(kept.at, Date.now())) {
         badge.status(`401k history: ${kept.rows.length} rows through ${kept.through}, read ${clock(Date.parse(kept.at))} (👀 or a reload of the viewer reads again)`);
-        let store = kept;
-        try { store = (await write(kept)).store; } catch (err) { badge.sheets(`!sheets: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200)); return; }
-        await fillDays(store);
+        await fillDays(await write(kept, true));
         return;
       }
       const post = mykplanPost(fetch, undefined, (from) => badge.status(`401k history: reading ${from.slice(0, 7)}…`));
@@ -124,7 +126,7 @@ export function onMykplan(): void {
       report(['adp.balance'], gapProblem ? [{ id: 'adp.balance', level: 'warning', problem: gapProblem }] : []);
       if (gapProblem && gapProblem !== gapBefore) announceNotice('warning', adpGaps(gaps), 'adp');
       badge.status(`401k history: ${store.rows.length} rows through ${store.through} (${months} months read) · ${time()}${gapProblem ? `\n!${gapProblem}` : ''}`);
-      store = (await write(store)).store;
+      store = await write(store);
       const added = store.rows.length - (kept?.rows.length ?? 0);
       if (!kept || added !== 0 || asked) announceNotice('ok', adpRead(store.rows.length, added), 'adp');
       await fillDays(store);

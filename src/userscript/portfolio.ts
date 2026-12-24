@@ -36,15 +36,15 @@ import { SENT_KEY, TRIP_KEY, backNow, backToSummary, handAtLoad, pageName, tripF
 import { NOTIFY_KEY, type NoticeLevel } from '../shared/notice';
 import { outageText, sourceSide } from '../shared/site-trouble';
 import { readAsOf, readSidebar } from './read';
-import { GOOGLE_KEY, gmFetch, handoffSheet, usableHandoff, setsAfterRead, trimNote, writeKept, fillStores, type KeptPrints } from './sheets-gm';
+import { GOOGLE_KEY, gmFetch, handoffSheet, handoffWaitNow, storedHandoff, setsAfterRead, trimNote, writeKept, fillStores, type KeptPrints } from './sheets-gm';
 import { afterRead, seedCloses, seedRealized, seedTaxes, seedTxns } from '../shared/sheets/seed';
-import { NO_POSITIONS, NO_READER, OUTAGE_NOTICE_GAP_MS, VIEW_MISSING, VIEW_NOTICE_GAP_MS, siteOutage, SHEETS_WAITING, balancesRead, betasFailed, betasRead, rangesFailed, rangesRead, closesFailed, closesRead, fidelityChanged, perfRead, taxSummaryRead, realizedRead, REALIZED_NO_TOKEN, REALIZED_WAITING, say, jobFailed, positionsRead, taxRead, sheetWaitsAllow, sheetsFailed, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
+import { NO_POSITIONS, NO_READER, OUTAGE_NOTICE_GAP_MS, VIEW_MISSING, VIEW_NOTICE_GAP_MS, siteOutage, SHEETS_WAITING, balancesRead, betasFailed, betasRead, rangesFailed, rangesRead, closesFailed, closesRead, fidelityChanged, perfRead, taxSummaryRead, realizedRead, REALIZED_NO_TOKEN, REALIZED_WAITING, say, jobFailed, positionsRead, taxRead, sheetWaitsAllow, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
 import { PIN_KEY, allowPin, declinePin, idTail, readPin, type PinStep } from './pin';
 import { DATA_SETS, type DataSet, type SetData } from '../shared/sheets/sync';
 import { memoByRaw } from './memo';
 import { createSheetsQueue } from './sheets-queue';
 import { addAsk, askOf, tabLead } from './fidelity-lead';
-import { VERSION, PRINTS_KEY, ASKED_KEY, RESUME_KEY, FIDELITY_OPENED_KEY, FIDELITY_LEAD_KEY, FIDELITY_ASK_KEY, panelHooks, followPanel, RESUME_MAX_AGE_MS, loginWorked, PAGE_ID, beatFidelityTab, report, pinFor, time, onPositions, download, loginHooks, announceNotice, failedJob } from './common';
+import { VERSION, PRINTS_KEY, ASKED_KEY, RESUME_KEY, FIDELITY_OPENED_KEY, FIDELITY_LEAD_KEY, FIDELITY_ASK_KEY, panelHooks, followPanel, RESUME_MAX_AGE_MS, loginWorked, PAGE_ID, beatFidelityTab, report, pinFor, time, onPositions, download, loginHooks, announceNotice, failedJob, failedWrite } from './common';
 declare const GM_xmlhttpRequest: Parameters<typeof gmFetch>[0] | undefined;
 
 // what a read of the positions grid checks (contract.ts ids)
@@ -204,17 +204,20 @@ export function onPortfolio(): void {
   };
   const sheetsQueue = createSheetsQueue({
     ready: () => {
-      const g = usableHandoff(gmGet<string | null>(GOOGLE_KEY, null), Date.now());
+      const g = storedHandoff();
       return !!g && typeof GM_xmlhttpRequest === 'function' && sheetStep(g.spreadsheetId) === 'write';
     },
     waiting: () => {
       const step = checkPin();
       if (step === 'ask' || step === 'declined') return;
-      sheetsNote = 'sheets: waiting for ☁️ in the viewer (it hands over the Google sign-in)'; badge.sheets(sheetsNote); announce('warning', SHEETS_WAITING);
+      const wait = handoffWaitNow();
+      sheetsNote = wait.note; badge.sheets(sheetsNote);
+      // a rejected sign-in was told once by the write that saw it (failedWrite), and there is no ☁️ to press for it
+      if (!wait.rejected) announce('warning', SHEETS_WAITING);
     },
-    failed: (err) => { sheetsNote = `sheets: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200); badge.sheets(sheetsNote); announce(sourceSide(err) ? 'warning' : 'error', sheetsFailed(err)); },
+    failed: (err) => { sheetsNote = `sheets: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200); badge.sheets(sheetsNote); failedWrite(err, 'fidelity'); },
     write: async (sets) => {
-      const g = usableHandoff(gmGet<string | null>(GOOGLE_KEY, null), Date.now());
+      const g = storedHandoff();
       if (!g || typeof GM_xmlhttpRequest !== 'function') throw new Error('no Google sign-in');
       if (sheetStep(g.spreadsheetId) !== 'write') throw new Error(`spreadsheet ${idTail(g.spreadsheetId)} waits for Allow on this panel`);
       const fetcher = gmFetch(GM_xmlhttpRequest);

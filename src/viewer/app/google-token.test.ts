@@ -41,3 +41,56 @@ test('a reload in the same tab reconnects from the tab copy; the shared copy is 
   expect(sessionStorage.getItem(TOKEN_KEY)).toBe(tok);
   expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
 });
+
+// a token Sheets rejected in a site tab before its time: renewed at the next click only, handed over, once
+test('a rejected token is renewed at the next click, never before, and the new one goes to the script', async () => {
+  const { auth, autoConnectGoogle, sheets, TOKEN_KEY } = await import('./google');
+  const { rejectedTokens } = await import('./data');
+  const { saveConfig } = await import('../../shared/sheets/gis');
+  const g = globalThis as unknown as { google?: unknown };
+  const realFetch = window.fetch;
+  let asked = 0;
+  g.google = { accounts: { oauth2: { revoke: () => {}, initTokenClient: (o: { callback: (r: unknown) => void }) => ({ requestAccessToken: () => { asked++; o.callback({ access_token: `new-${asked}`, expires_in: 3600 + asked }); } }) } } };
+  // the sheet itself answers with nothing: made-up empty tabs
+  window.fetch = (async () => new Response('{}', { status: 200 })) as unknown as typeof window.fetch;
+  const handed: string[] = [];
+  const post = window.postMessage;
+  window.postMessage = ((m: { type?: string; json?: string }) => { if (m.type === 'accounts:google') handed.push((JSON.parse(m.json!) as { token: string }).token); }) as typeof window.postMessage;
+  const settle = () => new Promise((r) => setTimeout(r, 20));
+  const click = async () => { document.dispatchEvent(new Event('pointerdown')); await settle(); };
+  try {
+    saveConfig({ clientId: 'demo-client', spreadsheetId: 'demo-book', email: 'demo@example.com' });
+    const old = Date.now() + 3_000_000;
+    sessionStorage.setItem(TOKEN_KEY, JSON.stringify({ value: 'old', expiresAt: old }));
+    autoConnectGoogle();
+    await settle();
+    expect(sheets.get().connected).toBe(true);
+    await click();
+    expect(asked).toBe(0); // a good token: no window
+    rejectedTokens.set([old]);
+    await settle();
+    expect(asked).toBe(0); // waits for the gesture
+    await click();
+    expect(asked).toBe(1);
+    expect(handed[handed.length - 1]).toBe('new-1');
+    expect(JSON.parse(sessionStorage.getItem(TOKEN_KEY)!)).toMatchObject({ value: 'new-1' });
+    await click();
+    expect(asked).toBe(1);
+    // the mark of a replaced token asks for nothing
+    rejectedTokens.set([old, old + 1]);
+    await click();
+    expect(asked).toBe(1);
+    // the new one rejected at once too: ☁️ instead of a window at every click
+    rejectedTokens.set([auth.peek()!.expiresAt]);
+    await click();
+    expect(asked).toBe(1);
+    expect(sheets.get()).toMatchObject({ connected: false, error: 'Google does not accept the sign-in right after a renewal; press ☁️' });
+  } finally {
+    window.fetch = realFetch;
+    window.postMessage = post;
+    delete g.google;
+    auth.disconnect();
+    rejectedTokens.set([]);
+    ['accounts-gs-config', 'accounts-google-token', 'accounts-sheet-seen'].forEach((k) => { localStorage.removeItem(k); sessionStorage.removeItem(k); });
+  }
+});

@@ -12,7 +12,7 @@ import { WATCH_KEY } from './watch';
 import { READS_KEY } from './here';
 import { SENT_KEY, TRIP_KEY } from './trip';
 import { NOTICE_KEY, NOTICE_LOG_KEY, NOTIFY_KEY } from '../shared/notice';
-import { GOOGLE_KEY, handoffSheet } from './sheets-gm';
+import { GOOGLE_KEY, REJECTED_KEY, handoffSheet, rejectedNow, takesHandoff } from './sheets-gm';
 import { PIN_KEY, idTail } from './pin';
 import { focusBackDue, type Login } from './signin';
 import { VERSION, LOGIN_KEY, AUTO_KEY, PRINTS_KEY, RESUME_KEY, REFUSED_KEY, ADP_LOGIN_KEY, ADP_AUTO_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, ADP_OPENED_KEY, PANEL_KEY, LANG_KEY, ADP_TAB_KEY, FIDELITY_OPENED_KEY, VIEWER_SEEN_KEY, FOCUS_BACK_KEY, WORKFORCE_COMMAND_KEY, ADP_LIFE_KEY, WORKFORCE_LIFE_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, KEYS, tabSeen, openFidelityTab, openAdpTab, watchPauses, CONTRACT_KEY, pinFor, loginHooks } from './common';
@@ -69,6 +69,9 @@ export function onViewer(): void {
     const step = pinFor(id);
     postToViewer('accounts:sheet-pin', step === 'ask' || step === 'declined' ? { waiting: step, tail: idTail(id) } : { waiting: null });
   };
+  // the tokens Google Sheets rejected (expiry times only): the viewer renews its token at the next click or key when it is
+  // one of them. At hello too, so a viewer opened later learns of it
+  const postRejected = () => postToViewer('accounts:token-rejected', rejectedNow());
   window.addEventListener('message', (e) => {
     // a message the browser delivered (postMessage), never an event a page script built and dispatched itself
     if (!e.isTrusted) return;
@@ -78,7 +81,8 @@ export function onViewer(): void {
     if (!m) return;
     // the Google token after ☁️ and each silent renew: the Fidelity tab writes the fidelity_* tabs with it, to the pinned
     // spreadsheet only (a page of this origin may post another id: it waits for Allow on Fidelity, pin.ts)
-    if (m.type === 'accounts:google') { gmSet(GOOGLE_KEY, m.json); postPin(); }
+    // (a token rejected already never replaces a good one, sheets-gm.ts takesHandoff)
+    if (m.type === 'accounts:google' && takesHandoff(gmGet<unknown>(GOOGLE_KEY, null), m.json, Date.now(), rejectedNow())) { gmSet(GOOGLE_KEY, m.json); postPin(); }
     if (m.type === 'accounts:command') {
       gmSet(COMMAND_KEY, JSON.stringify({ mode: 'sync', at: Date.now() }));
       gmSet(ADP_COMMAND_KEY, JSON.stringify({ mode: 'sync', at: Date.now() }));
@@ -103,8 +107,8 @@ export function onViewer(): void {
     // Fidelity login stays: 🔑 on Fidelity manages it). The spreadsheet pin (PIN_KEY) and the time of the last sync command
     // stay too: only this page itself is listened to, and a reset must not open the way to another sheet. With
     // the prints gone the next handoff cannot be adopted either: the same sheet as the pin writes on, another one asks
-    if (m.type === 'accounts:forget' && fromThisPage(e)) [DATASET_KEY, RUN_KEY, GOOGLE_KEY, COMMAND_KEY, RESUME_KEY, WATCH_KEY, CONTRACT_KEY, TXNS_KEY, CLOSES_KEY, CLOSES_CHECKED_KEY, REALIZED_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, PRINTS_KEY, TRIP_KEY, SENT_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, ACTION_LOG_KEY, ADP_LIFE_KEY, WORKFORCE_LIFE_KEY, READS_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY, FEEDLESS_KEY].forEach(gmDelete);
-    if (m.type === 'accounts:hello') { postToViewer('accounts:login', { saved: !!gmGet<Login | null>(LOGIN_KEY, null) }); postLogins(); postWatch(); postNotify(); postPin(); postNoticeLog(); postActionLog(); }
+    if (m.type === 'accounts:forget' && fromThisPage(e)) [DATASET_KEY, RUN_KEY, GOOGLE_KEY, COMMAND_KEY, RESUME_KEY, WATCH_KEY, CONTRACT_KEY, TXNS_KEY, CLOSES_KEY, CLOSES_CHECKED_KEY, REALIZED_KEY, REJECTED_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_PARSER_KEY, TAX_KEY, SHEETS_KEY, PRINTS_KEY, TRIP_KEY, SENT_KEY, NOTIFY_KEY, NOTICE_KEY, NOTICE_LOG_KEY, ACTION_LOG_KEY, ADP_LIFE_KEY, WORKFORCE_LIFE_KEY, READS_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY, FEEDLESS_KEY].forEach(gmDelete);
+    if (m.type === 'accounts:hello') { postToViewer('accounts:login', { saved: !!gmGet<Login | null>(LOGIN_KEY, null) }); postLogins(); postWatch(); postNotify(); postPin(); postRejected(); postNoticeLog(); postActionLog(); }
     // Clear map on the notifications map: the log alone goes, from this page only (any page of this origin can post)
     if (m.type === 'accounts:notice-log-clear' && fromThisPage(e)) gmDelete(NOTICE_LOG_KEY);
     // the logins are set up in the viewer (owner 2026-11-30: "setup everything inside our viewer and not spread different
@@ -152,5 +156,7 @@ export function onViewer(): void {
   gmWatch(CONTRACT_KEY, (v) => postRawToViewer('accounts:contract', v));
   postPin();
   gmWatch(PIN_KEY, postPin);
+  postRejected();
+  gmWatch(REJECTED_KEY, postRejected);
   gmWatch(GOOGLE_KEY, postPin);
 }

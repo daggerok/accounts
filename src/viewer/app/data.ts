@@ -84,6 +84,8 @@ export function pushScriptSwitches(storage: Pick<Storage, 'getItem'> = localStor
 // on the Fidelity panel, or was declined there; only the tail of its id crosses the bridge
 interface SheetPin { waiting: 'ask' | 'declined'; tail: string }
 export const sheetPin = createStore<SheetPin | null>(null);
+/** the Google tokens Sheets rejected in a site tab, as their expiry times (shared/sheets/rejected.ts); google.ts acts on them */
+export const rejectedTokens = createStore<readonly number[]>([]);
 export const notices = createStore<Notice[]>([]);
 export function setNotify(on: boolean): void {
   postToScript({ type: 'accounts:notify-set', on });
@@ -220,6 +222,7 @@ export function startData(): void {
         break;
       case 'accounts:notify': notifyOn.set(m.payload.on); mirrorSet(NOTIFY_MIRROR, m.payload.on); break;
       case 'accounts:panel': panelOpen.set(m.payload.open); mirrorSet(PANEL_MIRROR, m.payload.open); break;
+      case 'accounts:token-rejected': rejectedTokens.set(m.payload); break;
       case 'accounts:sheet-pin': sheetPin.set(m.payload.waiting === null ? null : m.payload); break;
       // the viewer is the only place the site tabs' notices show (no browser notification, shared/notice.ts): they come
       // here only while 🔔 is on (the script sends none otherwise), and notifyOn mirrors that same switch

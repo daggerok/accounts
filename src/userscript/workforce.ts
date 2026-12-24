@@ -19,7 +19,7 @@ import { WATCH_KEY } from './watch';
 import { DUE_TICK_MS } from './schedule';
 import { NOTIFY_KEY } from '../shared/notice';
 import { workforceSigninFailed, workforceTrouble, WORKFORCE_SSO_OWNER, workforceRead, jobFailed } from '../shared/notice-words';
-import { VERSION, ADP_COMMAND_KEY, WORKFORCE_KEY, WORKFORCE_TAB_KEY, WORKFORCE_OPENED_KEY, WORKFORCE_COMMAND_KEY, WORKFORCE_RELOAD_KEY, WORKFORCE_LOGOFF_KEY, WORKFORCE_TROUBLE_KEY, WORKFORCE_BLANK_KEY, WORKFORCE_LIFE_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY, panelHooks, followPanel, RESUME_MAX_AGE_MS, beatTab, downNow, siteWorks, openAdpTab, time, download, loginHooks, announceNotice, failedJob, writeAdpSet, markAlive, countLife } from './common';
+import { VERSION, ADP_COMMAND_KEY, WORKFORCE_KEY, WORKFORCE_TAB_KEY, WORKFORCE_OPENED_KEY, WORKFORCE_COMMAND_KEY, WORKFORCE_RELOAD_KEY, WORKFORCE_LOGOFF_KEY, WORKFORCE_TROUBLE_KEY, WORKFORCE_BLANK_KEY, WORKFORCE_LIFE_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY, panelHooks, followPanel, RESUME_MAX_AGE_MS, beatTab, downNow, siteWorks, openAdpTab, time, download, loginHooks, announceNotice, failedJob, adpWriter, writeAdpSet, markAlive, countLife } from './common';
 
 
 // Workforce's logged-out page (owner 2026-12-05): to the start page (the sign-in, then Pay & Tax Statements) on a fresh
@@ -134,6 +134,11 @@ export function onWorkforce(): void {
   };
   let busy = false;
   let again = false;
+  // the stored copy to the sheet, apart from the read: a failed write is told as one (common.ts adpWriter)
+  const save = adpWriter('workforce', badge, async (sheet) => {
+    const store = parseWorkforceStore(gmGet<string>(WORKFORCE_KEY, ''));
+    return !!store && writeAdpSet('workforce', { ds: null, store: null, workforce: store }, badge, 'adp_workforce_pay, adp_workforce_w2, adp_workforce_statements, adp_workforce_deductions', sheet);
+  });
   // a page that read fine but drew nothing (owner 2026-12-07: only the title, a reload showed My Pay and Tax Statements)
   // loads again without a new read: after the read, and when the owner switches to the tab (workforce-sync.ts redrawNext)
   const loadedAt = Date.now();
@@ -156,7 +161,7 @@ export function onWorkforce(): void {
     const kept = parseWorkforceStore(gmGet<string>(WORKFORCE_KEY, ''));
     if (!asked && kept && !workforceDue(kept.at, Date.now())) {
       badge.status(`pay statements: ${kept.years.length} years, read ${clock(Date.parse(kept.at))} (👀 or a reload of the viewer reads again)`);
-      try { await writeAdpSet('workforce', { ds: null, store: null, workforce: kept }, badge, 'adp_workforce_pay, adp_workforce_w2, adp_workforce_statements, adp_workforce_deductions'); } catch (err) { badge.sheets(`!sheets: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200)); }
+      await save(true);
       checkDrawn();
       return;
     }
@@ -183,7 +188,7 @@ export function onWorkforce(): void {
       gmDelete(WORKFORCE_RELOAD_KEY);
       siteWorks('workforce'); // a maintenance kept for Workforce is over (onSorry)
       badge.status(`pay statements: ${store.years.length} years (${statements} statements read), W-2: ${store.w2.length} · ${time()}`);
-      const saved = await writeAdpSet('workforce', { ds: null, store: null, workforce: store }, badge, 'adp_workforce_pay, adp_workforce_w2, adp_workforce_statements, adp_workforce_deductions');
+      const saved = await save();
       if (asked || saved || changed) announceNotice('ok', workforceRead(workforceNews(kept, store), store.years.length, store.w2.length), 'adp');
       checkDrawn();
     } catch (err) {

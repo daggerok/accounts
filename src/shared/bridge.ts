@@ -8,6 +8,7 @@ import { parseActionLog, type ActionLog } from './action-log';
 import type { Report } from './contract';
 import { readNotice, type Notice } from './notice';
 import { parseNoticeLog, type NoticeLog } from './notice-log';
+import { parseRejected } from './sheets/rejected';
 import { parseSignal, type SheetsSignal } from './sheets/sync';
 
 export type LoginSite = 'fidelity' | 'adp';
@@ -33,6 +34,8 @@ export interface ScriptPayloads {
   'accounts:notice-log': NoticeLog;
   'accounts:action-log': ActionLog;
   'accounts:sheets': SheetsSignal;
+  // the Google tokens Sheets rejected, each as its expiry time, never its value (sheets/rejected.ts)
+  'accounts:token-rejected': number[];
 }
 export type ScriptType = keyof ScriptPayloads;
 export type ScriptMessage = { [K in ScriptType]: { type: K; payload: ScriptPayloads[K] } }[ScriptType];
@@ -95,6 +98,7 @@ const readers: { [K in ScriptType]: (raw: string) => ScriptPayloads[K] | null } 
   'accounts:notice-log': (raw) => parseNoticeLog(raw),
   'accounts:action-log': (raw) => parseActionLog(raw),
   'accounts:sheets': (raw) => parseSignal(raw),
+  'accounts:token-rejected': (raw) => parseRejected(raw),
 };
 const isScriptType = (t: unknown): t is ScriptType => typeof t === 'string' && Object.prototype.hasOwnProperty.call(readers, t);
 
