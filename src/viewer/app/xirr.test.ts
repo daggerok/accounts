@@ -64,10 +64,19 @@ const flows = [{ date: '2025-01-01', net: 1000 }, { date: '2025-07-02', net: 500
 
 test('portfolioMoney: the first balance and each deposit are put in (minus), a withdrawal comes back (plus)', () => {
   expect(portfolioMoney(points, flows, '2025-01-01')).toEqual({ money: [put('2025-01-01', 1000), put('2025-07-02', 500)], end: { date: '2026-01-01', value: 1800 } });
-  // from a later day: the balance of that day is the start and the flow of the day itself is already in it
-  expect(portfolioMoney(points, flows.concat({ date: '2025-10-01', net: -100 }), '2025-03-01')).toEqual({ money: [put('2025-07-02', 1700), got('2025-10-01', 100)], end: { date: '2026-01-01', value: 1800 } });
+  // from a day with a balance: that balance is the start and the flow of the day itself is already in it
+  expect(portfolioMoney(points, flows.concat({ date: '2025-10-01', net: -100 }), '2025-07-02')).toEqual({ money: [put('2025-07-02', 1700), got('2025-10-01', 100)], end: { date: '2026-01-01', value: 1800 } });
+  // from a day with none: the last balance before it, and every flow after that balance
+  expect(portfolioMoney(points, flows, '2025-03-01')).toEqual(portfolioMoney(points, flows, '2025-01-01'));
+  // younger than the period: its first balance
+  expect(portfolioMoney(points, flows, '2024-03-01')).toEqual(portfolioMoney(points, flows, '2025-01-01'));
   expect(portfolioMoney(points, flows, '2026-01-01')).toBeNull();
   expect(moneyXirr(portfolioMoney(points, flows, '2025-01-01')!)!.pct).toBeGreaterThan(20);
+});
+
+test('the XIRR of a period keeps the move after a first day with no balance: Friday 1000, Monday 1030 is 3%', () => {
+  const pts = [{ date: '2026-10-30', value: 1000 }, { date: '2026-11-02', value: 1030 }, { date: '2026-12-01', value: 1030 }];
+  expect(moneyXirr(portfolioMoney(pts, [], '2026-11-01')!)!.pct).toBeCloseTo(3, 9);
 });
 
 test('sameMoneyXirr: the same dates and amounts at the closes of the index', () => {

@@ -3,14 +3,15 @@
 // The rules of the Growth analytics charts on made-up balances
 import { expect, test } from 'bun:test';
 import { packCloses } from '../../shared/closes';
-import { benchmarkLine, coveredPeriods, flowsRead, growthIndex, growthStart, indexChange, investedLine, lineRange, periodTwr, pointsIn, pointsFrom, rebase, yearReturns } from './growth';
+import { periodGain, sinceBase, type Period } from '../../shared/history';
+import { benchmarkLine, coveredPeriods, flowsRead, growthIndex, growthStart, indexChange, investedLine, lineRange, periodTwr, pointsIn, rebase, yearReturns } from './growth';
 
 const pt = (date: string, value: number) => ({ date, value });
 
-test('the start of a period is counted back from the last day; YTD is January 1; all is the first point', () => {
+test('the start of a period is counted back from the last day; YTD is December 31 of the year before; all is the first point', () => {
   expect(growthStart('1m', '2026-12-21', '2024-01-01')).toBe('2026-11-21');
   expect(growthStart('1y', '2026-12-21', '2024-01-01')).toBe('2025-12-21');
-  expect(growthStart('ytd', '2026-12-21', '2024-01-01')).toBe('2026-01-01');
+  expect(growthStart('ytd', '2026-12-21', '2024-01-01')).toBe('2025-12-31');
   expect(growthStart('all', '2026-12-21', '2024-01-01')).toBe('2024-01-01');
 });
 
@@ -18,7 +19,8 @@ test('only the periods the history covers in full are offered, all always', () =
   expect(coveredPeriods([pt('2026-11-10', 1), pt('2026-12-21', 2)])).toEqual(['1m', 'all']);
   expect(coveredPeriods([pt('2024-01-02', 1), pt('2026-12-21', 2)])).toEqual(['1m', '3m', '6m', 'ytd', '1y', 'all']);
   expect(coveredPeriods([])).toEqual([]);
-  expect(pointsFrom([pt('2026-01-01', 1), pt('2026-02-01', 2)], '2026-01-15')).toEqual([pt('2026-02-01', 2)]);
+  expect(coveredPeriods([pt('2025-12-31', 1), pt('2026-12-21', 2)])).toContain('ytd');
+  expect(coveredPeriods([pt('2026-01-02', 1), pt('2026-12-21', 2)])).not.toContain('ytd');
 });
 
 test('invested is the sum of the flows up to each day, the first balance included', () => {
@@ -71,6 +73,34 @@ test('periodTwr: a number only with the transactions read, else what is missing'
   expect(periodTwr(index, '2026-01-01', false)).toEqual({ missing: 'transactions' });
   expect(periodTwr(index, '2026-02-01', true)).toEqual({ missing: 'balances' });
   expect(periodTwr([], '', false)).toEqual({ missing: 'balances' });
+});
+
+// a period whose first day has no balance: the first move of the period is in it (review finding A-12)
+const YEAR_START = [pt('2025-12-30', 990), pt('2025-12-31', 1000), pt('2026-01-02', 1050)];
+const SUNDAY_START = [pt('2026-10-30', 1000), pt('2026-11-02', 1030), pt('2026-12-01', 1030)]; // 1M back is Sunday 2026-11-01
+
+test('TWR, the line and the S&P 500 of a period start at the last balance on or before its first day, as Summary', () => {
+  for (const [points, growth, summary, pct] of [[YEAR_START, 'ytd', 'YTD', 5], [SUNDAY_START, '1m', '1M', 3]] as const) {
+    const [first, last] = [points[0]!.date, points[points.length - 1]!.date];
+    const index = growthIndex(points, []);
+    expect((periodTwr(index, growthStart(growth, last, first), true) as { pct: number }).pct).toBeCloseTo(pct, 9);
+    const line = rebase(pointsIn(index, lineRange(growth, first, last)));
+    expect(indexChange(line)).toBeCloseTo(pct, 9);
+    expect(periodGain(points.slice(), [], summary as Period)!.pct).toBeCloseTo(pct, 9);
+    const spy = packCloses(points.map((p) => ({ date: p.date, close: p.value / 10 })))!;
+    expect(indexChange(benchmarkLine(spy, line)!)).toBeCloseTo(pct, 9);
+  }
+  expect(yearReturns(growthIndex(YEAR_START, [])).pop()!.pct).toBeCloseTo(5, 9);
+});
+
+test('sinceBase: a balance on the first day itself is the base; a history younger than the period starts at its first point', () => {
+  const pts = [pt('2026-10-30', 1), pt('2026-11-01', 2), pt('2026-11-02', 3)];
+  expect(sinceBase(pts, '2026-11-01')).toEqual(pts.slice(1));
+  expect(sinceBase(pts, '2026-10-31')).toEqual(pts);
+  expect(sinceBase(pts, '2026-01-01')).toEqual(pts);
+  expect(sinceBase([], '2026-01-01')).toEqual([]);
+  // typed dates follow the same rule, and the last day stays the last
+  expect(pointsIn(pts, { from: '2026-10-31', to: '2026-11-01' })).toEqual(pts.slice(0, 2));
 });
 
 test('flowsRead: only when the transactions of every shown account were read', () => {

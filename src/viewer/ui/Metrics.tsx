@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 import { useMemo } from 'react';
 import { closeSymbol } from '../../shared/closes';
-import { combine, dayGap } from '../../shared/history';
+import { combine, dayGap, sinceBase } from '../../shared/history';
 import type { Account, Dataset } from '../../shared/model';
 import type { TxnStore } from '../../shared/transactions';
 import { pickTab } from '../app/alloc-tab';
@@ -50,7 +50,8 @@ export const Metrics = memoWords(function Metrics({ ds, accounts, store }: { ds:
   const last = points[points.length - 1]?.date ?? '';
   const covered = useMemo(() => coveredPeriods(points), [points]);
   const period = pickTab(covered.length ? covered : GROWTH_PERIODS, pr.allocTab['metrics-twr-period'] ?? '1y') as GrowthPeriod;
-  const from = points.length ? growthStart(period, last, first) : '';
+  // the day of the balance the period is counted from: the index beside it starts on the same day
+  const from = points.length ? sinceBase(points, growthStart(period, last, first))[0]!.date : '';
   const spx = useMemo(() => (from && last ? indexReturn(trSeries(stored, INDEX), from, last) : null), [stored, from, last]);
   // the returns and the ratios need every deposit and withdrawal (growth.ts flowsRead)
   const read = flowsRead(store, numbers);
@@ -85,7 +86,7 @@ export const Metrics = memoWords(function Metrics({ ds, accounts, store }: { ds:
       {/* TWR and XIRR, a card each in one row (owner 2026-12-22: "split this single Portfolio TWR panel into two"); the
           period moves both numbers, so both cards carry the same pills over one saved choice */}
       <Card id="metrics-twr" title={t('TWR')} lead={periodPills}
-        titleHint={t('The time-weighted return of the shown accounts over the period: the money put in or taken out is not counted as a result. The S&P 500 beside it is the price change of SPY from the closes the app stores, shown only when it stores them for the whole period; no dividends in it')}>
+        titleHint={t('The time-weighted return of the shown accounts over the period: the money put in or taken out is not counted as a result. It starts at the last balance on or before the first day of the period (YTD: December 31), as on Summary. The S&P 500 beside it is the price change of SPY from the closes the app stores, shown only when it stores them for the whole period; no dividends in it')}>
         {'missing' in twr ? <Empty text={twr.missing === 'balances' ? noHistory : noTxns} name="metrics-twr" /> : (
           <div className="flex flex-col gap-4">
             <ReturnRow name="twr" label={t('TWR over the period')} value={twr.pct} indexName="spx" indexLabel={t('S&P 500 (SPY price)')} index={spx} diffName="diff" days={dayGap(from, last)} />

@@ -3,8 +3,7 @@
 // index, and the XIRR columns of Positions use this one rule. The sign is the investor's: minus = money put in, plus =
 // money got back (a sale, a dividend, what is held on the last day)
 import { closeOn, type SymbolCloses } from '../../shared/closes';
-import type { Point } from '../../shared/history';
-import { dayGap } from '../../shared/history';
+import { dayGap, sinceBase, type Point } from '../../shared/history';
 import type { Flow } from './pnl';
 
 /** the days of a year in the rate, as in the XIRR of a spreadsheet */
@@ -68,12 +67,13 @@ export function xirr(flows: readonly Flow[]): Xirr | null {
 }
 
 /**
- * The money of a portfolio from its first balance on or after `from`: that balance as put in, then every deposit (minus)
+ * The money of a portfolio from its last balance on or before `from` (its first one when
+ * it is younger, sinceBase): that balance as put in, then every deposit (minus)
  * and withdrawal (plus) after that day; `end` = the last balance. `flows` is what came into the accounts, plus = in, with
  * the opening of an account that came later (pnl.ts fidelityFlows). Null under two balances
  */
 export function portfolioMoney(points: readonly Point[], flows: readonly Flow[], from: string): { money: Flow[]; end: Point } | null {
-  const shown = points.filter((p) => p.date >= from);
+  const shown = sinceBase(points, from);
   const start = shown[0];
   const end = shown[shown.length - 1];
   if (!start || !end || shown.length < 2) return null;

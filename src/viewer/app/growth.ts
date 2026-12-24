@@ -2,7 +2,7 @@
 import type { TxnStore } from '../../shared/transactions';
 import { addMonths } from '../../shared/dates';
 import { closeOn, type SymbolCloses } from '../../shared/closes';
-import type { Point } from '../../shared/history';
+import { sinceBase, type Point } from '../../shared/history';
 import { t } from './i18n';
 import type { Flow } from './pnl';
 
@@ -15,10 +15,11 @@ export type GrowthPeriod = (typeof GROWTH_PERIODS)[number];
 /** the pill text of a period (Growth analytics and Metrics) */
 export const periodName = (p: GrowthPeriod): string => (p === 'ytd' ? t('YTD') : p === 'all' ? t('All') : p.toUpperCase());
 
-/** the first day a period shows, counted back from the last point (YTD: January 1 of its year); `all` = the first point */
+/** the day a period is counted from, back from the last point (YTD: December 31 of the year before); its base is the last
+ * balance on or before it (shared/history.ts sinceBase), as on Summary; `all` = the first point */
 export function growthStart(period: GrowthPeriod, last: string, first: string): string {
   if (period === 'all') return first;
-  if (period === 'ytd') return `${last.slice(0, 4)}-01-01`;
+  if (period === 'ytd') return `${Number(last.slice(0, 4)) - 1}-12-31`;
   return addMonths(last, -({ '1m': 1, '3m': 3, '6m': 6, '1y': 12 })[period]);
 }
 
@@ -50,8 +51,8 @@ export function lineRange(period: LinePeriod, first: string, last: string, from 
 /** typed dates a chart can show: two whole days inside the history (`within`), the first not after the last */
 export const rangeFits = (r: DayRange, within: DayRange): boolean => ISO.test(r.from) && ISO.test(r.to) && r.from >= within.from && r.to <= within.to && r.from <= r.to;
 
-/** the points of a range of days, both ends in it */
-export const pointsIn = (points: readonly Point[], r: DayRange): Point[] => points.filter((p) => p.date >= r.from && p.date <= r.to);
+/** the points of a range of days: from its base (sinceBase) to its last day, both in it */
+export const pointsIn = (points: readonly Point[], r: DayRange): Point[] => sinceBase(points, r.from).filter((p) => p.date <= r.to);
 
 /**
  * The benchmark on the days of a line: the stored close of each day (a weekend or a holiday takes the last close before
@@ -68,9 +69,6 @@ export function benchmarkLine(series: SymbolCloses | undefined, points: readonly
   }
   return rebase(out);
 }
-
-/** the points from a day on, oldest first */
-export const pointsFrom = (points: readonly Point[], from: string): Point[] => points.filter((p) => p.date >= from);
 
 /**
  * The money put in by day: at each point the sum of every flow up to its date (the first balance counts as put in, as
@@ -119,11 +117,11 @@ export const flowsRead = (store: Pick<TxnStore, 'synced'> | null, accounts: read
 /** what a card says instead of such a number */
 export const noTxnsText = (): string => t('Not enough data: the transactions of every shown account are needed: open Fidelity once and let the script read them');
 
-/** the TWR of the period from `from`, or what is missing for it. Without the transactions of every shown account (`read`) the
+/** the TWR of the period from the last balance on or before `from`, or what is missing for it. Without the transactions of every shown account (`read`) the
  * deposits and withdrawals are unknown and would count as return, so there is no number */
 export type PeriodTwr = { pct: number } | { missing: 'balances' | 'transactions' };
 export function periodTwr(index: readonly Point[], from: string, read: boolean): PeriodTwr {
-  const pct = indexChange(rebase(pointsFrom(index, from)));
+  const pct = indexChange(rebase(sinceBase(index, from)));
   if (pct === null) return { missing: 'balances' };
   return read ? { pct } : { missing: 'transactions' };
 }
