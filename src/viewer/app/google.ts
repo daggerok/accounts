@@ -4,7 +4,7 @@
 // (the Fidelity tab is the only writer) and reads the sheet: every data set after ☁️ Connect, then the sets that
 // fidelity_updates marks newer. The sheet is watched with a small read of fidelity_updates every 10 minutes while the page
 // is visible (Google sends no change events to a browser) and at once when the script signals a write
-import { SheetsClient } from '../../shared/sheets/client';
+import { NO_SHEETS_ACCESS, SheetsClient, lacksSheetsAccess } from '../../shared/sheets/client';
 import { GoogleAuth, accountEmail, authFailed, hintOf, loadConfig, parseSpreadsheetId, saveConfig, type GsConfig } from '../../shared/sheets/gis';
 import { rejectedStep, renewNeeded, tellingGetter } from '../../shared/sheets/rejected';
 import { DATA_SETS, changedSets, closesFromRows, datasetFromTabs, readMarks, readSets, txnStoreFromTabs, type DataSet, type Marks } from '../../shared/sheets/sync';
@@ -112,6 +112,7 @@ function renewOnNextGesture(doc: Document = document): void {
     if (!sheets.get().connected || !renewNeeded(auth.peek(), rejectedTokens.get(), now)) return;
     const rejected = rejectedStep(auth.peek(), rejectedTokens.get(), 0, now) === 'renew';
     void auth.get(true).then(() => { if (rejected) rejectedRenewAt = Date.now(); handOff(); }, (err: unknown) => {
+      if (withoutSheets(err)) return;
       sheets.set((st) => ({ ...st, connected: false, error: `could not renew the Google token: ${err instanceof Error ? err.message : String(err)}; press ☁️` }));
     });
   };
@@ -134,6 +135,21 @@ function keepFresh(): void {
   }, 60 * 1000);
 }
 
+const giveNoToken = (): void => postToScript({ type: 'accounts:google', json: JSON.stringify({ token: '', expiresAt: 0, spreadsheetId: '' }) });
+/**
+ * A sign-in without the Google Sheets scope: its token is of no use to this page or to the script, so both forget it, ☁️
+ * comes back and the next sign-in shows Google's consent again (no saved email: after a reload too). False for any other failure
+ */
+function withoutSheets(err: unknown): boolean {
+  if (!lacksSheetsAccess(err)) return false;
+  auth.forgetUnscoped();
+  dropToken();
+  giveNoToken();
+  setConfig({ email: '' });
+  sheets.set((s) => ({ ...s, busy: false, connected: false, error: NO_SHEETS_ACCESS }));
+  return true;
+}
+
 export async function connectGoogle(): Promise<void> {
   try {
     await auth.connect();
@@ -141,6 +157,7 @@ export async function connectGoogle(): Promise<void> {
     if (!loadConfig().email) setConfig({ email: 'consented' });
     await connected(t('connected to Google'));
   } catch (err) {
+    if (withoutSheets(err)) return;
     sheets.set((s) => ({ ...s, connected: false, error: err instanceof Error ? err.message : String(err) }));
   }
 }
@@ -151,7 +168,8 @@ async function rememberEmail(): Promise<void> {
   const tok = auth.peek();
   if (!tok || hintOf(loadConfig().email)) return;
   const email = await accountEmail(window.fetch.bind(window), tok.value);
-  if (email) setConfig({ email });
+  // not for a token given up meanwhile (withoutSheets, Disconnect)
+  if (email && auth.peek()?.value === tok.value) setConfig({ email });
 }
 
 async function connected(line: string): Promise<void> {
@@ -181,7 +199,7 @@ async function connected(line: string): Promise<void> {
 export function disconnectGoogle(): void {
   auth.disconnect();
   dropToken();
-  postToScript({ type: 'accounts:google', json: JSON.stringify({ token: '', expiresAt: 0, spreadsheetId: '' }) });
+  giveNoToken();
   sheets.set((s) => ({ ...s, connected: false }));
   add(t('disconnected'));
 }
@@ -189,6 +207,7 @@ export function disconnectGoogle(): void {
 // a failed Sheets read: a lost sign-in turns ☁️ back on; anything else (offline) only shows, the next good check clears it
 function readFailed(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err);
+  if (withoutSheets(err)) return msg;
   if (authFailed(err)) sheets.set((s) => ({ ...s, busy: false, connected: false, error: `Google sign-in needed: ${msg}; press ☁️` }));
   else sheets.set((s) => ({ ...s, busy: false, error: `could not read the sheet: ${msg}` }));
   return msg;
@@ -229,6 +248,7 @@ export async function createSpreadsheet(): Promise<string | null> {
     requestSync();
     return id;
   } catch (err) {
+    if (withoutSheets(err)) return null;
     sheets.set((s) => ({ ...s, busy: false, error: err instanceof Error ? err.message : String(err) }));
     return null;
   }
@@ -257,7 +277,8 @@ export function autoConnectGoogle(doc: Document = document): void {
   };
   void connectGoogle().then(() => {
     if (sheets.get().connected) return;
-    sheets.set((s) => ({ ...s, error: null }));
+    // the missing Sheets box stays told: the window that opens at the next click is the one to tick it in
+    sheets.set((s) => (s.error === NO_SHEETS_ACCESS ? s : { ...s, error: null }));
     doc.addEventListener('pointerdown', onGesture, true);
     doc.addEventListener('keydown', onGesture, true);
   });

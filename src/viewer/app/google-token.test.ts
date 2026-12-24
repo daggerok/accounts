@@ -94,3 +94,42 @@ test('a rejected token is renewed at the next click, never before, and the new o
     ['accounts-gs-config', 'accounts-google-token', 'accounts-sheet-seen'].forEach((k) => { localStorage.removeItem(k); sessionStorage.removeItem(k); });
   }
 });
+
+// owner 2026-12-24: "connected to Google", then a 403 "insufficient authentication scopes" blamed on the spreadsheet
+test('a sign-in without the Google Sheets box: not connected, no token to the script, consent at the next connect', async () => {
+  const { auth, connectGoogle, disconnectGoogle, sheets, TOKEN_KEY } = await import('./google');
+  const { NO_SHEETS_ACCESS } = await import('../../shared/sheets/client');
+  const { loadConfig, saveConfig } = await import('../../shared/sheets/gis');
+  const g = globalThis as unknown as { google?: unknown };
+  const realFetch = window.fetch;
+  const post = window.postMessage;
+  const prompts: string[] = [];
+  const handed: string[] = [];
+  let scope: string | undefined = 'openid email';
+  g.google = { accounts: { oauth2: { revoke: () => {}, initTokenClient: (o: { callback: (r: unknown) => void }) => ({ requestAccessToken: (r: { prompt: string }) => { prompts.push(r.prompt); o.callback({ access_token: 'demo', expires_in: 3600, scope }); } }) } } };
+  window.fetch = (async () => new Response(JSON.stringify({ error: { message: 'Request had insufficient authentication scopes.' } }), { status: 403 })) as unknown as typeof window.fetch;
+  window.postMessage = ((m: { type?: string; json?: string }) => { if (m.type === 'accounts:google') handed.push((JSON.parse(m.json!) as { token: string }).token); }) as typeof window.postMessage;
+  try {
+    saveConfig({ clientId: 'demo-client', spreadsheetId: 'demo-book', email: 'demo@example.com' });
+    await connectGoogle();
+    expect(sheets.get()).toMatchObject({ connected: false, error: NO_SHEETS_ACCESS });
+    expect(handed.filter(Boolean)).toEqual([]);
+    expect(sessionStorage.getItem(TOKEN_KEY)).toBeNull();
+    expect(loadConfig().email).toBe('');
+    // Google does not say the scopes and Sheets refuses: the same words, and the script loses the token again
+    scope = undefined;
+    await connectGoogle();
+    expect(prompts).toEqual(['', 'consent']);
+    expect(sheets.get()).toMatchObject({ connected: false, busy: false, error: NO_SHEETS_ACCESS });
+    expect(handed[handed.length - 1]).toBe('');
+    expect(auth.peek()).toBeNull();
+    expect(sessionStorage.getItem(TOKEN_KEY)).toBeNull();
+  } finally {
+    window.fetch = realFetch;
+    disconnectGoogle();
+    window.postMessage = post;
+    delete g.google;
+    sheets.set((s) => ({ ...s, error: null }));
+    ['accounts-gs-config', 'accounts-google-token', 'accounts-sheet-seen'].forEach((k) => { localStorage.removeItem(k); sessionStorage.removeItem(k); });
+  }
+});

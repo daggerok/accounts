@@ -276,6 +276,7 @@ export const MESSAGES_RU: Messages = {
   'Google Sheets {n} on {what}: {msg}': 'Google Sheets {n}, {what}: {msg}',
   'sign in to Google again': 'войди в Google снова',
   'no access to this spreadsheet with this Google account': 'у этого аккаунта Google нет доступа к таблице',
+  'Google did not give access to Google Sheets: press ☁️ in the viewer and tick the Google Sheets box in the Google window': 'Google не дал доступ к Google Таблицам: нажми ☁️ в приложении и поставь галочку Google Таблиц в окне Google',
   'spreadsheet not found: check its URL': 'таблица не найдена: проверь её URL',
   'list tabs': 'список вкладок',
   'create spreadsheet': 'создание таблицы',

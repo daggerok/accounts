@@ -3,12 +3,18 @@
 // initTokenClient with the spreadsheets scope, the access token kept in memory only with its expiry,
 // renewed silently (prompt '') and 'consent' only on the first connect. localStorage keeps the public
 // config {clientId, spreadsheetId, email}, never the token. Nothing here logs the token
-import { statusOf } from './client';
+import { NO_SHEETS_ACCESS, lacksSheetsAccess, statusOf } from './client';
 
 // spreadsheets, and the account's email (owner 2026-12-02: "ask for google auth only when its really needed? and not so
 // often?"): the email goes back to Google as the login_hint of every silent renewal, so a browser signed in to several
 // Google accounts is not shown the account chooser each hour (twitter's way, its gis.ts SCOPES)
-export const SCOPE = ['https://www.googleapis.com/auth/spreadsheets', 'openid', 'email'].join(' ');
+const SHEETS_SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
+export const SCOPE = [SHEETS_SCOPE, 'openid', 'email'].join(' ');
+/**
+ * Whether a token response may use Google Sheets: its `scope` is "a space-delimited list of scopes that are approved by the
+ * user" (Google's GIS reference, TokenResponse). An answer without the field is let through: Sheets itself then says
+ */
+export const grantsSheets = (scope: unknown): boolean => typeof scope !== 'string' || scope.split(/\s+/).some((s) => s === SHEETS_SCOPE);
 const USERINFO = 'https://www.googleapis.com/oauth2/v3/userinfo';
 /** the saved email as a login_hint; the old marker "consented" (no real email) gives none */
 export const hintOf = (email: string): string | undefined => (/^[^@\s]+@[^@\s]+$/.test(email.trim()) ? email.trim() : undefined);
@@ -110,7 +116,7 @@ export function mask(v: string): string {
 
 // ---- GIS ----
 
-type TokenResponse = { access_token?: string; expires_in?: number | string; error?: string; error_description?: string };
+type TokenResponse = { access_token?: string; scope?: string; expires_in?: number | string; error?: string; error_description?: string };
 type TokenClient = { requestAccessToken: (o: { prompt: string }) => void };
 export interface Gis {
   accounts: {
@@ -190,6 +196,8 @@ export class GoogleAuth {
   private pending: Promise<Token> | null = null;
   private connectedOnce = false;
   private disabled = false;
+  // Google Sheets was left out of the last sign-in: the next connect shows Google's consent again
+  private askAgain = false;
   private readonly opts: GoogleAuthOptions;
 
   constructor(opts: GoogleAuthOptions) {
@@ -216,7 +224,7 @@ export class GoogleAuth {
    */
   async connect(consent?: boolean): Promise<void> {
     this.disabled = false;
-    const first = !this.connectedOnce && !this.opts.config().email;
+    const first = this.askAgain || (!this.connectedOnce && !this.opts.config().email);
     await this.renew(consent === undefined ? first : consent);
   }
 
@@ -265,6 +273,8 @@ export class GoogleAuth {
         callback: (r) => {
           if (r.error) return reject(new Error(SIGN_IN_ERROR + ': ' + (r.error_description || r.error)));
           if (!r.access_token) return reject(new Error(SIGN_IN_ERROR + ' returned no access token'));
+          if (!grantsSheets(r.scope)) { this.askAgain = true; return reject(new Error(NO_SHEETS_ACCESS)); }
+          this.askAgain = false;
           const expiresIn = Number(r.expires_in) || 3600;
           resolve({ value: r.access_token, expiresAt: this.now() + expiresIn * 1000 });
         },
@@ -286,6 +296,12 @@ export class GoogleAuth {
     return true;
   }
 
+  /** Sheets says this token has no access to it: forgotten, the next connect shows Google's consent again */
+  forgetUnscoped(): void {
+    this.token = null;
+    this.askAgain = true;
+  }
+
   /** Disconnect: revoke and forget the token; get() fails until the next connect(). */
   disconnect(): void {
     const t = this.token;
@@ -301,13 +317,13 @@ export class GoogleAuth {
 
 /**
  * The Google sign-in is gone, so the viewer must show ☁️ again: a Sheets 401 (still refused after the client's one renew,
- * SheetsError.status) or a failed token request of GoogleAuth (the sign-in errors above). Anything else (offline, a 5xx,
+ * SheetsError.status), a sign-in without the Sheets scope or a failed token request of GoogleAuth (the sign-in errors above). Anything else (offline, a 5xx,
  * Google Identity Services not loading, a 403: this account may not open that spreadsheet, and signing in again with it
  * changes nothing) leaves the sign-in as it is and the next check tries again
  */
 export function authFailed(err: unknown): boolean {
   const status = statusOf(err);
-  if (status === 401) return true;
+  if (status === 401 || lacksSheetsAccess(err)) return true;
   const msg = err instanceof Error ? err.message : '';
   return msg.startsWith(SIGN_IN_ERROR) || msg.startsWith(DISCONNECTED_ERROR);
 }
