@@ -111,6 +111,11 @@ test('a sign-in without the Google Sheets box: not connected, no token to the sc
   window.postMessage = ((m: { type?: string; json?: string }) => { if (m.type === 'accounts:google') handed.push((JSON.parse(m.json!) as { token: string }).token); }) as typeof window.postMessage;
   try {
     saveConfig({ clientId: 'demo-client', spreadsheetId: 'demo-book', email: 'demo@example.com' });
+    // this page's holder was disconnected by the test above: one sign-in first, so the next one is silent
+    scope = undefined;
+    await auth.connect(false);
+    prompts.length = 0;
+    scope = 'openid email';
     await connectGoogle();
     expect(sheets.get()).toMatchObject({ connected: false, error: NO_SHEETS_ACCESS });
     expect(handed.filter(Boolean)).toEqual([]);
@@ -124,6 +129,35 @@ test('a sign-in without the Google Sheets box: not connected, no token to the sc
     expect(handed[handed.length - 1]).toBe('');
     expect(auth.peek()).toBeNull();
     expect(sessionStorage.getItem(TOKEN_KEY)).toBeNull();
+  } finally {
+    window.fetch = realFetch;
+    disconnectGoogle();
+    window.postMessage = post;
+    delete g.google;
+    sheets.set((s) => ({ ...s, error: null }));
+    ['accounts-gs-config', 'accounts-google-token', 'accounts-sheet-seen'].forEach((k) => { localStorage.removeItem(k); sessionStorage.removeItem(k); });
+  }
+});
+
+test('Disconnect forgets the saved email: the next connect shows the consent window, in this tab and after a reload', async () => {
+  const { connectGoogle, disconnectGoogle, sheets } = await import('./google');
+  const { GoogleAuth, loadConfig, saveConfig } = await import('../../shared/sheets/gis');
+  const g = globalThis as unknown as { google?: unknown };
+  const realFetch = window.fetch;
+  const post = window.postMessage;
+  const prompts: string[] = [];
+  g.google = { accounts: { oauth2: { revoke: () => {}, initTokenClient: (o: { callback: (r: unknown) => void }) => ({ requestAccessToken: (r: { prompt: string }) => { prompts.push(r.prompt); o.callback({ access_token: 'demo', expires_in: 3600 }); } }) } } };
+  window.fetch = (async () => new Response('{}', { status: 200 })) as unknown as typeof window.fetch;
+  window.postMessage = (() => {}) as typeof window.postMessage;
+  try {
+    saveConfig({ clientId: 'demo-client', spreadsheetId: 'demo-book', email: 'demo@example.com' });
+    await connectGoogle();
+    disconnectGoogle();
+    expect(loadConfig()).toMatchObject({ clientId: 'demo-client', spreadsheetId: 'demo-book', email: '' });
+    // a reload: a new holder that knows only what was saved
+    await new GoogleAuth({ config: loadConfig, gis: async () => g.google as never }).connect();
+    await connectGoogle();
+    expect(prompts.slice(1)).toEqual(['consent', 'consent']);
   } finally {
     window.fetch = realFetch;
     disconnectGoogle();

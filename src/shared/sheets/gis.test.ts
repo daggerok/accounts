@@ -156,6 +156,9 @@ describe('GoogleAuth', () => {
     auth.disconnect();
     expect(auth.peek()).toBeNull();
     await expect(auth.get()).rejects.toThrow('disconnected');
+    // the same page connects again: the consent window, though it connected a moment ago
+    await auth.connect();
+    expect(f.prompts.slice(-2)).toEqual(['consent', 'consent']);
   });
 });
 
