@@ -61,6 +61,8 @@ const field = (p: Position, name: string): number | undefined => {
   const v = p.buy?.fields[name];
   return typeof v === 'number' && Number.isFinite(v) ? v : undefined;
 };
+/** the dividend per share: the field of the row, else the number kept from a read whose view had the dividend columns */
+const dividendOf = (p: Position): number => Number(p.fields.dividend_amount ?? p.dividendAmount ?? 0);
 const fieldText = (p: Position, name: string): string | undefined => {
   const v = p.buy?.fields[name];
   return typeof v === 'string' ? v : undefined;
@@ -130,8 +132,7 @@ export function namedRules(): NamedRule[] {
     });
   return [
     make({ key: 'drips', label: t('DRIPs'), hint: t('DRIPs: pays a dividend and DRIP $ is above 0'), group: 'screens', params: [], needs: [], text: () => t('DRIPs') }, (p) => {
-      const raw = p.fields.dividend_amount;
-      const div = typeof raw === 'number' ? raw : Number(raw ?? 0);
+      const div = dividendOf(p);
       const drip = rowDripAdjUsd(p);
       return { state: div > 0 && drip !== null && drip > 0 ? 'match' : 'fail' };
     }),
@@ -267,8 +268,7 @@ export function namedRules(): NamedRule[] {
       text: () => t('Fundamental dividend trap'),
     }, (p, q) => {
       if (kindOf(p) !== 'stock') return { state: 'fail' }; // a fund is not a fundamental trap, so No Dividends Trap keeps it
-      const raw = p.fields.dividend_amount;
-      const div = typeof raw === 'number' ? raw : Number(raw ?? 0);
+      const div = dividendOf(p);
       if (!(div > 0)) return { state: 'fail' };
       const sign = (name: string, v: number | undefined | null, test: (x: number) => boolean): [string, boolean | null] => [name, v === undefined || v === null ? null : test(v)];
       const a = p.annual;

@@ -201,3 +201,13 @@ test('word columns of Positions stay text with a saved numeric type; numeric col
   expect(positionColumn('news').allowed).toBeUndefined();
   expect(positionColumn('marketCap').allowed).toBeUndefined();
 });
+
+test('the dividend column shows, sorts and filters the dividend a position keeps when its row has no such field', () => {
+  const c = FIELD_COLUMNS.find((x) => x.key === 'dividendAmount')!;
+  const kept = pos('KEPT', { dividendAmount: 1 });
+  expect([fieldText(kept, c), fieldValue(kept, c)]).toEqual(['$1.00', 1]);
+  expect(fieldText(pos('ROWF', { fields: { dividend_amount: 0.5 }, dividendAmount: 1 }), c)).toBe('$0.50');
+  expect(fieldText(pos('NONE'), c)).toBe('');
+  const col = positionColumn('dividendAmount')!;
+  expect(syms(filterRows([kept, pos('NONE')], [col], { dividendAmount: 'currency' }, { dividendAmount: '>0' }))).toBe('KEPT');
+});

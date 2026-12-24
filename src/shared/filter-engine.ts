@@ -369,6 +369,25 @@ function startOfUtcDay(ms: number): number {
   return Math.floor(ms / FILTER_DAY_MS) * FILTER_DAY_MS;
 }
 
+/**
+ * The wall clock of the browser as UTC milliseconds, the way a written date or time is read: at 20:30 in New York the
+ * words today, yesterday and now mean the New York day and hour, not the UTC ones (already tomorrow there)
+ */
+function wallClockNow(at: Date = new Date()): number {
+  return at.getTime() - at.getTimezoneOffset() * 60000;
+}
+
+/** A UTC midnight moved by whole months; a day the month does not have is its last day (March 31 minus 1 month is February 28). */
+function shiftMonths(ms: number, months: number): number {
+  const date = new Date(ms);
+  const day = date.getUTCDate();
+  date.setUTCDate(1);
+  date.setUTCMonth(date.getUTCMonth() + months);
+  const lastDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+  date.setUTCDate(Math.min(day, lastDay));
+  return date.getTime();
+}
+
 /** A written date or time as the half-open interval [lo, hi) it denotes (2024 is the whole year); null when it is not valid for the column type. */
 function temporalInterval(text: string, type: ColType, now: number): Interval | null {
   const word = text.trim().toLowerCase();
@@ -386,12 +405,8 @@ function temporalInterval(text: string, type: ColType, now: number): Interval | 
   const relative = /^([+-]?)(\d+)\s*([dwmy])$/.exec(word);
   if (relative) {
     const amount = (relative[1] === '-' ? -1 : 1) * Number(relative[2]);
-    const base = new Date(today);
-    if (relative[3] === 'd') base.setUTCDate(base.getUTCDate() + amount);
-    else if (relative[3] === 'w') base.setUTCDate(base.getUTCDate() + amount * 7);
-    else if (relative[3] === 'm') base.setUTCMonth(base.getUTCMonth() + amount);
-    else base.setUTCFullYear(base.getUTCFullYear() + amount);
-    const lo = base.getTime();
+    const unit = relative[3];
+    const lo = unit === 'd' ? today + amount * FILTER_DAY_MS : unit === 'w' ? today + amount * 7 * FILTER_DAY_MS : shiftMonths(today, unit === 'm' ? amount : amount * 12);
     return { lo, hi: lo + FILTER_DAY_MS };
   }
   let m = /^(\d{4})$/.exec(word);
@@ -427,7 +442,8 @@ function compileCondition(token: FilterToken, type: ColType, now: number): Condi
   if (!token.quoted && !token.regex && token.op === '' && text === '?') return { kind: 'empty', neg: token.neg };
   if (type === 'string') {
     if (token.regex) {
-      try { return { kind: 'text', mode: 'regex', value: text, re: new RegExp(text, token.flags === '' ? 'i' : token.flags), neg: token.neg }; } catch { return `invalid regular expression /${text}/`; }
+      const flags = token.flags.replace(/[gy]/g, ''); // g and y keep a position between cells and skip matches
+      try { return { kind: 'text', mode: 'regex', value: text, re: new RegExp(text, flags === '' ? 'i' : flags), neg: token.neg }; } catch { return `invalid regular expression /${text}/`; }
     }
     const lower = text.toLowerCase();
     if (token.op === '=' || token.op === '==') return { kind: 'text', mode: 'exact', value: lower, re: null, neg: token.neg };
@@ -498,7 +514,7 @@ function evalCondition(condition: Condition, type: ColType, num: number, text: s
 }
 
 /** Compiles a filter expression for a column type. `text` passed to test() must be lower-case; `num` is NaN when unavailable. Null for an empty expression. */
-function compileFilter(input: string, type: ColType, now: number = Date.now()): CompiledFilter | null {
+function compileFilter(input: string, type: ColType, now: number = wallClockNow()): CompiledFilter | null {
   if (input.trim() === '') return null;
   const groups = tokenizeFilter(input);
   if (!groups.length) return null;
@@ -516,5 +532,5 @@ function compileFilter(input: string, type: ColType, now: number = Date.now()): 
 }
 
 
-export { ALL_COL_TYPES, COL_TYPE_LABELS, COL_TYPE_NAMES, COL_TYPE_CLASSES, COL_TYPE_PLACEHOLDERS, COL_TYPE_HELP, isEmptyCell, parseCellValue, detectColType, compileFilter };
+export { ALL_COL_TYPES, COL_TYPE_LABELS, COL_TYPE_NAMES, COL_TYPE_CLASSES, COL_TYPE_PLACEHOLDERS, COL_TYPE_HELP, isEmptyCell, parseCellValue, detectColType, compileFilter, wallClockNow };
 export type { ColType, CompiledFilter };

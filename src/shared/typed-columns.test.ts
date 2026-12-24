@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
-import { expect, test } from 'bun:test';
+import { expect, setSystemTime, test } from 'bun:test';
 import { ALL_TYPES, activeFilters, cellTest, cleanFilters, cleanTypes, columnTypes, compile, detectType, filterRows, isoDates, nextSort, perYear, sortRows, withFilter, withType, type ColumnType, type TypedColumn } from './typed-columns';
 
 // made-up rows
@@ -263,4 +263,43 @@ test('cellTest: a hit as the header filter says, and whether the cell has no val
   if (!word || !word.ok) throw new Error('the filter must compile');
   expect(cellTest(C.note!, 'string', word.test, ROWS[0]!)).toEqual({ hit: true, empty: false });
   expect(cellTest(C.note!, 'string', word.test, ROWS[3]!)).toEqual({ hit: false, empty: true });
+});
+
+test('today and yesterday are the days of the browser clock, not of UTC', () => {
+  const zone = process.env.TZ;
+  const dates: TypedColumn<string>[] = [{ key: 'v', text: (r) => r }];
+  const kept = (f: string) => filterRows(['2026-12-06', '2026-12-07', '2026-12-08'], dates, { v: 'date' }, { v: f });
+  try {
+    process.env.TZ = 'America/New_York';
+    // 20:30 on December 7 in New York is already December 8 in UTC
+    setSystemTime(new Date('2026-12-08T01:30:00Z'));
+    expect(kept('today')).toEqual(['2026-12-07']);
+    expect(kept('yesterday')).toEqual(['2026-12-06']);
+    setSystemTime(new Date('2026-12-07T15:00:00Z'));
+    expect(kept('today')).toEqual(['2026-12-07']);
+    // east of UTC the other way round: 08:00 on December 8 in Tokyo is still December 7 in UTC
+    process.env.TZ = 'Asia/Tokyo';
+    setSystemTime(new Date('2026-12-07T23:00:00Z'));
+    expect(kept('today')).toEqual(['2026-12-08']);
+  } finally {
+    setSystemTime();
+    if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone;
+  }
+});
+
+test('-1m and -1y stop at the last day of a shorter month', () => {
+  const kept = (f: string, now: number, values: string[]) => filterRows(values, [{ key: 'v', text: (r: string) => r }], { v: 'date' }, { v: f }, now);
+  const march = Date.UTC(2026, 2, 31, 12);
+  expect(kept('-1m', march, ['2026-02-27', '2026-02-28', '2026-03-03'])).toEqual(['2026-02-28']);
+  expect(kept('-1m..', march, ['2026-02-27', '2026-02-28', '2026-03-02'])).toEqual(['2026-02-28', '2026-03-02']);
+  expect(kept('+1m', Date.UTC(2026, 11, 31), ['2027-01-30', '2027-01-31'])).toEqual(['2027-01-31']);
+  expect(kept('-13m', march, ['2025-02-28', '2025-03-03'])).toEqual(['2025-02-28']);
+  expect(kept('-1y', Date.UTC(2028, 1, 29), ['2027-02-28', '2027-03-01'])).toEqual(['2027-02-28']);
+  expect(kept('-1m', Date.UTC(2026, 6, 15), ['2026-06-14', '2026-06-15'])).toEqual(['2026-06-15']);
+});
+
+test('a regular expression with g or y matches every row, not every second one', () => {
+  const rows = ['Apple one', 'Apple two', 'Apple three', 'plum'];
+  const kept = (f: string) => filterRows(rows, [{ key: 'v', text: (r: string) => r }], { v: 'string' }, { v: f });
+  ['/apple/', '/apple/g', '/apple/y', '/Apple/gi'].forEach((f) => expect(kept(f)).toEqual(rows.slice(0, 3)));
 });

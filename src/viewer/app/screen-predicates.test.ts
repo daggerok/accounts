@@ -323,3 +323,15 @@ test('shareholder_yield_min: the Stocks shareholderYield column against the bar;
   expect(run('shareholder_yield_min', withYield(AAA))).toEqual({ state: 'missing', missing: ['Shareholder yield'] }); // column absent
   expect(run('shareholder_yield_min', FUND)).toEqual({ state: 'missing', missing: ['Shareholder yield'] }); // a fund has no value
 });
+
+test('a dividend kept from an earlier view (no dividend_amount field) counts as the field does', () => {
+  const signs = buy({ dividendGrowth3y: -2, payoutForType: 120, interestCoverage: 2 });
+  const drip = { dripAdj: { shares: 0.1, usd: 3 } };
+  [{ fields: { dividend_amount: 1 } }, { fields: {}, dividendAmount: 1 }].forEach((d) => {
+    expect(run('fundamental_dividend_trap', base({ ...signs, ...d })).state).toBe('match');
+    expect(run('drips', base({ ...drip, ...d })).state).toBe('match');
+  });
+  // the field of the row wins, and no dividend at all is still none
+  expect(run('drips', base({ ...drip, fields: { dividend_amount: 0 }, dividendAmount: 1 })).state).toBe('fail');
+  expect(run('fundamental_dividend_trap', base({ ...signs, fields: {} })).state).toBe('fail');
+});

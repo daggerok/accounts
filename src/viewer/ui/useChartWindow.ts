@@ -234,6 +234,8 @@ export function useChartWindow(box: React.RefObject<HTMLDivElement | null>, o: C
       if (Math.abs(dx) > Math.abs(dy)) {
         // sideways: pan (also keeps the Mac's swipe from going back a page)
         e.preventDefault();
+        // turned back: the steps kept past the edge are dropped, so the first step back already moves
+        if (panAcc * dx < 0) panAcc = 0;
         panAcc += dx;
         const next = pan(cur.current, panAcc, placing.current?.perPx ?? 0);
         // a step too small to bring in a new item is kept for the next one
@@ -242,6 +244,7 @@ export function useChartWindow(box: React.RefObject<HTMLDivElement | null>, o: C
       }
       if (!zooms) return;
       e.preventDefault();
+      if (zoomAcc * dy < 0) zoomAcc = 0;
       zoomAcc += Math.max(-WHEEL_CAP, Math.min(WHEEL_CAP, dy)) * (Math.abs(dy) < PINCH_STEP ? PINCH_ZOOM : WHEEL_ZOOM);
       const anchor = dayAt(e.clientX) ?? lastDay(cur.current);
       const next = zoom(cur.current, anchor, Math.exp(zoomAcc));

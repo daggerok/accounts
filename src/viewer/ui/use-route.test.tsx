@@ -119,3 +119,43 @@ test('an old address of a page of before (an open tab, a bookmark) opens its pag
   expect(history.length).toBe(steps);
   await act(async () => { await wait(); root.unmount(); });
 });
+
+test('a shared link pasted into the open tab opens Positions and hands over its screen once, its code leaves the address', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { prefs, setPrefs } = await import('../app/prefs');
+  const { routeView } = await import('../app/route');
+  const { NO_TRAP_DEF } = await import('../app/screens');
+  const { shareUrl } = await import('../app/screen-share');
+  const { useStore } = await import('./useStore');
+  const { useRoute } = await import('./useRoute');
+  const got: string[] = [];
+  function Page() { const pr = useStore(prefs); useRoute(pr.tab, 'all', (s) => got.push(s.name)); return <span>{pr.tab}</span>; }
+  const link = (name: string) => new URL(shareUrl({ name, def: NO_TRAP_DEF }, 'https://daggerok.github.io/accounts/')).hash;
+  const paste = (hash: string) => act(async () => {
+    location.hash = hash;
+    // a browser fires both
+    window.dispatchEvent(new Event('popstate'));
+    window.dispatchEvent(new Event('hashchange'));
+    await wait();
+  });
+  routeView.set({ kind: 'page' });
+  setPrefs({ tab: 'summary', scope: ['all'] });
+  history.replaceState(null, '', '/accounts/#summary/all');
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  await act(async () => root.render(<Page />));
+  // from another page
+  await paste(link('Demo one'));
+  expect(got).toEqual(['Demo one']);
+  expect(prefs.get().tab).toBe('positions');
+  expect(location.hash).toBe('#positions/all');
+  // on Positions already
+  await paste(link('Demo two'));
+  expect(got).toEqual(['Demo one', 'Demo two']);
+  expect(location.hash).not.toContain('?');
+  // a broken code is no screen
+  await paste('#positions?s=zzz');
+  expect(got).toHaveLength(2);
+  await act(async () => root.unmount());
+});

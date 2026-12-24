@@ -36,7 +36,7 @@ export type FieldGroup = 'acct' | 'quote' | 'div' | 'fund' | 'perf' | 'other';
 // type has no meaning over several accounts (blank); the cost method and the holding type are the account's own settings,
 // shown only when every account agrees; shares on loan show when they are on loan in any account (owner 2026-11-25:
 // "loaned should show yes if loaned in any account")
-interface FieldColumn { key: string; field: string; format: FieldFormat; group: FieldGroup; merge: MergeKind; sortBy?: string; since?: number }
+interface FieldColumn { key: string; field: string; format: FieldFormat; group: FieldGroup; merge: MergeKind; sortBy?: string; since?: number; kept?: 'dividendAmount' }
 export const FIELD_COLUMNS: FieldColumn[] = [
   { key: 'avgCost', field: 'cost_basis_per_share', format: 'usd', group: 'acct', merge: 'recomputed' },
   { key: 'acctType', field: 'meta_account_type', format: 'text', group: 'acct', merge: 'blank' },
@@ -59,7 +59,7 @@ export const FIELD_COLUMNS: FieldColumn[] = [
   { key: 'low52Date', field: 'year_low_date', format: 'date', group: 'quote', merge: 'static' },
   { key: 'volatility30', field: 'volatility_30_day', format: 'pct', group: 'quote', merge: 'static' },
   { key: 'volatility250', field: 'volatility_250_day', format: 'pct', group: 'quote', merge: 'static' },
-  { key: 'dividendAmount', field: 'dividend_amount', format: 'usd', group: 'div', merge: 'static' },
+  { key: 'dividendAmount', field: 'dividend_amount', format: 'usd', group: 'div', merge: 'static', kept: 'dividendAmount' },
   { key: 'peRatio', field: 'pe_ratio', format: 'num', group: 'fund', merge: 'static' },
   { key: 'shortPct', field: 'pct_float', format: 'pct', group: 'fund', merge: 'static' },
   { key: 'shortInterest', field: 'short_interest', format: 'big', group: 'fund', merge: 'static' },
@@ -235,11 +235,13 @@ export const NEW_COLUMN_KEYS: string[] = Object.keys(NEW_COLUMNS_BY_V).map(Numbe
 export const DEFAULT_HIDDEN: string[] = NEW_COLUMN_KEYS.concat(['drip', 'dripUsd'], HIDDEN_ONCE_KEYS);
 
 const num0 = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+/** the raw value of a field column; `kept`: the number the position keeps when the read's view had no such field */
+const rawField = (p: Position, c: FieldColumn, field: string): unknown => p.fields[field] ?? (c.kept ? p[c.kept] : undefined);
 /** the number behind a field column (its own field, or the one it sorts by) */
-export const fieldValue = (p: Position, c: FieldColumn): number | undefined => num0(p.fields[c.sortBy ?? c.field]);
+export const fieldValue = (p: Position, c: FieldColumn): number | undefined => num0(rawField(p, c, c.sortBy ?? c.field));
 /** a field column's cell as shown */
 export function fieldText(p: Position, c: FieldColumn): string {
-  const v = p.fields[c.field];
+  const v = rawField(p, c, c.field);
   if (v === undefined || v === null || v === '') return '';
   const n = num0(v);
   switch (c.format) {
