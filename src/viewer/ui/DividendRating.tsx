@@ -61,7 +61,7 @@ export const DividendRating = memoWords(function DividendRating() {
   const found = table.rows;
   const shown = found.slice(0, limit);
   const tuning = pr.ratingTuning;
-  const hint = t('Each stock is judged by the criteria of your screens that have data: red does not meet the border, yellow almost meets it (within the yellow width), light green meets it, dark green beats it (in the better share of all stocks). Only light and dark green count: rating = 100 x passed / counted criteria, a criterion with no data for a stock is not passed, a criterion no stock has data for is left out. Borders without a number on your screens, the yellow width, the dark-green share and the colour cuts of the rating badge are our variant, not from the screens: tune them in Thresholds');
+  const hint = t('Each stock is judged by the criteria of your screens that have data: red does not meet the border, yellow almost meets it (within the yellow width), light green meets it, dark green beats it (in the better share of all listed payers). Only light and dark green count: rating = 100 x passed / counted criteria, a criterion with no data for a stock is not passed, a criterion no stock has data for is left out. Borders without a number on your screens, the yellow width, the dark-green share and the colour cuts of the rating badge are our variant, not from the screens: tune them in Thresholds');
   return (
     <div className={`grid grid-cols-[minmax(0,1fr)] items-start gap-x-4 lg:gap-x-6 ${PAGE_END}`} data-dividend-rating>
       <Card id="rating-table" title={t('Top dividend stocks by rating')} titleHint={hint}

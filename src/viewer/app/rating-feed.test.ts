@@ -4,11 +4,11 @@ import { loadRating, ratingFromJson, ratingToJson } from './rating-feed';
 import { STOCKS_CRITERIA_URL } from './criteria-feed';
 import { FEED_GAP_MS, FEED_RETRY_MS } from './feeds';
 
-// made-up criteria file of two Demo stocks; the compounders bases are empty, so only the first file is read
-const file = { schemaVersion: 1, criteriaVersion: 1, generatedAt: 't', asOf: { feed: 't', price: null }, defs: [], stops: [], fields: ['ticker', 'name', 'sector', 'pe'], rows: [['FAKE1', 'Demo One', 'Tech', 10], ['FAKE2', 'Demo Two', 'Tech', 30]] };
+// made-up criteria file of two Demo payers and one non-payer (FAKE3); the compounders bases are empty, so only the first file is read
+const file = { schemaVersion: 1, criteriaVersion: 1, generatedAt: 't', asOf: { feed: 't', price: null }, defs: [], stops: [], fields: ['ticker', 'name', 'sector', 'pe', 'dividendYield'], rows: [['FAKE1', 'Demo One', 'Tech', 10, 3], ['FAKE2', 'Demo Two', 'Energy', 20, 2], ['FAKE3', 'Demo Three', 'Other', 5, 0]] };
 const ok = (url: string | URL | Request): Promise<Response> => Promise.resolve(String(url) === STOCKS_CRITERIA_URL ? new Response(JSON.stringify(file)) : new Response('', { status: 404 }));
 
-test('loadRating reads every stock of the file, not only held ones', async () => {
+test('loadRating reads every payer of the file, not only held ones; a non-payer is left out', async () => {
   const s = await loadRating(ok, 1000, null, []);
   expect(s?.stocks.map((x) => x.ticker)).toEqual(['FAKE1', 'FAKE2']);
   expect(s?.stocks[0]?.values.pe).toBe(10);
@@ -29,6 +29,11 @@ test('the cache round trip keeps the stocks and drops another version', async ()
   expect(ratingFromJson(ratingToJson(s!))?.stocks.length).toBe(2);
   expect(ratingFromJson(JSON.stringify({ v: 0, loadedAt: 1, stocks: [] }))).toBeNull();
   expect(ratingFromJson('nope')).toBeNull();
+});
+
+test('a copy kept before the payers rule loses its non-payers on the way back', () => {
+  const stocks = [3, 0].map((y, n) => ({ ticker: `FAKE${n}`, name: 'Demo', sector: 'Demo', values: { dividendYield: y } }));
+  expect(ratingFromJson(ratingToJson({ loadedAt: 1, stocks }))?.stocks.map((x) => x.ticker)).toEqual(['FAKE0']);
 });
 
 test('the rating part is read with the values part and joined by ticker; an index without it still gives the rest', async () => {
@@ -56,7 +61,7 @@ test('compounders-scores does not answer: its earlier fields stay, the criteria 
   const BASE = 'https://demo.test/api/';
   const serve = (pe: number, roce: number | null) => (url: string | URL | Request): Promise<Response> => {
     const u = String(url);
-    if (u === STOCKS_CRITERIA_URL) return Promise.resolve(new Response(JSON.stringify({ ...file, rows: [['FAKE1', 'Demo One', 'Tech', pe], ['FAKE3', 'Demo Three', 'Tech', 9]] })));
+    if (u === STOCKS_CRITERIA_URL) return Promise.resolve(new Response(JSON.stringify({ ...file, rows: [['FAKE1', 'Demo One', 'Tech', pe, 3], ['FAKE3', 'Demo Three', 'Tech', 9, 2]] })));
     if (roce === null) return Promise.resolve(new Response('', { status: 503 }));
     const head = { dataset: 'compounders-scores', generatedAt: '2026-01-01T00:00:00Z' };
     const part = { name: 'values', fields: ['ticker', 'roce'], rows: 1, shards: 1, files: ['values.json'], bytes: 1 };
