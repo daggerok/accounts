@@ -1,56 +1,45 @@
 # accounts
 
-Your own viewer of your accounts and your own Google Sheet: Fidelity pages (Summary, Metrics, Categories, Growth analytics, Top dividend stocks, Dividends analytics, Dividend calendar, Taxes, Positions, Closed, Income, Find the Dip, Defunds, Watchlists) and the ADP 401k with pay statements. A Tampermonkey script reads the sites read only in your logged-in browser, the viewer on GitHub Pages shows the data. No server, no API keys, $0. Not affiliated with Fidelity or ADP
+Your own viewer of your accounts and your own Google Sheet in English and Russian: Fidelity pages (Summary, Metrics, Categories, Growth analytics, Top dividend stocks, Dividends analytics, Dividend calendar, Taxes, Positions, Closed, Income, Find the Dip, Defunds, Watchlists) and the ADP 401k with pay statements. A Tampermonkey script reads the sites read only in your logged-in browser, the viewer on GitHub Pages shows the data. No server, no API keys, $0. Not affiliated with Fidelity or ADP. Live at https://daggerok.github.io/accounts/
 
-Live: https://daggerok.github.io/accounts/
-
-<!-- toc -->
 <a id="toc"></a>
 
-**Оглавление**
+- [Contents](#english)
+  - [How to use](#how-to-use)
+  - [Screeners: from zero to your own rule](#screeners)
+  - [Features](#features)
+  - [Troubleshooting](#troubleshooting)
+  - [Getting started](#getting-started)
+  - [License](#license)
+- [Оглавление](#russian)
+  - [Как пользоваться](#kak-polzovatsya)
+  - [Скринеры: с нуля до своего правила](#skrinery)
+  - [Возможности](#vozmozhnosti)
+  - [Если что-то не работает](#ne-rabotaet)
+  - [Запуск для разработки](#zapusk)
+  - [Лицензия](#licenziya)
 
-- [Как пользоваться](#kak-polzovatsya)
-- [Features](#features)
-- [Возможности](#vozmozhnosti)
-- [Getting started (developers)](#getting-started-developers)
-- [License](#license)
-<!-- /toc -->
+---
 
-<a id="kak-polzovatsya"></a>
-## Как пользоваться
+<a id="english"></a>
 
-1. Открой https://daggerok.github.io/accounts/ - ⚙️ Настройки сами покажут шаги «Начало работы», пока что-то не настроено:
-   - Google Client ID: в Google Cloud Console включи Google Sheets API, экран согласия External с твоим email в Test users, создай OAuth client ID типа Web application с разрешённым origin `https://daggerok.github.io`
-   - Подключи Google: выбери аккаунт один раз; если Google пишет «не проверено», Advanced -> Go to -> разреши доступ к Sheets
-   - Таблица: «Create a spreadsheet» или вставь ссылку на свою; скрипт пишет только в разрешённую на его панели таблицу
-   - Установи Tampermonkey, в Chrome включи Allow User Scripts, разреши сайты `digital.fidelity.com` и `daggerok.github.io` (для ADP ещё `mykplan.adp.com`, `online.adp.com`, `workforcenow.adp.com`, `sorry.adp.com`), поставь скрипт из шага «Начало работы»
-   - Необязательно: сохранённые логины Fidelity и ADP в настройках; одноразовый код вводишь сам
-2. Нажми 👀 - откроется Fidelity, скрипт прочитает позиции в твою таблицу, а страница покажет их
-3. Выбирай счета в полосе навбара и страницы под ними: Сводка, Позиции, Закрытые, Доход, Налоги, Списки наблюдения, ADP; на Позициях кнопки «Фонды» и «Акции» в карточке над таблицей выбирают, какие бумаги показывать; страница Defunds раскрывает твои фонды в компании и читает их составы, только пока открыта
-4. 📖 в навбаре открывает Гайд: как всё работает и справочник всех столбцов таблиц, с поиском
-5. 🔍 в панели вкладок открывает скринеры (Screeners & Filters): готовые и свои правила для Позиций. Шаги от первого нажатия до своего правила - в разделе «Скринеры: с нуля до своего правила» ниже и в 📖 Гайде; полный список возможностей - в Возможностях
-6. Пока 👀 включён, вкладки ADP сами держат сессию и входят заново сохранённым логином; всё, что сделал скрипт, видно в ⚙️ Настройки -> Script audit
-7. Безопасность: скрипт только читает, ничего не покупает и не переводит; данные идут из твоего браузера в твою таблицу и больше никуда. Если Fidelity меняет страницу, скрипт сверяет данные с `src/shared/contract.ts` и показывает поломку в панели
+<a id="how-to-use"></a>
+## How to use
 
-### Скринеры: с нуля до своего правила
+1. Open https://daggerok.github.io/accounts/ - ⚙️ Settings show the Get started steps by themselves while something is not set up:
+   - Google Client ID: in Google Cloud Console enable the Google Sheets API, set the consent screen to External with your email under Test users, create an OAuth client ID of type Web application with the authorized origin `https://daggerok.github.io`
+   - Connect Google: pick your account once; if Google says the app is not verified, Advanced -> Go to -> allow access to Sheets
+   - Sheet: Create a spreadsheet, or paste the link of your own; the script writes only to the spreadsheet allowed on its panel
+   - Install Tampermonkey, turn on Allow User Scripts in Chrome, allow the sites `digital.fidelity.com` and `daggerok.github.io` (for ADP also `mykplan.adp.com`, `online.adp.com`, `workforcenow.adp.com`, `sorry.adp.com`), install the script from the Get started step
+   - Optional: saved Fidelity and ADP logins in Settings; you type the one-time code yourself
+2. Press 👀 - Fidelity opens, the script reads your positions into your spreadsheet and the page shows them
+3. Pick accounts in the navbar strip and the pages under it: Summary, Positions, Closed, Income, Taxes, Watchlists, ADP; on Positions the Funds and Stocks buttons in the card above the table choose which securities to show; the Defunds page breaks your funds down into companies and reads their holdings only while it is open
+4. 📖 in the navbar opens the Guide: how everything works and a searchable reference of every table column
+5. 🔍 in the tabs panel opens the screeners (Screeners & Filters): ready ones and your own rules for Positions. The steps from the first press to your own rule are in [Screeners: from zero to your own rule](#screeners) below and in the 📖 Guide; the full list of what they can do is in Features
+6. While 👀 is on, the ADP tabs keep the session and sign in again with the saved login; everything the script did is in ⚙️ Settings -> Script audit
+7. Safety: the script only reads, it buys and transfers nothing; the data goes from your browser to your spreadsheet and nowhere else. If Fidelity changes a page, the script checks the data against `src/shared/contract.ts` and shows what broke on its panel
 
-1. Открой: нажми 🔍 рядом со Сводкой в полосе вкладок. ✕ или Esc закрывает панель
-2. Попробуй готовый скринер: нажми ▶ у DRIPs. Позиции покажут только подходящие, а в строке будет «Подходит: n / всего». «Сбросить фильтры» рядом с Symbol возвращает всё
-3. Загляни внутрь: нажми шеврон ˅ рядом с названием скринера. Видны строка формулы и «Подходит»
-4. Добавь правило: нажми круглую + в строке ВСЕ/ЛЮБОЕ. Откроется поиск: щёлкни в него, набери часть названия или группы (chow найдёт Chowder number, spy найдёт Dividend yield vs SPY, fund покажет группу Fundamentals), затем Enter или щелчок по правилу. Стрелки двигают выбор, Esc закрывает
-5. Задай числа в строке самого правила. У каждого готового правила есть значение по умолчанию: Dividend yield vs SPY не меньше 2x доходности SPY и не больше 5%, Dividend growth 5Y от 3%, Chowder number от 10, FCF covers dividend от 1.5x, Low debt: чистый долг/EBITDA ниже 2 или чистый долг/капитал ниже 50%, ROE average 5y от 12%, Market cap не меньше $5B
-6. Соедини правила: ВСЕ (AND) требует, чтобы подошли все правила, ЛЮБОЕ (OR) - хотя бы одно. + Подгруппа добавляет группу внутрь, ! переворачивает правило, кнопка удаления убирает его. Пример, плательщики дивидендов с Chowder number от 10 и малым долгом: открой скринер через ˅, нажми + и выбери Dividend yield vs SPY (или любое дивидендное правило), нажми + и выбери Chowder number (оставь 10), нажми + и выбери Low debt, оставь ВСЕ (AND), смотри «Подходит»
-7. Сортировка и колонки: круглая + рядом со стрелками сортировки добавляет сортировку, круглая + рядом с чипами колонок добавляет колонку, ✕ на сортировке или чипе убирает её
-8. Сохрани: изменение - лишь черновик в этом браузере. «Сохранить как» даёт ему твоё имя, «Сброс» возвращает готовый скринер, «Удалить» убирает твои скринеры
-9. Поделись: «Скопировать ссылку» кладёт ссылку в буфер, «Экспорт» сохраняет скринер как JSON, «Импорт» загружает его. Передаются только правила, не твои числа
-10. Прочитай результат: «no data: N» значит, что правило не смогло проверить N бумаг (наведи, чтобы увидеть тикеры). «Фонды» и «Акции» над таблицей Позиций сужают любой результат ещё сильнее
-11. Рецепты: плашки Hamlin и Бансена стоят в своих рядах, по плашке на условие. Hamlin: нажми 7 плашек Dividend yield vs SPY, Dividend growth 5Y, Chowder number, FCF covers dividend, Low debt, ROE average и Market cap at least, переключатель ВСЕ. База Бансена: нажми Meaningful yield, Dividend streak, Dividend growth rate, FCF covers dividend, Safe payout, Conservative leverage, High ROIC, Forward P/E, True net buyback, Shareholder yield и 1099 only, ВСЕ. Переключи на ЛЮБОЕ, чтобы увидеть всё, что подходит хотя бы под одну нажатую плашку. Бумага, которую плашка не может проверить, считается «нет данных», а не совпадением
-
-[к оглавлению](#toc)
-
-<a id="features"></a>
-## Features
-
+<a id="screeners"></a>
 ### Screeners: from zero to your own rule
 
 1. Open it: press 🔍 next to Summary in the tab strip. ✕ or Esc closes the panel
@@ -64,6 +53,11 @@ Live: https://daggerok.github.io/accounts/
 9. Share: Copy share URL puts a link on the clipboard, Export saves the screen as JSON, Import loads one. Only the rules travel, never your numbers
 10. Read the result: no data: N means the rule could not check N securities (hover it to see the symbols). Funds and Stocks above the Positions table narrow every result further
 11. Recipes: the Hamlin and Bahnsen pills stand in their own rows, one pill per condition. Hamlin: press the 7 pills Dividend yield vs SPY, Dividend growth 5Y, Chowder number, FCF covers dividend, Low debt, ROE average and Market cap at least, with the switch on ALL. Bahnsen base: press Meaningful yield, Dividend streak, Dividend growth rate, FCF covers dividend, Safe payout, Conservative leverage, High ROIC, Forward P/E, True net buyback, Shareholder yield and 1099 only, with ALL. Switch to ANY to list what fits at least one pressed pill. A security a pill cannot check counts as no data, never as a match
+
+[back to contents](#toc)
+
+<a id="features"></a>
+## Features
 
 **Setup and sync**
 - Guided Get started in Settings: Google client, Google connection, a sheet created for you or your own, the script
@@ -112,7 +106,7 @@ Live: https://daggerok.github.io/accounts/
 - XIRR and TWR columns (`1Y XIRR %`, `1Y TWR %` and the same for 2Y, 3Y, 5Y, 10Y and All; search xirr or twr in the columns window): XIRR is the yearly rate your own money earned in the ticker, under a year the return of the days held, which the cell names; TWR is how the ticker did while you held it, whatever the size of your buys, dividends included, over the whole period. No number when the transactions do not add up to the shares, a price is missing or a merger is in the way; all are off until you turn them on
 - Dividend columns the app works out, off until you turn them on: Adjusted CB (Cost basis less the dividends received since the first buy of the shares held now), FD Yield (the latest payment times the payments a year over the last price), YoC (the same over your average cost), AVG DGR 5Y and Min DGR 5Y (the average and the lowest yearly growth of the dividend per share over the last 5 full years, for stocks with 7 full years of dividends in the Stocks app). Searching avg cost in the columns window finds Average cost
 - Every card title has a tooltip saying what the card shows and how to read it (hover, or tap on a phone)
-- Everything with a tooltip shows the ? cursor under the mouse, enabled buttons and links too (a trial since 2026-12-23); a button or link without a tooltip keeps the pointer
+- Everything with a tooltip shows the ? cursor under the mouse, enabled buttons and links too; a button or link without a tooltip keeps the pointer
 - Export and Import are icon buttons with a tooltip; table heads are aligned as their values (numbers right, words left)
 - On a phone the Upcoming card takes three lines: the period and the sort fold into chips that say the current choice and open sideways; movers and the 52-week card keep Funds Stocks and % $ on one line
 - One table everywhere: every list of rows (Positions, Income, Closed, the reports, Categories and its securities, the lists of Holdings performance and Dividend calendar, Find the Dip, Defunds, Top dividend stocks and the criteria under a stock) sorts by a click on a name and filters under it, and the tables of the pages remember it
@@ -187,6 +181,99 @@ Live: https://daggerok.github.io/accounts/
 - Reset and Full reset
 - Guide with the column reference and search
 
+[back to contents](#toc)
+
+<a id="troubleshooting"></a>
+## Troubleshooting
+
+### Google does not ask for Google Sheets access again
+
+Disconnect in ⚙️ Settings forgets the sign-in but keeps your email in this browser, and with a saved email the app does not ask Google for the consent screen again
+
+If Google signs you in without access to Google Sheets, the app says so and forgets the email by itself: press ☁️ (or Connect Google in ⚙️ Settings) again and tick the Google Sheets box
+
+If you still need the consent screen:
+
+1. Open https://daggerok.github.io/accounts/
+2. In ⚙️ Settings press Disconnect, if the button is there
+3. Press ⌥⌘I, open Console, paste this line and press Enter
+
+   ```js
+   const c = JSON.parse(localStorage.getItem('accounts-gs-config')); c.email = ''; localStorage.setItem('accounts-gs-config', JSON.stringify(c))
+   ```
+
+4. Press ⌘R, then ☁️ (or Connect Google in ⚙️ Settings) and tick Google Sheets if the box is shown
+
+The line changes only the saved email of this app. Do not use `localStorage.clear()`: all apps on daggerok.github.io share one storage
+
+[back to contents](#toc)
+
+<a id="getting-started"></a>
+## Getting started
+
+Bun, Parcel, React 19, TypeScript, Tailwind 4. Code in `src/`: `viewer` (React app), `shared` (framework-free: data model, parser, Sheets client), `userscript` (Tampermonkey script: page reader, panel, login, Sheets writes), `build` (script bundle, CSP)
+
+```bash
+bun install
+bun run serve        # http://localhost:1237, with a dev userscript at /accounts-sync.user.js
+bun test
+bun run typecheck
+bun run build        # dist/: the viewer and the userscript
+```
+
+- Data flow: Fidelity -> userscript -> your Google Sheet -> viewer; only the Fidelity tab writes the sheet, tabs are named `fidelity_*`, `adp_mykplan_*`, `adp_workforce_*` (header names in snake_case, defined in `src/shared`)
+- Compounder measures come from the `compounders-scores` clone in this folder (`git clone git@github.com:daggerok/compounders-scores.git compounders-scores`, gitignored) or else from https://daggerok.github.io/compounders-scores/api/index.json; `?api=local` or `?api=remote` forces one side
+- Pull requests run tests, typecheck, build and the version guard; main deploys GitHub Pages. Bump `version` in `package.json` on every script change, Tampermonkey updates by it
+- Rollback goes through a revert pull request (`gh pr revert <number>`); if it touched the script, bump `version` above the live one, the build refuses otherwise
+
+[back to contents](#toc)
+
+<a id="license"></a>
+## License
+
+See [LICENSE](LICENSE)
+
+Company logos come from the Stocks feed (Wikimedia Commons: public domain, CC0, CC BY or CC BY-SA, resized; authors and licences in https://daggerok.github.io/Stocks/api/stocks/logos/credits.html ); they are trademarks of their owners and only identify the company
+
+[back to contents](#toc)
+
+---
+
+<a id="russian"></a>
+
+Твой собственный просмотрщик твоих счетов и твоя Google Sheet на английском и русском: страницы Fidelity (Сводка, Метрики, Категории, Аналитика роста, Топ дивидендных акций, Аналитика дивидендов, Календарь дивидендов, Налоги, Позиции, Закрытые, Доход, Найди просадку, Defunds, Списки наблюдения) и ADP 401k с расчётными листами. Скрипт Tampermonkey читает сайты только на чтение в твоём залогиненном браузере, страница на GitHub Pages показывает данные. Без сервера, без API-ключей, $0. Не связано с Fidelity и ADP. Работает на https://daggerok.github.io/accounts/
+
+<a id="kak-polzovatsya"></a>
+## Как пользоваться
+
+1. Открой https://daggerok.github.io/accounts/ - ⚙️ Настройки сами покажут шаги «Начало работы», пока что-то не настроено:
+   - Google Client ID: в Google Cloud Console включи Google Sheets API, экран согласия External с твоим email в Test users, создай OAuth client ID типа Web application с разрешённым origin `https://daggerok.github.io`
+   - Подключи Google: выбери аккаунт один раз; если Google пишет «не проверено», Advanced -> Go to -> разреши доступ к Sheets
+   - Таблица: «Create a spreadsheet» или вставь ссылку на свою; скрипт пишет только в разрешённую на его панели таблицу
+   - Установи Tampermonkey, в Chrome включи Allow User Scripts, разреши сайты `digital.fidelity.com` и `daggerok.github.io` (для ADP ещё `mykplan.adp.com`, `online.adp.com`, `workforcenow.adp.com`, `sorry.adp.com`), поставь скрипт из шага «Начало работы»
+   - Необязательно: сохранённые логины Fidelity и ADP в настройках; одноразовый код вводишь сам
+2. Нажми 👀 - откроется Fidelity, скрипт прочитает позиции в твою таблицу, а страница покажет их
+3. Выбирай счета в полосе навбара и страницы под ними: Сводка, Позиции, Закрытые, Доход, Налоги, Списки наблюдения, ADP; на Позициях кнопки «Фонды» и «Акции» в карточке над таблицей выбирают, какие бумаги показывать; страница Defunds раскрывает твои фонды в компании и читает их составы, только пока открыта
+4. 📖 в навбаре открывает Гайд: как всё работает и справочник всех столбцов таблиц, с поиском
+5. 🔍 в панели вкладок открывает скринеры (Screeners & Filters): готовые и свои правила для Позиций. Шаги от первого нажатия до своего правила - в разделе [Скринеры: с нуля до своего правила](#skrinery) ниже и в 📖 Гайде; полный список возможностей - в Возможностях
+6. Пока 👀 включён, вкладки ADP сами держат сессию и входят заново сохранённым логином; всё, что сделал скрипт, видно в ⚙️ Настройки -> Script audit
+7. Безопасность: скрипт только читает, ничего не покупает и не переводит; данные идут из твоего браузера в твою таблицу и больше никуда. Если Fidelity меняет страницу, скрипт сверяет данные с `src/shared/contract.ts` и показывает поломку в панели
+
+<a id="skrinery"></a>
+### Скринеры: с нуля до своего правила
+
+1. Открой: нажми 🔍 рядом со Сводкой в полосе вкладок. ✕ или Esc закрывает панель
+2. Попробуй готовый скринер: нажми ▶ у DRIPs. Позиции покажут только подходящие, а в строке будет «Подходит: n / всего». «Сбросить фильтры» рядом с Symbol возвращает всё
+3. Загляни внутрь: нажми шеврон ˅ рядом с названием скринера. Видны строка формулы и «Подходит»
+4. Добавь правило: нажми круглую + в строке ВСЕ/ЛЮБОЕ. Откроется поиск: щёлкни в него, набери часть названия или группы (chow найдёт Chowder number, spy найдёт Dividend yield vs SPY, fund покажет группу Fundamentals), затем Enter или щелчок по правилу. Стрелки двигают выбор, Esc закрывает
+5. Задай числа в строке самого правила. У каждого готового правила есть значение по умолчанию: Dividend yield vs SPY не меньше 2x доходности SPY и не больше 5%, Dividend growth 5Y от 3%, Chowder number от 10, FCF covers dividend от 1.5x, Low debt: чистый долг/EBITDA ниже 2 или чистый долг/капитал ниже 50%, ROE average 5y от 12%, Market cap не меньше $5B
+6. Соедини правила: ВСЕ (AND) требует, чтобы подошли все правила, ЛЮБОЕ (OR) - хотя бы одно. + Подгруппа добавляет группу внутрь, ! переворачивает правило, кнопка удаления убирает его. Пример, плательщики дивидендов с Chowder number от 10 и малым долгом: открой скринер через ˅, нажми + и выбери Dividend yield vs SPY (или любое дивидендное правило), нажми + и выбери Chowder number (оставь 10), нажми + и выбери Low debt, оставь ВСЕ (AND), смотри «Подходит»
+7. Сортировка и колонки: круглая + рядом со стрелками сортировки добавляет сортировку, круглая + рядом с чипами колонок добавляет колонку, ✕ на сортировке или чипе убирает её
+8. Сохрани: изменение - лишь черновик в этом браузере. «Сохранить как» даёт ему твоё имя, «Сброс» возвращает готовый скринер, «Удалить» убирает твои скринеры
+9. Поделись: «Скопировать ссылку» кладёт ссылку в буфер, «Экспорт» сохраняет скринер как JSON, «Импорт» загружает его. Передаются только правила, не твои числа
+10. Прочитай результат: «no data: N» значит, что правило не смогло проверить N бумаг (наведи, чтобы увидеть тикеры). «Фонды» и «Акции» над таблицей Позиций сужают любой результат ещё сильнее
+11. Рецепты: плашки Hamlin и Бансена стоят в своих рядах, по плашке на условие. Hamlin: нажми 7 плашек Dividend yield vs SPY, Dividend growth 5Y, Chowder number, FCF covers dividend, Low debt, ROE average и Market cap at least, переключатель ВСЕ. База Бансена: нажми Meaningful yield, Dividend streak, Dividend growth rate, FCF covers dividend, Safe payout, Conservative leverage, High ROIC, Forward P/E, True net buyback, Shareholder yield и 1099 only, ВСЕ. Переключи на ЛЮБОЕ, чтобы увидеть всё, что подходит хотя бы под одну нажатую плашку. Бумага, которую плашка не может проверить, считается «нет данных», а не совпадением
+
 [к оглавлению](#toc)
 
 <a id="vozmozhnosti"></a>
@@ -205,10 +292,10 @@ Live: https://daggerok.github.io/accounts/
 - Одно дерево охвата: All -> Fidelity -> группы -> счета, All -> ADP -> 401k (чипы источников денег) и Work (зарплата)
 - Страницы видны, только когда под отмеченным есть данные
 - 👀 просит скрипт прочитать, 📖 открывает Гайд
-- 🔍 после Сводки в панели вкладок открывает панель «Скринеры и фильтры» (🔍, ✕ или Esc закрывают её): кнопки-таблетки наверху панели, по одной на скринер: нажатие применяет, второе снимает; ниже список скринеров; круглый значок ▶ перед названием применяет скринер, круглая стрелка ˅ сразу после него (или клик по названию) плавно раскрывает его детали, их можно править, и готовые тоже (правка хранится черновиком, «Сохранить как» делает её своим скринером, «Сброс» возвращает готовый); в деталях конструктор правил: группа ВСЕ (AND) или ЛЮБОЕ (OR), «+ Правило» (колонка и её фильтр, можно несколько раз), «+ Подгруппа» (до 3 уровней), ! переворачивает правило или группу, «Дублировать», «Обернуть в группу», кнопка удаления; сверху в деталях формула скринера (правила через AND и OR, ! переворачивает часть, например `Dividend per share >0 AND !Dividends Trap AND !Fundamental dividend trap AND !K-1 partnership`) и «Подходит: n / всего», сколько бумаг показанных счетов он выводит, считается, пока открыты Позиции, с «нет данных: N» для бумаг, которые правило не смогло проверить (наведи, чтобы увидеть их символы и каких данных нет); «Фонды» и «Акции» в карточке над таблицей Позиций сужают каждый скринер и его счёт и не являются частью скринера (правила в конструкторе, сортировка, показанные колонки; круглый + добавляет колонку или сортировку, круглый ✕ убирает; сортировка это две стрелки ↑ ↓, её можно убрать, тогда скринер не трогает сортировку страницы; правка остаётся в браузере), затем «Сохранить как» свой скринер с названием, «Сохранить» (свои), «Сброс» к сохранённым значениям или «Удалить» (свои); свои скринеры хранятся и во вкладке таблицы `fidelity_screens` (вьюер пишет её сам; каждый браузер добавляет свои и берёт остальные, скринер исчезает, только когда вы его удалили; после «Сброса» они возвращаются из таблицы); ▶ ставит их на Positions и включает нужные колонки, пока скринер применён, вкладка Positions показывает его короткий алиас (DRIPs; у своего скринера название, обрезанное до 8 букв) и не меняет ширину, «Сбросить фильтры» возвращает Positions: без поиска и фильтров, колонки, которые включил скринер, снова скрыты, сортировка как до него; остальные твои колонки остаются (кнопка плавно появляется и гаснет). DRIPs: дивиденд и DRIP $ больше 0, сначала меньший DRIP $, включены колонки DRIP $ и DRIP. Ловушка дивидендов (алиас DivTrap): Dist. rate выше 8 и Total % ниже -10 или фундаментальная ловушка (2 из 4 тревожных признаков), сначала худший убыток, список бумаг к продаже; без ловушки (алиас NoTrap): есть дивиденд, это не ловушка дивидендов (Dist. rate выше 8 и Total % ниже -10), не фундаментальная ловушка и не партнёрство K-1, сначала самый высокий rate; бумага без Total % не попадает ни туда, ни туда и считается как «нет данных»; пороги это стартовая догадка, правятся в панели «+ Правило» показывает и готовые правила по группам перед колонками, у каждого свои числа в строке: DRIPs, Ловушка дивидендов (два порога), Партнёрство K-1 (партнёрство или фонд товарного пула, держатели которого получают Schedule K-1; по имени, налоговой форме и списку исключений, подтверждённых страницами эмитентов, в `src/shared/k1.ts`), Рост дивидендов (10, 25, 50 лет или своё число, по желанию рост за 5 лет и payout), Восходящий тренд, Нисходящий тренд и Ровная консолидация по последним 3 свечам W, M, Q или Y, и фундаментальные правила; серый вариант говорит, каких данных он ждёт. DRIPs и «Без ловушки дивидендов» исключают партнёрства K-1, а готовый скринер «K-1 в портфеле» показывает те, что у тебя есть. Ссылка для обмена, экспорт и импорт: «Скопировать ссылку» в раскрытой строке копирует ссылку, которая в другом браузере открывает скринер первой строкой «Присланный» («Сохранить как» оставляет, «Отклонить» убирает); «Экспорт» копирует JSON или сохраняет файл, «Импорт» наверху панели читает его обратно; кнопка ↺ после переключателя AND | OR (серая, пока ничего не выбрано) снимает выбор со всех выбранных скринеров разом; в ссылке и файле только правила, числа, ключи колонок и тексты фильтров, строк твоих данных там нет.
+- 🔍 после Сводки в панели вкладок открывает панель «Скринеры и фильтры» (🔍, ✕ или Esc закрывают её): кнопки-таблетки наверху панели, по одной на скринер: нажатие выбирает, второе снимает; два и больше выбранных работают вместе, их соединяет переключатель ВСЕ (AND) | ЛЮБОЕ (OR), который появляется сразу после кнопок (ВСЕ оставляет то, что выводит каждый выбранный скринер, ЛЮБОЕ - хотя бы один; сортировка первого выбранного, колонки всех, текст вкладки `DRIPs + K-1` или `DRIPs | K-1`; это не отдельный скринер, хранится в браузере, «Сбросить фильтры» снимает выбор); ▶ в строке выбирает только этот скринер; ниже список скринеров; круглый значок ▶ перед названием применяет скринер, круглая стрелка ˅ сразу после него (или клик по названию) плавно раскрывает его детали, их можно править, и готовые тоже (правка хранится черновиком, «Сохранить как» делает её своим скринером, «Сброс» возвращает готовый); в деталях конструктор правил: группа ВСЕ (AND) или ЛЮБОЕ (OR), «+ Правило» (колонка и её фильтр, можно несколько раз), «+ Подгруппа» (до 3 уровней), ! переворачивает правило или группу, «Дублировать», «Обернуть в группу», кнопка удаления; сверху в деталях формула скринера (правила через AND и OR, ! переворачивает часть, например `Dividend per share >0 AND !Dividends Trap AND !Fundamental dividend trap AND !K-1 partnership`) и «Подходит: n / всего», сколько бумаг показанных счетов он выводит, считается, пока открыты Позиции, с «нет данных: N» для бумаг, которые правило не смогло проверить (наведи, чтобы увидеть их символы и каких данных нет); «Фонды» и «Акции» в карточке над таблицей Позиций сужают каждый скринер и его счёт и не являются частью скринера (правила в конструкторе, сортировка, показанные колонки; круглый + добавляет колонку или сортировку, круглый ✕ убирает; сортировка это две стрелки ↑ ↓, её можно убрать, тогда скринер не трогает сортировку страницы; правка остаётся в браузере), затем «Сохранить как» свой скринер с названием, «Сохранить» (свои), «Сброс» к сохранённым значениям или «Удалить» (свои); свои скринеры хранятся и во вкладке таблицы `fidelity_screens` (вьюер пишет её сам; каждый браузер добавляет свои и берёт остальные, скринер исчезает, только когда вы его удалили; после «Сброса» они возвращаются из таблицы); ▶ ставит их на Positions и включает нужные колонки, пока скринер применён, вкладка Positions показывает его короткий алиас (DRIPs; у своего скринера название, обрезанное до 8 букв) и не меняет ширину, «Сбросить фильтры» возвращает Positions: без поиска и фильтров, колонки, которые включил скринер, снова скрыты, сортировка как до него; остальные твои колонки остаются (кнопка плавно появляется и гаснет). DRIPs: дивиденд и DRIP $ больше 0, сначала меньший DRIP $, включены колонки DRIP $ и DRIP. Ловушка дивидендов (алиас DivTrap): Dist. rate выше 8 и Total % ниже -10 или фундаментальная ловушка (2 из 4 тревожных признаков), сначала худший убыток, список бумаг к продаже; без ловушки (алиас NoTrap): есть дивиденд, это не ловушка дивидендов (Dist. rate выше 8 и Total % ниже -10), не фундаментальная ловушка и не партнёрство K-1, сначала самый высокий rate; бумага без Total % не попадает ни туда, ни туда и считается как «нет данных»; пороги это стартовая догадка, правятся в панели «+ Правило» показывает и готовые правила по группам перед колонками, у каждого свои числа в строке: DRIPs, Ловушка дивидендов (два порога), Партнёрство K-1 (партнёрство или фонд товарного пула, держатели которого получают Schedule K-1; по имени, налоговой форме и списку исключений, подтверждённых страницами эмитентов, в `src/shared/k1.ts`), Рост дивидендов (10, 25, 50 лет или своё число, по желанию рост за 5 лет и payout), Восходящий тренд, Нисходящий тренд и Ровная консолидация по последним 3 свечам W, M, Q или Y, и фундаментальные правила; серый вариант говорит, каких данных он ждёт. DRIPs и «Без ловушки дивидендов» исключают партнёрства K-1, а готовый скринер «K-1 в портфеле» показывает те, что у тебя есть. Ссылка для обмена, экспорт и импорт: «Скопировать ссылку» в раскрытой строке копирует ссылку, которая в другом браузере открывает скринер первой строкой «Присланный» («Сохранить как» оставляет, «Отклонить» убирает); «Экспорт» копирует JSON или сохраняет файл, «Импорт» наверху панели читает его обратно; кнопка ↺ после переключателя AND | OR (серая, пока ничего не выбрано) снимает выбор со всех выбранных скринеров разом; в ссылке и файле только правила, числа, ключи колонок и тексты фильтров, строк твоих данных там нет.
 - Фундаментальные правила в «+ Правило», по годовым числам (до 15 финансовых лет) каждой акции портфеля из публичного репозитория данных compounders-scores, читаются только пока такое правило применено или правится, не чаще раза в день: Рост выручки (за 1 год и в год за 3 года), Стабильная выручка (ни одного годового падения больше порога за 5 или 10 лет, по желанию разброс), Рост FCF (за 1 год и в год за 3 года, FCF больше 0, по желанию FCF к чистой прибыли), Стабильный FCF (больше 0 каждый год, просадка от лучшего года в пределах порога) и Фундаментальная ловушка (плательщик хотя бы с 2 из 4 признаков: рост дивиденда за 3 года не выше 0, payout выше 100%, покрытие процентов ниже 3, чистый долг вырос на 10% за 3 года); фонд там считается как «нет данных», кроме Фундаментальной ловушки: фонд не ловушка
 - Круглые кнопки + скринера («+ Правило», добавить сортировку, добавить колонку) открывают поле поиска: набери часть названия или группы, Enter или клик выбирает
-- Правила дивидендного роста в «+ Правило» (метод Hamlin), каждое отдельно, чтобы соединять в любом скрине: Доходность против SPY (не меньше 2× доходности SPY, не больше 5%, REIT может быть выше), Рост дивиденда 5 лет (от 3%), Число Chowder (доходность плюс рост дивиденда за 5 лет, от 10), FCF покрывает дивиденд (от 1.5×), Низкий долг (чистый долг / EBITDA ниже 2 или чистый долг / капитал ниже 50%), Средний ROE (5 лет, от 12%), Капитализация не меньше ($5B); Доходность акционеру не меньше (колонка shareholderYield из Stocks: дивиденды плюс чистые выкупы к капитализации, TTM, от 4%, плашка Shareholder yield; акция без значения или пока в ленте нет колонки - нет данных); любое число меняется в строке правила
+- Правила дивидендного роста в «+ Правило» (метод Hamlin), каждое отдельно, чтобы соединять в любом скрине: Доходность против SPY (не меньше 2× доходности SPY, не больше 5%, REIT может быть выше), Рост дивиденда 5 лет (от 3%), Число Chowder (доходность плюс рост дивиденда за 5 лет, от 10), FCF покрывает дивиденд (от 1.5×), Низкий долг (чистый долг / EBITDA ниже 2 или чистый долг / капитал ниже 50%), Средний ROE (5 лет, от 12%), Капитализация не меньше ($5B); ROIC не меньше (операционная прибыль после налога к долгу плюс капиталу за вычетом денег, от 10%, плашка High ROIC в ряду Бансена); Forward P/E не больше (из ленты критериев Stocks, до 18, плашка Forward P/E в ряду Бансена; фонд или убыток - нет данных); Чистый выкуп (разводнённое число акций не выросло за 1 год и 5 финансовых лет, по таблице fiscalYears из compounders-scores, плашка True net buyback в ряду Бансена); Доходность акционеру не меньше (колонка shareholderYield из Stocks: дивиденды плюс чистые выкупы к капитализации, TTM, от 4%, плашка Shareholder yield; акция без значения или пока в ленте нет колонки - нет данных); любое число меняется в строке правила
 - Готовый скринер «Качественные дивидендные компаундеры» (алиас КачДив): дивиденд растёт 10 лет подряд, рост за 5 лет от 5%, payout до 75%, свободный денежный поток положителен и стабилен 5 лет, без ловушки, без K-1, сначала самый высокий rate
 - Готовый скринер «Ровная база и рост FCF» (алиас База): ровная месячная база (минимумы держатся, диапазон в пределах 15%) и свободный денежный поток растёт на 5% в год, без K-1
 - «Без ловушки дивидендов» показывает и фонды: фонд не фундаментальная ловушка, поэтому отрицание правила «Фундаментальная ловушка» его пропускает
@@ -221,24 +308,13 @@ Live: https://daggerok.github.io/accounts/
 - Без истории операций нет прибыли: пока не прочитана история каждого показанного счёта, карточка баланса пишет «Недостаточно данных» там, где пополнение посчиталось бы прибылью (строки P&L, общий доход, график доходности в %); периоды из собственных результатов инвестиций Fidelity остаются с числами
 - Проверка TR на сводке, по умолчанию скрыта (включается переключателем «Показывать проверку TR» в Настройках, Пользовательские настройки): доллары тикеров сходятся с результатом счёта по балансам и пополнениям Fidelity; счёт, который не сходится, помечает свои числа TR знаком ≈; когда доллары сходятся, но переведённые бумаги отличаются от оценки Fidelity, красная ячейка показывает эту разницу, а не ноль
 - ⤢ открывает любую карточку или график на весь экран
+- У окна 52 недель свои чипы «Фонды» и «Акции» (отдельный выбор; обе включены или обе выключены - показываются все бумаги)
 - У карточки «Рядом с 52-недельным максимумом или минимумом» и её окна один общий переключатель % | $: у каждого тикера на карточке показано расстояние до максимума или минимума, в окне те же колонки, в процентах или в долларах (цена минус максимум или минимум за 52 недели), фильтры и сортировка следуют за ним
 - В больших окнах строки таблиц плавно перемещаются, появляются и исчезают, когда их меняют сортировка, фильтр или переключатель (% и $, Фонды и Акции, период)
 - Открытая страница плавно появляется с лёгким подъёмом, не дожидаясь данных; не при первой загрузке и не при reduced motion в системе
-- Summary, Metrics, Categories, Growth analytics, Dividends analytics, Dividend calendar и Taxes - одна страница с прокруткой: каждая часть лежит сразу под предыдущей, вкладки - якоря в неё, при прокрутке подсвечивается вкладка видимой части, адрес следует без нового шага Back, клик по вкладке прокручивает к её части
-- У заголовка каждой карточки есть подсказка: что на ней и как читать (наведение мышью или тап на телефоне)
-- На всём, у чего есть подсказка, курсор мыши - знак ?; у кнопок и ссылок остаётся рука
-- Экспорт и Импорт - кнопки-значки с подсказкой; заголовки таблиц выровнены как значения (числа вправо, слова влево)
-- На телефоне карточка «Предстоящее» занимает три строки: период и сортировка свёрнуты в чипы с текущим выбором и раскрываются вбок; у движений и карточки 52 недель «Фонды Акции» и % $ стоят в одной строке
-- Пока ниже есть ещё что-то, страница плавно уходит под подвал, на всех страницах, как край панели настроек
 - Число, которое меняется (новые данные из Google Sheets, другой период), плавно пересчитывается от старого значения к новому с коротким зелёным или красным свечением; сортировка строк Accounts плавно переставляет их; при reduced motion в системе всё остаётся без движения
-
-**Аналитика дивидендов**
-- Восемь карточек: доходность, дивиденды, качество дивидендов (AVG DGR 5Y, доля выплат и лет роста дивидендов акций, взвешенные по годовому дивидендному доходу; у ETF и фондов таких данных нет, они не учитываются, у каждого числа написано покрытие, `--` и «Недостаточно данных», если данных нет; ⤢ показывает акции по одной), будущие и полученные выплаты, средний годовой рост, доходность по бумагам, диверсификация дохода
-
-**Календарь дивидендов**
-- Год дивидендов по месяцам и месяц календарём или списком. Столбцы и плитки по статусам: объявленные, оценочные, полученные; суммы считаются по дате выплаты
-- Экс-дивидендные даты отмечены отдельно: пунктирная плитка «Экс-дата» в дне (только дата от Fidelity, та же, что в «Предстоящем», на следующие выплаты не переносится) и колонка «Экс-дата» в Списке; в суммы они не входят, кнопки «Статус» их не убирают
-- Стрелки периода сдвигают двенадцать месяцев на год вперёд и назад до первого дивиденда в истории; стрелки месяца переходят за край двенадцати месяцев, и период следует за ними, в прошлых месяцах показано то, что получено; в Списке под выплатами стоят экс-даты месяца, которых нет ни у одной выплаты
+- Summary, Metrics, Categories, Growth analytics, Dividends analytics, Dividend calendar и Taxes - одна страница с прокруткой: каждая часть лежит сразу под предыдущей, вкладки - якоря в неё, при прокрутке подсвечивается вкладка видимой части, адрес следует без нового шага Back, клик по вкладке прокручивает к её части
+- Пока ниже есть ещё что-то, страница плавно уходит под подвал, на всех страницах, как край панели настроек
 
 **Позиции**
 - Карточка наверху: сколько бумаг, фондов и акций в показанных счетах, и справа «Фонды» и «Акции», которые выбирают, что показывает таблица, при любом фильтре или скринере; Позиции помнят этот выбор отдельно, а когда одна из них выключена, строки денег и итоги ждут, как при фильтре
@@ -249,6 +325,10 @@ Live: https://daggerok.github.io/accounts/
 - Столбцы итогового дохода (в заголовках, например, YTD TR % и Все TR $): твой собственный итоговый доход по тикеру в % и $ за 17 периодов сводки (WTD, 1W, MTD, 1M, QTD, 1Q, 6MTD/2QTD, 6M/2Q, 9MTD/3QTD, 9M/3Q, YTD, 1Y, 2Y, 3Y, 5Y, 10Y, Все) по твоим операциям (покупки, продажи, дивиденды, DRIP, комиссии) и дневным ценам закрытия; период длиннее, чем ты держишь тикер, считается с первой покупки; бумаги, пришедшие от слияния, сохраняют покупки бумаг, которые они заменили; сплит ничего не меняет (бумаги, переведённые до него, оцениваются по закрытию с поправкой на сплит); все выключены, пока ты не включишь их в окне колонок
 - Столбцы XIRR и TWR (`1Y XIRR %`, `1Y TWR %` и такие же для 2Y, 3Y, 5Y, 10Y и Все; набери xirr или twr в поиске окна колонок): XIRR - годовая ставка, которую заработали в тикере твои собственные деньги, а меньше года - доходность дней владения, их называет ячейка; TWR - как вёл себя тикер, пока ты его держал, независимо от размера покупок, с дивидендами, за весь период. Числа нет, когда операции не сходятся с количеством бумаг, нет цены или мешает слияние; все выключены, пока ты их не включишь
 - Дивидендные столбцы, которые считает приложение, выключены, пока ты их не включишь: Adjusted CB (себестоимость минус дивиденды с первой покупки нынешних акций), FD Yield (последняя выплата, умноженная на число выплат в год, к нынешней цене), YoC (то же к твоей средней цене покупки), AVG DGR 5Y и Min DGR 5Y (средний и наименьший годовой рост дивиденда на акцию за последние 5 полных лет, у акций с 7 полными годами дивидендов в приложении Stocks). Поиск avg cost в окне колонок находит Ср. цену
+- У заголовка каждой карточки есть подсказка: что на ней и как читать (наведение мышью или тап на телефоне)
+- На всём, у чего есть подсказка, курсор мыши - знак ?, и у доступных кнопок и ссылок тоже; у кнопки или ссылки без подсказки остаётся рука
+- Экспорт и Импорт - кнопки-значки с подсказкой; заголовки таблиц выровнены как значения (числа вправо, слова влево)
+- На телефоне карточка «Предстоящее» занимает три строки: период и сортировка свёрнуты в чипы с текущим выбором и раскрываются вбок; у движений и карточки 52 недель «Фонды Акции» и % $ стоят в одной строке
 - Одна таблица везде: любой список строк (Позиции, Доход, Закрытые, отчёты, Категории и бумаги категории, списки Доходности позиций и Календаря дивидендов, Найди просадку, Defunds, Топ дивидендных акций и критерии под акцией) сортируется кликом по названию и фильтруется под ним, а таблицы страниц это запоминают
 - Критерии, показатели и оценка компаундера по тикеру, окно разбора и фильтр «Плохо»
 - Одна строка на тикер по нескольким счетам (значок слияния сразу после вкладки «Позиции»)
@@ -262,23 +342,40 @@ Live: https://daggerok.github.io/accounts/
 **Категории**
 - Позиции показанных счетов по сектору или типу бумаги: кольцо Портфель и таблица (Название, Стоимость над Вложено, Прибыль, Распределение, Годовые дивиденды - оценка Fidelity, то же число, что в карточке Доходность, - и Доля дохода в годовых дивидендах всех показанных счетов; без оценки `--`); клик по категории открывает её бумаги с теми же колонками; Экспорт сохраняет CSV
 
+**Аналитика дивидендов**
+- Восемь карточек: доходность, дивиденды, качество дивидендов (AVG DGR 5Y, доля выплат и лет роста дивидендов акций, взвешенные по годовому дивидендному доходу; у ETF и фондов таких данных нет, они не учитываются, у каждого числа написано покрытие, `--` и «Недостаточно данных», если данных нет; ⤢ показывает акции по одной), будущие и полученные выплаты, средний годовой рост, доходность по бумагам, диверсификация дохода
+
+**Календарь дивидендов**
+- Год дивидендов по месяцам и месяц календарём или списком. Столбцы и плитки по статусам: объявленные, оценочные, полученные; суммы считаются по дате выплаты
+- Экс-дивидендные даты отмечены отдельно: пунктирная плитка «Экс-дата» в дне (только дата от Fidelity, та же, что в «Предстоящем», на следующие выплаты не переносится) и колонка «Экс-дата» в Списке; в суммы они не входят, кнопки «Статус» их не убирают
+- Стрелки периода сдвигают двенадцать месяцев на год вперёд и назад до первого дивиденда в истории; стрелки месяца переходят за край двенадцати месяцев, и период следует за ними, в прошлых месяцах показано то, что получено; в Списке под выплатами стоят экс-даты месяца, которых нет ни у одной выплаты
+
 **Аналитика роста**
 - Четыре карточки из дневной истории баланса, движения денег и позиций: стоимость против внесённых денег, доходность (взвешенная по времени, рядом пунктирная линия S&P 500: изменение цены SPY по дневным закрытиям, без дивидендов, только когда закрытие есть на каждый показанный день), у обеих период или свои даты в выпадающей панели, динамика доходности по календарным годам и доходность позиций - карта или список позиций, секторов, типов бумаг или валют: размер плитки - стоимость, цвет - результат от -15% до +15%, название и результат читаются на любом оттенке везде, где помещаются; «Сегодня» или твой полный доход за 2D, 3D (торговые дни), 1W, 2W, 3W, 1M, 2M, 3M, 4M, 6M, 9M, YTD, 1Y, 2Y, 3Y, 5Y или «Все» (с первой покупки), как в колонках TR «Позиций», в одной строке с прокруткой вбок; «Показать проданные» выводит под картой бумаги, проданные полностью за период. Чего нет в данных, то без числа: позиция без закрытия первого дня серая и говорит почему. Первым трём карточкам нужны операции каждого показанного счёта, без них они не показывают числа
 
+**Найди просадку**
+- Бумаги портфеля против их простой скользящей средней дневных закрытий: по столбцу на каждую, в процентах (красный ниже средней, зелёный выше, сначала 20 самых низких), кнопки выбирают 10, 50, 100 или 200 дней, наведение на столбец показывает название, текущую цену, среднюю и разрыв; переключатель Hide no allocation убирает бумаги без стоимости. Ниже таблица с поиском и сортировкой: цена против средних 10D, 50D, 100D и 200D. Средние считаются по дневным закрытиям, которые приложение уже хранит для твоих тикеров (вкладка таблицы fidelity_price_closes); если закрытий меньше, чем нужно окну, стоит --, придуманной средней не бывает
+
+**Defunds**
+- Фонды показанных счетов Fidelity раскрыты в компании, которые они держат, по составам, что публикуют приложения 29 брендов ETF; строки сопоставляются так же, как в Watchlist хаба ETFs. «Фонды: что удалось раскрыть» перечисляет каждый фонд: стоимость, дату состава, вес, опознанный как бумаги, и статус; фонд вне 29 брендов или с неопубликованным либо не прочитанным целиком составом не раскрывается, и это написано. Компании: что ты держишь напрямую плюс твоя часть каждого фонда (стоимость фонда на опубликованный вес) и доля портфеля; клик по строке показывает фонды, через которые она пришла. Пересечение фондов: для каждой пары общие компании и сумма меньшего из двух весов. Секторы - это сектор компании из приложения Stocks. Составы читаются, только пока открыта эта страница, не чаще раза в 6 часов
+- Ничего не пересчитывается и не оценивается: неопознанная часть фонда, нераскрытые фонды и наличные стоят отдельными суммами, и пока часть денег в фондах не раскрыта, каждая доля - нижняя граница, а её заголовок говорит «не меньше». Строки считаются одной компанией по идентификатору; строка бренда, который его не публикует или публикует не тот, что у других, присоединяется, только когда совпали и тикер, и название, и строка об этом говорит. Классы акций одного эмитента - одна компания; наличные, деривативы и неопознанные строки компаниями не бывают. Фонды внутри фондов раскрываются только на один уровень; иностранная акция и её американская расписка не объединяются
+
+**Топ дивидендных акций**
+- Каждая акция из приложения Stocks оценена по критериям твоих скринеров рейтингом от 0 до 100 (пройденные из посчитанных; критерий без данных по акции не пройден, критерий без данных ни по одной акции не учитывается; включены десять критериев, посчитанных compounders-scores по файлам акций (рост EPS за TTM и прошлый год, чистая маржа TTM и за 5 лет, валовая маржа и маржа FCF за 5 лет, CAPEX / Sales TTM, return on capital, ROE и ROIC за 5 лет: читаются из его части `rating`, ROE и ROIC за 5 лет - наш вариант), Forward P/E, Price/FCF, FCF Yield, «FCF Yield выше дивидендной доходности» как Да/Нет и оценка покрытия дивиденда), рядом «проверено N из M»: таблица с компанией, сектором, рейтингом, дивидендной доходностью, ростом дивиденда за 5 лет и серией роста, отсортирована по рейтингу, с поиском и отбором по сектору и строкой «Найдено: N, показано строк: M»; клик по строке раскрывает каждый критерий со значением, границей и одним из четырёх цветов (красный - не проходит, жёлтый - почти, светло-зелёный - проходит, тёмно-зелёный - с запасом; проходят только зелёные); каждая граница, ширина жёлтой зоны, доля тёмно-зелёной и три порога цвета рейтинга (по умолчанию 75, 50, 30) правятся в карточке порогов (там, где скринеры не дают числа, это наш вариант), пустое поле - значение по умолчанию, «Сброс» возвращает все
+- Стоит на странице с прокруткой между «Аналитикой роста» и «Аналитикой дивидендов»; кнопка фильтра у заголовка плавно раскрывает и прячет пороги (по умолчанию скрыты), рейтинги меняются по мере ввода; те же пороги есть в панели 🔍, пока эта страница на экране
+
 **Метрики**
 - Шесть карточек с числом, словом и шкалой. TWR: взвешенная по времени доходность за период и рядом S&P 500 (цена SPY) с разницей; рядом в той же строке карточка XIRR с теми же кнопками периода (три равные колонки, подпись и число по центру): XIRR за тот же период (взвешенная по деньгам, взносы и снятия в свои дни; от года - годовая ставка, меньше года - доходность периода, подпись говорит, что именно) рядом с XIRR тех же денег, вложенных в SPY. Для TWR, XIRR, Шарпа и Сортино нужны операции каждого показанного счёта, без них карточки так и говорят и не показывают число. Ниже P/E, волатильность (бета), Шарп и Сортино за последний год дневных доходностей
+- Стоит на странице с прокруткой между «Сводкой» и «Категориями» (её вкладка сразу после «Сводки»)
 
 **Закрытые**
 - Позиции, закрытые за период (Сегодня, Месяц, Год, и год, когда прочитано больше одного): таблица карточки «Реализованная прибыль» Налогов как отдельная страница: счёт, дата продажи, количество, стоимость, выручка, краткосрочная, долгосрочная и итог, строка раскрывает свои лоты; сортировка, фильтры и итоги, которые им следуют; для каждого счёта Fidelity с закрытыми позициями, Roth тоже
+- Позиция без лотов (ещё не прочитаны или Fidelity их не даёт) не имеет даты продажи, поэтому в итоги не входит: строка под ними говорит, сколько таких, и CSV тоже
 
 **Доход** (id страницы и адрес остаются `activity`)
 - Дивиденды и проценты, одна строка на выплату: купленное по DRIP, остаток наличными, иностранный налог и сбор ADR
 - Ожидаемые дивиденды приглушены, слева серая полоса; выплаченные строки новейшего дня (сегодня или последнего дня с данными) жирные на лёгком фоне, старые обычные
 - Отметки qualified, non-qualified, tax-free, tax-deferred, строка итогов, периоды и фильтры
-
-**Defunds**
-- Фонды показанных счетов Fidelity раскрыты в компании, которые они держат, по составам, что публикуют приложения 29 брендов ETF; строки сопоставляются так же, как в Watchlist хаба ETFs. «Фонды: что удалось раскрыть» перечисляет каждый фонд: стоимость, дату состава, вес, опознанный как бумаги, и статус; фонд вне 29 брендов или с неопубликованным либо не прочитанным целиком составом не раскрывается, и это написано. Компании: что ты держишь напрямую плюс твоя часть каждого фонда (стоимость фонда на опубликованный вес) и доля портфеля; клик по строке показывает фонды, через которые она пришла. Пересечение фондов: для каждой пары общие компании и сумма меньшего из двух весов. Секторы - это сектор компании из приложения Stocks. Составы читаются, только пока открыта эта страница, не чаще раза в 6 часов
-- Ничего не пересчитывается и не оценивается: неопознанная часть фонда, нераскрытые фонды и наличные стоят отдельными суммами, и пока часть денег в фондах не раскрыта, каждая доля - нижняя граница, а её заголовок говорит «не меньше». Строки считаются одной компанией по идентификатору; строка бренда, который его не публикует или публикует не тот, что у других, присоединяется, только когда совпали и тикер, и название, и строка об этом говорит. Классы акций одного эмитента - одна компания; наличные, деривативы и неопознанные строки компаниями не бывают. Фонды внутри фондов раскрываются только на один уровень; иностранная акция и её американская расписка не объединяются
 
 **Списки наблюдения**
 - Отчёты Watchlist, Investments, Dividends, DRIPs с чипами ETFs, Stocks, Qualified и Ordinary
@@ -308,31 +405,56 @@ Live: https://daggerok.github.io/accounts/
 
 [к оглавлению](#toc)
 
-<a id="getting-started-developers"></a>
-## Getting started (developers)
+<a id="ne-rabotaet"></a>
+## Если что-то не работает
 
-Bun, Parcel, React 19, TypeScript, Tailwind 4. Code in `src/`: `viewer` (React app), `shared` (framework-free: data model, parser, Sheets client), `userscript` (Tampermonkey script: page reader, panel, login, Sheets writes), `build` (script bundle, CSP)
+### Google не спрашивает доступ к Google Sheets заново
 
-```bash
-bun install
-bun run serve        # http://localhost:1237, with a dev userscript at /accounts-sync.user.js
-bun test
-bun run typecheck
-bun run build        # dist/: the viewer and the userscript
-```
+«Отключить» в ⚙️ Настройках забывает вход, но оставляет твой email в этом браузере, а с сохранённым email приложение не просит у Google экран согласия заново
 
-- Data flow: Fidelity -> userscript -> your Google Sheet -> viewer; only the Fidelity tab writes the sheet, tabs are named `fidelity_*`, `adp_mykplan_*`, `adp_workforce_*` (header names in snake_case, defined in `src/shared`)
-- Compounder measures come from the `compounders-scores` clone in this folder (`git clone git@github.com:daggerok/compounders-scores.git compounders-scores`, gitignored) or else from https://daggerok.github.io/compounders-scores/api/index.json; `?api=local` or `?api=remote` forces one side
-- Pull requests run tests, typecheck, build and the version guard; main deploys GitHub Pages. Bump `version` in `package.json` on every script change, Tampermonkey updates by it
-- Rollback goes through a revert pull request (`gh pr revert <number>`); if it touched the script, bump `version` above the live one, the build refuses otherwise
+Если Google впустил без доступа к Google Sheets, приложение пишет об этом и само забывает email: нажми ☁️ (или «Подключить Google» в ⚙️ Настройках) ещё раз и отметь галочку Google Sheets
+
+Если экран согласия всё равно нужен:
+
+1. Открой https://daggerok.github.io/accounts/
+2. В ⚙️ Настройках нажми «Отключить», если эта кнопка есть
+3. Нажми ⌥⌘I, открой Console, вставь эту строку и нажми Enter
+
+   ```js
+   const c = JSON.parse(localStorage.getItem('accounts-gs-config')); c.email = ''; localStorage.setItem('accounts-gs-config', JSON.stringify(c))
+   ```
+
+4. Нажми ⌘R, затем ☁️ (или «Подключить Google» в ⚙️ Настройках) и отметь Google Sheets, если галочка будет
+
+Строка меняет только сохранённый email этого приложения. Не используй `localStorage.clear()`: у всех приложений на daggerok.github.io одно общее хранилище
 
 [к оглавлению](#toc)
 
-<a id="license"></a>
-## License
+<a id="zapusk"></a>
+## Запуск для разработки
 
-See [LICENSE](LICENSE)
+Bun, Parcel, React 19, TypeScript, Tailwind 4. Код в `src/`: `viewer` (приложение на React), `shared` (без фреймворков: модель данных, парсер, клиент Sheets), `userscript` (скрипт Tampermonkey: чтение страницы, панель, вход, запись в Sheets), `build` (сборка скрипта, CSP)
 
-Company logos come from the Stocks feed (Wikimedia Commons: public domain, CC0, CC BY or CC BY-SA, resized; authors and licences in https://daggerok.github.io/Stocks/api/stocks/logos/credits.html ); they are trademarks of their owners and only identify the company
+```bash
+bun install
+bun run serve        # http://localhost:1237, с dev-скриптом по адресу /accounts-sync.user.js
+bun test
+bun run typecheck
+bun run build        # dist/: страница и скрипт
+```
+
+- Поток данных: Fidelity -> скрипт -> твоя Google Sheet -> страница; в таблицу пишет только вкладка Fidelity, вкладки называются `fidelity_*`, `adp_mykplan_*`, `adp_workforce_*` (имена заголовков в snake_case, заданы в `src/shared`)
+- Показатели компаундеров берутся из клона `compounders-scores` в этой папке (`git clone git@github.com:daggerok/compounders-scores.git compounders-scores`, в gitignore), иначе из https://daggerok.github.io/compounders-scores/api/index.json ; `?api=local` или `?api=remote` выбирает сторону принудительно
+- Pull request запускает тесты, проверку типов, сборку и проверку версии; main публикует GitHub Pages. Повышай `version` в `package.json` при каждом изменении скрипта, Tampermonkey обновляется по нему
+- Откат идёт через revert pull request (`gh pr revert <number>`); если он затронул скрипт, подними `version` выше живой, иначе сборка откажет
+
+[к оглавлению](#toc)
+
+<a id="licenziya"></a>
+## Лицензия
+
+См. [LICENSE](LICENSE)
+
+Логотипы компаний берутся из данных Stocks (Wikimedia Commons: public domain, CC0, CC BY или CC BY-SA, с изменённым размером; авторы и лицензии в https://daggerok.github.io/Stocks/api/stocks/logos/credits.html ); это товарные знаки их владельцев, они только обозначают компанию
 
 [к оглавлению](#toc)
