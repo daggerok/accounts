@@ -101,7 +101,11 @@ export function App() {
   const tabs = useMemo(() => shownPages(facts, { taxYears: taxYearsRead }), [facts, taxYearsRead]);
   // the page in the address (app/route.ts): a hash wins on load, a page click writes it, so Back works; a reference copy of
   // a page of before the tree and the site map are drawn by their address only, never saved
-  const view = useRoute(pr.tab, scopeWord(tree, pr.scope));
+  const view = useRoute(pr.tab, scopeWord(tree, pr.scope), (s) => {
+    setPrefs(sharedPatch(prefs.get().screenDrafts, s));
+    if (showSettings) closeSettings();
+    setShowScreens(true);
+  });
   const refTabs = useMemo(() => referenceTabs({ fidelity: !!ds?.accounts.length, adp: k401, taxYears: taxYearsRead }), [ds, k401, taxYearsRead]);
   const reference: RefTab | null = view.kind === 'reference' ? view.tab : null;
   const page: Page | null = view.kind === 'page' ? openPage(pr.tab, tabs) : null;

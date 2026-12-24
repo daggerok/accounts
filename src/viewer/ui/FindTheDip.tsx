@@ -7,8 +7,8 @@ import type { TypedColumn } from '../../shared/typed-columns';
 import { pickTab } from '../app/alloc-tab';
 import { closes } from '../app/data';
 import { positionsIn } from '../app/derive';
-import { DIP_WINDOWS, dipBars, dipRows, withAllocation, type DipRow, type DipWindow } from '../app/dip';
-import { signedPct, tone, usd } from '../app/format';
+import { DIP_WINDOWS, dipBars, dipRows, priceDay, withAllocation, type DipRow, type DipWindow } from '../app/dip';
+import { signedPct, siteDate, tone, usd } from '../app/format';
 import { t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
 import { trCloseOn, trIndex, trSeries } from '../app/total-return';
@@ -48,7 +48,7 @@ export const FindTheDip = memoWords(function FindTheDip({ ds, accounts, store }:
   const ps = useMemo(() => positionsIn(ds, accounts), [ds, accounts]);
   const index = useMemo(() => trIndex(store?.rows ?? []), [store]);
   const closeOf = useMemo(() => trCloseOn(stored, index), [stored, index]);
-  const all = useMemo(() => dipRows(ps, (s) => (closeOf.trusted?.(s) === false ? undefined : trSeries(stored, s))), [ps, stored, closeOf]);
+  const all = useMemo(() => dipRows(ps, (s) => (closeOf.trusted?.(s) === false ? undefined : trSeries(stored, s)), (p) => priceDay(p, ds.builtAt)), [ps, stored, closeOf, ds.builtAt]);
   const rows = useMemo(() => withAllocation(all, hide), [all, hide]);
   const bars = useMemo(() => dipBars(rows, window), [rows, window]);
   const cols = useMemoWords(() => DIP_COLS(), []);
@@ -64,14 +64,14 @@ export const FindTheDip = memoWords(function FindTheDip({ ds, accounts, store }:
           <BarRows name="dip-bars" rows={bars.map((b) => ({ key: b.symbol, label: b.symbol, symbol: b.symbol, note: tip(b, window), text: <span className={tone(b.pct)}>{signedPct(b.pct)}</span>, pct: (Math.abs(b.pct) / top) * 100, negative: b.pct < 0, color: b.pct < 0 ? 'var(--loss)' : 'var(--gain)' }))} />
         ) : <Empty text={rows.length ? noCloses : t('No positions')} name="dip-bars" />}
       </Card>
-      <Card id="dip-table" title={t('Price against the averages')} titleHint={t('The last price against the 10, 50, 100 and 200 day simple averages of the daily close; "--" where the stored closes do not cover the window. The Hide no allocation switch above applies here too')}>
+      <Card id="dip-table" title={t('Price against the averages')} titleHint={t('The last price against the 10, 50, 100 and 200 day simple averages of the daily close; "--" where the stored closes do not cover the window or end over a week before the price. The Hide no allocation switch above applies here too')}>
         {rows.length ? (
           <ZoomTable cols={cols} rows={rows} name="dip-table" className="w-full whitespace-nowrap text-sm [&_td]:px-2 [&_td]:py-1.5"
             row={(r) => (
               <tr key={r.symbol} data-row-key={r.symbol} className="border-t border-slate-100 dark:border-slate-800">
                 <td className="max-w-[18rem]"><div className="font-semibold"><TickerButton symbol={r.symbol} p={r.p} /></div><div className="truncate text-xs text-muted">{r.description}</div></td>
                 <td className="num text-right">{usd(r.price)}</td>
-                {DIP_WINDOWS.map((x) => <td key={x} className={`num text-right ${tone(r.vs[x])}`} title={r.sma[x] === null ? undefined : `${t('Average price')}: ${usd(r.sma[x])}`}>{signedPct(r.vs[x])}</td>)}
+                {DIP_WINDOWS.map((x) => <td key={x} className={`num text-right ${tone(r.vs[x])}`} title={r.staleEnd ? t('The stored closes end on {date}: too old for an average', { date: siteDate(r.staleEnd) }) : r.sma[x] === null ? undefined : `${t('Average price')}: ${usd(r.sma[x])}`}>{signedPct(r.vs[x])}</td>)}
               </tr>
             )} />
         ) : <Empty text={t('No positions')} name="dip-table" />}

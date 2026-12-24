@@ -10,7 +10,7 @@ beforeAll(() => {
   GlobalRegistrator.register({ url: 'http://localhost:1240/' });
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
-const roots: Array<{ unmount: () => void }> = [];
+const roots: Array<{ unmount: () => void; render: (el: import('react').ReactNode) => void }> = [];
 afterAll(async () => {
   const { act } = await import('react');
   await act(async () => { roots.forEach((r) => r.unmount()); });
@@ -69,4 +69,15 @@ test('with no stored closes the table still lists the securities with dashes and
   await draw(false);
   expect(q('[data-empty="dip-bars"]')).not.toBeNull();
   expect(q('[data-dip-table] [data-row-key="AAAA"]')!.textContent).toContain('--');
+});
+
+test('old closes: dashes in the table that name the last stored day, no bar', async () => {
+  const { act } = await import('react');
+  const { FindTheDip } = await import('./FindTheDip');
+  await draw(true);
+  await act(async () => roots[0]!.render(<FindTheDip ds={{ ...ds, builtAt: '2026-12-07T15:00:00Z' }} accounts={[demo]} store={null} />));
+  expect(keys()).toEqual([]);
+  const cell = q('[data-dip-table] [data-row-key="AAAA"] td[title]')!;
+  expect(cell.textContent).toBe('--');
+  expect(cell.getAttribute('title')).toBe('The stored closes end on Mar-01-2026: too old for an average');
 });

@@ -44,7 +44,9 @@ export type Route =
 /** an address -> the page it names; null for an empty or unknown one (the saved page stays) */
 export function parseHash(hash: string): Route | null {
   // a shared screen rides after `?` (app/screen-share.ts): the page is read without it
-  const h = decodeURIComponent(hash.replace(/\?.*$/, '').replace(/^#\/?/, '')).trim().toLowerCase();
+  let h: string;
+  // a broken percent sign (#100%) is an unknown address, not an error page that every reload brings back
+  try { h = decodeURIComponent(hash.replace(/\?.*$/, '').replace(/^#\/?/, '')).trim().toLowerCase(); } catch { return null; }
   if (!h) return null;
   if (h === SITEMAP_HASH) return { kind: 'sitemap' };
   if (h === NOTICES_HASH) return { kind: 'notices' };

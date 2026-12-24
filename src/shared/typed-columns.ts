@@ -5,7 +5,7 @@
 // and the block lacks: the payment frequency type and Fidelity's own date form (Dec-12-2026); both could move into the
 // block later. It also holds the typed sort and the small state rules of a table header. Pure, no DOM
 import { fromLegacyMask } from './account-mask';
-import { ALL_COL_TYPES, COL_TYPE_LABELS, COL_TYPE_NAMES, compileFilter, detectColType, isEmptyCell, parseCellValue, type ColType, type CompiledFilter } from './filter-engine';
+import { ALL_COL_TYPES, COL_TYPE_LABELS, COL_TYPE_NAMES, compileFilter, detectColType, isEmptyCell, parseCellValue, wallClockNow, type ColType, type CompiledFilter } from './filter-engine';
 import type { NamedRange } from './named-ranges';
 
 export type ColumnType = ColType | 'frequency';
@@ -269,7 +269,7 @@ export function sortRows<T>(rows: T[], col: TypedColumn<T>, type: ColumnType, di
 // ---- filters -------------------------------------------------------------------------------------------------------
 
 /** a filter expression for a column type, in the engine's grammar; null when empty, `ok: false` with the reason when it cannot be read */
-export function compile(typed: string, type: ColumnType, now: number = Date.now()): CompiledFilter | null {
+export function compile(typed: string, type: ColumnType, now: number = wallClockNow()): CompiledFilter | null {
   const input = fromLegacyMask(typed); // an account filter saved with the old mask (three middle dots) still matches
   if (type === 'frequency') {
     // words become payments a year, then it is a number filter: monthly = 12, >=quarterly = >=4, !annually = !1;
@@ -298,7 +298,7 @@ export function cellTest<T>(col: TypedColumn<T>, type: ColumnType, test: (num: n
 }
 
 /** the filters that are filled in and can be read, as one test per row; a filter that cannot be read is ignored (its input says why) */
-export function rowTest<T>(cols: TypedColumn<T>[], types: Record<string, ColumnType>, filters: Record<string, string>, now: number = Date.now()): ((row: T) => boolean) | null {
+export function rowTest<T>(cols: TypedColumn<T>[], types: Record<string, ColumnType>, filters: Record<string, string>, now: number = wallClockNow()): ((row: T) => boolean) | null {
   const active: ((row: T) => boolean)[] = [];
   cols.forEach((col) => {
     const type = types[col.key] ?? 'string';
@@ -309,7 +309,7 @@ export function rowTest<T>(cols: TypedColumn<T>[], types: Record<string, ColumnT
   return active.length ? (row) => active.every((test) => test(row)) : null;
 }
 
-export function filterRows<T>(rows: T[], cols: TypedColumn<T>[], types: Record<string, ColumnType>, filters: Record<string, string>, now: number = Date.now()): T[] {
+export function filterRows<T>(rows: T[], cols: TypedColumn<T>[], types: Record<string, ColumnType>, filters: Record<string, string>, now: number = wallClockNow()): T[] {
   const test = rowTest(cols, types, filters, now);
   return test ? rows.filter(test) : rows;
 }

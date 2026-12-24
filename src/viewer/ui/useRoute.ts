@@ -7,6 +7,7 @@ import type { Page, RefTab } from '../app/pages';
 import { prefs, setPrefs } from '../app/prefs';
 import { hashOf, hashStep, parseHash, routeOf, routeView, scopeIdOf, type Route, type View } from '../app/route';
 import type { ScopeWord } from '../app/scope-tree';
+import { sharedFromHash, type SharedScreen } from '../app/screen-share';
 import { useStore } from './useStore';
 
 /** the draw an address asked for: the same view, page or reference copy (an address with no scope word takes any scope) */
@@ -58,9 +59,10 @@ export const goReference = (tab: RefTab): void => routeView.set({ kind: 'referen
  * Keeps the address and what is drawn in step (app/route.ts): on load an address wins over the saved page and is put
  * right in place; a page chosen later adds a step to the history, so Back and Forward walk the pages; the same page
  * under another scope writes over its step; an address typed or walked to opens its page, an unknown one is written
- * over with the one drawn. `tab`: the wanted page; `word`: the scope as an address word, null for a custom choice
+ * over with the one drawn. `tab`: the wanted page; `word`: the scope as an address word, null for a custom choice;
+ * `onShared`: gets the screen of a shared link pasted into the open tab (the one of the load is SHARED_AT_LOAD), once
  */
-export function useRoute(tab: Page, word: ScopeWord | null): View {
+export function useRoute(tab: Page, word: ScopeWord | null, onShared?: (s: SharedScreen) => void): View {
   const view = useStore(routeView);
   const asked = useStore(askedCategory);
   const shownItem = useStore(shownCategory);
@@ -70,11 +72,19 @@ export function useRoute(tab: Page, word: ScopeWord | null): View {
   const pending = useRef<Route | null>(null);
   const said = useRef(word);
   said.current = word;
+  const tell = useRef(onShared);
+  tell.current = onShared;
   // before the first paint, so the saved page never flashes before the one in the address
   useLayoutEffect(() => {
     const named = parseHash(location.hash);
     if (named) { pending.current = named; take(named, said.current); }
     const onWalk = () => {
+      const shared = sharedFromHash(location.hash);
+      if (shared) {
+        // the code leaves the address before the page is drawn: popstate and hashchange both come here, and a reload must not read it again
+        history.replaceState(history.state, '', urlWith(location.hash.replace(/\?.*$/, '')));
+        tell.current?.(shared);
+      }
       const r = parseHash(location.hash);
       if (r) { take(r, said.current); last.current = r; return; }
       if (last.current) history.replaceState(history.state, '', urlWith(hashOf(last.current)));

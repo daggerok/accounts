@@ -95,3 +95,33 @@ test('card: a plain wheel scrolls the page, Ctrl + wheel zooms out, a period pil
   await act(async () => { card.unmount(); big.unmount(); });
   setPrefs({ balanceChart: {} });
 });
+
+test('steps past the edge are not kept: the first steps back pan and zoom at once', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { BalanceChart } = await import('./BalanceChart');
+  const { setPrefs } = await import('../app/prefs');
+  setPrefs({ period: '3M', balanceChart: {} });
+  document.body.innerHTML = '<div id="edge"></div>';
+  const root = createRoot(document.getElementById('edge')!);
+  await act(async () => { root.render(<BalanceChart series={daily('2025-01-02', '2026-12-04')} flows={[]} of="period" today={TODAY} big />); });
+  const chart = () => document.querySelector<HTMLElement>('#edge [data-line-chart]')!;
+  const wheel = async (init: WheelEventInit) => {
+    const e = new WheelEvent('wheel', { clientX: 120, cancelable: true, bubbles: true, ...init });
+    Object.defineProperty(e, 'clientX', { value: 120 });
+    await act(async () => { chart().dispatchEvent(e); await frame(); });
+    return chart().dataset.window!;
+  };
+  const times = async (n: number, init: WheelEventInit) => { for (let i = 0; i < n; i++) await wheel(init); return chart().dataset.window!; };
+  // the newest edge: 20 steps further change nothing, one step back moves
+  const home = chart().dataset.window!;
+  expect(await times(20, { deltaX: 100, deltaY: 0 })).toBe(home);
+  expect(await wheel({ deltaX: -100, deltaY: 0 })).not.toBe(home);
+  // zoomed out to the whole series and 20 steps further, one step in zooms
+  await times(40, { deltaY: 100 });
+  const whole = chart().dataset.window!;
+  expect(await times(20, { deltaY: 100 })).toBe(whole);
+  expect(await wheel({ deltaY: -100 })).not.toBe(whole);
+  await act(async () => { root.unmount(); });
+  setPrefs({ balanceChart: {} });
+});

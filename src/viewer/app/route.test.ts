@@ -95,3 +95,8 @@ test('a shared screen after ? opens the page and leaves the scope as it is', () 
   expect(parseHash('#positions?s=abc')).toEqual({ kind: 'page', page: 'positions', scope: null });
   expect(parseHash('#positions/all?s=abc')).toEqual({ kind: 'page', page: 'positions', scope: 'all' });
 });
+
+test('an address with a broken percent sign is an unknown one, never an error', () => {
+  ['#100%', '#%', '#%E0%A4%A', '#positions/%'].forEach((h) => expect(parseHash(h)).toBeNull());
+  expect(parseHash('#positions%2Fall')).toEqual({ kind: 'page', page: 'positions', scope: 'all' });
+});
