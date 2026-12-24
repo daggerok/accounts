@@ -272,7 +272,7 @@ export async function loadFromSheets(sets: readonly DataSet[] = DATA_SETS): Prom
     // datasetFromTabs already checked the copy (parseDataset): handed over as it is, made JSON once for the cache only
     if (ds) accept(ds, 'sheets');
     if (tabs.txns && tabs.synced) { const store = txnStoreFromTabs(tabs.txns, tabs.synced); if (store) acceptTxns(store); }
-    if (tabs.workforcePay) { const wf = workforceFromRows(tabs.workforcePay, tabs.workforceW2 ?? [], marks.workforce ?? new Date().toISOString(), tabs.workforceStatements ?? []); if (wf) acceptWorkforce(wf); }
+    if (tabs.workforcePay) { const wf = workforceFromRows(tabs.workforcePay, tabs.workforceW2 ?? [], marks.workforce ?? new Date().toISOString(), tabs.workforceStatements ?? [], tabs.workforceDeductions ?? []); if (wf) acceptWorkforce(wf); }
     if (tabs.closes?.length) acceptCloses({ version: 1, at: marks.closes ?? new Date().toISOString(), symbols: closesFromRows(tabs.closes), asked: {} });
     if (tabs.realizedPositions?.length) acceptRealized(realizedFromRows(tabs.realizedPositions, tabs.realizedLots ?? [], marks.realized ?? new Date().toISOString()));
     if (tabs.adp) { const adp = adpStoreFromRows(tabs.adp, marks.adp ?? new Date().toISOString(), tabs.adpBalances ?? [], tabs.adpDaily ?? []); if (adp) acceptAdp(adp); }

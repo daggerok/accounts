@@ -7,6 +7,9 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import type { Account, Dataset } from '../../shared/model';
 
+const pillsOf = (card: string) => Array.from(document.querySelectorAll<HTMLButtonElement>(`[data-card="${card}"] [role=radio]`));
+const chosen = (card: string) => pillsOf(card).find((b) => b.getAttribute('aria-checked') === 'true')?.textContent;
+
 beforeAll(() => {
   GlobalRegistrator.register({ url: 'http://localhost:1237/' });
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -60,7 +63,21 @@ test('three cards with the tax, the room and the income; a year with no summary 
   expect(q('[data-taxes]')?.dataset.taxes).toBe('2025');
   expect(document.querySelectorAll('[data-card]').length).toBe(4);
   expect(q('[data-empty="tax-added"]')?.textContent).toBe("Fidelity's tax summary of 2025 has none of the shown accounts yet: open Fidelity Positions once");
-  expect(document.querySelectorAll('[role=radio]').length).toBe(5); // the controls stay: two years and the three periods of Realized gains
+  // the controls stay: the years on the cards of a tax, the 16 periods on the others, each its own choice
+  expect(['tax-added', 'tax-room', 'tax-realized', 'tax-income'].map((c) => pillsOf(c).length)).toEqual([2, 2, 16, 16]);
+  await act(async () => pillsOf('tax-realized').find((b) => b.textContent === 'MTD')!.click());
+  expect([chosen('tax-realized'), chosen('tax-income')]).toEqual(['MTD', 'YTD']);
+  // a period with no transactions read says so and keeps its periods; a year the data does not cover is off with its reason
+  await act(async () => pillsOf('tax-income').find((b) => b.textContent === '1W')!.click());
+  expect(q('[data-empty="tax-income"]')?.textContent).toBe('No transactions read yet: open Fidelity Positions once');
+  expect(pillsOf('tax-income').length).toBe(16);
+  const two = pillsOf('tax-income').find((b) => b.textContent === '2Y')!;
+  expect([two.getAttribute('aria-disabled'), two.title]).toEqual(['true', 'Needs data from Jan-01-2024, not read yet']);
+  // one year alone is shown too
+  const { '2026': only } = data.taxSummary!.years;
+  await act(async () => root.render(<Taxes ds={{ ...data, taxSummary: { years: { '2026': only! } } }} accounts={[A]} today="2026-12-18" />));
+  expect([pillsOf('tax-added').length, pillsOf('tax-room').length]).toEqual([1, 1]);
+  setPrefs({ realizedPeriod: 'YTD', taxIncomePeriod: 'YTD' });
   await act(async () => root.unmount());
   setPrefs({ taxYear: '' });
 });
@@ -188,17 +205,18 @@ test('the pay card: the share of each tax, the additional withholding as an esti
   const { createRoot } = await import('react-dom/client');
   const { PayCard } = await import('./PayTaxes');
   const { workforce } = await import('../app/data');
-  const { SIX, SIX_STORE } = await import('../../shared/fixtures/pay-six');
+  const { PAY_LINES, SIX, SIX_STORE } = await import('../../shared/fixtures/pay-six');
   workforce.set(SIX_STORE);
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
-  await act(async () => root.render(<PayCard year="2026" />));
+  await act(async () => root.render(<PayCard year="2026" today="2026-12-24" />));
   const text = (sel: string) => document.querySelector(sel)?.textContent;
   const count = (sel: string) => document.querySelectorAll(sel).length;
   expect(text('[data-pay-line="federalTax"] [data-pay-share]')).toBe('80.59%');
-  // Retirement: the three deductions under their total, each with its share of it
-  expect(text('[data-pay-line="retirement"]')).toContain('$3,500.00');
-  expect(['pretax401k', 'roth401k', 'otherPretax'].map((k) => text(`[data-pay-line="${k}"] [data-pay-share]`))).toEqual(['82.86%', '0.00%', '17.14%']);
+  // Retirement: the two 401(k) lines under their total; the names of the rest are not read yet
+  expect(text('[data-pay-line="retirement"]')).toContain('$2,900.00');
+  expect(['pretax401k', 'roth401k', 'notSplit'].map((k) => text(`[data-pay-line="${k}"] [data-pay-share]`))).toEqual(['100.00%', '0.00%', '100.00%']);
+  expect(text('[data-pay-group="benefits"]')).toContain('Other pre-tax, not split yet');
   expect(text('[data-pay-line="extra-federalTax"]')).toContain('≈ $375.00');
   expect(text('[data-pay-line="extra-federalTax"]')).toContain('estimate');
   expect(count('[data-pay-extra-run]')).toBe(2);
@@ -211,6 +229,19 @@ test('the pay card: the share of each tax, the additional withholding as an esti
   await act(async () => workforce.set({ ...SIX_STORE, statements: SIX.slice(1) }));
   expect(text('[data-pay-extra-reading]')).toContain('5 of 6');
   expect([count('[data-pay-extra-run]'), count('[data-pay-line^="extra-"]'), count('[data-check]')]).toEqual([0, 0, 1]);
+  // the names read: Retirement has only its two lines, Benefits every other one, money paid to you last
+  await act(async () => workforce.set(PAY_LINES));
+  const names = (group: string) => Array.from(document.querySelectorAll(`[data-pay-group="${group}"] [data-pay-line]`)).slice(1).map((el) => el.querySelector('span')!.textContent);
+  expect(names('retirement')).toEqual(['Pre-tax 401(k)', 'Roth 401(k)']);
+  expect(names('benefits')).toEqual(['Medical', 'Ts Dental', 'Ts Vision', 'Life After Tax', 'Reimbursement']);
+  expect(document.querySelector('[data-pay-line="benefit-Reimbursement"] [data-pay-share]')).toBeNull();
+  // a period of its own
+  await act(async () => pillsOf('tax-pay').find((b) => b.textContent === 'MTD')!.click());
+  expect(text('[data-pay-as-of]')).toBe('2 pay dates from Dec-01-2026 to Dec-24-2026');
+  expect(text('[data-pay-line="wages"]')).toContain('$6,000.00');
+  expect([count('[data-pay-extra]'), count('[data-pay-year-only]')]).toEqual([0, 1]);
+  const { setPrefs } = await import('../app/prefs');
+  setPrefs({ taxPayPeriod: 'YTD' });
   await act(async () => root.unmount());
   workforce.set(null);
 });

@@ -156,7 +156,7 @@ export function onWorkforce(): void {
     const kept = parseWorkforceStore(gmGet<string>(WORKFORCE_KEY, ''));
     if (!asked && kept && !workforceDue(kept.at, Date.now())) {
       badge.status(`pay statements: ${kept.years.length} years, read ${clock(Date.parse(kept.at))} (👀 or a reload of the viewer reads again)`);
-      try { await writeAdpSet('workforce', { ds: null, store: null, workforce: kept }, badge, 'adp_workforce_pay, adp_workforce_w2, adp_workforce_statements'); } catch (err) { badge.sheets(`!sheets: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200)); }
+      try { await writeAdpSet('workforce', { ds: null, store: null, workforce: kept }, badge, 'adp_workforce_pay, adp_workforce_w2, adp_workforce_statements, adp_workforce_deductions'); } catch (err) { badge.sheets(`!sheets: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200)); }
       checkDrawn();
       return;
     }
@@ -183,7 +183,7 @@ export function onWorkforce(): void {
       gmDelete(WORKFORCE_RELOAD_KEY);
       siteWorks('workforce'); // a maintenance kept for Workforce is over (onSorry)
       badge.status(`pay statements: ${store.years.length} years (${statements} statements read), W-2: ${store.w2.length} · ${time()}`);
-      const saved = await writeAdpSet('workforce', { ds: null, store: null, workforce: store }, badge, 'adp_workforce_pay, adp_workforce_w2, adp_workforce_statements');
+      const saved = await writeAdpSet('workforce', { ds: null, store: null, workforce: store }, badge, 'adp_workforce_pay, adp_workforce_w2, adp_workforce_statements, adp_workforce_deductions');
       if (asked || saved || changed) announceNotice('ok', workforceRead(workforceNews(kept, store), store.years.length, store.w2.length), 'adp');
       checkDrawn();
     } catch (err) {

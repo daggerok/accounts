@@ -36,7 +36,7 @@ test('the page: totals line, the Trader+ columns, a chevron opens the lots, time
   const { prefs, setPrefs } = await import('../app/prefs');
   const { Closed } = await import('./Closed');
   realized.set(REALIZED_STORE);
-  setPrefs({ closedFrame: 'ytd', closedFrom: '', closedTo: '', realizedPeriod: 'year' });
+  setPrefs({ closedFrame: 'ytd', closedFrom: '', closedTo: '', realizedPeriod: 'YTD' });
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
   roots.push(root);
@@ -70,7 +70,7 @@ test('the page: totals line, the Trader+ columns, a chevron opens the lots, time
   expect(Array.from(document.querySelectorAll('[data-frame]')).map((b) => b.getAttribute('data-frame'))).toEqual(['today', 'lastBusinessDay', 'month', 'last31', 'ytd', 'year:2025', 'year:2024', 'year:2023', 'year:2022', 'year:2021', 'custom']);
   await act(async () => { q('[data-frame="lastBusinessDay"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
   expect(prefs.get().closedFrame).toBe('lastBusinessDay');
-  expect(prefs.get().realizedPeriod).toBe('year'); // the card of Taxes keeps its own choice
+  expect(prefs.get().realizedPeriod).toBe('YTD'); // the card of Taxes keeps its own choice
   expect(q('[data-closed-count]')?.textContent).toBe('Positions: 2');
   expect(q('[data-timeframe-clear]')).not.toBeNull();
   await act(async () => { q('[data-timeframe-clear]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });

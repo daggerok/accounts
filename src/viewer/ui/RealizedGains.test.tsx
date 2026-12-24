@@ -46,7 +46,7 @@ test('the card: three numbers for the taxable account, one for the Roth, the che
   const { setPrefs } = await import('../app/prefs');
   const { RealizedCard } = await import('./RealizedGains');
   realized.set(REALIZED_STORE);
-  setPrefs({ realizedPeriod: 'year' });
+  setPrefs({ realizedPeriod: 'YTD' });
   const { act, root } = await draw(<RealizedCard accounts={[a1111, a2222]} year="2026" today="2026-12-18" summary={summary(5.5)} mark={mark} />);
   const tax = q('[data-realized-taxable]')!.textContent!;
   expect(tax).toContain('Demo');
@@ -67,14 +67,15 @@ test('the card: three numbers for the taxable account, one for the Roth, the che
   expect(q('[data-realized-check]')?.dataset.realizedCheck).toBe('off');
   expect(q('[data-realized-check]')?.textContent).toContain('$6.50');
   expect(q('[data-realized-check]')?.className).toContain('--warn');
+  expect(q('[data-realized-range]')?.textContent).toBe('Jan-01-2026 to Dec-18-2026');
   // a period without sales says so and keeps its pills
-  await act(async () => { Array.from(document.querySelectorAll<HTMLButtonElement>('[role=radio]')).find((b) => b.textContent === 'Today')!.click(); });
-  expect(q('[data-card="tax-realized"] [data-realized-taxable]')).not.toBeNull(); // sales of 2026-12-18 exist today
+  await act(async () => { Array.from(document.querySelectorAll<HTMLButtonElement>('[role=radio]')).find((b) => b.textContent === '1W')!.click(); });
+  expect(q('[data-card="tax-realized"] [data-realized-taxable]')).not.toBeNull(); // sales of 2026-12-18 are in the week
   await act(async () => root.render(<RealizedCard accounts={[a1111, a2222]} year="2026" today="2026-12-17" mark={mark} />));
-  expect(q('[data-empty="tax-realized"]')?.textContent).toBe('Nothing sold today');
-  expect(document.querySelectorAll('[role=radio]').length).toBe(3);
+  expect(q('[data-empty="tax-realized"]')?.textContent).toBe('Nothing sold from Dec-11-2026 to Dec-17-2026');
+  expect(document.querySelectorAll('[role=radio]').length).toBe(16);
   expect(q('[data-expand]')).not.toBeNull();
-  setPrefs({ realizedPeriod: 'year' });
+  setPrefs({ realizedPeriod: 'YTD' });
 });
 
 test('no store: the update line, the pills stay', async () => {
@@ -83,7 +84,7 @@ test('no store: the update line, the pills stay', async () => {
   realized.set(null);
   await draw(<RealizedCard accounts={[a1111]} year="2026" today="2026-12-18" mark={mark} />);
   expect(q('[data-empty="tax-realized"]')?.textContent).toContain('Update the script to 0.1.150');
-  expect(document.querySelectorAll('[role=radio]').length).toBe(3);
+  expect(document.querySelectorAll('[role=radio]').length).toBe(16);
   expect(q('[data-expand]')).not.toBeNull();
 });
 
@@ -91,7 +92,7 @@ test('the table: totals of both kinds, dashes for the Roth, the lots open and cl
   const { REALIZED_STORE } = await import('../../shared/fixtures/realized-store');
   const { realizedView } = await import('../app/realized-view');
   const { RealizedTable } = await import('./RealizedGains');
-  const view = realizedView(REALIZED_STORE, [a1111, a2222], '2026', 'year', '2026-12-18');
+  const view = realizedView(REALIZED_STORE, [a1111, a2222], '2026', 'YTD', '2026-12-18');
   const { act } = await draw(<RealizedTable view={view} />);
   expect(document.querySelectorAll('[data-realized-table] thead th').length).toBeGreaterThanOrEqual(10);
   expect(document.querySelectorAll('[data-total-row]').length).toBe(2);

@@ -25,7 +25,8 @@ export interface ExtraView {
 export const statementsOfYear = (statements: readonly PayStatement[], year: string): PayStatement[] =>
   statements.filter((s) => s.payDate.startsWith(`${year}-`)).sort((a, b) => (a.payDate === b.payDate ? a.order - b.order : a.payDate < b.payDate ? -1 : 1));
 
-const datesRead = (statements: readonly PayStatement[], year: string): number => new Set(statementsOfYear(statements, year).map((s) => s.payDate)).size;
+/** how many pay dates of the year have a statement read */
+export const datesRead = (statements: readonly PayStatement[], year: string): number => new Set(statementsOfYear(statements, year).map((s) => s.payDate)).size;
 /** a statement of every pay date of the year is read */
 export const allDatesRead = (pay: PayYear, statements: readonly PayStatement[]): boolean => datesRead(statements, pay.year) >= pay.payDates;
 

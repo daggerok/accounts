@@ -167,12 +167,14 @@ Live: https://daggerok.github.io/accounts/
 
 **Taxes**
 - Fidelity tax summary per taxable account; the income tax split shows on Summary, tax settings are in Settings
-- Realized gains: closed positions of the year with their lots, short-term and long-term per taxable account, Roth and other sheltered accounts as one not-taxable number, checked against Fidelity's tax summary
+- Realized gains, Income and ADP Workforce pay by period, each its own: 1W, 2W, 3W, MTD, 4W/1M, 2M, QTD, 3M/1Q, 6M/2Q, 9M/3Q, YTD, 1Y, 2Y, 3Y, 5Y, All; the tax estimates (Total Tax Summary, Tax added, Room) by tax year
+- Room before the next tax bracket: how much more income fits before the federal 22% bracket, the end of the 0% rate of qualified dividends and long-term gains, and the next New Jersey bracket
+- Realized gains: closed positions of the period with their lots, short-term and long-term per taxable account, Roth and other sheltered accounts as one not-taxable number, checked against Fidelity's tax summary
 
 **ADP 401k**
 - Summary: balance and chart, gain against contributions, contributions by source, earnings, fund held, tax and fund allocation, contribution rates
 - Activity: every row since the plan began, periods, totals of contributions, employer money and earnings
-- Work: pay of the year, wages, Retirement (pre-tax 401(k), Roth 401(k) and other pre-tax money with their total and shares), every tax withheld by kind with its share and ADP line names, additional withholding (its own ADP line, or an estimate from the pay statements of the year) and W-2s from ADP Workforce
+- Work: pay of the year or a period, wages, Retirement (Pre-tax 401(k), Roth 401(k)) and Benefits (each ADP deduction by its name: medical, dental, vision and the rest) with totals and shares, every tax withheld by kind with its share and ADP line names, additional withholding (its own ADP line, or an estimate from the pay statements of the year) and W-2s from ADP Workforce
 - Session kept alive while 👀 is on
 
 **Settings and Guide**
@@ -284,12 +286,14 @@ Live: https://daggerok.github.io/accounts/
 
 **Налоги**
 - Налоговая сводка Fidelity по налогооблагаемым счетам; разбор дохода по налогам виден на Сводке, налоговые настройки - в настройках
-- Реализованная прибыль: закрытые позиции за год с лотами, краткосрочная и долгосрочная по каждому счёту с налогом, Roth и другие защищённые счета одним числом без налога, сверка с налоговой сводкой Fidelity
+- Реализованная прибыль, Доход и Зарплата ADP Workforce по периодам, у каждой карточки свой: 1W, 2W, 3W, MTD, 4W/1M, 2M, QTD, 3M/1Q, 6M/2Q, 9M/3Q, YTD, 1Y, 2Y, 3Y, 5Y, «Все»; оценки налога (Общая налоговая сводка, Добавленный налог, Запас) по налоговому году
+- Запас до следующей налоговой ступени: сколько ещё дохода помещается до федеральной ступени 22%, до конца ставки 0% для квалифицированных дивидендов и долгосрочной прибыли и до следующей ступени Нью-Джерси
+- Реализованная прибыль: закрытые позиции за период с лотами, краткосрочная и долгосрочная по каждому счёту с налогом, Roth и другие защищённые счета одним числом без налога, сверка с налоговой сводкой Fidelity
 
 **ADP 401k**
 - Сводка: баланс и график, прибыль относительно взносов, взносы по источникам, доходы, фонд, распределение по налогам и фондам, ставки взносов
 - Операции: все строки с начала плана, периоды, итоги взносов, денег работодателя и доходов
-- Work: зарплата за год, оклад, пенсионные накопления (401(k) до налогов, Roth 401(k) и прочие деньги до налогов с итогом и долями), каждый удержанный налог по видам с долей и названиями строк ADP, дополнительное удержание (отдельная строка ADP или оценка по расчётным листам за год) и W-2 из ADP Workforce
+- Work: зарплата за год или период, оклад, пенсионные накопления (401(k) до налогов, Roth 401(k)) и льготы (каждое удержание ADP под своим названием: медицина, стоматология, зрение и прочее) с итогами и долями, каждый удержанный налог по видам с долей и названиями строк ADP, дополнительное удержание (отдельная строка ADP или оценка по расчётным листам за год) и W-2 из ADP Workforce
 - Сессия держится, пока включён 👀
 
 **Настройки и Гайд**

@@ -105,7 +105,7 @@ test('one search finds in the topics and the columns; nothing found says so', as
   expect(topics()).toEqual(['positions']);
   expect(columns()).toEqual(['positions:dripMinUsd', 'positions:dripMinAdjUsd', 'positions:dripMin', 'positions:dripMinAdj', 'positions:dripUsd', 'positions:dripAdjUsd', 'positions:drip', 'positions:dripAdj']);
   await search('paycheck');
-  expect(topics()).toEqual([]);
+  expect(topics()).toEqual(['taxes']); // the periods of the pay card
   expect(columns()).toEqual(['adpActivity:payDate']);
   await search('zzzz');
   expect(document.querySelector('[data-guide-empty]')!.textContent).toBe('Nothing found');
