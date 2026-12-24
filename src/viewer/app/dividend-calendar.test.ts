@@ -39,9 +39,24 @@ test('received: the dividends of the history up to today in the shown accounts, 
   expect(p.map((x) => [x.symbol, x.date, x.usd])).toEqual([['AAAA', '2026-12-10', 15]]);
 });
 
-test('nothing of the future before tomorrow, and the period start cuts the past', () => {
+test('nothing of the future before today, and the period start cuts the past', () => {
   const p = calendarPayments(ps, [tx({ date: '2026-10-01' })], numbers, today, '2026-12-01', '2026-12-31');
   expect(p.map((x) => x.status)).toEqual(['declared']);
+});
+
+test('a dividend due today that is not booked yet is still to come; once booked it is received, per account', () => {
+  const due = [pos('AAAA', { quantity: 10, dividendAmount: 1, paymentFrequency: 'Quarterly', payDate: today }), pos('AAAA', { account: 'X00002222', quantity: 5, dividendAmount: 1, paymentFrequency: 'Quarterly', payDate: today })];
+  const both = new Set(['X00001111', 'X00002222']);
+  const of = (rows: Txn[]) => calendarPayments(due, rows, both, today, '2026-12-01', '2026-12-31');
+  const flat = (rows: Txn[]) => of(rows).map((x) => [x.date, x.usd, x.status]);
+  expect(flat([])).toEqual([[today, 15, 'declared']]);
+  expect(stats(0, of([])).toReceive).toBe(15);
+  // the first account has it, the second still waits
+  expect(flat([tx({ date: today })]).sort()).toEqual([[today, 10, 'received'], [today, 5, 'declared']]);
+  expect(stats(0, of([tx({ date: today })])).toReceive).toBe(5);
+  const all = [tx({ date: today }), tx({ date: today, account: 'X00002222', net: 5 })];
+  expect(flat(all)).toEqual([[today, 15, 'received']]);
+  expect(stats(0, of(all)).toReceive).toBe(0);
 });
 
 test('month sums by status, status filter and stats', () => {
@@ -50,7 +65,7 @@ test('month sums by status, status filter and stats', () => {
   expect(sums).toEqual([{ month: '2026-12', usd: 20, received: 10, declared: 10, estimated: 0 }, { month: '2027-01', usd: 10, received: 0, declared: 0, estimated: 10 }]);
   expect(byStatus(p, 'declared').length).toBe(1);
   expect(byStatus(p, 'all').length).toBe(p.length);
-  expect(stats(120, p, today)).toEqual({ annual: 120, monthly: 10, daily: 0.33, toReceive: 60 });
+  expect(stats(120, p)).toEqual({ annual: 120, monthly: 10, daily: 0.33, toReceive: 60 });
 });
 
 test('monthGrid: whole weeks, Sunday first, the neighbour days marked', () => {

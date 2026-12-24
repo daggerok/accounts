@@ -2,15 +2,13 @@ import { useState } from 'react';
 import { rightCols } from '../app/head-align';
 import { choicesOf } from '../../shared/choice-filter';
 import type { TypedColumn } from '../../shared/typed-columns';
-import { closedTotals, type ClosedRow } from '../app/closed-trader';
+import type { ClosedRow, ClosedTotals } from '../app/closed-trader';
 import { DASH, qty, sharePrice, signedPct, tone, usd } from '../app/format';
 import { t } from '../app/i18n';
 import { ClosedLots } from './ClosedLots';
-import { NoMatch, TypedHead, type HeadColumn } from './TypedHead';
-import { useTypedTable } from './useTypedTable';
+import { NoMatch, TypedHead, type HeadColumn, type TableControl } from './TypedHead';
 import { ZOOM_HEAD } from './ZoomTable';
 import { TickerText } from './TickerText';
-import { useMemoWords } from './memoWords';
 
 // The table of Closed in the order of Trader+ Closed Positions, drawn like the other tables of the app (owner 2026-12-19:
 // "why did you do a different ux ui style for Closed"): the typed head of Positions and Interest (sort by a click, a
@@ -18,14 +16,14 @@ import { useMemoWords } from './memoWords';
 // lots, several may stay open), Description, Quantity, $ Cost, $ Proceeds, $ Short-term G/L, $ Long-term G/L, $ Total G/L, % Total G/L
 // (our own, owner 2026-12-24: the one total of a rate that means something, the whole gain over the whole cost), Avg Cost, Avg Proceeds, Fill Price, Account (name and the tail); positive green, negative red, zero in the normal text; the Totals row
 // follows the filters and stays at the bottom while the rows scroll. "Last" (the last price) is left out: the store of
-// closed positions has no price. It only draws
+// closed positions has no price. It only draws: the page holds the sort and the filters, its totals line and Export follow them
 const num = 'num px-2 py-1.5 text-right whitespace-nowrap';
 const Gl = ({ v, bold = false }: { v: number; bold?: boolean }) => <td className={`${num} ${tone(v)} ${bold ? 'font-medium' : ''}`}>{usd(v)}</td>;
 const GlPercent = ({ v, bold = false }: { v: number | null; bold?: boolean }) => <td className={`${num} ${tone(v ?? 0)} ${bold ? 'font-medium' : ''}`}>{signedPct(v)}</td>;
 const accountText = (r: ClosedRow): string => `${r.account.name} *${r.account.number.slice(-4)}`;
 const money = (key: keyof ClosedRow & ('cost' | 'proceeds' | 'shortTerm' | 'longTerm' | 'total'), label: string, hint: string): TypedColumn<ClosedRow> & HeadColumn =>
   ({ key, label, hint, text: (r) => usd(r[key]), value: (r) => r[key] });
-const COLS = (rows: ClosedRow[]): (TypedColumn<ClosedRow> & HeadColumn)[] => rightCols(['quantity', 'cost', 'proceeds', 'shortTerm', 'longTerm', 'total', 'totalPercent', 'avgCost', 'avgProceeds', 'fillPrice'], [
+export const closedCols = (rows: ClosedRow[]): (TypedColumn<ClosedRow> & HeadColumn)[] => rightCols(['quantity', 'cost', 'proceeds', 'shortTerm', 'longTerm', 'total', 'totalPercent', 'avgCost', 'avgProceeds', 'fillPrice'], [
   { key: 'symbol', label: t('Symbol'), hint: t('The ticker of the closed position; the chevron opens its lots'), text: (r) => r.symbol },
   { key: 'description', label: t('Description'), hint: t('The name of the security'), text: (r) => r.description },
   { key: 'quantity', label: t('Quantity'), hint: t('The shares sold inside the timeframe'), text: (r) => qty(r.quantity), value: (r) => r.quantity },
@@ -40,12 +38,9 @@ const COLS = (rows: ClosedRow[]): (TypedColumn<ClosedRow> & HeadColumn)[] => rig
   { key: 'fillPrice', label: t('Fill Price'), hint: t('Per share: the price Fidelity filled the sale at, from its history of transactions. Several sales: the average by shares. Avg Proceeds is near it: worked out from money rounded to the cent'), text: (r) => sharePrice(r.fillPrice), value: (r) => r.fillPrice },
   { key: 'account', label: t('Account'), hint: t('The account the position was closed in, with the end of its number'), text: accountText, choices: choicesOf(rows, accountText) },
 ]);
-export function ClosedTable({ rows }: { rows: ClosedRow[] }) {
+export function ClosedTable({ cols, table, sums }: { cols: ReturnType<typeof closedCols>; table: { rows: ClosedRow[]; control: TableControl }; sums: ClosedTotals }) {
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const flip = (key: string): void => setOpen((s) => { const n = new Set(s); if (n.has(key)) n.delete(key); else n.add(key); return n; });
-  const cols = useMemoWords(() => COLS(rows), [rows]);
-  const table = useTypedTable(cols, rows);
-  const sums = closedTotals(table.rows);
   return (
     <div className="scrollbar-hidden -mx-2 min-h-0 flex-1 overflow-auto" data-zoom-table>
       <table className="w-full whitespace-nowrap text-sm" data-closed-table>

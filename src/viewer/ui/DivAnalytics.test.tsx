@@ -136,3 +136,19 @@ test('Dividend quality: the numbers of the paying stocks by income, the part of 
   expect(q('[data-div-stat="quality-payout"]')?.textContent).toContain('Covers 20.00% of annual dividend income (1 of 3 paying holdings)');
   expect(q('[data-quality-note]')?.textContent).toContain('80.00%');
 });
+
+test('Dividends received over more than 36 months says that its bars are the last ones; a shorter period says nothing', async () => {
+  const { act } = await import('react');
+  const all = async () => act(async () => Array.from(document.querySelectorAll<HTMLElement>('[data-card="divan-received"] button')).find((b) => b.textContent === 'All')!.click());
+  const bars = () => document.querySelectorAll('[data-month-bars="divan-received"] [data-month]').length;
+  await draw({ ...store, rows: [tx('2022-01-05', 100), ...store.rows] });
+  expect(q('[data-received-note]')).toBeNull(); // the year so far
+  await all();
+  expect(bars()).toBe(36);
+  expect(q('[data-div-stat="received"]')?.textContent).toContain('$139.00');
+  expect(q('[data-received-note]')?.textContent).toBe('The bars are the last 36 months, the total is for the whole period');
+  await draw(store); // Jan 2024 to Dec 2026: 36 months, every bar is there
+  await all();
+  expect(bars()).toBe(36);
+  expect(q('[data-received-note]')).toBeNull();
+});

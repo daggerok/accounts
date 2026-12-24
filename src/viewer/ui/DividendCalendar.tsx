@@ -127,7 +127,7 @@ export const DividendCalendar = memoWords(function DividendCalendar({ ds, accoun
   const sums = useMemo(() => monthSums(shown, months), [shown, months]);
   const bars = useMemo(() => sums.map((s) => ({ month: s.month, usd: s.usd, parts: STATUSES.map((k) => ({ key: k, usd: s[k], className: BAR[k] })) })), [sums]);
   const figures = useMemo(() => yieldFigures(ps), [ps]);
-  const st = useMemo(() => stats(figures.income, all, today), [figures, all, today]);
+  const st = useMemo(() => stats(figures.income, all), [figures, all]);
   const days = useMemo(() => dayPayments(shown, month), [shown, month]);
   const monthPayments = useMemo(() => shown.filter((p) => p.date.slice(0, 7) === month), [shown, month]);
   const grid = useMemo(() => monthGrid(month), [month]);

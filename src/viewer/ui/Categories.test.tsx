@@ -6,6 +6,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import type { Account, Dataset, Position } from '../../shared/model';
+import { savedFile } from '../../shared/fixtures/saved-file';
 
 beforeAll(() => {
   GlobalRegistrator.register({ url: 'http://localhost:1237/' });
@@ -133,4 +134,24 @@ test('the address: a click adds a step, Back returns, an address opens its categ
   expect(location.hash).toBe('#categories/all');
   history.replaceState(null, '', '/');
   setPrefs({ allocTab: {} });
+});
+
+test('Export saves the rows on the screen: filtered and sorted, of the list and of an opened category', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { setPrefs } = await import('../app/prefs');
+  const { Categories } = await import('./Categories');
+  const more = { ...ds, positions: [...ds.positions, pos('CCCC', { sector: 'Technology', securityType: 'Equity', currentValue: 50, costBasisTotal: 50 })] } as Dataset;
+  setPrefs({ allocTab: {}, tables: {} });
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  roots.push(root);
+  await act(async () => root.render(<Categories ds={more} accounts={[demo]} today="2026-12-20" />));
+  const save = async () => (await savedFile(() => act(async () => { q('[data-categories-export]')!.click(); }))).trim().split('\n').slice(1).map((l) => l.split(',')[0]);
+  expect(await save()).toEqual(['Technology', 'Funds', 'Utilities']);
+  await act(async () => setPrefs({ tables: { categories: { sort: { key: 'name', dir: -1 }, filters: { name: '!funds' }, types: {} }, category: { sort: { key: 'symbol', dir: -1 }, filters: {}, types: {} } } }));
+  expect(await save()).toEqual(['Utilities', 'Technology']);
+  await act(async () => setPrefs({ allocTab: { 'categories-open-sector': 'Technology' } }));
+  expect(await save()).toEqual(['CCCC', 'AAAA']);
+  await act(async () => setPrefs({ allocTab: {}, tables: {} }));
 });

@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-import { useLayoutEffect, useMemo } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import type { Account, Dataset } from '../../shared/model';
 import { pickTab } from '../app/alloc-tab';
 import { askedCategory, categorySlug, findCategory, shownCategory } from '../app/category-address';
@@ -33,7 +33,7 @@ import { memoWords, useMemoWords } from './memoWords';
 // colour. Change is the cut (Sector or Security type, saved like the Allocation card's tab); the Export icon saves the table as CSV; a click on a category opens its securities (the category's name, Back).
 // With X-ray on (app/xray.ts) every fund is replaced by what it holds and the tables show Direct and Through funds
 const cutName = (c: Cut): string => (c === 'sector' ? t('Sector') : t('Security type'));
-function CategoryTable<T extends { name: string; value: number; pct: number }>({ rows, columns, saveAs, onOpen }: { rows: T[]; columns: (colorOf: (r: T) => string) => DataColumn<T>[]; saveAs: string; onOpen: (name: string) => void }) {
+function CategoryTable<T extends { name: string; value: number; pct: number }>({ rows, columns, saveAs, onOpen, onShown }: { rows: T[]; columns: (colorOf: (r: T) => string) => DataColumn<T>[]; saveAs: string; onOpen: (name: string) => void; onShown: (rows: T[]) => void }) {
   const cols = useMemoWords((): DataColumn<T>[] => {
     // the colour of a category is its place in the donut, whatever the table is sorted by
     const colors = sliceColors(rows.map((r) => ({ ...r, name: builtName(r.name) })), t('Other'));
@@ -43,7 +43,7 @@ function CategoryTable<T extends { name: string; value: number; pct: number }>({
       ...columns(colorOf),
     ];
   }, [rows, columns]);
-  return <DataTable name="categories-table" cols={cols} table={useTypedTable(cols, rows, null, saveAs)} keyOf={(r) => r.name} onRow={(r) => onOpen(r.name)} />;
+  return <DataTable name="categories-table" cols={cols} table={useTypedTable(cols, rows, null, saveAs, onShown)} keyOf={(r) => r.name} onRow={(r) => onOpen(r.name)} />;
 }
 
 export const Categories = memoWords(function Categories({ ds, accounts, today }: { ds: Dataset; accounts: Account[]; today: string }) {
@@ -75,12 +75,14 @@ export const Categories = memoWords(function Categories({ ds, accounts, today }:
   useLayoutEffect(() => { if (!x.waits) shownCategory.set(open === undefined ? undefined : categorySlug(cut, open)); }, [cut, open, x.waits]);
   const inside = useMemo(() => (open === undefined || x.on ? [] : members(ps, cut, open)), [ps, cut, open, x.on]);
   const xins = useMemo(() => (open === undefined || !x.view ? [] : xrayMembers(x.view, cut, open)), [x.view, cut, open]);
+  // the rows each table shows, filtered and sorted: Export saves those
+  const shown = useRef({ rows, xrows, inside, xins }).current;
   if (open !== undefined && x.view) {
     return (
       <CategoryDetail name={builtName(open)} slices={xins.map((m) => ({ name: m.label, symbol: m.tickers[0], value: m.value, pct: m.pct }))} note={<XrayNote view={x.view} />} onBack={() => openIn(undefined)}
         hint={t('The securities of this category with X-ray on: value, held directly, through funds, the share inside the category and of the whole portfolio. A click on a row shows the funds it comes through; the arrow goes back to all categories')}
-        onExport={() => saveFile(xrayFile(cut, today, open), xrayMembersCsv(xins), 'text/csv')}>
-        <XrayMembers key={open} rows={xins} atLeast={x.view.atLeast} />
+        onExport={() => saveFile(xrayFile(cut, today, open), xrayMembersCsv(shown.xins), 'text/csv')}>
+        <XrayMembers key={open} rows={xins} atLeast={x.view.atLeast} onShown={(v) => { shown.xins = v; }} />
       </CategoryDetail>
     );
   }
@@ -88,13 +90,13 @@ export const Categories = memoWords(function Categories({ ds, accounts, today }:
     return (
       <CategoryDetail name={builtName(open)} slices={inside.map((r) => ({ name: r.symbol, symbol: r.symbol, value: r.value, pct: r.pct }))} onBack={() => openIn(undefined)}
         hint={t('The securities of this category in the shown accounts: shares, value over what you invested, gain, the share inside the category and the annual dividends. Sort and filter by the column heads; the arrow goes back to all categories')}
-        onExport={() => saveFile(membersFile(cut, open, today), membersCsv(inside), 'text/csv')}>
-        <MemberTable rows={inside} />
+        onExport={() => saveFile(membersFile(cut, open, today), membersCsv(shown.inside), 'text/csv')}>
+        <MemberTable rows={inside} onShown={(v) => { shown.inside = v; }} />
       </CategoryDetail>
     );
   }
   const empty = <Empty text={x.waits ? t('Reading the holdings of your funds') : t('No positions to group')} name="categories" />;
-  const exportList = () => (x.on ? saveFile(xrayFile(cut, today), xrayCsv(xrows), 'text/csv') : saveFile(categoriesFile(cut, today), categoriesCsv(rows), 'text/csv'));
+  const exportList = () => (x.on ? saveFile(xrayFile(cut, today), xrayCsv(shown.xrows), 'text/csv') : saveFile(categoriesFile(cut, today), categoriesCsv(shown.rows), 'text/csv'));
   return (
     <CardRow cols="lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" page="categories" className={PAGE_END} ownHeight>
       <Card id="categories-portfolio" titleHint={t('The value of the shown accounts split by the chosen cut, sector or security type; the bigger the slice, the more depends on it')} title={t('Allocation')} tools={<XraySwitch />}>
@@ -104,7 +106,7 @@ export const Categories = memoWords(function Categories({ ds, accounts, today }:
       <Card id="categories" titleHint={x.on ? t('A row per sector or security type with X-ray on: value, what you hold directly, your part of the funds, share of the portfolio. Cost, gain and dividends are known for a whole fund only, so they are not here. A click on a row opens its securities') : t('A row per sector or security type: value over what you invested, gain, share of the portfolio and annual dividends. A click on a row opens its securities')} title={t('Categories')}
         lead={<Pills items={CUTS} value={cut} label={t('Change')} labelOf={cutName} onChange={(k) => animate(() => setPrefs({ allocTab: { ...prefs.get().allocTab, categories: k } }))} />}
         tools={list.length ? <ExportButton name="categories" onClick={exportList} /> : undefined}>
-        {!list.length ? empty : x.on ? <CategoryTable key="categories-xray" rows={xrows} columns={xrayCols} saveAs="categories-xray" onOpen={openIn} /> : <CategoryTable key="categories" rows={rows} columns={allocationCols} saveAs="categories" onOpen={openIn} />}
+        {!list.length ? empty : x.on ? <CategoryTable key="categories-xray" rows={xrows} columns={xrayCols} saveAs="categories-xray" onOpen={openIn} onShown={(v) => { shown.xrows = v; }} /> : <CategoryTable key="categories" rows={rows} columns={allocationCols} saveAs="categories" onOpen={openIn} onShown={(v) => { shown.rows = v; }} />}
       </Card>
     </CardRow>
   );

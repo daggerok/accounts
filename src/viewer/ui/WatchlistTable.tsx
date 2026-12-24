@@ -33,9 +33,9 @@ const COLS = (): Col[] => {
   ];
 };
 
-export function WatchlistTable({ rows }: { rows: WatchView[] }) {
+export function WatchlistTable({ rows, onShown }: { rows: WatchView[]; onShown?: (rows: WatchView[]) => void }) {
   const cols = useMemoWords(() => COLS(), []);
-  const table = useTypedTable(cols, rows);
+  const table = useTypedTable(cols, rows, null, undefined, onShown);
   const type = TYPE();
   return (
     <div className="-mx-2 overflow-x-auto">
