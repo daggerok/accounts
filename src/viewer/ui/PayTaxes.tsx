@@ -68,11 +68,9 @@ function PayExtra({ views, year }: { views: readonly ExtraView[]; year: string }
       {reading && <p className="text-xs text-muted" data-pay-extra-reading>{t('Reading the pay statements of {year}: {read} of {of} pay dates so far, the rest come with the next reads of ADP Workforce', { year, read: reading.read, of: reading.of })}</p>}
       {views.filter((x) => x.kind !== 'reading').map((x) => (
         <div key={x.key}>
-          <PayLine line={`extra-${x.key}`} name={names[x.key]} hint={hint} amount={x.kind === 'none' ? null : x.amount} approx={x.kind === 'estimate'} />
+          <PayLine line={`extra-${x.key}`} name={names[x.key]} hint={hint} amount={x.amount} approx={x.kind === 'estimate'} />
           {x.kind === 'exact' && note(t('ADP: {names}', { names: x.names.join(', ') }))}
           {x.runs.map((r) => <ExtraRunLine key={`${r.from}-${r.to}-${r.each}`} run={r} />)}
-          {x.kind === 'estimate' && x.amount === 0 && note(t('No additional withholding seen: every compared paycheck withheld the same'))}
-          {x.kind === 'none' && note(t('Nothing to compare: every pay statement of {year} has a different taxable pay', { year }))}
           {x.kind === 'estimate' && x.notCompared > 0 && note(t('Not compared: pay statements with a taxable pay no other one has (a bonus, a raise, an adjustment): {n}', { n: x.notCompared }))}
         </div>
       ))}
@@ -81,7 +79,7 @@ function PayExtra({ views, year }: { views: readonly ExtraView[]; year: string }
 }
 
 // the script that reads every deduction line by its name
-const SCRIPT_WITH_DEDUCTIONS = '0.1.157';
+const SCRIPT_WITH_DEDUCTIONS = '0.1.158';
 
 /** a deduction by ADP's name: before or after tax and ADP's category in its tooltip; money paid to you says so */
 function Benefit({ line }: { line: BenefitLine }) {
@@ -102,6 +100,7 @@ export function PayCard({ year, today }: { year: string; today: string }) {
   const taxes = TAXES();
   const deductions = DEDUCTIONS();
   const amount = (key: WageKey): string => usd(v.wages.find((x) => x.key === key)?.amount);
+  const hasBenefits = v.benefits.length > 0 || v.notSplit !== 0;
   const nothing = ytd ? t('No ADP pay statement of {year} yet', { year })
     : period === 'All' ? t('No ADP pay statement read yet')
       : v.tracked ? t('No pay date from {from} to {to}', range) : t('Single paychecks are read for the two newest years only: pick YTD or All');
@@ -133,25 +132,24 @@ export function PayCard({ year, today }: { year: string; today: string }) {
               )),
             ])}
           </div>
-          {/* side by side from 448 px of the card's own width, one under the other below it */}
-          <div className="@container">
-            <div className="grid gap-4 @md:grid-cols-2" data-pay-groups>
-              {/* `of` is empty: the key sets this heading apart from 'Retirement', the account group of Fidelity kept as written */}
-              <PayGroup id="retirement" name={t('Retirement{of}', { of: '' })} hint={t('Your own 401(k) contributions, pre-tax and Roth')} total={v.retirementTotal}>
-                {v.retirement.map((d) => <PayLine key={d.key} line={d.key} name={deductions[d.key].name} hint={d.amount === null ? t('The names come after the script is updated to {version} and ADP Workforce is read', { version: SCRIPT_WITH_DEDUCTIONS }) : deductions[d.key].hint} amount={d.amount} sub share={d.share} shareHint={t('Share of the Retirement total')} />)}
-              </PayGroup>
+          <CheckLine ok={sameUsd(v.taxTotal, v.adpTaxTotal)} text={t('the tax lines add up to every tax of the pay statement ({total})', { total: usd(v.adpTaxTotal) })} />
+          {v.periodsOk !== null && <CheckLine ok={v.periodsOk} text={t('the pay statements of {year} add up to the year-to-date amounts (statements: {n})', { year, n: statementsOfYear(wf?.statements ?? [], year).length })} />}
+          {/* one under the other at every width (owner 2026-12-24) */}
+          <div className="flex flex-col gap-4" data-pay-groups>
+            {/* `of` is empty: the key sets this heading apart from 'Retirement', the account group of Fidelity kept as written */}
+            <PayGroup id="retirement" name={t('Retirement{of}', { of: '' })} hint={t('Your own 401(k) contributions, pre-tax and Roth')} total={v.retirementTotal}>
+              {v.retirement.map((d) => <PayLine key={d.key} line={d.key} name={deductions[d.key].name} hint={d.amount === null ? t('The names come after the script is updated to {version} and ADP Workforce is read', { version: SCRIPT_WITH_DEDUCTIONS }) : deductions[d.key].hint} amount={d.amount} sub share={d.share} shareHint={t('Share of the Retirement total')} />)}
+            </PayGroup>
+            {hasBenefits && (
               <PayGroup id="benefits" name={t('Benefits')} hint={t('Every other deduction by the name ADP gives it: medical, dental, vision and the rest. The Social Security, income and payroll taxes are above')} total={v.benefitsTotal}>
                 {v.benefits.map((d) => <Benefit key={`${d.category}|${d.name}|${d.pretax}`} line={d} />)}
                 {v.notSplit !== 0 && <PayLine line="notSplit" name={t('Other pre-tax, not split yet')} hint={t('The names come after the script is updated to {version} and ADP Workforce is read', { version: SCRIPT_WITH_DEDUCTIONS })} amount={v.notSplit} sub share={v.notSplitShare} shareHint={t('Share of the Benefits total')} />}
-                {!v.benefits.length && v.notSplit === 0 && <p className="py-1.5 pl-4 text-xs text-muted" data-pay-no-benefits>{t('No other deductions')}</p>}
               </PayGroup>
-            </div>
+            )}
+            {v.benefitsOk !== null && (hasBenefits || !v.benefitsOk) && <CheckLine ok={v.benefitsOk} text={t('the pre-tax benefit lines add up to the pre-tax money of ADP ({total})', { total: usd(v.pay.otherPretax) })} />}
           </div>
           {v.extra.length > 0 && <PayExtra views={v.extra} year={year} />}
           {!ytd && <p className="text-xs text-muted" data-pay-year-only>{t('Additional withholding and the W-2s are per tax year: pick YTD')}</p>}
-          <CheckLine ok={sameUsd(v.taxTotal, v.adpTaxTotal)} text={t('the tax lines add up to every tax of the pay statement ({total})', { total: usd(v.adpTaxTotal) })} />
-          {v.periodsOk !== null && <CheckLine ok={v.periodsOk} text={t('the pay statements of {year} add up to the year-to-date amounts (statements: {n})', { year, n: statementsOfYear(wf?.statements ?? [], year).length })} />}
-          {v.benefitsOk !== null && <CheckLine ok={v.benefitsOk} text={t('the pre-tax benefit lines add up to the pre-tax money of ADP ({total})', { total: usd(v.pay.otherPretax) })} />}
           <How>
             <p>{ytd ? t('Every line is the year-to-date amount of the newest pay statement of {year}, of the pay date {day}', { year, day: siteDate(v.pay.readPayDate) })
               : period === 'All' ? t('Every line sums the year-to-date amounts of the newest pay statement of each year read, up to {year}', { year })

@@ -49,7 +49,8 @@ test('three cards with the tax, the room and the income; a year with no summary 
   expect(q('[data-balance-head="taxes"]')?.textContent).toContain('$219.45');
   expect(q('[data-tax-as-of]')?.textContent).toContain('Nov-29-2026');
   expect(q('[data-next-dollar]')?.textContent).toContain('17.525%');
-  expect(document.querySelectorAll('[data-room]').length).toBe(3);
+  // the card's hint names the lines by their place: the rate line is the middle one
+  expect(Array.from(document.querySelectorAll('[data-room]')).map((x) => x.getAttribute('data-room'))).toEqual(['ordinary22', 'preferential', 'nj']);
   expect(q('[data-room="ordinary22"]')?.textContent).toContain('$7,000 left');
   // every Income line, a zero one dimmed but kept
   expect(document.querySelectorAll('[data-income-line]').length).toBe(13);
@@ -221,10 +222,18 @@ test('the pay card: the share of each tax, the additional withholding as an esti
   expect(text('[data-pay-line="extra-federalTax"]')).toContain('estimate');
   expect(count('[data-pay-extra-run]')).toBe(2);
   ['Feb-13-2026', '2 × $150.00', '$300.00'].forEach((s) => expect(text('[data-pay-extra-run]')).toContain(s));
-  expect(text('[data-pay-line="extra-stateTax"]')).toContain('≈ $0.00');
+  // nothing additional in the New Jersey tax: no row of it
+  expect(count('[data-pay-line="extra-stateTax"]')).toBe(0);
+  // Benefits under Retirement, and each check under what it verifies
+  expect(Array.from(document.querySelectorAll('[data-pay-lines], [data-check], [data-pay-group], [data-pay-extra]')).map((el) => el.getAttribute('data-pay-group') ?? (el.hasAttribute('data-check') ? 'check' : el.hasAttribute('data-pay-extra') ? 'extra' : 'lines')))
+    .toEqual(['lines', 'check', 'check', 'retirement', 'benefits', 'extra']);
   expect(count('[data-card="tax-pay"] [data-check="ok"]')).toBe(2);
   // one ADP line of a kind stays in the tooltip, no row of its own
   expect(count('[data-pay-name]')).toBe(0);
+  // every paycheck with a taxable pay of its own and no other deduction: no block, no heading, no word of the estimate
+  await act(async () => workforce.set({ ...SIX_STORE, years: [{ ...SIX_STORE.years[0]!, otherPretax: 0, deductions: [] }], statements: SIX.map((x, i) => ({ ...x, gross: x.gross + i * 10 })) }));
+  expect([count('[data-pay-extra]'), count('[data-pay-group="benefits"]'), count('[data-pay-group="retirement"]')]).toEqual([0, 0, 1]);
+  expect(text('[data-card="tax-pay"]')).not.toContain('Additional withholding');
   // one pay date is still to come: how far the read is, no estimate
   await act(async () => workforce.set({ ...SIX_STORE, statements: SIX.slice(1) }));
   expect(text('[data-pay-extra-reading]')).toContain('5 of 6');

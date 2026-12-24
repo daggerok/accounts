@@ -2,7 +2,7 @@
 /// <reference lib="esnext" />
 // The ADP Workforce pay under the scope tree: the Work leaf, its years, the lines of the pay card. Made-up amounts only
 import { expect, test } from 'bun:test';
-import type { PayYear, WorkforceStore } from '../../shared/adp/workforce';
+import { parseWorkforceStore, type PayYear, type WorkforceStore } from '../../shared/adp/workforce';
 import { PAY_LINES, SIX_STORE, SIX_YEAR } from '../../shared/fixtures/pay-six';
 import { federalWages, hasPay, njWages, payFirst, payView, payYears, sumUsd, taxNamesOf } from './pay-taxes';
 
@@ -65,7 +65,7 @@ test('every ADP line of a kind with its amount, the share of the kind', () => {
 
 test('the additional withholding of the tracked years only', () => {
   const v = payView(SIX_STORE, '2026');
-  expect(v.extra.map((x) => [x.key, x.kind, x.amount])).toEqual([['federalTax', 'estimate', 375], ['stateTax', 'estimate', 0]]);
+  expect(v.extra.map((x) => [x.key, x.kind, x.amount])).toEqual([['federalTax', 'estimate', 375]]);
   expect(v.periodsOk).toBe(true);
   const three = { ...SIX_STORE, years: ['2026', '2025', '2024'].map((y) => ({ ...SIX_YEAR, year: y })) };
   expect([payView(three, '2024').extra, payView(three, '2024').periodsOk]).toEqual([[], null]);
@@ -119,4 +119,22 @@ test('All sums the years up to the chosen one; a period says how many pay dates 
   expect([payFirst(PAY_LINES, '2026'), payFirst(two, '2026'), payFirst(two, '2025'), payFirst(null, '2026')]).toEqual(['2026-01-01', '2026-01-01', null, null]);
   const read = { ...two, statements: PAY_LINES.statements!.concat(PAY_LINES.statements!.map((s) => ({ ...s, payDate: s.payDate.replace('2026', '2025') }))) };
   expect(payFirst(read, '2026')).toBe('2025-01-01');
+});
+
+test('paychecks an older script kept with a minus: the card shows them as taken and the check holds', () => {
+  const minus = SIX_STORE.statements!.map((s) => ({ ...s, pretax401k: -s.pretax401k, otherPretax: -s.otherPretax, taxes: Object.fromEntries(Object.keys(s.taxes).map((n) => [n, -s.taxes[n]!])) }));
+  const raw = { ...SIX_STORE, statements: minus };
+  expect(payView(raw, '2026').periodsOk).toBe(false);
+  const wf = parseWorkforceStore(JSON.stringify(raw));
+  expect(payView(wf, '2026').periodsOk).toBe(true);
+  expect(payView(wf, '2026')).toEqual(payView(SIX_STORE, '2026'));
+  expect(payView(wf, '2026', '1Q', '2026-03-31')).toEqual(payView(SIX_STORE, '2026', '1Q', '2026-03-31'));
+});
+
+test('additional withholding with nothing to show is left out: nothing to compare, or every compared paycheck the same', () => {
+  // every paycheck with a taxable pay of its own
+  const apart = { ...SIX_STORE, statements: SIX_STORE.statements!.map((s, i) => ({ ...s, pretax401k: s.pretax401k + i * 10 })) };
+  expect(payView(apart, '2026').extra).toEqual([]);
+  const same = { ...SIX_STORE, statements: SIX_STORE.statements!.map((s) => ({ ...s, taxes: { ...s.taxes, 'Federal Income Tax': 500 } })) };
+  expect(payView(same, '2026').extra).toEqual([]);
 });

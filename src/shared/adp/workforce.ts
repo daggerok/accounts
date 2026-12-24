@@ -164,6 +164,22 @@ function addDeduction(lines: PayDeduction[], line: PayDeduction): void {
   if (amount === 0) lines.splice(at, 1); else lines[at] = { ...line, amount };
 }
 
+/**
+ * The sign ADP gives money taken from you on this statement: 1 or -1. The year-to-date amounts and the ones of the paycheck
+ * can differ in it (2026-12-24: every paycheck amount came with the other sign than its year), so each is found on its
+ * own: the taxes of a year are always taken, and gross minus the lines of a paycheck is its net pay (read for this only,
+ * never kept). Nothing to tell it by: taken money is negative
+ */
+function takenSigns(s: Obj): { ytd: number; per: number } {
+  const lines = list(s.deductions).map((d) => ({ category: text(d.deductionCategoryCodeName), ytd: amountOf(d.deductionYTDAmount) ?? 0, per: amountOf(d.deductionAmount) ?? 0 })).filter((d) => !NOT_KEPT.test(d.category));
+  const taxes = lines.filter((d) => /^taxes$/i.test(d.category)).reduce((sum, d) => sum + d.ytd, 0);
+  const per = lines.reduce((sum, d) => sum + d.per, 0);
+  const gross = amountOf(s.grossPayAmount);
+  const net = amountOf(s.netPayAmount);
+  const positive = gross !== undefined && net !== undefined && Math.abs(gross - per - net) < Math.abs(gross + per - net);
+  return { ytd: taxes > 0 ? 1 : -1, per: positive ? 1 : -1 };
+}
+
 /** the amounts of one paycheck alone */
 type PayPeriod = Omit<PayStatement, 'payDate' | 'order' | 'deductions'> & { deductions: PayDeduction[] };
 /** the parts of one statement this app keeps: the YTD amounts by kind and those of its own `period`; Banking lines are left out */
@@ -176,24 +192,22 @@ export function parseStatement(json: unknown): StatementYtd {
   if (!DAY.test(payDate) || wages === undefined) throw new Error('ADP Workforce changed: the statement has no pay date or gross pay YTD');
   const period: PayPeriod = { gross: cents(amountOf(s.grossPayAmount) ?? 0), pretax401k: 0, otherPretax: 0, taxes: {}, deductions: [] };
   const out: StatementYtd = { payDate, wages: cents(wages), taxes: {}, pretax401k: 0, roth401k: 0, otherPretax: 0, deductions: [], period };
+  const taken = takenSigns(s);
   list(s.deductions).forEach((d) => {
     const category = text(d.deductionCategoryCodeName);
     const name = text(d.CodeName ?? d.codeName);
-    // deductions come negative on a statement: the size is what counts here
     const rawYtd = amountOf(d.deductionYTDAmount) ?? 0;
-    const rawPer = amountOf(d.deductionAmount) ?? 0;
     const ytd = Math.abs(rawYtd);
-    // the amount of this paycheck has the sign of its YTD: money given back (a correction) comes out negative
-    const flip = rawYtd < 0 ? -1 : 1;
-    const per = cents(flip * rawPer);
+    // money given back on this paycheck (a correction) comes out negative; `0 +`: never -0
+    const per = cents(0 + taken.per * (amountOf(d.deductionAmount) ?? 0));
     const pretax = d.preTaxIndicator === true;
     if (!/^taxes$/i.test(category) && !NOT_KEPT.test(category)) {
-      // Benefits and Retirement as sizes, like the sums below; in any other category a plus is money paid to you (a
-      // reimbursement). A YTD of 0 has no sign: there a deduction is negative, as ADP sends it
+      // Benefits and Retirement as sizes, like the sums below; in any other category money paid to you (a
+      // reimbursement) has the other sign than money taken
       const sized = /^(benefits|retirement)$/i.test(category);
       const line = { category: safeName(category), name: safeName(name) || safeName(category) || 'Unnamed', pretax };
-      addDeduction(out.deductions, { ...line, amount: cents(sized ? ytd : 0 - rawYtd) });
-      addDeduction(period.deductions, { ...line, amount: sized && rawYtd !== 0 ? per : cents(0 - rawPer) });
+      addDeduction(out.deductions, { ...line, amount: cents(sized ? ytd : 0 + taken.ytd * rawYtd) });
+      addDeduction(period.deductions, { ...line, amount: per });
     }
     if (!name || !ytd) return;
     if (/^taxes$/i.test(category)) {
@@ -353,12 +367,35 @@ function statementsPart(rows: unknown): Pick<WorkforceStore, 'statements'> {
   return good.length ? { statements: good } : {};
 }
 
+/**
+ * The scripts 0.1.156 and 0.1.157 kept the taxes and the pre-tax money of every paycheck with a minus (takenSigns). Over a
+ * year of pay the taxes are never below zero, so such a year is turned back. The deduction lines of that read are dropped:
+ * they mix both signs, and without them the script asks for the statements once more
+ */
+function turnedBack(wf: WorkforceStore): WorkforceStore {
+  const byYear = new Map<string, { gross: number; taxes: number }>();
+  (wf.statements ?? []).forEach((s) => {
+    const sum = byYear.get(s.payDate.slice(0, 4)) ?? { gross: 0, taxes: 0 };
+    byYear.set(s.payDate.slice(0, 4), { gross: sum.gross + s.gross, taxes: Object.keys(s.taxes).reduce((n, name) => n + s.taxes[name]!, sum.taxes) });
+  });
+  const wrong = (day: string): boolean => { const sum = byYear.get(day.slice(0, 4)); return !!sum && sum.gross > 0 && sum.taxes < 0; };
+  if (!(wf.statements ?? []).some((s) => wrong(s.payDate))) return wf;
+  const back = (n: number): number => cents(0 - n);
+  return {
+    ...wf,
+    years: wf.years.map(({ deductions: _deductions, ...y }) => y),
+    statements: wf.statements!.map(({ deductions, ...s }) => (wrong(s.payDate)
+      ? { ...s, pretax401k: back(s.pretax401k), otherPretax: back(s.otherPretax), taxes: Object.fromEntries(Object.keys(s.taxes).map((name) => [name, back(s.taxes[name]!)])) }
+      : { ...s, ...(deductions ? { deductions } : {}) })),
+  };
+}
+
 /** the stored copy back: well formed or null */
 export function parseWorkforceStore(raw: unknown): WorkforceStore | null {
   try {
     const s = obj(typeof raw === 'string' ? JSON.parse(raw) : raw);
     if (!s || s.version !== 1 || typeof s.at !== 'string' || !Array.isArray(s.years) || !Array.isArray(s.w2)) return null;
-    return { version: 1, at: s.at, years: s.years.filter((y) => /^\d{4}$/.test(text(obj(y)?.year))) as PayYear[], w2: s.w2.filter((w) => /^\d{4}$/.test(text(obj(w)?.year))) as W2[], ...statementsPart(s.statements) };
+    return turnedBack({ version: 1, at: s.at, years: s.years.filter((y) => /^\d{4}$/.test(text(obj(y)?.year))) as PayYear[], w2: s.w2.filter((w) => /^\d{4}$/.test(text(obj(w)?.year))) as W2[], ...statementsPart(s.statements) });
   } catch {
     return null;
   }
@@ -386,7 +423,7 @@ export function workforceFromRows(pay: readonly PayYear[], w2: readonly W2[], at
   const withLines = <T extends object>(x: T, k: string): T => (lines.has(k) ? { ...x, deductions: lines.get(k)! } : x);
   const years = pay.filter((y) => /^\d{4}$/.test(y.year)).map((y) => withLines({ ...y, taxes: y.taxes ?? {} }, y.year)).sort((a, b) => (a.year < b.year ? 1 : -1));
   if (!years.length) return null;
-  return { version: 1, at, years, w2: w2.filter((w) => /^\d{4}$/.test(w.year)).slice(), ...statementsPart(statements.map((s) => withLines(s, `${s.payDate}|${s.order}`))) };
+  return turnedBack({ version: 1, at, years, w2: w2.filter((w) => /^\d{4}$/.test(w.year)).slice(), ...statementsPart(statements.map((s) => withLines(s, `${s.payDate}|${s.order}`))) });
 }
 
 /** the pay of one tax year, or null */
