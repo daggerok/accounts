@@ -47,12 +47,16 @@ test('the page: totals line, the Trader+ columns, a chevron opens the lots, time
   expect(q('[data-closed-long]')?.textContent).toBe('+$32.25');
   expect(q('[data-closed-total]')?.className).toContain('gain');
   // the typed head: the name of each column comes first, its filter box (with the type badge) after it
-  const names = ['Symbol', 'Description', 'Quantity', '$ Cost', '$ Proceeds', '$ Short-term G/L', '$ Long-term G/L', '$ Total G/L', 'Avg Cost', 'Avg Proceeds', 'Account'];
+  const names = ['Symbol', 'Description', 'Quantity', '$ Cost', '$ Proceeds', '$ Short-term G/L', '$ Long-term G/L', '$ Total G/L', '% Total G/L', 'Avg Cost', 'Avg Proceeds', 'Account'];
   const heads = Array.from(document.querySelectorAll('[data-closed-table] thead tr:first-child th'));
-  expect(heads.map((th) => th.getAttribute('data-col'))).toEqual(['symbol', 'description', 'quantity', 'cost', 'proceeds', 'shortTerm', 'longTerm', 'total', 'avgCost', 'avgProceeds', 'account']);
+  expect(heads.map((th) => th.getAttribute('data-col'))).toEqual(['symbol', 'description', 'quantity', 'cost', 'proceeds', 'shortTerm', 'longTerm', 'total', 'totalPercent', 'avgCost', 'avgProceeds', 'account']);
   heads.forEach((th, i) => expect(th.textContent!.startsWith(names[i]!)).toBe(true));
   expect(q('[data-realized-row="CCCC"]')!.textContent).toContain('Demo ROTH IRA *2222');
   expect(q('[data-closed-totals]')!.textContent).toContain('$190.00');
+  const chips = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Stocks')!;
+  expect(chips.compareDocumentPosition(q('[data-closed-export]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // Export is the last at the right end
+  expect(q('[data-closed-totals]')!.textContent).toContain('+19.87%');
+  expect(document.querySelectorAll('[data-closed-totals] td').length).toBe(names.length);
   expect(document.querySelectorAll('[data-closed-lots]').length).toBe(0);
   // several rows open at once; Date Sold newest first with its arrow; the X closes one
   await act(async () => { q('[data-realized-row="AAAA"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });

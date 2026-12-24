@@ -27,8 +27,8 @@ const COLS = (): (TypedColumn<LotRow> & HeadColumn)[] => rightCols(['quantity', 
   { key: 'proceeds', label: t('$ Proceeds'), hint: t('What the shares of the lot brought'), text: (l) => usd(l.proceeds), value: (l) => l.proceeds },
   { key: 'shortTerm', label: t('$ Short-term G/L'), hint: t('Gain or loss of the lot when held a year or less'), text: (l) => usd(gain(l, 'short')), value: (l) => gain(l, 'short') },
   { key: 'longTerm', label: t('$ Long-term G/L'), hint: t('Gain or loss of the lot when held more than a year'), text: (l) => usd(gain(l, 'long')), value: (l) => gain(l, 'long') },
-  { key: 'avgCost', label: t('Avg Cost'), hint: t('The cost of a share of the lot'), text: (l) => orNull(l.costPerShare), value: (l) => l.costPerShare },
-  { key: 'avgProceeds', label: t('Avg Proceeds'), hint: t('The price a share of the lot sold for'), text: (l) => orNull(l.proceedsPerShare), value: (l) => l.proceedsPerShare },
+  { key: 'avgCost', label: t('Avg Cost'), hint: t('Per share: the price you bought one share of the lot for'), text: (l) => orNull(l.costPerShare), value: (l) => l.costPerShare },
+  { key: 'avgProceeds', label: t('Avg Proceeds'), hint: t('Per share: the price you sold one share of the lot for'), text: (l) => orNull(l.proceedsPerShare), value: (l) => l.proceedsPerShare },
 ]);
 export function ClosedLots({ row, onClose }: { row: ClosedRow; onClose: () => void }) {
   const cols = useMemoWords(COLS, []);
