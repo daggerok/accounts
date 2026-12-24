@@ -1,16 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { rightCols } from '../app/head-align';
 import { choicesOf } from '../../shared/choice-filter';
 import type { TypedColumn } from '../../shared/typed-columns';
 import { closedTotals, type ClosedRow } from '../app/closed-trader';
 import { DASH, qty, tone, usd } from '../app/format';
-import { lang, t } from '../app/i18n';
+import { t } from '../app/i18n';
 import { ClosedLots } from './ClosedLots';
 import { NoMatch, TypedHead, type HeadColumn } from './TypedHead';
-import { useStore } from './useStore';
 import { useTypedTable } from './useTypedTable';
 import { ZOOM_HEAD } from './ZoomTable';
 import { TickerText } from './TickerText';
+import { useMemoWords } from './memoWords';
 
 // The table of Closed in the order of Trader+ Closed Positions, drawn like the other tables of the app (owner 2026-12-19:
 // "why did you do a different ux ui style for Closed"): the typed head of Positions and Interest (sort by a click, a
@@ -40,8 +40,7 @@ const COLS = (rows: ClosedRow[]): (TypedColumn<ClosedRow> & HeadColumn)[] => rig
 export function ClosedTable({ rows }: { rows: ClosedRow[] }) {
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const flip = (key: string): void => setOpen((s) => { const n = new Set(s); if (n.has(key)) n.delete(key); else n.add(key); return n; });
-  const language = useStore(lang); // the head names follow the language chosen while the page is open
-  const cols = useMemo(() => COLS(rows), [rows, language]);
+  const cols = useMemoWords(() => COLS(rows), [rows]);
   const table = useTypedTable(cols, rows);
   const sums = closedTotals(table.rows);
   return (

@@ -15,7 +15,7 @@ import { NOTICE_KEY, NOTICE_LOG_KEY, NOTIFY_KEY } from '../shared/notice';
 import { GOOGLE_KEY, handoffSheet } from './sheets-gm';
 import { PIN_KEY, idTail } from './pin';
 import { focusBackDue, type Login } from './signin';
-import { VERSION, LOGIN_KEY, AUTO_KEY, PRINTS_KEY, RESUME_KEY, REFUSED_KEY, ADP_LOGIN_KEY, ADP_AUTO_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, ADP_OPENED_KEY, PANEL_KEY, ADP_TAB_KEY, FIDELITY_OPENED_KEY, VIEWER_SEEN_KEY, FOCUS_BACK_KEY, WORKFORCE_COMMAND_KEY, ADP_LIFE_KEY, WORKFORCE_LIFE_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, KEYS, tabSeen, openFidelityTab, openAdpTab, watchPauses, CONTRACT_KEY, pinFor, loginHooks } from './common';
+import { VERSION, LOGIN_KEY, AUTO_KEY, PRINTS_KEY, RESUME_KEY, REFUSED_KEY, ADP_LOGIN_KEY, ADP_AUTO_KEY, ADP_REFUSED_KEY, ADP_COMMAND_KEY, ADP_OPENED_KEY, PANEL_KEY, LANG_KEY, ADP_TAB_KEY, FIDELITY_OPENED_KEY, VIEWER_SEEN_KEY, FOCUS_BACK_KEY, WORKFORCE_COMMAND_KEY, ADP_LIFE_KEY, WORKFORCE_LIFE_KEY, MYKPLAN_SIGNED_KEY, WORKFORCE_SSO_KEY, ADP_DOWN_KEY, ADP_DOWN_NOTICED_KEY, KEYS, tabSeen, openFidelityTab, openAdpTab, watchPauses, CONTRACT_KEY, pinFor, loginHooks } from './common';
 
 
 // Viewer page (GitHub Pages or the dev server): mark the page and hand over the data, now and on every change
@@ -121,6 +121,8 @@ export function onViewer(): void {
       postLogins();
     }
     if (m.type === 'accounts:panel-set') gmSet(PANEL_KEY, m.on);
+    // the language of this viewer, for the panels on the sites (badge.ts)
+    if (m.type === 'accounts:lang' && fromThisPage(e) && gmGet<string>(LANG_KEY, 'en') !== m.lang) gmSet(LANG_KEY, m.lang);
     // the held stocks and ETFs no published feed has: the daily price history run asks for them too, and only for what is
     // held (ranges-sync.ts rangeSymbols), so a list from another page asks for nothing more. Only this page itself
     if (m.type === 'accounts:feedless' && fromThisPage(e)) gmSet(FEEDLESS_KEY, m.symbols);

@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 import { rightCols } from '../app/head-align';
-import { memo, useMemo } from 'react';
+import { useMemo } from 'react';
 import type { Account, Dataset } from '../../shared/model';
 import type { TxnStore } from '../../shared/transactions';
 import type { TypedColumn } from '../../shared/typed-columns';
@@ -9,7 +9,7 @@ import { closes } from '../app/data';
 import { positionsIn } from '../app/derive';
 import { DIP_WINDOWS, dipBars, dipRows, withAllocation, type DipRow, type DipWindow } from '../app/dip';
 import { signedPct, tone, usd } from '../app/format';
-import { lang, t } from '../app/i18n';
+import { t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
 import { trCloseOn, trIndex, trSeries } from '../app/total-return';
 import { animate } from './animate';
@@ -23,6 +23,7 @@ import { TickerButton } from './TickerButton';
 import type { HeadColumn } from './TypedHead';
 import { usePrefs, useStore } from './useStore';
 import { ZoomTable } from './ZoomTable';
+import { memoWords, useMemoWords } from './memoWords';
 
 // The Find the Dip page (owner 2026-12-21, after Snowball): the held securities against their moving average of the daily
 // close, the lowest first, and a searchable table of the price against the 10, 50, 100 and 200 day averages. The closes
@@ -37,8 +38,7 @@ const DIP_COLS = (): Col[] => rightCols(['price', ...DIP_WINDOWS.map((w) => `vs$
   ...DIP_WINDOWS.map((w): Col => ({ key: `vs${w}`, label: t('Current vs {n}D SMA', { n: w }), text: (r) => signedPct(r.vs[w]), value: (r) => r.vs[w] })),
 ]);const tip = (r: DipRow & { pct: number }, w: DipWindow): string => [r.description || r.symbol, `${t('Current price')}: ${usd(r.price)}`, `${t('Average price')}: ${usd(r.sma[w])}`, `${t('Current vs average')}: ${signedPct(r.pct)}`].join('\n');
 
-export const FindTheDip = memo(function FindTheDip({ ds, accounts, store }: { ds: Dataset; accounts: Account[]; store: TxnStore | null }) {
-  const language = useStore(lang);
+export const FindTheDip = memoWords(function FindTheDip({ ds, accounts, store }: { ds: Dataset; accounts: Account[]; store: TxnStore | null }) {
   const pr = usePrefs('allocTab');
   const stored = useStore(closes);
   const save = (key: string) => (v: string) => animate(() => setPrefs({ allocTab: { ...prefs.get().allocTab, [key]: v } }));
@@ -51,7 +51,7 @@ export const FindTheDip = memo(function FindTheDip({ ds, accounts, store }: { ds
   const all = useMemo(() => dipRows(ps, (s) => (closeOf.trusted?.(s) === false ? undefined : trSeries(stored, s))), [ps, stored, closeOf]);
   const rows = useMemo(() => withAllocation(all, hide), [all, hide]);
   const bars = useMemo(() => dipBars(rows, window), [rows, window]);
-  const cols = useMemo(() => DIP_COLS(), [language]);
+  const cols = useMemoWords(() => DIP_COLS(), []);
   const top = bars.reduce((m, b) => Math.max(m, Math.abs(b.pct)), 0) || 1;
   const noCloses = t('Needs the daily closes: update the script (the button in the navbar), then open Fidelity once');
   const switchHide = <Switch checked={hide} onChange={(on) => save('dip-hide')(on ? 'on' : 'off')} className="whitespace-nowrap text-xs font-medium text-slate-600 dark:text-slate-300" trackClassName={hide ? 'text-brand' : ''}>{t('Hide no allocation')}</Switch>;

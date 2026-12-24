@@ -4,7 +4,7 @@
 // deposits (app/tr-check.ts trCheck); ⤢ shows each account's parts, its closed holdings, the tickers with no number, the
 // cost basis check and the bridge from Total G/L to Total return (trBridge). An account whose All row is off marks its
 // TR cells on Positions with ≈
-import { Fragment, memo, useMemo } from 'react';
+import { Fragment, useMemo } from 'react';
 import type { Account, Dataset } from '../../shared/model';
 import { periodLabel } from '../../shared/history';
 import { closes, transactions } from '../app/data';
@@ -21,6 +21,7 @@ import { CheckLine } from './HowCheck';
 import { Empty } from './Empty';
 import { MoneyCell } from './MoneyCell';
 import { useStore } from './useStore';
+import { memoWords } from './memoWords';
 
 const spanName = (s: TrCheckSpan): string => (s === 'All' ? t('All') : periodLabel(s));
 const MISSING_WHY = (): Record<TrMissingWhy, string> => ({
@@ -60,7 +61,7 @@ function DiffCell({ r }: { r: TrCheckRow }) {
 
 const name = (a: Account) => <AccountName name={a.name} mask={maskAccount(a.number)} hint={[a.number, a.group, a.type].filter(Boolean).join(' · ')} />;
 
-export const TrCheck = memo(function TrCheck({ ds, accounts, pulse }: { ds: Dataset; accounts: Account[]; pulse?: PulseMark }) {
+export const TrCheck = memoWords(function TrCheck({ ds, accounts, pulse }: { ds: Dataset; accounts: Account[]; pulse?: PulseMark }) {
   const inputs = useInputs(ds);
   const checks = useMemo(() => (inputs ? accounts.map((account) => ({ account, rows: TR_CHECK_SPANS.map((span) => trCheck({ account, positions: ds.positions, index: inputs.index, rows: inputs.rows, history: ds.history, perf: ds.performance, core: inputs.core, span, today: inputs.today, closeOn: inputs.closeOn })) })) : []),
     [inputs, accounts, ds.positions, ds.history, ds.performance]);

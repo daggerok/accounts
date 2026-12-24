@@ -1,11 +1,11 @@
 /// <reference lib="esnext" />
-import { useMemo } from 'react';
 import type { FilterGroupNode } from '../../shared/filter-tree';
 import type { Kind } from '../app/derive';
-import { lang, t } from '../app/i18n';
+import { t } from '../app/i18n';
 import { countTree, noDataLines, screenUniverse } from '../app/screen-universe';
 import { columnLabel } from './position-cols';
 import { useStore } from './useStore';
+import { useMemoWords } from './memoWords';
 
 // How many securities a screen lists (plan composable-screener, step 1): counted on the rows Positions publishes
 // (app/screen-universe.ts), so exactly the rows of the table, narrowed by the Funds and Stocks of the Positions head card
@@ -13,8 +13,7 @@ import { useStore } from './useStore';
 // While another page is shown there is nothing to count on, and the line says so (owner 2026-12-16: it stays Positions-only)
 export function MatchCounter({ tree, kind }: { tree: FilterGroupNode; kind: Kind }) {
   const u = useStore(screenUniverse);
-  const language = useStore(lang); // the column titles of the missing data follow the language
-  const count = useMemo(() => (u ? countTree(tree, u, columnLabel, kind) : null), [tree, u, kind, language]);
+  const count = useMemoWords(() => (u ? countTree(tree, u, columnLabel, kind) : null), [tree, u, kind]);
   if (!count) return <div className="text-xs text-muted" data-matches>{t('Matches: open Positions to count')}</div>;
   const noData = [t('No data: a rule could not be checked, so neither it nor its ! lists the security')]
     .concat(noDataLines(count, (n) => t('and {n} more', { n }))).join('\n');

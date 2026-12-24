@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-import { memo, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Account, Dataset } from '../../shared/model';
 import { addDays } from '../../shared/dates';
 import type { TxnStore } from '../../shared/transactions';
@@ -22,6 +22,7 @@ import { Stepper } from './Stepper';
 import { TickerButton } from './TickerButton';
 import { usePrefs, useStore } from './useStore';
 import { useTypedTable } from './useTypedTable';
+import { memoWords, useMemoWords } from './memoWords';
 
 // The Dividend calendar page (owner 2026-12-21, after Snowball): a year of dividends by month, split by status, and a
 // month as a calendar or a list. Everything comes from app/dividend-calendar.ts, which uses only what the app already
@@ -56,7 +57,7 @@ const LIST_COLS = (): DataColumn<CalPayment>[] => [
 /** the payments of the month as the app's table */
 function PaymentList({ rows }: { rows: CalPayment[] }) {
   const language = useStore(lang);
-  const cols = useMemo(() => LIST_COLS(), [language]);
+  const cols = useMemoWords(() => LIST_COLS(), [language]);
   return <DataTable name="cal-list" cols={cols} table={useTypedTable(cols, rows, null, 'calendar')} keyOf={(p) => `${p.date}${p.symbol}${p.status}`} />;
 }
 
@@ -106,7 +107,7 @@ function Tile({ p }: { p: CalPayment }) {
   );
 }
 
-export const DividendCalendar = memo(function DividendCalendar({ ds, accounts, store, today }: { ds: Dataset; accounts: Account[]; store: TxnStore | null; today: string }) {
+export const DividendCalendar = memoWords(function DividendCalendar({ ds, accounts, store, today }: { ds: Dataset; accounts: Account[]; store: TxnStore | null; today: string }) {
   const language = useStore(lang);
   const pr = usePrefs('allocTab');
   const save = (key: string) => (v: string) => animate(() => setPrefs({ allocTab: { ...prefs.get().allocTab, [key]: v } }));

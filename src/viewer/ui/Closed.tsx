@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-import { memo, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { Account, Position } from '../../shared/model';
 import { realized } from '../app/data';
 import { securityKinds } from '../app/activity';
@@ -16,13 +16,14 @@ import { SCRIPT_WITH_REALIZED } from './realized-parts';
 import { Z } from './layers';
 import { useFill } from './useFill';
 import { usePrefs, useStore } from './useStore';
+import { memoWords } from './memoWords';
 
 // The Closed page (owner 2026-12-19: "similar to what we have in Fidelity Trader+ for closed positions", then "like screen
 // X"): a head card with the totals line, a search box, the Timeframe dropdown and Export, then the table of one row per
 // account and symbol with its lots under a chevron (ui/ClosedTable.tsx), the Totals row at the bottom. The rows are the
 // sums of the lots sold inside the timeframe (app/closed-trader.ts) over the accounts the navbar shows, so the account
 // choice of Trader+ is the navbar's own. Its own saved timeframe (closedFrame, closedFrom, closedTo), apart from Taxes
-export const Closed = memo(function Closed({ accounts, positions, today }: { accounts: Account[]; positions: ReadonlyArray<Position>; today: string }) {
+export const Closed = memoWords(function Closed({ accounts, positions, today }: { accounts: Account[]; positions: ReadonlyArray<Position>; today: string }) {
   useStore(lang); // the words follow the language chosen while the page is open (the page is memoised)
   const store = useStore(realized);
   const pr = usePrefs('closedFrame', 'closedFrom', 'closedTo', 'closedOf');

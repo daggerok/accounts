@@ -177,6 +177,7 @@ Live: https://daggerok.github.io/accounts/
 
 **Settings and Guide**
 - Theme, language, text size, color palette, 👀 and 🔔 switches
+- 🇺🇸 🇷🇺 switches every text at once: pages, tooltips, notices, reasons of a failed read or filter, the Script audit, and the script's panel on Fidelity and ADP. Names, sectors, payment frequencies and other values stay as Fidelity and the data repositories write them
 - 🔔 notifications as popups in the viewer, with a map of all notices
 - Script audit: what the script did last, per action and account
 - Encrypted export and import of your setup to another browser or phone
@@ -293,6 +294,7 @@ Live: https://daggerok.github.io/accounts/
 
 **Настройки и Гайд**
 - Тема, язык, размер текста, палитра, переключатели 👀 и 🔔
+- 🇺🇸 🇷🇺 переключает сразу все тексты: страницы, подсказки, уведомления, причины неудачного чтения или фильтра, журнал скрипта и панель скрипта на Fidelity и ADP. Названия, секторы, частота выплат и другие значения остаются такими, как их пишут Fidelity и репозитории данных
 - 🔔 уведомления всплывающими окнами в странице, с картой всех уведомлений
 - Script audit: что скрипт сделал последним, по действиям и счетам
 - Зашифрованный экспорт и импорт настроек в другой браузер или на телефон

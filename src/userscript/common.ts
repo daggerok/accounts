@@ -55,6 +55,8 @@ export const ADP_OPENED_KEY = 'accounts.adpOpenedAt'; // when the viewer last op
 export const ADP_RELOAD_KEY = 'accounts.adpReload'; // { at }: the tab reloaded for a read of the viewer, read after the load
 // the script's panel on the sites: open or minimized (false, the default), one switch for every tab and the viewer
 export const PANEL_KEY = 'accounts.panelOpen';
+/** the language of the viewer ('en' or 'ru'), as it last handed it over: the panels speak it */
+export const LANG_KEY = 'accounts.panelLang';
 // an open mykplan tab says so every minute (ms of its last beat): 👀 opens one only when none is open
 export const ADP_TAB_KEY = 'accounts.adpTabSeen';
 // the same for Fidelity (owner 2026-12-01: after a reload only the 401k tab came back): a Fidelity tab of the script beats,
@@ -92,7 +94,7 @@ export const ADP_DOWN_KEY = 'accounts.adpDownUntil';
 export const ADP_DOWN_NOTICED_KEY = 'accounts.adpDownNoticed';
 export const ADP_SORRY_LEFT_KEY = 'accounts.adpSorryLeftAt';
 export const ADP_TAB_FRESH_MS = 150_000;
-export function panelHooks(): PanelHooks { return { open: () => gmGet<boolean>(PANEL_KEY, false) === true, setOpen: (on) => gmSet(PANEL_KEY, on) }; }
+export function panelHooks(): PanelHooks { return { open: () => gmGet<boolean>(PANEL_KEY, false) === true, setOpen: (on) => gmSet(PANEL_KEY, on), russian: () => gmGet<string>(LANG_KEY, 'en') === 'ru', onLanguage: (fn) => gmWatch(LANG_KEY, fn) }; }
 export function followPanel(badge: Badge): void { gmWatch(PANEL_KEY, (v) => badge.panelOpen(v === true)); }
 // the keys of each sign-in: Fidelity's and ADP's never mix
 export type Site = 'fidelity' | 'adp';

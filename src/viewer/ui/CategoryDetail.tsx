@@ -1,7 +1,6 @@
 /// <reference lib="esnext" />
-import { useMemo } from 'react';
 import type { MemberRow } from '../app/categories';
-import { lang, t } from '../app/i18n';
+import { t } from '../app/i18n';
 import { allocationCols } from './allocation-cols';
 import { Card } from './Card';
 import { CategoryBack } from './CategoryBack';
@@ -12,8 +11,8 @@ import { Empty } from './Empty';
 import { ExportButton } from './ExportButton';
 import { HoldingsDonut } from './HoldingsDonut';
 import { TickerText } from './TickerText';
-import { useStore } from './useStore';
 import { useTypedTable } from './useTypedTable';
+import { useMemoWords } from './memoWords';
 
 // One category of the Categories page opened (owner 2026-12-21, after Snowball): the category's name (owner 2026-12-22, no
 // "Portfolio /") with a Back button on both cards (owner 2026-12-22), the donut over the category's securities and a row each: ticker, shares, Value over Invested, Gain and the
@@ -35,14 +34,13 @@ export function CategoryDetail({ name, rows, onBack, onExport }: { name: string;
 }
 
 function MemberTable({ rows }: { rows: MemberRow[] }) {
-  const language = useStore(lang);
-  const cols = useMemo((): DataColumn<MemberRow>[] => {
+  const cols = useMemoWords((): DataColumn<MemberRow>[] => {
     const colorOf = sliceColors(rows.map((r) => ({ name: r.symbol, value: r.value, pct: r.pct })), t('Other'));
     return [
       { key: 'symbol', label: t('Symbol'), text: (r) => `${r.symbol} ${r.description}`.trim(), cell: (r) => <><span className="font-medium"><TickerText symbol={r.symbol} /></span><span className="block max-w-[14rem] truncate text-xs text-muted">{r.description}</span></> },
       { key: 'shares', label: t('Shares'), text: (r) => (r.quantity === null ? '--' : r.quantity.toLocaleString('en-US', { maximumFractionDigits: 4 })), value: (r) => r.quantity ?? undefined, right: true },
       ...allocationCols((r: MemberRow) => colorOf(r.symbol)),
     ];
-  }, [rows, language]);
+  }, [rows]);
   return <DataTable name="category-table" cols={cols} table={useTypedTable(cols, rows, null, 'category')} keyOf={(r) => r.symbol} />;
 }

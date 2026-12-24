@@ -84,3 +84,32 @@ test('panel: actions, opens minimized, the login only masked, no login form', as
   badge.askSheet(null);
   expect(q('[data-sheet-ask]').hidden).toBe(true);
 });
+
+test('the panel speaks the language of the viewer and says every line again when it changes', async () => {
+  const { mountBadge } = await import('./badge');
+  const attach = Element.prototype.attachShadow;
+  let caught: ShadowRoot | null = null;
+  Element.prototype.attachShadow = function (this: Element, init: ShadowRootInit) { caught = attach.call(this, init); return caught; };
+  let russian = false;
+  let changed = (): void => undefined;
+  const badge = mountBadge('9.9.9', () => undefined, { saved: () => null, auto: () => true }, 'fidelity', { open: () => true, setOpen: () => undefined, russian: () => russian, onLanguage: (fn) => { changed = fn; } });
+  Element.prototype.attachShadow = attach;
+  const root = caught! as ShadowRoot;
+  const words = (): string => Array.from(root.querySelectorAll<HTMLElement>('.b, .b [title], .mini')).flatMap((e) => [e.title, e.classList.contains('b') ? e.textContent ?? '' : '']).join(' ');
+  badge.watching(true);
+  badge.notifying(true);
+  badge.status('read: 3 accounts, 10 positions\n!sheets: nothing new');
+  badge.sheets('sheets: waiting for ☁️ in the viewer (it hands over the Google sign-in)');
+  badge.askSheet({ tail: '…bbbbbb', current: '…aaaaaa', declined: false });
+  expect(words()).toContain('read: 3 accounts, 10 positions');
+  expect(words()).not.toMatch(/[А-Яа-я]/);
+  russian = true;
+  changed();
+  expect(words()).toContain('прочитано: счетов: 3, позиций: 10');
+  // only names are left in English
+  expect(words().match(/[A-Za-z]{2,}/g)!.filter((w) => !/^(accounts|JSON|Positions|Google|Fidelity|bbbbbb|aaaaaa)$/.test(w))).toEqual([]);
+  russian = false;
+  changed();
+  expect(words()).toContain('Write your data to spreadsheet …bbbbbb?');
+  expect(words()).not.toMatch(/[А-Яа-я]/);
+});

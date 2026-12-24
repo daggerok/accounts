@@ -274,14 +274,15 @@ export const OUTAGE_NOTICE_GAP_MS = 60 * 60 * 1000;
 /**
  * The lines of a notice as text, one item a line. `tr`: the line of a key in the reader's language (the viewer passes
  * its t; none = English, the key itself); numbers are grouped the way `locale` writes them (1,090 or 1 090); a line
- * with forms "one|few|many" (Russian) takes the form of its `n` by `plural`
+ * with forms "one|few|many" (Russian) takes the form of its `n` by `plural`; `message`: the reason of a failure in the
+ * reader's language (shared/messages)
  */
-export function lines(words: readonly Word[], tr: (key: string) => string = (key) => key, locale = 'en-US', plural: (n: number) => number = () => 0): string[] {
+export function lines(words: readonly Word[], tr: (key: string) => string = (key) => key, locale = 'en-US', plural: (n: number) => number = () => 0, message: (line: string) => string = (m) => m): string[] {
   return words.map((w) => {
     let out = tr(w.key);
     const params = w.params ?? {};
     if (out.includes('|') && typeof params.n === 'number') out = out.split('|')[plural(params.n)] ?? out;
-    Object.keys(params).forEach((k) => { const v = params[k]!; out = out.split(`{${k}}`).join(typeof v === 'number' ? v.toLocaleString(locale) : v); });
+    Object.keys(params).forEach((k) => { const v = params[k]!; out = out.split(`{${k}}`).join(typeof v === 'number' ? v.toLocaleString(locale) : k === 'error' ? message(v) : v); });
     return out;
   });
 }

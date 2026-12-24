@@ -70,6 +70,7 @@ export function forgetSharedToken(storage: TokenStorage | undefined = globalThis
 }
 
 // `checked`: when the script last looked at each set (fidelity_updates checked_at or updated_at, review FT3), from the last check
+// `error`: a finished English message, said in the language where it is drawn (shared/messages)
 interface SheetsState { connected: boolean; busy: boolean; log: string[]; lastWritten: string | null; error: string | null; checked: Partial<Record<DataSet, string>> }
 export const sheets = createStore<SheetsState>({ connected: false, busy: false, log: [], lastWritten: null, error: null, checked: {} });
 // the check times of the sets into the store, only when they changed (the As of line reads them)
@@ -102,7 +103,7 @@ function renewOnNextGesture(doc: Document = document): void {
     armed = false;
     if (!sheets.get().connected) return;
     void auth.get(true).then(handOff, (err: unknown) => {
-      sheets.set((st) => ({ ...st, connected: false, error: t('could not renew the Google token: {error}; press ☁️', { error: err instanceof Error ? err.message : String(err) }) }));
+      sheets.set((st) => ({ ...st, connected: false, error: `could not renew the Google token: ${err instanceof Error ? err.message : String(err)}; press ☁️` }));
     });
   };
   doc.addEventListener('pointerdown', go, true);
@@ -170,8 +171,8 @@ export function disconnectGoogle(): void {
 // a failed Sheets read: a lost sign-in turns ☁️ back on; anything else (offline) only shows, the next good check clears it
 function readFailed(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err);
-  if (authFailed(err)) sheets.set((s) => ({ ...s, busy: false, connected: false, error: t('Google sign-in needed: {error}; press ☁️', { error: msg }) }));
-  else sheets.set((s) => ({ ...s, busy: false, error: t('could not read the sheet: {error}', { error: msg }) }));
+  if (authFailed(err)) sheets.set((s) => ({ ...s, busy: false, connected: false, error: `Google sign-in needed: ${msg}; press ☁️` }));
+  else sheets.set((s) => ({ ...s, busy: false, error: `could not read the sheet: ${msg}` }));
   return msg;
 }
 

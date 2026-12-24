@@ -1,16 +1,15 @@
 /// <reference lib="esnext" />
-import { useMemo } from 'react';
 import type { SoldRow, SoldView } from '../app/sold-holdings';
 import { signedUsd, siteDate, usd } from '../app/format';
-import { lang, t } from '../app/i18n';
+import { t } from '../app/i18n';
 import { sum } from '../app/derive';
 import { DataTable, type DataColumn } from './DataTable';
 import { Empty } from './Empty';
 import { GainLoss } from './GainLoss';
 import { SCRIPT_WITH_REALIZED } from './realized-parts';
-import { useStore } from './useStore';
 import { useTypedTable } from './useTypedTable';
 import { TickerText } from './TickerText';
+import { useMemoWords } from './memoWords';
 
 // The securities sold in full under the map of Holdings performance (app/sold-holdings.ts), shown by Display sold: a list,
 // because a sold security has no value now and so no area on the map. Gain comes right after the name: in the half-width card
@@ -24,8 +23,7 @@ const COLS = (): DataColumn<SoldRow>[] => [
 ];
 
 export function SoldHoldings({ view, read }: { view: SoldView; read: boolean }) {
-  const language = useStore(lang);
-  const cols = useMemo(() => COLS(), [language]);
+  const cols = useMemoWords(() => COLS(), []);
   const table = useTypedTable(cols, view.rows, null, 'growth-sold');
   const gain = sum(view.rows, (r) => r.gain);
   const cost = sum(view.rows, (r) => r.cost);

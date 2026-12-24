@@ -16,6 +16,7 @@ import type { HeadColumn } from './TypedHead';
 import { ZOOM_HEAD, ZoomTable } from './ZoomTable';
 import { maskAccount, qty, signedQty, signedUsd, siteDate, usd } from '../app/format';
 import { TickerButton } from './TickerButton';
+import { useMemoWords } from './memoWords';
 
 // the big ex-dividend table (owner 2026-11-24: every value on one line, wide, easy to read): the total on top, one row
 // per symbol, and when it sits in several accounts one line per account under it, named, in the Accounts card order;
@@ -43,8 +44,8 @@ export function DividendsTable({ rows, ps, accounts }: { rows: Upcoming[]; ps: P
   const bySymbol = useMemo(() => securitiesBySymbol(ps), [ps]);
   const taxOf = useSymbolTax(accounts, ps);
   const sideOf = useTaxSide();
-  const all = useMemo(() => rows.map((u): DivRow => { const parts = payoutParts(bySymbol, accounts, u); return { u, parts, drip: symbolDrip(parts), one: parts.length === 1 ? parts[0]!.account : null, tax: taxOf(u) }; }), [rows, bySymbol, accounts, taxOf]);
-  const cols = useMemo(() => DIV_COLS(all), [all]);
+  const all = useMemoWords(() => rows.map((u): DivRow => { const parts = payoutParts(bySymbol, accounts, u); return { u, parts, drip: symbolDrip(parts), one: parts.length === 1 ? parts[0]!.account : null, tax: taxOf(u) }; }), [rows, bySymbol, accounts, taxOf]);
+  const cols = useMemoWords(() => DIV_COLS(all), [all]);
   // its cells are padded wider than the other ⤢ tables (px-3), the head too, and the head stays on top while it scrolls
   return (
     <ZoomTable cols={cols} rows={all} name="dividends-table" className="w-full whitespace-nowrap text-sm [&_td]:px-3 [&_td]:py-1.5"

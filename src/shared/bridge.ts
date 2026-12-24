@@ -49,6 +49,8 @@ export type ViewerMessage =
   | { type: 'accounts:watch-set'; on: boolean }
   | { type: 'accounts:notify-set'; on: boolean }
   | { type: 'accounts:panel-set'; on: boolean }
+  // the language of the viewer: the script's panels speak it too (owner 2026-12-23)
+  | { type: 'accounts:lang'; lang: 'en' | 'ru' }
   | { type: 'accounts:login-set'; site: LoginSite; user: string; pass: string }
   | { type: 'accounts:login-forget'; site: LoginSite }
   | { type: 'accounts:login-auto'; site: LoginSite; on: boolean }
@@ -143,6 +145,7 @@ export function readViewerMessage(data: unknown): ViewerMessage | null {
     // an empty user or password passes the check: the script saves nothing then, but still answers with the logins
     case 'accounts:login-set': return isSite(d.site) && typeof d.user === 'string' && typeof d.pass === 'string' ? { type: d.type, site: d.site, user: d.user, pass: d.pass } : null;
     case 'accounts:login-forget': return isSite(d.site) ? { type: d.type, site: d.site } : null;
+    case 'accounts:lang': return d.lang === 'en' || d.lang === 'ru' ? { type: d.type, lang: d.lang } : null;
     case 'accounts:login-auto': return isSite(d.site) && on !== null ? { type: d.type, site: d.site, on } : null;
     // symbols only, at most FEEDLESS_MAX, each a ticker's letters, digits, dot, dash or slash: anything else is refused
     case 'accounts:feedless': return Array.isArray(d.symbols) && d.symbols.length <= FEEDLESS_MAX && d.symbols.every((s) => typeof s === 'string' && TICKER.test(s)) ? { type: d.type, symbols: (d.symbols as string[]).slice().sort() } : null;

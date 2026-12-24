@@ -3,15 +3,15 @@ import { useMemo } from 'react';
 import { MAP_SCALE, TILE_LINE, TILE_PAD, tileFill, tileInk, tileLabel, tileLogo, type Tile } from '../app/growth-map';
 import { treemap } from '../app/treemap';
 import { pct, signedPct, signedUsd, usd } from '../app/format';
-import { lang, t } from '../app/i18n';
+import { t } from '../app/i18n';
 import { DataTable, type DataColumn } from './DataTable';
 import { GainLoss } from './GainLoss';
 import { useBoxHeight } from './useBoxHeight';
 import { useBoxWidth } from './useBoxWidth';
 import { builtName } from './HoldingsDonut';
-import { useStore } from './useStore';
 import { useTypedTable } from './useTypedTable';
 import { TickerText } from './TickerText';
+import { useMemoWords } from './memoWords';
 
 // The map and the list of Holdings performance (rules/reusable-components.md): a tile a holding or group, its area the
 // value, its colour the result against the +-15% scale (green profit, red loss, grey while it has none). The tile says
@@ -32,8 +32,7 @@ const LIST_COLS = (noteOf?: (x: Tile) => string): DataColumn<Tile>[] => [
 ];
 /** the tiles as the app's table */
 function TileList({ tiles, name, noteOf }: { tiles: readonly Tile[]; name: string; noteOf?: (x: Tile) => string }) {
-  const language = useStore(lang);
-  const cols = useMemo(() => LIST_COLS(noteOf), [language, noteOf]);
+  const cols = useMemoWords(() => LIST_COLS(noteOf), [noteOf]);
   const rows = useMemo(() => tiles.slice(), [tiles]);
   return <DataTable name="holdings-list" cols={cols} table={useTypedTable(cols, rows, null, name)} keyOf={(x) => x.key} />;
 }

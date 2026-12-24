@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-import { Fragment, memo, useMemo } from 'react';
+import { Fragment, useMemo } from 'react';
 import type { Account, Dataset } from '../../shared/model';
 import type { TxnStore } from '../../shared/transactions';
 import { earliestDay } from '../app/activity';
@@ -24,6 +24,7 @@ import { MonthBars } from './MonthBars';
 import { Pills } from './Pills';
 import { KindFilter } from './KindFilter';
 import { usePrefs, useStore } from './useStore';
+import { memoWords } from './memoWords';
 
 // The Dividends analytics page (owner 2026-12-21, after Snowball): yield, dividends of the year and the month, the yield
 // or the income of each holding, where the passive income comes from, how fast each holding's payments grew, the payments
@@ -36,7 +37,7 @@ const SHOWS = ['monthly', 'holding'] as const;
 type Show = (typeof SHOWS)[number];
 const showName = (s: Show): string => (s === 'monthly' ? t('Monthly') : t('By holding'));
 
-export const DivAnalytics = memo(function DivAnalytics({ ds, accounts, store, today }: { ds: Dataset; accounts: Account[]; store: TxnStore | null; today: string }) {
+export const DivAnalytics = memoWords(function DivAnalytics({ ds, accounts, store, today }: { ds: Dataset; accounts: Account[]; store: TxnStore | null; today: string }) {
   useStore(lang);
   const pr = usePrefs('allocTab');
   const pick = (key: string, items: readonly string[]) => pickTab(items, pr.allocTab[key]);

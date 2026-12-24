@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-import { memo, useMemo } from 'react';
+import { useMemo } from 'react';
 import type { Account, Dataset } from '../../shared/model';
 import { rulesFor } from '../../shared/tax-rules-2026';
 import type { TypedColumn } from '../../shared/typed-columns';
@@ -26,6 +26,7 @@ import { usePrefs, useStore } from './useStore';
 import { ZoomTable } from './ZoomTable';
 import { Placed, SummaryColumns } from './SummaryColumns';
 import { TAX_COLUMN_ENDS } from '../app/summary-columns';
+import { memoWords } from './memoWords';
 
 // Fidelity Taxes (owner 2026-12-03: "I have a buffer about [amount] but this is exactly info what I want to
 // see on line and constantly updating / calculation on my viewer"): for the year chosen and the taxable accounts of the
@@ -38,7 +39,7 @@ const SCRIPT_WITH_SUMMARY = '0.1.89';
 
 // `pay`: while the scope tree shows the Work leaf, the Total Tax Summary first (ui/TotalTax.tsx) and the ADP Workforce pay
 // of the same year as the last card (ui/PayTaxes.tsx); the reference copy of Fidelity Taxes never passes it
-export const Taxes = memo(function Taxes({ ds, accounts, pay, today }: { ds: Dataset; accounts: Account[]; pay?: boolean; today: string }) {
+export const Taxes = memoWords(function Taxes({ ds, accounts, pay, today }: { ds: Dataset; accounts: Account[]; pay?: boolean; today: string }) {
   const pr = usePrefs('taxYear');
   const h = useStore(household);
   const years = useMemo(() => taxYears(ds.taxSummary), [ds.taxSummary]);

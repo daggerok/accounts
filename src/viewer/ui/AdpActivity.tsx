@@ -2,7 +2,7 @@
 import { CardHead } from './CardHead';
 import { usePulse } from './usePulse';
 import { pulseKey } from '../app/pulse';
-import { memo, useMemo, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { adpTotals, type AdpStore } from '../../shared/adp/mykplan';
 import { adpRows, adpShown, type AdpSourceChip } from '../app/adp-sources';
 import { activityPeriods, earliestDay, inPeriod, shownActivityPeriod } from '../app/activity';
@@ -13,11 +13,12 @@ import { AdpHistoryTable } from './AdpHistoryTable';
 import { siteDate, usd } from '../app/format';
 import { useFill } from './useFill';
 import { usePrefs } from './useStore';
+import { memoWords } from './memoWords';
 
 // The ADP 401k history (owner 2026-11-30: "ADP Activity", every transaction since the beginning), from the sheet's
 // adp_mykplan_transactions: the same table as Fidelity Activity (ui/AdpHistoryTable.tsx: sort, filters, pick lists,
 // drawn a part at a time), with periods; the totals on the title's line follow the filters
-export const AdpActivity = memo(function AdpActivity({ store, hidden, today }: { store: AdpStore; hidden: readonly AdpSourceChip[]; today: string }) {
+export const AdpActivity = memoWords(function AdpActivity({ store, hidden, today }: { store: AdpStore; hidden: readonly AdpSourceChip[]; today: string }) {
   const pr = usePrefs('adpActivityPeriod');
   const box = useRef<HTMLDivElement>(null);
   const { fill } = useFill(box, undefined, 240, true);
