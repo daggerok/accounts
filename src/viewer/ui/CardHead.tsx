@@ -19,7 +19,8 @@ export function CardHead({ title, hint, lead, tools }: { title: string; hint: st
 
 /** a card's title, also drawn by a card whose head row is its table's column head (the Accounts card, ui/AccountRow.tsx)
  * and by the ⤢ window. Every title says what its card shows and how to read it (owner 2026-12-22): the themed tooltip
- * while the pointer rests on it, and on a tap or a click, which a second one or a press elsewhere closes */
+ * while the pointer rests on it, and on a tap or a click, which a second one or a press elsewhere closes (the second click
+ * of a double click, which selects a word of the title, closes nothing) */
 export function CardTitle({ title, hint, className = '' }: { title: ReactNode; hint?: string; className?: string }) {
   const { shown, show, rest, hide } = useRestTip();
   const button = useRef<HTMLButtonElement>(null);
@@ -34,7 +35,7 @@ export function CardTitle({ title, hint, className = '' }: { title: ReactNode; h
           onPointerLeave={(e) => { if (e.pointerType === 'mouse') { tapped.current = false; hide(); } }}
           onFocus={() => { if (document.documentElement.hasAttribute('data-keys')) show(); }}
           onBlur={() => { tapped.current = false; hide(); }}
-          onClick={() => { tapped.current = !tapped.current; if (tapped.current) show(); else hide(); }}>{title}</button>
+          onClick={(e) => { if (e.detail > 1) return; tapped.current = !tapped.current; if (tapped.current) show(); else hide(); }}>{title}</button>
       ) : title}
       {shown && hint && (
         <Tip id={id} anchor={button.current} width={320} data-title-tip>

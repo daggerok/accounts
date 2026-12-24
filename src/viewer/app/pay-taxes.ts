@@ -22,7 +22,7 @@ export const sumUsd = (xs: readonly number[]): number => xs.reduce((s, x) => s +
  * statement in the order of a W-2. The wages: gross, then the federal wages (like W-2 box 1: gross minus the pre-tax
  * 401(k) and the other pre-tax money) and the New Jersey wages (like box 16: New Jersey taxes the other pre-tax money,
  * only the 401(k) comes off). The taxes withheld by kind; the four main ones always stand, the New Jersey payroll taxes
- * and the rest only when the year has them. Then the 401(k) and the other pre-tax money
+ * and the rest only when the year has them. Then Retirement: the 401(k) and the other pre-tax money under one total
  */
 export type WageKey = 'wages' | 'federalWages' | 'njWages';
 export type TaxKey = 'federalTax' | 'socialSecurityTax' | 'medicareTax' | 'stateTax' | 'stateDisabilityTax' | 'stateUnemploymentTax' | 'familyLeaveTax' | 'otherTaxes';
@@ -48,6 +48,9 @@ export function taxNamesOf(taxes: Record<string, number>, key: TaxKey): string[]
   }).sort();
 }
 
+/** percent of a part in its total, 2 decimals; 0 of nothing */
+const shareOf = (part: number, total: number): number => (total ? Math.round((cents(part) / cents(total)) * 10000) / 100 : 0);
+
 /** what the pay card shows for a year */
 interface PayView {
   year: string;
@@ -56,7 +59,8 @@ interface PayView {
   taxes: Array<{ key: TaxKey; amount: number; names: string[]; share: number; lines: Array<{ name: string; amount: number }> }>; // share: percent of taxTotal; lines: the ADP lines of the kind
   taxTotal: number; // the lines above, summed from cents
   adpTaxTotal: number; // every ADP tax line by its name, summed from cents: the check that no line was lost
-  deductions: Array<{ key: DeductionKey; amount: number }>;
+  deductions: Array<{ key: DeductionKey; amount: number; share: number }>; // share: percent of retirementTotal
+  retirementTotal: number; // the three deductions, summed from cents: the Retirement heading (owner 2026-12-24)
   w2: W2[];
   extra: ExtraView[]; // the additional withholding, federal then New Jersey; a year whose statements are not read: exact ones only
   periodsOk: boolean | null; // the statements add up to the YTD amounts; null while not every one is read
@@ -65,14 +69,15 @@ interface PayView {
 export function payView(wf: WorkforceStore | null | undefined, year: string): PayView {
   const pay = wf?.years.find((y) => y.year === year) ?? null;
   const w2 = (wf?.w2 ?? []).filter((w) => w.year === year);
-  if (!pay) return { year, pay, wages: [], taxes: [], taxTotal: 0, adpTaxTotal: 0, deductions: [], w2, extra: [], periodsOk: null };
+  if (!pay) return { year, pay, wages: [], taxes: [], taxTotal: 0, adpTaxTotal: 0, deductions: [], retirementTotal: 0, w2, extra: [], periodsOk: null };
   const shown = TAX_LINES.filter((l) => l.always || pay[l.key] !== 0);
   const taxTotal = sumUsd(shown.map((l) => pay[l.key]));
   const taxes = shown.map((l) => {
     const names = taxNamesOf(pay.taxes, l.key);
-    const share = taxTotal ? Math.round((cents(pay[l.key]) / cents(taxTotal)) * 10000) / 100 : 0;
+    const share = shareOf(pay[l.key], taxTotal);
     return { key: l.key, amount: pay[l.key], names, share, lines: names.map((name) => ({ name, amount: pay.taxes[name]! })) };
   });
+  const retirementTotal = sumUsd(DEDUCTION_KEYS.map((key) => pay[key]));
   const tracked = (wf?.years ?? []).map((y) => y.year).sort().reverse().slice(0, PERIOD_YEARS).includes(year);
   const statements = wf?.statements ?? [];
   const extra = (['federalTax', 'stateTax'] as const).map((key) => extraWithholding(pay, statements, key)).filter((x) => tracked || x.kind === 'exact');
@@ -87,7 +92,8 @@ export function payView(wf: WorkforceStore | null | undefined, year: string): Pa
     taxes,
     taxTotal,
     adpTaxTotal: sumUsd(Object.keys(pay.taxes).map((name) => pay.taxes[name]!)),
-    deductions: DEDUCTION_KEYS.map((key) => ({ key, amount: pay[key] })),
+    deductions: DEDUCTION_KEYS.map((key) => ({ key, amount: pay[key], share: shareOf(pay[key], retirementTotal) })),
+    retirementTotal,
     w2,
     extra,
     periodsOk: tracked && allDatesRead(pay, statements) ? periodsAddUp(pay, statements) : null,

@@ -51,3 +51,21 @@ test('whatever opens a drawn tooltip carries data-tips', () => {
   });
   expect(missing).toEqual(['TypedHead.tsx']); // a filter field: the text cursor
 });
+
+// what has a tooltip can be selected (owner 2026-12-24), read out of index.css like the cursor rule
+test('a tooltip host and its text are selectable, its icons, drag handles and charts are not', () => {
+  const css = readFileSync(join(__dirname, '..', 'index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const at = css.indexOf('html :is([title]:not([title=""]),[data-tips])');
+  const rule = css.slice(at, css.indexOf('{-webkit-user-select:text;user-select:text}', at)).trim();
+  GlobalRegistrator.register();
+  try {
+    document.body.innerHTML = `
+      <h2><button id="yes-title" data-tips>Demo</button></h2><div id="yes-row" title="t"><span id="yes-inside">1</span></div><table><tr><th data-tips id="yes-th"><button id="yes-head">Line</button></th></tr></table>
+      <button id="no-plain">x</button><button class="tb" id="no-tb" title="t"></button><button class="cursor-grab" id="no-grab" title="t"></button><div data-tips data-chart id="no-chart"><span id="no-tick">1</span></div>
+      <span title="t" id="yes-host"><svg id="no-svg"></svg><i aria-hidden="true" id="no-hidden"></i><span class="select-none" id="no-logo">Demo</span></span>`;
+    const got = Array.from(document.querySelectorAll(rule)).map((e) => e.id).filter(Boolean).sort();
+    expect(got).toEqual(Array.from(document.querySelectorAll('[id^=yes]')).map((e) => e.id).sort());
+  } finally {
+    void GlobalRegistrator.unregister();
+  }
+});

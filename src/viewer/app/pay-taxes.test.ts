@@ -42,7 +42,8 @@ test('the pay card of a year: wages like box 1 and 16, the taxes by kind, the 40
   // 0.2 + 0.2 + 0.1 + 0.3 + 0.05 in floats is 0.8500000000000001
   expect(v.taxTotal).toBe(0.85);
   expect(v.adpTaxTotal).toBe(0.85);
-  expect(v.deductions).toEqual([{ key: 'pretax401k', amount: 100.2 }, { key: 'roth401k', amount: 50.3 }, { key: 'otherPretax', amount: 20.4 }]);
+  expect(v.deductions).toEqual([{ key: 'pretax401k', amount: 100.2, share: 58.63 }, { key: 'roth401k', amount: 50.3, share: 29.43 }, { key: 'otherPretax', amount: 20.4, share: 11.94 }]);
+  expect(v.retirementTotal).toBe(170.9);
   expect(sumUsd([0.1, 0.2])).toBe(0.3);
 });
 

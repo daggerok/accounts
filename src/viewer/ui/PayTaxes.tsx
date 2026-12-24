@@ -46,13 +46,13 @@ const DEDUCTIONS = (): Record<DeductionKey, { name: string; hint: string }> => (
 const ROW = 'flex items-baseline justify-between gap-3 py-1.5';
 const LIST = 'flex flex-col divide-y divide-slate-100 text-sm dark:divide-slate-800';
 
-/** one line of the card: the name on the left, the dollars on the right; `sub`: a part of the line above it; `share`: percent of the taxes withheld; `approx`: an estimate */
-function PayLine({ name, hint, amount, sub, strong, line, share, approx }: { name: string; hint: string; amount: number | null; sub?: boolean; strong?: boolean; line: string; share?: number; approx?: boolean }) {
+/** one line of the card: the name on the left, the dollars on the right; `sub`: a part of the line above it; `share`: percent of the line above it (`shareHint` says of what); `approx`: an estimate */
+function PayLine({ name, hint, amount, sub, strong, line, share, shareHint, approx }: { name: string; hint: string; amount: number | null; sub?: boolean; strong?: boolean; line: string; share?: number; shareHint?: string; approx?: boolean }) {
   return (
     <div className={`${ROW} ${sub ? 'pl-4 text-xs' : ''} ${strong ? 'font-semibold' : ''}`} title={hint} data-pay-line={line}>
       <span className="min-w-0">{name}{approx && <span className="text-muted"> {t('estimate')}</span>}</span>
       <span className="flex items-baseline gap-3 whitespace-nowrap">
-        {share !== undefined && <span className="num whitespace-nowrap text-muted" title={t('Share of the taxes withheld')} data-pay-share>{pct(share)}</span>}
+        {share !== undefined && <span className="num whitespace-nowrap text-muted" title={shareHint} data-pay-share>{pct(share)}</span>}
         <span className="num whitespace-nowrap">{approx ? '≈ ' : ''}{usd(amount)}</span>
       </span>
     </div>
@@ -118,7 +118,7 @@ export function PayCard({ year, pills }: { year: string; pills?: readonly string
             {v.wages.map((w) => <PayLine key={w.key} line={w.key} name={wages[w.key].name} hint={wages[w.key].hint} amount={w.amount} sub={w.key !== 'wages'} />)}
             <PayLine line="taxes" name={t('Taxes withheld')} hint={t('Every tax of the pay statements of the year so far')} amount={v.taxTotal} strong />
             {v.taxes.flatMap((x) => [
-              <PayLine key={x.key} line={x.key} name={taxes[x.key].name} amount={x.amount} sub share={x.share}
+              <PayLine key={x.key} line={x.key} name={taxes[x.key].name} amount={x.amount} sub share={x.share} shareHint={t('Share of the taxes withheld')}
                 hint={x.names.length ? `${taxes[x.key].hint}. ${t('ADP: {names}', { names: x.names.join(', ') })}` : taxes[x.key].hint} />,
               // the ADP lines where the name above does not say it all
               ...(x.key === 'otherTaxes' || x.lines.length > 1 ? x.lines : []).map((l) => (
@@ -127,7 +127,9 @@ export function PayCard({ year, pills }: { year: string; pills?: readonly string
                 </div>
               )),
             ])}
-            {v.deductions.map((d) => <PayLine key={d.key} line={d.key} name={deductions[d.key].name} hint={deductions[d.key].hint} amount={d.amount} />)}
+            {/* `of` is empty: the key sets this heading apart from 'Retirement', the account group of Fidelity kept as written */}
+            <PayLine line="retirement" name={t('Retirement{of}', { of: '' })} hint={t('The 401(k) contributions and the other pre-tax money of the pay statements of the year so far')} amount={v.retirementTotal} strong />
+            {v.deductions.map((d) => <PayLine key={d.key} line={d.key} name={deductions[d.key].name} hint={deductions[d.key].hint} amount={d.amount} sub share={d.share} shareHint={t('Share of the Retirement total')} />)}
           </div>
           {v.extra.length > 0 && <PayExtra views={v.extra} year={year} />}
           <CheckLine ok={sameUsd(v.taxTotal, v.adpTaxTotal)} text={t('the tax lines add up to every tax of the pay statement ({total})', { total: usd(v.adpTaxTotal) })} />

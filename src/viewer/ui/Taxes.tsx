@@ -38,7 +38,7 @@ import { memoWords } from './memoWords';
 const SCRIPT_WITH_SUMMARY = '0.1.89';
 
 // `pay`: while the scope tree shows the Work leaf, the Total Tax Summary first (ui/TotalTax.tsx) and the ADP Workforce pay
-// of the same year as the last card (ui/PayTaxes.tsx); the reference copy of Fidelity Taxes never passes it
+// of the same year before Room (ui/PayTaxes.tsx); the reference copy of Fidelity Taxes never passes it
 export const Taxes = memoWords(function Taxes({ ds, accounts, pay, today }: { ds: Dataset; accounts: Account[]; pay?: boolean; today: string }) {
   const pr = usePrefs('taxYear');
   const h = useStore(household);
@@ -72,16 +72,16 @@ export const Taxes = memoWords(function Taxes({ ds, accounts, pay, today }: { ds
       <Placed id="added"><Card id="tax-added" titleHint={t("What the investments add to the household's federal and New Jersey tax of the year, the effective rate and the rates of the next dollar. An estimate from Fidelity's preliminary numbers; set the household in Settings, Taxes")} pulse={mark(view.tax?.total, view.tax?.nextDollar.shortTerm)} title={t('Tax added by the investments')} tools={yearPills}>
         {empty ? <Empty text={empty} name="tax-added" /> : <TaxAdded view={view} />}
       </Card></Placed>
-      <Placed id="room"><Card id="tax-room" titleHint={t('How much more income fits before the next tax rate or line starts. Use it before selling or converting')} pulse={mark(view.room.map((r) => r.left))} title={t('Room before the next rate')}>
-        {empty ? <Empty text={empty} name="tax-room" /> : <Room rows={view.room} />}
-      </Card></Placed>
+      <Placed id="realized"><RealizedCard accounts={accounts} year={year} today={today} summary={ds.taxSummary} mark={mark} /></Placed>
       <Placed id="income"><Card id="tax-income" titleHint={t("The taxable income of the year as Fidelity's Tax Info page lists it: dividends, interest and gains. The expand icon splits it by account")} pulse={mark(view.rows.map((r) => r.total))} title={t('Income')} expand={<IncomeTable view={view} />}>
         {empty && <Empty text={empty} name="tax-income" />}
         <IncomeList view={view} />
         {check && <QualifiedLine check={check} />}
       </Card></Placed>
-      <Placed id="realized"><RealizedCard accounts={accounts} year={year} today={today} summary={ds.taxSummary} mark={mark} /></Placed>
       {pay && <Placed id="pay"><PayCard year={year} /></Placed>}
+      <Placed id="room"><Card id="tax-room" titleHint={t('How much more income fits before the next tax rate or line starts. Use it before selling or converting')} pulse={mark(view.room.map((r) => r.left))} title={t('Room before the next rate')}>
+        {empty ? <Empty text={empty} name="tax-room" /> : <Room rows={view.room} />}
+      </Card></Placed>
     </SummaryColumns>
     </div>
   );

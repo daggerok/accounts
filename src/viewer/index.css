@@ -226,6 +226,11 @@ html:not([data-keys]) :focus-visible{outline:none}
 html{-webkit-tap-highlight-color:transparent}
 header,[data-tabs-panel],button,[role=button],[role=tab],[role=menuitem],[role=switch],label,svg,[aria-hidden=true],.tb{-webkit-user-select:none;user-select:none}
 input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text}
+/* what has a tooltip (the ? cursor) is text the owner can select, by a drag or a double click, a title drawn as a button
+   too (owner 2026-12-24: "make possible to select textx even if we see ? mark as a coursor"): the hosts of a tooltip and
+   what is inside them. Icons (.tb, svg, aria-hidden), the logo and whatever says select-none, drag handles and charts (a drag moves them) stay as above */
+html :is([title]:not([title=""]),[data-tips]):not(.tb,.select-none,svg,[aria-hidden=true],.cursor-grab,[data-chart]),
+html :is([title]:not([title=""]),[data-tips]):not(.tb,[data-chart]) :not(.tb,.select-none,.select-none *,svg,svg *,[aria-hidden=true],.cursor-grab){-webkit-user-select:text;user-select:text}
 /* ☰ -> ✕ */
 .burger-box{position:relative;display:block;width:1.125rem;height:.875rem}
 .burger-box>i{position:absolute;left:0;width:100%;height:2px;border-radius:1px;background:currentColor;transition:transform .35s cubic-bezier(.4,0,.2,1),opacity .2s ease-out,top .35s cubic-bezier(.4,0,.2,1)}

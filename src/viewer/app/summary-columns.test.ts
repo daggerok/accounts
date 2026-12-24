@@ -38,9 +38,12 @@ test('the column count follows the width', () => {
 });
 
 test('the Taxes cards stand by id: the tax year or a missing pay card moves nothing between columns', () => {
-  const ids = ['total', 'added', 'room', 'income', 'realized', 'pay'];
-  expect(summaryColumns(ids, 3, TAX_COLUMN_ENDS)).toEqual([['total', 'added'], ['room', 'income'], ['realized', 'pay']]);
-  expect(summaryColumns(ids.filter((i) => i !== 'total' && i !== 'pay'), 3, TAX_COLUMN_ENDS)).toEqual([['added'], ['room', 'income'], ['realized']]);
-  expect(summaryColumns(ids, 2, TAX_COLUMN_ENDS)).toEqual([['total', 'added', 'room'], ['income', 'realized', 'pay']]);
+  const ids = ['total', 'added', 'realized', 'income', 'pay', 'room'];
+  expect(summaryColumns(ids, 3, TAX_COLUMN_ENDS)).toEqual([['total', 'added'], ['realized', 'income'], ['pay', 'room']]);
+  expect(summaryColumns(ids.filter((i) => i !== 'total' && i !== 'pay'), 3, TAX_COLUMN_ENDS)).toEqual([['added'], ['realized', 'income'], ['room']]);
+  expect(summaryColumns(ids, 2, TAX_COLUMN_ENDS)).toEqual([['total', 'added', 'realized'], ['income', 'pay', 'room']]);
   expect(summaryColumns(ids, 1, TAX_COLUMN_ENDS)).toEqual([ids]);
+  // without the Work leaf there is no pay card: Room comes right after Income
+  expect(summaryColumns(ids.filter((i) => i !== 'total' && i !== 'pay'), 2, TAX_COLUMN_ENDS)).toEqual([['added', 'realized'], ['income', 'room']]);
+  expect(summaryColumns(ids.filter((i) => i !== 'total' && i !== 'pay'), 1, TAX_COLUMN_ENDS)).toEqual([['added', 'realized', 'income', 'room']]);
 });
