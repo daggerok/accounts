@@ -4,24 +4,10 @@
 import { expect, test } from 'bun:test';
 import { packCloses } from '../../shared/closes';
 import { periodGain, sinceBase, type Period } from '../../shared/history';
-import { benchmarkLine, coveredPeriods, flowsRead, growthIndex, growthStart, indexChange, investedLine, lineRange, periodTwr, pointsIn, rebase, yearReturns } from './growth';
+import { benchmarkLine, flowsRead, growthIndex, indexChange, investedLine, lineRange, periodTwr, pointsIn, rebase, yearReturns } from './growth';
+import { periodFrom } from './pill-periods';
 
 const pt = (date: string, value: number) => ({ date, value });
-
-test('the start of a period is counted back from the last day; YTD is December 31 of the year before; all is the first point', () => {
-  expect(growthStart('1m', '2026-12-21', '2024-01-01')).toBe('2026-11-21');
-  expect(growthStart('1y', '2026-12-21', '2024-01-01')).toBe('2025-12-21');
-  expect(growthStart('ytd', '2026-12-21', '2024-01-01')).toBe('2025-12-31');
-  expect(growthStart('all', '2026-12-21', '2024-01-01')).toBe('2024-01-01');
-});
-
-test('only the periods the history covers in full are offered, all always', () => {
-  expect(coveredPeriods([pt('2026-11-10', 1), pt('2026-12-21', 2)])).toEqual(['1m', 'all']);
-  expect(coveredPeriods([pt('2024-01-02', 1), pt('2026-12-21', 2)])).toEqual(['1m', '3m', '6m', 'ytd', '1y', 'all']);
-  expect(coveredPeriods([])).toEqual([]);
-  expect(coveredPeriods([pt('2025-12-31', 1), pt('2026-12-21', 2)])).toContain('ytd');
-  expect(coveredPeriods([pt('2026-01-02', 1), pt('2026-12-21', 2)])).not.toContain('ytd');
-});
 
 test('invested is the sum of the flows up to each day, the first balance included', () => {
   const flows = [{ date: '2026-01-01', net: 1000 }, { date: '2026-01-03', net: 500 }, { date: '2026-01-05', net: -200 }];
@@ -81,10 +67,9 @@ const SUNDAY_START = [pt('2026-10-30', 1000), pt('2026-11-02', 1030), pt('2026-1
 
 test('TWR, the line and the S&P 500 of a period start at the last balance on or before its first day, as Summary', () => {
   for (const [points, growth, summary, pct] of [[YEAR_START, 'ytd', 'YTD', 5], [SUNDAY_START, '1m', '1M', 3]] as const) {
-    const [first, last] = [points[0]!.date, points[points.length - 1]!.date];
     const index = growthIndex(points, []);
-    expect((periodTwr(index, growthStart(growth, last, first), true) as { pct: number }).pct).toBeCloseTo(pct, 9);
-    const line = rebase(pointsIn(index, lineRange(growth, first, last)));
+    expect((periodTwr(index, periodFrom(points.slice(), growth), true) as { pct: number }).pct).toBeCloseTo(pct, 9);
+    const line = rebase(pointsIn(index, lineRange(growth, points.slice())));
     expect(indexChange(line)).toBeCloseTo(pct, 9);
     expect(periodGain(points.slice(), [], summary as Period)!.pct).toBeCloseTo(pct, 9);
     const spy = packCloses(points.map((p) => ({ date: p.date, close: p.value / 10 })))!;
@@ -112,12 +97,13 @@ test('flowsRead: only when the transactions of every shown account were read', (
 
 test('a period ends at the last balance; typed dates stay inside the history, a missing one is its end, reversed ones are put right', () => {
   const [first, last] = ['2025-03-03', '2026-12-21'];
-  expect(lineRange('1y', first, last, '2026-01-01', '2026-02-01')).toEqual({ from: '2025-12-21', to: last }); // the dates wait for their pill
-  expect(lineRange('custom', first, last, '2026-01-05', '2026-02-02')).toEqual({ from: '2026-01-05', to: '2026-02-02' });
-  expect(lineRange('custom', first, last)).toEqual({ from: first, to: last });
-  expect(lineRange('custom', first, last, '0002-01-01', '2030-01-01')).toEqual({ from: first, to: last });
-  expect(lineRange('custom', first, last, '2026-02-02', '2026-01-05')).toEqual({ from: '2026-01-05', to: '2026-02-02' });
-  expect(lineRange('1m', '', '')).toEqual({ from: '', to: '' });
+  const pts = [pt(first, 1), pt('2025-12-19', 2), pt(last, 3)];
+  expect(lineRange('1y', pts, '2026-01-01', '2026-02-01')).toEqual({ from: '2025-12-19', to: last }); // the dates wait for their pill
+  expect(lineRange('custom', pts, '2026-01-05', '2026-02-02')).toEqual({ from: '2026-01-05', to: '2026-02-02' });
+  expect(lineRange('custom', pts)).toEqual({ from: first, to: last });
+  expect(lineRange('custom', pts, '0002-01-01', '2030-01-01')).toEqual({ from: first, to: last });
+  expect(lineRange('custom', pts, '2026-02-02', '2026-01-05')).toEqual({ from: '2026-01-05', to: '2026-02-02' });
+  expect(lineRange('1m', [])).toEqual({ from: '', to: '' });
   expect(pointsIn([pt('2026-01-04', 1), pt('2026-01-05', 2), pt('2026-02-02', 3), pt('2026-02-03', 4)], { from: '2026-01-05', to: '2026-02-02' }).map((p) => p.value)).toEqual([2, 3]);
 });
 

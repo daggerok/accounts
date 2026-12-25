@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Position } from '../../shared/model';
 import type { TrCellLike } from '../../shared/model';
-import { MAP_PERIODS, MAP_SCALE, NO_CURRENCY, TILE_COLORS, TILE_LINE, TILE_PAD, asMapPeriod, contrast, luminance, periodGaps, strength, tileFill, tileInk, tileLabel, tileLogo, tileRgb, tiles, trPeriodOf, type MapTheme } from './growth-map';
+import { MAP_SCALE, NO_CURRENCY, TILE_COLORS, TILE_LINE, TILE_PAD, asMapPeriod, contrast, luminance, periodGaps, strength, tileFill, tileInk, tileLabel, tileLogo, tileRgb, tiles, type MapTheme } from './growth-map';
+import { PILL_PERIODS, trPeriodOf } from './pill-periods';
 
 const pos = (symbol: string, extra: Partial<Position>): Position => ({ account: 'X00001111', kind: 'position', symbol, description: `Demo ${symbol}`, fields: {}, ...extra } as Position);
 const ps: Position[] = [
@@ -118,8 +119,8 @@ test('what a period does not cover: the holdings with no number and those bought
 });
 
 test('the periods in the owner\'s order, each but Today with its total return; an older saved one keeps its meaning', () => {
-  expect(MAP_PERIODS.join(' ')).toBe('today 2d 3d 1w 2w 3w 1m 2m 3m 4m 6m 9m ytd 1y 2y 3y 5y all');
-  expect(MAP_PERIODS.map(trPeriodOf)).toEqual([null, '2D', '3D', '1W', '2W', '3W', '1M', '2M', '1Q', '4M', '6M', '3Q', 'YTD', '1Y', '2Y', '3Y', '5Y', 'All']);
+  expect(PILL_PERIODS.join(' ')).toBe('today 2d 3d 1w 2w 3w 1m 2m 3m 4m 6m 9m ytd 1y 2y 3y 5y all');
+  expect(PILL_PERIODS.map(trPeriodOf)).toEqual([null, '2D', '3D', '1W', '2W', '3W', '1M', '2M', '1Q', '4M', '6M', '3Q', 'YTD', '1Y', '2Y', '3Y', '5Y', 'All']);
   expect([undefined, 'total', '7d', '1m', 'x'].map(asMapPeriod)).toEqual(['all', 'all', '1w', '1m', 'all']);
 });
 

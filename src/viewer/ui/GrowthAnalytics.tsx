@@ -7,10 +7,11 @@ import { pickTab } from '../app/alloc-tab';
 import { closes, realized } from '../app/data';
 import { positionsIn } from '../app/derive';
 import { signedPct, usd } from '../app/format';
-import { GROUPS, MAP_VIEWS, asMapPeriod, periodGaps, tiles, trPeriodOf, type Group, type MapView, type Tile } from '../app/growth-map';
-import { GROWTH_PERIODS, benchmarkLine, gainPct, coveredPeriods, flowsRead, growthIndex, noTxnsText, indexChange, investedLine, lineRange, periodName, pointsIn, rebase, yearReturns, type GrowthPeriod, type LinePeriod } from '../app/growth';
+import { GROUPS, MAP_VIEWS, asMapPeriod, periodGaps, tiles, type Group, type MapView, type Tile } from '../app/growth-map';
+import { benchmarkLine, gainPct, flowsRead, growthIndex, noTxnsText, indexChange, investedLine, lineRange, pointsIn, rebase, yearReturns, type LinePeriod } from '../app/growth';
 import { lang, t } from '../app/i18n';
 import { mergePositions } from '../app/merge';
+import { coveredPills, shownPill, trPeriodOf, type PillPeriod } from '../app/pill-periods';
 import { fidelityFlows } from '../app/pnl';
 import { prefs, setPrefs } from '../app/prefs';
 import { candleToday } from '../app/price-candles';
@@ -28,7 +29,7 @@ import { HoldingsMap } from './HoldingsMap';
 import { LineChart } from './LineChart';
 import { LineDates } from './LineDates';
 import { LineLegend } from './LineLegend';
-import { MapPeriods } from './MapPeriods';
+import { PeriodPills } from './PeriodPills';
 import { Pills } from './Pills';
 import { ReturnRow } from './ReturnRow';
 import { SoldHoldings } from './SoldHoldings';
@@ -64,19 +65,19 @@ export const GrowthAnalytics = memoWords(function GrowthAnalytics({ ds, accounts
   const ps = useMemo(() => positionsIn(ds, accounts), [ds, accounts]);
   const first = points[0]?.date ?? '';
   const last = points[points.length - 1]?.date ?? '';
-  const covered = useMemo(() => coveredPeriods(points), [points]);
+  const covered = useMemo(() => coveredPills(points), [points]);
   const pick = (key: string, items: readonly string[]) => pickTab(items, pr.allocTab[key]);
-  const linePeriods = useMemo((): LinePeriod[] => [...(covered.length ? covered : GROWTH_PERIODS), 'custom'], [covered]);
   // the period or the typed dates of a line card: its saved choices, the days drawn and its controls on the title's line
   const lineOf = (id: 'growth-value' | 'growth-perf') => {
-    const period = pickTab(linePeriods, pr.allocTab[`${id}-period`]);
-    const range = lineRange(period, first, last, pr.allocTab[`${id}-from`], pr.allocTab[`${id}-to`]);
+    const saved = pr.allocTab[`${id}-period`];
+    const period: LinePeriod = saved === 'custom' ? 'custom' : shownPill(covered, saved, '1m');
+    const range = lineRange(period, points, pr.allocTab[`${id}-from`], pr.allocTab[`${id}-to`]);
     const onRange = (from: string, to: string) => setPrefs({ allocTab: { ...prefs.get().allocTab, [`${id}-period`]: 'custom', [`${id}-from`]: from, [`${id}-to`]: to } });
     return {
       range,
       lead: covered.length ? (
         <>
-          <Pills items={covered} value={period as GrowthPeriod} label={t('Period')} labelOf={periodName} onChange={save(`${id}-period`)} />
+          <PeriodPills history items={covered} value={period as PillPeriod} onChange={save(`${id}-period`)} />
           <LineDates name={id} on={period === 'custom'} shown={range} within={{ from: first, to: last }} onRange={onRange} />
         </>
       ) : undefined,
@@ -154,7 +155,7 @@ export const GrowthAnalytics = memoWords(function GrowthAnalytics({ ds, accounts
       {/* the map column is as tall as the left one: its slot and card grow, and the treemap fills the card (owner 2026-12-21: "heatmap must be drawn stretched to the bottom") */}
       <div className="flex flex-col [&>[data-card-slot]]:flex-1" data-growth-col="right">
       <Card id="growth-map" title={t('Holdings performance')} titleHint={t('A tile a holding or group: its size the current value, its colour the result against -15% to +15%. Today is the change of the day. 2D to All are your own total return over the period, as the TR columns of Positions: the value now against the value at the close before the period, your buys, sales and dividends since then counted, a holding bought later from its first buy; All counts every holding from there. 2D and 3D are trading days, today among them; weeks, months and years go by the calendar: 1W is 5D, 1M about 4W, 3M is 1Q, 6M is 2Q, 9M is 3Q. Currencies group by the currency Fidelity prices the security in, not the currencies of the companies in a fund. Cash is left out; a holding without the number is grey')}
-        lead={<MapPeriods value={mapPeriod} onChange={save('growth-map-period')} />}
+        lead={<PeriodPills value={mapPeriod} onChange={save('growth-map-period')} />}
         tools={<Pills items={MAP_VIEWS} value={view} label={t('Show')} labelOf={viewName} onChange={save('growth-map-view')} />}>
         <div className="flex flex-1 flex-col gap-4">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

@@ -102,7 +102,7 @@ test('XIRR beside the TWR: the period return under a year, a yearly rate from a 
   expect(q('[data-div-stat="xirr-diff"]')).not.toBeNull();
   expect(q('[data-card="metrics-twr"] [data-div-stat="xirr"]')).toBeNull();
   expect(q('[data-card="metrics-xirr"] [data-div-stat="xirr"]')).not.toBeNull();
-  ['metrics-twr', 'metrics-xirr'].forEach((id) => expect(q(`[data-card="${id}"] [role=radiogroup]`)).not.toBeNull());
+  ['metrics-twr', 'metrics-xirr'].forEach((id) => expect(document.querySelectorAll(`[data-card="${id}"] [role=radio]`).length).toBe(14)); // no 1Y, 2Y, 3Y, 5Y in 300 days
   expect(document.querySelector('[data-metrics] .lg\\:col-span-2')).toBeNull();
   await draw(ds(500, true), true);
   expect(q('[data-div-stat="xirr"]')!.textContent).toContain('XIRR, a year');

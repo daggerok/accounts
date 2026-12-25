@@ -2,7 +2,8 @@
 import type { Position, TrCellLike } from '../../shared/model';
 import { bySymbol, sectorName, sliceName } from './derive';
 import { typeName } from './summary';
-import { trTotal, type TrSpan } from './total-return';
+import { PILL_PERIODS, trPeriodOf, type PillPeriod } from './pill-periods';
+import { trTotal } from './total-return';
 
 // Holdings performance (owner 2026-12-21, after Snowball's map): the held positions grouped by one cut, each with its
 // value, what it cost and its result; the size of a tile is the value, the colour the result in percent. From the positions
@@ -11,15 +12,8 @@ import { trTotal, type TrSpan } from './total-return';
 
 export const GROUPS = ['holdings', 'sectors', 'classes', 'currencies'] as const;
 export type Group = (typeof GROUPS)[number];
-// owner 2026-12-22: "Today, 2D, 3D, 5D/1W, 2W, 3W, 4W/1M, 2M, 3M, 4M/1Q, 6M/2Q, 9M/3Q, YTD, 1Y, 2Y, 3Y, 5Y, All". D counts
-// trading days, W, M and Y the calendar; 3M is the quarter, 4M four months
-export const MAP_PERIODS = ['today', '2d', '3d', '1w', '2w', '3w', '1m', '2m', '3m', '4m', '6m', '9m', 'ytd', '1y', '2y', '3y', '5y', 'all'] as const;
-export type MapPeriod = (typeof MAP_PERIODS)[number];
-/** the total return a period of the map reads (Position.tr); Today has none */
-const TR_OF: Record<Exclude<MapPeriod, 'today'>, TrSpan> = { '2d': '2D', '3d': '3D', '1w': '1W', '2w': '2W', '3w': '3W', '1m': '1M', '2m': '2M', '3m': '1Q', '4m': '4M', '6m': '6M', '9m': '3Q', ytd: 'YTD', '1y': '1Y', '2y': '2Y', '3y': '3Y', '5y': '5Y', all: 'All' };
-export const trPeriodOf = (p: MapPeriod): TrSpan | null => (p === 'today' ? null : TR_OF[p]);
 /** the saved period: 7D reads as 1W and Total as All, their names before 2026-12-22; anything else unknown as All */
-export const asMapPeriod = (v: string | undefined): MapPeriod => (v === '7d' ? '1w' : MAP_PERIODS.find((p) => p === v) ?? 'all');
+export const asMapPeriod = (v: string | undefined): PillPeriod => (v === '7d' ? '1w' : PILL_PERIODS.find((p) => p === v) ?? 'all');
 export const MAP_VIEWS = ['map', 'list'] as const;
 export type MapView = (typeof MAP_VIEWS)[number];
 
@@ -41,7 +35,7 @@ interface Sum { value: number; today: number; todayBase: number; cells: TrCellLi
  * Today: the change of the day over the value a day before; a period: the total returns of the positions (`tr`, put on by withTr) added up, over the sum of their bases. A
  * position without the number adds its value to the size but nothing to the result
  */
-export function tiles(ps: readonly Position[], group: Group, period: MapPeriod): Tile[] {
+export function tiles(ps: readonly Position[], group: Group, period: PillPeriod): Tile[] {
   const by = BY[group];
   const tr = trPeriodOf(period);
   const m = new Map<string, Sum>();
@@ -75,7 +69,7 @@ export interface PeriodGaps { of: number; missing: string[]; young: number }
  * What a period does not cover: of the `of` securities, those with no number at all (`missing`, their symbols) and how many
  * were bought inside the period (`young`: counted from their first buy; none for All, which starts there for every one)
  */
-export function periodGaps(ps: readonly Position[], period: MapPeriod): PeriodGaps {
+export function periodGaps(ps: readonly Position[], period: PillPeriod): PeriodGaps {
   const tr = trPeriodOf(period);
   const has = (p: Position): boolean => (tr ? (p.tr?.[tr]?.usd ?? null) !== null : p.todayGl !== undefined);
   const groups = bySymbol(ps.filter((p) => p.kind === 'position' && (p.currentValue ?? 0) > 0));

@@ -53,6 +53,13 @@ test('every card draws from the history and the positions', async () => {
   expect(q('[data-map-scale]')).not.toBeNull();
 });
 
+test('Value, Performance and Holdings performance carry the same pills; the history ones leave out a year the balances do not cover', async () => {
+  await draw(make(history));
+  const names = (card: string) => Array.from(document.querySelectorAll(`[data-card="${card}"] [role=radiogroup][aria-label="Period"] [role=radio]`)).map((b) => b.textContent);
+  expect(names('growth-map').join(' ')).toBe('Today 2D 3D 1W 2W 3W 1M 2M 3M 4M 6M 9M YTD 1Y 2Y 3Y 5Y All');
+  ['growth-value', 'growth-performance'].forEach((id) => expect(names(id)).toEqual(names('growth-map').filter((n) => n !== '2Y' && n !== '3Y' && n !== '5Y')));
+});
+
 test('the period pill changes the value card; the list shows the same tiles and Group by regroups', async () => {
   const { act } = await import('react');
   await draw(make(history));

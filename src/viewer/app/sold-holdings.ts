@@ -4,7 +4,7 @@ import { addDays } from '../../shared/dates';
 import type { Account } from '../../shared/model';
 import type { RealizedStore } from '../../shared/realized';
 import { closedView, type LeftOut } from './closed-trader';
-import { trPeriodOf, type MapPeriod } from './growth-map';
+import { trPeriodOf, type PillPeriod } from './pill-periods';
 import type { DayRange } from './growth';
 import { trBaseDay } from './total-return';
 
@@ -19,7 +19,7 @@ export interface SoldView { rows: SoldRow[]; years: string[]; left: LeftOut[] }
 
 /** the days of the sales a period of the map takes: All from the first tax year read, Today the day itself. `index`: the
  * stored closes of SPY, the trading days of 2D and 3D */
-export function soldRange(period: MapPeriod, today: string, years: readonly string[], index?: SymbolCloses): DayRange {
+export function soldRange(period: PillPeriod, today: string, years: readonly string[], index?: SymbolCloses): DayRange {
   if (period === 'today') return { from: today, to: today };
   const tr = trPeriodOf(period);
   if (tr && tr !== 'All') return { from: addDays(trBaseDay(tr, today, index), 1), to: today };
@@ -31,7 +31,7 @@ export const soldYears = (store: RealizedStore | null, accounts: readonly Accoun
   (store ? Object.keys(store.years).filter((y) => accounts.some((a) => !!store.years[y]![a.number])).sort() : []);
 
 /** one row a security sold in full by the accounts within the period, the last sold first; `held`: the symbols they still hold */
-export function soldHoldings(store: RealizedStore | null, accounts: readonly Account[], held: readonly string[], period: MapPeriod, today: string, index?: SymbolCloses): SoldView {
+export function soldHoldings(store: RealizedStore | null, accounts: readonly Account[], held: readonly string[], period: PillPeriod, today: string, index?: SymbolCloses): SoldView {
   const years = soldYears(store, accounts);
   const range = soldRange(period, today, years, index);
   const view = closedView(store, accounts, range.from, range.to);
