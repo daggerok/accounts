@@ -1,47 +1,29 @@
 /// <reference lib="esnext" />
 import type { TxnStore } from '../../shared/transactions';
-import { addMonths } from '../../shared/dates';
 import { closeOn, type SymbolCloses } from '../../shared/closes';
 import { sinceBase, type Point } from '../../shared/history';
 import { t } from './i18n';
+import { periodFrom, type PillPeriod } from './pill-periods';
 import type { Flow } from './pnl';
 
 // The Growth analytics page (owner 2026-12-21, after Snowball): the rules of its charts, pure. Everything comes from the
 // daily balance history and the money in and out the app already has (the Summary balance card's); the S&P 500 line beside
 // the growth is the stored daily closes of SPY (shared/closes.ts), never worked out where a close is missing
 
-export const GROWTH_PERIODS = ['1m', '3m', '6m', 'ytd', '1y', 'all'] as const;
-export type GrowthPeriod = (typeof GROWTH_PERIODS)[number];
-/** the pill text of a period (Growth analytics and Metrics) */
-export const periodName = (p: GrowthPeriod): string => (p === 'ytd' ? t('YTD') : p === 'all' ? t('All') : p.toUpperCase());
-
-/** the day a period is counted from, back from the last point (YTD: December 31 of the year before); its base is the last
- * balance on or before it (shared/history.ts sinceBase), as on Summary; `all` = the first point */
-export function growthStart(period: GrowthPeriod, last: string, first: string): string {
-  if (period === 'all') return first;
-  if (period === 'ytd') return `${Number(last.slice(0, 4)) - 1}-12-31`;
-  return addMonths(last, -({ '1m': 1, '3m': 3, '6m': 6, '1y': 12 })[period]);
-}
-
-/** the periods the history covers in full (its first point is not after the period's start), `all` always */
-export function coveredPeriods(points: readonly Point[]): GrowthPeriod[] {
-  if (points.length === 0) return [];
-  const first = points[0]!.date;
-  const last = points[points.length - 1]!.date;
-  return GROWTH_PERIODS.filter((p) => p === 'all' || growthStart(p, last, first) >= first);
-}
-
 /** what a line chart of the page shows: a period of the pills or the dates typed by hand */
-export type LinePeriod = GrowthPeriod | 'custom';
+export type LinePeriod = PillPeriod | 'custom';
 export interface DayRange { from: string; to: string }
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 /**
- * The first and the last day a line chart shows. Typed dates are kept inside the history (`first` to `last`), a missing one
- * is the history's own end, two in the wrong order are put right; a period ends at the last point. No history: no days
+ * The first and the last day a line chart shows. Typed dates are kept inside the history of `points`, a missing one is
+ * the history's own end, two in the wrong order are put right; a period starts at its base (periodFrom) and ends at the
+ * last point. No history: no days
  */
-export function lineRange(period: LinePeriod, first: string, last: string, from = '', to = ''): DayRange {
+export function lineRange(period: LinePeriod, points: Point[], from = '', to = ''): DayRange {
+  const first = points[0]?.date;
+  const last = points[points.length - 1]?.date;
   if (!first || !last) return { from: '', to: '' };
-  if (period !== 'custom') return { from: growthStart(period, last, first), to: last };
+  if (period !== 'custom') return { from: periodFrom(points, period), to: last };
   const inside = (day: string, none: string): string => (!ISO.test(day) ? none : day < first ? first : day > last ? last : day);
   const a = inside(from, first);
   const b = inside(to, last);

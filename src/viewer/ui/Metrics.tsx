@@ -1,15 +1,15 @@
 /// <reference lib="esnext" />
 import { useMemo } from 'react';
 import { closeSymbol } from '../../shared/closes';
-import { combine, dayGap, sinceBase } from '../../shared/history';
+import { combine, dayGap } from '../../shared/history';
 import type { Account, Dataset } from '../../shared/model';
 import type { TxnStore } from '../../shared/transactions';
-import { pickTab } from '../app/alloc-tab';
 import { closes } from '../app/data';
 import { positionsIn } from '../app/derive';
-import { GROWTH_PERIODS, type GrowthPeriod, coveredPeriods, flowsRead, growthIndex, growthStart, noTxnsText, periodName, periodTwr } from '../app/growth';
+import { flowsRead, growthIndex, noTxnsText, periodTwr } from '../app/growth';
 import { lang, t } from '../app/i18n';
 import { betaWord, indexReturn, MIN_RETURNS, portfolioPe, portfolioReturns, ratioWord, ratios, riskFreePct, type RatioWord } from '../app/metrics';
+import { coveredPills, periodFrom, shownPill } from '../app/pill-periods';
 import { fidelityFlows } from '../app/pnl';
 import { prefs, setPrefs } from '../app/prefs';
 import { accountBetas, portfolioBeta } from '../app/summary';
@@ -20,7 +20,7 @@ import { Card } from './Card';
 import { PAGE_END } from './CardRow';
 import { DivStat } from './DivStat';
 import { Empty } from './Empty';
-import { Pills } from './Pills';
+import { PeriodPills } from './PeriodPills';
 import { ReturnRow } from './ReturnRow';
 import { ScaleBar } from './ScaleBar';
 import { usePrefs, useStore } from './useStore';
@@ -46,12 +46,11 @@ export const Metrics = memoWords(function Metrics({ ds, accounts, store }: { ds:
   const points = useMemo(() => combine(ds.history, numbers), [ds.history, numbers]);
   const flows = useMemo(() => fidelityFlows(ds.history, numbers, rows), [ds.history, numbers, rows]);
   const index = useMemo(() => growthIndex(points, flows), [points, flows]);
-  const first = points[0]?.date ?? '';
   const last = points[points.length - 1]?.date ?? '';
-  const covered = useMemo(() => coveredPeriods(points), [points]);
-  const period = pickTab(covered.length ? covered : GROWTH_PERIODS, pr.allocTab['metrics-twr-period'] ?? '1y') as GrowthPeriod;
+  const covered = useMemo(() => coveredPills(points), [points]);
+  const period = shownPill(covered, pr.allocTab['metrics-twr-period'], '1y');
   // the day of the balance the period is counted from: the index beside it starts on the same day
-  const from = points.length ? sinceBase(points, growthStart(period, last, first))[0]!.date : '';
+  const from = periodFrom(points, period);
   const spx = useMemo(() => (from && last ? indexReturn(trSeries(stored, INDEX), from, last) : null), [stored, from, last]);
   // the returns and the ratios need every deposit and withdrawal (growth.ts flowsRead)
   const read = flowsRead(store, numbers);
@@ -59,7 +58,7 @@ export const Metrics = memoWords(function Metrics({ ds, accounts, store }: { ds:
   const money = useMemo(() => (read && from ? portfolioMoney(points, flows, from) : null), [read, points, flows, from]);
   const mine = useMemo(() => (money ? moneyXirr(money) : null), [money]);
   const inSpy = useMemo(() => (money ? sameMoneyXirr(money, trSeries(stored, INDEX)) : null), [money, stored]);
-  const xirrLabel = (x: Xirr): string => (x.annual ? t('XIRR, a year') : t('XIRR over {n} days, not a yearly rate', { n: x.days }));
+  const xirrLabel = (x: Xirr): string => (x.annual ? t('XIRR, a year') : x.days === 1 ? t('XIRR over 1 day, not a yearly rate') : t('XIRR over {n} days, not a yearly rate', { n: x.days }));
   const pe = useMemo(() => portfolioPe(ps), [ps]);
   const beta = useMemo(() => portfolioBeta(accounts, accountBetas(ps, accounts, ds.betas)), [accounts, ps, ds.betas]);
   const riskFree = useMemo(() => riskFreePct(ps), [ps]);
@@ -67,7 +66,7 @@ export const Metrics = memoWords(function Metrics({ ds, accounts, store }: { ds:
   const ratio = useMemo(() => ratios(portfolioReturns(points, flows), riskFree), [points, flows, riskFree]);
   const save = (v: string) => animate(() => setPrefs({ allocTab: { ...prefs.get().allocTab, 'metrics-twr-period': v } }));
   const words = WORDS();
-  const periodPills = covered.length ? <Pills items={covered} value={period} label={t('Period')} labelOf={periodName} onChange={(v) => save(v)} /> : undefined;
+  const periodPills = covered.length ? <PeriodPills history items={covered} value={period} onChange={save} /> : undefined;
   const noHistory = t('Needs the balance history: update the script (the button in the navbar), then open Fidelity once');
   const noTxns = noTxnsText();
   const notEnough = t('Not enough data: a year of daily balances is needed ({n} days read)', { n: ratio.days });
