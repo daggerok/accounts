@@ -4,6 +4,7 @@
 import { expect, test } from 'bun:test';
 import { RU } from './i18n/ru';
 const SORT = { key: 'marketCap', dir: -1 } as const; // the sort Positions has when the screen sets none
+import { QUALITY_SCREENS } from './quality-presets';
 import { pillGroups, canResetPills, resetPills, addShown, allScreens, appliedScreens, comboDef, pickAlias, NO_TRAP_DEF, TRAP_DEF, asDef, clearedView, takeBefore, appliedScreen, asDrafts, asOwn, cleanName, defOf, DRIPS_DEF, K1_DEF, dropShown, liveTree, newOwnId, READY_SCREENS, sameDef, screenApplied, splitTree, tabAlias, type Screen, type ScreenDef, ALIAS_MAX, treeOfFilters, viewOf, withDraft } from './screens';
 import { buildRegistry, columnRule, treeNeeds } from './screen-predicates';
 import { countTree } from './screen-universe';
@@ -391,7 +392,7 @@ const CCC = { ...P('CCC', 1, 3), ...crit({ dividendStreak: 8, dividendGrowth5y: 
 const atomHits = (id: string): string[] => [AAA, BBB, CCC].filter((p) => evaluateFilterTree(liveTree(atomOf(id).def.tree), p, registry).matched).map((p) => p.symbol);
 
 test('19 atoms: 7 of Hamlin then 12 of Bahnsen, each an AND group with one rule, no sort, no columns, alias within the limit', () => {
-  const atoms = READY_SCREENS().slice(6);
+  const atoms = READY_SCREENS().filter((s) => s.group === 'hamlin' || s.group === 'bahnsen');
   expect(atoms.map((s) => s.id)).toEqual(ATOM_IDS);
   expect(atoms.filter((s) => s.group === 'hamlin')).toHaveLength(7);
   expect(atoms.filter((s) => s.group === 'bahnsen')).toHaveLength(12);
@@ -441,13 +442,14 @@ test('atoms on AAA, BBB, CCC: a single atom, two joined with AND, two with OR', 
   expect(run2('OR')).toEqual(['AAA', 'BBB', 'CCC']);
 });
 
-test('pillGroups: ready first, then Hamlin, then Bahnsen; own and shared screens sit with the ready ones; the order inside a row is kept', () => {
+test('pillGroups: ready first, then quality, then Hamlin, then Bahnsen; own and shared screens sit with the ready ones; the order inside a row is kept', () => {
   const own = [{ id: 'own-1', name: 'Mine', def: DRIPS_DEF }];
   const groups = pillGroups(allScreens(own, null));
-  expect(groups.map((g) => g.group)).toEqual(['ready', 'hamlin', 'bahnsen']);
+  expect(groups.map((g) => g.group)).toEqual(['ready', 'quality', 'hamlin', 'bahnsen']);
   expect(groups[0]!.screens.map((s) => s.id)).toEqual(['drips', 'trap', 'no-trap', 'k1', 'quality', 'steady', 'own-1']);
-  expect(groups[1]!.screens.map((s) => s.id)).toEqual(ATOM_IDS.slice(0, 7));
-  expect(groups[2]!.screens.map((s) => s.id)).toEqual(ATOM_IDS.slice(7));
+  expect(groups[1]!.screens).toEqual(QUALITY_SCREENS.slice());
+  expect(groups[2]!.screens.map((s) => s.id)).toEqual(ATOM_IDS.slice(0, 7));
+  expect(groups[3]!.screens.map((s) => s.id)).toEqual(ATOM_IDS.slice(7));
   expect(pillGroups(READY_SCREENS().filter((s) => s.group === 'bahnsen')).map((g) => g.group)).toEqual(['bahnsen']);
   expect(pillGroups([])).toEqual([]);
 });

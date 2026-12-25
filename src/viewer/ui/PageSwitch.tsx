@@ -13,7 +13,7 @@ import { Positions } from './Positions';
 import { ScopeSummary } from './ScopeSummary';
 import { SiteMap } from './SiteMap';
 import { Summary } from './Summary';
-import { Activity, AdpActivity, Categories, Closed, DivAnalytics, DividendCalendar, DividendRating, FindTheDip, GrowthAnalytics, LookThrough, Metrics, NoticesMap, PayTaxes, preloadChain, Reports, Taxes } from './lazyPages';
+import { Activity, AdpActivity, Categories, Closed, DivAnalytics, DividendCalendar, DividendRating, FindTheDip, GrowthAnalytics, LookThrough, Metrics, NoticesMap, PayTaxes, preloadChain, QualityScreener, Reports, Taxes } from './lazyPages';
 
 export interface PageSwitchProps {
   kind: 'page' | 'reference' | 'sitemap' | 'notices';
@@ -92,6 +92,7 @@ export function PageSwitch(p: PageSwitchProps) {
     if (page === 'calendar') return ds && accounts.length > 0 ? <DividendCalendar ds={ds} accounts={accounts} store={txns} today={today} /> : null;
     if (page === 'dip') return ds && accounts.length > 0 ? <FindTheDip ds={ds} accounts={accounts} store={txns} /> : null;
     if (page === 'defunds') return ds && accounts.length > 0 ? <LookThrough ds={ds} accounts={accounts} /> : null;
+    if (page === 'quality') return <QualityScreener />;
     if (page === 'rating') return <DividendRating />;
     if (page === 'metrics') return ds && accounts.length > 0 ? <Metrics ds={ds} accounts={accounts} store={txns} /> : null;
     if (page === 'growth') return ds && accounts.length > 0 ? <GrowthAnalytics ds={ds} accounts={accounts} store={txns} /> : null;

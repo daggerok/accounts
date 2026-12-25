@@ -7,7 +7,7 @@ import { columnLabel, COLUMNS } from './position-cols';
 /** the columns a rule can filter */
 export const FILTER_KEYS = (): string[] => COLUMNS().filter((c) => !c.noFilter).map((c) => c.key);
 
-const GROUPS = (): Array<[NamedRule['group'], string]> => [['screens', t('Ready rules')], ['dividends', t('Dividend rules')], ['structure', t('Price structure')], ['fundamentals', t('Fundamentals')]];
+const GROUPS = (): Array<[NamedRule['group'], string]> => [['screens', t('Ready rules')], ['quality', t('Quality rules')], ['dividends', t('Dividend rules')], ['structure', t('Price structure')], ['fundamentals', t('Fundamentals')]];
 
 /** what a pick makes: the predicate key and its starting params (a column rule starts with an empty filter, a named rule with its defaults) */
 export type PickedRule = { predicateKey: string; params: FilterParams };

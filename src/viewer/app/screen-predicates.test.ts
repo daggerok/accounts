@@ -84,7 +84,8 @@ test('ruleLabel and the needs of a tree', () => {
 });
 
 test('every rule and param has hints, Russian lines, and defaults for the params that are not optional', () => {
-  const rules = namedRules();
+  // the quality rules build their words from the criteria table (quality-rules.test.ts)
+  const rules = namedRules().filter((r) => r.group !== 'quality');
   expect(rules.map((r) => r.key)).toEqual(['drips', 'dividends_trap', 'k1_partnership', 'dividend_growth', 'uptrend_hh_hl', 'downtrend_lh_ll', 'steady_consolidation', 'revenue_growth', 'stable_revenue', 'fcf_growth', 'stable_fcf', 'fundamental_dividend_trap', 'dividend_yield_vs_spy', 'dividend_growth_5y', 'chowder_number', 'fcf_covers_dividend', 'low_debt', 'roe_avg', 'roic_min', 'true_net_buyback', 'shareholder_yield_min', 'market_cap_min', 'payout_ratio_max', 'net_debt_to_ebitda_max', 'interest_coverage_min', 'forward_pe_max', 'low_beta']);
   rules.forEach((r) => {
     expect(r.hint.length).toBeGreaterThan(0);

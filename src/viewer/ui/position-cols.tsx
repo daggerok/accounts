@@ -22,6 +22,7 @@ import { RangePctCell } from './RangePct';
 import { ADJ_COST } from '../app/position-columns';
 import { adjustedCost, fdYield, yieldOnCost, yieldOnCostTotal } from '../app/dividend-columns';
 import { GrowthCell } from './GrowthCell';
+import { qualityCols } from './quality-cols';
 import { type MergeKind } from '../app/merge';
 import { type ChoiceMatch } from '../../shared/choice-filter';
 import { t } from '../app/i18n';
@@ -206,6 +207,7 @@ export const COLUMNS = (): Col[] => [
   ...levelCols(),
   ...trCols(),
   ...rateCols(),
+  ...qualityCols(),
   { key: 'todayGlPct', merge: 'recomputed', group: GL(), label: t("Today's %"), hint: t("Today's gain/loss %: how much the position's value moved today, as a percent of its value at the previous close. From Fidelity"), cell: (p) => glCell(p.todayGlPct, signedPct(p.todayGlPct)), total: (_ps, a) => { const x = totalsOf(a); return glCell(x.todayGlPct ?? undefined, signedPct(x.todayGlPct)); } },
   { key: 'todayGl', merge: 'sum', group: GL(), label: t("Today's $"), hint: t("Today's gain/loss $: the dollars the position gained or lost today, the shares times the price move since the previous close. From Fidelity"), cell: (p) => glCell(p.todayGl, signedUsd(p.todayGl)), total: (_ps, a) => { const x = totalsOf(a); return glCell(x.todayGl, signedUsd(x.todayGl)); } },
   { key: 'totalGlPct', merge: 'recomputed', group: GL(), label: t('Total %'), hint: t('Total gain/loss %: Total $ as a percent of the cost basis, how far the position is up or down since it was bought. From Fidelity'), cell: (p) => glCell(p.totalGlPct, signedPct(p.totalGlPct)), total: (_ps, a) => { const x = totalsOf(a); return glCell(x.totalGlPct ?? undefined, signedPct(x.totalGlPct)); } },
