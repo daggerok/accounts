@@ -75,7 +75,10 @@ test('number, money and percent filters: comparisons, ranges, suffixes, $, empty
   expect(keep('price', '>100')).toBe('AAAA CCCC');
   expect(keep('price', '>$1000')).toBe('CCCC');
   expect(keep('price', '>1K')).toBe('CCCC');
-  expect(keep('price', '>$1,000')).toBe('AAAA BBBB CCCC EEEE'); // the engine's comma is always OR: >$1 or =000, so thousands go without it
+  expect(keep('price', '>$1,000')).toBe('CCCC'); // a comma between digit groups is part of the number
+  expect(keep('price', '$1,000..$2,500')).toBe('CCCC');
+  expect(keep('price', '400, 1250')).toBe('AAAA CCCC'); // with a space it is OR
+  expect(keep('price', '50..100,300..500')).toBe('AAAA BBBB'); // two ranges
   expect(keep('price', '>=80.5 <=400')).toBe('AAAA BBBB');
   expect(keep('price', '<10, >1000')).toBe('CCCC EEEE');
   expect(keep('price', '50..500')).toBe('AAAA BBBB');
@@ -296,6 +299,13 @@ test('-1m and -1y stop at the last day of a shorter month', () => {
   expect(kept('-13m', march, ['2025-02-28', '2025-03-03'])).toEqual(['2025-02-28']);
   expect(kept('-1y', Date.UTC(2028, 1, 29), ['2027-02-28', '2027-03-01'])).toEqual(['2027-02-28']);
   expect(kept('-1m', Date.UTC(2026, 6, 15), ['2026-06-14', '2026-06-15'])).toEqual(['2026-06-15']);
+});
+
+test('scientific notation is a number, a CUSIP with an E is text', () => {
+  const kept = (f: string) => filterRows(['9.28E-7', '-3.1e-05', '0.5', '1.2e+3'], [{ key: 'v', text: (r: string) => r }], { v: 'number' }, { v: f });
+  expect(kept('<0.01')).toEqual(['9.28E-7', '-3.1e-05']);
+  expect(kept('>1,000')).toEqual(['1.2e+3']);
+  expect(detectType(['11111E100', '22222E203', '3333E1104'])).toBe('string'); // made-up
 });
 
 test('a regular expression with g or y matches every row, not every second one', () => {
