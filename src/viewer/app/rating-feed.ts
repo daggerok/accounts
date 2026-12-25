@@ -17,7 +17,7 @@ export const RATING_CACHE_KEY = 'dividend-rating';
 export const RATING_CACHE_V = 5;
 export interface RatingState { loadedAt: number; stocks: RatingStock[] }
 
-const here = (): string | undefined => (typeof location !== 'undefined' && /^https?:/.test(location.href) ? location.href : undefined);
+export const here = (): string | undefined => (typeof location !== 'undefined' && /^https?:/.test(location.href) ? location.href : undefined);
 
 /** The stocks with the compounders fields of the earlier copy, by ticker: the compounders part did not answer */
 function withEarlier(stocks: RatingStock[], prev: RatingState | null): RatingStock[] {
@@ -56,12 +56,14 @@ export function ratingFromJson(text: string | null): RatingState | null {
   }
 }
 
-export interface RatingFeed { store: Store<RatingState | null>; ensure: (fetcher?: Fetcher, now?: number) => Promise<void> }
-export function createRatingFeed(): RatingFeed {
-  const store = createStore<RatingState | null>(null);
+/** a feed of the whole universe: the live state and its load when one is due */
+export interface UniverseFeed<S> { store: Store<S | null>; ensure: (fetcher?: Fetcher, now?: number) => Promise<void> }
+/** one loader for every universe (this rating, app/quality-feed.ts): the copy of the browser first, then a load at most every 6 hours, one at a time */
+export function createUniverseFeed<S extends { loadedAt: number }>(key: string, load: (fetcher: Fetcher, now: number, prev: S | null) => Promise<S | null>, toJson: (s: S) => string, fromJson: (text: string | null) => S | null): UniverseFeed<S> {
+  const store = createStore<S | null>(null);
   let restoring: Promise<void> | null = null;
   const restore = (): Promise<void> => {
-    if (!restoring) restoring = cacheGet(RATING_CACHE_KEY).then((raw) => { const s = ratingFromJson(raw); if (s && !store.get()) store.set(s); }, () => undefined);
+    if (!restoring) restoring = cacheGet(key).then((raw) => { const s = fromJson(raw); if (s && !store.get()) store.set(s); }, () => undefined);
     return restoring;
   };
   let loading: Promise<void> | null = null;
@@ -69,13 +71,15 @@ export function createRatingFeed(): RatingFeed {
     await restore();
     const cur = store.get();
     if (loading || (cur && now - cur.loadedAt < FEED_GAP_MS && now - cur.loadedAt >= 0)) return loading ?? undefined;
-    loading = loadRating(fetcher, now, cur).then((s) => {
+    loading = load(fetcher, now, cur).then((s) => {
       if (!s) return;
       store.set(s);
-      void cacheSet(RATING_CACHE_KEY, ratingToJson(s));
+      void cacheSet(key, toJson(s));
     }).finally(() => { loading = null; });
     return loading;
   };
   return { store, ensure };
 }
+export type RatingFeed = UniverseFeed<RatingState>;
+export const createRatingFeed = (): RatingFeed => createUniverseFeed<RatingState>(RATING_CACHE_KEY, (fetcher, now, prev) => loadRating(fetcher, now, prev), ratingToJson, ratingFromJson);
 export const RATING = createRatingFeed();

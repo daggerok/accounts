@@ -4,7 +4,7 @@
 // `expr` is the same filter text as in the header input. The match itself is shared/typed-columns.ts `cellTest`, the code
 // the header filters run, so a rule and a header filter never disagree; the rule only tells an empty cell apart (missing)
 import type { Position } from '../../shared/model';
-import { flattenRules, type FilterGroupNode, type FilterParams, type FilterRegistry, type FilterRuleNode, type PredicateDefinition, type RuleResult, type RuleState } from '../../shared/filter-tree';
+import { flattenRules, type FilterGroupNode, type FilterParams, type FilterRegistry, type FilterRuleNode, type RuleResult, type RuleState } from '../../shared/filter-tree';
 import { isDowntrend, isSteady, isUptrend, threeOf } from '../../shared/candle-structure';
 import { isK1 } from '../../shared/k1';
 import { cagrPct, covPct, maxDrawdownPct as drawdownPct, netDebtToCapitalPct, roeAvgPct, roicPct, sharesChangePct, yoyPct, type AnnualRows } from '../../shared/annual-rows';
@@ -13,6 +13,10 @@ import { rowDripAdjUsd } from './drip';
 import { cellTest, compile, type ColumnType, type TypedColumn } from '../../shared/typed-columns';
 import type { CompiledFilter } from '../../shared/filter-engine';
 import { t } from './i18n';
+import { byParts, defaultParams, makeRule, notStock, num, on, type Need, type NamedRule, type ParamDef } from './rule-parts';
+import { qualityRules } from './quality-rules';
+
+export { defaultParams, type Need, type NamedRule, type ParamDef } from './rule-parts';
 
 export const COLUMN_RULE = 'column';
 
@@ -31,27 +35,6 @@ const text = (v: string | number | boolean | undefined): string => (v === undefi
 /** Stocks keeps 30 calendar years of dividends per share, so a streak is at most 29; raise it when Stocks keeps 60 */
 export const DIVIDEND_STREAK_YEARS_KEPT = 29;
 
-/** the feeds a named rule reads: the hub criteria, the candles, the annual numbers (step 4) */
-export type Need = 'criteria' | 'candles' | 'annual';
-export interface ParamDef {
-  key: string; label: string; hint: string; kind: 'number' | 'optional-number' | 'choice' | 'boolean';
-  default: string | number | boolean | null; presets?: number[]; choices?: string[]; unit?: string; min?: number; max?: number; step?: number;
-  /** the reason a value is not available yet (greyed in the pills), null when it is */
-  offReason?: (value: string | number) => string | null;
-  /** an optional number: the value it gets when turned on */
-  onValue?: number;
-}
-export interface NamedRule extends PredicateDefinition<Position> {
-  hint: string; group: 'screens' | 'dividends' | 'fundamentals' | 'structure'; params: ParamDef[]; needs: Need[]; text: (p: FilterParams) => string;
-}
-
-/** every param with a non-null default; an optional number that is off has no key */
-export const defaultParams = (r: NamedRule): FilterParams => {
-  const out: FilterParams = {};
-  r.params.forEach((d) => { if (d.default !== null) out[d.key] = d.default; });
-  return out;
-};
-
 /** the fundamentals read from a criteria field; one place each, shared by the rules that ask for the same number */
 const netDebtToEbitdaOf = (p: Position): number | undefined => field(p, 'netDebtToEbitda');
 const interestCoverageOf = (p: Position): number | undefined => field(p, 'interestCoverage');
@@ -67,12 +50,6 @@ const fieldText = (p: Position, name: string): string | undefined => {
   const v = p.buy?.fields[name];
   return typeof v === 'string' ? v : undefined;
 };
-const num = (v: string | number | boolean | undefined, fallback: number): number => {
-  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
-  return Number.isFinite(n) ? n : fallback;
-};
-const on = (v: string | number | boolean | undefined): v is number => typeof v === 'number' && Number.isFinite(v);
-
 const TFS = ['W', 'M', 'Q', 'Y'] as const;
 type Tf = (typeof TFS)[number];
 const tfOf = (v: string | number | boolean | undefined): Tf => (TFS.indexOf(v as Tf) >= 0 ? (v as Tf) : 'M');
@@ -84,12 +61,6 @@ const structureParams = (): ParamDef[] => [
     offReason: (v) => (v === 'swings' ? t('Needs the weekly bar files: later') : null) },
 ];
 
-/** the parts of a rule: a false part fails it, else an unknown part (named) makes it missing, else it matches */
-function byParts(parts: Array<[string, boolean | null]>): RuleResult {
-  if (parts.some(([, v]) => v === false)) return { state: 'fail' };
-  const unknown = parts.filter(([, v]) => v === null).map(([name]) => name);
-  return unknown.length ? { state: 'missing', missing: unknown } : { state: 'match' };
-}
 const atLeast = (v: number | null, min: number): boolean | null => (v === null ? null : v >= min);
 const val = (xs: Array<number | null> | undefined, i: number): number | null => {
   const v = xs ? xs[i] : undefined;
@@ -101,9 +72,6 @@ const firstN = (xs: Array<number | null>, n: number): number[] | null => {
   for (let i = 0; i < n; i += 1) { const v = val(xs, i); if (v === null) return null; out.push(v); }
   return out;
 };
-/** the fundamentals rules read the annual numbers of a stock (plan composable-screener, step 4): a fund has none, a stock
- * whose ticker file was not read has none yet; both are no data, never a fail */
-const notStock = (p: Position): RuleResult | null => (kindOf(p) === 'stock' ? null : { state: 'missing', missing: [t('Fundamentals: not applicable to funds')] });
 const onAnnual = (p: Position, run: (a: AnnualRows) => RuleResult): RuleResult => notStock(p) ?? (p.annual ? run(p.annual) : { state: 'missing', missing: [t('Annual numbers')] });
 const yearsOf = (v: string | number | boolean | undefined): number => Math.max(1, Math.round(num(v, 5)));
 /** the two growth params of Revenue growth and FCF growth */
@@ -115,12 +83,7 @@ const yearsParam = (): ParamDef => ({ key: 'lookbackYears', label: t('Years'), h
 
 /** the rules of this step, built on each call so every text follows the language (each text is a literal passed to t, like guideTopics()) */
 export function namedRules(): NamedRule[] {
-  const withDefaults = (r: NamedRule, params: FilterParams): FilterParams => ({ ...defaultParams(r), ...params });
-  const make = (r: Omit<NamedRule, 'evaluate' | 'supported'>, run: (p: Position, q: FilterParams) => RuleResult): NamedRule => {
-    const full = { ...r, supported: true, evaluate: () => ({ state: 'skip' } as RuleResult) } as NamedRule;
-    full.evaluate = (p, params) => run(p, withDefaults(full, params));
-    return full;
-  };
+  const make = makeRule;
   const structure = (key: string, label: string, hint: string, extra: ParamDef[], textOf: (tf: Tf) => string, test: (c: ReturnType<typeof threeOf>, q: FilterParams) => RuleState): NamedRule => make(
     { key, label, hint, group: 'structure', params: structureParams().concat(extra), needs: ['candles'], text: (q) => textOf(tfOf(q.timeframe)) },
     (p, q) => {
@@ -433,6 +396,8 @@ export function namedRules(): NamedRule[] {
       params: [{ key: 'maxBeta', label: t('Beta up to'), hint: t('Below 1 moves less than the market: 0.85 is a calm holding'), kind: 'number', default: 0.85, presets: [0.85, 1], min: 0, step: 0.05 }],
       text: (q) => t('Beta <= {n}', { n: num(q.maxBeta, 0.85) }),
     }, (p, q) => byParts([[t('Beta'), p.beta === undefined ? null : p.beta <= num(q.maxBeta, 0.85)]])),
+    // the quality criteria of Buffett and Munger (owner 2026-12-25), out of the one table of shared/quality.ts
+    ...qualityRules(),
   ];
 }
 

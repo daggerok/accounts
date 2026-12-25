@@ -16,6 +16,7 @@ import { candleToday } from './price-candles';
 import type { MergeKind } from './merge';
 import { buyField, isBuyKey, FLAGS_FIELD, STOPS_FIELD, TAGS_FIELD } from '../../shared/criteria-columns';
 import { csField, isCsKey, measureOf } from '../../shared/compounders';
+import { QUALITY_KEYS, isQualityKey, qualityColumn } from './quality-columns';
 import { computedKind, computedValue } from '../../shared/compounder-score';
 import { TR_PERIODS, type TrPeriod } from './total-return';
 import { rateText, rateValue, type RateKind } from './rate-text';
@@ -175,6 +176,7 @@ export const isDgrKey = (key: string): boolean => DGR_KEYS.indexOf(key) >= 0;
 export const ADJ_COST = 'adjCost';
 NEW_COLUMNS_BY_V[20] = YIELD_KEYS;
 NEW_COLUMNS_BY_V[21] = [ADJ_COST];
+NEW_COLUMNS_BY_V[22] = QUALITY_KEYS.slice();
 const CANDLE_KEY_LIST: string[] = LEVEL_COLUMNS.map((c) => c.key).concat(ATH_COL, SWEEP_COL);
 /** a candle column (the levels, ATH %, Sweep): its data is read only while one is shown, sorted by or filtered (ui/useFeed.ts) */
 export const isCandleKey = (key: string): boolean => CANDLE_KEY_LIST.indexOf(key) >= 0;
@@ -202,6 +204,8 @@ export const MOVED_COLUMNS_BY_V: Record<number, { keys: string[]; after?: string
   19: { keys: RATE_KEYS.map((c) => c.key), after: 'trAllUsd' },
   20: { keys: YIELD_KEYS, after: 'distRate' },
   21: { keys: [ADJ_COST], after: 'costBasisTotal' },
+  // owner 2026-12-25: the quality columns, the last of our own ones, hidden until turned on
+  22: { keys: QUALITY_KEYS.slice(), before: 'todayGlPct' },
 };
 /**
  * A column that takes the place of another one in a view saved before that version (owner 2026-12-07): 52W range % goes
@@ -366,6 +370,7 @@ function compounderColumn(key: string, keepNa: boolean): TypedColumn<Position> {
 /** the typed column of a Positions key */
 export function positionColumn(key: string, keepNa = false): TypedColumn<Position> {
   if (isBuyKey(key)) return buyColumn(key);
+  if (isQualityKey(key)) return qualityColumn(key);
   if (isCsKey(key)) return compounderColumn(key, keepNa);
   const cell = CELLS[key];
   if (cell) return { key, ...cell };

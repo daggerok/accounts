@@ -65,7 +65,7 @@ test('every page and panel follows the language: switched live nothing stays of 
   const { guideState } = await import('../app/guide');
   const feeds = await Promise.all([
     import('../app/annual-feed').then((m) => m.ANNUAL.store), import('../app/compounders-feed').then((m) => m.COMPOUNDERS.store), import('../app/criteria-feed').then((m) => m.CRITERIA.store),
-    import('../app/dps-feed').then((m) => m.DPS.store), import('../app/look-through-feed').then((m) => m.LOOK.store), import('../app/rating-feed').then((m) => m.RATING.store),
+    import('../app/dps-feed').then((m) => m.DPS.store), import('../app/look-through-feed').then((m) => m.LOOK.store), import('../app/rating-feed').then((m) => m.RATING.store), import('../app/quality-feed').then((m) => m.QUALITY.store),
   ]) as Array<{ get: () => unknown; set: (v: never) => void }>;
   const stores = [...feeds, data.dataset, data.transactions, data.adpHistory, data.workforce, data.closes, data.realized, prefs, held, fundWindow, guideState] as Array<{ get: () => unknown; set: (v: never) => void }>;
   const before = stores.map((x) => x.get());

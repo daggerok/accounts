@@ -2,6 +2,7 @@ import { t } from '../app/i18n';
 import type { Kind, KindCounts } from '../app/derive';
 import { CardHead } from './CardHead';
 import { KindFilter } from './KindFilter';
+import { QualityGuideButton } from './QualityGuideButton';
 import { Toggle } from './Toggle';
 
 // The head card of Positions (owner 2026-12-16): the title, how many securities, funds and stocks the shown accounts
@@ -12,6 +13,7 @@ export function PositionsHeadCard({ counts, kind, onChange, tradedToday, onTrade
     <div data-card="positions-head"><CardHead title={t('Positions')} hint={t('Every position of the shown accounts, a block per account with cash and totals. Funds and Stocks choose what is listed; sort and filter by the column heads, the icon by Symbol chooses the columns')}
       lead={<span className="text-sm text-muted" data-positions-count>{t('{n} securities: {funds} funds, {stocks} stocks', { n: counts.all, funds: counts.fund, stocks: counts.stock })}</span>}
       tools={<>
+        <QualityGuideButton />
         <Toggle value={tradedToday ? 'today' : 'all'} label={t('Last trading day')} cell="px-2.5" onChange={(v) => onTradedToday(v === 'today')}
           a={{ value: 'all', text: t('All'), title: t('Showing every position. Click to list only the positions bought or sold on the last trading day') }}
           b={{ value: 'today', text: t('Last trading day'), title: t('Showing only the positions bought or sold on the last trading day. Click to list every position') }} />

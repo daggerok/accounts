@@ -27,7 +27,7 @@ export function ParamControl({ def, params, onChange }: { def: ParamDef; params:
     return (
       <span className="inline-flex items-center gap-1.5" data-param={def.key}>
         {label}
-        <Pills<string> items={items} value={val(raw === undefined ? def.default ?? undefined : raw)} label={def.label} labelOf={(v) => v} onChange={set} disabledOf={(v) => def.offReason?.(v) ?? null} />
+        <Pills<string> items={items} value={val(raw === undefined ? def.default ?? undefined : raw)} label={def.label} labelOf={def.choiceLabel ?? ((v) => v)} onChange={set} disabledOf={(v) => def.offReason?.(v) ?? null} />
       </span>
     );
   }

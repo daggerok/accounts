@@ -56,6 +56,9 @@ import { COMPOUNDERS, COMPOUNDERS_CHECK_MS, withCompounders } from '../app/compo
 import { ANNUAL, heldStocks, withAnnual } from '../app/annual-feed';
 import { DPS, withDps } from '../app/dps-feed';
 import { withBeta } from '../app/beta-of';
+import { QUALITY, withQuality } from '../app/quality-feed';
+import { isQualityKey } from '../app/quality-columns';
+import { useFeedState } from './useFeedState';
 import { compounderCols } from './compounder-cols';
 import { isCsKey } from '../../shared/compounders';
 import { TickerButton } from './TickerButton';
@@ -243,6 +246,8 @@ export const Positions = memoWords(function Positions({ ds, accounts, onAsk, lay
   const stocksHeld = useMemo(() => heldStocks(ds.positions), [ds.positions]);
   // the yearly dividends of the held stocks (app/dps-feed.ts): only while a DGR column is used
   const dpsState = useFeed(DPS, inUse(isDgrKey), stocksHeld);
+  // the quality facts of the held stocks (app/quality-feed.ts): only while a quality column or rule is used
+  const qualityState = useFeedState(QUALITY, inUse(isQualityKey) || ruleNeeds.indexOf('quality') >= 0);
   const annualState = useFeed(ANNUAL, ruleNeeds.indexOf('annual') >= 0, stocksHeld);
   // ↻ in the columns window reads the compounder data again at once, whatever the version says (owner 2026-12-12)
   const csBusy = useStore(COMPOUNDERS.busy);
@@ -267,7 +272,7 @@ export const Positions = memoWords(function Positions({ ds, accounts, onAsk, lay
   const trPeriods = useMemo(() => TR_PERIODS.filter((p) => inUse((k) => trPeriodOf(k) === p)), [colKeys, pr.sort.key, pr.filters]);
   // XIRR and TWR of a period only while one of its columns is used
   const ratePeriods = useMemo(() => TR_PERIODS.filter((p) => inUse((k) => ratePeriodOf(k) === p)), [colKeys, pr.sort.key, pr.filters]);
-  const all = useMemo(() => withTr(withBeta(withDps(withAnnual(withCompounders(withBuy(candled, buyState, language), csState), annualState), dpsState), ds.betas), trIndexed, (p) => new Set([p.account]), trPeriods, candleToday(), closeOf, ratePeriods), [candled, buyState, language, csState, annualState, dpsState, ds.betas, trIndexed, trPeriods, ratePeriods, closeOf]);
+  const all = useMemo(() => withTr(withBeta(withQuality(withDps(withAnnual(withCompounders(withBuy(candled, buyState, language), csState), annualState), dpsState), qualityState), ds.betas), trIndexed, (p) => new Set([p.account]), trPeriods, candleToday(), closeOf, ratePeriods), [candled, buyState, language, csState, annualState, dpsState, qualityState, ds.betas, trIndexed, trPeriods, ratePeriods, closeOf]);
   useFeedless(held, rangesState, candlesState);
   const several = accounts.length > 1;
   // the positions bought or sold today by the New York day (shared/trades-today.ts), from the same transactions as the TR cells
@@ -289,7 +294,7 @@ export const Positions = memoWords(function Positions({ ds, accounts, onAsk, lay
   // the Symbol column and every column of the table, also the hidden ones: a filter keeps working when its column is
   // switched off, as in the investments apps (Clear filters and its number tell that one is on)
   const everyKeys = every.map((c) => c.key).join(',');
-  const typed = useMemo(() => [SYMBOL].concat(everyKeys.split(',')).map((k) => positionColumn(k, keepNa.has(k))), [everyKeys, keepNa]);
+  const typed = useMemoWords(() => [SYMBOL].concat(everyKeys.split(',')).map((k) => positionColumn(k, keepNa.has(k))), [everyKeys, keepNa]);
   // types come from all the securities shown, before any filter, so a filter never changes the type of its own column
   const { types, detected } = useMemo(() => columnTypes(typed, securities(rows), pr.types), [typed, rows, pr.types]);
   // the rules of an applied screen's tree (app/screen-predicates.ts): its column rules match exactly as the header filters do
@@ -301,7 +306,7 @@ export const Positions = memoWords(function Positions({ ds, accounts, onAsk, lay
   const narrowed = on > 0 || isOne(pr.positionsOf) || pr.tradedToday;
   // the securities that pass the head card, the filters and the tree of an applied screen, in the chosen order: filtered and
   // sorted once, then cut by account
-  const shown = useMemo(() => {
+  const shown = useMemoWords(() => {
     const found = screenRows(securities(rows), pr.positionsOf, rowTest(typed, types, filters), pr.screenTree, registry);
     // Last trading day: only the rows bought or sold in it (a merged line: in any shown account)
     const kept = pr.tradedToday ? found.filter((p) => tradeOf(trades, p)) : found;
@@ -457,7 +462,7 @@ export const Positions = memoWords(function Positions({ ds, accounts, onAsk, lay
   // not make the columns jump. What is measured is what the cell SHOWS (a cell that draws plain text gives it; Market
   // cap shows "Mega cap ($857.63B)" while it sorts by the number), and the widest text, not the longest: "Dec-10-2026"
   // is wider than "Jul-11-2026" (owner 2026-11-28: Market cap and Pay date were cut, Pay date only for some accounts)
-  const widestAll = useMemo((): Record<string, number> => {
+  const widestAll = useMemoWords((): Record<string, number> => {
     const widest: Record<string, number> = {};
     const list = securities(rows);
     cols.forEach((c) => {

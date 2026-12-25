@@ -11,6 +11,7 @@ import { asBalanceCharts, type BalanceCharts } from './chart-pick';
 import { ALL_PERIODS, periodAlias, type Period } from '../../shared/history';
 import { createStore } from '../../shared/store';
 import { cleanFilters, cleanTypes, type ColumnType, type Sort } from '../../shared/typed-columns';
+import { DEFAULT_QUALITY_VIEW, asQualityView, type QualityView } from './quality-page';
 import { DEFAULT_HIDDEN, HIDDEN_COLUMNS_BY_V, MOVED_COLUMNS_BY_V, NEW_COLUMNS_BY_V, REMOVED_COLUMNS, REPLACED_COLUMNS_BY_V, type ReplacedColumn } from './position-columns';
 import { asActivityPeriod, type ActivityPeriod } from './activity';
 import { asAdpHidden, type AdpSourceChip } from './adp-sources';
@@ -134,13 +135,14 @@ export interface Prefs {
   noticesFilter: NoticeFilter;
   columnGroupsClosed: string[]; // the folded groups of the Positions columns window by name (app/column-groups.ts), all open by default
   trCheck: boolean; // the TR check card on Summary, off by default (app/tr-check.ts showTrCheck)
+  qualityView: QualityView; // the page /quality: the screens picked, how they join, its two switches and the fold of its guide (app/quality-page.ts)
   ratingTuning: boolean; // the Thresholds fold of Top dividend stocks is open, closed by default
   sweepNotices: boolean; // the take profit notice of the Sweeps (app/sweep-notice.ts), off by default
   grandTotal: 'bottom' | 'top'; // Positions: the grand total over several accounts at the bottom (default) or at the top, under the column header
   totalAtBottom: boolean; // Positions: the account total as a row under each account; off (default) = in the account's header row (app/account-total.ts)
 }
 
-export const DEFAULT_PREFS: Prefs = { scope: [ROOT], tab: 'summary', navV: 2, sort: { key: 'marketCap', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), buySeen: [], columnsV: 21, columns: [], period: '1Y', views: {}, tables: {}, allocTab: {}, xray: false, ratingParams: DEFAULT_PARAMS, moversBy: 'pct', rangeBy: 'pct', rangeOf: 'all', moversOf: 'all', incomeOf: 'all', closedOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', positionsOf: 'all', tradedToday: false, screensOwn: [], screenBefore: null, screenDrafts: {}, screenShared: null, screenPick: [], screenOp: 'AND', screenTree: null, activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'MTD', dividendsWhen: 'upcoming', dividendsPastWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', mixPeriod: '1Y', balanceChart: {}, summaryView: 'combined', adpActivityPeriod: asActivityPeriod(undefined), fundamentalsView: 'page', fundamentalsIntervals: ['D'], fundamentalsBefore: [], fundamentalsSplit: {}, tvShield: true, noticesAt: 'top-right', fundamentalsOpen: '', fundamentalsStock: false, taxYear: '', realizedPeriod: 'YTD', taxIncomePeriod: 'YTD', taxPayPeriod: 'YTD', closedFrame: 'ytd', closedFrom: '', closedTo: '', noticesFilter: 'all', columnGroupsClosed: [], sweepNotices: false, trCheck: false, ratingTuning: false, totalAtBottom: false, grandTotal: 'bottom' };
+export const DEFAULT_PREFS: Prefs = { scope: [ROOT], tab: 'summary', navV: 2, sort: { key: 'marketCap', dir: -1 }, search: '', filters: {}, types: {}, hidden: DEFAULT_HIDDEN.slice(), buySeen: [], columnsV: 22, columns: [], period: '1Y', views: {}, tables: {}, allocTab: {}, xray: false, ratingParams: DEFAULT_PARAMS, moversBy: 'pct', rangeBy: 'pct', rangeOf: 'all', moversOf: 'all', incomeOf: 'all', closedOf: 'all', incomeSpans: INCOME_SPANS.slice(), dividendsOf: 'all', positionsOf: 'all', tradedToday: false, screensOwn: [], screenBefore: null, screenDrafts: {}, screenShared: null, screenPick: [], screenOp: 'AND', screenTree: null, activityPeriod: 'All', dividendsSort: DEFAULT_DIV_SORTS.slice(), dividendsSize: 'payout', dividendsWindow: 'MTD', dividendsWhen: 'upcoming', dividendsPastWindow: 'MTD', accountSort: 'mine', accountOrder: [], groupOrder: [], collapsed: [], merge: false, reportOf: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, reportTax: { watchlist: 'all', investments: 'all', dividends: 'all', drips: 'all' }, report: 'watchlist', adpHidden: [], adpContribSpans: SPANS.slice(), adpIncomeSpans: SPANS.slice(), adpPeriod: '1Y', mixPeriod: '1Y', balanceChart: {}, summaryView: 'combined', adpActivityPeriod: asActivityPeriod(undefined), fundamentalsView: 'page', fundamentalsIntervals: ['D'], fundamentalsBefore: [], fundamentalsSplit: {}, tvShield: true, noticesAt: 'top-right', fundamentalsOpen: '', fundamentalsStock: false, taxYear: '', realizedPeriod: 'YTD', taxIncomePeriod: 'YTD', taxPayPeriod: 'YTD', closedFrame: 'ytd', closedFrom: '', closedTo: '', noticesFilter: 'all', columnGroupsClosed: [], sweepNotices: false, trCheck: false, qualityView: DEFAULT_QUALITY_VIEW, ratingTuning: false, totalAtBottom: false, grandTotal: 'bottom' };
 export const KEY = 'accounts.prefs';
 
 /** what a table remembers (ui/useTypedTable.ts) */
@@ -262,6 +264,7 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
       columnGroupsClosed: migrateGroupNames(strings(p.columnGroupsClosed)),
       sweepNotices: p.sweepNotices === true,
       trCheck: p.trCheck === true,
+      qualityView: asQualityView(p.qualityView),
       ratingTuning: p.ratingTuning === true,
       totalAtBottom: p.totalAtBottom === true,
       grandTotal: p.grandTotal === 'top' ? 'top' : 'bottom',
@@ -273,7 +276,7 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = global
 }
 
 /** the version of the Positions columns list; a lower stored one hides the columns that came after it */
-export const COLUMNS_V = 21;
+export const COLUMNS_V = 22;
 /**
  * The positions sort starts by Market cap, the largest first (owner 2026-12-02: "lets use market cap by default as a sort
  * order"); a sort saved before version 9 gets it once, a sort chosen after that is kept

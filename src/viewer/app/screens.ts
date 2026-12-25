@@ -3,6 +3,7 @@ import type { Prefs } from './prefs';
 import { combineScreens } from '../../shared/filter-combine';
 import { parseTree, sameTree, type FilterGroupNode, type FilterNode, type FilterRuleNode } from '../../shared/filter-tree';
 import { t } from './i18n';
+import { QUALITY_SCREENS } from './quality-presets';
 import type { SharedScreen } from './screen-share';
 import { COLUMN_RULE, columnRule, namedRule } from './screen-predicates';
 
@@ -64,12 +65,12 @@ export function splitTree(tree: FilterGroupNode): { filters: Record<string, stri
 export interface Screen { id: string; name: string; own: boolean; def: ScreenDef; alias?: string; shared?: boolean; group?: ScreenGroup }
 
 /** the row of pills a screen sits in (owner 2026-12-20): the first ready screens and the own ones, then the atoms of each method */
-export type ScreenGroup = 'ready' | 'hamlin' | 'bahnsen';
-const GROUP_ORDER: readonly ScreenGroup[] = ['ready', 'hamlin', 'bahnsen'];
+export type ScreenGroup = 'ready' | 'quality' | 'hamlin' | 'bahnsen';
+const GROUP_ORDER: readonly ScreenGroup[] = ['ready', 'quality', 'hamlin', 'bahnsen'];
 /** the muted caption of a row (the caller translates it) */
-export const GROUP_LABEL: Record<ScreenGroup, string> = { ready: 'Ready screens', hamlin: 'Hamlin', bahnsen: 'Bahnsen' };
+export const GROUP_LABEL: Record<ScreenGroup, string> = { ready: 'Ready screens', quality: 'Quality (Buffett, Munger)', hamlin: 'Hamlin', bahnsen: 'Bahnsen' };
 
-/** the screens split into the rows of pills in the order ready, Hamlin, Bahnsen, the order inside a row kept; an own or shared screen
+/** the screens split into the rows of pills in the order ready, quality, Hamlin, Bahnsen, the order inside a row kept; an own or shared screen
  * has no group and sits with the ready ones; a row with no screen is left out */
 export function pillGroups(screens: readonly Screen[]): { group: ScreenGroup; label: string; screens: Screen[] }[] {
   return GROUP_ORDER.map((group) => ({ group, label: GROUP_LABEL[group], screens: screens.filter((s) => (s.group ?? 'ready') === group) })).filter((g) => g.screens.length > 0);
@@ -192,6 +193,7 @@ export const READY_SCREENS = (): Screen[] => [
   { id: 'k1', name: 'K-1 in portfolio', alias: 'K-1', own: false, def: K1_DEF },
   { id: 'quality', name: 'Quality Dividend Compounders', alias: 'QualDiv', own: false, def: QUALITY_DEF },
   { id: 'steady', name: 'Steady Base & FCF Growth', alias: 'Steady', own: false, def: STEADY_DEF },
+  ...QUALITY_SCREENS,
   ...HAMLIN_ATOMS,
   ...BAHNSEN_ATOMS,
 ];

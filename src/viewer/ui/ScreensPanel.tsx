@@ -1,18 +1,21 @@
 /// <reference lib="esnext" />
 import { useState } from 'react';
 import { t } from '../app/i18n';
-import { DEFAULT_PREFS, prefs, setPrefs } from '../app/prefs';
-import { allScreens, cleanName, screenLabel, sharedPatch, clearedView, canResetPills, resetPills, defOf, newOwnId, sameDef, appliedScreens, comboDef, screenApplied, takeBefore, viewOf, withDraft, type Screen, type ScreenDef, type ScreenOp } from '../app/screens';
-import { animate } from './animate';
+import { prefs, setPrefs } from '../app/prefs';
+import { allScreens, cleanName, screenLabel, sharedPatch, canResetPills, resetPills, defOf, newOwnId, sameDef, screenApplied, withDraft, type Screen, type ScreenDef, type ScreenOp } from '../app/screens';
 import { SCREENS_PANEL } from './IconButtons';
 import { ScreenEditor } from './ScreenEditor';
 import { CombinatorSwitch } from './CombinatorSwitch';
 import { ScreenImport } from './ScreenImport';
 import { ScreenPills } from './ScreenPills';
+import { isQualityScreen, presetHint, ruleHint } from '../app/quality-presets';
 import { matchesScreenQuery } from '../app/screen-search';
 import { ScreensReset } from './ScreensReset';
 import { RatingThresholds } from './RatingThresholds';
 import { ScreenRow } from './ScreenRow';
+import { QualityGuide } from './QualityGuide';
+import { SlideFold } from './SlideFold';
+import { clearScreen, runScreens, shownScreens } from './runScreens';
 import { ScreenSearch } from './ScreenSearch';
 import { SlidePanel } from './SlidePanel';
 import { usePrefs } from './useStore';
@@ -50,6 +53,9 @@ const HINTS: Record<string, string> = {
   'b-1099': '1099 only (Bahnsen): no K-1 partnerships, only holdings that send a 1099',
 };
 
+/** what a ready screen is for; a quality screen says it itself (app/quality-presets.ts), one of a single rule by the hint of the rule */
+const screenHint = (id: string): string => (isQualityScreen(id) ? presetHint(id) || ruleHint(id) : t(HINTS[id] ?? ''));
+
 /** the drafts without one screen's edit */
 const without = (id: string): Record<string, ScreenDef> => {
   const drafts = { ...prefs.get().screenDrafts };
@@ -62,32 +68,23 @@ export function ScreensPanel({ open, rating = false, onClose }: { open: boolean;
   const pr = usePrefs('screensOwn', 'screenShared', 'screenDrafts', 'positionsOf', 'screenPick', 'screenOp');
   const view = usePrefs('tab', 'search', 'filters', 'sort', 'hidden', 'screenTree');
   const edit = (s: Screen, def: ScreenDef) => setPrefs({ screenDrafts: withDraft(prefs.get().screenDrafts, s, def) });
-  const shown = (p = prefs.get()) => appliedScreens(p.screensOwn, p.screenDrafts, p, p.screenShared, p.screenPick, p.screenOp);
-  // ▶ and the quick pills: the screens as the list shows them (drafts included, several joined by the operator, app/screens.ts
-  // comboDef); what it turns on is recorded, so Clear Filters undoes only that; a screen applied over another adds to it.
   // ▶ replaces the selection with its screen and closes the panel; the pills toggle in it and keep the panel open, so the next one is a press away
-  const run = (screens: Screen[], op: ScreenOp, close: boolean) => {
-    const now = prefs.get();
-    const def = comboDef(op, screens, now.screenDrafts);
-    const before = takeBefore(def, now, shown(now) ? now.screenBefore : null);
-    animate(() => setPrefs({ ...viewOf(def, now.hidden, now.sort), screenBefore: before, screenPick: screens.map((x) => x.id), screenOp: op }));
-    if (close) onClose();
-  };
+  const run = (screens: Screen[], op: ScreenOp, close: boolean) => { runScreens(screens, op); if (close) onClose(); };
   const applyScreen = (s: Screen) => run([s], prefs.get().screenOp, true);
-  const clearScreen = () => { animate(() => setPrefs(clearedView(prefs.get(), DEFAULT_PREFS))); };
   // a pill press: the selection is what Positions shows now (one screen as before, or the pick), the pressed one joins or leaves it
   const togglePill = (s: Screen) => {
     const now = prefs.get();
-    const cur = shown(now)?.screens ?? [];
+    const cur = shownScreens(now)?.screens ?? [];
     const next = cur.some((x) => x.id === s.id) ? cur.filter((x) => x.id !== s.id) : cur.concat(s);
     // the second screen joins the first with AND; the switch can change it from there
     if (next.length === 0) clearScreen(); else run(next, cur.length < 2 ? 'AND' : now.screenOp, false);
   };
-  const setOp = (op: ScreenOp) => { const cur = shown()?.screens ?? []; if (cur.length > 1) run(cur, op, false); else setPrefs({ screenOp: op }); };
+  const setOp = (op: ScreenOp) => { const cur = shownScreens()?.screens ?? []; if (cur.length > 1) run(cur, op, false); else setPrefs({ screenOp: op }); };
   // ↺: every selected screen out at once; the same road as taking the last pill out by hand
-  const resetAll = () => { if (resetPills(shown()?.screens ?? []).length === 0) clearScreen(); };
+  const resetAll = () => { if (resetPills(shownScreens()?.screens ?? []).length === 0) clearScreen(); };
   const [query, setQuery] = useState('');
-  const pressed = shown();
+  const [guide, setGuide] = useState(false);
+  const pressed = shownScreens();
   const pressedIds = pressed ? pressed.screens.map((x) => x.id) : [];
   return (
     <SlidePanel id={SCREENS_PANEL} open={open} title={rating ? t('Thresholds') : t('Screeners & Filters')} icon="🔍" onClose={onClose} tools={rating ? undefined : <ScreenSearch query={query} onQuery={setQuery} />}
@@ -100,10 +97,12 @@ export function ScreensPanel({ open, rating = false, onClose }: { open: boolean;
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1"><ScreenPills screens={pr.screensOwn} shared={pr.screenShared} drafts={pr.screenDrafts} picked={pressedIds} onToggle={togglePill} /></div>
       </div>
+      <button type="button" className="mb-4 self-start text-xs font-medium text-brand hover:underline" aria-expanded={guide} aria-controls="screens-quality-guide" onClick={() => setGuide(!guide)} data-screens-guide-toggle>{t('How to use & combine filters')}</button>
+      <SlideFold id="screens-quality-guide" open={guide}>{guide && <QualityGuide onApply={(s) => run([s], prefs.get().screenOp, false)} active={pressedIds} />}</SlideFold>
       <ul aria-label={t('Screens')} className="-mx-[var(--panel-pad-x)] -my-2">
         {allScreens(pr.screensOwn, pr.screenShared).map((s) => {
           const def = defOf(s, pr.screenDrafts);
-          const hint = s.shared ? t('A screen opened from a link or a file: Save as keeps it, Dismiss drops it') : s.own ? t('Your screen') : t(HINTS[s.id] ?? '');
+          const hint = s.shared ? t('A screen opened from a link or a file: Save as keeps it, Dismiss drops it') : s.own ? t('Your screen') : screenHint(s.id);
           if (!matchesScreenQuery(screenLabel(s), hint, query)) return null;
           return (
             <ScreenRow key={s.id} id={s.id} name={screenLabel(s)} hint={hint}

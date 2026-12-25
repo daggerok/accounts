@@ -10,6 +10,7 @@ const load = {
   calendar: () => import('./DividendCalendar'),
   dip: () => import('./FindTheDip'),
   defunds: () => import('./LookThrough'),
+  quality: () => import('./QualityScreener'),
   rating: () => import('./DividendRating'),
   metrics: () => import('./Metrics'),
   closed: () => import('./Closed'),
@@ -31,6 +32,7 @@ export const DivAnalytics = lazyPage(() => load.dividends().then((m) => m.DivAna
 export const GrowthAnalytics = lazyPage(() => load.growth().then((m) => m.GrowthAnalytics));
 export const DividendCalendar = lazyPage(() => load.calendar().then((m) => m.DividendCalendar));
 export const FindTheDip = lazyPage(() => load.dip().then((m) => m.FindTheDip));
+export const QualityScreener = lazyPage(() => load.quality().then((m) => m.QualityScreener));
 export const LookThrough = lazyPage(() => load.defunds().then((m) => m.LookThrough));
 export const DividendRating = lazyPage(() => load.rating().then((m) => m.DividendRating));
 export const Metrics = lazyPage(() => load.metrics().then((m) => m.Metrics));

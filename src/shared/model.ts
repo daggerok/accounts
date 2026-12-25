@@ -3,6 +3,7 @@
 // the account list on the left (groups, names, balances) and the rows of its positions grid (ag-grid), whose raw
 // objects carry about 100 fields each, mostly as { val, disp }. Nothing is computed by Fidelity for us twice:
 // money stays in dollars as numbers (the site gives them so), dates as ISO text
+import type { QualityFacts } from './quality';
 import { fieldNames } from './snake';
 import { cleanBetas, type Betas } from './beta';
 import { cleanPerf, type Performance } from './performance';
@@ -93,6 +94,9 @@ export interface Position {
   // the dividends per share of each calendar year of a held stock (app/dps-feed.ts withDps): put on by the viewer from the
   // company files of the Stocks app while a DGR column is used, never stored or written to the sheet
   dps?: AnnualDps;
+  // the quality facts of a held stock (shared/quality.ts, app/quality-feed.ts withQuality): put on by the viewer from the
+  // published files while a quality rule or column is used, never stored or written to the sheet
+  quality?: QualityFacts;
   // the beta of the symbol (Dataset.betas, app/beta-of.ts withBeta): put on by the viewer for the Low beta rule, never stored
   beta?: number;
   // the TR cells of the position by period (plan personal-perf-columns): put on by the viewer (app/total-return.ts
