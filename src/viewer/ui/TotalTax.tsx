@@ -9,14 +9,14 @@ import { pulseKey } from '../app/pulse';
 import { household, householdFor, type AdpField } from '../app/tax-household';
 import { investmentIncome } from '../app/taxes';
 import { taxPage } from '../app/taxes-page';
-import { pastYear, payGap } from '../app/tax-years';
+import { pastYear, payGap, yearEndPay } from '../app/tax-years';
 import { totalAddsUp, totalCard, type FederalTotal, type NjTotal, type PayFrequency, type TotalView } from '../app/total-tax';
 import { BalanceHead, FactRow } from './BalanceHead';
 import { Card } from './Card';
 import { Empty } from './Empty';
 import { DASH, siteDate, usd, usd0 } from '../app/format';
 import { CheckLine } from './HowCheck';
-import { gapText, noteText, settingsNote } from './taxNotes';
+import { gapText, noteText, otherStateText, settingsNote, yearEndText } from './taxNotes';
 import { TaxYearPills } from './PeriodScale';
 import { useStore } from './useStore';
 
@@ -47,7 +47,8 @@ function Balance({ value }: { value: number | undefined }) {
 
 type Line = { key: string; name: string; hint: string; of: (v: TotalView) => number; balance?: boolean; strong?: boolean; minus?: boolean; skipZero?: boolean };
 const fed = (f: (x: FederalTotal) => number) => (v: TotalView) => f(v.federal);
-const nj = (f: (x: NjTotal) => number) => (v: TotalView) => f(v.nj);
+// the New Jersey lines are drawn only when it is counted
+const nj = (f: (x: NjTotal) => number) => (v: TotalView) => (v.nj ? f(v.nj) : 0);
 
 /** the lines of the table: federal, then New Jersey, then the total; a credit or payment line at $0 in both views is left out */
 const SECTIONS = (): Array<{ key: string; name: string; lines: Line[] }> => [
@@ -99,17 +100,17 @@ function TotalTable({ ytd, full, past }: { ytd: TotalView; full: TotalView | nul
             </>}
         </tr>
       </thead>
-      {SECTIONS().map((s) => (
+      {SECTIONS().filter((s) => s.key !== 'nj' || ytd.nj).map((s) => (
         <tbody key={s.key}>
           <tr><th colSpan={past ? 2 : 3} className="pt-3 text-left text-xs font-semibold uppercase tracking-wide text-muted">{s.name}</th></tr>
           {s.lines.filter((l) => !l.skipZero || Math.round(l.of(ytd) * 100) !== 0 || (full && Math.round(l.of(full) * 100) !== 0)).map(row)}
         </tbody>
       ))}
-      <tbody>
+      {ytd.nj && <tbody>
         <tr className="border-t-2 border-slate-200 align-top text-base font-semibold dark:border-slate-700 [&>td]:py-2" title={t('Federal and New Jersey together')} data-total-line="total">
           <td className="pr-2">{t('Total at filing')}</td><td className="pl-2 text-right"><Balance value={ytd.balance} /></td>{!past && <td className="pl-3 text-right"><Balance value={full?.balance} /></td>}
         </tr>
-      </tbody>
+      </tbody>}
     </table>
   );
 }
@@ -128,6 +129,7 @@ export function TotalTaxCard({ ds, accounts, year, years }: { ds: Dataset | null
   const main = c.full ?? c.ytd;
   const past = pastYear(year, today);
   const gap = payGap(wf, year, today);
+  const yearEnd = yearEndPay(wf, year, today);
   const p = c.projection;
   const pay = c.pay;
   const pulse = { key: pulseKey(year, c.ytd?.balance, c.full?.balance), version: `${wf?.at ?? ''}|${ds?.taxSummaryAt ?? ''}`, site: 'adp' as const };
@@ -142,8 +144,8 @@ export function TotalTaxCard({ ds, accounts, year, years }: { ds: Dataset | null
       <p><b>{t('Tax on wages and investments')}</b> = {t('the {year} brackets on (federal wages − deduction {deduction} + investment income), ordinary income first, qualified dividends and long-term gains on top', { year: rules.year, deduction: usd0(main.federal.deduction) })} = {usd(main.federal.tax)}</p>
       <p><b>{t('Child tax credit')}</b> = {t('{n} × {each}, less {step} per {per} of income over {from}; up to the tax, the rest refundable up to {refundable} a child and {rate} of the wages over {floor}', { n: main.children, each: usd0(rules.federal.childCredit.perChild), step: usd0(rules.federal.childCredit.phaseOutPerStep), per: usd0(rules.federal.childCredit.phaseOutStep), from: usd0(rules.federal.childCredit.phaseOutFrom), refundable: usd0(rules.federal.childCredit.refundablePerChild), rate: `${rules.federal.childCredit.earnedRate * 100}%`, floor: usd0(rules.federal.childCredit.earnedFloor) })} = {usd(main.federal.childCredit)} + {usd(main.federal.refundableChildCredit)}</p>
       <p><b>{t('Federal at filing')}</b> = {usd(main.federal.tax)} − {usd(main.federal.foreignCredit)} − {usd(main.federal.childCredit)} − {usd(main.federal.withheldAdp)} − {usd(main.federal.withheldFidelity)} − {usd(main.federal.refundableChildCredit)} = {usd(main.federal.balance)}</p>
-      <p><b>{t('New Jersey tax')}</b> = {t('Table B on (New Jersey wages {wages} − exemptions {exemptions} + dividends, interest and gains; Treasury interest and a net loss not counted)', { wages: usd(main.nj.wages), exemptions: usd0(main.nj.exemptions) })} = {usd(main.nj.tax)}; − {usd(main.nj.withheld)} = {usd(main.nj.balance)}</p>
-      <p><b>{t('Total at filing')}</b> = {usd(main.federal.balance)} + {operand(main.nj.balance)} = {usd(main.balance)}; {t('above zero is owed, below zero a refund')}</p>
+      {main.nj && <p><b>{t('New Jersey tax')}</b> = {t('Table B on (New Jersey wages {wages} − exemptions {exemptions} + dividends, interest and gains; Treasury interest and a net loss not counted)', { wages: usd(main.nj.wages), exemptions: usd0(main.nj.exemptions) })} = {usd(main.nj.tax)}; − {usd(main.nj.withheld)} = {usd(main.nj.balance)}</p>}
+      {main.nj && <p><b>{t('Total at filing')}</b> = {usd(main.federal.balance)} + {operand(main.nj.balance)} = {usd(main.balance)}; {t('above zero is owed, below zero a refund')}</p>}
       {p?.kind === 'projected' && <p><b>{t('Full year')}</b>: {t('each amount of the pay statements (wages, pre-tax 401(k), other pre-tax, withholding) × (pay dates so far + pay dates left) ÷ pay dates so far = × {total} ÷ {done}; amounts typed in Settings and the other household wages as typed; the investments as read', { total: p.done + p.left, done: p.done })}</p>}
       <p>{t('Social Security, Medicare and the New Jersey payroll taxes are not income tax: not counted')}</p>
     </>
@@ -155,7 +157,9 @@ export function TotalTaxCard({ ds, accounts, year, years }: { ds: Dataset | null
         : (
           <>
             <p className="text-xs text-muted" data-total-as-of>
-              {past
+              {yearEnd
+                ? yearEndText(yearEnd, year)
+                : past
                 ? t('{year} is over: the pay statements of the whole year, {n} pay dates to {day}, nothing carried on', { year, n: pay.payDates, day: siteDate(pay.readPayDate) })
                 : p?.kind === 'projected'
                 ? t('Full year: the pay and its withholding carried on from {n} pay dates to {day}, paid {freq}: {left} more by Dec 31', { n: p.done, day: siteDate(pay.readPayDate), freq: freq[p.frequency!], left: p.left })
@@ -173,14 +177,16 @@ export function TotalTaxCard({ ds, accounts, year, years }: { ds: Dataset | null
             </p>
             <BalanceHead id="total" free value={usd(Math.abs(main.balance))}
               lines={<tr><td className="text-muted" data-total-word>
+                {!main.nj && `${t('Federal')}: `}
                 {Math.round(main.balance * 100) > 0 ? (c.full ? t('owed at filing, full year') : t('owed at filing, YTD')) : Math.round(main.balance * 100) < 0 ? (c.full ? t('refund at filing, full year') : t('refund at filing, YTD')) : (c.full ? t('even at filing, full year') : t('even at filing, YTD'))}
               </td></tr>}
               facts={<>
                 <FactRow name={t('Federal')} hint={t('The federal tax minus what is paid')}><Balance value={main.federal.balance} /></FactRow>
-                <FactRow name={t('New Jersey')} hint={t('The New Jersey tax minus what is withheld')}><Balance value={main.nj.balance} /></FactRow>
+                <FactRow name={t('New Jersey')} hint={main.nj ? t('The New Jersey tax minus what is withheld') : otherStateText(main.otherStates, year)}><Balance value={main.nj?.balance} /></FactRow>
               </>} />
             <TotalTable ytd={c.ytd} full={c.full} past={past} />
-            <CheckLine ok={totalAddsUp(c.ytd) && (!c.full || totalAddsUp(c.full))} text={t('each column adds up: tax − credits − paid = owed or refund, federal + New Jersey = total')} />
+            {!main.nj && <p className="text-xs text-warn" data-total-nj-out>{otherStateText(main.otherStates, year)}</p>}
+            <CheckLine ok={totalAddsUp(c.ytd) && (!c.full || totalAddsUp(c.full))} text={main.nj ? t('each column adds up: tax − credits − paid = owed or refund, federal + New Jersey = total') : t('each column adds up: tax − credits − paid = owed or refund')} />
             <ul className="flex flex-col gap-1 text-xs text-warn" data-total-notes>
               {fallback && <li>{t('The app has no {year} rules yet: counted with those of {rules}', { year, rules: rules.year })}</li>}
               {settings.otherWages > 0 && <li data-total-note="other-wages">{t('Other household wages of {amount} are counted, their withholding is not: owed is too high, or the refund too low, by what is withheld from them', { amount: usd0(settings.otherWages) })}</li>}

@@ -182,7 +182,7 @@ test('the Total Tax Summary under Work: first card, YTD and Full year, owed or r
   const c = totalCard(RULES_2026, settings, store, '2026', page.income, localToday());
   const cell = (line: string, col: 1 | 2) => document.querySelector(`[data-total-line="${line}"]`)!.children[col]!.textContent;
   expect(cell('fedBalance', 1)).toContain(usd(Math.abs(c.ytd!.federal.balance)));
-  expect(cell('njBalance', 1)).toContain(usd(Math.abs(c.ytd!.nj.balance)));
+  expect(cell('njBalance', 1)).toContain(usd(Math.abs(c.ytd!.nj!.balance)));
   expect(cell('total', 1)).toContain(usd(Math.abs(c.ytd!.balance)));
   expect(cell('total', 1)).toContain(c.ytd!.balance < 0 ? 'refund' : 'owed');
   if (c.full) expect(cell('total', 2)).toContain(usd(Math.abs(c.full.balance)));
@@ -201,7 +201,7 @@ test('the Total Tax Summary under Work: first card, YTD and Full year, owed or r
   setPrefs({ taxYear: '' });
 });
 
-test('a past year: its own rules, one full year column, no next dollar; a year with a few pay dates says what is missing', async () => {
+test('a past year: its own rules, one full year column, no next dollar; a year whose pay ends in March says what is missing', async () => {
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { Taxes } = await import('./Taxes');
@@ -212,7 +212,7 @@ test('a past year: its own rules, one full year column, no next dollar; a year w
   setPrefs({ taxYear: '2024' });
   const year = (y: string, payDates: number) => ({ year: y, lastPayDate: `${y}-12-31`, payDates, readPayDate: `${y}-12-31`, wages: 3_000 * payDates, federalTax: 200 * payDates, socialSecurityTax: 0, medicareTax: 0, stateTax: 80 * payDates, stateDisabilityTax: 0,
     familyLeaveTax: 0, stateUnemploymentTax: 0, otherTaxes: 0, taxes: {}, pretax401k: 0, roth401k: 0, otherPretax: 0, asOf: '2026-12-18T00:00:00Z' });
-  workforce.set({ version: 1, at: '2026-12-18T00:00:00.000Z', w2: [], years: [year('2026', 23), year('2025', 24), year('2024', 24), year('2023', 1)] });
+  workforce.set({ version: 1, at: '2026-12-18T00:00:00.000Z', w2: [], years: [year('2026', 23), year('2025', 24), year('2024', 24), { ...year('2023', 1), lastPayDate: '2023-03-31', readPayDate: '2023-03-31' }] });
   const zero = { asOf: '2026-12-18', boxes: { '1099-DIV 1A': 0 }, shortTerm: null, longTerm: null };
   const base = ds();
   const data: Dataset = { ...base, taxSummary: { years: { ...base.taxSummary!.years, '2024': { X10000001: zero, X10000002: zero } } } };
@@ -235,9 +235,9 @@ test('a past year: its own rules, one full year column, no next dollar; a year w
   expect(text('[data-room-past]')).toContain('2024 is over');
   expect(text('[data-tax-settings-now]')).toContain('counted for 2024 too');
   expect(document.querySelector('[data-income-none]')).not.toBeNull();
-  // 2023: one pay date, no summary: no tax, no zeros, the reasons instead
+  // 2023: one pay date in March, no summary: no tax, no zeros, the reasons instead
   await act(async () => pillsOf('tax-total').find((b) => b.textContent === '2023')!.click());
-  expect(text('[data-empty="tax-total"]')).toContain('pay dates of 2023: 1, another year has 24');
+  expect(text('[data-empty="tax-total"]')).toContain('The last ADP pay statement read of 2023 is of Mar-31-2023');
   expect(text('[data-empty="tax-added"]')).toContain('No Fidelity tax summary of 2023');
   expect(text('[data-empty="tax-income"]')).toContain('No Fidelity tax summary of 2023');
   expect(document.querySelectorAll('[data-income-line]').length).toBe(0);
@@ -247,6 +247,41 @@ test('a past year: its own rules, one full year column, no next dollar; a year w
   expect(document.querySelector('[data-next-dollar]')).not.toBeNull();
   await act(async () => root.unmount());
   workforce.set(null);
+  setPrefs({ taxYear: '' });
+});
+
+test('a past year of one year-end statement with two states: the federal part only, and why', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { Taxes } = await import('./Taxes');
+  const { setPrefs } = await import('../app/prefs');
+  const { DEFAULT_SETTINGS, saveHousehold } = await import('../app/tax-household');
+  const { workforce } = await import('../app/data');
+  saveHousehold({ ...DEFAULT_SETTINGS, children: 0 }, undefined);
+  setPrefs({ taxYear: '2023' });
+  const pay = { year: '2023', lastPayDate: '2023-12-29', payDates: 1, readPayDate: '2023-12-29', wages: 60_000, federalTax: 5_000, socialSecurityTax: 0, medicareTax: 0, stateTax: 2_000, stateDisabilityTax: 0, familyLeaveTax: 0, stateUnemploymentTax: 0, otherTaxes: 0,
+    taxes: { 'Federal Income Tax': 5_000, 'NJ State Income Tax': 1_500, 'NY State Income Tax': 500 }, pretax401k: 0, roth401k: 0, otherPretax: 0, asOf: '2026-12-18T00:00:00Z' };
+  workforce.set({ version: 1, at: '2026-12-18T00:00:00.000Z', w2: [{ year: '2023', form: 'W2', jurisdiction: 'US', amount: 60_100, label: '', asOf: '' }], years: [pay] });
+  const zero = { asOf: '2026-12-18', boxes: { '1099-DIV 1A': 0 }, shortTerm: null, longTerm: null };
+  const base = ds();
+  const data: Dataset = { ...base, taxSummary: { years: { ...base.taxSummary!.years, '2023': { X10000001: zero, X10000002: zero } } } };
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  await act(async () => root.render(<Taxes ds={data} accounts={[A, B]} pay today="2026-12-18" />));
+  const text = (sel: string) => document.querySelector(sel)?.textContent;
+  expect(document.querySelector('[data-empty="tax-total"]')).toBeNull();
+  expect(text('[data-total-as-of]')).toContain('statement of Dec-29-2023, its federal wages agree with the W-2');
+  // 60,000 - 27,700 = 32,300: 10% of 22,000 = 2,200 + 12% of 10,300 = 1,236 -> 3,436; 3,436 - 5,000 = -1,564
+  expect(text('[data-total-line="fedBalance"]')).toContain('$1,564.00refund');
+  expect(text('[data-total-word]')).toBe('Federal: refund at filing, full year');
+  expect(['njWages', 'njTax', 'njAdp', 'njBalance', 'total'].filter((k) => document.querySelector(`[data-total-line="${k}"]`))).toEqual([]);
+  expect(text('[data-total-nj-out]')).toContain('another state too (NY State Income Tax)');
+  expect(text('[data-tax-note="other-state"]')).toContain('NY State Income Tax');
+  // the pay card does not call both states New Jersey
+  expect(text('[data-pay-line="stateTax"]')).toContain('State income tax');
+  await act(async () => root.unmount());
+  workforce.set(null);
+  saveHousehold(DEFAULT_SETTINGS, undefined);
   setPrefs({ taxYear: '' });
 });
 

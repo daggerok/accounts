@@ -50,6 +50,12 @@ export function taxNamesOf(taxes: Record<string, number>, key: TaxKey): string[]
   }).sort();
 }
 
+// what every state's line says; the rest of the name is the state ("NY State Income Tax" -> "NY")
+const STATE_WORDS = /\b(state|income|taxe?s?|withholding|withheld|addl|additional|extra)\b|[^a-z ]/gi;
+/** the ADP lines of an income tax withheld for a state other than New Jersey; a line that names no state is New Jersey's */
+export const otherStateLines = (taxes: Record<string, number>): string[] =>
+  taxNamesOf(taxes, 'stateTax').filter((name) => !/\b(NJ|New Jersey)\b/i.test(name) && name.replace(STATE_WORDS, ' ').trim() !== '');
+
 /** percent of a part in its total, 2 decimals; 0 of nothing */
 const shareOf = (part: number, total: number): number => (total ? Math.round((cents(part) / cents(total)) * 10000) / 100 : 0);
 

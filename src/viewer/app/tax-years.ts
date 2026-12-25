@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 import { payOfYear, type WorkforceStore } from '../../shared/adp/workforce';
 import type { TaxSummary, TaxYtd } from '../../shared/tax-summary';
-import { payYears } from './pay-taxes';
+import { federalWages, payYears } from './pay-taxes';
 import type { HouseholdSettings } from './tax-household';
 import { taxYears } from './taxes-page';
 import { payDatesLeft, payFrequency } from './total-tax';
@@ -18,20 +18,47 @@ export const cardYears = (s: TaxSummary | undefined, wf: WorkforceStore | null |
 export const pastYear = (year: string, today: string): boolean => /^\d{4}$/.test(year) && year < today.slice(0, 4);
 
 /**
- * Why the wages of a past year are not known: no pay statement of it, or pay dates that neither fill the year at any pay
- * frequency nor come near the count of another year (a start or an end during the year)
+ * Does the pay read cover a past year? A statement carries year-to-date amounts, so its day decides, not how many
+ * statements ADP lists (its list may start in the last days of a year): `all` the pay dates fill the year at a pay
+ * frequency; `year-end` fewer, but the statement read is of the end of the year, so its amounts are those of the whole
+ * year from this employer; `w2` says if ADP's W-2 of the year has the same federal wages. Else the reason it does not
  */
-export type PayGap = { kind: 'no-pay' } | { kind: 'few-pay'; n: number; usual: number };
-// an adjustment statement has a pay date of its own, and a year has 26 or 27 pay dates, 52 or 53
-const USUAL_SLACK = 2;
-export function payGap(wf: WorkforceStore | null, year: string, today: string): PayGap | null {
-  if (!pastYear(year, today)) return null;
+export type PayGap = { kind: 'no-pay' } | { kind: 'ends-early'; day: string } | { kind: 'w2-differs'; day: string };
+type PayCover = { kind: 'all' } | { kind: 'year-end'; n: number; day: string; w2: boolean };
+// paid at least every two weeks, no pay date can follow one of these days in the year
+const YEAR_END = '12-18';
+// box 1 has small taxable benefits the statement's wages do not; one missing paycheck of a weekly pay is 1.9% of a year
+const W2_SLACK = 0.01;
+
+/** box 1 of the federal W-2s of a year in ADP's list; null without one */
+function w2Wages(wf: WorkforceStore, year: string): number | null {
+  const own = wf.w2.filter((w) => w.year === year && /^w-?2$/i.test(w.form) && /^(us|usa|federal|united states)$/i.test(w.jurisdiction) && w.amount > 0);
+  return own.length ? own.reduce((sum, w) => sum + w.amount, 0) : null;
+}
+
+function payCover(wf: WorkforceStore | null, year: string): PayCover | PayGap {
   const pay = payOfYear(wf, year);
   if (!pay) return { kind: 'no-pay' };
-  const f = payFrequency(pay.payDates, pay.lastPayDate);
-  if (f && payDatesLeft(f, pay.lastPayDate) <= 1) return null;
-  const usual = Math.max(...wf!.years.map((y) => y.payDates));
-  return pay.payDates < usual - USUAL_SLACK ? { kind: 'few-pay', n: pay.payDates, usual } : null;
+  const day = pay.readPayDate;
+  const f = day === pay.lastPayDate ? payFrequency(pay.payDates, day) : null;
+  if (f && payDatesLeft(f, day) <= 1) return { kind: 'all' };
+  if (day < `${year}-${YEAR_END}`) return { kind: 'ends-early', day };
+  const w2 = w2Wages(wf!, year);
+  if (w2 !== null && Math.abs(federalWages(pay) - w2) > w2 * W2_SLACK) return { kind: 'w2-differs', day };
+  return { kind: 'year-end', n: pay.payDates, day, w2: w2 !== null };
+}
+
+/** why the wages of a past year are not known; null: they are, or the year still goes on */
+export function payGap(wf: WorkforceStore | null, year: string, today: string): PayGap | null {
+  if (!pastYear(year, today)) return null;
+  const c = payCover(wf, year);
+  return c.kind === 'all' || c.kind === 'year-end' ? null : c;
+}
+
+/** a past year known from the year-to-date amounts of its year-end statement only: the card says so */
+export function yearEndPay(wf: WorkforceStore | null, year: string, today: string): Extract<PayCover, { kind: 'year-end' }> | null {
+  const c = pastYear(year, today) ? payCover(wf, year) : null;
+  return c?.kind === 'year-end' ? c : null;
 }
 
 /** the gap of the cards that need the wages only: gross wages typed in Settings close it */

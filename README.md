@@ -166,7 +166,7 @@ Your own viewer of your accounts and your own Google Sheet in English and Russia
 
 **Taxes**
 - Fidelity tax summary per taxable account; the income tax split shows on Summary, tax settings are in Settings
-- Tax years of Fidelity and ADP on the tax cards, each counted with its own federal and New Jersey rules (2023 to 2026, married filing jointly); a past year is final, nothing is projected, and what is missing for it is named instead of counted
+- Tax years of Fidelity and ADP on the tax cards, each counted with its own federal and New Jersey rules (2023 to 2026, married filing jointly); a past year is final, nothing is projected, and what is missing for it is named instead of counted. A past year counts when its last pay statement is of the year's end (its year-to-date amounts cover the year, checked against the W-2 when ADP lists one), however many statements ADP has. With income tax of another state withheld the Total Tax Summary shows the federal part only and says why
 - Realized gains, Income and ADP Workforce pay by period, each its own: 1W, 2W, 3W, MTD, 4W/1M, 2M, QTD, 3M/1Q, 6M/2Q, 9M/3Q, YTD, 1Y, 2Y, 3Y, 5Y, All; the tax estimates (Total Tax Summary, Tax added, Room) by tax year
 - Room before the next tax bracket: how much more income fits before the federal 22% bracket, the end of the 0% rate of qualified dividends and long-term gains, and the next New Jersey bracket
 - Realized gains: closed positions of the period with their lots, short-term and long-term per taxable account, Roth and other sheltered accounts as one not-taxable number, checked against Fidelity's tax summary
@@ -385,7 +385,7 @@ Company logos come from the Stocks feed (Wikimedia Commons: public domain, CC0, 
 
 **Налоги**
 - Налоговая сводка Fidelity по налогооблагаемым счетам; разбор дохода по налогам виден на Сводке, налоговые настройки - в настройках
-- Налоговые годы Fidelity и ADP на налоговых карточках, каждый по своим федеральным правилам и правилам Нью-Джерси (2023-2026, супруги подают вместе); прошлый год окончательный, без прогноза, а чего для него не хватает, сказано словами вместо числа
+- Налоговые годы Fidelity и ADP на налоговых карточках, каждый по своим федеральным правилам и правилам Нью-Джерси (2023-2026, супруги подают вместе); прошлый год окончательный, без прогноза, а чего для него не хватает, сказано словами вместо числа. Прошлый год считается, когда его последний расчётный лист - конца года (его суммы с начала года покрывают весь год, с проверкой по W-2, если он есть в ADP), сколько бы листов ни было в ADP. Если удержан и налог другого штата, Общая налоговая сводка показывает только федеральную часть и говорит почему
 - Реализованная прибыль, Доход и Зарплата ADP Workforce по периодам, у каждой карточки свой: 1W, 2W, 3W, MTD, 4W/1M, 2M, QTD, 3M/1Q, 6M/2Q, 9M/3Q, YTD, 1Y, 2Y, 3Y, 5Y, «Все»; оценки налога (Общая налоговая сводка, Добавленный налог, Запас) по налоговому году
 - Запас до следующей налоговой ступени: сколько ещё дохода помещается до федеральной ступени 22%, до конца ставки 0% для квалифицированных дивидендов и долгосрочной прибыли и до следующей ступени Нью-Джерси
 - Реализованная прибыль: закрытые позиции за период с лотами, краткосрочная и долгосрочная по каждому счёту с налогом, Roth и другие защищённые счета одним числом без налога, сверка с налоговой сводкой Fidelity
