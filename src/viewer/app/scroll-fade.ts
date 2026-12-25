@@ -32,8 +32,11 @@ export function watchScrollFade(el: HTMLElement | null): (() => void) | undefine
   const watch = (): void => { ro?.observe(el); for (const child of Array.from(el.children)) ro?.observe(child); };
   const mo = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => { watch(); read(); });
   el.addEventListener('scroll', read, { passive: true });
+  // rows that slide in make the box longer for a moment, and no size changes when they land
+  el.addEventListener('animationend', read);
+  el.addEventListener('transitionend', read);
   watch();
   mo?.observe(el, { childList: true });
   read();
-  return () => { el.removeEventListener('scroll', read); ro?.disconnect(); mo?.disconnect(); };
+  return () => { el.removeEventListener('scroll', read); el.removeEventListener('animationend', read); el.removeEventListener('transitionend', read); ro?.disconnect(); mo?.disconnect(); };
 }
