@@ -23,6 +23,7 @@ import { FillBar } from './FillBar';
 import { DASH, maskAccount, pct, rate, siteDate, usd, usd0 } from '../app/format';
 import { PayCard } from './PayTaxes';
 import { RealizedCard } from './RealizedGains';
+import { otherStateLines } from '../app/pay-taxes';
 import { gapText, noteText, settingsNote } from './taxNotes';
 import { TotalTaxCard } from './TotalTax';
 import { TaxScale, TaxYearPills, rangeWords } from './PeriodScale';
@@ -93,7 +94,7 @@ export const Taxes = memoWords(function Taxes({ ds, accounts, pay, today }: { ds
     <SummaryColumns ends={taxColumnEnds(!!pay)} page="tax-columns">
       {pay && <Placed id="total"><TotalTaxCard ds={ds} accounts={accounts} year={year} years={years} /></Placed>}
       <Placed id="added"><Card id="tax-added" titleHint={t("What the investments add to the household's federal and New Jersey tax of the year, the effective rate and the rates of the next dollar. An estimate from Fidelity's preliminary numbers; set the household in Settings, Taxes")} pulse={mark(view.tax?.total, view.tax?.nextDollar.shortTerm)} title={t('Tax added by the investments')} tools={yearPills}>
-        {taxEmpty ? <Empty text={taxEmpty} name="tax-added" /> : <TaxAdded view={view} past={past} />}
+        {taxEmpty ? <Empty text={taxEmpty} name="tax-added" /> : <TaxAdded view={view} past={past} otherStates={otherStateLines(payOfYear(wf, year)?.taxes ?? {})} />}
       </Card></Placed>
       <Placed id="room"><Card id="tax-room" titleHint={t('How much more income fits before the next line. The first and the last line are tax brackets: the federal 22% one and the next New Jersey one. The middle one is not a bracket of its own: up to that income qualified dividends and long-term gains pay 0%, above it {rate}. Use it before selling or converting', { rate: rate(rulesFor(year).rules.federal.preferential[1]?.rate) })} pulse={mark(view.room.map((r) => r.left))} title={t('Room before the next tax bracket')} tools={yearPills}>
         {taxEmpty ? <Empty text={taxEmpty} name="tax-room" /> : <>
@@ -118,7 +119,7 @@ export const Taxes = memoWords(function Taxes({ ds, accounts, pay, today }: { ds
 });
 
 /** the tax added: the total big, federal and New Jersey under it, the rates of the next dollar on the right */
-function TaxAdded({ view, past }: { view: TaxPageView; past: boolean }) {
+function TaxAdded({ view, past, otherStates }: { view: TaxPageView; past: boolean; otherStates: readonly string[] }) {
   const tax = view.tax!;
   const line = (value: number, text: string, hint: string) => (
     <tr title={hint}><td className="num whitespace-nowrap pr-3 text-right">{usd(value)}</td><td className="text-muted">{text}</td></tr>
@@ -151,10 +152,11 @@ function TaxAdded({ view, past }: { view: TaxPageView; past: boolean }) {
         </p>
       )}
       {past && <p className="text-xs text-muted" data-tax-settings-now>{settingsNote(view.year)}</p>}
-      {(tax.notes.length > 0 || view.fallback) && (
+      {(tax.notes.length > 0 || view.fallback || otherStates.length > 0) && (
         <ul className="flex flex-col gap-1 text-xs text-warn" data-tax-notes>
           {view.fallback && <li>{t('The app has no {year} rules yet: counted with those of {rules}', { year: view.year, rules: view.rulesYear })}</li>}
           {tax.notes.map((n) => <li key={n} data-tax-note={n}>{noteText(n, view.year)}</li>)}
+          {otherStates.length > 0 && <li data-tax-note="other-state">{t('ADP withheld income tax of another state too ({names}): the New Jersey credit for it can change with the investments, that is not counted in the New Jersey line', { names: otherStates.join(', ') })}</li>}
         </ul>
       )}
     </>

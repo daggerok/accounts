@@ -107,11 +107,23 @@ test('the worked example: YTD and the full year, owed or refund, the parts add u
   expect(totalAddsUp(ytd)).toBe(true);
   const year = totalTax(RULES_2026, settings, projectPay(pay(), null, '2026-12-05').pay, income);
   expect([year.federal.wages, year.federal.tax, year.federal.childCredit, year.federal.refundableChildCredit, year.federal.withheld, year.federal.balance]).toEqual([70_200, 4_064, 4_064, 336, 5_210, -5_546]);
-  expect([year.nj.wages, year.nj.tax, year.nj.withheld, year.nj.balance, year.balance]).toEqual([72_800, 1_265.6, 2_080, -814.4, -6_360.4]);
+  expect([year.nj?.wages, year.nj?.tax, year.nj?.withheld, year.nj?.balance, year.balance]).toEqual([72_800, 1_265.6, 2_080, -814.4, -6_360.4]);
   expect(totalAddsUp(year)).toBe(true);
   // no children: the whole federal tax is owed against the withholding: 3,416 - 4,810 = -1,394.00
   const none = totalTax(RULES_2026, { ...settings, children: 0 }, pay(), income);
   expect([none.federal.childCredit, none.federal.refundableChildCredit, none.federal.balance, none.balance]).toEqual([0, 0, -1_394, -2_185.6]);
+});
+
+test('income tax withheld for another state: no New Jersey number, the balance is the federal one', () => {
+  const income = investmentIncome([]);
+  // the state column holds both states: 1,920 of New Jersey and 600 of New York
+  const two = pay({ stateTax: 2_520, taxes: { 'Federal Income Tax': 4_800, 'NJ State Income Tax': 1_920, 'NY State Income Tax': 600 } });
+  const v = totalTax(RULES_2026, DEFAULT_SETTINGS, two, income);
+  const one = totalTax(RULES_2026, DEFAULT_SETTINGS, pay(), income);
+  expect([v.nj, v.otherStates, v.balance]).toEqual([null, ['NY State Income Tax'], v.federal.balance]);
+  expect(v.federal).toEqual(one.federal);
+  expect(totalAddsUp(v)).toBe(true);
+  expect([one.otherStates, one.nj?.withheld]).toEqual([[], 1_920]);
 });
 
 test('a typed amount in Settings stays as typed in both views; other household wages count with no withholding', () => {

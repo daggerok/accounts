@@ -2,6 +2,7 @@
 import { payOfYear, type PayYear, type WorkforceStore } from '../../shared/adp/workforce';
 import { RULES_2026 } from '../../shared/tax-rules-2026';
 import type { TaxRules } from '../../shared/tax-rules';
+import { otherStateLines } from './pay-taxes';
 import { householdFor, type HouseholdSettings } from './tax-household';
 import { taxReturns, type InvestmentIncome, type TaxNote } from './taxes';
 
@@ -147,7 +148,15 @@ export interface FederalTotal {
   balance: number; // taxAfterCredits - withheld - refundableChildCredit: owed above zero, refund below
 }
 export interface NjTotal { wages: number; exemptions: number; tax: number; withheld: number; balance: number }
-export interface TotalView { federal: FederalTotal; nj: NjTotal; balance: number; children: number; notes: TaxNote[] }
+/**
+ * `nj` is null when the pay has income tax withheld for another state (`otherStates`: its ADP lines); the balance is then
+ * the federal one alone. Only the tax withheld for New Jersey counts toward the New Jersey tax (2023 NJ-1040
+ * instructions, line 55: https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2023/1040i.pdf ), and the credit for
+ * the other state's tax (Schedule NJ-COJ) takes the income that state taxed and the tax due on its own return before
+ * payments, not what was withheld (GIT-3W: https://www.nj.gov/treasury/taxation/pdf/pubs/tgi-ee/git3w.pdf ): the pay
+ * statements have neither, so no New Jersey number is made up
+ */
+export interface TotalView { federal: FederalTotal; nj: NjTotal | null; otherStates: string[]; balance: number; children: number; notes: TaxNote[] }
 
 /** the year's federal and New Jersey income tax of the household against what is paid, for one pay (YTD or projected) */
 export function totalTax(rules: TaxRules, settings: HouseholdSettings, pay: PayYear | null, income: InvestmentIncome): TotalView {
@@ -164,6 +173,8 @@ export function totalTax(rules: TaxRules, settings: HouseholdSettings, pay: PayY
   const federal = after - cents(w.federal) - refundable;
   const njTax = cents(r.njTotal);
   const nj = njTax - cents(w.nj);
+  const otherStates = otherStateLines(pay?.taxes ?? {});
+  const counted = otherStates.length === 0;
   const notes: TaxNote[] = [];
   if (income.foreignTax > rules.federal.foreignCreditWithout1116) notes.push('form-1116');
   if (magi > rules.federal.niitThreshold) notes.push('niit');
@@ -181,22 +192,23 @@ export function totalTax(rules: TaxRules, settings: HouseholdSettings, pay: PayY
       refundableChildCredit: usd(refundable),
       balance: usd(federal),
     },
-    nj: { wages: usd(cents(r.njWages)), exemptions: 2 * rules.nj.exemptionPerSpouse + rules.nj.exemptionPerDependent * h.njDependents, tax: usd(njTax), withheld: w.nj, balance: usd(nj) },
-    balance: usd(federal + nj),
+    nj: !counted ? null : { wages: usd(cents(r.njWages)), exemptions: 2 * rules.nj.exemptionPerSpouse + rules.nj.exemptionPerDependent * h.njDependents, tax: usd(njTax), withheld: w.nj, balance: usd(nj) },
+    otherStates,
+    balance: usd(counted ? federal + nj : federal),
     children: settings.children,
     notes,
   };
 }
 
-/** the parts add up: federal = tax - credits - paid, New Jersey = tax - withheld, total = both, withheld = ADP + Fidelity */
+/** the parts add up: federal = tax - credits - paid, New Jersey = tax - withheld, total = both (federal alone without New Jersey), withheld = ADP + Fidelity */
 export function totalAddsUp(v: TotalView): boolean {
   const f = v.federal;
   const same = (a: number, b: number) => cents(a) === cents(b);
   return same(f.withheld, f.withheldAdp + f.withheldFidelity)
     && same(f.taxAfterCredits, f.tax - f.foreignCredit - f.childCredit)
     && same(f.balance, f.taxAfterCredits - f.withheld - f.refundableChildCredit)
-    && same(v.nj.balance, v.nj.tax - v.nj.withheld)
-    && same(v.balance, f.balance + v.nj.balance);
+    && (!v.nj || same(v.nj.balance, v.nj.tax - v.nj.withheld))
+    && same(v.balance, f.balance + (v.nj?.balance ?? 0));
 }
 
 /** what the card shows for a tax year: the pay of the year, its full year, the two views (none without the year's pay) */

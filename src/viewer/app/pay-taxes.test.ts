@@ -4,7 +4,7 @@
 import { expect, test } from 'bun:test';
 import { parseWorkforceStore, type PayYear, type WorkforceStore } from '../../shared/adp/workforce';
 import { PAY_LINES, SIX_STORE, SIX_YEAR } from '../../shared/fixtures/pay-six';
-import { federalWages, hasPay, njWages, payFirst, payView, payYears, sumUsd, taxNamesOf } from './pay-taxes';
+import { otherStateLines, federalWages, hasPay, njWages, payFirst, payView, payYears, sumUsd, taxNamesOf } from './pay-taxes';
 
 const year = (y: string, taxes: Record<string, number>): PayYear => ({
   year: y, lastPayDate: `${y}-11-28`, payDates: 24, readPayDate: `${y}-11-28`, wages: 1000.1, federalTax: 0, socialSecurityTax: 0, medicareTax: 0,
@@ -147,4 +147,10 @@ test('additional withholding with nothing to show is left out: nothing to compar
   expect(payView(apart, '2026').extra).toEqual([]);
   const same = { ...SIX_STORE, statements: SIX_STORE.statements!.map((s) => ({ ...s, taxes: { ...s.taxes, 'Federal Income Tax': 500 } })) };
   expect(payView(same, '2026').extra).toEqual([]);
+});
+
+test('the income tax lines of another state: New Jersey and a line that names no state are not one', () => {
+  expect(otherStateLines({ 'Federal Income Tax': 9, 'NJ State Income Tax': 5, 'NY State Income Tax': 3, 'State Income Tax': 2, 'NJ Addl State Tax': 1, 'New Jersey State Income Tax': 1, 'NJ SDI Tax': 1 })).toEqual(['NY State Income Tax']);
+  expect(otherStateLines({ 'New York State Income Tax': 3, 'PA State Income Tax': 0 })).toEqual(['New York State Income Tax']);
+  expect(otherStateLines({})).toEqual([]);
 });

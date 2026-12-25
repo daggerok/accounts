@@ -4,7 +4,7 @@ import type { Account, Dataset } from '../../shared/model';
 import { workforce } from '../app/data';
 import { t } from '../app/i18n';
 import { statementsOfYear, type ExtraRun, type ExtraView, type IncomeTaxKey } from '../app/pay-periods';
-import { payFirst, payView, payYears, type BenefitLine, type DeductionKey, type TaxKey, type WageKey } from '../app/pay-taxes';
+import { otherStateLines, payFirst, payView, payYears, type BenefitLine, type DeductionKey, type TaxKey, type WageKey } from '../app/pay-taxes';
 import { setPrefs } from '../app/prefs';
 import { shownScale } from '../app/tax-periods';
 import { shownYear } from '../app/taxes-page';
@@ -57,8 +57,8 @@ function ExtraRunLine({ run }: { run: ExtraRun }) {
 }
 
 /** the additional withholding of the year: per income tax its own ADP line, or the estimate with its paychecks (app/pay-periods.ts) */
-function PayExtra({ views, year }: { views: readonly ExtraView[]; year: string }) {
-  const names: Record<IncomeTaxKey, string> = { federalTax: t('Federal'), stateTax: t('New Jersey') };
+function PayExtra({ views, year, states }: { views: readonly ExtraView[]; year: string; states: boolean }) {
+  const names: Record<IncomeTaxKey, string> = { federalTax: t('Federal'), stateTax: states ? t('States') : t('New Jersey') };
   const hint = t('What was withheld on top of the usual income tax of a paycheck: the amount of its own ADP line when the pay statement has one, else an estimate from comparing the pay statements of the year');
   const reading = views.find((x) => x.kind === 'reading');
   const note = (text: string) => <p className="pl-4 text-xs text-muted">{text}</p>;
@@ -99,6 +99,9 @@ export function PayCard({ year, today }: { year: string; today: string }) {
   const range = { from: siteDate(v.from), to: siteDate(v.to) };
   const wages = WAGES();
   const taxes = TAXES();
+  const states = otherStateLines(v.pay?.taxes ?? {});
+  // another state's income tax is in the line: it is not New Jersey's alone
+  if (states.length) taxes.stateTax = { name: t('State income tax'), hint: t('Income tax withheld for New Jersey and another state ({names}): only the New Jersey part is paid toward the New Jersey tax of the year', { names: states.join(', ') }) };
   const deductions = DEDUCTIONS();
   const amount = (key: WageKey): string => usd(v.wages.find((x) => x.key === key)?.amount);
   const hasBenefits = v.benefits.length > 0 || v.notSplit !== 0;
@@ -168,7 +171,7 @@ export function PayCard({ year, today }: { year: string; today: string }) {
               {v.reimbursements.map((d) => <PayLine key={`${d.category}|${d.name}|${d.pretax}`} line="reimbursement" name={d.name} amount={d.amount} hint={d.back ? t('Money paid to you, not a deduction: not in the total') : t('ADP: {names}', { names: d.category })} />)}
             </div>
           )}
-          {v.extra.length > 0 && <PayExtra views={v.extra} year={year} />}
+          {v.extra.length > 0 && <PayExtra views={v.extra} year={year} states={states.length > 0} />}
           {!ytd && <p className="text-xs text-muted" data-pay-year-only>{t('Additional withholding and the W-2s are per tax year: pick YTD')}</p>}
         </>
       )}
