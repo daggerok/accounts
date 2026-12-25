@@ -4,7 +4,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { TAX_SUMMARY_URL, cleanTaxSummary, parseTaxSummary, taxSummaryDue, taxSummaryFromRows, taxSummaryRequest, taxSummaryRows, taxYearsToRead, withTaxYear, type TaxSummary } from './tax-summary';
+import { TAX_SUMMARY_URL, cleanTaxSummary, cleanTaxYearsAsked, parseTaxSummary, pastTaxYears, taxSummaryDue, taxSummaryFromRows, taxSummaryRequest, taxSummaryRows, taxYearsToRead, withTaxYear, type TaxSummary } from './tax-summary';
 
 // the shape of Fidelity's answer with made-up accounts and amounts: 38 box rows an account, the total rows, texts
 const ANSWER: unknown = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'tax-summary.json'), 'utf8'));
@@ -99,4 +99,24 @@ test('a stored copy is checked', () => {
   expect(cleanTaxSummary({ years: { '2026': 'x' } })).toBeUndefined();
   expect(cleanTaxSummary('junk')).toBeUndefined();
   expect(cleanTaxSummary(undefined)).toBeUndefined();
+});
+
+test('the past years follow ADP, each once: not stored for some account and not marked as answered with nothing', () => {
+  const none = { asOf: '2026-12-24', boxes: { '1099-DIV 1A': 0 }, shortTerm: null, longTerm: null };
+  const two = [{ number: 'X1' }, { number: 'X2' }];
+  const pay = ['2026', '2025', '2024', '2023', '2024', 'junk'];
+  expect(pastTaxYears('2026-12-24', pay, undefined, {}, two)).toEqual([2023, 2024, 2025]);
+  expect(pastTaxYears('2026-12-24', [], undefined, {}, two)).toEqual([]);
+  // the filing season reads 2025 every time by itself
+  expect(pastTaxYears('2026-02-01', pay, undefined, {}, two)).toEqual([2023, 2024]);
+  const have: TaxSummary = { years: { '2024': { X1: none, X2: none }, '2025': { X1: none } } };
+  expect(pastTaxYears('2026-12-24', pay, have, {}, two)).toEqual([2023, 2025]);
+  expect(pastTaxYears('2026-12-24', pay, have, { '2023': ['X1', 'X2'], '2025': ['X2'] }, two)).toEqual([]);
+  // an account opened later is asked for
+  expect(pastTaxYears('2026-12-24', pay, have, { '2023': ['X1', 'X2'], '2025': ['X2'] }, two.concat({ number: 'X3' }))).toEqual([2023, 2024, 2025]);
+});
+
+test('the stored marks of the years with no answer are checked', () => {
+  expect(cleanTaxYearsAsked({ '2023': ['X1', 5], x: ['X1'], '2024': 'X1' })).toEqual({ '2023': ['X1'] });
+  expect([null, 'x', ['2023']].map(cleanTaxYearsAsked)).toEqual([{}, {}, {}]);
 });

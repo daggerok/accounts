@@ -37,6 +37,7 @@ export const CLOSES_CHECKED_KEY = 'accounts.closesCheckedAt';
 export const REALIZED_KEY = 'accounts.realized';
 // Fidelity's tax info of this year (shared/tax.ts TaxStore): which dividends are qualified, read once a day
 export const TAX_KEY = 'accounts.tax';
+export const TAX_YEARS_ASKED_KEY = 'accounts.taxYearsAsked'; // TaxYearsAsked: past years Fidelity had no tax summary of (shared/tax-summary.ts)
 // the ADP 401k history read on mykplan (shared/adp/mykplan.ts AdpStore)
 export const ADP_KEY = 'accounts.adpTransactions';
 // the signal after a sheet write, { at, sets } (shared/sheets/sync SheetsSignal): the viewer reads those sets back

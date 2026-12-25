@@ -1,11 +1,12 @@
 /// <reference lib="esnext" />
 import { payOfYear } from '../../shared/adp/workforce';
-import { RULES_2026 } from '../../shared/tax-rules-2026';
+import { rulesFor } from '../../shared/tax-rules';
 import { dataset, workforce } from '../app/data';
 import { t } from '../app/i18n';
-import { MAX_DEPENDENTS, adpAmount, household, householdFor, saveHousehold, settingsYear, typedAmount, type AdpField } from '../app/tax-household';
+import { MAX_DEPENDENTS, adpAmount, household, householdFor, saveHousehold, typedAmount, type AdpField } from '../app/tax-household';
 import { DEFAULT_HOUSEHOLD } from '../app/taxes';
-import { shownYear, taxYears } from '../app/taxes-page';
+import { cardYears } from '../app/tax-years';
+import { shownYear } from '../app/taxes-page';
 import { AdpAmountRow } from './AdpAmountRow';
 import { AmountField } from './AmountField';
 import { usd0 } from '../app/format';
@@ -25,7 +26,7 @@ export function TaxSettings() {
   const ds = useStore(dataset).ds;
   const pr = usePrefs('taxYear');
   const wf = useStore(workforce);
-  const year = settingsYear(shownYear(taxYears(ds?.taxSummary), pr.taxYear), (wf?.years ?? []).map((y) => y.year));
+  const year = shownYear(cardYears(ds?.taxSummary, wf), pr.taxYear);
   const pay = payOfYear(wf, year);
   const view = householdFor(h, pay);
   const adpRow = (f: AdpField, name: string, label: string, text: string) => (
@@ -35,7 +36,8 @@ export function TaxSettings() {
     </AdpAmountRow>
   );
   const d = DEFAULT_HOUSEHOLD;
-  const rules = RULES_2026;
+  // the amounts the lines below name are those of the year the Taxes cards show
+  const { rules } = rulesFor(year);
   const kind: DeductionKind = h.deduction.kind;
   const itemized = h.deduction.kind === 'itemized' ? h.deduction.amount : rules.federal.standardDeduction;
   const dedName = { standard: t('Standard'), itemized: t('Itemized') } as const;

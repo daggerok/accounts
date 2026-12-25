@@ -102,9 +102,6 @@ export function saveHousehold(patch: Partial<Omit<HouseholdSettings, 'filing' | 
   return next;
 }
 
-/** the tax year Settings -> Taxes shows ADP's numbers of: the Taxes page's year, else the newest year of the pay */
-export const settingsYear = (pageYear: string, payYears: readonly string[]): string => pageYear || payYears.slice().sort().reverse()[0] || '';
-
 /** the settings after the owner typed an ADP amount: his number, and it wins over ADP from now on */
 export const typedAmount = (s: HouseholdSettings, f: AdpField, n: number): Partial<HouseholdSettings> => ({ [f]: n, typed: s.typed.indexOf(f) >= 0 ? s.typed : s.typed.concat(f) });
 /** "use ADP": the ADP number shows again; the stored amount goes back to its default for a year without ADP pay */

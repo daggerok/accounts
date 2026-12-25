@@ -87,9 +87,10 @@ test('nothing for the year or no taxable account shown: no tax, the rows at zero
   expect(notRead.yearRead).toBe(true); // A has 2025, B does not
   expect(taxPage(ds, [A], '2023', DEFAULT_HOUSEHOLD).yearRead).toBe(false);
   expect(notRead.tax).toBeNull();
-  // 2025 has no rules of its own yet: the latest are used and the page says so
-  expect(notRead.fallback).toBe(true);
-  expect(notRead.rulesYear).toBe('2026');
+  // 2025 has rules of its own; a year without them takes the latest and the page says so
+  expect([notRead.fallback, notRead.rulesYear]).toEqual([false, '2025']);
+  const early = taxPage(ds, [B], '2019', DEFAULT_HOUSEHOLD);
+  expect([early.fallback, early.rulesYear]).toEqual([true, '2026']);
 });
 
 test('the room at a line and past the top NJ row', () => {

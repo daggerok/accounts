@@ -4,7 +4,7 @@
 // interest paid) and the realized short and long term gain or loss, read with the page's session (a read: the request
 // Fidelity's own Tax Info YTD page makes; owner 2026-12-03: "no read as you reading, its not so hard", so it goes along
 // with the other reads). One request carries several accounts. The numbers are preliminary until the 1099 comes: the
-// current year is read again and again, the year before too while its forms may still change. Framework-free: the
+// current year is read again and again, the year before too while its forms may still change, the years before once. Framework-free: the
 // userscript reads, the sheet keeps it in fidelity_tax_summary, the viewer sums what it shows
 import { isoFromUs } from './dates';
 export const TAX_SUMMARY_URL = '/ftgw/digital/api-ytd-tax-info/api/tax-info-summary/v1';
@@ -78,6 +78,28 @@ export function parseTaxSummary(json: unknown): { year: string; accounts: Record
 export function taxYearsToRead(today: string): number[] {
   const year = Number(today.slice(0, 4));
   return today.slice(5, 10) <= '04-15' ? [year - 1, year] : [year];
+}
+
+/** per tax year the taxable accounts whose past year was asked for and Fidelity named nothing: not asked again */
+export type TaxYearsAsked = Record<string, string[]>;
+/** the stored marks, checked; anything malformed reads as not asked */
+export function cleanTaxYearsAsked(v: unknown): TaxYearsAsked {
+  const out: TaxYearsAsked = {};
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
+  Object.entries(v).forEach(([y, list]) => { if (/^\d{4}$/.test(y) && Array.isArray(list)) out[y] = list.filter((n): n is string => typeof n === 'string'); });
+  return out;
+}
+
+/**
+ * The past years to read once, oldest first (owner 2026-12-24: "since 2023 would be good to have", "or depends on adp"):
+ * the years ADP has pay statements of, before the ones read every time (taxYearsToRead), while one of these accounts is
+ * neither stored for the year nor marked as asked with no answer
+ */
+export function pastTaxYears(today: string, payYears: readonly string[], have: TaxSummary | undefined, asked: TaxYearsAsked, accounts: ReadonlyArray<{ number: string }>): number[] {
+  const first = taxYearsToRead(today)[0]!;
+  return Array.from(new Set(payYears))
+    .filter((y) => /^\d{4}$/.test(y) && Number(y) < first && accounts.some((a) => !have?.years[y]?.[a.number] && (asked[y] ?? []).indexOf(a.number) < 0))
+    .map(Number).sort((a, b) => a - b);
 }
 
 /** the summary after a read of one year: the accounts read replace theirs of that year, every other one is kept */

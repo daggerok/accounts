@@ -1,6 +1,7 @@
 /// <reference lib="esnext" />
 import { payOfYear, type PayYear, type WorkforceStore } from '../../shared/adp/workforce';
-import { RULES_2026, type TaxRules } from '../../shared/tax-rules-2026';
+import { RULES_2026 } from '../../shared/tax-rules-2026';
+import type { TaxRules } from '../../shared/tax-rules';
 import { householdFor, type HouseholdSettings } from './tax-household';
 import { taxReturns, type InvestmentIncome, type TaxNote } from './taxes';
 
