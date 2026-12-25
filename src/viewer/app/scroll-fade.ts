@@ -1,0 +1,39 @@
+/// <reference lib="esnext" />
+import { moreBelow, scrolledUnder } from './footer-fade';
+
+// The fade at the edges of a box that scrolls inside a window, a panel or a card (index.css .scroll-fade; owner
+// 2026-12-25: "and where we have this contents scrolling"): what goes under the head above the box, or under the strip
+// below it, comes out softly. The box itself is masked, so it fits any background behind it
+
+/** the place a head and a foot stuck inside the box take: the fade starts after them, they stay sharp */
+export type Stuck = { head: number; foot: number };
+type Part = { position: string; height: number } | null;
+const stuckHeight = (p: Part): number => (p && p.position === 'sticky' ? p.height : 0);
+export const stuckParts = (head: Part, foot: Part): Stuck => ({ head: stuckHeight(head), foot: stuckHeight(foot) });
+
+const part = (el: HTMLElement | null): Part => (el ? { position: getComputedStyle(el).position, height: el.offsetHeight } : null);
+
+function mark(el: HTMLElement): void {
+  // a box that scrolls only on a phone lies open on a wider screen
+  const scrolls = getComputedStyle(el).overflowY !== 'visible';
+  el.toggleAttribute('data-under', scrolls && scrolledUnder(el.scrollTop));
+  el.toggleAttribute('data-more', scrolls && moreBelow(el.scrollTop, el.clientHeight, el.scrollHeight));
+  const table = el.querySelector<HTMLTableElement>(':scope > table');
+  const { head, foot } = stuckParts(part(table?.tHead ?? null), part(table?.tFoot ?? null));
+  el.style.setProperty('--stuck-head', `${head}px`);
+  el.style.setProperty('--stuck-foot', `${foot}px`);
+}
+
+/** Keeps the marks of one box true while it scrolls and while it or its content changes size; also a ref as it is: ref={watchScrollFade} */
+export function watchScrollFade(el: HTMLElement | null): (() => void) | undefined {
+  if (!el) return undefined;
+  const read = (): void => mark(el);
+  const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(read);
+  const watch = (): void => { ro?.observe(el); for (const child of Array.from(el.children)) ro?.observe(child); };
+  const mo = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => { watch(); read(); });
+  el.addEventListener('scroll', read, { passive: true });
+  watch();
+  mo?.observe(el, { childList: true });
+  read();
+  return () => { el.removeEventListener('scroll', read); ro?.disconnect(); mo?.disconnect(); };
+}

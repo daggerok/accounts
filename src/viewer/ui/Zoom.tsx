@@ -172,7 +172,7 @@ export function Zoom({ open, title, hint, onClose, children, tools, origin, head
         </div>
         {/* the body's own bars are hidden and drawn in the window's gutters like every table's (ui/GutterScrollbars.tsx) */}
         <GutterScrollbars box={body} frame={panel} />
-        <div ref={body} className="scrollbar-hidden flex min-h-0 flex-1 flex-col gap-3 overflow-auto" data-zoom-body>{children}</div>
+        <div ref={body} className="scroll-fade scrollbar-hidden flex min-h-0 flex-1 flex-col gap-3 overflow-auto" data-zoom-body>{children}</div>
       </div>
     </div>
   ), document.body);

@@ -9,6 +9,7 @@ import { finePointer, openingFocus, trapIndex } from '../app/focus';
 import { CORNER_BUTTON, CloseIcon } from './icons';
 import { Z } from './layers';
 import { TickerText } from './TickerText';
+import { watchScrollFade } from '../app/scroll-fade';
 
 // The breakdown of a compounder score (owner 2026-12-12: "how to know how they were calculated"): a click on the score, the
 // average, the median or the available count of a row opens a small window of that ticker with the nine criteria, their raw
@@ -75,7 +76,7 @@ export function ScoreBreakdown({ symbol, entry, src, levelIds, keepNa, locale, o
           <h2 id={id} className="min-w-0 text-lg font-semibold" style={{ color: 'var(--brand)' }}><TickerText symbol={symbol} /> {t('Compounder score')}</h2>
           <button ref={close} type="button" className={`${CORNER_BUTTON} !ml-auto`} title={t('Close')} aria-label={t('Close')} onClick={onClose}><CloseIcon /></button>
         </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto" data-breakdown-body>
+        <div ref={watchScrollFade} className="scroll-fade flex min-h-0 flex-1 flex-col gap-3 overflow-auto" data-breakdown-body>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-breakdown-stats>
             {([['score', 'Compounder score'], ['average', 'Compounder average'], ['median', 'Compounder median'], ['known', 'Compounder available']] as [ComputedKind, string][]).map(([k, name]) => (
               <div key={k} className="rounded-lg bg-slate-100 px-2 py-1 dark:bg-slate-800" data-stat={k}>

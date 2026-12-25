@@ -99,7 +99,7 @@ export function SlidePanel({ open, title, icon, onClose, id, children, tools, en
             {/* its scrollbar runs in the gutter right of the panel, like the page's and the tables' (owner 2026-12-03: "our
                 configuration should be applied to the whole site"), drawn in this layer so the halo does not cover it */}
             {/* a panel with only its head (🔍 Screens for now) draws no empty body */}
-            {children != null && <div ref={body} className="scrollbar-hidden min-h-0 overflow-y-auto px-[var(--panel-pad-x)] py-4" data-panel-body>{children}</div>}
+            {children != null && <div ref={body} className="scroll-fade scrollbar-hidden min-h-0 overflow-y-auto px-[var(--panel-pad-x)] py-4" data-panel-body>{children}</div>}
             {open && children != null && <GutterScrollbars box={body} frame={box} />}
           </section>
           </div>

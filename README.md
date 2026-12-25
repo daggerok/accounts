@@ -95,7 +95,7 @@ Your own viewer of your accounts and your own Google Sheet in English and Russia
 - A page you open fades in with a light lift, without waiting for its data; not on the first load, and not when the system asks for reduced motion
 - A number that changes (new data from Google Sheets, another period) counts from the old value to the new one with a short green or red glow behind it; sorting the Accounts rows glides them to their new places; both stay still when the system asks for reduced motion
 - Summary, Metrics, Categories, Growth analytics, Dividends analytics, Dividend calendar and Taxes are one scrolling page: each lies right under the one before, the tabs are anchors into it, scrolling lights the tab of the part on screen and the address follows without a new step of Back, a click on a tab scrolls to its part
-- While there is more below, the page fades softly into the footer, on every page, like the edge of the Settings panel
+- While there is more below, the page fades softly into the footer, and once scrolled it fades the same way under the tabs panel, on every page; the lists and tables that scroll inside windows and panels fade at their edges too
 
 **Positions**
 - A head card on top: how many securities, funds and stocks the shown accounts hold, and Funds and Stocks on its right, which choose what the table lists, with any filter or screen; Positions keeps this choice for itself, and with one of them off the cash lines and the totals wait as under a filter
@@ -312,7 +312,7 @@ Company logos come from the Stocks feed (Wikimedia Commons: public domain, CC0, 
 - Открытая страница плавно появляется с лёгким подъёмом, не дожидаясь данных; не при первой загрузке и не при reduced motion в системе
 - Число, которое меняется (новые данные из Google Sheets, другой период), плавно пересчитывается от старого значения к новому с коротким зелёным или красным свечением; сортировка строк Accounts плавно переставляет их; при reduced motion в системе всё остаётся без движения
 - Summary, Metrics, Categories, Growth analytics, Dividends analytics, Dividend calendar и Taxes - одна страница с прокруткой: каждая часть лежит сразу под предыдущей, вкладки - якоря в неё, при прокрутке подсвечивается вкладка видимой части, адрес следует без нового шага Back, клик по вкладке прокручивает к её части
-- Пока ниже есть ещё что-то, страница плавно уходит под подвал, на всех страницах, как край панели настроек
+- Пока ниже есть ещё что-то, страница плавно уходит под подвал, а после прокрутки так же плавно уходит под панель вкладок, на всех страницах; списки и таблицы, которые прокручиваются внутри окон и панелей, тоже плавно исчезают у краёв
 
 **Позиции**
 - Карточка наверху: сколько бумаг, фондов и акций в показанных счетах, и справа «Фонды» и «Акции», которые выбирают, что показывает таблица, при любом фильтре или скринере; Позиции помнят этот выбор отдельно, а когда одна из них выключена, строки денег и итоги ждут, как при фильтре

@@ -5,6 +5,7 @@ import { FIELD_CLASS } from './ColumnSelect';
 import { Z } from './layers';
 import { roundClass } from './Pills';
 import { useOutsidePress } from './useOutsidePress';
+import { watchScrollFade } from '../app/scroll-fade';
 
 export type MenuItem = { value: string; label: string; title?: string; disabled?: boolean };
 export type MenuGroup = { label: string; items: MenuItem[] };
@@ -91,7 +92,7 @@ export function SearchMenu({ label, hint, groups, onPick }: { label: string; hin
       {open && createPortal(
         <div ref={pop} data-search-menu onKeyDown={onKey} style={spot ? { ...spot, width: MENU_WIDTH } : { visibility: 'hidden' }} className={`fixed ${Z.tip} flex max-w-[calc(100vw-16px)] flex-col gap-1 glass rounded-xl border border-slate-200 p-2 text-xs shadow-lg dark:border-slate-700`}>
           <input ref={field} type="text" role="combobox" aria-expanded aria-label={t('Search')} placeholder={t('Search')} value={query} className={`${FIELD_CLASS} w-full`} onChange={(e) => { setQuery(e.target.value); setActive(undefined); }} />
-          <div role="listbox" className="min-h-0 flex-1 overflow-auto">
+          <div ref={watchScrollFade} role="listbox" className="scroll-fade min-h-0 flex-1 overflow-auto">
             {shown.length === 0 && <div className="px-2 py-1.5 text-slate-500 dark:text-slate-400">{t('No match')}</div>}
             {shown.map((g) => (
               <div key={g.label} role="group" aria-label={g.label}>

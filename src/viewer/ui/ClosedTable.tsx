@@ -9,6 +9,7 @@ import { ClosedLots } from './ClosedLots';
 import { NoMatch, TypedHead, type HeadColumn, type TableControl } from './TypedHead';
 import { ZOOM_HEAD } from './ZoomTable';
 import { TickerText } from './TickerText';
+import { watchScrollFade } from '../app/scroll-fade';
 
 // The table of Closed in the order of Trader+ Closed Positions, drawn like the other tables of the app (owner 2026-12-19:
 // "why did you do a different ux ui style for Closed"): the typed head of Positions and Interest (sort by a click, a
@@ -42,7 +43,7 @@ export function ClosedTable({ cols, table, sums }: { cols: ReturnType<typeof clo
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const flip = (key: string): void => setOpen((s) => { const n = new Set(s); if (n.has(key)) n.delete(key); else n.add(key); return n; });
   return (
-    <div className="scrollbar-hidden -mx-2 min-h-0 flex-1 overflow-auto" data-zoom-table>
+    <div ref={watchScrollFade} className="scroll-fade scrollbar-hidden -mx-2 min-h-0 flex-1 overflow-auto" data-zoom-table>
       <table className="w-full whitespace-nowrap text-sm" data-closed-table>
         <TypedHead cols={cols} control={table.control} className={`${ZOOM_HEAD} sticky top-0 z-10`} th="px-2 pt-2 pb-1 align-bottom font-medium" filterTh="min-w-[6.5rem] px-2 pb-2 font-normal" />
         {table.rows.map((r) => {

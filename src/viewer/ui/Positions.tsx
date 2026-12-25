@@ -507,7 +507,7 @@ export const Positions = memoWords(function Positions({ ds, accounts, onAsk, lay
           <PositionsHead cols={cols} control={control} tableWidth={tableWidth} phone={phone} needs={needs} shown={shown.length + cash.length} total={total} narrowed={narrowed} showCols={showCols} colsButton={colsButton} onCols={setShowCols} />
         </div>
       <GutterScrollbars box={box} frame={wrap} />
-      <div ref={box} className="scrollbar-hidden relative min-h-0 flex-1 overflow-auto" data-rows={lines.length} data-drawn={last - first}>
+      <div ref={box} className="scroll-fade scrollbar-hidden relative min-h-0 flex-1 overflow-auto" data-rows={lines.length} data-drawn={last - first}>
         <table className={`pos-table border-separate border-spacing-0 text-sm ${phone ? 'compact' : ''}`} style={{ tableLayout: 'fixed', width: tableWidth, minWidth: '100%' }}>
           <Cols cols={cols} phone={phone} needs={needs} />
           <tbody>

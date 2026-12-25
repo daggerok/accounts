@@ -58,7 +58,7 @@ export function AdpHistoryTable({ rows, resetKey, head, box, maxHeight, name = '
     <>
       {head?.(table.rows)}
       <GutterScrollbars box={scroller} />
-      <div ref={scroller} className={`scrollbar-hidden min-h-0 overflow-auto ${box ? '-mx-2' : WINDOW_EDGES}`} style={{ maxHeight }}>
+      <div ref={scroller} className={`scroll-fade scrollbar-hidden min-h-0 overflow-auto ${box ? '-mx-2' : WINDOW_EDGES}`} style={{ maxHeight }}>
         <table className="w-full text-sm" {...{ [`data-${name}`]: true }}>
           <TypedHead cols={cols} guide="adpActivity" control={table.control} className={`${ZOOM_HEAD} sticky top-0 z-[1]`} th="px-2 pt-2 pb-1 align-bottom font-medium" filterTh="min-w-[6.5rem] px-2 pb-2 font-normal" />
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
