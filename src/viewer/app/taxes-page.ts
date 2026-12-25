@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 import type { Account, Dataset } from '../../shared/model';
 import { taxable } from '../../shared/tax';
-import { rulesFor } from '../../shared/tax-rules-2026';
+import { rulesFor } from '../../shared/tax-rules';
 import type { TaxSummary, TaxYtd } from '../../shared/tax-summary';
 import type { Txn } from '../../shared/transactions';
 import { investmentIncome, investmentTax, type Household, type InvestmentIncome, type InvestmentTax } from './taxes';

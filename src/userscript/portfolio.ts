@@ -9,7 +9,7 @@ import { mountBadge, type Badge } from './badge';
 import { act, audited } from './audit';
 import { SCOPE_FIDELITY, fidelityScope } from '../shared/action-log';
 import { COMMAND_KEY, SYNC_AT_KEY, freshCommand, syncAllowed } from './command';
-import { DATASET_KEY, FEEDLESS_KEY, RUN_KEY, VIEW_NOTICE_KEY, TAX_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, TXNS_PARSER_KEY, CLOSES_CHECKED_KEY, CLOSES_KEY, REALIZED_KEY, gmDelete, gmGet, gmSet, gmWatch } from './gm';
+import { DATASET_KEY, FEEDLESS_KEY, RUN_KEY, VIEW_NOTICE_KEY, TAX_KEY, TAX_YEARS_ASKED_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, TXNS_PARSER_KEY, CLOSES_CHECKED_KEY, CLOSES_KEY, REALIZED_KEY, gmDelete, gmGet, gmSet, gmWatch } from './gm';
 import { POSITIONS_URL } from './header';
 import { SUMMARY_URL } from '../shared/sites';
 import { type RunState } from '../shared/bridge';
@@ -19,7 +19,9 @@ import { pagePost, pagePostText, readHistory } from './history-sync';
 import { readRealized } from './realized-sync';
 import { contextReady, lotsToRead, parseRealizedStore, realizedDue, sameRealized, type PageContext } from '../shared/realized';
 import { PERF_FLOW_URL, parsePerf, perfDue, perfRequest } from '../shared/performance';
-import { TAX_SUMMARY_URL, parseTaxSummary, taxSummaryDue, taxSummaryRequest, taxYearsToRead, withTaxYear } from '../shared/tax-summary';
+import { cleanTaxYearsAsked, taxSummaryDue } from '../shared/tax-summary';
+import { parseWorkforceStore } from '../shared/adp/workforce';
+import { readTaxSummary, type TaxSummaryRun } from './tax-summary-sync';
 import { mergeHistory } from '../shared/history';
 import { parseTxnStore, type TxnStore } from '../shared/transactions';
 import { TAX_DETAIL_URL, markQualified, mergeMarks, parseTaxDetail, parseTaxStore, taxRequest, taxable, withYear, yearsToRead, type TaxStore } from '../shared/tax';
@@ -44,7 +46,7 @@ import { DATA_SETS, type DataSet, type SetData } from '../shared/sheets/sync';
 import { memoByRaw } from './memo';
 import { createSheetsQueue } from './sheets-queue';
 import { addAsk, askOf, tabLead } from './fidelity-lead';
-import { VERSION, PRINTS_KEY, tellViewer, ASKED_KEY, RESUME_KEY, FIDELITY_OPENED_KEY, FIDELITY_LEAD_KEY, FIDELITY_ASK_KEY, panelHooks, followPanel, RESUME_MAX_AGE_MS, loginWorked, PAGE_ID, beatFidelityTab, report, pinFor, time, onPositions, download, loginHooks, announceNotice, failedJob, failedWrite } from './common';
+import { VERSION, WORKFORCE_KEY, PRINTS_KEY, tellViewer, ASKED_KEY, RESUME_KEY, FIDELITY_OPENED_KEY, FIDELITY_LEAD_KEY, FIDELITY_ASK_KEY, panelHooks, followPanel, RESUME_MAX_AGE_MS, loginWorked, PAGE_ID, beatFidelityTab, report, pinFor, time, onPositions, download, loginHooks, announceNotice, failedJob, failedWrite } from './common';
 declare const GM_xmlhttpRequest: Parameters<typeof gmFetch>[0] | undefined;
 
 // what a read of the positions grid checks (contract.ts ids)
@@ -495,36 +497,28 @@ export function onPortfolio(): void {
   }, jobDeps);
 
   // Fidelity's Tax Info YTD summary (shared/tax-summary.ts): the 1099 boxes and the gains of the taxable accounts on
-  // this page (a Roth or another retirement account gets no 1099), one request a year for all of them (taxYearsToRead).
+  // this page (a Roth or another retirement account gets no 1099), one request a year for all of them: the
+  // current year each time, the past years ADP has pay of once (tax-summary-sync.ts).
   // Due every hour and after a read of Positions, never within 5 minutes of the last read or try (taxSummaryDue)
   const taxSummaryMine = () => here().filter(taxable);
-  const taxSummaryJob = runJob<{ mine: Account[]; years: number[]; summary: Dataset['taxSummary']; n: number }>({
+  const taxSummaryJob = runJob<TaxSummaryRun & { mine: Account[] }>({
     name: 'taxSummary',
     label: 'tax summary',
     gapMs: 0,
     canRun: () => taxSummaryMine().length > 0,
     read: async (stored) => {
       const mine = taxSummaryMine();
+      const payYears = (parseWorkforceStore(gmGet<string>(WORKFORCE_KEY, ''))?.years ?? []).map((y) => y.year);
       // the New York day (Fidelity's) picks the tax years to read
-      const years = taxYearsToRead(nyDay(new Date()));
-      let summary = stored.taxSummary;
-      let n = 0;
-      for (const y of years) {
-        const fresh = parseTaxSummary(await pagePost(TAX_SUMMARY_URL, taxSummaryRequest(mine, y)));
-        const read = Object.keys(fresh.accounts).length;
-        if (!read) throw new Error(`the answer of ${y} named no account`);
-        n = Math.max(n, read);
-        summary = withTaxYear(summary, fresh.year || String(y), fresh.accounts);
-      }
-      return { mine, years, summary, n };
+      return { mine, ...await readTaxSummary(stored.taxSummary, mine, payYears, cleanTaxYearsAsked(gmGet<unknown>(TAX_YEARS_ASKED_KEY, null)), nyDay(new Date()), pagePost) };
     },
     merge: (latest, { summary }) => ({ ...latest, taxSummary: seedTaxes(summary, latest.taxSummary), taxSummaryAt: new Date().toISOString() }),
-    kept: ({ mine }) => wasRead(mine, 'taxSummary'),
+    kept: ({ mine, asked }) => { wasRead(mine, 'taxSummary'); gmSet(TAX_YEARS_ASKED_KEY, asked); },
     set: 'taxes',
     // it speaks the first time and when the sheet got new numbers, so a read every hour or after each read of
     // Positions does not ring for nothing
-    done: ({ years, n }, saved, stored) => ({
-      status: `tax summary: ${n} accounts, ${years.join(', ')} · ${time()}`,
+    done: ({ years, n, failed }, saved, stored) => ({
+      status: `${failed.length ? '!' : ''}tax summary: ${n} accounts, ${years.join(', ')}${failed.length ? `, not read: ${failed.join(', ')}` : ''} · ${time()}`,
       notice: saved || !stored.taxSummary ? { level: 'ok', words: taxSummaryRead(n, years.join(', '), saved) } : undefined,
     }),
     failMax: 200,

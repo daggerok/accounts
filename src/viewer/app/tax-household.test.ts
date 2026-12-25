@@ -3,7 +3,7 @@
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
 import type { PayYear } from '../../shared/adp/workforce';
-import { DEFAULT_SETTINGS, HOUSEHOLD_KEY, adpAmount, household, householdFor, parseAmount, parseHousehold, saveHousehold, settingsYear, typedAmount } from './tax-household';
+import { DEFAULT_SETTINGS, HOUSEHOLD_KEY, adpAmount, household, householdFor, parseAmount, parseHousehold, saveHousehold, typedAmount } from './tax-household';
 import { DEFAULT_HOUSEHOLD, investmentIncome, investmentTax } from './taxes';
 import { RULES_2026 } from '../../shared/tax-rules-2026';
 
@@ -104,12 +104,6 @@ test('the tax math counts the ADP household: pre-tax 401(k) lowers the wages the
   const adp = investmentTax(RULES_2026, householdFor(DEFAULT_SETTINGS, pay()).household, income);
   const same = investmentTax(RULES_2026, { ...DEFAULT_HOUSEHOLD, grossWages: 80_000, pretax401k: 6_000, otherPretax: 2_400 }, income);
   expect(adp).toEqual(same);
-});
-
-test('Settings shows ADP of the Taxes page year, else the newest year of the pay', () => {
-  expect(settingsYear('2025', ['2026', '2025'])).toBe('2025');
-  expect(settingsYear('', ['2024', '2026', '2025'])).toBe('2026');
-  expect(settingsYear('', [])).toBe('');
 });
 
 test('the children of the child tax credit: kept when a count, else the New Jersey dependents', () => {

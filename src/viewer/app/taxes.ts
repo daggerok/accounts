@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 import type { TaxYtd } from '../../shared/tax-summary';
-import type { Bracket, NjBracket, TaxRules } from '../../shared/tax-rules-2026';
+import type { Bracket, NjBracket, TaxRules } from '../../shared/tax-rules';
 
 // What the investments add to the household's tax this year, federal and New Jersey, and how much room is left before
 // the next rate (owner 2026-12-03: "I have a buffer about [amount] but this is exactly info what I want to

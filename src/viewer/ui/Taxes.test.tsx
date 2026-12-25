@@ -201,6 +201,55 @@ test('the Total Tax Summary under Work: first card, YTD and Full year, owed or r
   setPrefs({ taxYear: '' });
 });
 
+test('a past year: its own rules, one full year column, no next dollar; a year with a few pay dates says what is missing', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { Taxes } = await import('./Taxes');
+  const { setPrefs } = await import('../app/prefs');
+  const { DEFAULT_SETTINGS, saveHousehold } = await import('../app/tax-household');
+  const { workforce } = await import('../app/data');
+  saveHousehold(DEFAULT_SETTINGS, undefined);
+  setPrefs({ taxYear: '2024' });
+  const year = (y: string, payDates: number) => ({ year: y, lastPayDate: `${y}-12-31`, payDates, readPayDate: `${y}-12-31`, wages: 3_000 * payDates, federalTax: 200 * payDates, socialSecurityTax: 0, medicareTax: 0, stateTax: 80 * payDates, stateDisabilityTax: 0,
+    familyLeaveTax: 0, stateUnemploymentTax: 0, otherTaxes: 0, taxes: {}, pretax401k: 0, roth401k: 0, otherPretax: 0, asOf: '2026-12-18T00:00:00Z' });
+  workforce.set({ version: 1, at: '2026-12-18T00:00:00.000Z', w2: [], years: [year('2026', 23), year('2025', 24), year('2024', 24), year('2023', 1)] });
+  const zero = { asOf: '2026-12-18', boxes: { '1099-DIV 1A': 0 }, shortTerm: null, longTerm: null };
+  const base = ds();
+  const data: Dataset = { ...base, taxSummary: { years: { ...base.taxSummary!.years, '2024': { X10000001: zero, X10000002: zero } } } };
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  await act(async () => root.render(<Taxes ds={data} accounts={[A, B]} pay today="2026-12-18" />));
+  const text = (sel: string) => document.querySelector(sel)?.textContent;
+  // the saved choice holds; the years are those of Fidelity and ADP together
+  expect(chosen('tax-total')).toBe('2024');
+  expect(pillsOf('tax-added').map((b) => b.textContent)).toEqual(['2026', '2025', '2024', '2023']);
+  expect(Array.from(document.querySelectorAll('[data-total-table] thead th')).map((h) => h.textContent)).toEqual(['', 'Full year']);
+  expect(document.querySelector('[data-total-line="total"]')!.children.length).toBe(2);
+  expect(text('[data-total-as-of]')).toContain('2024 is over');
+  // 2024: 72,000 - 29,200 = 42,800; 2,320 + 19,600 x 12% = 4,672, all of it covered by 2 x 2,000
+  expect(text('[data-total-line="fedTax"]')).toContain('$4,672.00');
+  expect(text('[data-total-line="child"]')).toContain('$4,000.00');
+  expect(text('[data-tax-as-of]')).toContain('All of 2024');
+  expect(text('[data-tax-none]')).toContain('no taxable income of 2024');
+  expect(document.querySelector('[data-next-dollar]')).toBeNull();
+  expect(text('[data-room-past]')).toContain('2024 is over');
+  expect(text('[data-tax-settings-now]')).toContain('counted for 2024 too');
+  expect(document.querySelector('[data-income-none]')).not.toBeNull();
+  // 2023: one pay date, no summary: no tax, no zeros, the reasons instead
+  await act(async () => pillsOf('tax-total').find((b) => b.textContent === '2023')!.click());
+  expect(text('[data-empty="tax-total"]')).toContain('pay dates of 2023: 1, another year has 24');
+  expect(text('[data-empty="tax-added"]')).toContain('No Fidelity tax summary of 2023');
+  expect(text('[data-empty="tax-income"]')).toContain('No Fidelity tax summary of 2023');
+  expect(document.querySelectorAll('[data-income-line]').length).toBe(0);
+  // the current year keeps its two columns
+  await act(async () => pillsOf('tax-total').find((b) => b.textContent === '2026')!.click());
+  expect(document.querySelectorAll('[data-total-table] thead th').length).toBe(3);
+  expect(document.querySelector('[data-next-dollar]')).not.toBeNull();
+  await act(async () => root.unmount());
+  workforce.set(null);
+  setPrefs({ taxYear: '' });
+});
+
 test('the pay card: the share of each tax, the additional withholding as an estimate with its paychecks, two checks', async () => {
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');

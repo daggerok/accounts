@@ -45,7 +45,9 @@ export function RealizedCard({ accounts, year, today, summary, mark }: { account
   const period = shownScale(realizedPeriod, first, year, today);
   const view = useMemo(() => realizedView(store, accounts, year, period, today, summary), [store, accounts, year, period, today, summary]);
   const scale = <TaxScale value={realizedPeriod} first={first} year={year} today={today} onChange={(p) => setPrefs({ realizedPeriod: p })} />;
-  const empty = realizedEmpty(view, year);
+  // the script reads the closed positions of this year and the one before (shared/realized.ts realizedYearsToRead)
+  const older = view.state === 'not-read' && Number(year) < Number(today.slice(0, 4)) - 1;
+  const empty = older ? t('Closed positions are read for this year and the one before only: none of {year}', { year }) : realizedEmpty(view, year);
   return (
     <Card id="tax-realized" title={t('Realized gains')} titleHint={t("What you sold in the period: Fidelity's closed positions and their lots. The sales of today alone: page Closed, Timeframe Today")}
       pulse={mark(view.taxable.total, view.sheltered.total, view.rows.length)} lead={scale} expand={<RealizedTable view={view} />}>

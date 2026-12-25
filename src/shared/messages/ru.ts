@@ -7,6 +7,7 @@ export const MESSAGES_RU: Messages = {
   // parts of the panel lines: what was read, then the counts
   'read': 'прочитано',
   'read failed': 'чтение не удалось',
+  'not read': 'не прочитано',
   'daily values': 'дневные балансы',
   'transactions': 'операции',
   'daily closes': 'дневные закрытия',
