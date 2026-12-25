@@ -1,6 +1,7 @@
 import { t } from '../app/i18n';
 import { rovingEnabled } from '../app/focus';
 import { EdgeScrollRow } from './EdgeScrollRow';
+import { TipPill } from './TipPill';
 
 /** the pill look, shared by every pill row (single choice here, on and off pills in KindFilter) */
 // every pill has a background (owner 2026-11-24: consistent spacing between chips: a pill without one looked further
@@ -58,17 +59,22 @@ export function radioKeys<T extends string>(items: readonly T[], value: T, onCha
 // the Fundamentals window head say sections)
 // `fill`: the track takes the whole width and the pills share it equally (the mode tabs of the Upcoming card on a phone)
 // `titleOf`: the tooltip of a pill that is on
+// `nameOf`: the full name read out for a pill whose label is short; `tipOf`: the themed tooltip of a pill (ui/TipPill.tsx)
 // `disabledOf`: the hint why a pill is off, null when it is on; an off pill is dimmed, a click on it changes nothing and
 // the hint is its tooltip (aria-disabled, so the hint still shows on hover and the keys still reach it)
-export function Pills<T extends string>({ items, value, label, labelOf, onChange, className = '', dense = false, edges = false, wide = false, storeKey, titleOf, disabledOf, prevLabel, nextLabel, fill = false }: { items: readonly T[]; value: T; label: string; labelOf: (v: T) => string; onChange: (v: T) => void; className?: string; dense?: boolean; edges?: boolean; wide?: boolean; storeKey?: string; titleOf?: (v: T) => string; disabledOf?: (v: T) => string | null; prevLabel?: string; nextLabel?: string; fill?: boolean }) {
+export function Pills<T extends string>({ items, value, label, labelOf, onChange, className = '', dense = false, edges = false, wide = false, storeKey, titleOf, nameOf, tipOf, disabledOf, prevLabel, nextLabel, fill = false }: { items: readonly T[]; value: T; label: string; labelOf: (v: T) => string; onChange: (v: T) => void; className?: string; dense?: boolean; edges?: boolean; wide?: boolean; storeKey?: string; titleOf?: (v: T) => string; nameOf?: (v: T) => string; tipOf?: (v: T) => React.ReactNode; disabledOf?: (v: T) => string | null; prevLabel?: string; nextLabel?: string; fill?: boolean }) {
   const { stop, onKeyDown } = radioKeys(items, value, onChange, disabledOf);
   const pills = items.map((v, i) => {
     const hint = disabledOf?.(v) ?? null;
-    return (
-      <button key={v} type="button" role="radio" aria-checked={v === value} tabIndex={i === stop ? 0 : -1} aria-disabled={hint === null ? undefined : true} title={hint ?? titleOf?.(v)}
-        onClick={() => { if (hint === null) onChange(v); }}
-        className={`${dense ? 'flex-none ' : ''}${fill ? 'flex-1 ' : ''}${segmentClass(v === value, dense && !wide)}${hint === null ? '' : ' cursor-not-allowed opacity-50'}`}>{labelOf(v)}</button>
-    );
+    const props = {
+      role: 'radio', 'aria-checked': v === value, tabIndex: i === stop ? 0 : -1, 'aria-disabled': hint === null ? undefined : true,
+      'aria-label': nameOf?.(v), title: hint ?? titleOf?.(v),
+      onClick: () => { if (hint === null) onChange(v); },
+      className: `${dense ? 'flex-none ' : ''}${fill ? 'flex-1 ' : ''}${segmentClass(v === value, dense && !wide)}${hint === null ? '' : ' cursor-not-allowed opacity-50'}`,
+    } as const;
+    return tipOf
+      ? <TipPill key={v} {...props} tip={tipOf(v)}>{labelOf(v)}</TipPill>
+      : <button key={v} type="button" {...props}>{labelOf(v)}</button>;
   });
   if (dense && edges) {
     return (
