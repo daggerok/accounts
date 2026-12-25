@@ -12,6 +12,7 @@ import { ColumnHelp } from './ColumnHelp';
 import { ListBox } from './ListBox';
 import { guideAsk } from '../app/guide';
 import { useListCount } from './useListCount';
+import { watchScrollFade } from '../app/scroll-fade';
 
 // The positions columns, chosen in the ⤢ window (owner 2026-11-24, like Fidelity's "Create My View"): all columns by
 // group on the left with a filter, the chosen ones on the right in the table's order, moved by their ≡ handle. Every
@@ -86,7 +87,7 @@ export function ColumnPicker({ cols, order, hidden, onChange, first = [] }: { co
   );
 
   return (
-    <div className="grid min-h-0 flex-1 gap-x-4 gap-y-2 overflow-auto md:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))] md:grid-rows-[2rem_minmax(0,1fr)] md:overflow-visible" style={{ '--cols': nShown + 1 } as CSSProperties} data-column-picker>
+    <div ref={watchScrollFade} className="scroll-fade grid min-h-0 flex-1 gap-x-4 gap-y-2 overflow-auto md:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))] md:grid-rows-[2rem_minmax(0,1fr)] md:overflow-visible" style={{ '--cols': nShown + 1 } as CSSProperties} data-column-picker>
       {/* one filter above the lists on the left (owner 2026-11-29: as wide as the rows under it) */}
       <div className="flex h-8 items-center md:row-start-1 md:[grid-column:1/var(--at)]" style={{ '--at': nShown + 1 } as CSSProperties}>
         <input className="tap-text h-7 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 text-sm focus:border-brand-strong focus:outline-none dark:border-slate-600 dark:bg-slate-900"

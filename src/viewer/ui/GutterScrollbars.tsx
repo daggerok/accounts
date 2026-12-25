@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ZOOM_SETTLED, gutterBars, movedAxes, sameBars, scrollFor, scrollMoves, scrollOf, type Bar, type VirtualScroll } from '../app/gutter-bars';
 import { gutterSides, showsBar, type GutterSide } from '../app/gutter-sides';
+import { watchScrollFade } from '../app/scroll-fade';
 import { shownMs } from '../app/scroll-shown';
 import { useStore } from './useStore';
 
@@ -90,6 +91,9 @@ export function GutterScrollbars({ box, frame, virtual, pin }: { box: React.RefO
       ro?.disconnect();
     };
   }, [box, frame, virtual]);
+
+  // the marks of the soft edges (index.css .scroll-fade), for every box that has these bars
+  useEffect(() => watchScrollFade(box.current), [box]);
 
   const scrollTo = (dir: Dir, at: number): void => {
     const el = box.current;

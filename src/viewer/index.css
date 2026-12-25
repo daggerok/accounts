@@ -162,14 +162,26 @@ html[data-keys] .tb:focus-visible,html[data-keys].dark .tb:focus-visible{color:v
    The footer (ui/App.tsx) wears the same one upwards (owner 2026-12-22: "similar effect like we have when we open
    settings"): the same width, blur and tint, so what scrolls under it comes out softly instead of at a hard edge. Only
    while there is more below (ui/useFooterFade.ts), so at the end of a page nothing lies over the last card */
-.panel-halo,.footer-fade{--halo:1rem}
-.panel-halo,.footer-fade::before{pointer-events:none;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);background:color-mix(in srgb,#f1f5f9 70%,transparent)}
-.dark .panel-halo,.dark .footer-fade::before{background:color-mix(in srgb,#020617 70%,transparent)}
+.panel-halo,.footer-fade,.tabs-fade{--halo:1rem}
+.panel-halo,.footer-fade::before,.tabs-fade::after{pointer-events:none;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);background:color-mix(in srgb,#f1f5f9 70%,transparent)}
+.dark .panel-halo,.dark .footer-fade::before,.dark .tabs-fade::after{background:color-mix(in srgb,#020617 70%,transparent)}
 .panel-halo{position:absolute;inset:calc(-1 * var(--halo));border-radius:calc(1rem + var(--halo));-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--halo),#000 calc(100% - var(--halo)),transparent),linear-gradient(to bottom,transparent,#000 var(--halo),#000 calc(100% - var(--halo)),transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent,#000 var(--halo),#000 calc(100% - var(--halo)),transparent),linear-gradient(to bottom,transparent,#000 var(--halo),#000 calc(100% - var(--halo)),transparent);mask-composite:intersect}
 .footer-fade::before{content:'';position:absolute;left:0;right:0;bottom:100%;height:var(--halo);-webkit-mask-image:linear-gradient(to top,#000,transparent);mask-image:linear-gradient(to top,#000,transparent);opacity:0;transition:opacity .25s ease-out}
 .footer-fade[data-more]::before{opacity:1}
-@media (prefers-reduced-motion:reduce){.footer-fade::before{transition:none}}
-@media (min-width:1024px){.panel-halo,.footer-fade{--halo:1.5rem}}
+/* the same fade turned over under the sticky tabs panel (owner 2026-12-25); z-index -1: under the panels that open from it */
+.tabs-fade::after{content:'';position:absolute;left:0;right:0;top:100%;z-index:-1;height:var(--halo);-webkit-mask-image:linear-gradient(to bottom,#000,transparent);mask-image:linear-gradient(to bottom,#000,transparent);opacity:0;transition:opacity .25s ease-out}
+.tabs-fade[data-under]::after{opacity:1}
+@media (prefers-reduced-motion:reduce){.footer-fade::before,.tabs-fade::after{transition:none}}
+/* the same at the edges of a box that scrolls inside a window, a panel or a card (app/scroll-fade.ts sets the marks and the
+   heights of a stuck table head and foot, which stay sharp): the content itself fades, so any background fits */
+@property --fade-top{syntax:'<length>';inherits:false;initial-value:0px}
+@property --fade-bottom{syntax:'<length>';inherits:false;initial-value:0px}
+.scroll-fade{transition:--fade-top .25s ease-out,--fade-bottom .25s ease-out}
+.scroll-fade[data-under]{--fade-top:1rem}
+.scroll-fade[data-more]{--fade-bottom:1rem}
+.scroll-fade[data-under],.scroll-fade[data-more]{--mask:linear-gradient(to bottom,#000 var(--stuck-head,0px),transparent var(--stuck-head,0px),#000 calc(var(--stuck-head,0px) + var(--fade-top)),#000 calc(100% - var(--stuck-foot,0px) - var(--fade-bottom)),transparent calc(100% - var(--stuck-foot,0px)),#000 calc(100% - var(--stuck-foot,0px)));-webkit-mask-image:var(--mask);mask-image:var(--mask)}
+@media (prefers-reduced-motion:reduce){.scroll-fade{transition:none}}
+@media (min-width:1024px){.panel-halo,.footer-fade,.tabs-fade{--halo:1.5rem}}
 @media (prefers-reduced-motion:reduce){.slide-wrap{transition:none}}
 @media (prefers-reduced-motion:reduce){.fold-strip{transition:none}}
 /* the tooltip of a card's ? (ui/HowCheck.tsx) fades in at it */

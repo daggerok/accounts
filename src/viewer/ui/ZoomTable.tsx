@@ -14,7 +14,7 @@ const ZOOM_STICKY = `sticky top-0 z-10 ${ZOOM_HEAD}`;
 // px-3 pushed it in from the border): the outer cells lose their outer padding. The box does not
 // grow past the window's body (a -mx box made the body scroll 12 px sideways for nothing): its bars are drawn outside
 // the card by GutterScrollbars, so they need no room inside
-const ZOOM_BOX = 'scrollbar-hidden relative min-h-0 flex-1 overflow-auto [&_td:first-child]:pl-0 [&_th:first-child]:pl-0 [&_td:last-child]:pr-0 [&_th:last-child]:pr-0';
+const ZOOM_BOX = 'scroll-fade scrollbar-hidden relative min-h-0 flex-1 overflow-auto [&_td:first-child]:pl-0 [&_th:first-child]:pl-0 [&_td:last-child]:pr-0 [&_th:last-child]:pr-0';
 const ZOOM_TH = 'px-2 pt-2 pb-1 align-bottom font-medium';
 const ZOOM_FILTER_TH = 'min-w-[6.5rem] px-2 pb-2 font-normal';
 

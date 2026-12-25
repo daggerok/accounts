@@ -11,6 +11,7 @@ import { SCRIPT_WITH_REALIZED } from './realized-parts';
 import { useTypedTable } from './useTypedTable';
 import { TickerText } from './TickerText';
 import { useMemoWords } from './memoWords';
+import { watchScrollFade } from '../app/scroll-fade';
 
 // The securities sold in full under the map of Holdings performance (app/sold-holdings.ts), shown by Display sold: a list,
 // because a sold security has no value now and so no area on the map. Gain comes right after the name: in the half-width card
@@ -35,7 +36,7 @@ export function SoldHoldings({ view, read }: { view: SoldView; read: boolean }) 
         {view.rows.length > 0 && <span data-sold-total><GainLoss usd={gain} pct={cost > 0 ? (gain / cost) * 100 : null} /></span>}
       </div>
       {!read ? <Empty text={t('Update the script to {version} and open Fidelity Positions once', { version: SCRIPT_WITH_REALIZED })} name="growth-sold" />
-        : view.rows.length ? <div className="-mx-2 max-h-80 overflow-y-auto px-2"><DataTable name="sold-list" cols={cols} table={table} keyOf={(r) => r.key} /></div>
+        : view.rows.length ? <div ref={watchScrollFade} className="scroll-fade -mx-2 max-h-80 overflow-y-auto px-2"><DataTable name="sold-list" cols={cols} table={table} keyOf={(r) => r.key} /></div>
           : <Empty text={t('Nothing sold in full in this period')} name="growth-sold" />}
       {read && view.years.length > 0 && (
         <div className="text-xs text-muted" data-sold-note>

@@ -128,7 +128,7 @@ export const Activity = memoWords(function Activity({ ds, accounts, store, today
           </div>
           {/* the rows scroll in their own box that reaches the footer, on a phone too: its head stays on top (review UX3) */}
           <GutterScrollbars box={box} />
-          <div ref={box} className="scrollbar-hidden -mx-2 min-h-0 overflow-auto" style={{ maxHeight: fill === null ? undefined : fill }}>
+          <div ref={box} className="scroll-fade scrollbar-hidden -mx-2 min-h-0 overflow-auto" style={{ maxHeight: fill === null ? undefined : fill }}>
             <table className="w-full text-sm" data-activity-table>
               <TypedHead cols={cols} guide="activity" control={table.control} className={`${ZOOM_HEAD} sticky top-0 z-[1]`} th="px-2 pt-2 pb-1 align-bottom font-medium" filterTh="min-w-[6.5rem] px-2 pb-2 font-normal" />
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
