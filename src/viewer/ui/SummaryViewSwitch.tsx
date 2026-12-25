@@ -5,22 +5,24 @@ import { Pills } from './Pills';
 import { animate } from './animate';
 import { usePref } from './useStore';
 
+/** the letter on the pill, the full name (aria-label and the head of the tooltip) and what the view shows */
+const VIEW = {
+  combined: () => ({ letter: 'C', name: t('Combined'), line: t('Fidelity and the 401k summed into one set of numbers, then what cannot be combined') }),
+  separate: () => ({ letter: 'S', name: t('Separate'), line: t('The Fidelity cards, then the 401k cards, each with its own numbers') }),
+};
+
 /**
  * Combined | Separate of the Summary with both Fidelity and the 401k in the scope, in the tabs panel on the right after
- * "As of" (owner 2026-12-06: As of, then Combined | Separate, then the words "without Prefix Separate:/Combined"). The
- * words of the Combined view follow the pills on a wide screen and are its tooltip everywhere (Separate has none); one source alone draws
- * nothing (app/combined.ts hasSwitch). The pills and the words are as far apart as As of and the pills (24 px, the gap of
- * the panel; owner 2026-12-06: "inconsistent spacing")
+ * "As of". The pills are C and S, so the panel stays one row on a wide screen (owner 2026-12-25); each tells its full
+ * name and what it shows in its tooltip. One source alone draws nothing (app/combined.ts hasSwitch)
  */
 export function SummaryViewSwitch({ have }: { have: { fidelity: boolean; k401: boolean } }) {
   const view = usePref('summaryView');
   if (!hasSwitch(summaryMode(have, view))) return null;
-  const words = view === 'combined' ? t('One set of numbers for everything ticked, then what cannot be combined') : undefined;
   return (
-    <div className="flex items-center gap-x-6 max-sm:basis-full max-sm:justify-center" title={words} data-summary-view>
-      <Pills items={SUMMARY_VIEWS} value={view} label={t('Fidelity and the 401k')} labelOf={(v) => (v === 'combined' ? t('Combined') : t('Separate'))}
-        onChange={(v) => animate(() => setPrefs({ summaryView: v }))} />
-      {words && <span className="hidden text-xs leading-none text-slate-500 xl:inline dark:text-slate-400" data-summary-words>{words}</span>}
+    <div className="flex items-center" data-summary-view>
+      <Pills items={SUMMARY_VIEWS} value={view} label={t('Fidelity and the 401k')} labelOf={(v) => VIEW[v]().letter} nameOf={(v) => VIEW[v]().name}
+        tipOf={(v) => <><b>{VIEW[v]().name}</b><span>{VIEW[v]().line}</span></>} onChange={(v) => animate(() => setPrefs({ summaryView: v }))} />
     </div>
   );
 }

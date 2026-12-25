@@ -373,15 +373,17 @@ export function App() {
                 {tabList.indexOf('positions') >= 0 && <MergeButton accounts={shownAccounts.length} here={open === 'positions'} open={() => pick('positions')} className="!w-[26px] -ml-4 -mr-[7px] lg:-ml-6" style={{ order: mergeOrder(tabList.indexOf('positions')) }} />}
               </div>
               </EdgeScrollRow>
-              {/* on a phone it stands on its own line under the pages, in the middle (owner 2026-11-29) */}
-              <span className={`text-xs leading-none max-sm:basis-full max-sm:text-center ${lateCheck ? 'text-warn' : 'text-muted'}`} data-scope-title data-late={lateCheck || undefined}
-                title={asOfTitle}>{asOf ? t('As of {at}', { at: readTime(asOf.at, language) }) : ''}</span>
-              {/* Combined | Separate of the Summary with both sources, right after As of (owner 2026-12-06: As of, the pills, then the words) */}
-              {switchSlot !== 'none' && (
-                <div className={`contents ${switchSlot === 'held' ? 'invisible' : ''}`} inert={switchSlot === 'held'}>
-                  <SummaryViewSwitch have={{ fidelity: !!ds && accounts.length > 0, k401: facts.k401 && !!adp }} />
-                </div>
-              )}
+              {/* on a phone "As of" and C | S stand on one line of their own under the pages, in the middle (owner 2026-11-29) */}
+              <div className="ml-auto flex items-center gap-x-6 max-sm:basis-full max-sm:justify-center">
+                <span className={`text-xs leading-none ${lateCheck ? 'text-warn' : 'text-muted'}`} data-scope-title data-late={lateCheck || undefined}
+                  title={asOfTitle}>{asOf ? t('As of {at}', { at: readTime(asOf.at, language) }) : ''}</span>
+                {/* Combined | Separate of the Summary with both sources, right after As of (owner 2026-12-06) */}
+                {switchSlot !== 'none' && (
+                  <div className={`contents ${switchSlot === 'held' ? 'invisible' : ''}`} inert={switchSlot === 'held'}>
+                    <SummaryViewSwitch have={{ fidelity: !!ds && accounts.length > 0, k401: facts.k401 && !!adp }} />
+                  </div>
+                )}
+              </div>
             </div>
             {/* 🔍 Screens slide down under the tabs panel and over the cards, so 🔍 stays in sight to close them again; the
                 negative margins undo the page gutter, the panel brings its own */}
