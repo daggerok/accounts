@@ -38,7 +38,7 @@
   "dependencies": {
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "scores-core": "github:daggerok/scores-core#8af2971271eaa2e1c0f85081c5cae4f569621e39"
+    "scores-core": "github:daggerok/scores-core#c64a5410e80d344ad3e9d680570e49d2104adb82"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "21.0.4",
