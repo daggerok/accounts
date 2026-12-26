@@ -7,8 +7,14 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import type { QualityRaw } from '../../shared/quality';
 
+// no animations here: the guide's window opens and closes at once (Zoom's path for a browser without Element.animate);
+// put back afterwards, the other test files share the same classes
+let animate: unknown;
 beforeAll(() => {
   GlobalRegistrator.register({ url: 'http://localhost:1243/' });
+  const proto = Element.prototype as unknown as { animate?: unknown };
+  animate = proto.animate;
+  proto.animate = undefined;
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   // no transition to wait for: a change of the view simply happens
   window.matchMedia = ((q: string) => ({ matches: q.indexOf('reduce') >= 0, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
@@ -20,6 +26,7 @@ afterAll(async () => {
   const { QUALITY } = await import('../app/quality-feed');
   // the stores live on in the test files after this one
   await act(async () => { roots.forEach((r) => r.unmount()); setPrefs({ ...DEFAULT_PREFS }); QUALITY.store.set(null); });
+  (Element.prototype as unknown as { animate?: unknown }).animate = animate;
   GlobalRegistrator.unregister();
 });
 
