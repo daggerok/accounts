@@ -21,7 +21,7 @@ test('a shared screen is the first row, Dismiss drops it, Save as keeps it', asy
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
   await act(async () => { root.render(<div data-scroll><ScreensPanel open onClose={() => {}} /></div>); });
-  const rows = () => Array.from(document.querySelectorAll('[aria-label="Screens"] > li'));
+  const rows = () => Array.from(document.querySelectorAll('[data-screen]'));
   const before = rows().length;
   await act(async () => { setPrefs(sharedPatch(prefs.get().screenDrafts, { name: 'Demo', def: NO_TRAP_DEF })); });
   expect(rows().length).toBe(before + 1);

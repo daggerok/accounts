@@ -64,16 +64,26 @@ export function splitTree(tree: FilterGroupNode): { filters: Record<string, stri
 /** a screen of the list: a ready one lives in code, an own one (Save as) in the browser */
 export interface Screen { id: string; name: string; own: boolean; def: ScreenDef; alias?: string; shared?: boolean; group?: ScreenGroup }
 
-/** the row of pills a screen sits in (owner 2026-12-20): the first ready screens and the own ones, then the atoms of each method */
-export type ScreenGroup = 'ready' | 'quality' | 'hamlin' | 'bahnsen';
-const GROUP_ORDER: readonly ScreenGroup[] = ['ready', 'quality', 'hamlin', 'bahnsen'];
-/** the muted caption of a row (the caller translates it) */
-export const GROUP_LABEL: Record<ScreenGroup, string> = { ready: 'Ready screens', quality: 'Quality (Buffett, Munger)', hamlin: 'Hamlin', bahnsen: 'Bahnsen' };
+/** the group of the 🔍 list a screen sits in (owner 2026-12-20): the own and shared ones, the first ready screens, then the atoms of each method */
+export type ScreenGroup = 'own' | 'ready' | 'quality' | 'hamlin' | 'bahnsen';
+const GROUP_ORDER: readonly ScreenGroup[] = ['own', 'ready', 'quality', 'hamlin', 'bahnsen'];
+/** the muted caption of a group (the caller translates it) */
+export const GROUP_LABEL: Record<ScreenGroup, string> = { own: 'Your screens', ready: 'Ready screens', quality: 'Quality (Buffett, Munger)', hamlin: 'Hamlin', bahnsen: 'Bahnsen' };
 
-/** the screens split into the rows of pills in the order ready, quality, Hamlin, Bahnsen, the order inside a row kept; an own or shared screen
- * has no group and sits with the ready ones; a row with no screen is left out */
-export function pillGroups(screens: readonly Screen[]): { group: ScreenGroup; label: string; screens: Screen[] }[] {
-  return GROUP_ORDER.map((group) => ({ group, label: GROUP_LABEL[group], screens: screens.filter((s) => (s.group ?? 'ready') === group) })).filter((g) => g.screens.length > 0);
+/** the screens split into the groups of the list in the order own, ready, quality, Hamlin, Bahnsen, the order inside a group kept (the
+ * shared screen is the first of the own ones, allScreens puts it first); a group with no screen is left out */
+export function screenGroups(screens: readonly Screen[]): { group: ScreenGroup; label: string; screens: Screen[] }[] {
+  const of = (s: Screen): ScreenGroup => (s.own || s.shared ? 'own' : s.group ?? 'ready');
+  return GROUP_ORDER.map((group) => ({ group, label: GROUP_LABEL[group], screens: screens.filter((s) => of(s) === group) })).filter((g) => g.screens.length > 0);
+}
+
+/** what the chip of a selected screen adds to its name: the method of the atoms whose names repeat between the groups */
+export const chipNote = (s: Screen): string => (s.group === 'hamlin' || s.group === 'bahnsen' ? t(GROUP_LABEL[s.group]) : '');
+
+/** what filters Positions now: `some` selected screens, filters set by `hand`, or `none` */
+export function pickState(selected: number, filters: Record<string, string>, tree: FilterGroupNode | null): 'none' | 'hand' | 'some' {
+  if (selected > 0) return 'some';
+  return tree !== null || Object.values(filters).some((v) => v.trim() !== '') ? 'hand' : 'none';
 }
 
 /** the saved own screens and the edits kept for each screen id (pref `screensOwn` and `screenDrafts`) */
@@ -282,9 +292,8 @@ export function clearedView(p: Pick<Prefs, 'screensOwn' | 'screenDrafts' | 'scre
 export type ScreenOp = 'AND' | 'OR';
 
 /** The ↺ button of the panel head (owner 2026-12-18): it takes every selected screen out at once. Nothing selected: nothing to
- * reset, the button is off. The reset is the same as taking the last pill out by hand (Positions goes back through clearedView) */
-export const canResetPills = (selected: readonly Screen[]): boolean => selected.length > 0;
-export const resetPills = (_selected: readonly Screen[]): Screen[] => [];
+ * clear, the button is off. The clearing is the same as taking the last screen out by hand (Positions goes back through clearedView) */
+export const canClearPick = (selected: readonly Screen[]): boolean => selected.length > 0;
 
 /** the screens selected together run as one view (owner 2026-12-16: "run 2 and / or more in the same run"): the trees under one
  * root with the operator (shared/filter-combine.ts), the sort of the FIRST selected, the columns of all of them in the order of
@@ -298,15 +307,14 @@ export function comboDef(op: ScreenOp, screens: readonly Screen[], drafts: Recor
 }
 
 /** what Positions shows now as a pick of screens: two or more selected (`pick`, in the order of selection) that Positions shows
- * together, or else the one screen it shows (appliedScreen, as before); the screens, their joined definition and the operator */
+ * together; or the one selected, also when another screen of the list has the same rules (a shared copy of a ready one), so a
+ * second click takes out the one that was clicked; or else the one screen it shows (appliedScreen); the screens, their joined definition and the operator */
 export function appliedScreens(own: readonly OwnScreen[], drafts: Record<string, ScreenDef>, now: ScreenView, shared: SharedScreen | null, pick: readonly string[], op: ScreenOp): { screens: Screen[]; def: ScreenDef; op: ScreenOp } | null {
-  if (pick.length > 1) {
-    const all = allScreens(own, shared);
-    const chosen = pick.map((id) => all.find((s) => s.id === id)).filter((s): s is Screen => !!s);
-    if (chosen.length > 1) {
-      const def = comboDef(op, chosen, drafts);
-      if (screenApplied(def, now)) return { screens: chosen, def, op };
-    }
+  const all = allScreens(own, shared);
+  const chosen = pick.map((id) => all.find((s) => s.id === id)).filter((s): s is Screen => !!s);
+  if (chosen.length > 0 && chosen.length === pick.length) {
+    const def = comboDef(op, chosen, drafts);
+    if (screenApplied(def, now)) return { screens: chosen, def, op };
   }
   const one = appliedScreen(own, drafts, now, shared);
   return one ? { screens: [one], def: defOf(one, drafts), op } : null;
@@ -319,6 +327,8 @@ export const pickAlias = (screens: readonly Screen[], op: ScreenOp, tr: (text: s
 /** the name of the screen Positions shows now (the first that is applied, by the values the list shows), else null:
  * the Positions tab takes it as its text (owner 2026-12-14: "instead of Positions txt we should see text DRIPs when filter is applied") */
 export function appliedScreen(own: readonly OwnScreen[], drafts: Record<string, ScreenDef>, now: ScreenView, shared: SharedScreen | null = null): Screen | null {
+  // a page with no filter is not a screen whose last rule was taken out
+  if (now.screenTree === null && Object.keys(now.filters).length === 0) return null;
   return allScreens(own, shared).find((s) => screenApplied(defOf(s, drafts), now)) ?? null;
 }
 
