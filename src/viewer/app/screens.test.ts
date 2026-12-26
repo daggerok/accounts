@@ -5,7 +5,7 @@ import { expect, test } from 'bun:test';
 import { RU } from './i18n/ru';
 const SORT = { key: 'marketCap', dir: -1 } as const; // the sort Positions has when the screen sets none
 import { QUALITY_SCREENS } from './quality-presets';
-import { pillGroups, canResetPills, resetPills, addShown, allScreens, appliedScreens, comboDef, pickAlias, NO_TRAP_DEF, TRAP_DEF, asDef, clearedView, takeBefore, appliedScreen, asDrafts, asOwn, cleanName, defOf, DRIPS_DEF, K1_DEF, dropShown, liveTree, newOwnId, READY_SCREENS, sameDef, screenApplied, splitTree, tabAlias, type Screen, type ScreenDef, ALIAS_MAX, treeOfFilters, viewOf, withDraft } from './screens';
+import { screenGroups, canClearPick, chipNote, pickState, addShown, allScreens, appliedScreens, comboDef, pickAlias, NO_TRAP_DEF, TRAP_DEF, asDef, clearedView, takeBefore, appliedScreen, asDrafts, asOwn, cleanName, defOf, DRIPS_DEF, K1_DEF, dropShown, liveTree, newOwnId, READY_SCREENS, sameDef, screenApplied, splitTree, tabAlias, type Screen, type ScreenDef, ALIAS_MAX, treeOfFilters, viewOf, withDraft } from './screens';
 import { buildRegistry, columnRule, treeNeeds } from './screen-predicates';
 import { countTree } from './screen-universe';
 import { positionColumn } from './position-columns';
@@ -373,13 +373,11 @@ test('Clear Filters after a combination turns its columns off again and clears t
   expect(out.sort).toEqual(std.sort);
 });
 
-test('the reset button: off with nothing selected, one press empties a selection of one or of several', () => {
+test('the ↺ button: off with nothing selected, on with one or several', () => {
   const all = READY_SCREENS();
-  expect(canResetPills([])).toBe(false);
-  expect(canResetPills(all.slice(0, 1))).toBe(true);
-  expect(resetPills(all.slice(0, 1))).toEqual([]);
-  expect(canResetPills(all.slice(0, 3))).toBe(true);
-  expect(resetPills(all.slice(0, 3))).toEqual([]);
+  expect(canClearPick([])).toBe(false);
+  expect(canClearPick(all.slice(0, 1))).toBe(true);
+  expect(canClearPick(all.slice(0, 3))).toBe(true);
 });
 
 // the atoms: one ready screen per criterion (Hamlin 7, Bahnsen 12), made-up rows AAA, BBB, CCC
@@ -442,16 +440,40 @@ test('atoms on AAA, BBB, CCC: a single atom, two joined with AND, two with OR', 
   expect(run2('OR')).toEqual(['AAA', 'BBB', 'CCC']);
 });
 
-test('pillGroups: ready first, then quality, then Hamlin, then Bahnsen; own and shared screens sit with the ready ones; the order inside a row is kept', () => {
+test('screenGroups: own and shared first, then ready, quality, Hamlin, Bahnsen; the order inside a group is kept', () => {
   const own = [{ id: 'own-1', name: 'Mine', def: DRIPS_DEF }];
-  const groups = pillGroups(allScreens(own, null));
-  expect(groups.map((g) => g.group)).toEqual(['ready', 'quality', 'hamlin', 'bahnsen']);
-  expect(groups[0]!.screens.map((s) => s.id)).toEqual(['drips', 'trap', 'no-trap', 'k1', 'quality', 'steady', 'own-1']);
-  expect(groups[1]!.screens).toEqual(QUALITY_SCREENS.slice());
-  expect(groups[2]!.screens.map((s) => s.id)).toEqual(ATOM_IDS.slice(0, 7));
-  expect(groups[3]!.screens.map((s) => s.id)).toEqual(ATOM_IDS.slice(7));
-  expect(pillGroups(READY_SCREENS().filter((s) => s.group === 'bahnsen')).map((g) => g.group)).toEqual(['bahnsen']);
-  expect(pillGroups([])).toEqual([]);
+  const groups = screenGroups(allScreens(own, null));
+  expect(groups.map((g) => g.group)).toEqual(['own', 'ready', 'quality', 'hamlin', 'bahnsen']);
+  expect(groups[0]!.screens.map((s) => s.id)).toEqual(['own-1']);
+  expect(groups[1]!.screens.map((s) => s.id)).toEqual(['drips', 'trap', 'no-trap', 'k1', 'quality', 'steady']);
+  expect(groups[2]!.screens).toEqual(QUALITY_SCREENS.slice());
+  expect(groups[3]!.screens.map((s) => s.id)).toEqual(ATOM_IDS.slice(0, 7));
+  expect(groups[4]!.screens.map((s) => s.id)).toEqual(ATOM_IDS.slice(7));
+  expect(screenGroups(allScreens(own, { name: 'Demo', def: DRIPS_DEF }))[0]!.screens.map((s) => s.id)).toEqual(['shared', 'own-1']);
+  expect(screenGroups(READY_SCREENS().filter((s) => s.group === 'bahnsen')).map((g) => g.group)).toEqual(['bahnsen']);
+  expect(screenGroups([])).toEqual([]);
+});
+
+test('pickState: selected screens, filters by hand (a text or a tree) or nothing; chipNote names the method of an atom', () => {
+  expect(pickState(0, {}, null)).toBe('none');
+  expect(pickState(0, { beta: '>1' }, null)).toBe('hand');
+  expect(pickState(0, { beta: ' ' }, null)).toBe('none');
+  expect(pickState(0, {}, K1_DEF.tree)).toBe('hand');
+  expect(pickState(2, {}, null)).toBe('some');
+  expect(chipNote(READY_SCREENS().find((s) => s.id === 'b-beta')!)).toBe('Bahnsen');
+  expect(chipNote(READY_SCREENS().find((s) => s.id === 'q-roic')!)).toBe('');
+});
+
+test('appliedScreens: the clicked one of two screens with the same rules; a screen without rules only when it is selected', () => {
+  const shared = { name: 'Demo', def: DRIPS_DEF };
+  const view = viewOf(DRIPS_DEF, [], SORT);
+  const ids = (pick: string[]) => appliedScreens([], {}, view, shared, pick, 'AND')?.screens.map((s) => s.id);
+  expect(ids(['drips'])).toEqual(['drips']);
+  expect(ids(['shared'])).toEqual(['shared']);
+  const empty = { 'b-beta': { tree: { ...K1_DEF.tree, children: [] }, sort: null, show: [] } };
+  const plain = viewOf(empty['b-beta'], [], SORT);
+  expect(appliedScreens([], empty, plain, null, [], 'AND')).toBeNull();
+  expect(appliedScreens([], empty, plain, null, ['b-beta'], 'AND')?.screens.map((s) => s.id)).toEqual(['b-beta']);
 });
 
 test('Clear Filters brings the join mode back to AND, with or without a screen applied', () => {

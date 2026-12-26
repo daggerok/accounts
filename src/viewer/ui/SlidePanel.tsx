@@ -12,8 +12,8 @@ import { useOutsidePress } from './useOutsidePress';
 // current site ... less blinks and jumps"), so the tabs, the cards and the tables stay where they are and measure nothing
 // again. It takes no room (a sticky box of no height under the navbar), is as tall as its content up to the footer strip
 // and scrolls inside past that. ⚙️, ✕, Esc and a press on the page under it close it. `tools` sit right after the title, `endTools` right before the ✕
-// (the Settings resets, owner 2026-11-24). Above the gutter scrollbars (z 15), under the ⤢ windows (z 50) and the 🔔 popups (z 60), the ladder is ui/layers.ts
-export function SlidePanel({ open, title, icon, onClose, id, children, tools, endTools }: { open: boolean; title: string; icon?: string; onClose: () => void; id: string; children?: React.ReactNode; tools?: React.ReactNode; endTools?: React.ReactNode }) {
+// (the Settings resets, owner 2026-11-24). `sub` is a second line of the head that stays above the scrolling body (the field of the 🔍 panel). Above the gutter scrollbars (z 15), under the ⤢ windows (z 50) and the 🔔 popups (z 60), the ladder is ui/layers.ts
+export function SlidePanel({ open, title, icon, onClose, id, children, tools, endTools, sub }: { open: boolean; title: string; icon?: string; onClose: () => void; id: string; children?: React.ReactNode; tools?: React.ReactNode; endTools?: React.ReactNode; sub?: React.ReactNode }) {
   const box = useRef<HTMLElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState<number | undefined>(undefined);
@@ -80,7 +80,7 @@ export function SlidePanel({ open, title, icon, onClose, id, children, tools, en
             <div className="panel-head shrink-0 flex-wrap">
               {/* every head is as tall as the Settings one, whose 36 px buttons set the height (owner 2026-12-15: "this is Settings panel header ... why in screener not the same style and size"): the --tb-size min height (index.css) keeps a head with only a title the same */}
               <h2 className="flex min-h-[var(--tb-size)] min-w-0 items-center gap-2 text-sm font-semibold max-sm:flex-1">
-                {/* the icon sits in a 28 px box, the width of the ▶ button of a list row below it (ScreenRow), so the icons share one centre line and the title starts where the row names start (owner 2026-12-15 screenshot) */}
+                {/* the icon sits in a 28 px box, the width of the checkbox cell of a list row below it (ScreenRow), so they share one centre line (owner 2026-12-15 screenshot) */}
                 {icon && <span className="flex w-7 flex-none justify-center" aria-hidden="true">{icon}</span>}
                 {title}
               </h2>
@@ -96,9 +96,10 @@ export function SlidePanel({ open, title, icon, onClose, id, children, tools, en
                 <button type="button" className={CORNER_BUTTON} title={t('Close')} aria-label={t('Close')} onClick={onClose}><CloseIcon /></button>
               </div>
             </div>
+            {sub && <div className="shrink-0 border-b border-slate-200 px-[var(--panel-pad-x)] py-3 last:border-b-0 dark:border-slate-700/50" data-panel-sub>{sub}</div>}
             {/* its scrollbar runs in the gutter right of the panel, like the page's and the tables' (owner 2026-12-03: "our
                 configuration should be applied to the whole site"), drawn in this layer so the halo does not cover it */}
-            {/* a panel with only its head (🔍 Screens for now) draws no empty body */}
+            {/* a panel with only its head (🔍 with its list folded) draws no empty body */}
             {children != null && <div ref={body} className="scroll-fade scrollbar-hidden min-h-0 overflow-y-auto px-[var(--panel-pad-x)] py-4" data-panel-body>{children}</div>}
             {open && children != null && <GutterScrollbars box={body} frame={box} />}
           </section>

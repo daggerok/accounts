@@ -55,6 +55,20 @@ test('a closed slide panel is inert, an open one is not', async () => {
   await act(async () => root.unmount());
 });
 
+test('the second line of a slide panel stands between the head and the scrolling body', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { SlidePanel } = await import('./SlidePanel');
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  await act(async () => root.render(<SlidePanel id="panel" open title="S" onClose={() => {}} sub={<input id="sub" />}><p>body</p></SlidePanel>));
+  const sub = document.querySelector('[data-panel-sub]')!;
+  expect(sub.previousElementSibling!.classList.contains('panel-head')).toBe(true);
+  expect(sub.nextElementSibling!.hasAttribute('data-panel-body')).toBe(true);
+  expect(document.getElementById('sub')!.closest('[data-panel-body]')).toBeNull();
+  await act(async () => root.unmount());
+});
+
 test('the slide panel lies over the page: a press on the page or Esc closes it, a press inside does not', async () => {
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');

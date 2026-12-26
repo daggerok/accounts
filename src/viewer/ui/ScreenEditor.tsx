@@ -13,6 +13,7 @@ import { columnLabel, COLUMNS } from './position-cols';
 import { pillStyle, roundClass } from './Pills';
 import { ScreenShareRow } from './ScreenShareRow';
 import { RemoveButton } from './RemoveButton';
+import { RemoveChip } from './RemoveChip';
 import { ArrowDownIcon, ArrowUpIcon, ColumnsIcon, FilterIcon, SortIcon } from './icons';
 
 const BTN = 'hit rounded-full bg-slate-100 px-3.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200 disabled:opacity-40 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700';
@@ -78,10 +79,7 @@ export function ScreenEditor({ id, name: shareName, def, kind, changed, own, sha
         <div className="flex flex-wrap items-center gap-2" data-shown>
           <ColumnSelect plus label={t('Add column')} keys={left} onPick={(k) => onChange(addShown(def, k))} />
           {def.show.map((k) => (
-            <span key={k} className="inline-flex items-center gap-1.5 rounded-full bg-white py-1 pl-1.5 pr-3 font-medium text-slate-700 shadow-sm ring-1 ring-inset ring-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-700">
-              <RemoveButton small label={`${t('Remove')} ${columnLabel(k)}`} onClick={() => onChange(dropShown(def, k))} />
-              {columnLabel(k)}
-            </span>
+            <RemoveChip key={k} label={columnLabel(k)} removeLabel={`${t('Remove')} ${columnLabel(k)}`} onRemove={() => onChange(dropShown(def, k))} />
           ))}
         </div>
       </div>
