@@ -10,14 +10,14 @@ Your own viewer of your accounts and your own Google Sheet in English and Russia
   - [Features](#features)
   - [Troubleshooting](#troubleshooting)
   - [Getting started](#getting-started)
-  - [License](#license)
+  - [Disclaimer](#disclaimer)
 - [Оглавление](#russian)
   - [Как пользоваться](#kak-polzovatsya)
   - [Скринеры: с нуля до своего правила](#skrinery)
   - [Возможности](#vozmozhnosti)
   - [Если что-то не работает](#ne-rabotaet)
   - [Запуск для разработки](#zapusk)
-  - [Лицензия](#licenziya)
+  - [Отказ от ответственности](#otkaz)
 
 ---
 
@@ -113,7 +113,7 @@ Your own viewer of your accounts and your own Google Sheet in English and Russia
 - One table everywhere: every list of rows (Positions, Income, Closed, the reports, Categories and its securities, the lists of Holdings performance and Dividend calendar, Quality, Find the Dip, Defunds, Top dividend stocks and the criteria under a stock) sorts by a click on a name and filters under it, and the tables of the pages remember it
 - Compounder criteria, measures and scores per ticker with a breakdown window and a Bad filter
 - One line per ticker over several accounts (merge icon right after the Positions tab)
-- Company logo after the ticker where the Stocks feed has one (Wikimedia Commons; the footer link Logo credits names authors and licences); no logo, nothing extra is shown. Also on the large tiles of the Holdings performance map and in the window titles; a running line of tickers (Near a 52-week high or low) has none
+- Company logo after the ticker where the Stocks feed has one (Wikimedia Commons; the footer link Logo credits names the authors); no logo, nothing extra is shown. Also on the large tiles of the Holdings performance map and in the window titles; a running line of tickers (Near a 52-week high or low) has none
 - Positions bought or sold on the last trading day (New York, from the transactions history; Friday's stay lit on the weekend and drop on Monday, market holidays are not known) get a light row tint in the theme colour and a `B +0.5` / `S -0.2` chip in the Symbol cell with a tooltip; the merged line carries the sum; the All | Last trading day switch of the head card keeps only those rows, with the Found totals
 - Positions animates a change between two states, in both directions (a search or filter, Clear Filters, the Columns window): rows and columns that leave fade out, new ones rise in one by one with a short glow, the rest glide to their place; only rows near the viewport move, and with the system setting "reduce motion" it all changes at once; the timing lives in one object, `FLIP` in `src/viewer/ui/flip.ts`
 - Sort and filter every column: AND, OR, NOT, empty, column types
@@ -235,12 +235,10 @@ bun run build        # dist/: the viewer and the userscript
 
 [back to contents](#toc)
 
-<a id="license"></a>
-## License
+<a id="disclaimer"></a>
+## Disclaimer
 
-See [LICENSE](LICENSE)
-
-Company logos come from the Stocks feed (Wikimedia Commons: public domain, CC0, CC BY or CC BY-SA, resized; authors and licences in https://daggerok.github.io/Stocks/api/stocks/logos/credits.html ); they are trademarks of their owners and only identify the company
+Company logos come from the Stocks feed (Wikimedia Commons, resized; authors in https://daggerok.github.io/Stocks/api/stocks/logos/credits.html ); they are trademarks of their owners and only identify the company
 
 [back to contents](#toc)
 
@@ -340,7 +338,7 @@ Company logos come from the Stocks feed (Wikimedia Commons: public domain, CC0, 
 - Одна таблица везде: любой список строк (Позиции, Доход, Закрытые, отчёты, Категории и бумаги категории, списки Доходности позиций и Календаря дивидендов, Качество, Найди просадку, Defunds, Топ дивидендных акций и критерии под акцией) сортируется кликом по названию и фильтруется под ним, а таблицы страниц это запоминают
 - Критерии, показатели и оценка компаундера по тикеру, окно разбора и фильтр «Плохо»
 - Одна строка на тикер по нескольким счетам (значок слияния сразу после вкладки «Позиции»)
-- Логотип компании после тикера там, где он есть в данных Stocks (Wikimedia Commons; ссылка «Авторы логотипов» внизу называет авторов и лицензии); нет логотипа - ничего лишнего не показывается. Он есть и на больших плитках карты «Доходность позиций», и в заголовках окон; в бегущей строке тикеров («Рядом с 52-недельным максимумом или минимумом») его нет
+- Логотип компании после тикера там, где он есть в данных Stocks (Wikimedia Commons; ссылка «Авторы логотипов» внизу называет авторов); нет логотипа - ничего лишнего не показывается. Он есть и на больших плитках карты «Доходность позиций», и в заголовках окон; в бегущей строке тикеров («Рядом с 52-недельным максимумом или минимумом») его нет
 - Позиции, купленные или проданные в последний торговый день (по Нью-Йорку, из истории транзакций; пятничные остаются подсвеченными на выходных и гаснут в понедельник, праздники биржи не учитываются), получают лёгкую подсветку строки цветом темы и метку `B +0.5` / `S -0.2` в ячейке Symbol с подсказкой; в объединённой строке сумма; переключатель «All | Last trading day» в карточке отбирает только такие строки, с итогами «Найдено»
 - Positions плавно показывает смену между двумя состояниями, в обе стороны (поиск или фильтр, «Сбросить фильтры», окно колонок): уходящие строки и колонки гаснут, новые по одной появляются с коротким свечением, остальные скользят на свои места; двигаются только строки возле видимой области, а при системной настройке «уменьшить движение» всё меняется сразу; тайминг в одном объекте `FLIP` в `src/viewer/ui/flip.ts`
 - Сортировка и фильтр каждой колонки: И, ИЛИ, НЕ, пусто, типы колонок
@@ -462,11 +460,9 @@ bun run build        # dist/: страница и скрипт
 
 [к оглавлению](#toc)
 
-<a id="licenziya"></a>
-## Лицензия
+<a id="otkaz"></a>
+## Отказ от ответственности
 
-См. [LICENSE](LICENSE)
-
-Логотипы компаний берутся из данных Stocks (Wikimedia Commons: public domain, CC0, CC BY или CC BY-SA, с изменённым размером; авторы и лицензии в https://daggerok.github.io/Stocks/api/stocks/logos/credits.html ); это товарные знаки их владельцев, они только обозначают компанию
+Логотипы компаний берутся из данных Stocks (Wikimedia Commons, с изменённым размером; авторы в https://daggerok.github.io/Stocks/api/stocks/logos/credits.html ); это товарные знаки их владельцев, они только обозначают компанию
 
 [к оглавлению](#toc)
