@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference types="node" />
 /// <reference lib="esnext" />
-// The page /quality and the guide on made-up companies: the tabs, the switches, the pills, the breakdown, an example applied here
+// The page /quality and the guide on made-up companies: the tabs, the switches, the list of filters, the breakdown, an example applied here
 // and on Positions
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
@@ -64,20 +64,67 @@ test('Quality Core in the clear sectors by default; the switches widen it', asyn
   expect((q('[data-quality-reset]') as HTMLButtonElement).disabled).toBe(true);
 });
 
-test('the second tab asks for a safe dividend; a pill joins, the last one out leaves every company of the clear sectors', async () => {
+test('the second tab asks for a safe dividend; a filter joins, the last one out leaves every company of the clear sectors', async () => {
   await draw();
   await click(byText('radio', 'Quality + Dividends'));
   expect(keys()).toEqual(['FAKE1']);
-  await click(q('[data-quality-pill=q-safe]'));
+  await click(q('[data-pick=q-safe]'));
   expect(keys()).toEqual(['FAKE1', 'FAKE5', 'FAKE3', 'FAKE4']);
-  await click(q('[data-quality-pill=q-sell]'));
+  await click(q('[data-pick=q-sell]'));
   expect(keys()).toEqual(['FAKE4']);
   expect(q('[data-formula]')!.textContent).toContain('Net debt / EBITDA >= 3x');
 });
 
+test('the list of filters: folded at first, found by a word, a click turns a filter on and off, the list and the text stay', async () => {
+  const { act } = await import('react');
+  const { prefs } = await import('../app/prefs');
+  const { QUALITY_SCREENS } = await import('../app/quality-presets');
+  await draw();
+  const field = q('[data-filter-field]') as HTMLInputElement;
+  const listed = () => Array.from(document.querySelectorAll('[data-screen]')).map((s) => s.getAttribute('data-screen'));
+  const chips = () => Array.from(document.querySelectorAll('[data-picked]')).map((s) => s.getAttribute('data-picked'));
+  const open = () => q('[data-fold=quality-filters]')!.getAttribute('data-open');
+  const type = async (text: string) => act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, text); field.dispatchEvent(new Event('input', { bubbles: true })); });
+  const press = async (el: HTMLElement, key: string) => act(async () => { el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); });
+  expect(open()).toBe('no');
+  expect(listed()).toEqual(QUALITY_SCREENS.map((s) => s.id));
+  expect(Array.from(document.querySelectorAll('[data-screen-group]')).map((g) => g.getAttribute('data-screen-group'))).toEqual(['presets', 'rules']);
+  expect(chips()).toEqual(['q-core']);
+  expect(q('[data-quality-picked]')!.textContent).toBe('Selected: 1·Matches: 2 / 5');
+  await type('interest coverage');
+  expect(open()).toBe('yes');
+  expect(listed()).toContain('q-interest-coverage');
+  expect(listed()).not.toContain('q-gross-margin');
+  await click(q('[data-pick=q-interest-coverage]'));
+  expect(chips()).toEqual(['q-core', 'q-interest-coverage']);
+  expect(q('[data-join]')!.textContent).toBe('AND');
+  expect([open(), field.value]).toEqual(['yes', 'interest coverage']);
+  await click(q('[data-pick=q-interest-coverage]'));
+  expect(prefs.get().qualityView.picks).toEqual(['q-core']);
+  await type('zzz');
+  expect(q('[data-no-match]')).not.toBeNull();
+  // Esc clears the text, the next one folds the list
+  await press(field, 'Escape');
+  expect([open(), field.value]).toEqual(['yes', '']);
+  await press(field, 'Escape');
+  expect(open()).toBe('no');
+  // ↓ unfolds it and goes to the first row, ↑ goes back
+  await press(field, 'ArrowDown');
+  expect(open()).toBe('yes');
+  expect(document.activeElement).toBe(q('[data-pick=q-core] input'));
+  await press(document.activeElement as HTMLElement, 'ArrowUp');
+  expect(document.activeElement).toBe(field);
+  // a chip takes its filter out, the chevron of a row shows its formula and does not toggle it
+  await click(q('[data-picked=q-core] button'));
+  expect(chips()).toEqual([]);
+  await click(q('[data-expand=q-roic]'));
+  expect(q('#quality-q-roic-details [data-formula]')!.textContent).toContain('ROIC');
+  expect(chips()).toEqual([]);
+});
+
 test('a click on a row opens the breakdown: the values, the norms and the fired switch', async () => {
   await draw();
-  await click(q('[data-quality-pill=q-core]'));
+  await click(q('[data-pick=q-core]'));
   await click(q('[data-row-key=FAKE4]'));
   expect(q('[data-quality-why]')!.textContent).toBe('Kill switches: Net debt / EBITDA 5x');
   const line = (id: string) => q(`[data-quality-breakdown] [data-row-key=${id}]`)!;
