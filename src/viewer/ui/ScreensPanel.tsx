@@ -5,9 +5,9 @@ import { canJoin } from '../../shared/filter-combine';
 import { finePointer } from '../app/focus';
 import { t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
-import { isQualityScreen, presetHint, ruleHint } from '../app/quality-presets';
-import { firstHit, matchesQuery, pickerStep, plainHint, searchItem } from '../app/screen-search';
-import { allScreens, canClearPick, cleanName, defOf, newOwnId, pickState, sameDef, screenGroups, screenLabel, sharedPatch, withDraft, type Screen, type ScreenDef, type ScreenOp } from '../app/screens';
+import { isQualityScreen, qualityHint } from '../app/quality-presets';
+import { searchItem } from '../app/screen-search';
+import { allScreens, canClearPick, cleanName, defOf, newOwnId, pickState, sameDef, screenGroups, sharedPatch, withDraft, type Screen, type ScreenDef, type ScreenOp } from '../app/screens';
 import { CombinatorSwitch } from './CombinatorSwitch';
 import { FilterField } from './FilterField';
 import { SCREENS_PANEL } from './IconButtons';
@@ -18,7 +18,7 @@ import { RatingThresholds } from './RatingThresholds';
 import { clearScreen, runScreens, shownScreens } from './runScreens';
 import { ScreenEditor } from './ScreenEditor';
 import { ScreenImport } from './ScreenImport';
-import { ScreenRow } from './ScreenRow';
+import { ScreenList, enterRow, stepRows, type ListedScreen } from './ScreenList';
 import { ScreensReset } from './ScreensReset';
 import { SlidePanel } from './SlidePanel';
 import { usePrefs } from './useStore';
@@ -28,7 +28,7 @@ import { usePrefs } from './useStore';
 // page. One searchable list of filters (owner 2026-12-26: "some kind of input where we can write keywords of these filters and
 // click on them to enable ... without closing the dropdown list, also we should be able to deselect by clicking again"): the
 // field, the count and the selected ones stay above it, a click on a row turns it on or off in place, the list stays open.
-// Each row opens its editable details (ui/ScreenRow.tsx, ui/ScreenEditor.tsx). Edits are kept in the browser as drafts
+// Each row opens its editable details (ui/ScreenList.tsx, ui/ScreenEditor.tsx). Edits are kept in the browser as drafts
 // (`screenDrafts`) until Save, Save as or Reset; an edit of a selected screen shows on Positions at once
 const HINTS: Record<string, string> = {
   drips: 'DRIPs: shares with a dividend and DRIP $ above 0, without K-1 partnerships, smallest DRIP $ first',
@@ -59,7 +59,7 @@ const HINTS: Record<string, string> = {
 };
 
 /** what a ready screen is for; a quality screen says it itself (app/quality-presets.ts), one of a single rule by the hint of the rule */
-const screenHint = (id: string): string => (isQualityScreen(id) ? presetHint(id) || ruleHint(id) : t(HINTS[id] ?? ''));
+const screenHint = (id: string): string => (isQualityScreen(id) ? qualityHint(id) : t(HINTS[id] ?? ''));
 
 /** the drafts without one screen's edit */
 const without = (id: string): Record<string, ScreenDef> => {
@@ -116,7 +116,6 @@ export function ScreensPanel({ open, rating = false, onClose }: { open: boolean;
     setQuery('');
     if (finePointer()) field.current?.focus({ preventScroll: true });
   }, [open, rating]);
-  useLayoutEffect(() => { const body = list.current?.closest('[data-panel-body]'); if (body) body.scrollTop = 0; }, [query, open]);
 
   const press = (s: Screen) => { const on = toggle(s); setLast((l) => (on ? s.id : l === s.id ? null : l)); };
   const setOp = (op: ScreenOp) => { const cur = shownScreens()?.screens ?? []; if (cur.length > 1) runScreens(cur, op, AT_ONCE); else setPrefs({ screenOp: op }); };
@@ -125,55 +124,42 @@ export function ScreensPanel({ open, rating = false, onClose }: { open: boolean;
   const ids = picked.map((s) => s.id);
   const state = pickState(picked.length, pr.filters, pr.screenTree);
 
-  const rows = allScreens(pr.screensOwn, pr.screenShared).map((s) => {
+  const rows = allScreens(pr.screensOwn, pr.screenShared).map((s): ListedScreen => {
     const def = defOf(s, pr.screenDrafts);
     const hint = s.shared ? t('A screen opened from a link or a file: Save as keeps it, Dismiss drops it') : s.own ? t('Your screen') : screenHint(s.id);
     const on = ids.indexOf(s.id) >= 0;
     // a screen too deep to sit under the joined root is off while another one is selected
-    return { s, def, hint, on, off: !on && ids.length > 0 && !canJoin(def.tree), item: searchItem(s, hint) };
+    return { s, hint, on, edited: !sameDef(def, s.def), off: !on && ids.length > 0 && !canJoin(def.tree), item: searchItem(s, hint) };
   });
-  const hit = finePointer() ? firstHit(rows.filter((r) => !r.off).map((r) => r.item), query) : null;
-  const groups = screenGroups(rows.filter((r) => matchesQuery(r.item.text, query)).map((r) => r.s));
+  const hit = enterRow(rows, query);
 
-  // the arrows walk the checkboxes, ↑ on the first goes back to the field
-  const step = (row: Element | null, key: string): boolean => {
-    const boxes = Array.from(list.current?.querySelectorAll<HTMLInputElement>('[data-pick] input:not(:disabled)') ?? []);
-    const to = pickerStep(boxes.length, boxes.findIndex((b) => b.closest('[data-pick]') === row), key);
-    if (to === null) return false;
-    (to === 'field' ? field.current : boxes[to])?.focus();
-    return true;
+  const editor = (s: Screen) => {
+    const def = defOf(s, pr.screenDrafts);
+    return (
+      <ScreenEditor id={s.id} name={s.shared || s.own ? s.name : t(s.name)} def={def} kind={pr.positionsOf} changed={!sameDef(def, s.def)} own={s.own} shared={!!s.shared}
+        onChange={(d) => rerun(s.id, () => setPrefs({ screenDrafts: withDraft(prefs.get().screenDrafts, s, d) }))}
+        onReset={() => rerun(s.id, () => setPrefs({ screenDrafts: without(s.id) }))}
+        onSave={() => setPrefs({ screensOwn: prefs.get().screensOwn.map((o) => (o.id === s.id ? { ...o, def } : o)), screenDrafts: without(s.id) })}
+        onSaveAs={(name) => {
+          const own = prefs.get().screensOwn;
+          const n = cleanName(name);
+          if (!n) return;
+          const id = newOwnId(own);
+          const kept = { screensOwn: own.concat({ id, name: n, def }) };
+          // a shared screen leaves its place at the top once it is kept; a selected one stays selected under its new name
+          rerun(s.id, () => setPrefs(s.shared ? { ...kept, ...sharedPatch(prefs.get().screenDrafts, null) } : { ...kept, screenDrafts: without(s.id) }), (all) => all.map((x) => (x === s.id ? id : x)));
+        }}
+        onDismiss={() => { if (ids.indexOf(s.id) >= 0) press(s); setPrefs(sharedPatch(prefs.get().screenDrafts, null)); }}
+        onDelete={() => { if (ids.indexOf(s.id) >= 0) press(s); setPrefs({ screensOwn: prefs.get().screensOwn.filter((o) => o.id !== s.id), screenDrafts: without(s.id) }); }} />
+    );
   };
-  const onKey = (e: React.KeyboardEvent<HTMLDivElement>): void => {
-    const row = (e.target as HTMLElement).closest('[data-pick]');
-    if (!row) return;
-    if (e.key === 'Enter' && e.target instanceof HTMLInputElement) { e.preventDefault(); e.target.click(); }
-    else if (step(row, e.key)) e.preventDefault();
-  };
-
-  const editor = (s: Screen, def: ScreenDef) => (
-    <ScreenEditor id={s.id} name={s.shared || s.own ? s.name : t(s.name)} def={def} kind={pr.positionsOf} changed={!sameDef(def, s.def)} own={s.own} shared={!!s.shared}
-      onChange={(d) => rerun(s.id, () => setPrefs({ screenDrafts: withDraft(prefs.get().screenDrafts, s, d) }))}
-      onReset={() => rerun(s.id, () => setPrefs({ screenDrafts: without(s.id) }))}
-      onSave={() => setPrefs({ screensOwn: prefs.get().screensOwn.map((o) => (o.id === s.id ? { ...o, def } : o)), screenDrafts: without(s.id) })}
-      onSaveAs={(name) => {
-        const own = prefs.get().screensOwn;
-        const n = cleanName(name);
-        if (!n) return;
-        const id = newOwnId(own);
-        const kept = { screensOwn: own.concat({ id, name: n, def }) };
-        // a shared screen leaves its place at the top once it is kept; a selected one stays selected under its new name
-        rerun(s.id, () => setPrefs(s.shared ? { ...kept, ...sharedPatch(prefs.get().screenDrafts, null) } : { ...kept, screenDrafts: without(s.id) }), (all) => all.map((x) => (x === s.id ? id : x)));
-      }}
-      onDismiss={() => { if (ids.indexOf(s.id) >= 0) press(s); setPrefs(sharedPatch(prefs.get().screenDrafts, null)); }}
-      onDelete={() => { if (ids.indexOf(s.id) >= 0) press(s); setPrefs({ screensOwn: prefs.get().screensOwn.filter((o) => o.id !== s.id), screenDrafts: without(s.id) }); }} />
-  );
 
   const top = (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <FilterField query={query} onQuery={setQuery} open={view === 'list'} onOpen={(o) => setView(o ? 'list' : 'none')} listId={LIST} field={field}
           onEnter={() => { const r = rows.find((x) => x.s.id === hit); if (r) press(r.s); }}
-          onDown={() => { flushSync(() => setView('list')); step(null, 'ArrowDown'); }} />
+          onDown={() => { flushSync(() => setView('list')); stepRows(list.current, field.current, null, 'ArrowDown'); }} />
         <div className="flex h-5 min-w-0 grow basis-72 items-center justify-between gap-3 text-xs">
           <div role="status" className="flex min-w-0 gap-1 overflow-hidden whitespace-nowrap text-muted" data-pick-state={state}>
             {state === 'none' ? t('Nothing selected') : state === 'hand' ? t('Filtered by hand, no screen is selected') : (
@@ -194,25 +180,8 @@ export function ScreensPanel({ open, rating = false, onClose }: { open: boolean;
   const found = (
     // the rows run to the panel's edges and keep the head's own side padding, so the checkbox stands under 🔍 (owner 2026-12-15:
     // "cant u see the problem with spacings?": the body's padding and the row's added up to twice the gutter)
-    <div ref={list} id={LIST} role="group" aria-label={t('Screens')} className="-mx-[var(--panel-pad-x)] -my-2" onKeyDown={onKey}>
-      {groups.length === 0 && <p className="px-[var(--panel-pad-x)] py-2 text-sm text-muted" data-no-match>{t('No match')}</p>}
-      {groups.map((g) => (
-        <section key={g.group} role="group" aria-label={t(g.label)} data-screen-group={g.group}>
-          <div className="px-[var(--panel-pad-x)] pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wide text-muted">{t(g.label)}</div>
-          <ul>
-            {g.screens.map((s) => {
-              const r = rows.find((x) => x.s.id === s.id)!;
-              const name = screenLabel(s);
-              return (
-                <ScreenRow key={s.id} id={s.id} name={name} hint={r.off ? t('At most 3 levels of groups') : plainHint(name, r.hint)} picked={r.on} off={r.off} enter={hit === s.id} edited={!sameDef(r.def, s.def)} onToggle={() => press(s)}>
-                  {editor(s, r.def)}
-                </ScreenRow>
-              );
-            })}
-          </ul>
-        </section>
-      ))}
-    </div>
+    <ScreenList id={LIST} list={list} field={field} open={open} query={query} rows={rows} groupsOf={(found) => screenGroups(found).map((g) => ({ key: g.group, label: t(g.label), screens: g.screens }))}
+      enter={hit} onToggle={press} details={editor} detailsId={(id) => `screen-${id}-details`} scroller="[data-panel-body]" className="-mx-[var(--panel-pad-x)] -my-2" />
   );
 
   return (

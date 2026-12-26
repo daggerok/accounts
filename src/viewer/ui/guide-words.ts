@@ -176,7 +176,7 @@ export function guideTopics(): GuideTopic[] {
       id: 'quality',
       title: t('Quality'),
       body: [
-        t('Quality: every company of the Stocks app judged by the quality criteria of Buffett and Munger. Two tabs open the two main filters, the pills add ready combinations and single rules joined by AND or OR, the formula says what is asked, and a click on a row shows each criterion with its value, norm and result. The quality score goes from -3 to 3: below 0 as many kill switches fired, 3 = all six core checks pass. The same rules, screens and columns work on Positions; How to use & combine filters explains each criterion and applies the examples by one press'),
+        t('Quality: every company of the Stocks app judged by the quality criteria of Buffett and Munger. Two tabs open the two main filters; the field under them finds ready combinations and single rules by a word: a click on one turns it on, a second click off, the list stays open, several are joined by AND or OR; the formula says what is asked, and a click on a row shows each criterion with its value, norm and result. The quality score goes from -3 to 3: below 0 as many kill switches fired, 3 = all six core checks pass. The same rules, screens and columns work on Positions; How to use & combine filters explains each criterion and applies the examples by one press'),
       ],
     },
     {

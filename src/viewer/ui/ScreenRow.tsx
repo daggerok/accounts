@@ -5,15 +5,14 @@ import { t } from '../app/i18n';
 import { Check } from './Check';
 import { roundClass } from './Pills';
 
-// A filter of the 🔍 list (owner 2026-12-26: a click turns it on, a second click off, the list stays): a checkbox, a round chevron
-// that slides its details open under it (`children`, the editor of ui/ScreenEditor.tsx: what it sets on Positions, so a screen is
+// A filter of the list of ui/ScreenList.tsx (owner 2026-12-26: a click turns it on, a second click off, the list stays): a checkbox, a round chevron
+// that slides its details open under it (`children`, on Positions the editor of ui/ScreenEditor.tsx, on the page /quality the formula, so a screen is
 // never a black box), the name and what it does. A selected row is ticked and tinted in place, it never moves. `off`: it cannot
 // join the selected ones, the hint says why; `enter`: the row Enter in the field toggles; `edited`: its numbers differ from the
 // saved ones the hint names
-export function ScreenRow({ id, name, hint, picked, off, enter, edited, onToggle, children }: { id: string; name: string; hint: string; picked: boolean; off: boolean; enter: boolean; edited: boolean; onToggle: () => void; children: React.ReactNode }) {
+export function ScreenRow({ id, name, hint, picked, off, enter, edited, body, onToggle, children }: { id: string; name: string; hint: string; picked: boolean; off: boolean; enter: boolean; edited: boolean; /** the id its `children` give their box */ body: string; onToggle: () => void; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const [seen, setSeen] = useState(false); // the details mount on the first open and stay, so closing can slide them up
-  const body = `screen-${id}-details`; // the id the editor gives its box
   const fold = open ? t('Hide details') : t('Show details');
   const tint = picked ? 'bg-brand-soft' : enter ? 'bg-slate-100 dark:bg-slate-800/60' : off ? '' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40';
   return (

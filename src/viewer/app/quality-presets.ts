@@ -79,6 +79,9 @@ export function ruleHint(id: string): string {
   return (only?.kind === 'rule' && qualityRules().find((r) => r.key === only.predicateKey)?.hint) || '';
 }
 
+/** what a quality screen is for: a preset says it itself, one of a single rule by the hint of the rule */
+export const qualityHint = (id: string): string => presetHint(id) || ruleHint(id);
+
 /** what a preset is for, one line; '' for the screens of one rule (the rule has its own hint) */
 export const presetHint = (id: string): string => ({
   [Q_CORE]: t('Quality Core: cash above 0 every year, high margins and return on capital, little debt, no dilution, no risky sector, no K-1. The base list of strong businesses'),
