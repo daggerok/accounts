@@ -39,7 +39,7 @@ function CategoryTable<T extends { name: string; value: number; pct: number }>({
     const colors = sliceColors(rows.map((r) => ({ ...r, name: builtName(r.name) })), t('Other'));
     const colorOf = (r: T): string => colors(builtName(r.name));
     return [
-      { key: 'name', label: t('Name'), text: (r) => builtName(r.name), cell: (r) => <button type="button" className="flex items-center gap-2 text-left" title={t('Show the securities of this category')}><span className="size-2.5 flex-none rounded-full" style={{ background: colorOf(r) }} />{builtName(r.name)}</button> },
+      { key: 'name', label: t('Name'), text: (r) => builtName(r.name), cell: (r) => <button type="button" className="flex max-w-full items-center gap-2 text-left" title={t('Show the securities of this category')}><span className="size-2.5 flex-none rounded-full" style={{ background: colorOf(r) }} /><span className="min-w-0 truncate">{builtName(r.name)}</span></button> },
       ...columns(colorOf),
     ];
   }, [rows, columns]);

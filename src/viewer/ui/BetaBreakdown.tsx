@@ -82,7 +82,7 @@ function AccountsBetaTable({ mix }: { mix: AccountsBeta }) {
       </p>
       <ZoomTable cols={ACCOUNT_COLS()} rows={mix.rows} name="accounts-beta" className="w-full whitespace-nowrap text-sm" row={(r) => (
         <tr key={r.account} data-row-key={r.account} className="border-t border-slate-100 dark:border-slate-800 [&>td]:px-2 [&>td]:py-1.5" data-beta-row={r.beta === null ? 'none' : 'account'}>
-          <td className="font-semibold" title={r.account}>{r.name}</td>
+          <td className="font-semibold max-sm:whitespace-normal" title={r.account}>{r.name}</td>
           <td className="num text-right">{usd(r.value)}</td>
           <td className="num text-right">{r.weight === null ? DASH : pct(r.weight * 100)}</td>
           <td className="num text-right">{fixed(r.beta, 2)}</td>

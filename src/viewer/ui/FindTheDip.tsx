@@ -18,6 +18,7 @@ import { Card } from './Card';
 import { PAGE_END } from './CardRow';
 import { Empty } from './Empty';
 import { Pills } from './Pills';
+import { RowCells } from './RowCells';
 import { Switch } from './Switch';
 import { TickerButton } from './TickerButton';
 import type { HeadColumn } from './TypedHead';
@@ -35,7 +36,7 @@ type Col = TypedColumn<DipRow> & HeadColumn;
 const DIP_COLS = (): Col[] => rightCols(['price', ...DIP_WINDOWS.map((w) => `vs${w}`)], [
   { key: 'symbol', label: t('Asset'), text: (r) => `${r.symbol} ${r.description}` },
   { key: 'price', label: t('Current price'), text: (r) => usd(r.price), value: (r) => r.price },
-  ...DIP_WINDOWS.map((w): Col => ({ key: `vs${w}`, label: t('Current vs {n}D SMA', { n: w }), text: (r) => signedPct(r.vs[w]), value: (r) => r.vs[w] })),
+  ...DIP_WINDOWS.map((w): Col => ({ key: `vs${w}`, label: t('Current vs {n}D SMA', { n: w }), text: (r) => signedPct(r.vs[w]), value: (r) => r.vs[w], main: w === 200 })),
 ]);const tip = (r: DipRow & { pct: number }, w: DipWindow): string => [r.description || r.symbol, `${t('Current price')}: ${usd(r.price)}`, `${t('Average price')}: ${usd(r.sma[w])}`, `${t('Current vs average')}: ${signedPct(r.pct)}`].join('\n');
 
 export const FindTheDip = memoWords(function FindTheDip({ ds, accounts, store }: { ds: Dataset; accounts: Account[]; store: TxnStore | null }) {
@@ -67,11 +68,13 @@ export const FindTheDip = memoWords(function FindTheDip({ ds, accounts, store }:
       <Card id="dip-table" title={t('Price against the averages')} titleHint={t('The last price against the 10, 50, 100 and 200 day simple averages of the daily close; "--" where the stored closes do not cover the window or end over a week before the price. The Hide no allocation switch above applies here too')}>
         {rows.length ? (
           <ZoomTable cols={cols} rows={rows} name="dip-table" className="w-full whitespace-nowrap text-sm [&_td]:px-2 [&_td]:py-1.5"
-            row={(r) => (
+            row={(r, shown) => (
               <tr key={r.symbol} data-row-key={r.symbol} className="border-t border-slate-100 dark:border-slate-800">
-                <td className="max-w-[18rem]"><div className="font-semibold"><TickerButton symbol={r.symbol} p={r.p} /></div><div className="truncate text-xs text-muted">{r.description}</div></td>
-                <td className="num text-right">{usd(r.price)}</td>
-                {DIP_WINDOWS.map((x) => <td key={x} className={`num text-right ${tone(r.vs[x])}`} title={r.staleEnd ? t('The stored closes end on {date}: too old for an average', { date: siteDate(r.staleEnd) }) : r.sma[x] === null ? undefined : `${t('Average price')}: ${usd(r.sma[x])}`}>{signedPct(r.vs[x])}</td>)}
+                <RowCells cols={shown} cells={{
+                  symbol: <td className="max-w-[18rem]"><div className="font-semibold"><TickerButton symbol={r.symbol} p={r.p} /></div><div className="truncate text-xs text-muted" title={r.description}>{r.description}</div></td>,
+                  price: <td className="num text-right">{usd(r.price)}</td>,
+                  ...Object.fromEntries(DIP_WINDOWS.map((x) => [`vs${x}`, <td className={`num text-right ${tone(r.vs[x])}`} title={r.staleEnd ? t('The stored closes end on {date}: too old for an average', { date: siteDate(r.staleEnd) }) : r.sma[x] === null ? undefined : `${t('Average price')}: ${usd(r.sma[x])}`}>{signedPct(r.vs[x])}</td>])),
+                }} />
               </tr>
             )} />
         ) : <Empty text={t('No positions')} name="dip-table" />}

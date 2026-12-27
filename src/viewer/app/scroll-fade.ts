@@ -1,4 +1,5 @@
 /// <reference lib="esnext" />
+import { scrollEdges } from '../../shared/edge-scroll';
 import { moreBelow, scrolledUnder } from './footer-fade';
 
 // The fade at the edges of a box that scrolls inside a window, a panel or a card (index.css .scroll-fade; owner
@@ -13,12 +14,19 @@ export const stuckParts = (head: Part, foot: Part): Stuck => ({ head: stuckHeigh
 
 const part = (el: HTMLElement | null): Part => (el ? { position: getComputedStyle(el).position, height: el.offsetHeight } : null);
 
+/** a table whose first column stays in place (index.css .pin-first): what of it waits at the right, what went under that column */
+export const sideMarks = (left: number, view: number, full: number): { side: boolean; past: boolean } => { const e = scrollEdges(left, view, full); return { side: e.right, past: e.left }; };
+
 function mark(el: HTMLElement): void {
   // a box that scrolls only on a phone lies open on a wider screen
   const scrolls = getComputedStyle(el).overflowY !== 'visible';
   el.toggleAttribute('data-under', scrolls && scrolledUnder(el.scrollTop));
   el.toggleAttribute('data-more', scrolls && moreBelow(el.scrollTop, el.clientHeight, el.scrollHeight));
   const table = el.querySelector<HTMLTableElement>(':scope > table');
+  const wide = table?.classList.contains('pin-first') ? sideMarks(el.scrollLeft, el.clientWidth, el.scrollWidth) : null;
+  if (wide) el.style.setProperty('--side-view', `${el.clientWidth}px`);
+  el.toggleAttribute('data-side', !!wide?.side);
+  el.toggleAttribute('data-past', !!wide?.past);
   const { head, foot } = stuckParts(part(table?.tHead ?? null), part(table?.tFoot ?? null));
   el.style.setProperty('--stuck-head', `${head}px`);
   el.style.setProperty('--stuck-foot', `${foot}px`);

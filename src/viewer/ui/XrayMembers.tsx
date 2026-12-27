@@ -38,7 +38,7 @@ export function XrayMembers({ rows, atLeast, onShown }: { rows: XrayMember[]; at
   return (
     <>
       <DataTable name="category-table" cols={cols} table={table} shown={shown} keyOf={(r) => r.key} onRow={(r) => setOpen(open === r.key ? null : r.key)}
-        fold={{ open, of: (r) => <div className="bg-slate-50/60 px-2 pb-3 dark:bg-slate-800/30"><Via rows={r.via} /></div> }} />
+        fold={{ open, of: (r) => <div className="fold-tint px-2 pb-3"><Via rows={r.via} /></div> }} />
       <MoreRows shown={shown.length} of={table.rows.length} onMore={() => setLimit(limit + PAGE_ROWS)} name="xray" />
     </>
   );

@@ -26,8 +26,9 @@ import { rangeHint, rangeRules, type RangeList } from '../../shared/named-ranges
 // `levels`: a criterion column (ui/LevelButtons.tsx): the one-click levels and the N/A switch under its filter; `examples`: the
 // filter examples of its tooltip, one a line, in place of the column type's own
 // `full`: the column's full name where the head shows a short one (F -> F (Fundamentals)), what a jump into the Guide searches
+// `main`: the number the page is opened for, on a phone it stands right after the first column (app/phone-order.ts)
 // `span`: the cells a column takes in each row (the movers' change is its $ and its (%) in two cells)
-export interface HeadColumn { key: string; label: string; span?: number; hint?: string; full?: string; wrap?: boolean; choices?: readonly string[]; match?: ChoiceMatch; noFilter?: boolean; center?: boolean; /** numbers and money: the name at the right like the values */ right?: boolean; levels?: boolean; computed?: boolean; examples?: readonly string[] }
+export interface HeadColumn { key: string; label: string; span?: number; hint?: string; full?: string; main?: boolean; wrap?: boolean; choices?: readonly string[]; match?: ChoiceMatch; noFilter?: boolean; center?: boolean; /** numbers and money: the name at the right like the values */ right?: boolean; levels?: boolean; computed?: boolean; examples?: readonly string[] }
 
 /** what a table hands its head: the state and what a click or typing does to it (useTypedTable, or Positions from prefs) */
 export interface TableControl {
