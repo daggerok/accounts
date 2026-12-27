@@ -59,13 +59,13 @@ export function PageSwitch(p: PageSwitchProps) {
   useEffect(() => { before.current = name; }, [name]);
   // a page whose chunk is still coming shows nothing for that moment (the tabs and the footer stay)
   if (chained) {
-    // each part is a section of the one page, drawn at once (Categories keeps the height of a screen share while its chunk
-    // comes, so nothing below it jumps); a tab only scrolls here (ui/useChainScroll.ts)
+    // each part is a section of the one page, drawn at once (each keeps the height of a screen while its chunk
+    // comes, an empty room that is not drawn, so nothing below it jumps); a tab only scrolls here (ui/useChainScroll.ts)
     return (
       <div key={name} className={play ? 'flex flex-col page-in' : 'flex flex-col'} data-chain-page>
         {parts.map((id, i) => (
-          <section key={id} data-chain={id} className={`flex flex-col ${i > 0 ? 'mt-4 lg:mt-6' : ''}`}>
-            <Suspense fallback={<div aria-hidden style={{ minHeight: `${RESERVE_VH}dvh` }} />}>{body(id)}</Suspense>
+          <section key={id} data-chain={id} className={`flex flex-col has-[>[data-coming]]:invisible ${i > 0 ? 'mt-4 lg:mt-6' : ''}`}>
+            <Suspense fallback={<div aria-hidden data-coming style={{ minHeight: `${RESERVE_VH}dvh` }} />}>{body(id)}</Suspense>
           </section>
         ))}
       </div>

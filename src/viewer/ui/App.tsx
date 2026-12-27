@@ -406,8 +406,10 @@ export function App() {
             the notifications map shows with or without data (a first setup has notices too) */}
         {have || view.kind === 'notices' ? (
           // clip: the padding under the last card's slot hangs below the page's end (PAGE_END in ui/CardRow.tsx) and the box would
-          // still scroll over it, so the last card stopped two gutters above the window's bottom, not one (owner 2026-12-21)
-          <div className="flex flex-col overflow-y-clip">
+          // still scroll over it, so the last card stopped two gutters above the window's bottom, not one (owner 2026-12-21). Not
+          // where the whole page scrolls: the footer after it takes that room, and inside a clip Chrome counts a part kept in its
+          // place while the parts above grow as a jump
+          <div className={`flex flex-col ${flow ? '' : 'overflow-y-clip'}`}>
             {/* the cards start one gutter below the tabs panel */}
             <main id={TAB_PANEL} role="tabpanel" aria-labelledby={open ? `tab-${open}` : undefined} aria-label={open ? undefined : view.kind === 'notices' ? t('Notifications map') : t('Site map')} className={`flex flex-col ${low && lined ? 'pt-1' : 'pt-4 lg:pt-6'}`} data-tab={open ?? view.kind} data-view={view.kind}>
               <ErrorBoundary resetKey={`${ds?.builtAt ?? ''}|${adp?.at ?? ''}|${view.kind}|${open ?? ''}`}>

@@ -29,13 +29,30 @@ export function activePart(tops: readonly number[], atEnd: boolean, scrolled: bo
   return at;
 }
 
-/** the height kept for a part whose chunk is still coming, so nothing below it moves when it arrives (share of the screen) */
-export const RESERVE_VH = 60;
+/**
+ * The height kept for a part whose chunk is still coming (share of the screen): the whole screen, so what is below it is
+ * never seen moving away when it arrives, and the last part can stand at its place before it is there
+ */
+export const RESERVE_VH = 100;
 
 /** a click on a tab scrolls the page this fast, in ms (owner 2026-12-21: "must be very very fast scrolls"); instant under reduced motion */
 export const TAB_SCROLL_MS = 180;
 /** how long a part jumped to is kept in place while the parts of the one page still arrive, in ms */
 export const HOLD_MS = 8000;
+/**
+ * How the page gets to the part asked for. `fresh`: the one page was not on the screen before (the app opened on this
+ * address, or another page was left); `late`: the part came after the others of an opening page (isLate); `scrolled`: the
+ * page is not at its top; `still`: reduced motion. A fresh page stands at its part at once: a glide went to a place counted
+ * while the parts above were empty, and the page moved again as they came. A reader who scrolls already is not pulled to
+ * a part that came late. Everything else, a tab above all, glides
+ */
+export function jumpKind(s: { fresh: boolean; late: boolean; scrolled: boolean; still: boolean }): 'glide' | 'atOnce' | 'stay' {
+  if (s.late && s.scrolled) return 'stay';
+  return s.fresh || s.late || s.still ? 'atOnce' : 'glide';
+}
+
+/** the part asked for was not among the parts drawn so far, and the one page came less than HOLD_MS ago (Taxes waits for its own store) */
+export const isLate = (page: Page, before: readonly Page[], age: number): boolean => before.length > 0 && before.indexOf(page) < 0 && age < HOLD_MS;
 /** ease-out (cubic): `t` is the share of the time gone, 0 to 1; the result is the share of the way done */
 export const easeOut = (t: number): number => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
 
