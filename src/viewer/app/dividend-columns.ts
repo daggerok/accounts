@@ -3,19 +3,21 @@
 // Pure. A number that rests on something not known is undefined, never guessed
 import type { AnnualDps, Position } from '../../shared/model';
 import { perYear } from '../../shared/typed-columns';
+import { regularAmount } from './dividends';
 
 const known = (v: number | null | undefined): v is number => typeof v === 'number' && Number.isFinite(v);
 
 /** the dollars a share pays in a year if it goes on as now: the latest payment times the payments a year */
-export function forwardDividend(p: Pick<Position, 'dividendAmount' | 'paymentFrequency'>): number | undefined {
+export function forwardDividend(p: Pick<Position, 'dividendAmount' | 'nextRegular' | 'paymentFrequency'>): number | undefined {
   const times = perYear(p.paymentFrequency ?? '');
-  return known(p.dividendAmount) && Number.isFinite(times) ? p.dividendAmount * times : undefined;
+  const amount = regularAmount(p);
+  return known(amount) && Number.isFinite(times) ? amount * times : undefined;
 }
 const over = (top: number | undefined, bottom: number | undefined): number | undefined => (known(top) && known(bottom) && bottom > 0 ? (top / bottom) * 100 : undefined);
 /** forward dividend yield, in percent of the last price */
-export const fdYield = (p: Pick<Position, 'dividendAmount' | 'paymentFrequency' | 'lastPrice'>): number | undefined => over(forwardDividend(p), p.lastPrice);
+export const fdYield = (p: Pick<Position, 'dividendAmount' | 'nextRegular' | 'paymentFrequency' | 'lastPrice'>): number | undefined => over(forwardDividend(p), p.lastPrice);
 /** yield on cost: the same dividend in percent of what a share cost on average */
-export const yieldOnCost = (p: Pick<Position, 'dividendAmount' | 'paymentFrequency' | 'costBasisPerShare'>): number | undefined => over(forwardDividend(p), p.costBasisPerShare);
+export const yieldOnCost = (p: Pick<Position, 'dividendAmount' | 'nextRegular' | 'paymentFrequency' | 'costBasisPerShare'>): number | undefined => over(forwardDividend(p), p.costBasisPerShare);
 /** the yield on cost of several positions: their forward dividends over the cost of the ones whose cost is known; a position with no dividend counts as 0 */
 export function yieldOnCostTotal(ps: readonly Position[]): number | undefined {
   const costed = ps.filter((p) => known(p.costBasisPerShare) && p.costBasisPerShare > 0 && known(p.quantity));

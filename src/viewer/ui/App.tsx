@@ -5,7 +5,8 @@ import { moveChip, orderAccounts } from '../app/account-order';
 import { localToday } from '../../shared/dates';
 import { ADP_SOURCES } from '../app/adp-sources';
 import { FIDELITY_LEAF, LEAF_401K, ROOT, buildTree, leafNodes, scopeOf, scopeTitle, scopeWord, shownLeaves, tickedOf, toggleFolded, treeWords } from '../app/scope-tree';
-import { adpHistory, autoWatch, dataset, handLang, loginSaved, realized, sheetPin, transactions, watchChosen, watching, workforce } from '../app/data';
+import { withRegular } from '../app/payout-type';
+import { adpHistory, autoWatch, dataset, dividendHistory, handLang, loginSaved, realized, sheetPin, transactions, watchChosen, watching, workforce } from '../app/data';
 import { config, connectGoogle, sheets } from '../app/google';
 import { lang, t } from '../app/i18n';
 import { fundWindow, held, heldBySymbol, reopenFundamentals } from '../app/fund-window';
@@ -89,7 +90,10 @@ export function App() {
   const taxYearsRead = taxYears(rawDs?.taxSummary).length > 0;
   // the owner's own order of accounts applies everywhere: the bar, Positions, the Accounts card
   const ordered = useMemo(() => (rawDs ? orderAccounts(rawDs, pr.accountOrder, pr.groupOrder) : null), [rawDs, pr.accountOrder, pr.groupOrder]);
-  const ds = useSectors(ordered);
+  const sectored = useSectors(ordered);
+  // a special dividend is not the one that repeats: yields and DRIP take the regular one (app/payout-type.ts)
+  const history = useStore(dividendHistory)?.symbols;
+  const ds = useMemo(() => withRegular(sectored, history), [sectored, history]);
   // the take profit notice of the Sweeps over every held position, on any page (app/sweep-notice.ts)
   useSweepNotice(rawDs);
   // a browser with only the 401k (or only the Workforce pay) read shows it too (the scope tree plan: "a 401k-only browser works")

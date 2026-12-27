@@ -64,6 +64,9 @@ export interface Position {
   secYield?: number;
   estAnnualIncome?: number;
   dividendAmount?: number;
+  // the per share amount that repeats when dividendAmount is a special one (0: no regular one known), put on by the viewer
+  // from the dividend history (app/payout-type.ts withRegular), never stored or written to the sheet
+  nextRegular?: number;
   paymentFrequency?: string;
   exDate?: string;
   payDate?: string;

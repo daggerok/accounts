@@ -3,6 +3,7 @@
 // works a part out again only when its own inputs change: the % and $ switch of the movers redoes the movers, a dividends
 // window the dividends, a status message of the script nothing (it took ~20 ms on every draw of App with ~1100 positions
 // and ~18k transactions, most of it in the three Income periods)
+import type { DividendHistory } from '../../shared/dividend-history';
 import type { Account, Dataset, Position } from '../../shared/model';
 import type { TxnStore } from '../../shared/transactions';
 import { accountBreakdown, accountsBeta, type AccountsBeta, type BetaBreakdown } from '../../shared/beta';
@@ -46,9 +47,9 @@ export function dividendsView(ps: Position[], kind: Kind, window: DivWindow, tod
 
 /** the Income card: the year, the quarter and the month, and the median of each from the history */
 interface IncomeView { Y: IncomeFacts; Q: IncomeFacts; M: IncomeFacts; medians: Record<MedianSpan, PeriodMedian | null> }
-export function incomeView(txns: TxnStore | null, accounts: Account[], ps: Position[], kind: Kind, today: string): IncomeView {
+export function incomeView(txns: TxnStore | null, accounts: Account[], ps: Position[], kind: Kind, today: string, history: DividendHistory = {}): IncomeView {
   const bounds = periodBounds(today);
-  const facts = (b: [string, string]) => incomeFacts(txns, accounts, ps, kind, b[0], b[1], today);
+  const facts = (b: [string, string]) => incomeFacts(txns, accounts, ps, kind, b[0], b[1], today, history);
   return { Y: facts(bounds.year), Q: facts(bounds.quarter), M: facts(bounds.month), medians: { M: incomeMedian(txns, accounts, ps, kind, today, 'M'), Q: incomeMedian(txns, accounts, ps, kind, today, 'Q'), Y: incomeMedian(txns, accounts, ps, kind, today, 'Y') } };
 }
 

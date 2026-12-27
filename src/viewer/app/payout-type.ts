@@ -5,7 +5,7 @@
 // shown as Unknown, never guessed. Pure
 import { closeSymbol } from '../../shared/closes';
 import { rowsPaidOn, type DividendHistory, type DividendRow } from '../../shared/dividend-history';
-import type { Position } from '../../shared/model';
+import type { Dataset, Position } from '../../shared/model';
 import { isIncome, isInterest, type Txn } from '../../shared/transactions';
 import { STEPS, payDatesIn, perPayment } from './dividends';
 
@@ -74,6 +74,22 @@ export function payoutTypes(rows: readonly Txn[], positions: readonly Position[]
 /** a payment to come of one position, per share; `declared`: Fidelity gives its day and its amount */
 export interface ComingPay { date: string; per: number; declared: boolean; type: string }
 
+/** the position's pay date by the dividend history: its type, `once` when it is paid alone (a special), the per share
+ * amount of the regular payments (undefined: none known) and the newest regular row */
+function readPay(p: Position, per: number, rows: readonly DividendRow[]): { type: string; once: boolean; regular: number | undefined; last: DividendRow | undefined } {
+  const day = rows.filter((r) => r.payDate === p.payDate);
+  const equal = (r: DividendRow): boolean => p.dividendAmount !== undefined && Math.abs(r.amount - p.dividendAmount) < 0.00005;
+  const type = oneType(day.filter(equal)) ?? oneType(day) ?? UNKNOWN;
+  const last = rows.find((r) => r.type === REGULAR); // newest first
+  if (type === REGULAR || type === UNKNOWN || (type !== SPECIAL && !last)) {
+    // the amount of a special beside the day of a regular one: the regular dividend's own amount
+    const same = day.find((r) => r.type === REGULAR);
+    const own = same && !equal(same) && rows.some((r) => r.type === SPECIAL && equal(r)) ? same.amount : per;
+    return { type, once: false, regular: own, last };
+  }
+  return { type, once: true, regular: last?.amount, last };
+}
+
 /**
  * The payments to come of a position in [from, to]: Fidelity's pay date, then the later ones stepped from it by the
  * frequency. A special dividend is paid once: when the position's pay date is the one of a special (by the dividend
@@ -84,18 +100,28 @@ export function comingPays(p: Position, history: DividendHistory, from: string, 
   const per = perPayment(p);
   if (!p.payDate || per === undefined) return [];
   const step = STEPS[p.paymentFrequency ?? ''];
-  const rows = history[closeSymbol(p.symbol)] ?? [];
-  const day = rows.filter((r) => r.payDate === p.payDate);
-  const equal = (r: DividendRow): boolean => p.dividendAmount !== undefined && Math.abs(r.amount - p.dividendAmount) < 0.00005;
-  const type = oneType(day.filter(equal)) ?? oneType(day) ?? UNKNOWN;
+  const { type, once, regular, last } = readPay(p, per, history[closeSymbol(p.symbol)] ?? []);
   const declared = p.dividendAmount !== undefined;
-  const last = rows.find((r) => r.type === REGULAR); // newest first
-  if (type === REGULAR || type === UNKNOWN || (type !== SPECIAL && !last)) {
-    // the amount of a special beside the day of a regular one: the regular dividend's own amount
-    const regular = day.find((r) => r.type === REGULAR);
-    const own = regular && !equal(regular) && rows.some((r) => r.type === SPECIAL && equal(r)) ? regular.amount : per;
-    return payDatesIn(p.payDate, step, from, to).map((date) => (date === p.payDate ? { date, per: own, declared, type: declared ? type : type || REGULAR } : { date, per: own, declared: false, type: type || REGULAR }));
-  }
-  const once: ComingPay[] = p.payDate >= from && p.payDate <= to ? [{ date: p.payDate, per, declared, type }] : [];
-  return once.concat(last ? payDatesIn(last.payDate, step, from, to).map((date) => ({ date, per: last.amount, declared: date === last.payDate, type: REGULAR })) : []);
+  if (!once) return payDatesIn(p.payDate, step, from, to).map((date) => (date === p.payDate ? { date, per: regular!, declared, type: declared ? type : type || REGULAR } : { date, per: regular!, declared: false, type: type || REGULAR }));
+  const alone: ComingPay[] = p.payDate >= from && p.payDate <= to ? [{ date: p.payDate, per, declared, type }] : [];
+  return alone.concat(last ? payDatesIn(last.payDate, step, from, to).map((date) => ({ date, per: last.amount, declared: date === last.payDate, type: REGULAR })) : []);
+}
+
+/**
+ * The dataset with `nextRegular` on the positions whose dividend is not the one that repeats (a special): what the
+ * yields and DRIP take (app/dividends.ts regularAmount); 0 when no regular one is known. The same object when nothing
+ * changes, with no history too
+ */
+export function withRegular(ds: Dataset | null, history: DividendHistory | undefined): Dataset | null {
+  if (!ds || !history) return ds;
+  let changed = false;
+  const positions = ds.positions.map((p) => {
+    const rows = history[closeSymbol(p.symbol)];
+    if (p.kind !== 'position' || !p.payDate || p.dividendAmount === undefined || !rows) return p;
+    const { regular } = readPay(p, p.dividendAmount, rows);
+    if (regular === p.dividendAmount) return p;
+    changed = true;
+    return { ...p, nextRegular: regular ?? 0 };
+  });
+  return changed ? { ...ds, positions } : ds;
 }

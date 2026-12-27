@@ -241,7 +241,7 @@ function DripsReport({ ps, accounts, today, version, tools }: Props) {
   const onScreen = useShownLines<DripLine>();
   const exportAs = (k: string) => { if (k === 'csv') saveFile(`accounts-drips-${today}.csv`, dripsCsv(onScreen.of(tables)), 'text/csv'); };
   return (
-    <Card id="drips-report" titleHint={t('The positions whose next dividend does not yet buy 0.001 share by reinvesting, with the money and the shares still needed')} pulse={{ key: pulseKey(tables), version }} title="DRIPs" tools={tools(
+    <Card id="drips-report" titleHint={t('The positions whose next regular dividend does not yet buy 0.001 share by reinvesting, with the money and the shares still needed')} pulse={{ key: pulseKey(tables), version }} title="DRIPs" tools={tools(
       <MenuButton name="drips-export" icon={<ExportIcon />} title={`${t('Export')}: ${t('the report as it is on the screen, as a file')}`} onPick={exportAs}
         items={[{ key: 'csv', label: 'CSV', hint: t('Every shown account in one file, an Account column first') }]} />,
     )}>

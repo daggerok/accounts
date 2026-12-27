@@ -107,14 +107,15 @@ export const compareDividends = (s: DivSort, a: Upcoming, b: Upcoming, today: st
  * dividend per share times the payments a year over the last price. A part that is not known is left out
  */
 /** the yield a year in percent: Fidelity's distribution rate, else worked out from the dividend, the frequency and the price */
-export function yieldRate(p: Pick<Position, 'distRate' | 'dividendAmount' | 'lastPrice' | 'paymentFrequency'>): number | undefined {
+export function yieldRate(p: Pick<Position, 'distRate' | 'dividendAmount' | 'nextRegular' | 'lastPrice' | 'paymentFrequency'>): number | undefined {
   if (typeof p.distRate === 'number' && Number.isFinite(p.distRate)) return p.distRate;
   const times = perYear(p.paymentFrequency ?? '');
-  const worked = Number.isFinite(times) && p.dividendAmount !== undefined && p.lastPrice ? (p.dividendAmount * times * 100) / p.lastPrice : undefined;
+  const amount = regularAmount(p);
+  const worked = Number.isFinite(times) && amount !== undefined && p.lastPrice ? (amount * times * 100) / p.lastPrice : undefined;
   return worked !== undefined && Number.isFinite(worked) ? worked : undefined;
 }
 
-export function yieldNote(p: Pick<Position, 'distRate' | 'dividendAmount' | 'lastPrice' | 'paymentFrequency'>): string {
+export function yieldNote(p: Pick<Position, 'distRate' | 'dividendAmount' | 'nextRegular' | 'lastPrice' | 'paymentFrequency'>): string {
   const times = perYear(p.paymentFrequency ?? '');
   const rate = yieldRate(p);
   return [rate !== undefined ? `${rate.toFixed(2)}%` : '', Number.isFinite(times) ? String(times) : ''].filter(Boolean).join(' / ');
@@ -260,6 +261,13 @@ export function perPayment(p: Position): number | undefined {
   const perYear = step === undefined ? 0 : typeof step === 'number' ? 12 / step : 52;
   return perYear && p.estAnnualIncome && p.quantity ? p.estAnnualIncome / p.quantity / perYear : undefined;
 }
+
+/** the dividend per share that repeats, what a year of payments is counted with: Fidelity's dividend, unless the dividend
+ * history says it is a special one (p.nextRegular, app/payout-type.ts withRegular); undefined: none known */
+export const regularAmount = (p: Pick<Position, 'dividendAmount' | 'nextRegular'>): number | undefined => (p.nextRegular === undefined ? p.dividendAmount : p.nextRegular || undefined);
+
+/** perPayment of the next regular payment: what DRIP counts with */
+export const regularPerPayment = (p: Position): number | undefined => (p.nextRegular === undefined ? perPayment(p) : p.nextRegular || undefined);
 
 /** the calendar month, quarter and year around `today`, first and last day */
 export function periodBounds(today: string): { month: [string, string]; quarter: [string, string]; year: [string, string] } {
