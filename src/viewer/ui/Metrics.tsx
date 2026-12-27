@@ -20,6 +20,7 @@ import { Card } from './Card';
 import { PAGE_END } from './CardRow';
 import { DivStat } from './DivStat';
 import { Empty } from './Empty';
+import { BETA_HINT, PE_HINT, SHARPE_HINT, SORTINO_HINT, TWR_HINT, XIRR_HINT } from './MetricsHints';
 import { PeriodPills } from './PeriodPills';
 import { ReturnRow } from './ReturnRow';
 import { ScaleBar } from './ScaleBar';
@@ -85,7 +86,7 @@ export const Metrics = memoWords(function Metrics({ ds, accounts, store }: { ds:
       {/* TWR and XIRR, a card each in one row (owner 2026-12-22: "split this single Portfolio TWR panel into two"); the
           period moves both numbers, so both cards carry the same pills over one saved choice */}
       <Card id="metrics-twr" title={t('TWR')} lead={periodPills}
-        titleHint={t('The time-weighted return of the shown accounts over the period: the money put in or taken out is not counted as a result. It starts at the last balance on or before the first day of the period (YTD: December 31), as on Summary. The S&P 500 beside it is the price change of SPY from the closes the app stores, shown only when it stores them for the whole period; no dividends in it')}>
+        titleHint={TWR_HINT()}>
         {'missing' in twr ? <Empty text={twr.missing === 'balances' ? noHistory : noTxns} name="metrics-twr" /> : (
           <div className="flex flex-col gap-4">
             <ReturnRow name="twr" label={t('TWR over the period')} value={twr.pct} indexName="spx" indexLabel={t('S&P 500 (SPY price)')} index={spx} diffName="diff" days={dayGap(from, last)} />
@@ -94,7 +95,7 @@ export const Metrics = memoWords(function Metrics({ ds, accounts, store }: { ds:
         )}
       </Card>
       <Card id="metrics-xirr" title={t('XIRR')} lead={periodPills}
-        titleHint={t('XIRR is the money-weighted return: the one rate at which the balance at the start, every deposit and withdrawal on its day and the balance now add up. Big deposits before a fall pull it under the TWR, before a rise push it over. A year or longer it is a yearly rate, in a shorter period the return of the period; the label says which. Beside it the same money on the same days put into SPY (price only, no dividends)')}>
+        titleHint={XIRR_HINT()}>
         {'missing' in twr ? <Empty text={twr.missing === 'balances' ? noHistory : noTxns} name="metrics-xirr" /> : !mine ? <Empty text={t('No XIRR: no single rate fits the money moved in this period')} name="metrics-xirr" /> : (
           <div className="flex flex-col gap-4">
             <ReturnRow name="xirr" label={xirrLabel(mine)} value={mine.pct} indexName="xirr-spy" indexLabel={t('The same money in SPY')} index={inSpy?.pct ?? null} diffName="xirr-diff" />
@@ -102,7 +103,7 @@ export const Metrics = memoWords(function Metrics({ ds, accounts, store }: { ds:
           </div>
         )}
       </Card>
-      <Card id="metrics-pe" title={t('P/E')} titleHint={t('The P/E of the stocks you hold, averaged by their value. A stock with no positive P/E (no profit, or none read) is left out. Funds and cash are not counted')}>
+      <Card id="metrics-pe" title={t('P/E')} titleHint={PE_HINT()}>
         {pe.pe === null ? <Empty text={pe.total ? t('No P/E read for any of the {n} stocks', { n: pe.total }) : t('No stocks')} name="metrics-pe" /> : (
           <div className="flex flex-col gap-4">
             <DivStat name="pe" label={t('Weighted average P/E')} value={x(pe.pe)} sub={t('{n} of {m} positions', { n: pe.counted, m: pe.total })} />
@@ -110,7 +111,7 @@ export const Metrics = memoWords(function Metrics({ ds, accounts, store }: { ds:
           </div>
         )}
       </Card>
-      <Card id="metrics-beta" title={t('Volatility')} titleHint={t('The beta of the portfolio: how it moves with the S&P 500 (1 = like it, 0 = cash), the accounts\' betas weighted by their value, the same number as the Total line of the Accounts card')}>
+      <Card id="metrics-beta" title={t('Volatility')} titleHint={BETA_HINT()}>
         {beta.beta === null ? <Empty text={t('No beta read yet: update the script, then open Fidelity once')} name="metrics-beta" /> : (
           <div className="flex flex-col gap-4">
             <DivStat name="beta" label={BETA_WORDS()[betaWord(beta.beta)]} value={`${two(beta.beta)}β`} sub={beta.coverage < 0.9995 ? t('Covers {pct}% of the value', { pct: (beta.coverage * 100).toFixed(1) }) : undefined} />
@@ -118,8 +119,8 @@ export const Metrics = memoWords(function Metrics({ ds, accounts, store }: { ds:
           </div>
         )}
       </Card>
-      {ratioCard('sharpe', t('Sharpe ratio'), t('The return above the risk-free rate per unit of risk: (mean daily excess return x 252) / (std of the daily returns x sqrt 252), over the last year of daily balances with the money moved left out. The risk-free rate is the SEC yield of your SPAXX (0 without it). The words are our bands at 0, 1, 2 and 3'), ratio.sharpe)}
-      {ratioCard('sortino', t('Sortino ratio'), t('Like Sharpe, but only the days below the risk-free rate count as risk (the downside deviation, target 0). The words are our bands at 0, 1, 2 and 3'), ratio.sortino)}
+      {ratioCard('sharpe', t('Sharpe ratio'), SHARPE_HINT(), ratio.sharpe)}
+      {ratioCard('sortino', t('Sortino ratio'), SORTINO_HINT(), ratio.sortino)}
     </div>
   );
 });

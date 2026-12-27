@@ -38,7 +38,7 @@ export function CardTitle({ title, hint, className = '' }: { title: ReactNode; h
           onClick={(e) => { if (e.detail > 1) return; tapped.current = !tapped.current; if (tapped.current) show(); else hide(); }}>{title}</button>
       ) : title}
       {shown && hint && (
-        <Tip id={id} anchor={button.current} width={320} data-title-tip>
+        <Tip id={id} anchor={button.current} width={360} data-title-tip>
           <span className="whitespace-pre-line text-left font-normal">{hint}</span>
         </Tip>
       )}
