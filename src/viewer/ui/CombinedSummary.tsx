@@ -25,7 +25,9 @@ import { Empty } from './Empty';
 import { GainLoss } from './GainLoss';
 import { EdgeScrollRow } from './EdgeScrollRow';
 import { CheckLine } from './HowCheck';
+import { MixAccountRow } from './MixAccountRow';
 import { MoneyCell as Money } from './MoneyCell';
+import { PeriodTiles } from './PeriodTiles';
 import { maskAccount, pct, signedPct, signedUsd, usd } from '../app/format';
 import { useCloseOf } from './useCloseOf';
 import { usePrefs, useStore } from './useStore';
@@ -162,15 +164,11 @@ export const CombinedSummary = memoWords(function CombinedSummary({ ds, accounts
       <Card id="mix-accounts" titleHint={t("Every shown Fidelity account and the 401k with its balance, its share of the total and today's change (the 401k is priced once a day)")} pulse={mark(rows.rows.map((r) => [r.id, r.balance]))} title={t('Accounts')} how={<>
           <p>{t('Share of a row = its balance ÷ the sum of all the shown balances (Fidelity accounts and the 401k). The 401k is one row: its balance is never cut by Roth, Pre-tax or Employer')}</p><p>{t('Today of a Fidelity account as on its own page; the 401k is priced once a day after the close, so it has no Today')}</p>
         </>}>
-        <div className="flex flex-col divide-y divide-slate-100 text-sm dark:divide-slate-800" data-mix-accounts>
+        <div className="@container flex flex-col divide-y divide-slate-100 text-sm dark:divide-slate-800" data-mix-accounts>
           {rows.rows.map((r) => (
-            <div key={r.id} className="flex items-center justify-between gap-3 py-2">
-              <div className="min-w-0 flex-1">{r.a
-                ? <><div className="font-medium">{r.a.name}</div><div className="text-xs text-muted"><span title={r.a.number}>{maskAccount(r.a.number)}</span> · {r.a.group}{r.a.type ? ` · ${r.a.type}` : ''}</div></>
-                : <><div className="font-medium">{t('ADP 401k')}</div><div className="text-xs text-muted">ADP · 401k</div></>}</div>
-              <div className="text-right"><div className="num">{usd(r.balance)}</div>
-                <div className="text-xs text-muted">{t('{pct} of the total', { pct: pct(r.pct) })} · {r.a ? <GainLoss usd={r.a.todayGl} pct={r.a.todayGlPct} /> : t('priced once a day')}</div></div>
-            </div>
+            <MixAccountRow key={r.id} name={r.a ? r.a.name : t('ADP 401k')} balance={usd(r.balance)}
+              details={r.a ? <><span title={r.a.number}>{maskAccount(r.a.number)}</span> · {r.a.group}{r.a.type ? ` · ${r.a.type}` : ''}</> : 'ADP · 401k'}
+              share={<>{t('{pct} of the total', { pct: pct(r.pct) })} · {r.a ? <GainLoss usd={r.a.todayGl} pct={r.a.todayGlPct} /> : t('priced once a day')}</>} />
           ))}
           <div className="flex items-center justify-between gap-3 py-2 font-semibold"><div>{t('Total')}</div><div className="num">{usd(rows.total)}</div></div>
         </div>
@@ -196,7 +194,7 @@ export const CombinedSummary = memoWords(function CombinedSummary({ ds, accounts
           <p>{t('Only what was received is combined: the expected part of the Income card needs pay dates of positions, which only Fidelity has; it stays in the Fidelity card below')}</p>
           <p>{t('By how it is taxed: taxable accounts (qualified, ordinary and interest, not marked yet), Roth accounts tax-free, other retirement accounts tax-deferred, the 401k not taxed while inside the plan')}</p>
         </>}>
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-x-4 gap-y-3" data-mix-income>
+        <PeriodTiles className="gap-y-3" data-mix-income="">
           {income.map(({ s, v }) => (
             <div key={s} className="flex flex-col gap-0.5 text-xs" data-mix-income-span={s}>
               <div className="text-muted">{s}</div>
@@ -212,7 +210,7 @@ export const CombinedSummary = memoWords(function CombinedSummary({ ds, accounts
               </>}
             </div>
           ))}
-        </div>
+        </PeriodTiles>
         {income.every((x) => x.v === null)
           ? <p className="text-xs text-muted">{t('Needs the transactions history: update the script (the button in the navbar), then open Fidelity once')}</p>
           // two checks, a line each (owner 2026-12-06: "try to use oneliner ... or two lines"): one long line wrapped

@@ -157,7 +157,7 @@ export const AdpSummary = memoWords(function AdpSummary({ store, hidden, today, 
         {/* a source's name in its tax colour (app/adp-sources.ts sourceTone), its hint says why; a narrow card turns the
             table (ui/SpanTable.tsx) */}
         <div className="@container">
-          <SpanTable name="adp-contributions" turn spans={contribSpans.map((s) => ({ k: s, name: spanName(s) }))} rows={[
+          <SpanTable name="adp-contributions" turn whole spans={contribSpans.map((s) => ({ k: s, name: spanName(s) }))} rows={[
             ...([['roth', t('Roth')], ['pretax', t('Pre-tax')], ['employer', t('Employer')]] as Array<[SourceKey, string]>).map(([k, name]) => ({
               k, name, className: TONE_CLASS[sourceTone(k)], values: contribSpans.map((s) => sums.get(s)![k]),
               hint: k === 'roth' ? t('Tax-free: the Roth money comes out with no tax') : t('Tax-deferred: taxed as ordinary income when taken out'),
