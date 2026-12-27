@@ -1275,7 +1275,7 @@ export const RU: Record<string, string> = {
   'Last day': 'Посл. день',
   'Sold out': 'Проданные целиком',
   '+ sold': '+ проданные',
-  'Also lists the tickers you sold completely on the last trading day. For example, you sold all 10 shares of AAA: its row stays, on a reddish background, with the shares and the cost from before the sale, -- where no value is stored. These rows are in no total. Click to switch it on or off': 'Показывает и тикеры, проданные целиком в последний торговый день. Например, продал все 10 акций AAA: строка остаётся на красноватом фоне с числом акций и стоимостью покупки до продажи, -- там, где значения нет. В итоги такие строки не входят. Нажми, чтобы включить или выключить',
+  'Also lists the tickers you sold completely on the last trading day. For example, you sold all 10 shares of AAA: its row stays, on a reddish background, with the price and value at the close before the sale and the shares and cost you had; what is not known shows --. These rows are in no total. Click to switch it on or off': 'Показывает и тикеры, проданные целиком в последний торговый день. Например, продал все 10 акций AAA: строка остаётся на красноватом фоне, цена и стоимость в ней по закрытию перед продажей, акции и стоимость покупки те, что были; неизвестное показано как --. В итоги такие строки не входят. Нажми, чтобы включить или выключить',
   '{symbol}: traded on {date}': '{symbol}: сделки {date}',
   'Bought: {n} shares': 'Куплено: {n} шт.',
   'Sold: {n} shares': 'Продано: {n} шт.',

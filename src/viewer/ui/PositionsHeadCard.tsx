@@ -25,7 +25,7 @@ export function PositionsHeadCard({ counts, kind, onChange, tradedToday, onTrade
           a={{ value: 'all', text: t('All'), title: t('Showing every position. Click to list only the positions bought or sold on the last trading day') }}
           b={{ value: 'today', text: lastDayName(phone), title: t('Showing only the positions bought or sold on the last trading day. Click to list every position') }} />
         {tradedToday && <Switch checked={soldToday} onChange={onSoldToday} className="text-xs text-muted"
-          title={t('Also lists the tickers you sold completely on the last trading day. For example, you sold all 10 shares of AAA: its row stays, on a reddish background, with the shares and the cost from before the sale, -- where no value is stored. These rows are in no total. Click to switch it on or off')}>{phone ? t('+ sold') : t('Sold out')}</Switch>}
+          title={t('Also lists the tickers you sold completely on the last trading day. For example, you sold all 10 shares of AAA: its row stays, on a reddish background, with the price and value at the close before the sale and the shares and cost you had; what is not known shows --. These rows are in no total. Click to switch it on or off')}>{phone ? t('+ sold') : t('Sold out')}</Switch>}
         <KindFilter value={kind} label={t('Positions of')} title={t('Funds and Stocks choose which securities Positions lists, with any filter or screen. Both on or both off: every security')} onChange={onChange} />
       </>} /></div>
   );

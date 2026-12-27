@@ -344,9 +344,9 @@ export const Positions = memoWords(function Positions({ ds, accounts, onAsk, fol
   const lotsStore = useStore(realized);
   const sold = useMemo((): Position[] => {
     if (!pr.tradedToday || !pr.soldToday) return [];
-    const out = soldOut(txns?.rows ?? [], tradeWindow(tradeDay), ds.positions, lotsStore);
+    const out = soldOut(txns?.rows ?? [], tradeWindow(tradeDay), ds.positions, lotsStore, closesStore);
     return merging ? mergeSold(out, ds.positions, shownSet) : out.filter((p) => shownSet.has(p.account));
-  }, [pr.tradedToday, pr.soldToday, txns, tradeDay, ds.positions, lotsStore, merging, shownSet]);
+  }, [pr.tradedToday, pr.soldToday, txns, tradeDay, ds.positions, lotsStore, closesStore, merging, shownSet]);
   const soldSet = useMemo(() => new Set(sold), [sold]);
   const listed = useMemoWords(() => {
     const found = screenRows(isOne(pr.positionsOf) ? sold.filter((p) => p.securityType) : sold, pr.positionsOf, rowTest(typed, types, filters), pr.screenTree, registry);
@@ -507,7 +507,7 @@ export const Positions = memoWords(function Positions({ ds, accounts, onAsk, fol
   // is wider than "Jul-11-2026" (owner 2026-11-28: Market cap and Pay date were cut, Pay date only for some accounts)
   const widestValues = useMemoWords((): Record<string, number> => {
     const widest: Record<string, number> = {};
-    const list = securities(rows);
+    const list = securities(rows).concat(sold);
     cols.forEach((c) => {
       const col = positionColumn(c.key, keepNa.has(c.key));
       let best = 0;
@@ -518,7 +518,7 @@ export const Positions = memoWords(function Positions({ ds, accounts, onAsk, fol
       widest[c.key] = best;
     });
     return widest;
-  }, [rows, cols, keepNa]);
+  }, [rows, sold, cols, keepNa]);
   const widestAll = useMemoWords((): Record<string, number> => {
     const widest = { ...widestValues };
     const held = securities(rows);
