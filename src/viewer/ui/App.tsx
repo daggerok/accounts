@@ -261,12 +261,12 @@ export function App() {
       <div className={`nav-squash shrink-0 px-4 pt-4 lg:px-6 lg:pt-6 ${flat ? 'flat' : ''} ${clip ? 'clip' : ''}`} inert={flat} data-navbar={flat ? 'folded' : 'open'}><div>
           {/* mobile first: on a phone the logo takes its own row, centered, and the buttons spread over the full width
               below it (the mykplan-adp rule: wrapped rows are spread and centered, never hugging the left) */}
-          {/* the navbar, the tabs panel and the cards share one inset (24 px, the card padding) and one corner (1rem), so the logo,
+          {/* the navbar, the tabs panel and the cards share one inset (--panel-pad-x, the card padding) and one corner (1rem), so the logo,
               the tabs and the card titles start on one line and the buttons, As of and ⤢ end on one (owner 2026-11-25) */}
           <div className="relative">
-          {/* a phone: ☰, the logo and the theme button must share one row at 375 px, so the side padding and the gap are
-              smaller there; its rows bring their own gap above (a folded row would still take the navbar's row gap) */}
-          <header className="flex flex-wrap items-center gap-x-1 gap-y-0 rounded-2xl border border-slate-200 bg-white px-4 py-2 dark:border-slate-700 dark:bg-slate-900 sm:gap-x-5 sm:gap-y-2 sm:px-6">
+          {/* a phone: ☰, the logo and the theme button must share one row at 375 px, so the side padding (the phone inset) and
+              the gap are smaller there; its rows bring their own gap above (a folded row would still take the navbar's row gap) */}
+          <header className="flex flex-wrap items-center gap-x-1 gap-y-0 rounded-2xl border border-slate-200 bg-white px-[var(--panel-pad-x)] py-2 dark:border-slate-700 dark:bg-slate-900 sm:gap-x-5 sm:gap-y-2">
             {/* a phone (owner 2026-11-27): ☰, the logo, the theme button; the icon buttons wait folded under them */}
             {/* ✕ of the phone menu closes the open panel too (owner 2026-12-04: Settings opened from the menu had no other way to close on a phone) */}
             <MenuToggle open={menuOpen} onToggle={() => { if (menuOpen && showSettings) closeSettings(); setMenuOpen(!menuOpen); }} label={menuOpen ? t('Hide the buttons') : t('Show the buttons')} />
@@ -344,7 +344,7 @@ export function App() {
             <div ref={tabsBox} className={`tabs-fade ${Z.tabs} bg-slate-100 dark:bg-slate-950 lg:pt-6 ${flow ? 'relative' : 'sticky top-0'} ${flat ? 'pt-2' : 'pt-4'}`} data-tabs-wrap>
             {/* squashed above the scrolled Positions rows: the line of the pages in place of the panel */}
             {flat && <TabLine tabs={tabList} open={open} name={tabName} onPick={(tab) => (tab === open ? setHeld(true) : pick(tab))} />}
-            <div className={`flex-wrap items-center justify-between gap-x-6 gap-y-1 rounded-2xl border border-slate-200 bg-white px-6 py-2 dark:border-slate-700 dark:bg-slate-900 ${flat ? 'hidden' : 'flex'}`} data-tabs-panel>
+            <div className={`flex-wrap items-center justify-between gap-x-6 gap-y-1 rounded-2xl border border-slate-200 bg-white px-[var(--panel-pad-x)] py-2 dark:border-slate-700 dark:bg-slate-900 ${flat ? 'hidden' : 'flex'}`} data-tabs-panel>
               {/* 🔍 Screens stands after Summary and the merge switch after the word Positions (owner 2026-12-14; merge stood
                   before it since 2026-11-27), both outside the tablist in the code: a tablist holds only tabs and its arrow keys
                   move between them (the tablist leaves no box, so all lie in one row and `order` places them, app/tab-order.ts);

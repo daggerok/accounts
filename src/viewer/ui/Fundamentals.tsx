@@ -18,6 +18,7 @@ import { MultiPills } from './MultiPills';
 import { TipLink } from './TipLink';
 import { useWidth } from './useWidth';
 import { useWidths } from './useWidths';
+import { PHONE_QUERY, useMedia } from './useMedia';
 import { Pills, PLATE } from './Pills';
 import { Switch } from './Switch';
 import { CORNER_BUTTON, ExpandIcon, ResetIcon, ShrinkIcon } from './icons';
@@ -71,6 +72,7 @@ function FundamentalsWindow({ p, open, said, title, from, onClose }: { p: Charte
   const [move, setMove] = useState<ScrollMove>({ to: pr.fundamentalsView, why: 'pill', n: 0 });
   const go = (to: FundView, why: ScrollWhy): void => { setMove((m) => ({ to, why, n: m.n + 1 })); setPrefs({ fundamentalsView: to }); };
   const [charts, chartsWidth] = useWidth<HTMLElement>();
+  const phone = useMedia(PHONE_QUERY);
   // the words only while they fit on the title's line (owner 2026-12-03: "if we make window smaller we should start seeing
   // M W D", then "you started shortener too early", "lets start short charts M W D first, then F and C"): every look of the
   // controls is measured in an invisible copy, the ticker as drawn, the head is as wide as the charts or the page under it
@@ -198,11 +200,11 @@ function FundamentalsWindow({ p, open, said, title, from, onClose }: { p: Charte
   // the width of the switches in each look, measured in invisible copies after the name's (none while the page has said none)
   const rightLooks = sw.switches ? looks.slice(2 * CHART_HEAD_STEPS + 1, 3 * CHART_HEAD_STEPS + 1) : [];
   const pageLooks = looks.slice(CHART_HEAD_STEPS, 2 * CHART_HEAD_STEPS);
-  const pageFit = centredFit(chartsWidth, headingWidth, nameWidth, pageLooks, strip.length > 0 ? TOOLS_GAP + STRIP_LEAST : 0, undefined, rightLooks);
-  const fit = chart ? centredFit(chartsWidth, headingWidth, nameWidth, mine, 0) : pageFit;
+  const pageFit = centredFit(chartsWidth, headingWidth, nameWidth, pageLooks, strip.length > 0 ? TOOLS_GAP + STRIP_LEAST : 0, undefined, rightLooks, phone);
+  const fit = chart ? centredFit(chartsWidth, headingWidth, nameWidth, mine, 0, undefined, [], phone) : pageFit;
   // who draws the switches: the head when the whole head fits with them (pageFit.end), else the page's own row; before the page
   // has said its switches, the head claims them when it is wide enough that they probably fit
-  const wantSwitches = sw.switches ? pageFit.end : chartsWidth >= HEAD_OWN_LINE;
+  const wantSwitches = sw.switches ? pageFit.end : !phone && chartsWidth >= HEAD_OWN_LINE;
   useEffect(() => setClaim(wantSwitches), [wantSwitches]);
   const look = chartHeadLook(fit.step, chart);
   // the controls of the view shown, never both (owner 2026-12-09): the chart's, or the sections of the ticker page on one

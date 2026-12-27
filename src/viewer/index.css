@@ -56,6 +56,9 @@
 :root { --muted: var(--color-slate-500); }
 /* the panel head's one set of sizes (owner 2026-12-15: "why should be reusing css variables everywhere"): the icon button box, the head's side and top padding; .tb, .panel-head and the SlidePanel title row all read them, so every panel head is the Settings head */
 :root { --tb-size: 2.25rem; --panel-pad-x: 1.5rem; --panel-pad-y: .75rem; --screen-btn: 1.75rem; --screen-gap: .5rem; --screen-title-x: calc(var(--panel-pad-x) + 2 * var(--screen-btn) + 2 * var(--screen-gap)); }
+/* --panel-pad-x is the one side inset of the cards, the tabs panel, the navbar and the panels: 16 px on a phone, where
+   24 took the room the numbers miss (owner 2026-12-26), 24 px from Tailwind sm up (app/head-fit.ts, ui/useMedia.ts) */
+@media (max-width:639.98px){:root{--panel-pad-x:1rem}}
 :root.dark { --muted: var(--color-slate-400); }
 
 
@@ -310,7 +313,7 @@ html :is([title]:not([title=""]),[data-tips]):not(.tb,[data-chart]) :not(.tb,.se
 /* cards */
 .dark .acct-tab:hover{background:#1e293b}
 .dark .acct-tab.on{border-color:#e2e8f0;background:#0f172a}
-.card{border-radius:1rem;border:1px solid #e2e8f0;background:#fff;padding:1.25rem 1.5rem;min-width:0}
+.card{border-radius:1rem;border:1px solid #e2e8f0;background:#fff;padding:1.25rem var(--panel-pad-x);min-width:0}
 .dark .card{border-color:#334155;background:#0f172a}
 /* new numbers arrived: three soft glows of the border in the brand colour (app/pulse.ts, owner 2026-12-01) */
 @keyframes card-pulse{0%,100%{box-shadow:0 0 0 0 transparent}45%{box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 55%,transparent),0 0 18px color-mix(in srgb,var(--brand) 30%,transparent)}}
@@ -365,14 +368,14 @@ html :is([title]:not([title=""]),[data-tips]):not(.tb,[data-chart]) :not(.tb,.se
 .pos-table th:first-child,.pos-table td:first-child{text-align:left;position:sticky;left:0;z-index:2}
 .pos-table td:first-child{background:inherit}
 .pos-table td{padding:.4rem .5rem;border-bottom:1px solid #f1f5f9;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-/* the edge cells sit 24 px (the card padding) from the box edge, like everything else on the page; after the filter row rule */
-.pos-table tr>th:first-child,.pos-table tr>td:first-child{padding-left:1.5rem}
-.pos-table tr>th:last-child,.pos-table tr>td:last-child{padding-right:1.5rem}
+/* the edge cells sit the card's side inset (--panel-pad-x) from the box edge, like everything else on the page; after the filter row rule */
+.pos-table tr>th:first-child,.pos-table tr>td:first-child{padding-left:var(--panel-pad-x)}
+.pos-table tr>th:last-child,.pos-table tr>td:last-child{padding-right:var(--panel-pad-x)}
 .pos-table tr.pos-spacer td{padding:0;border:0}
 /* a position bought or sold today (owner 2026-12-19): a light fill in the theme colour, opaque so the pinned first cell hides what scrolls under it; never green or red, those mean profit and loss */
 .pos-table tr.traded-today>td{background:color-mix(in srgb,var(--brand) 13%,var(--card-bg))}
 /* an account's name stays at the left edge while its row scrolls sideways (the cell spans the whole table) */
-.pos-table .acct-name{position:sticky;left:1.5rem;display:inline-block}
+.pos-table .acct-name{position:sticky;left:var(--panel-pad-x);display:inline-block}
 /* a clipping cell would be the box the name sticks in: this one must not clip */
 .pos-table tr.acct-row td{overflow:visible}
 /* the account's total in its header row: the cells are the total cells of the table, the name cell clips like any first cell
