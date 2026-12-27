@@ -54,6 +54,7 @@ import { lang, t } from '../app/i18n';
 import { maskAccount, pct, qty, signedUsd, siteDate, usd, usd0 } from '../app/format';
 import { TickerButton } from './TickerButton';
 import { memoWords } from './memoWords';
+import { PayoutLines } from './PayoutLines';
 
 // the Income tiles' and chips' words: received this month / the month's total
 const INCOME_NAME = (): Partial<Record<Span, string>> => ({ MTD: t('MTD / M'), QTD: t('QTD / Q'), YTD: t('YTD / Y') });
@@ -134,7 +135,7 @@ export const Summary = memoWords(function Summary({ ds, accounts, title, titleHi
   // how each ticker's dividends were taxed this year, and the year's dollars of the shown accounts (shared/tax.ts)
   // the word after a ticker, the same rule as the ⤢ table's Qualified column (useSymbolTax)
   const symbolTaxOf = useSymbolTax(accounts, ps);
-  const taxTag = (p: Parameters<typeof symbolTaxOf>[0]) => <QualifiedTag {...symbolTaxOf(p)} className="ml-2" />;
+  const taxTag = (p: Parameters<typeof symbolTaxOf>[0]) => <QualifiedTag {...symbolTaxOf(p)} />;
   const [divsBox, divsN] = useFitRows(8, past ? pastRows.length : earn ? earns.length : divs.length, 1, `${pr.dividendsWhen}-${pr.dividendsWindow}-${pr.dividendsPastWindow}-${pr.dividendsOf}-${past ? pastRows.length : earn ? earns.length : divs.length}`, 3);
   // Fidelity's annual estimate: the accounts' own for All (cash interest in it), the positions' sum for Funds or Stocks
   const { Y: incY, Q: incQ, M: incM, medians } = useMemo(() => incomeView(txns, accounts, ps, pr.incomeOf, today), [txns, accounts, ps, pr.incomeOf, today]);
@@ -219,8 +220,8 @@ export const Summary = memoWords(function Summary({ ds, accounts, title, titleHi
               <div key={p.symbol} className="flex items-center justify-between gap-3 py-1.5 text-sm" data-fit-row>
                 {/* the ticker with its yield a year and payments a year (owner 2026-11-27: "AU 5.59% / 4"), both dates on the line
                     under it (owner 2026-11-24) */}
-                <div className="min-w-0"><div><span className="font-semibold"><TickerButton symbol={p.symbol} p={p} /></span>{yieldNote(p) && <span className="num ml-2 text-xs text-muted" title={t('Yield a year / payments a year')} data-yield-note>{yieldNote(p)}</span>}{taxTag(p)}</div><div className="text-xs text-muted">{t('ex date: {ex} pay date: {pay}', { ex: siteDate(p.exDate), pay: siteDate(p.payDate) })}</div></div>
-                <div className="text-right">
+                <PayoutLines ticker={<TickerButton symbol={p.symbol} p={p} />} note={yieldNote(p)} tag={taxTag(p)} ex={p.exDate} pay={p.payDate} />
+                <div className="whitespace-nowrap text-right">
                   <div className="num font-medium">{p.payout !== undefined ? usd(p.payout) : p.paymentFrequency ?? ''}</div>
                   {p.dividendAmount !== undefined && <div className="num text-xs text-muted">{t('{shares} × {amount}', { amount: usd(p.dividendAmount), shares: qty(p.shares) })}</div>}
                 </div>

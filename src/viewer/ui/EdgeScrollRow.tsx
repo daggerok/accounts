@@ -26,8 +26,12 @@ function EdgeButton({ dir, label, show, onClick }: { dir: 1 | -1; label: string;
 
 // `storeKey`: the scroll position is kept in localStorage and put back after a reload (owner 2026-11-24), once the strip
 // is wide enough to take it (the data may come a moment later)
+/** The `revealKey` of the page tabs: the open page and every name. A tab added in front when its data arrives, or another
+ * language, moves the open tab, so it is brought into view again; nothing else does, the user's own scroll stays */
+export const tabsRevealKey = (open: string | null, names: readonly string[]): string => [open ?? '', ...names].join('\n');
+
 // `reveal`: the chip to keep in view (the chosen period of a row that starts far from it); `revealKey` changes when
-// another chip is chosen. At once when the row appears, gliding afterwards
+// another chip is chosen or the chips themselves change. At once when the row appears, gliding afterwards
 export function EdgeScrollRow({ prevLabel, nextLabel, items, label, storeKey, reveal, revealKey, className = '', children }: { prevLabel: string; nextLabel: string; items: string; label: string; storeKey?: string; reveal?: string; revealKey?: string; className?: string; children: React.ReactNode }) {
   const rowRef = useRef<HTMLElement>(null);
   const [edges, setEdges] = useState<ScrollEdges>(NO_EDGES);
@@ -74,15 +78,22 @@ export function EdgeScrollRow({ prevLabel, nextLabel, items, label, storeKey, re
   useLayoutEffect(() => {
     const row = rowRef.current;
     const chip = reveal && row ? row.querySelector(reveal) : null;
-    if (!row || !chip) return;
-    const box = row.getBoundingClientRect();
-    const r = chip.getBoundingClientRect();
-    const target = revealTarget({ left: r.left - box.left + row.scrollLeft, right: r.right - box.left + row.scrollLeft }, row.scrollLeft, row.clientWidth, row.scrollWidth, EDGE_FADE_PX + ARROW_PX);
-    if (target !== null) {
-      if (shown.current) row.scrollTo({ left: target, behavior: 'smooth' });
-      else row.scrollLeft = target;
-    }
+    if (!row || !chip) return undefined;
+    const glide = shown.current;
     shown.current = true;
+    const bring = () => {
+      const box = row.getBoundingClientRect();
+      const r = chip.getBoundingClientRect();
+      const target = revealTarget({ left: r.left - box.left + row.scrollLeft, right: r.right - box.left + row.scrollLeft }, row.scrollLeft, row.clientWidth, row.scrollWidth, EDGE_FADE_PX + ARROW_PX);
+      if (target === null) return;
+      if (glide) row.scrollTo({ left: target, behavior: 'smooth' });
+      else row.scrollLeft = target;
+    };
+    bring();
+    // the web font may come after this and widen the names (9 px over the 15 tabs): bring it once more then
+    let live = true;
+    if (document.fonts?.status === 'loading') void document.fonts.ready.then(() => { if (live) bring(); });
+    return () => { live = false; };
   }, [reveal, revealKey]);
   const step = useCallback((dir: 1 | -1) => {
     const row = rowRef.current;

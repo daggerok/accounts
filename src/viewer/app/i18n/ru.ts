@@ -224,7 +224,8 @@ export const RU: Record<string, string> = {
   'to buy so every listed dividend reinvests': 'докупить, чтобы реинвестировались все выплаты из списка',
   'Near its 52-week high': 'Около 52-недельного максимума',
   'Near its 52-week low': 'Около 52-недельного минимума',
-  'ex date: {ex} pay date: {pay}': 'экс-дата: {ex} выплата: {pay}',
+  'ex date: {ex}': 'экс-дата: {ex}',
+  'pay date: {pay}': 'выплата: {pay}',
   '{shares} × {amount}': '{shares} × {amount}',
   'No ex-dividend dates until {date}': 'До {date} экс-дивидендных дат нет',
   'Near a 52-week high or low': 'Рядом с 52-недельным максимумом или минимумом',
@@ -1270,6 +1271,7 @@ export const RU: Record<string, string> = {
   'Found in the account: {n}': 'Найдено в счёте: {n}',
   // Positions bought or sold today (ui/TradeChips.tsx, ui/PositionsHeadCard.tsx)
   'Last trading day': 'Последний торговый день',
+  'Last day': 'Последний день',
   '{symbol}: traded on {date}': '{symbol}: сделки {date}',
   'Bought: {n} shares': 'Куплено: {n} шт.',
   'Sold: {n} shares': 'Продано: {n} шт.',

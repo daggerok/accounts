@@ -9,7 +9,7 @@ export function DivStat({ label, value, sub, change, name, className = 'min-w-0'
   return (
     <div className={className} data-div-stat={name}>
       {label !== undefined && <div className="text-xs text-muted">{label}</div>}
-      <div className="num text-2xl font-semibold">{value}</div>
+      <div className="num text-lg font-semibold sm:text-2xl">{value}</div>
       {change !== undefined && <div className={`num text-xs ${tone(change)}`} title={t('Against the same span a year or a month earlier; "--" while the transactions history does not reach that far back')}>{signedPct(change)}</div>}
       {sub !== undefined && <div className="text-xs text-muted">{sub}</div>}
     </div>

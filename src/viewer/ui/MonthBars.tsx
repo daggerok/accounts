@@ -5,7 +5,8 @@ import { useStore } from './useStore';
 
 // Vertical bars, one per month (rules/reusable-components.md): the future payments and the dividends received draw them.
 // A bar's height is its share of the tallest; a month with nothing is a hairline; the title and the column tell the dollars
-const monthName = (month: string, l: string): string => new Intl.DateTimeFormat(l, { month: 'short', timeZone: 'UTC' }).format(new Date(`${month}-01T00:00:00Z`));
+// three letters without a dot: the Russian short names run to five letters ("февр.", "сент.") and ran into each other on a phone
+export const monthName = (month: string, l: string): string => new Intl.DateTimeFormat(l, { month: 'short', timeZone: 'UTC' }).format(new Date(`${month}-01T00:00:00Z`)).slice(0, 3);
 
 /** `parts`: the bar split into stacked segments from the bottom (the Dividend calendar: received, declared, estimated), their dollars add up to `usd` */
 export interface MonthBar { month: string; usd: number; parts?: ReadonlyArray<{ key: string; usd: number; className: string }> }
