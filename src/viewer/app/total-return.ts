@@ -193,6 +193,30 @@ export function trCloseOn(store: ClosesStore | null, index: Map<string, Txn[]>):
   return Object.assign(on, { trusted, index: trSeries(store, BENCHMARK) });
 }
 
+/**
+ * Rule P-A, the pairs of share moves between two accounts: oldest first, each move not yet paired takes the first later
+ * one that is not paired, is in another account, moves the same shares the other way and is at most TR_PAIR_DAYS days
+ * later. `dq`: trDq of the row. Both sides are in the map. Also Invested (app/invested.ts)
+ */
+export function trPairs<R extends { t: Txn; dq: number }>(rows: readonly R[]): Map<R, R> {
+  const moves = oldestFirst(rows, (r) => r.t.date);
+  const mate = new Map<R, R>();
+  moves.forEach((a, i) => {
+    if (mate.has(a)) return;
+    for (let j = i + 1; j < moves.length; j++) {
+      const b = moves[j]!;
+      if (dayGap(a.t.date, b.t.date) > TR_PAIR_DAYS) break;
+      if (mate.has(b) || b.t.account === a.t.account || trKey(b.t) !== trKey(a.t) || Math.abs(a.dq + b.dq) >= ZERO) continue;
+      mate.set(a, b);
+      mate.set(b, a);
+      break;
+    }
+  });
+  return mate;
+}
+/** the day both sides of a pair are priced at: the earlier one */
+export const trPairDay = (a: { t: Txn }, b: { t: Txn }): string => (a.t.date < b.t.date ? a.t.date : b.t.date);
+
 /** the rows of a ticker in a scope: those of `accounts`, dated on or before `today`; `all` holds the ticker's rows of
  *  EVERY account, the pairs of inkind rows (section 3.1) are found over all of them; a pair with both sides in the
  *  scope is dropped; an inkind row whose partner is outside it gets `pairDay`, the earlier day of the pair; an inkind
@@ -208,26 +232,13 @@ export function trLedger(all: readonly Txn[] | undefined, accounts: ReadonlySet<
     if (kind === 'none') return;
     rows.push({ t, kind, dq: kind === 'income' ? 0 : trDq(t) });
   });
-  // 2. rule P-A over the inkind rows of every account: each row not yet paired takes the first later row that is not
-  // paired, is in another account, moves the same shares the other way and is at most TR_PAIR_DAYS days later
-  const moves = oldestFirst(rows.filter((r) => r.kind === 'inkind'), (r) => r.t.date);
-  const mate = new Map<TrRow, TrRow>();
-  moves.forEach((a, i) => {
-    if (mate.has(a)) return;
-    for (let j = i + 1; j < moves.length; j++) {
-      const b = moves[j]!;
-      if (dayGap(a.t.date, b.t.date) > TR_PAIR_DAYS) break;
-      if (mate.has(b) || b.t.account === a.t.account || trKey(b.t) !== trKey(a.t) || Math.abs(a.dq + b.dq) >= ZERO) continue;
-      mate.set(a, b);
-      mate.set(b, a);
-      break;
-    }
-  });
+  // 2. rule P-A over the inkind rows of every account
+  const mate = trPairs(rows.filter((r) => r.kind === 'inkind'));
   // 3. no groups: rule P-B is not built (plan section 6.3, D2). 4. the rows of the scope, a pair inside it dropped
   const scoped = rows.filter((r) => accounts.has(r.t.account)).reduce<TrRow[]>((out, r) => {
     const other = mate.get(r);
     if (!other) out.push(r);
-    else if (!accounts.has(other.t.account)) out.push({ ...r, pairDay: r.t.date < other.t.date ? r.t.date : other.t.date });
+    else if (!accounts.has(other.t.account)) out.push({ ...r, pairDay: trPairDay(r, other) });
     return out;
   }, []);
   // 5. the mergers: carried or fresh (plan tr-mergers-link section 4.3)

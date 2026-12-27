@@ -159,3 +159,30 @@ test('a priced transfer after the last daily balance is counted; an unpriced one
   expect(suspectRows(SHARES_HISTORY, ['A'], rows, closeOf)).toEqual([rows[1]!]);
   expect(suspectRows(SHARES_HISTORY, ['A'], rows)).toEqual(rows);
 });
+
+// 100.00 on Mar 2, 101.00 on Mar 4: the day of the close shows in the value
+const byDay: CloseOf = (symbol, day) => (symbol !== 'X' ? null : day < '2026-03-04' ? 100.125 : 101);
+const flat = [{ date: '2026-02-27', value: 1000 }, { date: '2026-04-01', value: 1000 }];
+const PAIR_HISTORY = { A: flat, B: flat };
+const inB = (date: string, qty: number): Txn => ({ ...shares(date, qty), account: 'B' });
+const moved = (rows: Txn[], accounts = ['A', 'B'], at: CloseOf = byDay) => moneyMoves(PAIR_HISTORY, accounts, rows, at).filter((m) => m.kind === 'shares');
+
+test('a transfer between two accounts takes the earlier day on both sides and nets to 0.00, also seen from one account', () => {
+  const rows = [out('2026-03-02', 1), inB('2026-03-04', 1)];
+  expect(moved(rows).map((m) => [m.account, m.date, m.amount, m.price])).toEqual([['A', '2026-03-02', -100.13, 100.125], ['B', '2026-03-04', 100.13, 100.125]]);
+  expect(invested(moved(rows), null, ...ALL).total).toBe(0);
+  expect(moved(rows, ['B']).map((m) => m.amount)).toEqual([100.13]);
+  expect(moved(rows, ['A']).map((m) => m.amount)).toEqual([-100.13]);
+});
+
+test('two equal transfers of one day pair one to one; an unpaired row keeps its own day', () => {
+  const rows = [out('2026-03-02', 1), out('2026-03-02', 1), inB('2026-03-04', 1), inB('2026-03-04', 1), inB('2026-03-04', 1)];
+  expect(moved(rows).map((m) => m.amount)).toEqual([-100.13, -100.13, 100.13, 100.13, 101]);
+  // more than 3 days apart, or in the same account: no pair
+  expect(moved([out('2026-03-02', 1), inB('2026-03-06', 1)]).map((m) => m.amount)).toEqual([-100.13, 101]);
+});
+
+test('a pair with no close on its day is estimated on both sides', () => {
+  const rows = [out('2026-03-02', 1), inB('2026-03-04', 1)];
+  expect(moved(rows, ['A', 'B'], (_, day) => (day === '2026-03-02' ? null : 101)).map((m) => [m.account, m.exact])).toEqual([['A', false], ['B', false]]);
+});

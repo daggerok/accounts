@@ -1325,7 +1325,7 @@ export const RU: Record<string, string> = {
   'IRA contribution': 'Взнос в IRA',
   'Cash between accounts': 'Деньги между счетами',
   'How many shares moved, minus = out; empty for money and for an estimate': 'Сколько бумаг переведено, минус = ушли; пусто у денег и у оценки',
-  'What one share counts for: its closing price on the day it moved, in the shares of that day. Example: 10 shares at $50.00 count as $500.00': 'По сколько считается одна бумага: цена закрытия в день перевода, в акциях того дня. Пример: 10 бумаг по $50.00 считаются как $500.00',
+  'What one share counts for: its closing price on the day it moved, in the shares of that day; between two of your accounts both sides take the earlier day. Example: 10 shares at $50.00 count as $500.00': 'По сколько считается одна бумага: цена закрытия в день перевода, в акциях того дня; при переводе между своими счетами обе стороны берут более ранний день. Пример: 10 бумаг по $50.00 считаются как $500.00',
   'Fidelity gives no dollars for a share transfer, so the shares are counted at their closing price of the day they moved. Example: 10 shares that closed at $50.00 count as $500.00': 'Долларов у перевода бумаг Fidelity не даёт, поэтому они считаются по цене закрытия в день перевода. Пример: 10 бумаг с закрытием $50.00 считаются как $500.00',
   'Shares moved': 'Перевод бумаг',
   'Not counted': 'Не учтено',

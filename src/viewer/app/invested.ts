@@ -8,7 +8,7 @@ import type { Account } from '../../shared/model';
 import { perfOf, type Performance } from '../../shared/performance';
 import type { Txn } from '../../shared/transactions';
 import { sumUsd } from './series';
-import { trSplitFactor, trSplits, trSymbol, type TrSplit } from './total-return';
+import { trDq, trPairDay, trPairs, trSplitFactor, trSplits, trSymbol, type TrSplit } from './total-return';
 
 export type MoveKind = 'opening' | 'bank' | 'ira' | 'cash' | 'shares';
 export interface Move {
@@ -68,23 +68,29 @@ export interface SharePrice { qty: number; price: number; amount: number }
 /**
  * What a share transfer is worth: its shares (minus = out) times the close of the transfer day. The stored closes are
  * split-adjusted and the row's shares are not, so a later split of the ticker is undone by its ratio (app/total-return.ts
- * trSplits). Null without a close, or when the ratio of a later split cannot be worked out: the estimate counts the row
+ * trSplits). The two sides of a transfer between two accounts (app/total-return.ts trPairs, over `rows` of every
+ * account, shown or not) both take the earlier day, so they net to $0. Null without a close, or when the ratio of a later
+ * split cannot be worked out: the estimate counts the row
  */
 export function sharePrices(rows: readonly Txn[], closeOf: CloseOf | undefined): (t: Txn) => SharePrice | null {
   const splits = new Map<string, TrSplit[]>();
+  const pairDay = new Map<Txn, string>();
+  trPairs(rows.filter(isShareTransfer).map((t) => ({ t, dq: trDq(t) }))).forEach((b, a) => pairDay.set(a.t, trPairDay(a, b)));
   return (t) => {
     const symbol = trSymbol(t.symbol);
-    const close = closeOf && symbol && isShareTransfer(t) ? closeOf(symbol, t.date) : null;
+    const day = pairDay.get(t) ?? t.date;
+    const close = closeOf && symbol && isShareTransfer(t) ? closeOf(symbol, day) : null;
     if (close === null) return null;
     // a split row that takes shares away (a reverse split) has no proven ratio
-    if (rows.some((r) => !r.cancelled && r.date > t.date && r.cat === 'IA' && r.sub === 'DS' && r.mnemonic === 'DST' && r.net === 0 && r.qty <= 0 && trSymbol(r.symbol) === symbol)) return null;
+    if (rows.some((r) => !r.cancelled && r.date > day && r.cat === 'IA' && r.sub === 'DS' && r.mnemonic === 'DST' && r.net === 0 && r.qty <= 0 && trSymbol(r.symbol) === symbol)) return null;
     let all = splits.get(symbol);
     if (!all) { all = trSplits(rows, symbol, '9999-12-31'); splits.set(symbol, all); }
-    const factor = trSplitFactor(all, t.date);
+    const factor = trSplitFactor(all, day);
     if (!(factor > 0)) return null;
     const qty = (t.sub === 'SL' ? -1 : 1) * Math.abs(t.qty);
     const price = close * factor;
-    return { qty, price, amount: Math.round(qty * price * 100) / 100 };
+    // rounded before the sign: Math.round is not symmetric at half a cent, and a pair must net to $0
+    return { qty, price, amount: (Math.sign(qty) * Math.round(Math.abs(qty) * price * 100)) / 100 };
   };
 }
 
