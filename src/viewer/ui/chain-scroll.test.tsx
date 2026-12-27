@@ -12,11 +12,11 @@ beforeAll(() => {
 });
 afterAll(() => GlobalRegistrator.unregister());
 
-async function click(flow: boolean) {
+async function click(flow: boolean, first: Page = 'summary', reduce = true) {
   const { act, createElement: h, useRef } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { useChainScroll } = await import('./useChainScroll');
-  window.matchMedia = ((q: string) => ({ matches: q.indexOf('reduce') >= 0, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+  window.matchMedia = ((q: string) => ({ matches: reduce && q.indexOf('reduce') >= 0, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
   const tall = (el: HTMLElement | null, top: number, height: number) => { if (el) el.getBoundingClientRect = () => ({ top, height, bottom: top + height }) as DOMRect; };
   const visible: Page[] = ['summary', 'metrics'];
   function App({ page }: { page: Page }) {
@@ -29,8 +29,8 @@ async function click(flow: boolean) {
   }
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
-  await act(async () => root.render(h(App, { page: 'summary' })));
-  await act(async () => root.render(h(App, { page: 'metrics' })));
+  await act(async () => root.render(h(App, { page: first })));
+  if (first !== 'metrics') await act(async () => root.render(h(App, { page: 'metrics' })));
   const at = { page: document.querySelector('[data-page]')!.scrollTop, box: document.querySelector('[data-scroll]')!.scrollTop };
   await act(async () => root.unmount());
   return at;
@@ -41,4 +41,7 @@ test('on a phone the whole page box scrolls: the part stops one gutter under the
 });
 test('on a wide screen the box of the cards scrolls: one gutter under the sticky tabs', async () => {
   expect(await click(false)).toEqual({ page: 0, box: 1100 - (100 + 80 + 16) });
+});
+test('an address the app opens on is stood on in the first draw, with no glide', async () => {
+  expect(await click(true, 'metrics', false)).toEqual({ page: 1100 - 30 - 16, box: 0 });
 });

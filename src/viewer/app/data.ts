@@ -253,14 +253,22 @@ export function startData(): void {
       default: break; // logins (app/logins.ts) and the sheets signal (app/google.ts) have their own listeners
     }
   });
+  // a copy that cannot be shown must not hold the others back
+  const show = (json: string | null | undefined, empty: boolean, take: (json: string) => unknown): void => { if (json && empty) try { take(json); } catch { /* no cache */ } };
+  // the copies that decide which parts and tabs there are, read first and shown together: one by one they drew the page in
+  // steps (the 401k alone, then the accounts, then Taxes), so an address of Taxes showed Summary first and the navbar grew
+  // under the reader. The transactions, the closes and the dividend history decide none of that and are the big ones, so the
+  // first draw does not wait for them
   const restore = Promise.all([
-    cacheGet(CACHE_KEY).then((json) => { if (json && !dataset.get().ds) accept(json, 'cache'); }),
-    cacheGet(TXNS_CACHE_KEY).then((json) => { if (json && !transactions.get()) acceptTxns(json, true); }),
-    cacheGet(ADP_CACHE_KEY).then((json) => { if (json && !adpHistory.get()) acceptAdp(json, true); }),
-    cacheGet(WORKFORCE_CACHE_KEY).then((json) => { if (json && !workforce.get()) acceptWorkforce(json, true); }),
-    cacheGet(CLOSES_CACHE_KEY).then((json) => { if (json && !closes.get()) acceptCloses(json, true); }),
-    cacheGet(REALIZED_CACHE_KEY).then((json) => { if (json && !realized.get()) acceptRealized(json, true); }),
-    cacheGet(DIVIDEND_HISTORY_CACHE_KEY).then((json) => { if (json && !dividendHistory.get()) acceptDividendHistory(json, true); }),
+    Promise.all([CACHE_KEY, ADP_CACHE_KEY, WORKFORCE_CACHE_KEY, REALIZED_CACHE_KEY].map(cacheGet)).then(([data, adp, wf, closed]) => {
+      show(data, !dataset.get().ds, (json) => accept(json, 'cache'));
+      show(adp, !adpHistory.get(), (json) => acceptAdp(json, true));
+      show(wf, !workforce.get(), (json) => acceptWorkforce(json, true));
+      show(closed, !realized.get(), (json) => acceptRealized(json, true));
+    }),
+    cacheGet(TXNS_CACHE_KEY).then((json) => show(json, !transactions.get(), (x) => acceptTxns(x, true))),
+    cacheGet(CLOSES_CACHE_KEY).then((json) => show(json, !closes.get(), (x) => acceptCloses(x, true))),
+    cacheGet(DIVIDEND_HISTORY_CACHE_KEY).then((json) => show(json, !dividendHistory.get(), (x) => acceptDividendHistory(x, true))),
   ]).then(() => undefined, () => undefined);
   // an IndexedDB that never answers must not hold the Google connection: after RESTORE_WAIT_MS it goes on without the cache
   restored = Promise.race([restore, new Promise<void>((resolve) => { setTimeout(resolve, RESTORE_WAIT_MS); })]);

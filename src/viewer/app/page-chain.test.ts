@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { describe, expect, test } from 'bun:test';
-import { activePart, CHAIN, chainOf, easeOut, summarySwitchSlot, TAB_SCROLL_MS } from './page-chain';
+import { activePart, CHAIN, chainOf, easeOut, HOLD_MS, isLate, jumpKind, summarySwitchSlot, TAB_SCROLL_MS } from './page-chain';
 
 describe('chainOf', () => {
   test('the chain is Summary, Metrics, Categories, Growth, Top dividend stocks, Dividends, Calendar and Taxes', () => expect(CHAIN).toEqual(['summary', 'metrics', 'categories', 'growth', 'rating', 'dividends', 'calendar', 'taxes']));
@@ -63,5 +63,26 @@ describe('summarySwitchSlot', () => {
     expect(summarySwitchSlot('positions', visible)).toBe('none');
     expect(summarySwitchSlot('metrics', ['metrics', 'taxes'])).toBe('none');
     expect(summarySwitchSlot(null, visible)).toBe('none');
+  });
+});
+
+describe('jumpKind: how the page gets to the part asked for', () => {
+  const tab = { fresh: false, late: false, scrolled: true, still: false };
+  test('a tab glides, from the top of the page too', () => {
+    expect(jumpKind(tab)).toBe('glide');
+    expect(jumpKind({ ...tab, scrolled: false })).toBe('glide');
+  });
+  test('an address the page opens on is stood on at once', () => expect(jumpKind({ ...tab, fresh: true, scrolled: false })).toBe('atOnce'));
+  test('nothing glides under reduced motion', () => expect(jumpKind({ ...tab, still: true })).toBe('atOnce'));
+  test('a part that comes late is stood on at once, but a reader who scrolls already stays', () => {
+    expect(jumpKind({ ...tab, late: true, scrolled: false })).toBe('atOnce');
+    expect(jumpKind({ ...tab, late: true })).toBe('stay');
+    expect(jumpKind({ ...tab, late: true, still: true })).toBe('stay');
+  });
+  test('late: not among the parts drawn so far, while the page still opens', () => {
+    expect(isLate('taxes', ['summary', 'metrics'], 100)).toBe(true);
+    expect(isLate('metrics', ['summary', 'metrics'], 100)).toBe(false);
+    expect(isLate('taxes', ['summary', 'metrics'], HOLD_MS)).toBe(false);
+    expect(isLate('taxes', [], 100)).toBe(false);
   });
 });
