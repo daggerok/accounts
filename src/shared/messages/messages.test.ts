@@ -28,7 +28,7 @@ test('the reason of a failure keeps the words of Google and of the owner', () =>
 });
 
 // words that are the same in Russian: names of sites, pages, tabs, fields and buttons, formats
-const SAME = /https?:\S+|\b(Fidelity|mykplan|ADP|Workforce|Google|Sheets|Identity|Services|OAuth|Client|URL|JSON|JSONP|Chrome|Mac|Tampermonkey|GM_addElement|Positions|Closed positions|accounts|window\.\S+|x-csrf-token|HTTP|GET|POST|Sector|Ex-date|Dist\. yield|Myself|Pay|Tax|Statements|val|disp|value|date|number|html|api|id|as of|Pending activity|(cost basis|proceeds) per share|fix in|Symbol|yield)\b|"[^"]*"|\{[^}]*\}|\b\w+[._]\w+|\b[a-z]+[A-Z]\w*/g;
+const SAME = /https?:\S+|\b(Fidelity|mykplan|ADP|Workforce|Google|Sheets|Identity|Services|OAuth|Client|URL|PDF|JSON|JSONP|Chrome|Mac|Tampermonkey|GM_addElement|Positions|Closed positions|accounts|window\.\S+|x-csrf-token|HTTP|GET|POST|Sector|Ex-date|Dist\. yield|Myself|Pay|Tax|Statements|val|disp|value|date|number|html|api|id|as of|Pending activity|(cost basis|proceeds) per share|fix in|Symbol|yield)\b|"[^"]*"|\{[^}]*\}|\b\w+[._]\w+|\b[a-z]+[A-Z]\w*/g;
 const SHARED = ['parse.ts', 'realized.ts', 'dividend-history.ts', 'chart.ts', 'beta.ts', 'transactions.ts', 'tax-summary.ts', 'tax.ts', 'contract.ts', 'adp/mykplan.ts', 'adp/workforce.ts', 'sheets/client.ts', 'sheets/gis.ts', 'sheets/sync.ts'];
 
 test('every line the script and the readers can make has its Russian one', () => {

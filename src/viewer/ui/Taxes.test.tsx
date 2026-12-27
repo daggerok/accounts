@@ -318,6 +318,15 @@ test('the pay card: the share of each tax, the additional withholding as an esti
   await act(async () => workforce.set({ ...SIX_STORE, years: [{ ...SIX_STORE.years[0]!, otherPretax: 0, deductions: [] }], statements: SIX.map((x, i) => ({ ...x, gross: x.gross + i * 10 })) }));
   expect([count('[data-pay-extra]'), count('[data-pay-group="benefits"]'), count('[data-pay-group="retirement"]')]).toEqual([0, 0, 1]);
   expect(text('[data-card="tax-pay"]')).not.toContain('Additional withholding');
+  // the PDFs name the amount: exact, no estimate, a part of the federal line whose amount stays; one not read is said
+  await act(async () => workforce.set({ ...SIX_STORE, statements: SIX.map((x) => ({ ...x, federalExtra: 50, stateExtra: 0 })) }));
+  expect(text('[data-pay-line="extra-federalTax"]')).toBe('Federal$300.00');
+  expect(text('[data-pay-extra]')).toContain('From the PDF of each pay statement: the exact amounts');
+  expect(text('[data-pay-extra-run]')).toContain('6 × $50.00');
+  expect([text('[data-pay-of-it="federalTax"]'), count('[data-pay-of-it]')]).toEqual(['of it, additional$300.00', 1]);
+  expect([text('[data-pay-line="federalTax"]'), text('[data-pay-line="taxes"]')].map((s) => s!.match(/\$[\d,.]+/)![0])).toEqual(['$4,775.00', '$5,925.00']);
+  await act(async () => workforce.set({ ...SIX_STORE, statements: SIX.map((x, i) => (i ? { ...x, federalExtra: 50, stateExtra: 0 } : { ...x, stateExtra: 0 })) }));
+  expect(text('[data-pay-extra]')).toContain('From the PDFs of 5 of 6 pay statements');
   // one pay date is still to come: how far the read is, no estimate
   await act(async () => workforce.set({ ...SIX_STORE, statements: SIX.slice(1) }));
   expect(text('[data-pay-extra-reading]')).toContain('5 of 6');

@@ -3,7 +3,8 @@
 // read only with the page's own session (shared/adp/workforce.ts parses them). The tab opens third, only after the
 // mykplan sign-in succeeded (same ADP sign-in, so Workforce lands signed in); later reloads of the viewer read Fidelity,
 // mykplan and Workforce at the same time (mykplan.ts onMykplan, workforce.ts onWorkforce)
-import { WorkforceSignedOut, workforceAllowed, type WorkforceGet } from '../shared/adp/workforce';
+import { isPdf } from '../shared/adp/pay-slip';
+import { WorkforceSignedOut, isStatementPdf, workforceAllowed, type WorkforceGet, type WorkforcePdfGet } from '../shared/adp/workforce';
 import { LOGOFF_GAP_MS, mayLeaveLogoff } from './adp-sync';
 
 declare const unsafeWindow: Window | undefined;
@@ -48,28 +49,27 @@ export async function waitFor(ready: () => boolean, timeoutMs: number, stepMs = 
 }
 
 /**
- * GET one of the three allowed addresses with the page's own credentials (CORS allowed from workforcenow.adp.com);
- * anything else throws before a request goes out. 401 or 403, or a page that is not JSON (a sign-in), means the
- * session ended; another failed status keeps its number, so a 5xx reads as the site's side (shared/site-trouble.ts)
+ * One GET of an allowed address with the page's own credentials (CORS allowed from workforcenow.adp.com); an address that is
+ * not `allowed` throws before a request goes out. 401 or 403 means the session ended, and so does the answer `take` takes
+ * for a sign-in page; another failed status keeps its number, so a 5xx reads as the site's side (shared/site-trouble.ts)
  */
-export function workforceGet(fetcher: Fetch = fetch, pause = WORKFORCE_PAUSE_MS, waits: readonly number[] = WORKFORCE_RETRY_WAITS_MS, timeoutMs = WORKFORCE_TIMEOUT_MS): WorkforceGet {
-  const what = (url: string) => (/tax-statements$/.test(url) ? 'tax statements' : /pay-statements\?/.test(url) ? 'pay statements list' : 'pay statement');
-  const once = async (url: string): Promise<unknown> => {
+function reader<T>(allowed: (url: string) => boolean, accept: string, take: (r: Response) => Promise<T>, fetcher: Fetch, pause: number, waits: readonly number[], timeoutMs: number): (url: string) => Promise<T> {
+  const what = (url: string) => (isStatementPdf(url) ? 'pay statement PDF' : /tax-statements$/.test(url) ? 'tax statements' : /pay-statements\?/.test(url) ? 'pay statements list' : 'pay statement');
+  const once = async (url: string): Promise<T> => {
     const stop = new AbortController();
     const timer = setTimeout(() => stop.abort(), timeoutMs);
     try {
-      const r = await fetcher(url, { credentials: 'include', cache: 'no-store', headers: { accept: 'application/json' }, signal: stop.signal });
+      const r = await fetcher(url, { credentials: 'include', cache: 'no-store', headers: { accept }, signal: stop.signal });
       if (r.status === 401 || r.status === 403) throw new WorkforceSignedOut();
       if (r.status >= 500 || r.status === 429) throw new Transient(`ADP Workforce ${what(url)} ${r.status}`);
       if (!r.ok) throw new Error(`ADP Workforce ${what(url)} ${r.status}`);
-      if (!/json/i.test(r.headers.get('content-type') ?? '')) throw new WorkforceSignedOut();
-      return await r.json();
+      return await take(r);
     } finally {
       clearTimeout(timer);
     }
   };
   return async (url) => {
-    if (!workforceAllowed(url)) throw new Error(`not allowed: ${url.replace(/workers\/[^/?#]+/, 'workers/…')}`);
+    if (!workforceAllowed(url) || !allowed(url)) throw new Error(`not allowed: ${url.replace(/workers\/[^/?#]+/, 'workers/…')}`);
     await sleep(pause);
     for (let i = 0; ; i++) {
       try {
@@ -80,6 +80,24 @@ export function workforceGet(fetcher: Fetch = fetch, pause = WORKFORCE_PAUSE_MS,
       }
     }
   };
+}
+
+const typeOf = (r: Response): string => r.headers.get('content-type') ?? '';
+/** GET the list, a statement or the tax statements: JSON; a page that is not JSON is a sign-in */
+export function workforceGet(fetcher: Fetch = fetch, pause = WORKFORCE_PAUSE_MS, waits: readonly number[] = WORKFORCE_RETRY_WAITS_MS, timeoutMs = WORKFORCE_TIMEOUT_MS): WorkforceGet {
+  return reader<unknown>((url) => !isStatementPdf(url), 'application/json', async (r) => {
+    if (!/json/i.test(typeOf(r))) throw new WorkforceSignedOut();
+    return r.json();
+  }, fetcher, pause, waits, timeoutMs);
+}
+/** GET the PDF of one statement (owner 2026-12-26), its bytes; a web page in its place is a sign-in, anything else no PDF */
+export function workforcePdf(fetcher: Fetch = fetch, pause = WORKFORCE_PAUSE_MS, waits: readonly number[] = WORKFORCE_RETRY_WAITS_MS, timeoutMs = WORKFORCE_TIMEOUT_MS): WorkforcePdfGet {
+  return reader(isStatementPdf, 'application/pdf', async (r) => {
+    if (/html/i.test(typeOf(r))) throw new WorkforceSignedOut();
+    const bytes = /^application\/pdf\b/i.test(typeOf(r)) ? new Uint8Array(await r.arrayBuffer()) : null;
+    if (!bytes || !isPdf(bytes)) throw new Error('ADP Workforce pay statement PDF: the answer is no PDF');
+    return bytes;
+  }, fetcher, pause, waits, timeoutMs);
 }
 
 /** the worker id the page keeps (globalContextObject.sessionContext.user.associateOId), '' until the page has it */

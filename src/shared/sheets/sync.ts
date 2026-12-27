@@ -24,7 +24,7 @@ import { DATASET_VERSION, parseDataset, type Account, type Dataset } from '../mo
 import { nyDay } from '../dates';
 import type { Txn, TxnStore } from '../transactions';
 import type { AdpBalance, AdpStore, AdpTxn } from '../adp/mykplan';
-import { deductionRows, type PayStatement, type PayYear, type W2, type WorkforceDeductionRow, type WorkforceStore } from '../adp/workforce';
+import { deductionRows, sheetStatements, type PayStatement, type PayYear, type W2, type WorkforceDeductionRow, type WorkforceStore } from '../adp/workforce';
 import { statusOf, type ChunkPrint, type SheetsClient } from './client';
 import type { Cell, TabSpec } from './tabs';
 import { planUpsert } from './upsert-rows';
@@ -165,7 +165,7 @@ export async function pushAdp(client: SheetsClient, adp: AdpStore, log: Log): Pr
   log(`${ADP_DAILY.name}: ${d.written} rows`);
 }
 
-/** workforce: one row per year of the ADP pay statements, one per W-2, one per statement of the two newest years and one per deduction line */
+/** workforce: one row per year of the ADP pay statements, one per W-2, one per pay statement and one per deduction line */
 export async function pushWorkforce(client: SheetsClient, wf: WorkforceStore, log: Log): Promise<void> {
   const p = await client.writeAll(WORKFORCE_PAY, wf.years);
   log(`${WORKFORCE_PAY.name}: ${p.written} rows`);
@@ -353,7 +353,7 @@ export function fingerprint(set: DataSet, data: SetData): string | null {
   } else if (set === 'workforce') {
     if (!data.workforce?.years.length) return null;
     // the read time is left out: the same pay read again the next hour is not written again
-    json = JSON.stringify([data.workforce.years.map(({ asOf: _asOf, ...y }) => y), data.workforce.w2.map(({ asOf: _asOf, ...w }) => w), data.workforce.statements ?? []]);
+    json = JSON.stringify([data.workforce.years.map(({ asOf: _asOf, ...y }) => y), data.workforce.w2.map(({ asOf: _asOf, ...w }) => w), sheetStatements(data.workforce.statements)]);
   } else if (set === 'adp') {
     if (!data.adp?.rows.length) return null;
     json = JSON.stringify([data.adp.rows, data.adp.balances ?? [], data.adp.daily ?? [], data.adp.closed ?? []]);
