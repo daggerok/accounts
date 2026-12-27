@@ -39,7 +39,7 @@ const COLS = (accounts: readonly Account[]): DataColumn<InvestedRow>[] => {
       text: (r) => usd(r.invested), value: (r) => r.invested ?? undefined, cell: (r) => <InvestedValue amount={r.invested} estimated={r.estimated} pct={r.pct} /> },
     { key: 'balance', label: t('Balance'), hint: t('What the account is worth now'), right: true, text: (r) => usd(r.balance), value: (r) => r.balance },
     { key: 'fidelity', label: t("Fidelity's own"), hint: t('The same sum by Fidelity: its deposits minus its withdrawals since the account opened. -- while it is not read'), right: true, text: (r) => usd(r.fidelity), value: (r) => r.fidelity ?? undefined },
-    { key: 'diff', label: t('Difference'), hint: t('Invested minus the number of Fidelity. $0.00: the two agree. Another number: look in the list below for shares moved (≈) and for rows not counted'), right: true, text: (r) => signedUsd(r.diff), value: (r) => r.diff ?? undefined },
+    { key: 'diff', label: t('Difference'), hint: t('Invested minus the number of Fidelity. $0.00: the two agree. Another number: look in the list below for shares moved and for rows not counted'), right: true, text: (r) => signedUsd(r.diff), value: (r) => r.diff ?? undefined },
   ];
 };
 
@@ -77,7 +77,7 @@ export function InvestedCard({ ds, accounts, moves, suspects, read, today }: { d
       titleHint={t('Your own money in each account: what you put in minus what you took out. Example: a $500 transfer from your bank this month is $500 under MTD; a minus means you took out more than you put in. How to use: the chips choose the periods, the expand icon lists every move and compares the sum with the number of Fidelity')}
       lead={<SpanPills place="right" value={pr.investedSpans} label={t('Time spans of the card')} onChange={(v) => animate(() => setPrefs({ investedSpans: v }))} />}
       how={<>
-        <p>{t('Invested = the first daily value of an account + bank transfers + IRA contributions + cash and shares moved from or to other accounts after that day; minus = taken out. Dividends, interest, buys, sales and fees never change it')}</p>
+        <p>{t('Invested = the first daily value of an account + bank transfers + IRA contributions + cash and shares moved from or to other accounts after that day; minus = taken out. Moved shares count at their closing price of the day they moved: your money in them is what they were worth when they crossed. Dividends, interest, buys, sales and fees never change it')}</p>
         <p>{t('A transfer between two shown accounts is −X on one and +X on the other, so the total nets to $0. Cost basis is another thing: what the shares held cost, reinvested dividends included')}</p>
       </>}
       expand={read ? <InvestedDetails rows={rows} accounts={accounts} moves={moves} suspects={suspects} /> : undefined}>
@@ -85,7 +85,7 @@ export function InvestedCard({ ds, accounts, moves, suspects, read, today }: { d
         <SpanTable name="invested" spans={spans.map((s) => ({ k: s, name: s === 'All' ? t('All') : s }))}
           rows={sums.map(({ r, by }) => line(r.account, nameOf.get(r.account) ?? '', by, maskAccount(r.account))).concat(rows.length > 1 ? [line(TOTAL, t('Total'), all)] : [])} />
         {compared.length > 0 && <CheckLine ok={same} text={same ? t("matches Fidelity's own deposits − withdrawals of every account") : t("differs from Fidelity's own deposits − withdrawals: the column Difference in ⤢ says where")} />}
-        {suspects.length > 0 && <p className="text-xs text-muted" data-invested-not-counted>{t('Rows not counted: {n} (a kind the app does not know, or shares with no balance of that day yet), see ⤢', { n: suspects.length })}</p>}
+        {suspects.length > 0 && <p className="text-xs text-muted" data-invested-not-counted>{t('Rows not counted: {n} (a kind the app does not know, or shares with no closing price and no balance of that day yet), see ⤢', { n: suspects.length })}</p>}
       </>}
     </Card>
   );

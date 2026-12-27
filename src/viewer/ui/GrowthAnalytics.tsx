@@ -36,6 +36,7 @@ import { SoldHoldings } from './SoldHoldings';
 import { Switch } from './Switch';
 import { trTitle } from './TrHints';
 import { TwoLines } from './TwoLines';
+import { useCloseOf } from './useCloseOf';
 import { usePrefs, useStore } from './useStore';
 import { memoWords, useMemoWords } from './memoWords';
 
@@ -58,7 +59,8 @@ export const GrowthAnalytics = memoWords(function GrowthAnalytics({ ds, accounts
   const numbers = useMemo(() => accounts.map((a) => a.number), [accounts]);
   const rows = store?.rows ?? [];
   const points = useMemo(() => combine(ds.history, numbers), [ds.history, numbers]);
-  const flows = useMemo(() => fidelityFlows(ds.history, numbers, rows), [ds.history, numbers, rows]);
+  const closeOf = useCloseOf(rows);
+  const flows = useMemo(() => fidelityFlows(ds.history, numbers, rows, closeOf), [ds.history, numbers, rows, closeOf]);
   const invested = useMemo(() => investedLine(points, flows), [points, flows]);
   const index = useMemo(() => growthIndex(points, flows), [points, flows]);
   const years = useMemo(() => yearReturns(index), [index]);

@@ -27,6 +27,7 @@ import { EdgeScrollRow } from './EdgeScrollRow';
 import { CheckLine } from './HowCheck';
 import { MoneyCell as Money } from './MoneyCell';
 import { maskAccount, pct, signedPct, signedUsd, usd } from '../app/format';
+import { useCloseOf } from './useCloseOf';
 import { usePrefs, useStore } from './useStore';
 import { useXray } from './useXray';
 import { xraySlices } from '../app/xray';
@@ -57,7 +58,8 @@ export const CombinedSummary = memoWords(function CombinedSummary({ ds, accounts
   const fTypes = useMemo(() => (x.view ? xraySlices(x.view, 'type') : base.types), [x.view, base]);
   const numbers = useMemo(() => accounts.map((a) => a.number), [accounts]);
   // each source as on its own page
-  const f = useMemo(() => ({ ...fidelityReturn(ds, accounts, txns, today), today: base.tot.todayGl }), [ds, accounts, txns, today, base]);
+  const closeOf = useCloseOf(txns?.rows);
+  const f = useMemo(() => ({ ...fidelityReturn(ds, accounts, txns, today, closeOf), today: base.tot.todayGl }), [ds, accounts, txns, today, base, closeOf]);
   const k = useMemo(() => k401Numbers(adp), [adp]);
   const head = combinedHead(f, k);
   // without the transactions of every shown Fidelity account its deposits would count as profit (app/growth.ts flowsRead)
@@ -65,7 +67,7 @@ export const CombinedSummary = memoWords(function CombinedSummary({ ds, accounts
   // Today needs no money in and out, so it stands without the head
   const day = combinedTotals([{ balance: f.balance, invested: 0, dividends: 0, today: f.today }, { balance: k.balance, invested: 0, dividends: 0, today: null }]);
   // the combined line: Fidelity's accounts as one series (as on its Summary), the 401k's month ends as the other
-  const fFlows = useMemo(() => fidelityFlows(ds.history, numbers, txns?.rows ?? []), [ds.history, numbers, txns]);
+  const fFlows = useMemo(() => fidelityFlows(ds.history, numbers, txns?.rows ?? [], closeOf), [ds.history, numbers, txns, closeOf]);
   const list = useMemo((): Series[] => [{ id: 'fidelity', points: withZeroStart(combine(ds.history, numbers)), flows: fFlows }, { id: 'k401', points: k.series, flows: k.flows }], [ds.history, numbers, fFlows, k]);
   const merged = useMemo(() => mergeSeries(list), [list]);
   // the same two sources under their names, for the Line | Candles view: a candle interval only when both support it
@@ -79,7 +81,7 @@ export const CombinedSummary = memoWords(function CombinedSummary({ ds, accounts
   const rows = shares(accounts.map((a) => ({ id: a.number, balance: a.balance ?? 0, a: a as Account | null })).concat([{ id: 'k401', balance: k.balance, a: null }]));
 
   // Profit and loss by kind: the Fidelity accounts by how they are taxed, then the 401k
-  const groups = useMemo(() => byShelter(accounts).map((g) => ({ ...g, ret: fidelityReturn(ds, g.accounts, txns, today) })), [ds, accounts, txns, today]);
+  const groups = useMemo(() => byShelter(accounts).map((g) => ({ ...g, ret: fidelityReturn(ds, g.accounts, txns, today, closeOf) })), [ds, accounts, txns, today, closeOf]);
   const cols = pnlColumns(groups, k);
   const pnl = cols ? pnlByKind(cols) : null;
   const pnlRows = pnl ? pnl.rows.filter((r) => r.cells.some((c) => c !== null)) : [];
