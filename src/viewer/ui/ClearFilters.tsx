@@ -19,7 +19,7 @@ export function ClearFilters({ on, onClear }: { on: number; onClear: () => void 
   if (gone && on === 0) return null;
   return (
     <button type="button" data-leaving={on === 0 ? '' : undefined} tabIndex={on === 0 ? -1 : undefined} aria-hidden={on === 0 ? true : undefined}
-      className="clear-filters hit absolute left-1/2 top-0 -translate-x-1/2 -translate-y-[calc(50%+0.5rem)] rounded-md border border-brand-ring bg-white px-2 text-xs font-medium leading-5 text-brand-strong hover:bg-brand-soft dark:bg-slate-900 lg:-translate-y-[calc(50%+0.75rem)]"
+      className="clear-filters hit absolute left-1/2 top-0 -translate-x-1/2 -translate-y-1/2 rounded-md border border-brand-ring bg-white px-2 text-xs font-medium leading-5 text-brand-strong hover:bg-brand-soft dark:bg-slate-900"
       title={t('Clear all {n} filters', { n: on || last })} onClick={onClear} data-clear-filters data-over-bars>{t('Clear Filters')}</button>
   );
 }

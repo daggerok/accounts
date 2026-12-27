@@ -1,6 +1,7 @@
 /// <reference lib="esnext" />
 import type { Position } from '../../shared/model';
 import { isSellChip, type Sweep } from '../../shared/price-candles';
+import { CellChip } from './CellChip';
 import { CellScroll } from './CellScroll';
 import { sweepTitle } from './LevelHints';
 import { DASH } from '../app/format';
@@ -10,16 +11,13 @@ import { DASH } from '../app/format';
 // and ATH in the theme colour, never green or red (they are signals, not a profit or a loss). Each chip's tooltip tells
 // the level, the candle's dates, its close and a partial listing candle. The chips stay on one line, so a row keeps its
 // height; more than the cell shows scroll inside it (CellScroll). Nothing swept: "--" (`empty`)
-const LOW = 'border-slate-300 bg-white text-slate-600 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300';
-const HIGH = 'border-brand-ring bg-brand-soft text-brand-strong';
-
 export function SweepChips({ p, list, empty = DASH }: { p: Position; list: readonly Sweep[]; empty?: string }) {
   if (!list.length) return <span>{empty}</span>;
   return (
     <CellScroll className="sweep-chips">
       <span className="inline-flex items-center gap-1 align-middle" data-sweeps>
         {list.map((s) => (
-          <span key={s.chip} className={`whitespace-nowrap rounded border px-1 text-2xs font-semibold leading-4 tracking-wide ${isSellChip(s.chip) ? HIGH : LOW}`} title={sweepTitle(p, s)} data-sweep={s.chip}>{s.chip}</span>
+          <CellChip key={s.chip} tone={isSellChip(s.chip) ? 'brand' : 'plain'} title={sweepTitle(p, s)} data-sweep={s.chip}>{s.chip}</CellChip>
         ))}
       </span>
     </CellScroll>

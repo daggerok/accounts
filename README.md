@@ -60,6 +60,8 @@ Your own viewer of your accounts and your own Google Sheet in English and Russia
 ## Features
 
 **Setup and sync**
+- ETF strategy badges on Positions: five columns (Strategy, Benchmark, Weighting, Tax profile, Role), hidden until you turn them on in the columns window, group Our columns: ETF strategy, each with a pick list. They come from the badge file of the ETFs hub; a `?` and a dashed border mark a label not checked against the issuer yet
+- Quick filter chips above Positions: 1099-Only, Beats SPYM & QQQM, Price under $50, Options Liquid (switched off until option liquidity is measured), Equal-Weighted, Currency-Hedged, International, Metals/Miners, Options Income; chips narrow together. Last price is marked in the theme colour under $50 (strong) and from $50 to under $90 (light)
 - Guided Get started in Settings: Google client, Google connection, a sheet created for you or your own, the script
 - 👀 starts a read of Fidelity and ADP by the script, then the viewer shows the new data
 - Read only: the script never trades, transfers or submits anything
@@ -293,6 +295,8 @@ Company logos come from the Stocks feed (Wikimedia Commons, resized; authors in 
 ## Возможности
 
 **Настройка и синхронизация**
+- Значки ETF-стратегии в Positions: пять колонок (Стратегия, Бенчмарк, Взвешивание, Налоговый профиль, Роль), скрыты, пока не включишь в окне колонок, группа «Наши колонки: ETF-стратегия», у каждой список выбора. Берутся из файла значков хаба ETF; `?` и пунктирная рамка отмечают метку, ещё не сверенную с эмитентом
+- Чипы быстрых фильтров над Positions: только 1099, обгоняет SPYM и QQQM, цена ниже $50, ликвидные опционы (выключен, пока ликвидность опционов не измеряется), равные веса, валютный хедж, международные, металлы и добытчики, опционный доход; чипы сужают список вместе. Последняя цена отмечена цветом темы ниже $50 (сильнее) и от $50 до $90 (слабее)
 - Пошаговое «Начало работы» в настройках: Google client, подключение Google, таблица (создаётся сама или своя), скрипт
 - 👀 запускает чтение Fidelity и ADP скриптом, затем страница показывает новые данные
 - Только чтение: скрипт ничего не покупает, не переводит и не отправляет

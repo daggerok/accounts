@@ -43,6 +43,7 @@ export const PROPERTY_MERGE: { [K in Prop]-?: MergeKind } = {
   ranges: 'static', // the price ranges of the ticker, the same in every account (app/price-ranges.ts)
   rangesEnd: 'static', // where the late feed of the ticker ends, the same in every account (review FIN5)
   candles: 'static', // the candles of the ticker, the same in every account (app/price-candles.ts)
+  etf: 'static', // the ETF strategy badges of the ticker
   buy: 'static', // the buy criteria of the ticker, the same in every account (app/criteria-feed.ts)
   compounder: 'static', // the compounder measures of the ticker, the same in every account (app/compounders-feed.ts)
   annual: 'static', // the annual numbers of the ticker, the same in every account (app/annual-feed.ts)

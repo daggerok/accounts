@@ -30,7 +30,7 @@ import { rangeHint, rangeRules, type RangeList } from '../../shared/named-ranges
 // `full`: the column's full name where the head shows a short one (F -> F (Fundamentals)), what a jump into the Guide searches
 // `main`: the number the page is opened for, on a phone it stands right after the first column (app/phone-order.ts)
 // `span`: the cells a column takes in each row (the movers' change is its $ and its (%) in two cells)
-export interface HeadColumn { key: string; label: string; span?: number; hint?: string; full?: string; main?: boolean; wrap?: boolean; choices?: readonly string[]; match?: ChoiceMatch; noFilter?: boolean; center?: boolean; /** numbers and money: the name at the right like the values */ right?: boolean; levels?: boolean; computed?: boolean; examples?: readonly string[] }
+export interface HeadColumn { key: string; label: string; span?: number; hint?: string; full?: string; main?: boolean; wrap?: boolean; choices?: readonly string[]; match?: ChoiceMatch; noFilter?: boolean; center?: boolean; /** numbers and money: the name at the right like the values */ right?: boolean; levels?: boolean; computed?: boolean; examples?: readonly string[]; /** the shown word and tooltip of an entry of `choices` */ choiceName?: (choice: string) => string; choiceHint?: (choice: string) => string | undefined }
 
 /** what a table hands its head: the state and what a click or typing does to it (useTypedTable, or Positions from prefs) */
 export interface TableControl {
@@ -192,7 +192,7 @@ export function TypedHead({ cols, control, className, th = '', filterTh = '', ex
                   if (!list) return null;
                   const { named } = list;
                   if (named) return <ChoiceFilter label={c.label} choices={named.choices} rules={rangeRules(named)} name={(x) => t(x)} hint={(x) => rangeHint(named.ranges, x)} value={control.filters[c.key] ?? ''} onChange={(v) => control.onFilter(c.key, v)} />;
-                  return <ChoiceFilter label={c.label} choices={list.choices} match={c.match} value={control.filters[c.key] ?? ''} onChange={(v) => control.onFilter(c.key, v)} />;
+                  return <ChoiceFilter label={c.label} choices={list.choices} match={c.match} name={c.choiceName} hint={c.choiceHint} value={control.filters[c.key] ?? ''} onChange={(v) => control.onFilter(c.key, v)} />;
                 })()}
                 {/* pb-0.5: the name's last line stands on the middle line of the 18 px type badge (and of the columns icon in
                     Positions), not 2 px under it: measured in the browser, the name box is 13.2 px and all are bottom-aligned */}

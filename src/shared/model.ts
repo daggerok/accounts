@@ -3,6 +3,7 @@
 // the account list on the left (groups, names, balances) and the rows of its positions grid (ag-grid), whose raw
 // objects carry about 100 fields each, mostly as { val, disp }. Nothing is computed by Fidelity for us twice:
 // money stays in dollars as numbers (the site gives them so), dates as ISO text
+import type { EtfBadges } from './etf-profile';
 import type { QualityFacts } from './quality';
 import { fieldNames } from './snake';
 import { cleanBetas, type Betas } from './beta';
@@ -88,6 +89,8 @@ export interface Position {
   // the buy criteria of the symbol (shared/criteria.ts, app/criteria-feed.ts withBuy): put on by the viewer from the published
   // files of Stocks and the ETFs hub, never stored or written to the sheet
   buy?: BuyEntry;
+  // the ETF strategy badges of the symbol (shared/etf-profile.ts), put on the same way
+  etf?: EtfBadges;
   // the compounder measures of the symbol (shared/compounders.ts, app/compounders-feed.ts withCompounders): put on by the
   // viewer from the data repo compounders-scores, never stored or written to the sheet
   compounder?: CompounderEntry;
