@@ -39,7 +39,7 @@ import { pulseKey } from '../app/pulse';
 import { ColumnPicker } from './ColumnPicker';
 import { ReloadButton, useReadNote } from './ReloadButton';
 import { ourBorders, shownKeys } from '../app/columns';
-import { closes, transactions } from '../app/data';
+import { closes, realized, transactions } from '../app/data';
 import { withQualified } from '../app/qualified';
 import { qualifiedBySymbol, shelterOf } from '../../shared/tax';
 import { rowWindow, sameWindow } from '../app/row-window';
@@ -68,6 +68,7 @@ import { TradeChips } from './TradeChips';
 import { chipRoom } from '../app/trade-chip';
 import { nyDay } from '../../shared/dates';
 import { tradeOf, tradeWindow, tradedIn } from '../../shared/trades-today';
+import { mergeSold, soldOut } from '../../shared/sold-today';
 import { TickerText } from './TickerText';
 import { memoWords, useMemoWords } from './memoWords';
 
@@ -217,7 +218,7 @@ interface Line { key: string; cls: string; cells: () => React.ReactNode }
 export const Positions = memoWords(function Positions({ ds, accounts, onAsk, folded = false }: { ds: Dataset; accounts: Account[]; onAsk?: (ask: 'squash' | 'open') => void; folded?: boolean }) {
   const isPhone = useMedia(PHONE_QUERY);
   const foldClip = useFoldClip(folded);
-  const pr = usePrefs('buySeen', 'columns', 'filters', 'hidden', 'merge', 'positionsOf', 'tradedToday', 'screenTree', 'search', 'grandTotal', 'sort', 'totalAtBottom', 'types');
+  const pr = usePrefs('buySeen', 'columns', 'filters', 'hidden', 'merge', 'positionsOf', 'soldToday', 'tradedToday', 'screenTree', 'search', 'grandTotal', 'sort', 'totalAtBottom', 'types');
   // the column names are words: built again on a switch of the language only, not on every draw (~93 columns, ~250 t())
   const language = useStore(lang);
   const [showCols, setShowCols] = useState(false);
@@ -337,6 +338,20 @@ export const Positions = memoWords(function Positions({ ds, accounts, onAsk, fol
     const kept = pr.tradedToday ? found.filter((p) => tradeOf(trades, p)) : found;
     return sortPositions(kept, pr.sort.key, pr.sort.dir, types[pr.sort.key], keepNa.has(pr.sort.key));
   }, [rows, typed, types, filters, pr.sort.key, pr.sort.dir, pr.positionsOf, pr.tradedToday, trades, pr.screenTree, registry, keepNa]);
+  // the tickers sold out in the last trading day (shared/sold-today.ts), only while that view asks for them: drawn among
+  // the rows by the same filters and sort, never counted or added up. A ticker no account holds has no kind, so one of
+  // Funds and Stocks leaves it out, as on Closed
+  const lotsStore = useStore(realized);
+  const sold = useMemo((): Position[] => {
+    if (!pr.tradedToday || !pr.soldToday) return [];
+    const out = soldOut(txns?.rows ?? [], tradeWindow(tradeDay), ds.positions, lotsStore, closesStore);
+    return merging ? mergeSold(out, ds.positions, shownSet) : out.filter((p) => shownSet.has(p.account));
+  }, [pr.tradedToday, pr.soldToday, txns, tradeDay, ds.positions, lotsStore, closesStore, merging, shownSet]);
+  const soldSet = useMemo(() => new Set(sold), [sold]);
+  const listed = useMemoWords(() => {
+    const found = screenRows(isOne(pr.positionsOf) ? sold.filter((p) => p.securityType) : sold, pr.positionsOf, rowTest(typed, types, filters), pr.screenTree, registry);
+    return found.length ? sortPositions(shown.concat(found), pr.sort.key, pr.sort.dir, types[pr.sort.key], keepNa.has(pr.sort.key)) : shown;
+  }, [sold, shown, typed, types, filters, pr.sort.key, pr.sort.dir, pr.positionsOf, pr.screenTree, registry, keepNa]);
   // the rows a screen is counted on in the 🔍 panel (app/screen-universe.ts): every security shown, before any filter;
   // nothing while Positions is not on screen
   useEffect(() => { screenUniverse.set({ rows: securities(rows), typed, types }); }, [rows, typed, types]);
@@ -379,7 +394,7 @@ export const Positions = memoWords(function Positions({ ds, accounts, onAsk, fol
         <td><div className="font-semibold">{p.symbol ? <TickerText symbol={p.symbol} /> : t('Cash')}</div><CellScroll className="text-xs uppercase text-muted">{p.symbol ? `${t('Cash')} ${p.description}`.trim() : p.description}</CellScroll></td>
         {cols.map((c) => <td key={c.key}>{c.key === 'currentValue' ? usd(p.currentValue) : c.key === 'secYield' || c.key === 'distRate' ? c.cell(p) : ''}</td>)}
       </> }));
-      secs.forEach((p) => { const trade = tradeOf(trades, p); out.push({ key: `${at}-${p.symbol}`, cls: trade ? 'traded-today' : '', cells: () => <>
+      secs.forEach((p) => { const trade = tradeOf(trades, p); out.push({ key: `${at}-${p.symbol}`, cls: soldSet.has(p) ? 'sold-today' : trade ? 'traded-today' : '', cells: () => <>
         <td><div className="flex items-center gap-1 font-semibold"><TickerButton symbol={p.symbol} p={p} className="ticker-fit min-w-0" />{trade && !isPhone && <TradeChips trade={trade} symbol={p.symbol} />}</div><CellScroll className="text-xs text-muted">{trade && isPhone && <TradeChips trade={trade} symbol={p.symbol} inline />}{p.description}</CellScroll></td>
         {cols.map((c) => <td key={c.key} className={c.center ? '!px-0 !text-center' : c.text ? '!text-left' : undefined}>{c.cell(p)}</td>)}
       </> }); });
@@ -388,9 +403,11 @@ export const Positions = memoWords(function Positions({ ds, accounts, onAsk, fol
     if (places.grand === 'top') out.push(grandLine);
     // merged: no account headers and no account totals, the cash on top as in an account's block; nothing when the
     // filters leave no row, like an account
-    if (merging) { if (!narrowed || shown.length || cash.length) block('merged', rows, shown, cash); } else accounts.forEach((a) => {
+    if (merging) { if (!narrowed || listed.length || cash.length) block('merged', rows, listed, cash); } else accounts.forEach((a) => {
       const own = all.filter((p) => p.account === a.number);
-      const secs = shown.filter((p) => p.account === a.number);
+      const secs = listed.filter((p) => p.account === a.number);
+      // the totals leave out what was sold out
+      const heldSecs = secs.filter((p) => !soldSet.has(p));
       // an account with no row left by the filters is not shown
       const acash = cash.filter((p) => p.account === a.number);
       if (narrowed && !secs.length && !acash.length) return;
@@ -401,10 +418,10 @@ export const Positions = memoWords(function Positions({ ds, accounts, onAsk, fol
       else out.push({ key: `${a.number}-h`, cls: 'acct-row', cells: () => <td colSpan={cols.length + 1}>{name}</td> });
       block(a.number, own, secs, acash);
       // filtered: the total of the rows found in this account, when there is more than one to add up
-      if (narrowed && secs.length > 1) out.push(foundTotal(`${a.number}-f`, t('Found in the account: {n}', { n: secs.length }), secs, [a]));
+      if (narrowed && heldSecs.length > 1) out.push(foundTotal(`${a.number}-f`, t('Found in the account: {n}', { n: heldSecs.length }), heldSecs, [a]));
       if (places.bottom) out.push({ key: `${a.number}-t`, cls: 'total-row', cells: () => <><td>{t('Account total')}</td>{totalCells(own, [a])}</> });
     });
-    if (narrowed && !shown.length && !cash.length) out.push({ key: 'none', cls: '', cells: () => <NoMatch span={cols.length + 1} text={on > 0 ? undefined : pr.tradedToday ? t('No position was bought or sold on the last trading day') : pr.positionsOf === 'fund' ? t('The shown accounts hold no funds') : t('The shown accounts hold no stocks')} /> });
+    if (narrowed && !listed.length && !cash.length) out.push({ key: 'none', cls: '', cells: () => <NoMatch span={cols.length + 1} text={on > 0 ? undefined : pr.tradedToday ? t('No position was bought or sold on the last trading day') : pr.positionsOf === 'fund' ? t('The shown accounts hold no funds') : t('The shown accounts hold no stocks')} /> });
     // filtered: the total of everything found (owner 2026-11-28: "totals for our searches"), over the positions behind the
     // rows shown: a merged line stands for every account's row of its ticker
     if (narrowed && shown.length) {
@@ -415,7 +432,7 @@ export const Positions = memoWords(function Positions({ ds, accounts, onAsk, fol
     // one symbol twice in an account (review FT5) keeps two lines with two keys
     return uniqueKeys(out);
     // cols follow colKeys; the rest are the inputs of the rows (no lint in this repo)
-  }, [all, rows, shown, cash, accounts, narrowed, colKeys, several, merging, types, language, on, pr.positionsOf, pr.tradedToday, trades, pr.totalAtBottom, pr.grandTotal, isPhone]);
+  }, [all, rows, shown, listed, soldSet, cash, accounts, narrowed, colKeys, several, merging, types, language, on, pr.positionsOf, pr.tradedToday, trades, pr.totalAtBottom, pr.grandTotal, isPhone]);
 
   const box = useRef<HTMLDivElement>(null);
   const headBox = useRef<HTMLDivElement>(null);
@@ -490,7 +507,7 @@ export const Positions = memoWords(function Positions({ ds, accounts, onAsk, fol
   // is wider than "Jul-11-2026" (owner 2026-11-28: Market cap and Pay date were cut, Pay date only for some accounts)
   const widestValues = useMemoWords((): Record<string, number> => {
     const widest: Record<string, number> = {};
-    const list = securities(rows);
+    const list = securities(rows).concat(sold);
     cols.forEach((c) => {
       const col = positionColumn(c.key, keepNa.has(c.key));
       let best = 0;
@@ -501,7 +518,7 @@ export const Positions = memoWords(function Positions({ ds, accounts, onAsk, fol
       widest[c.key] = best;
     });
     return widest;
-  }, [rows, cols, keepNa]);
+  }, [rows, sold, cols, keepNa]);
   const widestAll = useMemoWords((): Record<string, number> => {
     const widest = { ...widestValues };
     const held = securities(rows);
@@ -525,7 +542,7 @@ export const Positions = memoWords(function Positions({ ds, accounts, onAsk, fol
     return widest;
   }, [widestValues, rows, all, accounts, cols, types, keepNa, isPhone]);
   // the room the chips of today's trades need in the Symbol column: the widest pair of chips among the rows shown
-  const chipsAll = useMemo(() => chipRoom(securities(rows).map((p) => tradeOf(trades, p)), valueWidth), [rows, trades]);
+  const chipsAll = useMemo(() => chipRoom(securities(rows).concat(sold).map((p) => tradeOf(trades, p)), valueWidth), [rows, sold, trades]);
   // a sort click changes only which head holds the arrow: the measured widths above are kept
   const lists = useMemo(() => new Set(cols.filter((c) => quickList({ types, enums, ranges }, c)).map((c) => c.key)), [cols, types, enums, ranges]);
   const needs = useMemo((): Needs => ({ widest: widestAll, sorted: pr.sort.key, chips: chipsAll, lists }), [widestAll, pr.sort.key, chipsAll, lists]);
@@ -534,7 +551,7 @@ export const Positions = memoWords(function Positions({ ds, accounts, onAsk, fol
   return (
     <section className="card relative flex min-h-0 flex-col gap-3" data-positions>
       {/* on a phone it folds with the navbar while the rows are scrolled (owner 2026-12-27) and comes back with it */}
-      <div className={`nav-squash card-fold ${folded ? 'flat' : ''} ${foldClip ? 'clip' : ''}`} inert={folded} data-positions-fold={folded ? 'folded' : 'open'}><PositionsHeadCard counts={counts} kind={pr.positionsOf} onChange={(v) => animate(() => setPrefs({ positionsOf: v }))} tradedToday={pr.tradedToday} onTradedToday={(v) => animate(() => setPrefs({ tradedToday: v }))} /></div>
+      <div className={`nav-squash card-fold ${folded ? 'flat' : ''} ${foldClip ? 'clip' : ''}`} inert={folded} data-positions-fold={folded ? 'folded' : 'open'}><PositionsHeadCard counts={counts} kind={pr.positionsOf} onChange={(v) => animate(() => setPrefs({ positionsOf: v }))} tradedToday={pr.tradedToday} onTradedToday={(v) => animate(() => setPrefs({ tradedToday: v }))} soldToday={pr.soldToday} onSoldToday={(v) => animate(() => setPrefs({ soldToday: v }))} /></div>
       {/* Clear Filters belongs to every column, not to Symbol, and it must not move the page when it comes or goes (owner
           2026-11-25: "button clear filters should not make our panels jump, it must be on top, like in between two panels
           ... when we click it should not change structure of our page"): it sits in an anchor of no height right above the

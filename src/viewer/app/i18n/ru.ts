@@ -1273,6 +1273,9 @@ export const RU: Record<string, string> = {
   // Positions bought or sold today (ui/TradeChips.tsx, ui/PositionsHeadCard.tsx)
   'Last trading day': 'Последний торговый день',
   'Last day': 'Посл. день',
+  'Sold out': 'Проданные целиком',
+  '+ sold': '+ проданные',
+  'Also lists the tickers you sold completely on the last trading day. For example, you sold all 10 shares of AAA: its row stays, on a reddish background, with the price and value at the close before the sale and the shares and cost you had; what is not known shows --. These rows are in no total. Click to switch it on or off': 'Показывает и тикеры, проданные целиком в последний торговый день. Например, продал все 10 акций AAA: строка остаётся на красноватом фоне, цена и стоимость в ней по закрытию перед продажей, акции и стоимость покупки те, что были; неизвестное показано как --. В итоги такие строки не входят. Нажми, чтобы включить или выключить',
   '{symbol}: traded on {date}': '{symbol}: сделки {date}',
   'Bought: {n} shares': 'Куплено: {n} шт.',
   'Sold: {n} shares': 'Продано: {n} шт.',
@@ -1281,6 +1284,8 @@ export const RU: Record<string, string> = {
   'Showing every position. Click to list only the positions bought or sold on the last trading day': 'Показаны все позиции. Нажми, чтобы оставить только купленные или проданные в последний торговый день',
   'Showing only the positions bought or sold on the last trading day. Click to list every position': 'Показаны только купленные или проданные в последний торговый день. Нажми, чтобы показать все позиции',
   // the Closed page (ui/Closed.tsx, ui/ClosedHeadCard.tsx)
+  'Last': 'Цена',
+  'The price of one share now, from Positions. For example, a sale at $20 next to a Last of $25 means the price has risen since you sold. Sort or filter it like any column; -- when you hold no share of the ticker any more': 'Цена одной акции сейчас, из Positions. Например, продал по $20, а цена $25 значит, что после продажи цена выросла. Сортируется и фильтруется как любая колонка; -- когда у тебя не осталось ни одной акции этого тикера',
   'Yield on cost': 'Доходность на вложенное',
   'Annual income': 'Годовой доход',
   'By holding': 'По бумагам',

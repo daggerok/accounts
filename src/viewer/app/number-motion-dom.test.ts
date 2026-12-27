@@ -52,3 +52,26 @@ test('another shape, a chart and a data-no-motion cell show the new text at once
   stop();
   [a, b, c].forEach((n) => n.remove());
 });
+
+test('in a table the whole cell flashes, also through the coloured span of a gain; the pinned first cell keeps its text', async () => {
+  const table = document.createElement('table');
+  table.innerHTML = '<tbody><tr><td><span>$1.00</span></td><td><span class="gain">+$1.00</span></td><td><span>+$5.00</span><span>+5.00%</span></td></tr></tbody>';
+  document.body.appendChild(table);
+  const stop = start(document.body);
+  const [name, gain, both] = Array.from(table.querySelectorAll('td'));
+  const set = (el: Element, text: string) => { el.firstChild!.nodeValue = text; };
+  set(name!.firstElementChild!, '$2.00');
+  set(gain!.firstElementChild!, '+$2.00');
+  // two texts of one cell going different ways: the first one decides
+  set(both!.children[0]!, '+$4.00');
+  set(both!.children[1]!, '+6.00%');
+  await wait(30);
+  const lit = (el: Element) => Array.from(el.classList).filter((c) => c.startsWith('num-'));
+  expect(lit(gain!)).toEqual(['num-up']);
+  expect(lit(gain!.firstElementChild!)).toEqual([]);
+  expect(lit(both!)).toEqual(['num-down']);
+  expect(lit(name!)).toEqual([]);
+  expect(lit(name!.firstElementChild!)).toEqual(['num-up']);
+  stop();
+  table.remove();
+});

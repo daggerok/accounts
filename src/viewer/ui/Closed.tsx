@@ -5,7 +5,7 @@ import { filterRows, type TypedColumn } from '../../shared/typed-columns';
 import { realized, transactions } from '../app/data';
 import { securityKinds } from '../app/activity';
 import { isOne } from '../app/derive';
-import { asClosedFrame, closedCsv, closedFile, closedTotals, closedView, frameRange, searchClosed, type LeftOut } from '../app/closed-trader';
+import { asClosedFrame, closedCsv, closedFile, closedTotals, closedView, frameRange, searchClosed, withLast, type LeftOut } from '../app/closed-trader';
 import { fillsOf } from '../app/fill-price';
 import { lang, t } from '../app/i18n';
 import { setPrefs } from '../app/prefs';
@@ -44,8 +44,8 @@ export const Closed = memoWords(function Closed({ accounts, positions, today }: 
   // the same choices narrow the positions that are in no row, so the note under the totals counts what these totals miss
   const [rows, leftOut] = useMemo(() => {
     const ofKind = <T extends { symbol: string }>(xs: T[]): T[] => (isOne(pr.closedOf) ? xs.filter((x) => kinds.get(x.symbol) === pr.closedOf) : xs);
-    return [searchClosed(ofKind(view.rows), query), searchClosed(ofKind(view.left), query)] as const;
-  }, [view, kinds, pr.closedOf, query]);
+    return [searchClosed(ofKind(withLast(view.rows, positions)), query), searchClosed(ofKind(view.left), query)] as const;
+  }, [view, positions, kinds, pr.closedOf, query]);
   const cols = useMemoWords(() => closedCols(rows), [rows]);
   // the totals line, the count, the note and Export are of the rows on the screen: the filters under the heads and the sort too
   const table = useTypedTable(cols, rows);

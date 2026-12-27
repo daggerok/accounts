@@ -93,7 +93,7 @@ Your own viewer of your accounts and your own Google Sheet in English and Russia
 - The 52-week high and low card and its window share one % | $ switch: each ticker on the card shows its distance from the high or the low, the window columns show the same, as a percent or as dollars (price minus the 52-week high or low), filters and sorts follow it
 - In the big windows the table rows glide, fade in and fade out when a sort, a filter or a switch (% and $, Funds and Stocks, a period) changes them
 - A page you open fades in with a light lift, without waiting for its data; not on the first load, and not when the system asks for reduced motion
-- A number that changes (new data from Google Sheets, another period) counts from the old value to the new one with a short green or red glow behind it; sorting the Accounts rows glides them to their new places; both stay still when the system asks for reduced motion
+- A number that changes (new data from Google Sheets, another period) counts from the old value to the new one with a short green or red glow behind it, over the whole cell in a table; sorting the Accounts rows glides them to their new places; both stay still when the system asks for reduced motion
 - Summary, Metrics, Categories, Growth analytics, Dividends analytics, Dividend calendar and Taxes are one scrolling page: each lies right under the one before, the tabs are anchors into it, scrolling lights the tab of the part on screen and the address follows without a new step of Back, a click on a tab scrolls to its part
 - While there is more below, the page fades softly into the footer, and once scrolled it fades the same way under the tabs panel, on every page; the lists and tables that scroll inside windows and panels fade at their edges too
 
@@ -116,6 +116,7 @@ Your own viewer of your accounts and your own Google Sheet in English and Russia
 - One line per ticker over several accounts (merge icon right after the Positions tab)
 - Company logo after the ticker where the Stocks feed has one (Wikimedia Commons; the footer link Logo credits names the authors); no logo, nothing extra is shown. Also on the large tiles of the Holdings performance map and in the window titles; a running line of tickers (Near a 52-week high or low) has none
 - Positions bought or sold on the last trading day (New York, from the transactions history; Friday's stay lit on the weekend and drop on Monday, market holidays are not known) get a light row tint in the theme colour and a `B +0.5` / `S -0.2` chip in the Symbol cell with a tooltip; the merged line carries the sum; the All | Last trading day switch of the head card keeps only those rows, with the Found totals
+- The Sold out switch of the Last trading day view (off by default, saved) also lists the tickers sold completely that day, on a reddish background, as they were before the sale: the shares, the price and value at the close before that day (from the stored daily closes), the cost basis and Total gain when the closed lots are read; what is not known shows `--`; these rows are in no total
 - Positions animates a change between two states, in both directions (a search or filter, Clear Filters, the Columns window): rows and columns that leave fade out, new ones rise in one by one with a short glow, the rest glide to their place; only rows near the viewport move, and with the system setting "reduce motion" it all changes at once; the timing lives in one object, `FLIP` in `src/viewer/ui/flip.ts`
 - Sort and filter every column: AND, OR, NOT, empty, column types
 - Take profit notice when a held position closes back below a swept high
@@ -163,6 +164,7 @@ Your own viewer of your accounts and your own Google Sheet in English and Russia
 **Closed**
 - Positions you closed in the period (Today, Month, Year, and the year when more than one is read), the table of the Realized gains card of Taxes as a page of its own: account, sold date, quantity, cost, proceeds, short-term, long-term and total, the total in percent of the cost, each row opens its lots; sort, filters and totals that follow them; shown for every Fidelity account with closed positions, a Roth too
 - A position without lots (not read yet, or Fidelity gives none) has no sale day, so it is not in the totals: a line under them says how many, and so does the CSV
+- The Last column is the price of one share now, from Positions; `--` for a ticker no account holds any more
 
 **Income** (the page id and address stay `activity`)
 - Dividends and interest, one line a payment: DRIP bought, cash left, foreign tax and ADR fee
@@ -320,7 +322,7 @@ Company logos come from the Stocks feed (Wikimedia Commons, resized; authors in 
 - У карточки «Рядом с 52-недельным максимумом или минимумом» и её окна один общий переключатель % | $: у каждого тикера на карточке показано расстояние до максимума или минимума, в окне те же колонки, в процентах или в долларах (цена минус максимум или минимум за 52 недели), фильтры и сортировка следуют за ним
 - В больших окнах строки таблиц плавно перемещаются, появляются и исчезают, когда их меняют сортировка, фильтр или переключатель (% и $, Фонды и Акции, период)
 - Открытая страница плавно появляется с лёгким подъёмом, не дожидаясь данных; не при первой загрузке и не при reduced motion в системе
-- Число, которое меняется (новые данные из Google Sheets, другой период), плавно пересчитывается от старого значения к новому с коротким зелёным или красным свечением; сортировка строк Accounts плавно переставляет их; при reduced motion в системе всё остаётся без движения
+- Число, которое меняется (новые данные из Google Sheets, другой период), плавно пересчитывается от старого значения к новому с коротким зелёным или красным свечением, в таблице по всей ячейке; сортировка строк Accounts плавно переставляет их; при reduced motion в системе всё остаётся без движения
 - Summary, Metrics, Categories, Growth analytics, Dividends analytics, Dividend calendar и Taxes - одна страница с прокруткой: каждая часть лежит сразу под предыдущей, вкладки - якоря в неё, при прокрутке подсвечивается вкладка видимой части, адрес следует без нового шага Back, клик по вкладке прокручивает к её части
 - Пока ниже есть ещё что-то, страница плавно уходит под подвал, а после прокрутки так же плавно уходит под панель вкладок, на всех страницах; списки и таблицы, которые прокручиваются внутри окон и панелей, тоже плавно исчезают у краёв
 
@@ -342,6 +344,7 @@ Company logos come from the Stocks feed (Wikimedia Commons, resized; authors in 
 - Одна строка на тикер по нескольким счетам (значок слияния сразу после вкладки «Позиции»)
 - Логотип компании после тикера там, где он есть в данных Stocks (Wikimedia Commons; ссылка «Авторы логотипов» внизу называет авторов); нет логотипа - ничего лишнего не показывается. Он есть и на больших плитках карты «Доходность позиций», и в заголовках окон; в бегущей строке тикеров («Рядом с 52-недельным максимумом или минимумом») его нет
 - Позиции, купленные или проданные в последний торговый день (по Нью-Йорку, из истории транзакций; пятничные остаются подсвеченными на выходных и гаснут в понедельник, праздники биржи не учитываются), получают лёгкую подсветку строки цветом темы и метку `B +0.5` / `S -0.2` в ячейке Symbol с подсказкой; в объединённой строке сумма; переключатель «All | Last trading day» в карточке отбирает только такие строки, с итогами «Найдено»
+- Переключатель «Проданные целиком» в виде Last trading day (по умолчанию выключен, выбор сохраняется) показывает и тикеры, проданные в этот день целиком, на красноватом фоне, какими они были до продажи: число акций, цена и стоимость по закрытию перед этим днём (из сохранённых дневных закрытий), стоимость покупки и Total, когда закрытые лоты прочитаны; неизвестное показано как `--`; в итоги эти строки не входят
 - Positions плавно показывает смену между двумя состояниями, в обе стороны (поиск или фильтр, «Сбросить фильтры», окно колонок): уходящие строки и колонки гаснут, новые по одной появляются с коротким свечением, остальные скользят на свои места; двигаются только строки возле видимой области, а при системной настройке «уменьшить движение» всё меняется сразу; тайминг в одном объекте `FLIP` в `src/viewer/ui/flip.ts`
 - Сортировка и фильтр каждой колонки: И, ИЛИ, НЕ, пусто, типы колонок
 - Уведомление о фиксации прибыли, когда позиция закрылась ниже смахнутого максимума
@@ -389,6 +392,7 @@ Company logos come from the Stocks feed (Wikimedia Commons, resized; authors in 
 **Закрытые**
 - Позиции, закрытые за период (Сегодня, Месяц, Год, и год, когда прочитано больше одного): таблица карточки «Реализованная прибыль» Налогов как отдельная страница: счёт, дата продажи, количество, стоимость, выручка, краткосрочная, долгосрочная и итог, строка раскрывает свои лоты; сортировка, фильтры и итоги, которые им следуют; для каждого счёта Fidelity с закрытыми позициями, Roth тоже
 - Позиция без лотов (ещё не прочитаны или Fidelity их не даёт) не имеет даты продажи, поэтому в итоги не входит: строка под ними говорит, сколько таких, и CSV тоже
+- Колонка Last - цена одной акции сейчас, из Positions; `--` у тикера, которого не осталось ни в одном счёте
 
 **Доход** (id страницы и адрес остаются `activity`)
 - Дивиденды и проценты, одна строка на выплату: купленное по DRIP, остаток наличными, иностранный налог и сбор ADR

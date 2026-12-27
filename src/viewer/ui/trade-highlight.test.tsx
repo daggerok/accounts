@@ -94,3 +94,30 @@ test('Last trading day keeps only the rows traded in it and says how many were f
   expect(document.querySelector('[data-positions-box]')!.textContent).toContain('Found: 3');
   await act(async () => { root.unmount(); });
 });
+
+test('Sold out: off by default; on, a ticker sold out stands reddish with what is known, in no total', async () => {
+  const { act, root, setPrefs } = await mount(false, true);
+  const { prefs } = await import('../app/prefs');
+  const { transactions } = await import('../app/data');
+  const store = transactions.get()!;
+  await act(async () => transactions.set({ ...store, rows: store.rows.concat({ ...store.rows[1]!, symbol: 'DDDD', qty: -7 }) }));
+  expect(rowOf('DDDD')).toBeUndefined();
+  const total = () => document.querySelector('tr[data-key="found"]')!.textContent;
+  const before = total();
+  const box = Array.from(document.querySelectorAll<HTMLElement>('[role="switch"]')).find((b) => b.textContent === 'Sold out')!;
+  await act(async () => { box.click(); });
+  expect(prefs.get().soldToday).toBe(true);
+  const row = rowOf('DDDD');
+  expect(row.className).toBe('sold-today');
+  expect(chips(row)).toEqual(['S -7']);
+  // no value is made up: the value, the price and the day's gain are the empty mark
+  const cell = (key: string) => row.children[Array.from(document.querySelectorAll('[data-positions-head] thead tr:first-child th')).findIndex((th) => th.getAttribute('data-col') === key)]?.textContent;
+  expect([cell('currentValue'), cell('todayGl'), cell('totalGl'), cell('quantity')]).toEqual(['--', '--', '--', '7']);
+  expect(total()).toBe(before);
+  // only in the Last trading day view
+  await act(async () => setPrefs({ tradedToday: false }));
+  expect(rowOf('DDDD')).toBeUndefined();
+  expect(Array.from(document.querySelectorAll('[role="switch"]')).some((b) => b.textContent === 'Sold out')).toBe(false);
+  setPrefs({ soldToday: false });
+  await act(async () => { root.unmount(); });
+});

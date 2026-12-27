@@ -18,17 +18,18 @@ import { watchScrollFade } from '../app/scroll-fade';
 // filter box under every name, the quick lists of Account), the same row height and dividers. Symbol (a chevron opens the
 // lots, several may stay open), Description, Quantity, $ Cost, $ Proceeds, $ Short-term G/L, $ Long-term G/L, $ Total G/L, % Total G/L
 // (our own, owner 2026-12-24: the one total of a rate that means something, the whole gain over the whole cost), Avg Cost, Avg Proceeds, Fill Price, Account (name and the tail); positive green, negative red, zero in the normal text; the Totals row
-// follows the filters and stays at the bottom while the rows scroll. "Last" (the last price) is left out: the store of
-// closed positions has no price. It only draws: the page holds the sort and the filters, its totals line and Export follow them
+// follows the filters and stays at the bottom while the rows scroll. "Last" (owner 2026-12-27) is the ticker's price now,
+// taken from Positions: a ticker sold out of every account has none. It only draws: the page holds the sort and the filters, its totals line and Export follow them
 const num = 'num px-2 py-1.5 text-right whitespace-nowrap';
 const Gl = ({ v, bold = false }: { v: number; bold?: boolean }) => <td className={`${num} ${tone(v)} ${bold ? 'font-medium' : ''}`}>{usd(v)}</td>;
 const GlPercent = ({ v, bold = false }: { v: number | null; bold?: boolean }) => <td className={`${num} ${tone(v ?? 0)} ${bold ? 'font-medium' : ''}`}>{signedPct(v)}</td>;
 const accountText = (r: ClosedRow): string => `${r.account.name} *${r.account.number.slice(-4)}`;
 const money = (key: keyof ClosedRow & ('cost' | 'proceeds' | 'shortTerm' | 'longTerm' | 'total'), label: string, hint: string): TypedColumn<ClosedRow> & HeadColumn =>
   ({ key, label, hint, text: (r) => usd(r[key]), value: (r) => r[key] });
-export const closedCols = (rows: ClosedRow[]): (TypedColumn<ClosedRow> & HeadColumn)[] => rightCols(['quantity', 'cost', 'proceeds', 'shortTerm', 'longTerm', 'total', 'totalPercent', 'avgCost', 'avgProceeds', 'fillPrice'], [
+export const closedCols = (rows: ClosedRow[]): (TypedColumn<ClosedRow> & HeadColumn)[] => rightCols(['last', 'quantity', 'cost', 'proceeds', 'shortTerm', 'longTerm', 'total', 'totalPercent', 'avgCost', 'avgProceeds', 'fillPrice'], [
   { key: 'symbol', label: t('Symbol'), hint: t('The ticker of the closed position; the chevron opens its lots'), text: (r) => r.symbol },
   { key: 'description', label: t('Description'), hint: t('The name of the security'), text: (r) => r.description },
+  { key: 'last', label: t('Last'), hint: t('The price of one share now, from Positions. For example, a sale at $20 next to a Last of $25 means the price has risen since you sold. Sort or filter it like any column; -- when you hold no share of the ticker any more'), text: (r) => sharePrice(r.last), value: (r) => r.last ?? null },
   { key: 'quantity', label: t('Quantity'), hint: t('The shares sold inside the timeframe'), text: (r) => qty(r.quantity), value: (r) => r.quantity },
   money('cost', t('$ Cost'), t('What you paid for all the shares sold')),
   money('proceeds', t('$ Proceeds'), t('The money all the shares sold brought: your cost plus the gain or loss')),
@@ -64,7 +65,7 @@ export function ClosedTable({ cols: own, table, sums }: { cols: ReturnType<typeo
                     </td>
                   ),
                   description: <td className="px-2 py-1.5">{r.description}</td>,
-                  quantity: <td className={num}>{qty(r.quantity)}</td>, cost: <td className={num}>{usd(r.cost)}</td>, proceeds: <td className={num}>{usd(r.proceeds)}</td>,
+                  last: <td className={num}>{sharePrice(r.last)}</td>, quantity: <td className={num}>{qty(r.quantity)}</td>, cost: <td className={num}>{usd(r.cost)}</td>, proceeds: <td className={num}>{usd(r.proceeds)}</td>,
                   shortTerm: <Gl v={r.shortTerm} />, longTerm: <Gl v={r.longTerm} />, total: <Gl v={r.total} />, totalPercent: <GlPercent v={r.totalPercent} />,
                   avgCost: <td className={num}>{usd(r.avgCost)}</td>, avgProceeds: <td className={num}>{usd(r.avgProceeds)}</td>, fillPrice: <td className={num}>{sharePrice(r.fillPrice)}</td>,
                   account: <td className="px-2 py-1.5">{accountText(r)}</td>,
@@ -78,7 +79,7 @@ export function ClosedTable({ cols: own, table, sums }: { cols: ReturnType<typeo
         <tfoot className="sticky bottom-0 z-10 border-t border-slate-300 bg-surface font-medium dark:border-slate-600" data-closed-totals>
           <tr>
             <RowCells cols={cols} cells={{
-              symbol: <td className="px-2 py-1.5">{t('Totals')}</td>, description: <td />, quantity: <td />,
+              symbol: <td className="px-2 py-1.5">{t('Totals')}</td>, description: <td />, last: <td />, quantity: <td />,
               cost: <td className={num}>{usd(sums.cost)}</td>, proceeds: <td className={num}>{usd(sums.proceeds)}</td>,
               shortTerm: <Gl v={sums.shortTerm} bold />, longTerm: <Gl v={sums.longTerm} bold />, total: <Gl v={sums.total} bold />, totalPercent: <GlPercent v={sums.totalPercent} bold />,
               avgCost: <td />, avgProceeds: <td />, fillPrice: <td />, account: <td />,

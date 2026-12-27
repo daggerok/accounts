@@ -52,7 +52,7 @@ test('Closed: the totals stand under the same heads as the rows', async () => {
   const row = { key: 'k', symbol: 'AAAA', description: 'Alpha Fund', quantity: 2, cost: 10, proceeds: 17, shortTerm: 3, longTerm: 4, total: 7, totalPercent: 70, avgCost: 5, avgProceeds: 8.5, fillPrice: 8.5, account: { name: 'Demo', number: 'X00001111' }, lots: [] };
   const cols = closedCols([row] as never);
   const Page = () => <ClosedTable cols={cols} table={useTypedTable(cols, [row] as never)} sums={{ cost: 10, proceeds: 17, shortTerm: 3, longTerm: 4, total: 7, totalPercent: 70 } as never} />;
-  for (const [width, place] of [[390, 1], [1440, 7]] as const) {
+  for (const [width, place] of [[390, 1], [1440, 8]] as const) {
     at(width);
     await draw(<Page />);
     expect(heads()[place]).toBe('total');

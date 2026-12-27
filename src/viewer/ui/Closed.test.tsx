@@ -48,9 +48,9 @@ test('the page: totals line, the Trader+ columns, a chevron opens the lots, time
   expect(q('[data-closed-long]')?.textContent).toBe('+$32.25');
   expect(q('[data-closed-total]')?.className).toContain('gain');
   // the typed head: the name of each column comes first, its filter box (with the type badge) after it
-  const names = ['Symbol', 'Description', 'Quantity', '$ Cost', '$ Proceeds', '$ Short-term G/L', '$ Long-term G/L', '$ Total G/L', '% Total G/L', 'Avg Cost', 'Avg Proceeds', 'Fill Price', 'Account'];
+  const names = ['Symbol', 'Description', 'Last', 'Quantity', '$ Cost', '$ Proceeds', '$ Short-term G/L', '$ Long-term G/L', '$ Total G/L', '% Total G/L', 'Avg Cost', 'Avg Proceeds', 'Fill Price', 'Account'];
   const heads = Array.from(document.querySelectorAll('[data-closed-table] thead tr:first-child th'));
-  expect(heads.map((th) => th.getAttribute('data-col'))).toEqual(['symbol', 'description', 'quantity', 'cost', 'proceeds', 'shortTerm', 'longTerm', 'total', 'totalPercent', 'avgCost', 'avgProceeds', 'fillPrice', 'account']);
+  expect(heads.map((th) => th.getAttribute('data-col'))).toEqual(['symbol', 'description', 'last', 'quantity', 'cost', 'proceeds', 'shortTerm', 'longTerm', 'total', 'totalPercent', 'avgCost', 'avgProceeds', 'fillPrice', 'account']);
   heads.forEach((th, i) => expect(th.textContent!.startsWith(names[i]!)).toBe(true));
   expect(q('[data-realized-row="CCCC"]')!.textContent).toContain('Demo ROTH IRA *2222');
   expect(q('[data-closed-totals]')!.textContent).toContain('$190.00');
@@ -201,4 +201,25 @@ test('a column filter and a sort: the totals line, the count, the note and Expor
   expect(q('[data-closed-count]')?.textContent).toBe('Positions: 1');
   expect(q('[data-closed-total]')?.textContent).toBe('-$5.00');
   expect(q('[data-closed-totals]')!.textContent).toContain('$45.00');
+});
+
+test('Last: the price of a held ticker, -- once no account holds a share of it', async () => {
+  const { lastPrices } = await import('../app/closed-trader');
+  const held = (symbol: string, quantity: number, lastPrice: number, asOf: string) => ({ account: 'X00001111', kind: 'position', symbol, quantity, lastPrice, asOf, fields: {} }) as unknown as Position;
+  expect(lastPrices([held('AAAA', 1, 10, '2026-12-01'), held('AAAA**', 2, 11, '2026-12-02'), held('BBBB', 0, 5, '2026-12-02')])).toEqual(new Map([['AAAA', 11]]));
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { REALIZED_STORE } = await import('../../shared/fixtures/realized-store');
+  const { realized } = await import('../app/data');
+  const { setPrefs } = await import('../app/prefs');
+  const { Closed } = await import('./Closed');
+  realized.set(REALIZED_STORE);
+  setPrefs({ closedFrame: 'ytd', closedFrom: '', closedTo: '', closedOf: 'all' });
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  roots.push(root);
+  await act(async () => root.render(<Closed accounts={[a1111, a2222]} positions={[held('BBBB', 3, 12.5, '2026-12-19')]} today="2026-12-19" />));
+  const last = (symbol: string) => q(`[data-realized-row="${symbol}"]`)!.children[2]!.textContent;
+  expect(last('BBBB')).toBe('$12.50');
+  expect(last('CCCC')).toBe('--');
 });
