@@ -24,7 +24,7 @@ export function GroupCard({ tree, node, depth, onChange }: { tree: FilterGroupNo
         <CombinatorSwitch value={node.combinator} onChange={(c) => onChange(setCombinator(tree, node.id, c))} />
         <RulePicker onPick={(r) => onChange(addRule(tree, node.id, { id: newNodeId(tree), kind: 'rule', predicateKey: r.predicateKey, params: r.params }))} />
         <button type="button" data-add-group aria-label={t('+ Sub-group')} aria-disabled={can ? undefined : true} title={subText}
-          className={`${roundClass(false)} !w-auto px-3 text-xs font-medium${can ? '' : ' cursor-not-allowed opacity-50'}`}
+          className={`${roundClass(false)} !w-auto px-3 text-xs font-medium ${can ? '' : 'cursor-not-allowed opacity-50'}`}
           onClick={() => { if (can) onChange(addGroup(tree, node.id, { id: newNodeId(tree), kind: 'group', combinator: 'AND', children: [] })); }}>{t('+ Sub-group')}</button>
         {!root && <NodeButtons tree={tree} id={node.id} onChange={onChange} />}
       </div>
