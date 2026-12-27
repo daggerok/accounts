@@ -9,13 +9,13 @@ import { mountBadge, type Badge } from './badge';
 import { act, audited } from './audit';
 import { SCOPE_FIDELITY, fidelityScope } from '../shared/action-log';
 import { COMMAND_KEY, SYNC_AT_KEY, freshCommand, syncAllowed } from './command';
-import { DATASET_KEY, FEEDLESS_KEY, RUN_KEY, VIEW_NOTICE_KEY, TAX_KEY, TAX_YEARS_ASKED_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, TXNS_PARSER_KEY, CLOSES_CHECKED_KEY, CLOSES_KEY, REALIZED_KEY, gmDelete, gmGet, gmSet, gmWatch } from './gm';
+import { DATASET_KEY, FEEDLESS_KEY, RUN_KEY, VIEW_NOTICE_KEY, TAX_KEY, TAX_YEARS_ASKED_KEY, TXNS_CHECKED_KEY, TXNS_FIELDS_KEY, TXNS_KEY, TXNS_PARSER_KEY, CLOSES_CHECKED_KEY, CLOSES_KEY, DIVIDEND_HISTORY_KEY, REALIZED_KEY, gmDelete, gmGet, gmSet, gmWatch } from './gm';
 import { POSITIONS_URL } from './header';
 import { SUMMARY_URL } from '../shared/sites';
 import { type RunState } from '../shared/bridge';
 import { REACHED_POSITIONS, toPositions } from './entry';
 import { PAGE_TAG, askGrid, injectPageReader } from './inject';
-import { pagePost, pagePostText, readHistory } from './history-sync';
+import { pageGet, pagePost, pagePostText, readHistory } from './history-sync';
 import { readRealized } from './realized-sync';
 import { contextReady, lotsToRead, parseRealizedStore, realizedDue, sameRealized, type PageContext } from '../shared/realized';
 import { PERF_FLOW_URL, parsePerf, perfDue, perfRequest } from '../shared/performance';
@@ -28,6 +28,8 @@ import { TAX_DETAIL_URL, markQualified, mergeMarks, parseTaxDetail, parseTaxStor
 import { EMPTY_STORE, OVERLAP_DAYS, PARSER, RECENT_DAYS, lastTxnsRead, needRefill, parserBehind, readTransactions, refill, refilled, sameTxns } from './transactions-sync';
 import { betaRequest, betasDue, readBetas } from './beta-sync';
 import { feedlessOf, rangesDue, rangesRequest, readRanges } from './ranges-sync';
+import { readDividendHistory } from './dividend-history-sync';
+import { dividendSymbols, dividendsToRead, parseDividendStore } from '../shared/dividend-history';
 import { closesDue, closesRequest, readCloses } from './closes-sync';
 import { parseClosesStore, sameCloses, trackedSymbols } from '../shared/closes';
 import { brokenProblems, checkBalanceHistory, checkGridRows, checkPage, checkTransactions, findingsOf, leftOutFindings, shouldStore, type Finding } from '../shared/contract';
@@ -39,8 +41,8 @@ import { NOTIFY_KEY, type NoticeLevel } from '../shared/notice';
 import { outageText, sourceSide } from '../shared/site-trouble';
 import { readAsOf, readSidebar } from './read';
 import { GOOGLE_KEY, gmFetch, handoffSheet, handoffWaitNow, storedHandoff, setsAfterRead, trimNote, writeKept, fillStores, type KeptPrints } from './sheets-gm';
-import { afterRead, seedCloses, seedRealized, seedTaxes, seedTxns } from '../shared/sheets/seed';
-import { NO_POSITIONS, NO_READER, OUTAGE_NOTICE_GAP_MS, VIEW_MISSING, VIEW_NOTICE_GAP_MS, siteOutage, SHEETS_WAITING, balancesRead, betasFailed, betasRead, rangesFailed, rangesRead, closesFailed, closesRead, fidelityChanged, perfRead, taxSummaryRead, realizedRead, REALIZED_NO_TOKEN, REALIZED_WAITING, say, jobFailed, positionsRead, taxRead, sheetWaitsAllow, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
+import { afterRead, seedCloses, seedDividends, seedRealized, seedTaxes, seedTxns } from '../shared/sheets/seed';
+import { NO_POSITIONS, NO_READER, OUTAGE_NOTICE_GAP_MS, VIEW_MISSING, VIEW_NOTICE_GAP_MS, siteOutage, SHEETS_WAITING, balancesRead, betasFailed, betasRead, rangesFailed, rangesRead, closesFailed, closesRead, payoutsRead, fidelityChanged, perfRead, taxSummaryRead, realizedRead, REALIZED_NO_TOKEN, REALIZED_WAITING, say, jobFailed, positionsRead, taxRead, sheetWaitsAllow, transactionsFailed, transactionsRead, type Word } from '../shared/notice-words';
 import { PIN_KEY, allowPin, declinePin, idTail, readPin, type PinStep } from './pin';
 import { DATA_SETS, type DataSet, type SetData } from '../shared/sheets/sync';
 import { memoByRaw } from './memo';
@@ -87,6 +89,9 @@ export function onPortfolio(): void {
   // the positions closed in a tax year and their lots (shared/realized.ts), kept under their own key like the closes
   const realizedMemo = memoByRaw((raw: string) => parseRealizedStore(raw || null));
   const storedRealized = () => realizedMemo.get(gmGet<string>(REALIZED_KEY, ''));
+  // the dividend history of the tickers (shared/dividend-history.ts), under its own key too
+  const payoutsMemo = memoByRaw(parseDividendStore);
+  const storedPayouts = () => payoutsMemo.get(gmGet<string>(DIVIDEND_HISTORY_KEY, ''));
   // the pico, externalCustId and request token of the page's own poswebex requests (inject.ts contextWatcher): this
   // tab's memory only, never stored, logged, shown or sent anywhere but the two closed positions reads
   let pageContext: PageContext | null = null;
@@ -203,6 +208,7 @@ export function onPortfolio(): void {
     if (d.store && d.store !== storedTxns()) gmSet(TXNS_KEY, JSON.stringify(d.store));
     if (d.closes && d.closes !== storedCloses()) gmSet(CLOSES_KEY, JSON.stringify(d.closes));
     if (d.realized && d.realized !== storedRealized()) gmSet(REALIZED_KEY, JSON.stringify(d.realized));
+    if (d.payouts && d.payouts !== storedPayouts()) gmSet(DIVIDEND_HISTORY_KEY, JSON.stringify(d.payouts));
   };
   const sheetsQueue = createSheetsQueue({
     ready: () => {
@@ -224,11 +230,11 @@ export function onPortfolio(): void {
       if (sheetStep(g.spreadsheetId) !== 'write') throw new Error(`spreadsheet ${idTail(g.spreadsheetId)} waits for Allow on this panel`);
       const fetcher = gmFetch(GM_xmlhttpRequest);
       // a store that never wrote this spreadsheet takes back first what only the sheet still has (fillStores)
-      await fillStores(sets, gmGet<KeptPrints | null>(PRINTS_KEY, null), g, fetcher, { get: () => ({ ds: storedDataset(), store: storedTxns(), closes: storedCloses(), realized: storedRealized() }), set: keepStores });
+      await fillStores(sets, gmGet<KeptPrints | null>(PRINTS_KEY, null), g, fetcher, { get: () => ({ ds: storedDataset(), store: storedTxns(), closes: storedCloses(), realized: storedRealized(), payouts: storedPayouts() }), set: keepStores });
       // the store goes out with the time of the last read, as it did when every read stored the whole store again
       const store = storedTxns();
       const at = txnsAt();
-      const data = { ds: storedDataset(), store: store && at !== store.at ? { ...store, at } : store, closes: storedCloses(), realized: storedRealized() };
+      const data = { ds: storedDataset(), store: store && at !== store.at ? { ...store, at } : store, closes: storedCloses(), realized: storedRealized(), payouts: storedPayouts() };
       // prints belong to one spreadsheet: a new one gets every set (writeKept). The viewer is told only when something new is in the sheet
       const done = await writeKept(sets, data, g, fetcher, { get: () => gmGet<KeptPrints | null>(PRINTS_KEY, null), set: (k) => { gmSet(PRINTS_KEY, k); }, wrote: tellViewer });
       sheetsSaved = done.length > 0;
@@ -365,6 +371,31 @@ export function onPortfolio(): void {
     } catch (err) {
       badge.status(`!daily closes: ${err instanceof Error ? err.message : String(err)}`);
       failJob('closes', err);
+    }
+  };
+
+  // the dividend history of the tickers held or paid, each once a week (dividend-history-sync.ts, reads only)
+  const payoutSymbols = () => dividendSymbols(storedTxns()?.rows ?? [], storedDataset()?.positions ?? []);
+  const payoutsDue = () => dividendsToRead(storedPayouts(), payoutSymbols(), nyDay(new Date())).length > 0;
+  const syncPayouts = async () => {
+    try {
+      badge.status('dividend history: reading…');
+      const prev = storedPayouts();
+      const run = await readDividendHistory(prev, payoutSymbols(), { get: pageGet, post: pagePost, wait: (ms) => new Promise<void>((r) => setTimeout(r, ms)) }, new Date());
+      report(['dividend-history-token', 'dividend-history-shape'], run.problems);
+      const store = afterRead(run.store, prev, storedPayouts(), seedDividends);
+      const raw = JSON.stringify(store);
+      gmSet(DIVIDEND_HISTORY_KEY, raw);
+      payoutsMemo.prime(raw, store);
+      const failed = run.problems.length > 0;
+      badge.status(`${failed ? '!' : ''}dividend history: ${run.read} tickers read${run.left ? `, ${run.left} left` : ''}${failedIds(run.problems)} · ${time()}`);
+      const saved = await saveSets(['payouts']);
+      if (failed) announce('error', jobFailed('payouts', run.problems[0]!.problem));
+      // one notice when the last ticker is in, not one for every part
+      else if (run.left === 0 && saved) announce('ok', payoutsRead(Object.keys(store.symbols).length, saved));
+    } catch (err) {
+      badge.status(`!dividend history: ${err instanceof Error ? err.message : String(err)}`);
+      failJob('payouts', err);
     }
   };
 
@@ -608,6 +639,8 @@ export function onPortfolio(): void {
       if (perfDue(storedDataset(), new Date())) await perfJob.run();
       if (taxSummaryMine().length && taxSummaryNext()) await taxSummaryJob.run();
       if (realizedNext()) await syncRealized();
+      // the last one: a run of 40 tickers takes some seconds, the rest waits for the next tick
+      if (payoutsDue()) await syncPayouts();
     } finally {
       dueBusy = false;
     }

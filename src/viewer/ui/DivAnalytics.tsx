@@ -12,6 +12,7 @@ import { pct, signedPct, usd } from '../app/format';
 import { lang, t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
 import { hashOf } from '../app/route';
+import { dividendHistory } from '../app/data';
 import { animate } from './animate';
 import { BarRows } from './BarRows';
 import { Card } from './Card';
@@ -52,7 +53,8 @@ export const DivAnalytics = memoWords(function DivAnalytics({ ds, accounts, stor
   const hs = useMemo(() => holdings(ps), [ps]);
   const kind = asPair(pr.allocTab['divan-kind'], 'fund', 'stock');
   const shares = useMemo(() => incomeShares(holdingsOfKind(hs, kind)), [hs, kind]);
-  const future = useMemo(() => futureByMonth(ps, today), [ps, today]);
+  const history = useStore(dividendHistory);
+  const future = useMemo(() => futureByMonth(ps, today, history?.symbols), [ps, today, history]);
   const cmp = useMemo(() => comparisons(rows, numbers, today, earliest), [rows, numbers, today, earliest]);
   const growth = useMemo(() => growthBySymbol(rows, numbers, today, earliest), [rows, numbers, today, earliest]);
   const metric = pick('divan-metric', METRICS) as Metric;

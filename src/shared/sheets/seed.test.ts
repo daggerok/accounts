@@ -53,7 +53,7 @@ const full: SetData = {
   realized: realized({ 2023: ['A1', 'B1'], 2026: ['A1', 'B1'] }),
 };
 // what a fresh store holds after its first reads: Fidelity lists B1 alone, gives 3 years and the last tax years
-const fresh = (): SetData => ({ ds: dataset(['B1'], ['2026']), store: txns([txn('B1', '2026-11-20'), txn('B1', '2026-12-02')], { B1: '2026-12-02' }), closes: closes(['DEMO']), realized: realized({ 2026: ['B1'] }, false) });
+const fresh = (): SetData => ({ ds: dataset(['B1'], ['2026']), store: txns([txn('B1', '2026-11-20'), txn('B1', '2026-12-02')], { B1: '2026-12-02' }), closes: closes(['DEMO']), realized: realized({ 2026: ['B1'] }, false), payouts: { version: 1, at: 't', symbols: { DEMO: [{ exDate: '2026-11-24', payDate: '2026-12-04', amount: 1, type: 'Regular' }] }, read: {}, tried: {} } });
 const rowsOf = (f: ReturnType<typeof fakeSheets>, tab: string): unknown[][] => f.tabs[tab]!.values.slice(1).filter((r) => r && r.length && r[0] !== '');
 const col = (f: ReturnType<typeof fakeSheets>, tab: string, ...at: number[]): string[] => rowsOf(f, tab).map((r) => at.map((i) => r[i]).join('|')).sort();
 
@@ -73,6 +73,7 @@ test('a fresh store writes to a full sheet: the rows only the sheet has stay', a
   expect(col(f, 'fidelity_transactions', 0, 1)).toEqual(['A1|2023-03-01', 'B1|2022-05-02', 'B1|2026-11-20', 'B1|2026-12-02']);
   expect(col(f, 'fidelity_transactions_synced', 0, 1)).toEqual(['A1|2026-06-01', 'B1|2026-12-02']);
   expect(col(f, 'fidelity_price_closes', 0)).toEqual(['DEMO', 'GONE']);
+  expect(col(f, 'fidelity_dividend_history', 0)).toEqual(['DEMO']);
   expect(new Set(col(f, 'fidelity_closed_positions', 0, 1))).toEqual(new Set(['2023|A1', '2023|B1', '2026|A1', '2026|B1']));
   expect(col(f, 'fidelity_closed_lots', 0, 1)).toEqual(['2023|A1', '2023|B1', '2026|A1', '2026|B1']);
   // the daily jobs are due at once, the filled numbers do not count as read now

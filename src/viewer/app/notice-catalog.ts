@@ -9,7 +9,7 @@ import { noticeOf, type Notice, type NoticeLevel, type NoticeSite } from '../../
 import { groupOfKind, noticeKind, type NoticeGroup, type NoticeLog } from '../../shared/notice-log';
 import {
   NO_POSITIONS, NO_READER, SHEETS_WAITING, VIEW_MISSING, adpDaysDone, adpGaps, adpDaysStart, adpLogoffLoop, adpMaintenance, adpRead, adpSiteDown, balancesRead, betasFailed, betasRead, rangesFailed, rangesRead, closesFailed, closesRead, codeAsked, sweepSell, fidelityChanged, jobFailed,
-  WORKFORCE_SSO_OWNER, jobTrouble, loginNotForm, loginRefused, loginTooSoon, perfRead, positionsRead, realizedRead, REALIZED_NO_TOKEN, REALIZED_WAITING, sheetWaitsAllow, sheetsFailed, siteOutage, taxRead, taxSummaryRead,
+  WORKFORCE_SSO_OWNER, jobTrouble, loginNotForm, loginRefused, loginTooSoon, payoutsRead, perfRead, positionsRead, realizedRead, REALIZED_NO_TOKEN, REALIZED_WAITING, sheetWaitsAllow, sheetsFailed, siteOutage, taxRead, taxSummaryRead,
   transactionsFailed, transactionsRead, workforceRead, workforceSigninFailed, workforceTrouble, type Word,
 } from '../../shared/notice-words';
 import { BLOCKED_WINDOW } from './data';
@@ -33,7 +33,7 @@ const own = (level: NoticeLevel, words: readonly Word[], site?: NoticeSite): Cat
 // made-up values only (public repo): an error as the script would tell it
 const oops = new Error('Unexpected answer: HTTP 500');
 const down = new Error('HTTP 503');
-const FIDELITY_JOBS = ['positions', 'balances', 'transactions', 'tax', 'betas', 'ranges', 'closes', 'performance', 'taxSummary', 'realized'] as const;
+const FIDELITY_JOBS = ['positions', 'balances', 'transactions', 'tax', 'betas', 'ranges', 'closes', 'performance', 'taxSummary', 'realized', 'payouts'] as const;
 const logins = (group: 'fidelity' | 'adp', site: string): CatalogEntry[] => [
   of(group, 'warning', codeAsked(site)), of(group, 'warning', loginRefused(site)), of(group, 'warning', loginTooSoon(site, attemptGap(group) / 60_000)), of(group, 'error', loginNotForm(site)),
 ];
@@ -53,6 +53,7 @@ export const NOTICE_CATALOG: readonly CatalogEntry[] = [
   // what stands in the way: the site, the browser, a step of the owner (orange)
   of('fidelity', 'warning', siteOutage('Fidelity', 'We are experiencing technical difficulties')),
   of('fidelity', 'warning', VIEW_MISSING),
+  of('fidelity', 'ok', payoutsRead(4, true)), of('fidelity', 'ok', payoutsRead(4, false)),
   of('fidelity', 'warning', REALIZED_WAITING),
   of('fidelity', 'warning', REALIZED_NO_TOKEN),
   of('fidelity', 'warning', NO_READER),

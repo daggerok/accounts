@@ -7,11 +7,11 @@
 import { NO_SHEETS_ACCESS, SheetsClient, lacksSheetsAccess } from '../../shared/sheets/client';
 import { GoogleAuth, accountEmail, authFailed, hintOf, loadConfig, parseSpreadsheetId, saveConfig, type GsConfig } from '../../shared/sheets/gis';
 import { rejectedStep, renewNeeded, tellingGetter } from '../../shared/sheets/rejected';
-import { DATA_SETS, changedSets, closesFromRows, datasetFromTabs, readMarks, readSets, txnStoreFromTabs, type DataSet, type Marks } from '../../shared/sheets/sync';
+import { DATA_SETS, changedSets, closesFromRows, datasetFromTabs, dividendsFromRows, readMarks, readSets, txnStoreFromTabs, type DataSet, type Marks } from '../../shared/sheets/sync';
 import { createStore } from '../../shared/store';
 import { postToScript, readScriptMessage } from '../../shared/bridge';
 import { realizedFromRows } from '../../shared/realized';
-import { accept, acceptAdp, acceptCloses, acceptRealized, acceptTxns, acceptWorkforce, cacheRestored, clearData, dataset, rejectedTokens, requestSync } from './data';
+import { accept, acceptAdp, acceptCloses, acceptDividendHistory, acceptRealized, acceptTxns, acceptWorkforce, cacheRestored, clearData, dataset, rejectedTokens, requestSync } from './data';
 import { adpStoreFromRows } from '../../shared/adp/mykplan';
 import { workforceFromRows } from '../../shared/adp/workforce';
 import { t } from './i18n';
@@ -316,6 +316,7 @@ export async function loadFromSheets(sets: readonly DataSet[] = DATA_SETS): Prom
     if (tabs.workforcePay) { const wf = workforceFromRows(tabs.workforcePay, tabs.workforceW2 ?? [], marks.workforce ?? new Date().toISOString(), tabs.workforceStatements ?? [], tabs.workforceDeductions ?? []); if (wf) acceptWorkforce(wf); }
     if (tabs.closes?.length) acceptCloses({ version: 1, at: marks.closes ?? new Date().toISOString(), symbols: closesFromRows(tabs.closes), asked: {} });
     if (tabs.realizedPositions?.length) acceptRealized(realizedFromRows(tabs.realizedPositions, tabs.realizedLots ?? [], marks.realized ?? new Date().toISOString()));
+    if (tabs.payouts?.length) acceptDividendHistory({ version: 1, at: marks.payouts ?? new Date().toISOString(), symbols: dividendsFromRows(tabs.payouts), read: {}, tried: {} });
     if (tabs.adp) { const adp = adpStoreFromRows(tabs.adp, marks.adp ?? new Date().toISOString(), tabs.adpBalances ?? [], tabs.adpDaily ?? []); if (adp) acceptAdp(adp); }
     sets.forEach((d) => { if (marks[d]) seen[d] = marks[d]; });
     saveSeen();

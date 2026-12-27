@@ -7,6 +7,7 @@ import { parseWorkforceStore, type WorkforceStore } from '../../shared/adp/workf
 import { mergeHistory } from '../../shared/history';
 import { parseTxnStore, type TxnStore } from '../../shared/transactions';
 import { parseClosesStore, type ClosesStore } from '../../shared/closes';
+import { parseDividendStore, type DividendStore } from '../../shared/dividend-history';
 import { parseRealizedStore, sameRealized, type RealizedStore } from '../../shared/realized';
 import { parseDataset, type Dataset } from '../../shared/model';
 import { createStore } from '../../shared/store';
@@ -101,6 +102,7 @@ const ADP_CACHE_KEY = 'adp';
 const WORKFORCE_CACHE_KEY = 'workforce';
 const CLOSES_CACHE_KEY = 'closes';
 const REALIZED_CACHE_KEY = 'realized';
+const DIVIDEND_HISTORY_CACHE_KEY = 'dividendHistory';
 
 // the ADP Workforce pay statements and W-2 list (shared/adp/workforce.ts), from the sheet's adp_workforce_* tabs, kept
 // in IndexedDB too: Settings -> Taxes and the Taxes page take the wages and the pre-tax money of the year from it
@@ -162,6 +164,18 @@ export function acceptRealized(input: string | RealizedStore, fromCache = false)
   if (!fromCache && !sameRealized(cur, store)) void cacheSet(REALIZED_CACHE_KEY, json);
 }
 
+// the dividend history of the tickers (shared/dividend-history.ts), from the sheet's fidelity_dividend_history, kept in
+// IndexedDB too: the type of each payment of the Dividend calendar
+export const dividendHistory = createStore<DividendStore | null>(null);
+export function acceptDividendHistory(input: string | DividendStore, fromCache = false): void {
+  const store = parseDividendStore(input);
+  if (!store) return;
+  const cur = dividendHistory.get();
+  if (cur && cur.at > store.at) return;
+  dividendHistory.set(store);
+  if (!fromCache) void cacheSet(DIVIDEND_HISTORY_CACHE_KEY, JSON.stringify(store));
+}
+
 /**
  * a new copy replaces the shown one unless it is older. `input`: JSON (the cache), checked here; or a dataset already
  * checked by parseDataset (the sheet: datasetFromTabs), taken as it is, so a load no longer writes it to JSON and reads it
@@ -199,6 +213,8 @@ export function clearData(): void {
   workforce.set(null);
   closes.set(null);
   realized.set(null);
+  dividendHistory.set(null);
+  void cacheSet(DIVIDEND_HISTORY_CACHE_KEY, null);
   void cacheSet(WORKFORCE_CACHE_KEY, null);
   void cacheSet(CLOSES_CACHE_KEY, null);
   void cacheSet(REALIZED_CACHE_KEY, null);
@@ -244,6 +260,7 @@ export function startData(): void {
     cacheGet(WORKFORCE_CACHE_KEY).then((json) => { if (json && !workforce.get()) acceptWorkforce(json, true); }),
     cacheGet(CLOSES_CACHE_KEY).then((json) => { if (json && !closes.get()) acceptCloses(json, true); }),
     cacheGet(REALIZED_CACHE_KEY).then((json) => { if (json && !realized.get()) acceptRealized(json, true); }),
+    cacheGet(DIVIDEND_HISTORY_CACHE_KEY).then((json) => { if (json && !dividendHistory.get()) acceptDividendHistory(json, true); }),
   ]).then(() => undefined, () => undefined);
   // an IndexedDB that never answers must not hold the Google connection: after RESTORE_WAIT_MS it goes on without the cache
   restored = Promise.race([restore, new Promise<void>((resolve) => { setTimeout(resolve, RESTORE_WAIT_MS); })]);

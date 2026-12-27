@@ -58,7 +58,7 @@ test('the month arrow opens the next month, the period arrow moves the year, the
   await click(q('[data-stepper="cal-month"] [data-step="next"]')!);
   expect(q('[data-day="2027-01-05"] [data-tile="BBBB"]')!.getAttribute('data-status')).toBe('estimated');
   await click(Array.from(document.querySelectorAll<HTMLElement>('[data-card="cal-month"] button')).find((b) => b.textContent === 'List')!);
-  expect(Array.from(document.querySelectorAll('[data-cal-list] tbody tr')).map((r) => r.getAttribute('data-row-key'))).toEqual(['2027-01-05BBBBestimated']);
+  expect(Array.from(document.querySelectorAll('[data-cal-list] tbody tr')).map((r) => r.getAttribute('data-row-key'))).toEqual(['2027-01-05BBBBestimatedRegular']);
   await click(q('[data-stepper="cal-period"] [data-step="next"]')!);
   expect(q('[data-month-bars="cal-year"] [data-month]')!.getAttribute('data-month')).toBe('2027-01');
 });
@@ -109,4 +109,39 @@ test('a phone gets the compact month: days as buttons with sum and marks, the ta
     await click(q('[data-stepper="cal-month"] [data-step="next"]')!);
     expect(q('[data-cal-day-list]')!.getAttribute('data-cal-day-list')).toBe('2027-01-05');
   } finally { window.matchMedia = wide; }
+});
+
+test('Type and Frequency filter the bars, the month, the list and the sums; the line says it and clears it', async () => {
+  const { act } = await import('react');
+  const { dividendHistory } = await import('../app/data');
+  const { prefs } = await import('../app/prefs');
+  const group = (name: string) => q(`[data-payout-filters] [role=radiogroup][aria-label="${name}"]`)!;
+  const pick = (name: string, text: string) => click(Array.from(group(name).querySelectorAll<HTMLElement>('[role=radio]')).find((b) => b.textContent === text)!);
+  dividendHistory.set({ version: 1, at: 't', symbols: { AAAA: [{ exDate: '2026-12-23', payDate: '2026-12-30', amount: 1, type: 'Special' }, { exDate: '', payDate: '2026-10-30', amount: 0.5, type: 'Regular' }] }, read: {}, tried: {} });
+  try {
+    await draw();
+    expect(q('[data-filtered="year"]')!.textContent).toContain('No filter');
+    expect(q('[data-filtered="month"]')).toBeNull();
+    // the special is not stepped: the later quarters pay the regular 0.5 a share
+    expect(q('[data-month="2027-01"] [data-part="estimated"]')).not.toBeNull();
+    await pick('Type', 'Special');
+    expect(prefs.get().allocTab['cal-type']).toBe('Special');
+    expect(q('[data-tile="AAAA"]')!.getAttribute('data-type')).toBe('Special');
+    expect(q('[data-tile="AAAA"]')!.getAttribute('title')).toContain('Type: Special');
+    expect(q('[data-ex="AAAA"]')).not.toBeNull();
+    expect(q('[data-month="2027-01"] [data-part]')).toBeNull();
+    expect(q('[data-div-stat="cal-to-receive"]')!.textContent).toContain('$10.00');
+    expect(q('[data-filtered="year"]')!.textContent).toContain('Filtered: Special');
+    expect(q('[data-filtered="month"]')!.textContent).toContain('1 of 1 payments');
+    await pick('Frequency', 'Monthly');
+    expect(q('[data-tile="AAAA"]')).toBeNull();
+    expect(q('[data-ex="AAAA"]')).toBeNull();
+    expect(q('[data-div-stat="cal-annual"]')!.textContent).toContain('$120.00');
+    await click(q('[data-filtered="year"] button')!);
+    expect([prefs.get().allocTab['cal-type'], prefs.get().allocTab['cal-frequency']]).toEqual(['all', 'all']);
+    await click(Array.from(document.querySelectorAll<HTMLElement>('[data-card="cal-month"] button')).find((b) => b.textContent === 'List')!);
+    const cells = Array.from(document.querySelectorAll('[data-cal-list] tbody tr td')).map((c) => c.textContent);
+    expect(cells).toContain('Special');
+    expect(cells).toContain('Quarterly');
+  } finally { await act(async () => dividendHistory.set(null)); }
 });

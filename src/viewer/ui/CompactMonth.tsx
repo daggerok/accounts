@@ -2,8 +2,9 @@
 import { useState } from 'react';
 import { STATUSES, cellSum, pickDay, type CalPayment, type Cell, type ExDate } from '../app/dividend-calendar';
 import { pct, usd } from '../app/format';
+import { REGULAR } from '../app/payout-type';
 import { lang, t } from '../app/i18n';
-import { BAR, EX_MARK, statusName } from './calendarLook';
+import { BAR, EX_MARK, payTip, statusName, typeName } from './calendarLook';
 import { CALENDAR_LIST, CalendarRow } from './CalendarRow';
 import { Empty } from './Empty';
 import { ExList } from './ExList';
@@ -55,9 +56,9 @@ export function CompactMonth({ month, today, grid, names, days, exByDay }: { mon
           {day && (
             <ul className={CALENDAR_LIST}>
               {day.payments.map((p) => (
-                <CalendarRow key={`${p.symbol}${p.status}`} symbol={p.symbol} description={p.description} data-pay={p.symbol} data-status={p.status}>
-                  <div className="num font-medium">{usd(p.usd)}</div>
-                  <div className="flex items-center justify-end gap-1.5 text-xs text-muted"><span className={`size-2.5 rounded-sm ${BAR[p.status]}`} />{statusName(p.status)}{p.rate !== undefined && <span className="num">{pct(p.rate)}</span>}</div>
+                <CalendarRow key={`${p.symbol}${p.status}${p.type}`} symbol={p.symbol} description={p.description} data-pay={p.symbol} data-status={p.status}>
+                  <div className="num font-medium" title={payTip(p)}>{usd(p.usd)}</div>
+                  <div className="flex items-center justify-end gap-1.5 text-xs text-muted"><span className={`size-2.5 rounded-sm ${BAR[p.status]}`} />{statusName(p.status)}{p.type && p.type !== REGULAR && <span className="font-semibold text-brand">{typeName(p.type)}</span>}{p.rate !== undefined && <span className="num">{pct(p.rate)}</span>}</div>
                 </CalendarRow>
               ))}
             </ul>

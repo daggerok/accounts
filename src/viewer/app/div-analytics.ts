@@ -3,7 +3,8 @@ import type { Position } from '../../shared/model';
 import { addDays, addMonths } from '../../shared/dates';
 import { isIncome, isInterest, type Txn } from '../../shared/transactions';
 import { bySymbol, securities, securityKind, type SecurityKind } from './derive';
-import { STEPS, payDatesIn, perPayment } from './dividends';
+import type { DividendHistory } from '../../shared/dividend-history';
+import { comingPays } from './payout-type';
 
 // The Dividends analytics page (owner 2026-12-21, after Snowball's dividend pages): every number is worked out from what
 // the app already has: the positions (Fidelity's estimated annual income, value, cost basis, pay date and step) and the
@@ -157,16 +158,15 @@ export function growthBySymbol(rows: readonly Txn[], numbers: ReadonlySet<string
  * The payments of the next 12 months, by calendar month from this month's on (months before tomorrow carry only what is
  * still to come): each position's pay date stepped by its frequency, each paying the dividend per share (Fidelity's, else
  * the annual income split by the payments a year) times the shares held now. An estimate; a position with no pay date or
- * no step known is left out
+ * no step known is left out. A special dividend is counted once, never stepped (app/payout-type.ts comingPays)
  */
-export function futureByMonth(ps: readonly Position[], today: string): { total: number; months: Array<{ month: string; usd: number }> } {
+export function futureByMonth(ps: readonly Position[], today: string, history: DividendHistory = {}): { total: number; months: Array<{ month: string; usd: number }> } {
   const from = addDays(today, 1);
   const to = addMonths(today, 12);
   const by = new Map<string, number>();
   securities([...ps]).forEach((p) => {
-    const per = perPayment(p);
-    if (!p.payDate || !p.quantity || per === undefined) return;
-    payDatesIn(p.payDate, STEPS[p.paymentFrequency ?? ''], from, to).forEach((d) => by.set(month(d), (by.get(month(d)) ?? 0) + per * p.quantity!));
+    if (!p.quantity) return;
+    comingPays(p, history, from, to).forEach((c) => by.set(month(c.date), (by.get(month(c.date)) ?? 0) + c.per * p.quantity!));
   });
   const months = monthSeries(by, today, to);
   return { total: cents(months.reduce((s, m) => s + m.usd, 0)), months };
