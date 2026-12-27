@@ -467,6 +467,7 @@ export const RU: Record<string, string> = {
   // what each column shows: the header tooltip, the columns window and the Guide (owner 2026-12-09, ui/ColumnHelp.tsx)
   "{name} in the Guide": "{name} в гайде",
   "ⓘ opens it in the Guide": "ⓘ открывает это в гайде",
+  "Tap ⓘ again to open it in the Guide": "Нажми ⓘ ещё раз, чтобы открыть это в гайде",
   "The ticker and the name of the security that paid": "Тикер и название бумаги, которая заплатила",
   "The account the payment went into, with its masked number": "Счёт, на который пришла выплата, с его скрытым номером",
   "The day Fidelity booked the payment in the account": "День, когда Fidelity провела выплату по счёту",

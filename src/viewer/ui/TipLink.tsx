@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 import { useEffect, useRef, useState } from 'react';
-import { tapOpens } from '../app/tap-link';
+import { noHover, tapOpens } from '../app/tap-link';
 import { useOutsidePress } from './useOutsidePress';
 
 // A link to another tab whose words would take too much room (the ticker of the chart window, owner 2026-12-03: "arrow
@@ -17,8 +17,7 @@ export function TipLink({ href, tip, className = '', children }: { href: string;
   }, [shown]);
   useOutsidePress([box], () => setShown(false), shown);
   const onClick = (e: React.MouseEvent<HTMLAnchorElement>): void => {
-    const touch = typeof window !== 'undefined' && !!window.matchMedia?.('(hover: none)').matches;
-    if (tapOpens(touch, shown)) { setShown(false); return; }
+    if (tapOpens(noHover(), shown)) { setShown(false); return; }
     e.preventDefault();
     setShown(true);
   };

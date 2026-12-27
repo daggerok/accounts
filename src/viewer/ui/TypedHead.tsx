@@ -3,6 +3,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { COL_TYPE_CLASSES } from '../../shared/filter-engine';
 import { TYPE_HELP, TYPE_LABELS, TYPE_NAMES, TYPE_PLACEHOLDERS, compile, isNumeric, type ColumnType, type Sort } from '../../shared/typed-columns';
 import { t } from '../app/i18n';
+import { filterTip } from '../app/filter-tip';
+import { noHover } from '../app/tap-link';
 import { ChoiceFilter } from './ChoiceFilter';
 import { Tip } from './Tip';
 import { LevelButtons } from './LevelButtons';
@@ -75,7 +77,8 @@ const INVALID = 'border-rose-400 bg-rose-50 text-rose-800 dark:border-rose-500 d
  * read turns red and says why in its tooltip. `note` is a small grey text inside on the right (the number of rows).
  * A `title` never shows on a touch screen, and a red filter said nothing there (review UX4, 2026-12-08): while the input
  * has the focus a tip under or over it (ui/Tip.tsx) says why a red filter cannot apply, anywhere, and on a touch screen
- * it also gives the column's `hint` and the filter examples; the input points at it with aria-describedby
+ * an empty field also gets the column's `hint` and the filter examples (app/filter-tip.ts); the input points at it with
+ * aria-describedby
  */
 function FilterInput({ name, label, value, type, onChange, placeholder, note, noteTitle, badge, hint, examples: own }: { examples?: readonly string[]; name: string; label: string; value: string; type: ColumnType; onChange: (value: string) => void; placeholder?: string; note?: string; noteTitle?: string; badge?: React.ReactNode; hint?: string }) {
   const [text, setText] = useState(value);
@@ -109,8 +112,8 @@ function FilterInput({ name, label, value, type, onChange, placeholder, note, no
   const [focused, setFocused] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const tipId = useId();
-  const touch = focused && typeof window !== 'undefined' && !!window.matchMedia?.('(hover: none)').matches;
-  const tip = focused && (!!why || touch);
+  const shows = filterTip({ focused, touch: focused && noHover(), text, error });
+  const tip = shows.why || shows.help;
   return (
     <div className="relative flex items-center">
       {/* the column's type badge sits inside the input, at its left (owner 2026-11-28: the head holds the name alone, so a
@@ -131,8 +134,8 @@ function FilterInput({ name, label, value, type, onChange, placeholder, note, no
       {tip && (
         <Tip id={tipId} anchor={input.current} width={288} data-filter-tip={name}>
           {why && <span className="font-semibold text-rose-700 dark:text-rose-300" data-filter-error>{why}</span>}
-          {touch && hint && <span data-filter-hint>{hint}</span>}
-          {touch && examples.map((line, i) => <span key={i}>{line}</span>)}
+          {shows.help && hint && <span data-filter-hint>{hint}</span>}
+          {shows.help && examples.map((line, i) => <span key={i}>{line}</span>)}
         </Tip>
       )}
     </div>

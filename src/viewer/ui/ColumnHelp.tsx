@@ -1,7 +1,9 @@
 /// <reference lib="esnext" />
-import { useId, useRef, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { openGuide, type GuideAsk } from '../app/guide';
 import { t } from '../app/i18n';
+import { noHover, tapOpens } from '../app/tap-link';
+import { useOutsidePress } from './useOutsidePress';
 import { Tip } from './Tip';
 import { useRestTip } from './useRestTip';
 
@@ -9,7 +11,8 @@ import { useRestTip } from './useRestTip';
 // what each column is about", "tooltips are good idea to bring back as it was before", "I would rather see how we are
 // jumping into the guide section with this searches when we do click"): the column's explanation in the themed tooltip
 // of the app (ui/Tip.tsx) while the pointer rests on the name or on its ⓘ, or the keys bring the focus to the ⓘ; a click
-// or a tap on the ⓘ opens the Guide at the column's entry (app/guide.ts openGuide). The name keeps its own click (a sort
+// on the ⓘ opens the Guide at the column's entry (app/guide.ts openGuide), on a touch screen the second tap does: the
+// first one shows the explanation (owner 2026-12-27). The name keeps its own click (a sort
 // in a table head, a tick in the columns window): the tooltip lets the pointer through. On a desktop the ⓘ shows on hover
 // and on a key focus, on a touch screen it always shows (index.css .guide-link), there is no hover there
 // Used by every table head (TypedHead.tsx) and every row of the Positions columns window (ColumnPicker.tsx)
@@ -29,12 +32,18 @@ export function ColumnHelp({ hint, ask, name, overlay, tight, className = '', ch
   const { shown, show, rest, hide } = useRestTip();
   const box = useRef<HTMLSpanElement>(null);
   const id = useId();
+  const info = useRef<HTMLButtonElement>(null);
+  // a touch screen: the first tap on the ⓘ shows the explanation, the second one opens the Guide (app/tap-link.ts). Such
+  // a tooltip closes on a press elsewhere, another column's ⓘ among them
+  const [tapped, setTapped] = useState(false);
+  const close = () => { setTapped(false); hide(); };
+  useOutsidePress([info], close, shown && tapped);
   if (!hint) return <>{children(undefined)}</>;
   const link = ask && (
-    <button type="button" className={`guide-link hit flex-none text-muted [--hit-x:6px] hover:text-brand-strong ${overlay ? `absolute -top-2 ${tight ? '-right-2' : '-right-3.5'}` : ''}`} aria-label={t('{name} in the Guide', { name })}
+    <button ref={info} type="button" className={`guide-link hit flex-none text-muted [--hit-x:6px] hover:text-brand-strong ${overlay ? `absolute -top-2 ${tight ? '-right-2' : '-right-3.5'}` : ''}`} aria-label={t('{name} in the Guide', { name })}
       aria-describedby={shown ? id : undefined} data-tip-open={shown ? '' : undefined} data-guide-link={ask.target}
-      onFocus={() => { if (document.documentElement.hasAttribute('data-keys')) show(); }} onBlur={hide}
-      onClick={(e) => { e.stopPropagation(); hide(); openGuide(ask); }}>
+      onFocus={() => { if (document.documentElement.hasAttribute('data-keys')) show(); }} onBlur={close}
+      onClick={(e) => { e.stopPropagation(); if (tapOpens(noHover(), shown)) { close(); openGuide(ask); } else { setTapped(true); show(); } }}>
       <span aria-hidden className={RING}>i</span>
     </button>
   );
@@ -44,9 +53,9 @@ export function ColumnHelp({ hint, ask, name, overlay, tight, className = '', ch
       {children(shown ? id : undefined)}
       {link}
       {shown && (
-        <Tip id={id} anchor={box.current} width={TIP_W} passive data-column-tip>
+        <Tip id={id} anchor={box.current} width={TIP_W} passive={!tapped} data-column-tip>
           <span className="whitespace-pre-line">{hint}</span>
-          {ask && <span className="text-muted" data-column-tip-guide>{t('ⓘ opens it in the Guide')}</span>}
+          {ask && <span className="text-muted" data-column-tip-guide>{tapped ? t('Tap ⓘ again to open it in the Guide') : t('ⓘ opens it in the Guide')}</span>}
         </Tip>
       )}
     </span>

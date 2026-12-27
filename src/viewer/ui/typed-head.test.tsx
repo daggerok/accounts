@@ -179,12 +179,26 @@ test('a red filter says why in a tip while it has the focus; a touch screen also
     await act(async () => { input.focus(); });
     expect(tip()).toBeNull();
     await act(async () => { input.blur(); });
-    // a touch screen: the column help and the filter examples on focus, with no error too
+    // a touch screen: the column help and the filter examples on focus of an empty field, with no error too
     touch = true;
+    value = '';
+    await act(async () => draw());
     await act(async () => { input.focus(); });
     expect(tip()!.querySelector('[data-filter-hint]')!.textContent).toBe('The value of the row in dollars');
     expect(tip()!.querySelector('[data-filter-error]')).toBeNull();
     expect(tip()!.textContent).toContain('one example a line');
+    // the first typed character takes the help away, an empty field brings it back
+    const set = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!;
+    const type = (text: string) => act(async () => { set.call(input, text); input.dispatchEvent(new Event('input', { bubbles: true })); });
+    await type('>5');
+    expect(tip()).toBeNull();
+    await type('');
+    expect(tip()!.querySelector('[data-filter-hint]')).not.toBeNull();
+    // a filter that cannot be read says why, and nothing else
+    await type('abc');
+    expect(tip()!.querySelector('[data-filter-error]')!.textContent).toContain('cannot read "abc" as money');
+    expect(tip()!.querySelector('[data-filter-hint]')).toBeNull();
+    expect(tip()!.textContent).not.toContain('one example a line');
     await act(async () => { input.blur(); });
   } finally {
     (window as { matchMedia: unknown }).matchMedia = realMatch;
