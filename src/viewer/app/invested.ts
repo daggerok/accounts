@@ -8,6 +8,7 @@ import type { Account } from '../../shared/model';
 import { perfOf, type Performance } from '../../shared/performance';
 import type { Txn } from '../../shared/transactions';
 import { sumUsd } from './series';
+import { trDq, trPairDay, trPairs, trSplitFactor, trSplits, trSymbol, type TrSplit } from './total-return';
 
 export type MoveKind = 'opening' | 'bank' | 'ira' | 'cash' | 'shares';
 export interface Move {
@@ -16,10 +17,15 @@ export interface Move {
   date: string; // ISO day
   kind: MoveKind;
   amount: number; // dollars, minus = out
-  exact: boolean; // false: a share move counted by the estimate
-  symbol?: string; // shares: the symbols of the day joined by ', '
-  desc: string; // Fidelity's own words of the row ('' for the opening and for a day of shares)
+  exact: boolean; // false: share moves counted by the estimate
+  symbol?: string; // shares: the ticker, or the unpriced tickers of an estimate joined by ', '
+  qty?: number; // a priced share move: the shares, minus = out
+  price?: number; // and what one of them counts for: the close of the transfer day in the shares of that day
+  desc: string; // Fidelity's own words of the row ('' for the opening and for an estimate of shares)
 }
+
+/** the close of a ticker on a day or shortly before it (app/total-return.ts trCloseOn); null when there is none */
+export type CloseOf = (symbol: string, day: string) => number | null;
 
 /**
  * Money in or out, not a result: an electronic funds transfer (X2/DP), a transfer of cash between accounts (X1/OC TFR),
@@ -32,8 +38,8 @@ export const isFlow = (t: Pick<Txn, 'cat' | 'sub' | 'mnemonic' | 'cancelled'>): 
 
 /**
  * Shares moved in or out with no cash (ZZ/BY or ZZ/SL TFR, "TRANSFERRED FROM ..." from another broker): the row carries
- * no dollars, so their value is the day's balance change less the cash flows of that day (the market's move of that one
- * day stays in it)
+ * no dollars. They are worth their close of the transfer day (sharePrices); without one, the day's balance change less
+ * what else is known of that day (the market's move of that one day stays in it)
  */
 export const isShareTransfer = (t: Pick<Txn, 'cat' | 'sub' | 'mnemonic' | 'cancelled' | 'net' | 'qty'>): boolean =>
   !t.cancelled && t.cat === 'ZZ' && (t.sub === 'BY' || t.sub === 'SL') && t.mnemonic === 'TFR' && t.net === 0 && t.qty !== 0;
@@ -58,29 +64,67 @@ export function isSuspect(t: Txn): boolean {
   return t.mnemonic === 'TFR' || t.mnemonic === 'JNL' || t.cat === 'X1' || t.cat === 'X2' || MOVE_WORDS.test(t.desc);
 }
 
+export interface SharePrice { qty: number; price: number; amount: number }
+/**
+ * What a share transfer is worth: its shares (minus = out) times the close of the transfer day. The stored closes are
+ * split-adjusted and the row's shares are not, so a later split of the ticker is undone by its ratio (app/total-return.ts
+ * trSplits). The two sides of a transfer between two accounts (app/total-return.ts trPairs, over `rows` of every
+ * account, shown or not) both take the earlier day, so they net to $0. Null without a close, or when the ratio of a later
+ * split cannot be worked out: the estimate counts the row
+ */
+export function sharePrices(rows: readonly Txn[], closeOf: CloseOf | undefined): (t: Txn) => SharePrice | null {
+  const splits = new Map<string, TrSplit[]>();
+  const pairDay = new Map<Txn, string>();
+  trPairs(rows.filter(isShareTransfer).map((t) => ({ t, dq: trDq(t) }))).forEach((b, a) => pairDay.set(a.t, trPairDay(a, b)));
+  return (t) => {
+    const symbol = trSymbol(t.symbol);
+    const day = pairDay.get(t) ?? t.date;
+    const close = closeOf && symbol && isShareTransfer(t) ? closeOf(symbol, day) : null;
+    if (close === null) return null;
+    // a split row that takes shares away (a reverse split) has no proven ratio
+    if (rows.some((r) => !r.cancelled && r.date > day && r.cat === 'IA' && r.sub === 'DS' && r.mnemonic === 'DST' && r.net === 0 && r.qty <= 0 && trSymbol(r.symbol) === symbol)) return null;
+    let all = splits.get(symbol);
+    if (!all) { all = trSplits(rows, symbol, '9999-12-31'); splits.set(symbol, all); }
+    const factor = trSplitFactor(all, day);
+    if (!(factor > 0)) return null;
+    const qty = (t.sub === 'SL' ? -1 : 1) * Math.abs(t.qty);
+    const price = close * factor;
+    // rounded before the sign: Math.round is not symmetric at half a cent, and a pair must net to $0
+    return { qty, price, amount: (Math.sign(qty) * Math.round(Math.abs(qty) * price * 100)) / 100 };
+  };
+}
+
 /**
  * The moves per account, in the order of `accounts`: its first daily value is its opening (the balance it started with,
- * put in from outside), then its bank, IRA and cash rows after that day, then one move for each day shares came in or
- * went out: the balance change of that day less its cash moves. A transfer between two shown accounts cancels out; an
- * account shown alone counts it as money in or out
+ * put in from outside), then its bank, IRA, cash and priced share rows after that day, then one estimate for each day
+ * with shares that have no price: the balance change of that day less its cash and priced share moves. A transfer between
+ * two shown accounts is out of one and into the other; an account shown alone counts it as money in or out
  */
-export function moneyMoves(history: History | undefined, accounts: readonly string[], rows: readonly Txn[]): Move[] {
+export function moneyMoves(history: History | undefined, accounts: readonly string[], rows: readonly Txn[], closeOf?: CloseOf): Move[] {
   const out: Move[] = [];
+  const priceOf = sharePrices(rows, closeOf);
   accounts.forEach((account) => {
     const h = history?.[account];
     const first = h?.[0];
     if (!h || !first) return;
     out.push({ id: `${account}|opening`, account, date: first.date, kind: 'opening', amount: first.value, exact: true, desc: '' });
-    const cash: Txn[] = [];
-    // the share rows by the balance day that shows them: two days with no balance between them are one move
+    // the moves whose dollars are known, which an estimate of the same balance days leaves out
+    const known: Array<{ date: string; amount: number }> = [];
+    // the unpriced share rows by the balance day that shows them: two days with no balance between them are one move
     const shares = new Map<number, string[]>();
     rows.forEach((t, i) => {
       if (t.account !== account || t.date <= first.date) return;
       const kind = moveKind(t);
       if (!kind) return;
       if (kind !== 'shares') {
-        cash.push(t);
+        known.push({ date: t.date, amount: t.net });
         out.push({ id: `${account}|${i}`, account, date: t.date, kind, amount: t.net, exact: true, desc: t.desc });
+        return;
+      }
+      const priced = priceOf(t);
+      if (priced) {
+        known.push({ date: t.date, amount: priced.amount });
+        out.push({ id: `${account}|${i}`, account, date: t.date, kind, ...priced, exact: true, symbol: t.symbol, desc: t.desc });
         return;
       }
       const at = h.findIndex((q) => q.date >= t.date);
@@ -92,21 +136,22 @@ export function moneyMoves(history: History | undefined, accounts: readonly stri
     Array.from(shares.keys()).sort((a, b) => a - b).forEach((i) => {
       const prev = h[i - 1]!;
       const at = h[i]!;
-      const moved = cash.filter((t) => t.date > prev.date && t.date <= at.date).reduce((s, t) => s + t.net, 0);
+      const moved = known.filter((m) => m.date > prev.date && m.date <= at.date).reduce((s, m) => s + m.amount, 0);
       out.push({ id: `${account}|${at.date}|shares`, account, date: at.date, kind: 'shares', amount: Math.round((at.value - prev.value - moved) * 100) / 100, exact: false, symbol: shares.get(i)!.join(', '), desc: '' });
     });
   });
   return out;
 }
 
-/** the rows after each account's opening day that are not counted: of a kind not known, or shares moved after the last
- * daily value, which nothing can value yet */
-export function suspectRows(history: History | undefined, accounts: readonly string[], rows: readonly Txn[]): Txn[] {
+/** the rows after each account's opening day that are not counted: of a kind not known, or shares with no price moved
+ * after the last daily value, which nothing can value yet */
+export function suspectRows(history: History | undefined, accounts: readonly string[], rows: readonly Txn[], closeOf?: CloseOf): Txn[] {
+  const priceOf = sharePrices(rows, closeOf);
   const span = new Map(accounts.map((n) => { const h = history?.[n] ?? []; return [n, { first: h[0]?.date, last: h[h.length - 1]?.date }] as const; }));
   return rows.filter((t) => {
     const s = span.get(t.account);
     if (!s?.first || t.date <= s.first) return false;
-    return isSuspect(t) || (isShareTransfer(t) && t.date > s.last!);
+    return isSuspect(t) || (isShareTransfer(t) && t.date > s.last! && !priceOf(t));
   });
 }
 
@@ -154,12 +199,12 @@ export function investedTotal(rows: readonly InvestedRow[]): Omit<InvestedRow, '
 }
 
 /** a line of the history: a counted move, or a row that is not counted with what Fidelity gave for it */
-export type MoveLine = { id: string; account: string; date: string; symbol: string; desc: string } & (
+export type MoveLine = { id: string; account: string; date: string; symbol: string; qty?: number; price?: number; desc: string } & (
   | { kind: MoveKind; amount: number; exact: boolean; row?: undefined }
   | { kind: 'not-counted'; amount: null; exact: true; row: Txn });
 /** the counted moves and the rows not counted as one list, the newest first */
 export function moveLines(moves: readonly Move[], suspects: readonly Txn[]): MoveLine[] {
-  const lines: MoveLine[] = moves.map((m) => ({ id: m.id, account: m.account, date: m.date, symbol: m.symbol ?? '', desc: m.desc, kind: m.kind, amount: m.amount, exact: m.exact }));
+  const lines: MoveLine[] = moves.map((m) => ({ id: m.id, account: m.account, date: m.date, symbol: m.symbol ?? '', qty: m.qty, price: m.price, desc: m.desc, kind: m.kind, amount: m.amount, exact: m.exact }));
   suspects.forEach((t, i) => lines.push({ id: `${t.account}|not-counted|${i}`, account: t.account, date: t.date, symbol: t.symbol, desc: t.desc, kind: 'not-counted', amount: null, exact: true, row: t }));
   return lines.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 }

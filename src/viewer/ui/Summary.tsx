@@ -33,6 +33,7 @@ import { EarningsRows } from './EarningsRows';
 import { DividendsTable } from './DividendsTable';
 import { RangeTable } from './RangeTable';
 import { setPrefs } from '../app/prefs';
+import { useCloseOf } from './useCloseOf';
 import { usePrefs, useStore } from './useStore';
 import { useXray } from './useXray';
 import { xraySlices } from '../app/xray';
@@ -92,9 +93,10 @@ export const Summary = memoWords(function Summary({ ds, accounts, title, titleHi
   // the money put in or taken out of the shown accounts, and the head's facts: Total return = the all-time P&L,
   // Dividends = paid in, Growth = the rest (app/pnl.ts)
   const numbers = useMemo(() => accounts.map((a) => a.number), [accounts]);
-  const moves = useMemo(() => moneyMoves(ds.history, numbers, txns?.rows ?? []), [ds.history, numbers, txns]);
+  const closeOf = useCloseOf(txns?.rows);
+  const moves = useMemo(() => moneyMoves(ds.history, numbers, txns?.rows ?? [], closeOf), [ds.history, numbers, txns, closeOf]);
   const flows = useMemo(() => flowsOf(moves), [moves]);
-  const suspects = useMemo(() => suspectRows(ds.history, numbers, txns?.rows ?? []), [ds.history, numbers, txns]);
+  const suspects = useMemo(() => suspectRows(ds.history, numbers, txns?.rows ?? [], closeOf), [ds.history, numbers, txns, closeOf]);
   // Fidelity's own investment results when read (shared/performance.ts), else the estimate from the history
   const exact = useMemo(() => fidelityPnl(ds.performance, numbers), [ds.performance, numbers]);
   // without the transactions of every shown account a deposit would count as profit (app/growth.ts flowsRead)

@@ -24,6 +24,7 @@ import { BETA_HINT, PE_HINT, SHARPE_HINT, SORTINO_HINT, TWR_HINT, XIRR_HINT } fr
 import { PeriodPills } from './PeriodPills';
 import { ReturnRow } from './ReturnRow';
 import { ScaleBar } from './ScaleBar';
+import { useCloseOf } from './useCloseOf';
 import { usePrefs, useStore } from './useStore';
 import { memoWords } from './memoWords';
 
@@ -45,7 +46,8 @@ export const Metrics = memoWords(function Metrics({ ds, accounts, store }: { ds:
   const rows = store?.rows ?? [];
   const ps = useMemo(() => positionsIn(ds, accounts), [ds, accounts]);
   const points = useMemo(() => combine(ds.history, numbers), [ds.history, numbers]);
-  const flows = useMemo(() => fidelityFlows(ds.history, numbers, rows), [ds.history, numbers, rows]);
+  const closeOf = useCloseOf(rows);
+  const flows = useMemo(() => fidelityFlows(ds.history, numbers, rows, closeOf), [ds.history, numbers, rows, closeOf]);
   const index = useMemo(() => growthIndex(points, flows), [points, flows]);
   const last = points[points.length - 1]?.date ?? '';
   const covered = useMemo(() => coveredPills(points), [points]);

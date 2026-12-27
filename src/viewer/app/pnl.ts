@@ -7,7 +7,7 @@
 import { periodGain, type History, type Period, type Point } from '../../shared/history';
 import { incomeReceived, type Txn, type TxnStore } from '../../shared/transactions';
 import { perfChange, perfOf, type Performance, type PerfPeriod } from '../../shared/performance';
-import { moneyMoves, type Move } from './invested';
+import { moneyMoves, type CloseOf, type Move } from './invested';
 
 export type Flow = { date: string; net: number };
 
@@ -24,7 +24,7 @@ export function headPeriods(chosen: Period, available: readonly Period[]): Perio
 /** the moves of money (app/invested.ts) as the flows a P&L sets aside: one rule, two readers */
 export const flowsOf = (moves: readonly Move[]): Flow[] => moves.map((m) => ({ date: m.date, net: m.amount }));
 /** the money that came into or left the shown Fidelity accounts (app/invested.ts moneyMoves) */
-export const fidelityFlows = (history: History | undefined, accounts: readonly string[], rows: readonly Txn[]): Flow[] => flowsOf(moneyMoves(history, accounts, rows));
+export const fidelityFlows = (history: History | undefined, accounts: readonly string[], rows: readonly Txn[], closeOf?: CloseOf): Flow[] => flowsOf(moneyMoves(history, accounts, rows, closeOf));
 
 /** the facts beside the balance: Total return (all-time P&L), Dividends (paid in), Growth (the rest) */
 export function returnFacts(total: { change: number; pct: number | null } | null, dividends: number | null): { total: number | null; pct: number | null; dividends: number | null; growth: number | null } {

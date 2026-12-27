@@ -110,8 +110,13 @@ test('the card: a row per account and the total, the check, about, what is not c
   ]);
   const moves = cells('[data-money-moves] tbody tr');
   expect(moves.length).toBe(7);
-  expect(moves[1]!.slice(1)).toEqual(['Demo A', 'Not counted', '', '--', 'JOURNALED WIRE OUT (Cash)']);
+  expect(moves[1]!.slice(1)).toEqual(['Demo A', 'Not counted', '', '', '', '--', 'JOURNALED WIRE OUT (Cash)']);
   expect(document.querySelector('[data-money-moves] [title^="Fidelity gives"]')!.getAttribute('title')).toBe('Fidelity gives: -$50.00, shares 0, code X9 OC JNL');
-  expect(moves.filter((m) => m[2] === 'Shares moved')[0]!.slice(3, 5)).toEqual(['DEMO', '≈ +$50.00']);
+  expect(moves.filter((m) => m[2] === 'Shares moved')[0]!.slice(3, 7)).toEqual(['DEMO', '', '', '≈ +$50.00']);
+  // with a close of the transfer day the same shares are counted exactly, with their number and price
+  const priced = rows.concat(txn('A', '2026-03-02', 'ZZ', 'BY', 'TFR', 0, { qty: 3, symbol: 'DEMO' }));
+  await page.again(<InvestedCard ds={ds} accounts={accounts} moves={moneyMoves(ds.history, ['A', 'B'], priced, () => 20)} suspects={[]} read today="2026-04-01" />);
+  expect(cells('[data-money-moves] tbody tr').filter((m) => m[2] === 'Shares moved')[0]!.slice(3, 7)).toEqual(['DEMO', '3', '$20.00', '+$60.00']);
+  expect(document.querySelector('[data-money-moves] [title^="Fidelity gives no dollars"]')).not.toBeNull();
   await page.done();
 });

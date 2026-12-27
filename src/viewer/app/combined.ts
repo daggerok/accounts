@@ -13,6 +13,7 @@ import type { TxnStore } from '../../shared/transactions';
 import { combinedTotals, incomeReceived, type CombinedTotals, type IncomeReceived, type PnlColumn } from './combine';
 import type { IncomeTax } from './income-tax';
 import { flowsRead } from './growth';
+import type { CloseOf } from './invested';
 import { estimateFacts, fidelityFacts, fidelityFlows, paidIn, type Flow } from './pnl';
 import type { SummaryView } from './prefs';
 import { periodChange, sumUsd, type Series } from './series';
@@ -44,12 +45,12 @@ export const hasSwitch = (mode: SummaryMode): boolean => mode === 'separate' || 
 interface SourceReturn { balance: number; total: number | null; pct: number | null; income: number | null; dividends: number | null; interest: number | null; invested: number | null }
 
 /** Fidelity's result of some accounts, the same numbers as its Summary: Fidelity's own investment results, else the estimate from the history */
-export function fidelityReturn(ds: Dataset, accounts: readonly Account[], txns: TxnStore | null, today: string): SourceReturn {
+export function fidelityReturn(ds: Dataset, accounts: readonly Account[], txns: TxnStore | null, today: string, closeOf?: CloseOf): SourceReturn {
   const numbers = accounts.map((a) => a.number);
   const balance = sumUsd(accounts.map((a) => a.balance ?? 0));
   const life = perfOf(ds.performance, numbers, 'LIFE');
   const facts = fidelityFacts(ds.performance, numbers)
-    ?? estimateFacts(withZeroStart(combine(ds.history, numbers)), fidelityFlows(ds.history, numbers, txns?.rows ?? []), flowsRead(txns, numbers), paidIn(txns, numbers, today));
+    ?? estimateFacts(withZeroStart(combine(ds.history, numbers)), fidelityFlows(ds.history, numbers, txns?.rows ?? [], closeOf), flowsRead(txns, numbers), paidIn(txns, numbers, today));
   return {
     balance, total: facts.total, pct: facts.pct, income: facts.dividends,
     dividends: life ? sumUsd([life.dividends]) : null, interest: life ? sumUsd([life.interest]) : null,

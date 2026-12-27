@@ -20,10 +20,12 @@ const KIND_HINT = (): Record<MoveLine['kind'], string> => ({
   ira: t('Money you put into an IRA for this year or the last'),
   cash: t('Cash that came from another account, or went to it (minus)'),
   shares: t('Shares that came from another account or broker, or went to it (minus)'),
-  'not-counted': t('The app does not know this kind of row, or has no balance of that day yet, so it is not in the sum. Compare it with Activity on Fidelity'),
+  'not-counted': t('The app does not know this kind of row, or has neither a closing price nor a balance of that day yet, so it is not in the sum. Compare it with Activity on Fidelity'),
 });
 // what Fidelity gives for a row that is not counted: its dollars, its shares and its codes
 const given = (l: MoveLine): string | undefined => l.row && t('Fidelity gives: {amount}, shares {shares}, code {code}', { amount: usd(l.row.net), shares: qty(l.row.qty), code: [l.row.cat, l.row.sub, l.row.mnemonic].join(' ') });
+
+const sharesHint = (): string => t('Fidelity gives no dollars for a share transfer, so the shares are counted at their closing price of the day they moved. Example: 10 shares that closed at $50.00 count as $500.00');
 
 const COLS = (lines: MoveLine[], accounts: readonly Account[]): DataColumn<MoveLine>[] => {
   const kind = KIND_NAME();
@@ -36,9 +38,11 @@ const COLS = (lines: MoveLine[], accounts: readonly Account[]): DataColumn<MoveL
     { key: 'account', label: t('Account'), hint: t('The account the money came into or left'), text: accountText, choices: choicesOf(lines, accountText), cell: (l) => <span title={maskAccount(l.account)}>{accountText(l)}</span> },
     { key: 'kind', label: t('Type'), hint: t('How the money came in or left. Point at a type to read what it means'), text: kindText, choices: choicesOf(lines, kindText), cell: (l) => <span title={hint[l.kind]}>{kindText(l)}</span> },
     { key: 'symbol', label: t('Symbol'), hint: t('The ticker of the shares moved; empty for money'), text: (l) => l.symbol },
+    { key: 'shares', label: t('Shares'), hint: t('How many shares moved, minus = out; empty for money and for an estimate'), right: true, text: (l) => (l.qty === undefined ? '' : qty(l.qty)), value: (l) => l.qty },
+    { key: 'price', label: t('Price'), hint: t('What one share counts for: its closing price on the day it moved, in the shares of that day; between two of your accounts both sides take the earlier day. Example: 10 shares at $50.00 count as $500.00'), right: true, text: (l) => (l.price === undefined ? '' : usd(l.price)), value: (l) => l.price },
     { key: 'amount', main: true, label: t('Amount'), hint: t('The dollars counted in Invested: plus is put in, minus is taken out. -- means the row is not counted'), right: true,
       text: (l) => (l.amount === null ? DASH : signedUsd(l.amount)), value: (l) => l.amount ?? undefined,
-      cell: (l) => <span className={tone(l.amount)} title={l.exact ? given(l) : estimateHint()}>{l.exact ? '' : '≈ '}{l.amount === null ? DASH : signedUsd(l.amount)}</span> },
+      cell: (l) => <span className={tone(l.amount)} title={l.exact ? (l.price === undefined ? given(l) : sharesHint()) : estimateHint()}>{l.exact ? '' : '≈ '}{l.amount === null ? DASH : signedUsd(l.amount)}</span> },
     { key: 'desc', label: t('Description'), hint: t("Fidelity's own words of the row"), text: (l) => l.desc },
   ];
 };

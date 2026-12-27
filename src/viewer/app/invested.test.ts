@@ -6,7 +6,7 @@ import { expect, test } from 'bun:test';
 import type { Account } from '../../shared/model';
 import type { Performance, PerfFlow } from '../../shared/performance';
 import type { Txn } from '../../shared/transactions';
-import { invested, investedRows, investedTotal, isSuspect, moneyMoves, moveKind, moveLines, suspectRows } from './invested';
+import { invested, investedRows, investedTotal, isSuspect, moneyMoves, moveKind, moveLines, sharePrices, suspectRows, type CloseOf } from './invested';
 import { fidelityFlows } from './pnl';
 
 const txn = (account: string, date: string, cat: string, sub: string, mnemonic: string, net: number, cancelled = false): Txn =>
@@ -119,4 +119,70 @@ test('the percent: below the money put in it is negative, none when nothing is l
   const mixed = total([account('A', 860), account('C', 300)], { ...HISTORY, ...C }, ROWS.concat(out(-1500)));
   expect(mixed).toMatchObject({ invested: 300, balance: 1160 });
   expect(mixed.pct).toBeCloseTo(286.66667, 4);
+});
+
+// made-up closes: X is 100 on every day, Y has none
+const closeOf: CloseOf = (symbol) => (symbol === 'X' ? 100 : null);
+const out = (date: string, qty: number, symbol = 'X'): Txn => ({ ...shares(date, qty, symbol), sub: 'SL' });
+const split = (date: string, qty: number): Txn => ({ ...txn('A', date, 'IA', 'DS', 'DST', 0), qty, symbol: 'X' });
+
+test('a share transfer with a close is its own exact move: shares times the close, minus when they went out', () => {
+  const moves = moneyMoves(SHARES_HISTORY, ['A'], [shares('2026-03-02', 10), out('2026-03-10', -2.5)], closeOf);
+  expect(moves.slice(1).map((m) => [m.kind, m.date, m.amount, m.qty, m.price, m.exact, m.symbol])).toEqual([['shares', '2026-03-02', 1000, 10, 100, true, 'X'], ['shares', '2026-03-10', -250, -2.5, 100, true, 'X']]);
+  expect(invested(moves, null, ...ALL)).toMatchObject({ total: 1750, shares: 750, estimated: false });
+  expect(moveLines(moves, [])[0]).toMatchObject({ qty: -2.5, price: 100 });
+  // a positive quantity on an out row is out as well
+  expect(sharePrices([], closeOf)(out('2026-03-10', 3))).toEqual({ qty: -3, price: 100, amount: -300 });
+});
+
+test('priced, unpriced and cash on one day: the estimate leaves out what is already counted', () => {
+  const rows = [shares('2026-03-02', 10), shares('2026-03-02', 5, 'Y'), txn('A', '2026-03-02', 'X2', 'DP', 'ETF', 400)];
+  const moves = moneyMoves(SHARES_HISTORY, ['A'], rows, closeOf);
+  expect(moves.slice(1).map((m) => [m.amount, m.exact, m.symbol])).toEqual([[1000, true, 'X'], [400, true, undefined], [2000, false, 'Y']]);
+  expect(invested(moves, null, ...ALL)).toMatchObject({ total: 4400, estimated: true });
+  expect(fidelityFlows(SHARES_HISTORY, ['A'], rows, closeOf)).toEqual(moves.map((m) => ({ date: m.date, net: m.amount })));
+});
+
+test('a later split is undone by its ratio; without a ratio the row is estimated', () => {
+  // 10 shares came in, later 10 more were given (2 for 1): the adjusted close 100 was 200 on the transfer day
+  expect(moneyMoves(SHARES_HISTORY, ['A'], [shares('2026-03-02', 10), split('2026-03-20', 10)], closeOf)[1]).toMatchObject({ amount: 2000, price: 200, qty: 10, exact: true });
+  // a split before the transfer changes nothing
+  expect(sharePrices([split('2026-02-01', 10)], closeOf)(shares('2026-03-02', 10))?.amount).toBe(1000);
+  // shares taken away, or a split of nothing held: no ratio
+  expect(moneyMoves(SHARES_HISTORY, ['A'], [shares('2026-03-02', 10), split('2026-03-20', -5)], closeOf)[1]).toMatchObject({ amount: 3400, exact: false });
+  expect(sharePrices([{ ...split('2026-03-20', 10), account: 'B' }], closeOf)(shares('2026-03-02', 10))).toBeNull();
+});
+
+test('a priced transfer after the last daily balance is counted; an unpriced one is listed as not counted', () => {
+  const rows = [shares('2026-04-02', 2), shares('2026-04-02', 1, 'Y')];
+  expect(moneyMoves(SHARES_HISTORY, ['A'], rows, closeOf).map((m) => m.amount)).toEqual([1000, 200]);
+  expect(suspectRows(SHARES_HISTORY, ['A'], rows, closeOf)).toEqual([rows[1]!]);
+  expect(suspectRows(SHARES_HISTORY, ['A'], rows)).toEqual(rows);
+});
+
+// 100.00 on Mar 2, 101.00 on Mar 4: the day of the close shows in the value
+const byDay: CloseOf = (symbol, day) => (symbol !== 'X' ? null : day < '2026-03-04' ? 100.125 : 101);
+const flat = [{ date: '2026-02-27', value: 1000 }, { date: '2026-04-01', value: 1000 }];
+const PAIR_HISTORY = { A: flat, B: flat };
+const inB = (date: string, qty: number): Txn => ({ ...shares(date, qty), account: 'B' });
+const moved = (rows: Txn[], accounts = ['A', 'B'], at: CloseOf = byDay) => moneyMoves(PAIR_HISTORY, accounts, rows, at).filter((m) => m.kind === 'shares');
+
+test('a transfer between two accounts takes the earlier day on both sides and nets to 0.00, also seen from one account', () => {
+  const rows = [out('2026-03-02', 1), inB('2026-03-04', 1)];
+  expect(moved(rows).map((m) => [m.account, m.date, m.amount, m.price])).toEqual([['A', '2026-03-02', -100.13, 100.125], ['B', '2026-03-04', 100.13, 100.125]]);
+  expect(invested(moved(rows), null, ...ALL).total).toBe(0);
+  expect(moved(rows, ['B']).map((m) => m.amount)).toEqual([100.13]);
+  expect(moved(rows, ['A']).map((m) => m.amount)).toEqual([-100.13]);
+});
+
+test('two equal transfers of one day pair one to one; an unpaired row keeps its own day', () => {
+  const rows = [out('2026-03-02', 1), out('2026-03-02', 1), inB('2026-03-04', 1), inB('2026-03-04', 1), inB('2026-03-04', 1)];
+  expect(moved(rows).map((m) => m.amount)).toEqual([-100.13, -100.13, 100.13, 100.13, 101]);
+  // more than 3 days apart, or in the same account: no pair
+  expect(moved([out('2026-03-02', 1), inB('2026-03-06', 1)]).map((m) => m.amount)).toEqual([-100.13, 101]);
+});
+
+test('a pair with no close on its day is estimated on both sides', () => {
+  const rows = [out('2026-03-02', 1), inB('2026-03-04', 1)];
+  expect(moved(rows, ['A', 'B'], (_, day) => (day === '2026-03-02' ? null : 101)).map((m) => [m.account, m.exact])).toEqual([['A', false], ['B', false]]);
 });
