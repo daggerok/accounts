@@ -121,3 +121,10 @@ test('the returns and ratios need the transactions of every shown account; no SP
   expect(q('[data-div-stat="xirr"]')).not.toBeNull();
   expect(q('[data-div-stat="xirr-spy"]')).toBeNull();
 });
+
+test('every card explains itself in plain words: an example and how to use or read the number, no formula', async () => {
+  const hints = () => [...document.querySelectorAll('[data-metrics] [data-title-hint]')].map((b) => b.getAttribute('data-title-hint')!);
+  await draw(ds(300, true), true);
+  expect(hints().length).toBe(6);
+  hints().forEach((h) => { expect(h).toContain('Example: '); expect(h).toMatch(/How to (use|read) it: /); expect(h).not.toMatch(/sqrt|std|deviation/); });
+});
