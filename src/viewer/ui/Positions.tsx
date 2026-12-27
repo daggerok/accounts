@@ -53,6 +53,8 @@ import { COLUMNS, columnLabel, type Col } from './position-cols';
 import { CRITERIA, withBuy } from '../app/criteria-feed';
 import { criteriaCols } from './criteria-cols';
 import { etfCols } from './etf-cols';
+import { FilterChips } from './FilterChips';
+import { ETF_CHIPS } from '../app/etf-chips';
 import { isEtfKey } from '../../shared/etf-profile';
 import { isComputedKey } from '../../shared/compounder-score';
 import { hasKeepNa, hideNewKeys, isBuyKey } from '../../shared/criteria-columns';
@@ -265,9 +267,9 @@ export const Positions = memoWords(function Positions({ ds, accounts, onAsk, fol
   // the named rules of the applied tree and of the one being edited turn their feeds on (plan composable-screener, step 3)
   const ruleNeeds = treeNeeds(pr.screenTree).concat(useStore(editedNeeds));
   const candlesState = useFeed(CANDLES, inUse(isCandleKey) || ruleNeeds.indexOf('candles') >= 0, held);
-  // the buy criteria and the ETF strategy badges: read while one of their columns is shown, sorted by or filtered, or while the
-  // columns window is open to turn one on
-  useFeed(CRITERIA, showCols || inUse(isBuyKey) || inUse(isEtfKey) || ruleNeeds.indexOf('criteria') >= 0, held);
+  // the buy criteria and the ETF strategy badges: read on this page, the quick filters above the table need them
+  // (app/criteria-feed.ts keeps them 6 hours)
+  useFeed(CRITERIA, held.length > 0, held);
   // the compounder measures: the same rule, for the compounder columns; a column turned on earlier counts too, so the
   // columns come back after the cache is gone (the window lists them only once the dataset was read)
   const csTurnedOn = pr.buySeen.some((k) => isCsKey(k) && pr.hidden.indexOf(k) < 0);
@@ -555,12 +557,17 @@ export const Positions = memoWords(function Positions({ ds, accounts, onAsk, fol
   return (
     <section className="card relative flex min-h-0 flex-col gap-3" data-positions>
       {/* on a phone it folds with the navbar while the rows are scrolled (owner 2026-12-27) and comes back with it */}
-      <div className={`nav-squash card-fold ${folded ? 'flat' : ''} ${foldClip ? 'clip' : ''}`} inert={folded} data-positions-fold={folded ? 'folded' : 'open'}><PositionsHeadCard counts={counts} kind={pr.positionsOf} onChange={(v) => animate(() => setPrefs({ positionsOf: v }))} tradedToday={pr.tradedToday} onTradedToday={(v) => animate(() => setPrefs({ tradedToday: v }))} soldToday={pr.soldToday} onSoldToday={(v) => animate(() => setPrefs({ soldToday: v }))} /></div>
+      <div className={`nav-squash card-fold ${folded ? 'flat' : ''} ${foldClip ? 'clip' : ''}`} inert={folded} data-positions-fold={folded ? 'folded' : 'open'}>
+        <div className="flex min-h-0 flex-col gap-3">
+          <PositionsHeadCard counts={counts} kind={pr.positionsOf} onChange={(v) => animate(() => setPrefs({ positionsOf: v }))} tradedToday={pr.tradedToday} onTradedToday={(v) => animate(() => setPrefs({ tradedToday: v }))} soldToday={pr.soldToday} onSoldToday={(v) => animate(() => setPrefs({ soldToday: v }))} />
+          <FilterChips chips={ETF_CHIPS} filters={pr.filters} state={buyState} onChange={(patch) => animate(() => setPrefs(patch))} />
+        </div>
+      </div>
       {/* Clear Filters belongs to every column, not to Symbol, and it must not move the page when it comes or goes (owner
           2026-11-25: "button clear filters should not make our panels jump, it must be on top, like in between two panels
           ... when we click it should not change structure of our page"): it sits in an anchor of no height right above the
-          table box, so it floats in the middle of the room between the head card and the table (16 px, 24 px on a big
-          screen: the card's own bottom padding), taking no room; the filters of hidden columns count too. A pill of the
+          table box, so it floats in the middle of the room between the quick filter chips and the table (two card gaps,
+          24 px), taking no room; the filters of hidden columns count too. A pill of the
           head card is no filter: no Clear Filters for it. The top gutter bar (Above) runs through the same strip:
           data-over-bars draws the button over it, so it stays whole and takes its own press while the bar shows, is hovered
           or dragged (index.css .gutter-bar) */}

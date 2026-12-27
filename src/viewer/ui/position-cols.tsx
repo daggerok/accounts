@@ -16,6 +16,7 @@ import { SWEEP_CHIPS, sweeps } from '../../shared/price-candles';
 import { ATH_HINT, ATH_LABEL, LEVEL_HINT, SWEEP_HINT, SWEEP_LABEL, levelLabel } from './LevelHints';
 import { AthCell, LevelCell } from './LevelCell';
 import { SweepChips } from './SweepChips';
+import { priceCell } from './PriceMark';
 import { RangeCell } from './RangeCell';
 import { RANGE_HINT, RANGE_LABEL } from './RangeHints';
 import { RangePctCell } from './RangePct';
@@ -217,7 +218,7 @@ export const COLUMNS = (): Col[] => [
     cell: (p) => <AdjustedCostCell p={p} />, total: (ps) => { const costed = ps.filter((p) => (p.costBasisTotal ?? 0) > 0); return costed.length && costed.every((p) => adjustedCost(p) !== undefined) ? usd(sum(costed, adjustedCost)) : ''; } },
   { key: 'currentValue', merge: 'sum', group: ACCT(), label: t('Value'), hint: t('Current value: Quantity times Last price, from Fidelity. On a merged line the sum over the shown accounts'), cell: (p) => usd(p.currentValue), total: (_ps, a) => usd(totalsOf(a).balance) },
   { key: 'quantity', merge: 'sum', group: ACCT(), label: t('Quantity'), hint: t('The shares (or fund units) held in the account, from Fidelity. On a merged line the sum over the shown accounts'), cell: (p) => qty(p.quantity) },
-  { key: 'lastPrice', merge: 'static', group: QUOTE(), label: t('Last price'), hint: t('The latest price of one share Fidelity gives; a mutual fund has one price a day, its last NAV. Value, Today\'s and Total are counted from it'), cell: (p) => usd(p.lastPrice) },
+  { key: 'lastPrice', merge: 'static', group: QUOTE(), label: t('Last price'), hint: t('The latest price of one share Fidelity gives; a mutual fund has one price a day, its last NAV. Value, Today\'s and Total are counted from it'), cell: (p) => priceCell(p.lastPrice) },
   { key: 'percentOfAccount', merge: 'recomputed', group: ACCT(), label: t('Account %'), hint: t('The share of the account this position is; of all the shown accounts on a merged line'), cell: (p) => pct(p.percentOfAccount) },
   // their totals are the rates weighed by value over every security, one without the rate ("--") counting as 0
   // (derive.ts weightedRate)

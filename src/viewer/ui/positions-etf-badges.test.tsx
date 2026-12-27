@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference types="node" />
 /// <reference lib="esnext" />
-// The ETF strategy columns of Positions. Every value here is made up
+// The ETF strategy columns and the quick filter chips of Positions. Every value here is made up
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import type { Account, Dataset, Position } from '../../shared/model';
@@ -52,6 +52,38 @@ test('the five columns start hidden; shown, they draw the badges and offer the n
   await click(q('[data-choice-list] [data-choice="CURRENCY_HEDGED"] input'));
   expect(prefs.get().filters['etf:strategy']).toBe('CURRENCY_HEDGED');
   expect(shown()).toEqual(['DEMO FUND', '1111 FUND']);
+  await done();
+  setPrefs({ filters: {} });
+});
+
+test('the nine chips write the column filters, show their columns and switch off what has nothing to read', async () => {
+  const { setPrefs, prefs } = await import('../app/prefs');
+  setPrefs({ tab: 'positions', search: '', filters: {}, types: {}, hidden: KEYS.slice(), buySeen: KEYS.slice() });
+  let done = await draw(true);
+  const chip = (id: string) => q(`[data-filter-chips] [data-chip="${id}"]`)!;
+  expect(Array.from(document.querySelectorAll('[data-filter-chips] [data-chip]')).map((e) => e.getAttribute('data-chip'))).toEqual(
+    ['no-k1', 'beats-core', 'drip-price', 'options-liquid', 'equal-weighted', 'currency-hedged', 'international', 'metals-miners', 'options-income']);
+  await click(chip('currency-hedged'));
+  expect(chip('currency-hedged').getAttribute('aria-pressed')).toBe('true');
+  expect(shown()).toEqual(['DEMO FUND', '1111 FUND']);
+  expect(prefs.get().hidden).not.toContain('etf:strategy');
+  await click(chip('equal-weighted'));
+  expect(shown()).toEqual(['DEMO FUND']);
+  expect(chip('options-liquid').getAttribute('aria-disabled')).toBe('true');
+  const before = prefs.get().filters;
+  await click(chip('options-liquid'));
+  expect(prefs.get().filters).toEqual(before);
+  expect(chip('beats-core').getAttribute('aria-disabled')).toBe('true');
+  await done();
+  setPrefs({ filters: {} });
+  // no badge file: the chips stay, those that read it are off, the price chip works
+  done = await draw(false);
+  expect(chip('currency-hedged').getAttribute('aria-disabled')).toBe('true');
+  expect(chip('currency-hedged').getAttribute('title')).toContain('Switched off');
+  await click(chip('drip-price'));
+  expect(prefs.get().filters.lastPrice).toBe('<50');
+  expect(shown()).toEqual(['DEMO FUND']);
+  expect(q('[data-rows] [data-price-mark="strong"]')!.textContent).toBe('$30.00');
   await done();
   setPrefs({ filters: {}, hidden: [], buySeen: [], tab: 'summary' });
 });
