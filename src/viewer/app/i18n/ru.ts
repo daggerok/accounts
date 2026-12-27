@@ -1271,7 +1271,7 @@ export const RU: Record<string, string> = {
   'Found in the account: {n}': 'Найдено в счёте: {n}',
   // Positions bought or sold today (ui/TradeChips.tsx, ui/PositionsHeadCard.tsx)
   'Last trading day': 'Последний торговый день',
-  'Last day': 'Последний день',
+  'Last day': 'Посл. день',
   '{symbol}: traded on {date}': '{symbol}: сделки {date}',
   'Bought: {n} shares': 'Куплено: {n} шт.',
   'Sold: {n} shares': 'Продано: {n} шт.',

@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { squashAsk, squashed } from './squash';
+import { roomAfterFold, squashAsk, squashed } from './squash';
 
 test('the rows ask to squash on a move down past the first row and to open back at the top', () => {
   expect(squashAsk(30, 0)).toBeNull(); // not far enough
@@ -32,4 +32,14 @@ test('a phone scrolls the whole page, except the pages whose table scrolls in it
   // a desktop, or no data yet: never
   expect(pageFlows(false, 'summary', true)).toBe(false);
   expect(pageFlows(true, 'summary', false)).toBe(false);
+});
+
+test('a list that would hardly scroll once everything above it is folded stays open, so the page never jumps between the two', () => {
+  const at = (full: number) => squashAsk(80, 30, () => roomAfterFold({ full, view: 400, gain: 280 }));
+  expect(roomAfterFold({ full: 1000, view: 400, gain: 280 })).toBe(320);
+  expect(at(1000)).toBe('squash');
+  expect(at(690)).toBeNull(); // 10 px left to scroll: the browser would pull it to its top, which opens everything again
+  expect(at(740)).toBeNull(); // the fold itself would take it back under the 60 px that asked for it
+  expect(at(741)).toBe('squash');
+  expect(squashAsk(0, 30, () => 0)).toBe('open'); // the top always opens
 });

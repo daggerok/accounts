@@ -85,7 +85,7 @@ export function PageSwitch(p: PageSwitchProps) {
       if (reference === 'activity') return <Activity ds={ds} accounts={refAccounts} store={txns} today={today} />;
       if (reference === 'reports') return <Reports ds={ds} accounts={refAccounts} title={p.refTitle} today={today} />;
       if (reference === 'taxes') return <Taxes ds={ds} accounts={refAccounts} today={today} />;
-      return <Positions ds={ds} accounts={refAccounts} onAsk={p.onAsk} layout={p.flat} />;
+      return <Positions ds={ds} accounts={refAccounts} onAsk={p.onAsk} folded={p.flat} />;
     }
     if (page === 'summary') return <ScopeSummary ds={ds} accounts={accounts} adp={facts.k401 ? adp : null} hidden={adpHidden} title={p.title} fidelityTitle={p.fidelityTitle} titleHint={hintOf(p.one)} today={today} />;
     if (page === 'dividends') return ds && accounts.length > 0 ? <DivAnalytics ds={ds} accounts={accounts} store={txns} today={today} /> : null;
@@ -112,7 +112,7 @@ export function PageSwitch(p: PageSwitchProps) {
     if (page === 'reports') return <Reports ds={ds} accounts={accounts} title={p.fidelityTitle} today={today} />;
     if (page === 'categories') return <Categories ds={ds} accounts={accounts} today={today} />;
     if (page === 'closed') return <Closed accounts={accounts} positions={ds.positions} today={today} />;
-    if (page === 'positions') return <Positions ds={ds} accounts={accounts} onAsk={p.onAsk} layout={p.flat} />;
+    if (page === 'positions') return <Positions ds={ds} accounts={accounts} onAsk={p.onAsk} folded={p.flat} />;
     return null;
   }
 }

@@ -1,5 +1,5 @@
 /// <reference lib="esnext" />
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { isValidElement, useEffect, useMemo, useRef, useState } from 'react';
 import { animate } from './animate';
 import { useFlip } from './useFlip';
 import { ClearFilters } from './ClearFilters';
@@ -20,7 +20,7 @@ import { mergeOn, mergePositions, totalPosition, type MergeKind } from '../app/m
 import { enumColumns } from '../../shared/choice-filter';
 import { rangeColumns } from '../../shared/named-ranges';
 import { activeFilters, columnTypes, nextSort, rowTest, withFilter, withType } from '../../shared/typed-columns';
-import { NoMatch, TypedHead, type HeadColumn, type TableControl } from './TypedHead';
+import { NoMatch, TypedHead, quickList, type HeadColumn, type TableControl } from './TypedHead';
 import { lang, t } from '../app/i18n';
 import { DEFAULT_PREFS, prefs, setPrefs } from '../app/prefs';
 import { totalPlaces } from '../app/account-total';
@@ -31,7 +31,7 @@ import { countRules } from '../../shared/filter-tree';
 import { usePrefs, useStore } from './useStore';
 import { PHONE_QUERY, useMedia } from './useMedia';
 import { useFill } from './useFill';
-import { PHONE_EDGE, PHONE_SYMBOL_W, columnWidth, nameRoom, phoneColumnWidth } from '../app/fit';
+import { PHONE_EDGE, PHONE_SYMBOL_W, VALUE_PAD, columnWidth, nameRoom, phoneColumnWidth, phoneFit } from '../app/fit';
 import { Zoom } from './Zoom';
 import { CellScroll } from './CellScroll';
 import { usePulse } from './usePulse';
@@ -43,7 +43,9 @@ import { closes, transactions } from '../app/data';
 import { withQualified } from '../app/qualified';
 import { qualifiedBySymbol, shelterOf } from '../../shared/tax';
 import { rowWindow, sameWindow } from '../app/row-window';
-import { squashAsk } from '../app/squash';
+import { roomAfterFold, squashAsk } from '../app/squash';
+import { watchScrollFade } from '../app/scroll-fade';
+import { useFoldClip } from './usePhoneFold';
 import { uniqueKeys } from '../app/unique-keys';
 import { GutterScrollbars } from './GutterScrollbars';
 import { maskAccount, readTime, signedUsd, usd } from '../app/format';
@@ -102,6 +104,8 @@ const nameWidth = (text: string): number => {
   ruler.font = '600 12px Inter, ui-sans-serif, system-ui, sans-serif';
   return ruler.measureText(text).width;
 };
+// on a phone the name wraps between its words
+const longestWord = (name: string): number => name.split(' ').reduce((most, word) => Math.max(most, nameWidth(word)), 0);
 // the head holds a name alone, in one or two lines (app/fit.ts nameRoom): the cell padding around it, and the room of
 // the sort arrow only in the sorted column. The type badge lives in the filter input (ui/TypedHead.tsx)
 const HEAD_PAD = 16;
@@ -109,30 +113,34 @@ const ARROW = 14;
 // the longest value of a column, in the cell font, with the cell padding
 // every text is measured once (the font never changes): the widest value of a column is looked for over all its rows
 const measured = new Map<string, number>();
-const valueWidth = (text: string): number => {
-  const known = measured.get(text);
+// `bold`: a total row's own type
+const valueWidth = (text: string, bold = false): number => {
+  const id = bold ? `b|${text}` : text;
+  const known = measured.get(id);
   if (known !== undefined) return known;
-  const w = measureValue(text);
+  const w = measureValue(text, bold);
   if (measured.size > 50000) measured.clear();
-  measured.set(text, w);
+  measured.set(id, w);
   return w;
 };
-const measureValue = (text: string): number => {
+const measureValue = (text: string, bold: boolean): number => {
   if (ruler === undefined) ruler = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
   if (!ruler) return text.length * 8 + 16;
-  ruler.font = '400 14px Inter, ui-sans-serif, system-ui, sans-serif';
+  ruler.font = `${bold ? 600 : 400} 14px Inter, ui-sans-serif, system-ui, sans-serif`;
   // the cells use tabular figures, a little wider than the ones the canvas measures, and the page font may not be in
   // yet when this runs: every digit is measured as the widest one and 8% is added (measured in the browser: without
   // it "$12,345.67" was cut by 3 px)
-  return ruler.measureText(text.replace(/\d/g, '0')).width * 1.08 + 18;
+  return ruler.measureText(text.replace(/\d/g, '0')).width * 1.08 + VALUE_PAD;
 };
+/** the design width of a phone column that draws chips, level buttons or a bar; undefined: a plain one */
+const phoneFixed = (c: { key: string; levels?: boolean }): number | undefined => PHONE_WIDE[c.key] ?? (c.levels ? BUY_PHONE_W : WIDE[c.key] ? Math.round(WIDE[c.key]! * 0.62) : undefined);
 // `phone` is the width of a plain column on a phone (app/fit.ts phoneColumnWidth), 0 elsewhere: there the names wrap
 // and the type badges are hidden (index.css .pos-table.compact), so a column needs no room for them; a wide one keeps
 // its share
 // elsewhere a column is as wide as what it holds (app/fit.ts columnWidth, owner 2026-11-28): `widest` is the width of
 // its widest value among the positions, `sorted` says the sort arrow stands in its head
-const width = (c: { key: string; label: string; noFilter?: boolean; levels?: boolean; ours?: boolean }, phone = 0, widest = 0, sorted = false): number => (phone
-  ? (PHONE_WIDE[c.key] ?? (c.levels ? BUY_PHONE_W : WIDE[c.key] ? Math.round(WIDE[c.key]! * 0.62) : phone))
+const width = (c: { key: string; label: string; noFilter?: boolean; levels?: boolean; ours?: boolean }, phone = 0, widest = 0, sorted = false, icon = 0): number => (phone
+  ? phoneFit({ plain: phoneFixed(c) ?? phone, value: phoneFixed(c) === undefined ? widest : 0, word: longestWord(c.label), icon })
   : columnWidth({ head: nameRoom(c.label, nameWidth, sorted ? ARROW : 0) + HEAD_PAD, value: c.noFilter ? 0 : widest, fixed: WIDE[c.key] ?? (c.levels && !c.ours ? BUY_W : undefined), min: c.noFilter ? 0 : c.ours ? OWN_FILTER_MIN : undefined }));
 // an own column is as narrow as its name, but its filter input still shows `>-1,?` (six characters: 27 px of text at 12 px, 56 px of the input's own padding, 16 px of the cell; measured in the browser)
 const OWN_FILTER_MIN = 100;
@@ -140,19 +148,33 @@ const SYMBOL = 'symbol';
 // what a total of found rows shows: the columns that add up or are worked out from sums, when they hold money or percents
 const TOTALLED: MergeKind[] = ['sum', 'recomputed'];
 const MONEY: string[] = ['currency', 'percent'];
+/** a cell of the total of found rows: `sum` is app/merge.ts totalPosition of them */
+const foundCell = (c: Col, found: Position[], of: Account[], sum: Position | null, type: string | undefined): React.ReactNode =>
+  (c.weighed && c.total ? c.total(found, of) : sum && TOTALLED.indexOf(c.merge) >= 0 && MONEY.indexOf(type ?? '') >= 0 ? c.cell(sum) : '');
+/** the text a cell shows, to measure it: plain text, the text in one coloured span, else what `other` says */
+const cellText = (cell: React.ReactNode, other: () => string): string => {
+  if (typeof cell === 'string') return cell;
+  const inside = isValidElement<{ children?: unknown }>(cell) ? cell.props.children : undefined;
+  return typeof inside === 'string' ? inside : other();
+};
+/** what folding gives the rows: the navbar, the tabs panel (its thin line stays, so a little less) and the head of the card */
+const foldGain = (): number => Array.from(document.querySelectorAll<HTMLElement>('[data-navbar],[data-tabs-wrap],[data-positions-fold]')).reduce((sum, el) => sum + el.offsetHeight, 0);
 // the first and the last cell sit one card padding (24 px) from the box edge, like the logo, Summary and the card titles
 // (owner 2026-11-25: "we need to fix spacing here as well"); a cell has 8 px of its own, the edge columns get the rest
 const EDGE = 16;
-/** what the widths follow besides the names: the width of each column's widest value, and the sorted column */
-type Needs = { widest: Record<string, number>; sorted: string; chips: number };
-const NO_NEEDS: Needs = { widest: {}, sorted: '', chips: 0 };
+/** what the widths follow besides the names: the width of each column's widest value, the sorted column, the room of the
+ *  chips and the columns with a quick list */
+type Needs = { widest: Record<string, number>; sorted: string; chips: number; lists: ReadonlySet<string> };
+const NO_NEEDS: Needs = { widest: {}, sorted: '', chips: 0, lists: new Set() };
+const LIST_ICON = 22; // the icon of a quick list before the name (18 px) and the gap after it
 const TOTAL_ROOM = 22; // two more digits and a comma at 14 px
 const colWidth = (cols: { key: string; label: string; noFilter?: boolean; levels?: boolean; ours?: boolean }[], i: number, phone = 0, needs: Needs = NO_NEEDS): number =>
-  width(cols[i]!, phone, needs.widest[cols[i]!.key], needs.sorted === cols[i]!.key) + (i === cols.length - 1 ? (phone ? PHONE_EDGE : EDGE) : 0);
+  width(cols[i]!, phone, needs.widest[cols[i]!.key], needs.sorted === cols[i]!.key, needs.lists.has(cols[i]!.key) ? LIST_ICON : 0) + (i === cols.length - 1 ? (phone ? PHONE_EDGE : EDGE) : 0);
 /** the line on the left of each shown column that starts the other side (ours / Fidelity), in the head and the rows; +2: Symbol is the first cell, nth-child counts from 1 */
 const dividerCss = (starts: number[]): string =>
   (starts.length ? `${starts.map((i) => `[data-positions-box] .pos-table tr>:nth-child(${i + 2})`).join(',')}{box-shadow:inset 1px 0 0 var(--pos-divide)}` : '');
-const symbolWidth = (phone: number, chips = 0): number => (phone ? PHONE_SYMBOL_W + PHONE_EDGE : SYMBOL_W + EDGE) + chips;
+// on a phone the chips of today's trades stand before the name, in the second line, and take no width of their own (owner 2026-12-27)
+const symbolWidth = (phone: number, chips = 0): number => (phone ? PHONE_SYMBOL_W + PHONE_EDGE : SYMBOL_W + EDGE + chips);
 /** the column widths both tables share: Symbol, then every chosen column (memo: the widths measure the names in a canvas) */
 const Cols = memoWords(function Cols({ cols, phone, needs }: { cols: { key: string; label: string; levels?: boolean }[]; phone: number; needs: Needs }) {
   return <colgroup><col style={{ width: symbolWidth(phone, needs.chips) }} />{cols.map((c, i) => <col key={c.key} style={{ width: colWidth(cols, i, phone, needs) }} />)}</colgroup>;
@@ -189,9 +211,11 @@ interface Line { key: string; cls: string; cells: () => React.ReactNode }
 
 // Memoised with stable props from App (the accounts under useMemo), so App drawing again on a status message of the script
 // does not draw the table again
-// `onAsk`: what a scroll of the rows asks of the page on a phone (app/squash.ts); `layout` changes when the page around
-// the table changed its height, so the table measures its room again
-export const Positions = memoWords(function Positions({ ds, accounts, onAsk, layout }: { ds: Dataset; accounts: Account[]; onAsk?: (ask: 'squash' | 'open') => void; layout?: unknown }) {
+// `onAsk`: what a scroll of the rows asks of the page on a phone (app/squash.ts); `folded`: the rows are
+// scrolled and everything above them is folded, the card's own head too; the table then measures its room again
+export const Positions = memoWords(function Positions({ ds, accounts, onAsk, folded = false }: { ds: Dataset; accounts: Account[]; onAsk?: (ask: 'squash' | 'open') => void; folded?: boolean }) {
+  const isPhone = useMedia(PHONE_QUERY);
+  const foldClip = useFoldClip(folded);
   const pr = usePrefs('buySeen', 'columns', 'filters', 'hidden', 'merge', 'positionsOf', 'tradedToday', 'screenTree', 'search', 'grandTotal', 'sort', 'totalAtBottom', 'types');
   // the column names are words: built again on a switch of the language only, not on every draw (~93 columns, ~250 t())
   const language = useStore(lang);
@@ -342,7 +366,7 @@ export const Positions = memoWords(function Positions({ ds, accounts, onAsk, lay
     // and texts of different tickers do not add up, their cells stay empty
     const foundTotal = (key: string, label: string, found: Position[], of: Account[]): Line => {
       const sum = totalPosition(found, of);
-      return { key, cls: 'total-row', cells: () => <><td>{label}</td>{cols.map((c) => <td key={c.key}>{c.weighed && c.total ? c.total(found, of) : sum && TOTALLED.indexOf(c.merge) >= 0 && MONEY.indexOf(types[c.key] ?? '') >= 0 ? c.cell(sum) : ''}</td>)}</> };
+      return { key, cls: 'total-row', cells: () => <><td>{label}</td>{cols.map((c) => <td key={c.key}>{foundCell(c, found, of, sum, types[c.key])}</td>)}</> };
     };
     // while a filter is on only the rows it found are shown (owner 2026-11-27: "here we should not see cash", "we also
     // should not see cash and grand total"): the cash, the pending line and the totals describe the whole account, not
@@ -355,7 +379,7 @@ export const Positions = memoWords(function Positions({ ds, accounts, onAsk, lay
         {cols.map((c) => <td key={c.key}>{c.key === 'currentValue' ? usd(p.currentValue) : c.key === 'secYield' || c.key === 'distRate' ? c.cell(p) : ''}</td>)}
       </> }));
       secs.forEach((p) => { const trade = tradeOf(trades, p); out.push({ key: `${at}-${p.symbol}`, cls: trade ? 'traded-today' : '', cells: () => <>
-        <td><div className="flex items-center gap-1 font-semibold"><TickerButton symbol={p.symbol} p={p} className="ticker-fit min-w-0" />{trade && <TradeChips trade={trade} symbol={p.symbol} />}</div><CellScroll className="text-xs text-muted">{p.description}</CellScroll></td>
+        <td><div className="flex items-center gap-1 font-semibold"><TickerButton symbol={p.symbol} p={p} className="ticker-fit min-w-0" />{trade && !isPhone && <TradeChips trade={trade} symbol={p.symbol} />}</div><CellScroll className="text-xs text-muted">{trade && isPhone && <TradeChips trade={trade} symbol={p.symbol} inline />}{p.description}</CellScroll></td>
         {cols.map((c) => <td key={c.key} className={c.center ? '!px-0 !text-center' : c.text ? '!text-left' : undefined}>{c.cell(p)}</td>)}
       </> }); });
       if (!narrowed) own.filter((p) => p.kind === 'pending').forEach((p) => out.push({ key: `${at}-p`, cls: '', cells: () => <><td>{t('Pending activity')}</td>{cols.map((c) => <td key={c.key}>{c.key === 'currentValue' ? signedUsd(p.currentValue) : ''}</td>)}</> }));
@@ -390,7 +414,7 @@ export const Positions = memoWords(function Positions({ ds, accounts, onAsk, lay
     // one symbol twice in an account (review FT5) keeps two lines with two keys
     return uniqueKeys(out);
     // cols follow colKeys; the rest are the inputs of the rows (no lint in this repo)
-  }, [all, rows, shown, cash, accounts, narrowed, colKeys, several, merging, types, language, on, pr.positionsOf, pr.tradedToday, trades, pr.totalAtBottom, pr.grandTotal]);
+  }, [all, rows, shown, cash, accounts, narrowed, colKeys, several, merging, types, language, on, pr.positionsOf, pr.tradedToday, trades, pr.totalAtBottom, pr.grandTotal, isPhone]);
 
   const box = useRef<HTMLDivElement>(null);
   const headBox = useRef<HTMLDivElement>(null);
@@ -406,7 +430,7 @@ export const Positions = memoWords(function Positions({ ds, accounts, onAsk, lay
     let frame = 0;
     let before = el.scrollTop;
     const on = () => {
-      const ask = squashAsk(el.scrollTop, before);
+      const ask = squashAsk(el.scrollTop, before, () => roomAfterFold({ full: el.scrollHeight, view: el.clientHeight, gain: foldGain() }));
       before = el.scrollTop;
       if (ask) asks.current?.(ask);
       cancelAnimationFrame(frame);
@@ -446,11 +470,12 @@ export const Positions = memoWords(function Positions({ ds, accounts, onAsk, lay
       DRIVE.forEach((type) => { el.removeEventListener(type, takeRows); head?.removeEventListener(type, takeHead); });
     };
   }, []);
+  // the head follows the rows sideways and wears the same soft edge
+  useEffect(() => watchScrollFade(headBox.current), []);
   // the table reaches down to the footer and knows its own width (ui/useFill.ts)
-  const fillKey = [String(layout), language, counts.all, counts.fund, counts.stock].join('|');
+  const fillKey = [String(folded), language, counts.all, counts.fund, counts.stock].join('|');
   const { fill, width: boxWidth } = useFill(wrap, fillKey);
   // a phone gets the compact table: a narrow Symbol column and four columns across the box (app/fit.ts)
-  const isPhone = useMedia(PHONE_QUERY);
   const phone = isPhone ? phoneColumnWidth(boxWidth || 340) : 0;
   const orderKeys = useMemo(() => lines.map((l) => l.key), [lines]);
   const colKeysNow = useMemo(() => cols.map((c) => c.key), [cols]);
@@ -462,32 +487,53 @@ export const Positions = memoWords(function Positions({ ds, accounts, onAsk, lay
   // not make the columns jump. What is measured is what the cell SHOWS (a cell that draws plain text gives it; Market
   // cap shows "Mega cap ($857.63B)" while it sorts by the number), and the widest text, not the longest: "Dec-10-2026"
   // is wider than "Jul-11-2026" (owner 2026-11-28: Market cap and Pay date were cut, Pay date only for some accounts)
-  const widestAll = useMemoWords((): Record<string, number> => {
+  const widestValues = useMemoWords((): Record<string, number> => {
     const widest: Record<string, number> = {};
     const list = securities(rows);
     cols.forEach((c) => {
       const col = positionColumn(c.key, keepNa.has(c.key));
       let best = 0;
       for (let i = 0; i < list.length; i++) {
-        const shownCell = c.cell(list[i]!);
-        const w = valueWidth(typeof shownCell === 'string' ? shownCell : col.text(list[i]!));
+        const w = valueWidth(cellText(c.cell(list[i]!), () => col.text(list[i]!)));
         if (w > best) best = w;
       }
-      // a column with totals holds sums longer than any of its rows (Account total, Grand total): room for two more
-      // digits and their comma
-      widest[c.key] = c.total && best ? best + TOTAL_ROOM : best;
+      widest[c.key] = best;
     });
     return widest;
   }, [rows, cols, keepNa]);
+  const widestAll = useMemoWords((): Record<string, number> => {
+    const widest = { ...widestValues };
+    const held = securities(rows);
+    cols.forEach((c) => {
+      const total = c.total;
+      // a column with totals holds sums longer than any of its rows (Account total, Grand total): room for two more
+      // digits and their comma. A phone has no room to guess with: there the totals themselves are measured, and the most
+      // a filter can find (all the gains or all the losses alone add up to more than the grand total)
+      if (!isPhone) { if (total && widest[c.key]) widest[c.key]! += TOTAL_ROOM; return; }
+      const col = positionColumn(c.key, keepNa.has(c.key));
+      const totals = !total ? [] : [total(rows, accounts)].concat(accounts.map((a) => total(all.filter((p) => p.account === a.number), [a]))).map((x) => cellText(x, () => ''));
+      if (c.weighed || TOTALLED.indexOf(c.merge) >= 0) [1, -1].forEach((sign) => {
+        const side = held.filter((p) => Number(col.value?.(p) ?? 0) * sign > 0);
+        const sum = totalPosition(side, accounts);
+        if (sum) totals.push(cellText(foundCell(c, side, accounts, sum, types[c.key]), () => col.text(sum)));
+      });
+      widest[c.key] = Math.max(widest[c.key]!, ...totals.map((x) => valueWidth(x, true)));
+      // the cash and pending lines have only their value
+      if (c.key === 'currentValue') rows.forEach((p) => { if (p.kind !== 'position') widest[c.key] = Math.max(widest[c.key]!, valueWidth(p.kind === 'pending' ? signedUsd(p.currentValue) : usd(p.currentValue))); });
+    });
+    return widest;
+  }, [widestValues, rows, all, accounts, cols, types, keepNa, isPhone]);
   // the room the chips of today's trades need in the Symbol column: the widest pair of chips among the rows shown
   const chipsAll = useMemo(() => chipRoom(securities(rows).map((p) => tradeOf(trades, p)), valueWidth), [rows, trades]);
   // a sort click changes only which head holds the arrow: the measured widths above are kept
-  const needs = useMemo((): Needs => ({ widest: widestAll, sorted: pr.sort.key, chips: chipsAll }), [widestAll, pr.sort.key, chipsAll]);
+  const lists = useMemo(() => new Set(cols.filter((c) => quickList({ types, enums, ranges }, c)).map((c) => c.key)), [cols, types, enums, ranges]);
+  const needs = useMemo((): Needs => ({ widest: widestAll, sorted: pr.sort.key, chips: chipsAll, lists }), [widestAll, pr.sort.key, chipsAll, lists]);
   const tableWidth = useMemo(() => symbolWidth(phone, needs.chips) + cols.reduce((sum, _c, i) => sum + colWidth(cols, i, phone, needs), 0), [cols, phone, needs]);
 
   return (
     <section className="card relative flex min-h-0 flex-col gap-3" data-positions>
-      <PositionsHeadCard counts={counts} kind={pr.positionsOf} onChange={(v) => animate(() => setPrefs({ positionsOf: v }))} tradedToday={pr.tradedToday} onTradedToday={(v) => animate(() => setPrefs({ tradedToday: v }))} />
+      {/* on a phone it folds with the navbar while the rows are scrolled (owner 2026-12-27) and comes back with it */}
+      <div className={`nav-squash card-fold ${folded ? 'flat' : ''} ${foldClip ? 'clip' : ''}`} inert={folded} data-positions-fold={folded ? 'folded' : 'open'}><PositionsHeadCard counts={counts} kind={pr.positionsOf} onChange={(v) => animate(() => setPrefs({ positionsOf: v }))} tradedToday={pr.tradedToday} onTradedToday={(v) => animate(() => setPrefs({ tradedToday: v }))} /></div>
       {/* Clear Filters belongs to every column, not to Symbol, and it must not move the page when it comes or goes (owner
           2026-11-25: "button clear filters should not make our panels jump, it must be on top, like in between two panels
           ... when we click it should not change structure of our page"): it sits in an anchor of no height right above the
@@ -508,7 +554,7 @@ export const Positions = memoWords(function Positions({ ds, accounts, onAsk, lay
         {/* the one divider where our columns meet the Fidelity ones, in both tables (app/columns.ts ourBorders) */}
         <style data-dividers>{dividerCss(ourBorders(cols.map((c) => !!c.ours)))}</style>
         {/* head-scroll: clipped with a mouse, a sideways swipe scrolls it on a touch screen (index.css) */}
-        <div ref={headBox} className="head-scroll relative flex-none bg-white dark:bg-[#0f172a]" data-positions-head>
+        <div ref={headBox} className="head-scroll scroll-fade relative flex-none bg-white dark:bg-[#0f172a]" data-positions-head>
           <PositionsHead cols={cols} control={control} tableWidth={tableWidth} phone={phone} needs={needs} shown={shown.length + cash.length} total={total} narrowed={narrowed} showCols={showCols} colsButton={colsButton} onCols={setShowCols} />
         </div>
       <GutterScrollbars box={box} frame={wrap} />

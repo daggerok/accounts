@@ -14,6 +14,11 @@ export const stuckParts = (head: Part, foot: Part): Stuck => ({ head: stuckHeigh
 
 const part = (el: HTMLElement | null): Part => (el ? { position: getComputedStyle(el).position, height: el.offsetHeight } : null);
 
+/** Positions (ui/Positions.tsx) shows its side fade on a phone and a tablet only (owner 2026-12-27), the shared tables everywhere */
+const SMALL = '(max-width: 1023.98px), (hover: none)';
+const small = (): boolean => { try { return globalThis.matchMedia?.(SMALL).matches ?? false; } catch { return false; } };
+const fadesSide = (table: HTMLTableElement | null | undefined): boolean => !!table && (table.classList.contains('pin-first') || (table.classList.contains('pos-table') && small()));
+
 /** a table whose first column stays in place (index.css .pin-first): what of it waits at the right, what went under that column */
 export const sideMarks = (left: number, view: number, full: number): { side: boolean; past: boolean } => { const e = scrollEdges(left, view, full); return { side: e.right, past: e.left }; };
 
@@ -23,7 +28,7 @@ function mark(el: HTMLElement): void {
   el.toggleAttribute('data-under', scrolls && scrolledUnder(el.scrollTop));
   el.toggleAttribute('data-more', scrolls && moreBelow(el.scrollTop, el.clientHeight, el.scrollHeight));
   const table = el.querySelector<HTMLTableElement>(':scope > table');
-  const wide = table?.classList.contains('pin-first') ? sideMarks(el.scrollLeft, el.clientWidth, el.scrollWidth) : null;
+  const wide = fadesSide(table) ? sideMarks(el.scrollLeft, el.clientWidth, el.scrollWidth) : null;
   if (wide) el.style.setProperty('--side-view', `${el.clientWidth}px`);
   el.toggleAttribute('data-side', !!wide?.side);
   el.toggleAttribute('data-past', !!wide?.past);

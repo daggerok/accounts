@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { COLUMN_MIN, FIT_SELF_MS, columnWidth, fitApplies, fitCount, fitRestarts, fitRoom, nameRoom, phoneColumnWidth, roomHeight } from './fit';
+import { COLUMN_MIN, FIT_SELF_MS, columnWidth, fitApplies, fitCount, fitRestarts, fitRoom, nameRoom, phoneColumnWidth, phoneFit, roomHeight } from './fit';
 
 test('rows grow into the room left under the card and shrink when it runs past the footer, within min and max', () => {
   expect(fitCount(5, 130, 27 * 2, 5, 20)).toBe(7); // two more pairs of movers fit into 130 px
@@ -70,4 +70,14 @@ test('fitApplies: only a card that starts on the first screen is fitted to the f
   expect(fitApplies({ footTop: 1146, cardTop: 156, scrolled: 500 })).toBe(true); // the same card, page scrolled
   expect(fitApplies({ footTop: 1146, cardTop: 1208, scrolled: 0 })).toBe(false); // starts under the fold
   expect(fitApplies({ footTop: 1146, cardTop: 810, scrolled: 398 })).toBe(false); // the same card scrolled into view
+});
+
+test('a phone column holds its widest value, its longest word and the icon before it, and is never narrower than the plain one', () => {
+  expect(phoneFit({ plain: 61 })).toBe(61); // nothing measured
+  expect(phoneFit({ plain: 61, value: 18 })).toBe(61); // an empty column: only the cell padding
+  expect(phoneFit({ plain: 61, value: 60 })).toBe(61); // +0.50% fits as it is
+  expect(phoneFit({ plain: 61, value: 18 + 98 })).toBe(83); // 98 px at 14 px are 77 at 11, and 6 of padding
+  expect(phoneFit({ plain: 61, word: 90 })).toBe(83); // 90 px at 12 px are 75 at 10, 6 of padding and 2 to spare
+  expect(phoneFit({ plain: 61, word: 90, icon: 22 })).toBe(105);
+  expect(phoneFit({ plain: 61, value: 18 + 140, word: 90 })).toBe(116); // the widest of them
 });
