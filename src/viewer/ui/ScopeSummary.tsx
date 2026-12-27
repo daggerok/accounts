@@ -21,7 +21,7 @@ function SourceHead({ name, note }: { name: string; note?: string }) {
     // our textes only"): the same box, padding and line height, as far from the cards as the cards are from each other.
     // Only in Combined, before what cannot be combined; Separate has none (owner 2026-12-06: "we definitely no need these
     // panel on separate view"), its first card carries the name
-    <div className="mb-4 flex min-h-[3.25rem] flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-slate-200 bg-white px-6 py-2 lg:mb-6 dark:border-slate-700 dark:bg-slate-900" data-source-head>
+    <div className="mb-4 flex min-h-[3.25rem] flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-slate-200 bg-white px-[var(--panel-pad-x)] py-2 lg:mb-6 dark:border-slate-700 dark:bg-slate-900" data-source-head>
       <h2 className="text-sm font-medium leading-none text-slate-700 lg:text-base dark:text-slate-200">{name}</h2>
       {note && <span className="text-xs leading-none text-muted">{note}</span>}
     </div>

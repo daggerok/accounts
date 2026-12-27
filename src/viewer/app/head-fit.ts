@@ -3,7 +3,11 @@
 // 2026-12-09): the controls have several looks from all words to all letters, each measured in an invisible copy, and the
 // head takes the first look that fits between two equal sides. Measured, not guessed from the screen width
 
-/** below this head width the tools sit on their own line under the title: Tailwind sm 640 less the window gutters 2*16, the card padding 2*24 and its borders 2*1 (measured: a 558 px head at 640) */
+/**
+ * from Tailwind sm up, below this head width the tools sit on their own line under the title: sm 640 less the window
+ * gutters 2*16, the card padding 2*24 and its borders 2*1 (measured: a 558 px head at 640). A phone's head is one by the
+ * screen, not by this width: its card padding is 16, so just below sm it is wider (573 px at 639)
+ */
 export const HEAD_OWN_LINE = 558;
 /** the least room the company name keeps before the controls get shorter */
 export const NAME_LEAST = 96;
@@ -28,12 +32,12 @@ export interface HeadFit { step: number; side: number; end: boolean }
  * and the name gives way down to nothing. `right[i]`: the width of the group that stands before ✕ at look i (the period and
  * view switches); when all are measured and a look fits with that group, the sides grow to hold it and `end` is true; else it
  * stays false and the caller leaves the group out of the head. `extra`: room kept besides the measured look (the sections strip).
- * A phone (room < HEAD_OWN_LINE): the controls have their own line, side 0. Nothing measured yet: look 0
+ * A phone (`phone`, or room < HEAD_OWN_LINE): the controls have their own line, side 0. Nothing measured yet: look 0
  */
-export function centredFit(room: number, ticker: number, name: number, looks: number[], extra = 0, gap = HEAD_GAP, right: number[] = []): HeadFit {
+export function centredFit(room: number, ticker: number, name: number, looks: number[], extra = 0, gap = HEAD_GAP, right: number[] = [], phone = false): HeadFit {
   const last = Math.max(0, looks.length - 1);
   if (room <= 0 || !looks.length || looks.some((w) => w <= 0)) return { step: 0, side: Math.max(CLOSE_LEAST, ticker), end: false };
-  if (room < HEAD_OWN_LINE) {
+  if (phone || room < HEAD_OWN_LINE) {
     const i = looks.findIndex((w) => w + extra <= room);
     return { step: i < 0 ? last : i, side: 0, end: false };
   }

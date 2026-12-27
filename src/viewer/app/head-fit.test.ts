@@ -26,6 +26,11 @@ test('centredFit on a phone: own line, no sides', () => {
   expect(centredFit(280, 65, 180, [378, 288, 218, 190])).toEqual({ step: 2, side: 0, end: false });
   expect(centredFit(150, 65, 180, [378, 288, 218, 190])).toEqual({ step: 3, side: 0, end: false });
 });
+test('centredFit on a phone by the screen: own line though the head is wider than the sm one (16 px card padding)', () => {
+  const looks = [378, 288, 218, 190];
+  expect(centredFit(573, 65, 180, looks, 0, undefined, [], true)).toEqual({ step: 0, side: 0, end: false });
+  expect(centredFit(573, 65, 180, looks).side).toBeGreaterThan(0);
+});
 test('centredFit with the sections strip: 208 px kept for it', () => {
   const page = [156, 156, 132, 60];
   expect(centredFit(1182, 65, 180, page, 208)).toEqual({ step: 0, side: 173, end: false });
