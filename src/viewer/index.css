@@ -234,6 +234,9 @@ html[data-keys] .tb:focus-visible,html[data-keys].dark .tb:focus-visible{color:v
 .nav-squash>div{min-height:0}
 .nav-squash.clip>div{overflow:hidden}
 .nav-squash.flat{grid-template-rows:0fr;padding-top:0}
+/* the head of the Positions card folds the same way (owner 2026-12-27), with the gap under it (gap-3) */
+.card-fold{flex:none;grid-template-columns:minmax(0,1fr);transition-property:grid-template-rows,margin-bottom}
+.card-fold.flat{margin-bottom:-.75rem}
 @media (prefers-reduced-motion:reduce){.nav-squash{transition:none}}
 /* an open dropdown of a card (ui/DropMenu.tsx) lies over the cards after it: a card is a stacking context of its own (view-transition-name) */
 .card:has([data-drop-panel]){z-index:1}
@@ -278,6 +281,10 @@ html[data-keys] .tb:focus-visible,html[data-keys].dark .tb:focus-visible{color:v
   /* a long title (the Russian 52-week one) wraps beside ⤢ instead of pushing it to a line of its own */
   .card-head:has([data-phone=share])>h2{flex:1 1 0;min-width:0}
   .card-head:has([data-phone=share])::before{height:.5rem;margin-bottom:0}
+  /* Positions in three lines (owner 2026-12-27): the title with the Quality guide, the count, the switches */
+  [data-card=positions-head]>.card-head{row-gap:.25rem}
+  [data-card=positions-head] [data-positions-count]{order:1;flex-basis:100%}
+  [data-card=positions-head] .card-tools>:not([data-quality-guide-open]),[data-card=positions-head] [data-pair]>*{order:2}
 }
 /* no leftover after a click (owner 2026-11-28 and 2026-12-02: "I dont want to see these kind of leftovers selections"):
    the browser's focus ring shows only while the keys walk the page (app/focus.ts trackKeys sets <html data-keys>), and a
@@ -422,6 +429,9 @@ html :is([title]:not([title=""]),[data-tips]):not(.tb,[data-chart]) :not(.tb,.se
 .pos-table.compact [data-sweep]{font-size:.625rem;padding:0 .1875rem}
 .pos-table.compact td:first-child .font-semibold{font-size:.75rem}
 .pos-table.compact td:first-child .text-xs{font-size:.625rem}
+.pos-table.compact td:first-child [data-trade-chip]{font-size:.625rem;line-height:.75rem}
+/* the words of a total line take as many lines as they need in the narrow Symbol column */
+.pos-table.compact tr.total-row>td:first-child{padding-block:.125rem;line-height:1.1;white-space:normal}
 .pos-table.compact .acct-name{left:.75rem}
 /* an account's header row with its total on a phone: the name cell is only the Symbol column wide, so the name and the
    tail of the number go on two lines (the name clips with an ellipsis, the tail never) */

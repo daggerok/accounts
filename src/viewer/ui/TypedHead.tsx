@@ -141,6 +141,15 @@ function FilterInput({ name, label, value, type, onChange, placeholder, note, no
 
 const HEAD_JUSTIFY = { left: '', center: 'justify-center', right: 'justify-end' } as const;
 const HEAD_TEXT = { left: 'text-left', center: 'text-center', right: 'text-right' } as const;
+/** the quick list before a column's name: its named ranges when it holds numbers, else its own choices or the ones found in the rows */
+export function quickList(control: Pick<TableControl, 'types' | 'enums' | 'ranges'>, c: { key: string; choices?: readonly string[] }) {
+  const type = control.types[c.key] ?? 'string';
+  const named = isNumeric(type) ? control.ranges?.[c.key] : undefined;
+  if (named) return { named };
+  const choices = c.choices ?? (type === 'string' || type === 'frequency' ? control.enums?.[c.key] : undefined);
+  return choices && choices.length > 0 ? { choices } : null;
+}
+
 const arrow = (sort: Sort | null, key: string): string => (sort && sort.key === key ? (sort.dir === 1 ? ' ▲' : ' ▼') : '');
 
 /**
@@ -176,11 +185,11 @@ export function TypedHead({ cols, control, className, th = '', filterTh = '', ex
                     text for repeatable words which may be enums, like Freq, Qualified, Sector, Type"): the column's own
                     choices, or found in the rows when its type is text or payment frequency */}
                 {(() => {
-                  const type = control.types[c.key] ?? 'string';
-                  const named = isNumeric(type) ? control.ranges?.[c.key] : undefined;
+                  const list = quickList(control, c);
+                  if (!list) return null;
+                  const { named } = list;
                   if (named) return <ChoiceFilter label={c.label} choices={named.choices} rules={rangeRules(named)} name={(x) => t(x)} hint={(x) => rangeHint(named.ranges, x)} value={control.filters[c.key] ?? ''} onChange={(v) => control.onFilter(c.key, v)} />;
-                  const choices = c.choices ?? (type === 'string' || type === 'frequency' ? control.enums?.[c.key] : undefined);
-                  return choices && choices.length > 0 ? <ChoiceFilter label={c.label} choices={choices} match={c.match} value={control.filters[c.key] ?? ''} onChange={(v) => control.onFilter(c.key, v)} /> : null;
+                  return <ChoiceFilter label={c.label} choices={list.choices} match={c.match} value={control.filters[c.key] ?? ''} onChange={(v) => control.onFilter(c.key, v)} />;
                 })()}
                 {/* pb-0.5: the name's last line stands on the middle line of the 18 px type badge (and of the columns icon in
                     Positions), not 2 px under it: measured in the browser, the name box is 13.2 px and all are bottom-aligned */}

@@ -5,10 +5,18 @@
 const SQUASH_AFTER = 60;
 const SQUASH_TOP = 4;
 
-/** what a scroll of the rows asks for: 'squash' on a move down past the first row, 'open' back at the top, else nothing */
-export function squashAsk(top: number, before: number): 'squash' | 'open' | null {
+/**
+ * How far the rows could still scroll with everything above them folded: `full` their height, `view` their box now, `gain`
+ * what the fold gives that box. A list that would hardly scroll then is never folded: the browser would pull it back to
+ * its top, the top opens everything, and the page would jump between the two (owner 2026-12-27, the head folds too)
+ */
+export const roomAfterFold = ({ full, view, gain }: { full: number; view: number; gain: number }): number => full - view - gain;
+
+/** what a scroll of the rows asks for: 'squash' on a move down past the first row, 'open' back at the top, else nothing;
+ *  `room`: roomAfterFold, asked only when the rows would squash */
+export function squashAsk(top: number, before: number, room: () => number = () => Infinity): 'squash' | 'open' | null {
   if (top <= SQUASH_TOP) return 'open';
-  return top > before && top > SQUASH_AFTER ? 'squash' : null;
+  return top > before && top > SQUASH_AFTER && room() > SQUASH_AFTER ? 'squash' : null;
 }
 
 /**

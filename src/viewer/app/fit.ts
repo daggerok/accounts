@@ -47,6 +47,18 @@ export const PHONE_SYMBOL_W = 76;
 export const PHONE_EDGE = 4;
 export const phoneColumnWidth = (boxWidth: number): number => Math.max(60, Math.min(84, Math.floor((boxWidth - PHONE_SYMBOL_W - PHONE_EDGE) / 4)));
 
+/** what a measured value carries besides its text (ui/Positions.tsx valueWidth): the cell padding of the 14 px table */
+export const VALUE_PAD = 18;
+const PHONE_PAD = 6; // the side padding of a cell of the phone table (index.css .pos-table.compact)
+/**
+ * A column of the phone's table is never narrower than what it holds, totals included, so no amount ends in dots (owner
+ * 2026-12-27): `plain` is phoneColumnWidth, `value` the widest value as measured for the 14 px table (0: none), `word`
+ * the longest word of the name at 12 px (the name wraps between words), `icon` what stands before the name. The phone draws
+ * the value at 11 px and the name at 10 (2 px more: the canvas measures a long word a little short)
+ */
+export const phoneFit = ({ plain, value = 0, word = 0, icon = 0 }: { plain: number; value?: number; word?: number; icon?: number }): number =>
+  Math.max(plain, value > VALUE_PAD ? Math.ceil((value - VALUE_PAD) * 11 / 14) + PHONE_PAD : 0, word > 0 ? Math.ceil(word * 10 / 12) + icon + PHONE_PAD + 2 : 0);
+
 /**
  * The width of a Positions column (owner 2026-11-28: "we don't need to have such wide columns if there are no such data
  * required for them"): as wide as the widest of what it holds, its name in the head with the type badge, its longest

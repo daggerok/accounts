@@ -20,7 +20,7 @@ export function PositionsHeadCard({ counts, kind, onChange, tradedToday, onTrade
       lead={<span className="text-sm text-muted" data-positions-count>{t('{n} securities: {funds} funds, {stocks} stocks', { n: counts.all, funds: counts.fund, stocks: counts.stock })}</span>}
       tools={<>
         <QualityGuideButton />
-        <Toggle value={tradedToday ? 'today' : 'all'} label={t('Last trading day')} cell="px-2.5" onChange={(v) => onTradedToday(v === 'today')}
+        <Toggle value={tradedToday ? 'today' : 'all'} label={t('Last trading day')} cell="px-2 sm:px-2.5" onChange={(v) => onTradedToday(v === 'today')}
           a={{ value: 'all', text: t('All'), title: t('Showing every position. Click to list only the positions bought or sold on the last trading day') }}
           b={{ value: 'today', text: lastDayName(phone), title: t('Showing only the positions bought or sold on the last trading day. Click to list every position') }} />
         <KindFilter value={kind} label={t('Positions of')} title={t('Funds and Stocks choose which securities Positions lists, with any filter or screen. Both on or both off: every security')} onChange={onChange} />

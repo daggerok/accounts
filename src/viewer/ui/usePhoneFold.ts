@@ -2,6 +2,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { pageFlows, squashed } from '../app/squash';
 
+/** what folds is clipped while it is folded and while it grows back (350 ms), never when it is open: popups and focus rings hang out of it */
+export function useFoldClip(flat: boolean): boolean {
+  const [clip, setClip] = useState(false);
+  useEffect(() => {
+    if (flat) { setClip(true); return undefined; }
+    const timer = setTimeout(() => setClip(false), 380);
+    return () => clearTimeout(timer);
+  }, [flat]);
+  return clip;
+}
+
 /**
  * A phone on Positions (owner 2026-11-27, after Fidelity's own app): once the rows are scrolled the navbar folds away
  * and the tabs panel is squashed into one line cut in pieces (ui/TabLine.tsx), so the table has the screen; the lit
@@ -29,12 +40,6 @@ export function usePhoneFold(phone: boolean, open: string | null, viewKind: stri
     io.observe(el);
     return () => io.disconnect();
   }, [flow]);
-  // the navbar is clipped while it is folded and while it grows back (350 ms), never when it is open: its popups hang out
-  const [clip, setClip] = useState(false);
-  useEffect(() => {
-    if (flat) { setClip(true); return undefined; }
-    const timer = setTimeout(() => setClip(false), 380);
-    return () => clearTimeout(timer);
-  }, [flat]);
+  const clip = useFoldClip(flat);
   return { flat, flow, past, clip, pageBox, tabsBox, setHeld, onAsk };
 }
