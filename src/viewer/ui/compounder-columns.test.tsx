@@ -40,7 +40,7 @@ test('Positions: compounder columns hidden by default; levels green and red, val
   const rowOf = (symbol: string) => Array.from(document.querySelectorAll('[data-positions-box] tbody tr')).find((tr) => tr.querySelector('td')?.textContent?.startsWith(symbol))!;
   // hidden by default, and remembered as offered
   expect(headKeys().filter((k) => k.startsWith('cs:'))).toEqual([]);
-  expect(prefs.get().buySeen).toEqual(['cs:cDemoA', 'cs:cDemoB', 'cs:~score', 'cs:~average', 'cs:~median', 'cs:~known', 'cs:demoRatio10y', 'cs:demoShare5y']);
+  expect(prefs.get().buySeen.filter((k) => k.startsWith('cs:'))).toEqual(['cs:cDemoA', 'cs:cDemoB', 'cs:~score', 'cs:~average', 'cs:~median', 'cs:~known', 'cs:demoRatio10y', 'cs:demoShare5y']);
   expect(prefs.get().hidden).toContain('cs:demoRatio10y');
   // the owner turns two on
   await act(async () => { setPrefs({ hidden: prefs.get().hidden.filter((k) => k !== 'cs:cDemoA' && k !== 'cs:demoRatio10y') }); });

@@ -52,6 +52,8 @@ import { maskAccount, readTime, signedUsd, usd } from '../app/format';
 import { COLUMNS, columnLabel, type Col } from './position-cols';
 import { CRITERIA, withBuy } from '../app/criteria-feed';
 import { criteriaCols } from './criteria-cols';
+import { etfCols } from './etf-cols';
+import { isEtfKey } from '../../shared/etf-profile';
 import { isComputedKey } from '../../shared/compounder-score';
 import { hasKeepNa, hideNewKeys, isBuyKey } from '../../shared/criteria-columns';
 import { COMPOUNDERS, COMPOUNDERS_CHECK_MS, withCompounders } from '../app/compounders-feed';
@@ -94,8 +96,9 @@ const WIDE: Record<string, number> = { high52: 150, dayRange: 160 };
 const BUY_W = 116;
 const BUY_PHONE_W = 104;
 // on a phone the Sweep chips stand in one line, three of them in view (a fourth scrolls inside the cell): the plain phone
-// column (60 to 84 px) wrapped them one under another and made the row taller than the others
-const PHONE_WIDE: Record<string, number> = { sweep: 112 };
+// column (60 to 84 px) wrapped them one under another and made the row taller than the others. The ETF badges the same:
+// a fixed width, more of them scroll inside the cell
+const PHONE_WIDE: Record<string, number> = { sweep: 112, 'etf:strategy': 150, 'etf:benchmark': 130, 'etf:weighting': 130, 'etf:tax': 130, 'etf:role': 112 };
 // every column name on one line (owner 2026-11-25: "they all must be one-liners"): a column is at least as wide as its
 // name in the header font, plus the cell padding, the type badge and room for the sort arrow, in any language
 let ruler: CanvasRenderingContext2D | null | undefined;
@@ -185,7 +188,7 @@ const Cols = memoWords(function Cols({ cols, phone, needs }: { cols: { key: stri
 // columns (new with the language too), the sort, the filters or the counts change
 const PositionsHead = memoWords(function PositionsHead({ cols, control, tableWidth, phone, needs, shown, total, narrowed, showCols, colsButton, onCols }: { cols: Col[]; control: TableControl; tableWidth: number; phone: number; needs: Needs; shown: number; total: number; narrowed: boolean; showCols: boolean; colsButton: React.RefObject<HTMLButtonElement | null>; onCols: (open: boolean) => void }) {
   const head: HeadColumn[] = [{ key: SYMBOL, label: t('Symbol'), wrap: true }];
-  cols.forEach((c) => head.push({ key: c.key, label: c.label, hint: c.hint, full: c.full, noFilter: c.noFilter, center: c.center, right: !c.text, choices: c.choices, match: c.match, levels: c.levels, computed: c.computed, examples: c.examples }));
+  cols.forEach((c) => head.push({ key: c.key, label: c.label, hint: c.hint, full: c.full, noFilter: c.noFilter, center: c.center, right: !c.text, choices: c.choices, match: c.match, choiceName: c.choiceName, choiceHint: c.choiceHint, levels: c.levels, computed: c.computed, examples: c.examples }));
   return (
     <table className={`pos-table border-separate border-spacing-0 text-sm ${phone ? 'compact' : ''}`} style={{ tableLayout: 'fixed', width: tableWidth, minWidth: '100%' }}>
       <Cols cols={cols} phone={phone} needs={needs} />
@@ -233,8 +236,8 @@ export const Positions = memoWords(function Positions({ ds, accounts, onAsk, fol
   // the computed compounder columns follow the N/A switch of their own filter (shared/compounder-score.ts)
   const keepSig = Object.keys(pr.filters).filter((k) => isComputedKey(k) && hasKeepNa(pr.filters[k]!)).sort().join(',');
   const keepNa = useMemo(() => new Set(keepSig ? keepSig.split(',') : []), [keepSig]);
-  const every = useMemoWords(() => COLUMNS().concat(criteriaCols(buyState, language), compounderCols(csState, language, keepNa)), [language, buyState, csState, keepNa]);
-  const buyKeys = useMemo(() => every.filter((c) => isBuyKey(c.key) || isCsKey(c.key)).map((c) => c.key), [every]);
+  const every = useMemoWords(() => COLUMNS().concat(etfCols(buyState, language), criteriaCols(buyState, language), compounderCols(csState, language, keepNa)), [language, buyState, csState, keepNa]);
+  const buyKeys = useMemo(() => every.filter((c) => isBuyKey(c.key) || isEtfKey(c.key) || isCsKey(c.key)).map((c) => c.key), [every]);
   const hiddenNow = useMemo(() => hideNewKeys(pr.hidden, pr.buySeen, buyKeys).hidden, [pr.hidden, pr.buySeen, buyKeys]);
   useEffect(() => {
     const cur = prefs.get();
@@ -262,8 +265,9 @@ export const Positions = memoWords(function Positions({ ds, accounts, onAsk, fol
   // the named rules of the applied tree and of the one being edited turn their feeds on (plan composable-screener, step 3)
   const ruleNeeds = treeNeeds(pr.screenTree).concat(useStore(editedNeeds));
   const candlesState = useFeed(CANDLES, inUse(isCandleKey) || ruleNeeds.indexOf('candles') >= 0, held);
-  // the buy criteria: read while a buy column is shown, sorted by or filtered, or while the columns window is open to turn one on
-  useFeed(CRITERIA, showCols || inUse(isBuyKey) || ruleNeeds.indexOf('criteria') >= 0, held);
+  // the buy criteria and the ETF strategy badges: read while one of their columns is shown, sorted by or filtered, or while the
+  // columns window is open to turn one on
+  useFeed(CRITERIA, showCols || inUse(isBuyKey) || inUse(isEtfKey) || ruleNeeds.indexOf('criteria') >= 0, held);
   // the compounder measures: the same rule, for the compounder columns; a column turned on earlier counts too, so the
   // columns come back after the cache is gone (the window lists them only once the dataset was read)
   const csTurnedOn = pr.buySeen.some((k) => isCsKey(k) && pr.hidden.indexOf(k) < 0);
@@ -512,7 +516,7 @@ export const Positions = memoWords(function Positions({ ds, accounts, onAsk, fol
       const col = positionColumn(c.key, keepNa.has(c.key));
       let best = 0;
       for (let i = 0; i < list.length; i++) {
-        const w = valueWidth(cellText(c.cell(list[i]!), () => col.text(list[i]!)));
+        const w = valueWidth(c.widthText ? c.widthText(list[i]!) : cellText(c.cell(list[i]!), () => col.text(list[i]!)));
         if (w > best) best = w;
       }
       widest[c.key] = best;

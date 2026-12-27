@@ -2021,6 +2021,18 @@ export const RU: Record<string, string> = {
   'The search in the columns window takes several words in any order, each a part of a word: comp aver finds Compounder average': 'Поиск в окне колонок принимает несколько слов в любом порядке, каждое - часть слова: компаундер сред найдёт «Компаундер: среднее»',
 
   // buy criteria columns (plan buy-scorecards A1)
+  'Our columns: ETF strategy': 'Наши колонки: ETF-стратегия',
+  'Benchmark': 'Бенчмарк',
+  'Weighting': 'Взвешивание',
+  'Tax profile': 'Налоговый профиль',
+  'Role': 'Роль',
+  'The fund\'s place in your ETF strategy: the main category first, then its other tags. These are your own labels. Example: Low volatility, then International. Pick from the list before the name to see such funds': 'Место фонда в твоей ETF-стратегии: сначала основная категория, потом остальные метки. Это твои собственные метки. Пример: Низкая волатильность, затем Международные. Выбери в списке перед названием, чтобы увидеть такие фонды',
+  'The index the fund follows, or Active when it follows none. Example: S&P 500. Compare funds of one index by cost and yield. A ? with a dashed border means the label is not checked against the issuer yet': 'Индекс, за которым идёт фонд, или Активный, если индекса нет. Пример: S&P 500. Сравнивай фонды одного индекса по расходам и доходности. Знак ? и пунктирная рамка: метка ещё не сверена с эмитентом',
+  'How the fund weighs its holdings. Example: Equal-weighted gives every company the same share. Pick from the list to compare one method. A ? with a dashed border means the label is not checked against the issuer yet': 'Как фонд взвешивает бумаги. Пример: равные веса дают каждой компании одинаковую долю. Выбери в списке, чтобы сравнить один метод. Знак ? и пунктирная рамка: метка ещё не сверена с эмитентом',
+  '1099-Only: checked, no Schedule K-1. Then how the payouts are taxed: 1099 QDI (95% or more qualified, official figure), ROC + QDI, ordinary. Example: in a taxable account QDI is taxed lower than ordinary income. A ? means not checked yet': 'Только 1099: проверено, без Schedule K-1. Дальше как облагаются выплаты: 1099 QDI (квалифицированных 95% и больше, официальная цифра), ROC + QDI, обычный доход. Пример: на налоговом счёте QDI облагается ниже обычного дохода. Знак ? значит ещё не проверено',
+  'What the fund is for: Core (the others are compared with it), DRIP (buy and reinvest) or Options wheel. Example: a DRIP fund is left to compound. A ? means not checked yet, option liquidity is not measured': 'Зачем нужен фонд: Ядро (с ним сравнивают остальные), DRIP (покупать и реинвестировать) или Опционное колесо. Пример: DRIP-фонд оставляют расти сложным процентом. Знак ? значит ещё не проверено: ликвидность опционов не измеряется',
+  'No badge data from the ETFs hub yet: the column stays empty and is read again later': 'Данных значков из хаба ETF пока нет: колонка пустая, позже прочитаем снова',
+  'Not checked against the issuer yet': 'Ещё не сверено с эмитентом',
   'Our Buy criteria': 'Наши критерии покупки',
   '>0 - good or better': '>0 - хорошо или лучше',
   '>0,? - good or N/A (comma = OR, ? = no data, space = AND)': '>0,? - хорошо или N/A (запятая = ИЛИ, ? = нет данных, пробел = И)',

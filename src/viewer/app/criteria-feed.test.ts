@@ -3,7 +3,8 @@
 import { expect, test } from 'bun:test';
 import type { Position } from '../../shared/model';
 import { FILE } from '../../shared/fixtures/criteria';
-import { ETFS_CRITERIA_URL, STOCKS_CRITERIA_URL, criteriaDue, criteriaFromJson, criteriaToJson, loadCriteria, sourceOf, withBuy } from './criteria-feed';
+import { ETFS_CRITERIA_URL, ETFS_PROFILE_URL, STOCKS_CRITERIA_URL, criteriaDue, criteriaFromJson, criteriaToJson, loadCriteria, sourceOf, withBuy } from './criteria-feed';
+import { PROFILE_FILE } from '../../shared/fixtures/etf-profile.test.fixture';
 import { FEED_GAP_MS, FEED_RETRY_MS } from './feeds';
 
 const json = (body: unknown, ok = true): Response => ({ ok, json: async () => body }) as unknown as Response;
@@ -19,7 +20,8 @@ test('a load keeps the entries of the held symbols only; a file not published ye
   const s = await loadCriteria(['Demo', 'ZZZZ'], fetcher({ [STOCKS_CRITERIA_URL]: FILE }), 1000, null);
   expect(Object.keys(s.stocks!.entries)).toEqual(['Demo']);
   expect(s.etfs).toBeNull();
-  expect(s.failed).toEqual([ETFS_CRITERIA_URL]);
+  expect(s.failed).toEqual([ETFS_CRITERIA_URL, ETFS_PROFILE_URL]);
+  expect(s.profile).toBeNull();
   expect(s.loadedAt).toBe(1000);
   // both missing: counts as an old load, tried again in 10 minutes
   const none = await loadCriteria(['Demo'], fetcher({}), 5 * FEED_GAP_MS, null);
@@ -71,5 +73,15 @@ test('SPY of the ETFs file is read whether held or not and its dividend yield go
   expect(out[0]!.buy!.spyYield).toBe(1.2);
   const noSpy = await loadCriteria(['Demo'], fetcher({ [STOCKS_CRITERIA_URL]: FILE }), 1000, null);
   expect(withBuy([pos('Demo')], noSpy, 'en')[0]!.buy!.spyYield).toBeUndefined();
-  expect(criteriaFromJson(criteriaToJson(s).replace('"v":3', '"v":2'))).toBeNull(); // an older cache has no shareholderYield column: read again
+  expect(criteriaFromJson(criteriaToJson(s).replace('"v":4', '"v":3'))).toBeNull(); // an older cache has no shareholderYield column: read again
+});
+
+test('the badges of the held symbols come from the hub file, survive the cache and go on the positions', async () => {
+  const s = await loadCriteria(['DEMO'], fetcher({ [ETFS_PROFILE_URL]: PROFILE_FILE }), 1000, null);
+  expect(Object.keys(s.profile!.entries)).toEqual(['DEMO']);
+  expect(criteriaFromJson(criteriaToJson(s))!.profile).toEqual(s.profile);
+  expect(withBuy([pos('DEMO')], s, 'en')[0]!.etf!.strategy.length).toBe(2);
+  expect(withBuy([pos('1111')], s, 'en')[0]!.etf).toBeUndefined();
+  // a later failure keeps the badges read before
+  expect((await loadCriteria(['DEMO'], fetcher({}), 2000, s)).profile).toBe(s.profile!);
 });

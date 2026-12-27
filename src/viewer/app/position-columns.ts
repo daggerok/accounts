@@ -14,6 +14,7 @@ import { RANGE_WINDOWS, type RangeWindow } from '../../shared/price-ranges';
 import { athPct, levelPct, sweepRank, sweeps, sweepText, type Timeframe } from '../../shared/price-candles';
 import { candleToday } from './price-candles';
 import type { MergeKind } from './merge';
+import { badgeText, etfField, isEtfKey } from '../../shared/etf-profile';
 import { buyField, isBuyKey, FLAGS_FIELD, STOPS_FIELD, TAGS_FIELD } from '../../shared/criteria-columns';
 import { csField, isCsKey, measureOf } from '../../shared/compounders';
 import { QUALITY_KEYS, isQualityKey, qualityColumn } from './quality-columns';
@@ -354,6 +355,12 @@ function buyColumn(key: string): TypedColumn<Position> {
   return { key, text: (p) => { const v = value(p); return v === undefined ? '' : String(v); }, value, type: 'number' };
 }
 
+/** An ETF strategy column (shared/etf-profile.ts): the badge ids as words, an unchecked one with `?`; no badges is empty */
+function etfColumn(key: string): TypedColumn<Position> {
+  const field = etfField(key);
+  return { key, text: (p) => (field && p.etf ? badgeText(p.etf[field]) : ''), type: 'string', allowed: WORD_TYPES };
+}
+
 /** A compounder column (shared/compounders.ts): the level or the value of the position's row as a number; no data or no row is an empty cell */
 function compounderColumn(key: string, keepNa: boolean): TypedColumn<Position> {
   const kind = computedKind(key);
@@ -370,6 +377,7 @@ function compounderColumn(key: string, keepNa: boolean): TypedColumn<Position> {
 /** the typed column of a Positions key */
 export function positionColumn(key: string, keepNa = false): TypedColumn<Position> {
   if (isBuyKey(key)) return buyColumn(key);
+  if (isEtfKey(key)) return etfColumn(key);
   if (isQualityKey(key)) return qualityColumn(key);
   if (isCsKey(key)) return compounderColumn(key, keepNa);
   const cell = CELLS[key];
