@@ -154,3 +154,23 @@ export const exOnly = (exs: readonly ExDate[], payments: readonly CalPayment[], 
 
 /** the month the calendar opens on: this month while the period has it, else the period's first */
 export const openMonth = (today: string, months: readonly string[]): string => (months.includes(today.slice(0, 7)) ? today.slice(0, 7) : months[0]!);
+
+/** the day whose payments a phone lists under the compact month: the tapped one while it is in the month, else of the
+ * days with a payment or an ex date (`marked`): today, else the next one after it, else the latest before it; a month
+ * without today opens on its first. null: a month with nothing */
+export function pickDay(month: string, today: string, marked: Iterable<string>, picked: string | null): string | null {
+  if (picked?.startsWith(month)) return picked;
+  const days = Array.from(marked).filter((d) => d.startsWith(month)).sort();
+  return days.find((d) => !today.startsWith(month) || d >= today) ?? days.at(-1) ?? null;
+}
+
+/** a day's sum in a narrow cell of a phone: whole dollars below $10,000, thousands or millions from there, so it never
+ * needs more than six characters; the full sum stands in the list of the day */
+export function cellSum(usd: number): string {
+  const n = Math.round(usd);
+  const a = Math.abs(n);
+  const sign = n < 0 ? '-' : '';
+  if (a < 10_000) return `${sign}$${a.toLocaleString('en-US')}`;
+  const [v, unit] = a < 999_500 ? [a / 1000, 'K'] : [a / 1_000_000, 'M'];
+  return `${sign}$${v < 99.95 ? Number(v.toFixed(1)) : Math.round(v)}${unit}`;
+}

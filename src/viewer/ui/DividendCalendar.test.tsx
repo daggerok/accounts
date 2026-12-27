@@ -88,3 +88,25 @@ test('the ex date is a mark of its own on its day, adds no money and stays under
   expect(day.textContent).not.toContain('$');
   expect(q('[data-cal-legend]')!.textContent).toContain('Ex-date');
 });
+
+test('a phone gets the compact month: days as buttons with sum and marks, the tapped day listed under it', async () => {
+  const wide = window.matchMedia;
+  window.matchMedia = ((query: string) => ({ matches: query === '(max-width: 639.98px)', addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
+  try {
+    await draw();
+    expect(q('[data-cal-grid]')).toBeNull();
+    const day = q('button[data-day="2026-12-30"]')!;
+    expect(day.querySelector('[data-day-sum]')!.textContent).toBe('$10');
+    expect(day.querySelector('[data-mark="declared"]')).not.toBeNull();
+    expect(q('button[data-day="2026-12-23"] [data-mark="ex"]')).not.toBeNull();
+    // today (Dec 21) has nothing: the next marked day is listed
+    expect(q('[data-cal-day-list]')!.getAttribute('data-cal-day-list')).toBe('2026-12-23');
+    await click(day);
+    expect(day.getAttribute('aria-pressed')).toBe('true');
+    expect(q('[data-cal-day-list] [data-pay="AAAA"]')!.textContent).toContain('$10.00');
+    await click(q('button[data-day="2026-12-02"]')!);
+    expect(q('[data-cal-day-list]')!.textContent).toContain('No payments on this day');
+    await click(q('[data-stepper="cal-month"] [data-step="next"]')!);
+    expect(q('[data-cal-day-list]')!.getAttribute('data-cal-day-list')).toBe('2027-01-05');
+  } finally { window.matchMedia = wide; }
+});

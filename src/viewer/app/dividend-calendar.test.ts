@@ -4,7 +4,7 @@
 import { expect, test } from 'bun:test';
 import type { Position } from '../../shared/model';
 import type { Txn } from '../../shared/transactions';
-import { byStatus, calendarPayments, clampOffset, dayPayments, exDates, monthGrid, monthSums, openMonth, stats, earliestOffset, exOnly, stepMonth, yearMonths } from './dividend-calendar';
+import { byStatus, calendarPayments, clampOffset, dayPayments, exDates, monthGrid, monthSums, openMonth, stats, earliestOffset, exOnly, pickDay, cellSum, stepMonth, yearMonths } from './dividend-calendar';
 
 const pos = (symbol: string, extra: Partial<Position>): Position => ({ account: 'X00001111', kind: 'position', symbol, description: `Demo ${symbol}`, fields: {}, ...extra });
 const tx = (p: Partial<Txn>): Txn => ({ account: 'X00001111', date: '2026-12-10', mnemonic: 'DIV', cat: 'DV', sub: 'VP', dir: 'D', symbol: 'AAAA', qty: 0, net: 10, desc: 'DIVIDEND RECEIVED', cancelled: false, ...p } as Txn);
@@ -119,4 +119,21 @@ test('exOnly: the ex dates of the month no payment carries', () => {
   const e = (symbol: string, date: string) => ({ symbol, description: '', date });
   const p = { symbol: 'AAAA', description: '', date: '2026-12-30', usd: 1, status: 'declared' as const, exDate: '2026-12-23' };
   expect(exOnly([e('AAAA', '2026-12-23'), e('BBBB', '2026-12-28'), e('BBBB', '2027-01-02')], [p], '2026-12').map((x) => x.symbol)).toEqual(['BBBB']);
+});
+
+test('pickDay: the tapped day, else today, the next, the latest before it; another month its first', () => {
+  const marked = ['2026-12-05', '2026-12-28', '2026-12-31', '2027-01-09', '2027-01-03'];
+  expect(pickDay('2026-12', '2026-12-28', marked, null)).toBe('2026-12-28');
+  expect(pickDay('2026-12', '2026-12-21', marked, null)).toBe('2026-12-28');
+  expect(pickDay('2026-12', '2026-12-21', ['2026-12-05', '2026-12-09'], null)).toBe('2026-12-09');
+  expect(pickDay('2027-01', '2026-12-21', marked, null)).toBe('2027-01-03');
+  expect(pickDay('2026-12', '2026-12-21', marked, '2026-12-02')).toBe('2026-12-02');
+  expect(pickDay('2027-01', '2026-12-21', marked, '2026-12-02')).toBe('2027-01-03');
+  expect(pickDay('2027-02', '2026-12-21', marked, null)).toBeNull();
+});
+
+test('cellSum: whole dollars, short from $10,000 so it fits a narrow day', () => {
+  expect([0, 113.5, 2265.4, 9999.4].map(cellSum)).toEqual(['$0', '$114', '$2,265', '$9,999']);
+  expect([9999.6, 12345, 99_960, 123_456, 999_600, 1_234_567].map(cellSum)).toEqual(['$10K', '$12.3K', '$100K', '$123K', '$1M', '$1.2M']);
+  expect(cellSum(-42.2)).toBe('-$42');
 });

@@ -19,7 +19,7 @@ const realFetch = globalThis.fetch;
 afterAll(async () => { await back(); await GlobalRegistrator.unregister(); globalThis.fetch = realFetch; setSystemTime(); });
 
 const ATTRS = ['title', 'aria-label', 'placeholder', 'alt', 'aria-description', 'aria-valuetext', 'aria-roledescription'];
-function words(): string[] {
+function words(from: Node = document.body): string[] {
   const out: string[] = [];
   const walk = (n: Node): void => {
     if (n.nodeType === 3) { const v = (n.textContent ?? '').trim(); if (v) out.push(v); return; }
@@ -28,7 +28,7 @@ function words(): string[] {
     ATTRS.forEach((a) => { const v = el.getAttribute?.(a); if (v) out.push(v); });
     n.childNodes.forEach(walk);
   };
-  walk(document.body);
+  walk(from);
   return out;
 }
 
@@ -91,10 +91,13 @@ test('every page and panel follows the language: switched live nothing stays of 
     await act(async () => { await setLang('ru'); });
     await settle();
     const live = words();
+    // ☁️ and 🚀 come 1.5 s after the start (App `settled`): a slow run has them in the live app and not in the fresh one
+    const late = new Set(Array.from(document.querySelectorAll('[data-google], [data-get-started-button]')).flatMap((b) => words(b)));
+    late.forEach((w) => { if (!seen.has(w)) seen.set(w, h); });
     await act(async () => root.render(<App key={`f${h}`} />));
     await settle();
     const fresh = new Set(words());
-    live.filter((w) => !fresh.has(w)).forEach((w) => stale.push(`${h}: ${w}`));
+    live.filter((w) => !fresh.has(w) && !late.has(w)).forEach((w) => stale.push(`${h}: ${w}`));
     note(h);
     // the enlarged view of each card and the column window, each closed with Esc
     const more = h[0] === '#' ? Array.from(document.querySelectorAll('main [data-expand], main button[aria-label^="Колонки"]')).slice(0, 14) : [];
