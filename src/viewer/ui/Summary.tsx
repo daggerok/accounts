@@ -37,7 +37,7 @@ import { useCloseOf } from './useCloseOf';
 import { usePrefs, useStore } from './useStore';
 import { useXray } from './useXray';
 import { xraySlices } from '../app/xray';
-import { transactions } from '../app/data';
+import { dividendHistory, transactions } from '../app/data';
 import { taxLines, type IncomeTax } from '../app/income-tax';
 import { IncomeTaxBar, IncomeTaxRow } from './IncomeTaxSplit';
 import { QualifiedTag } from './QualifiedTag';
@@ -86,6 +86,7 @@ export const Summary = memoWords(function Summary({ ds, accounts, title, titleHi
   const phone = useMedia(PHONE_QUERY);
   const pr = usePrefs('accountSort', 'dividendsOf', 'dividendsPastWindow', 'dividendsSize', 'dividendsSort', 'dividendsWhen', 'dividendsWindow', 'incomeOf', 'incomeSpans', 'moversBy', 'moversOf', 'rangeBy', 'rangeOf', 'trCheck');
   const txns = useStore(transactions);
+  const history = useStore(dividendHistory)?.symbols;
   const { tot, ps, n52, sectors, types, balance } = useMemo(() => summaryBase(ds, accounts), [ds, accounts]);
   // the slices of the Allocation card: with X-ray on every fund is replaced by what it holds
   const x = useXray(ds, accounts, !rest);
@@ -147,7 +148,7 @@ export const Summary = memoWords(function Summary({ ds, accounts, title, titleHi
   const taxTag = (p: Parameters<typeof symbolTaxOf>[0]) => <QualifiedTag {...symbolTaxOf(p)} />;
   const [divsBox, divsN] = useFitRows(8, past ? pastRows.length : earn ? earns.length : divs.length, 1, `${pr.dividendsWhen}-${pr.dividendsWindow}-${pr.dividendsPastWindow}-${pr.dividendsOf}-${past ? pastRows.length : earn ? earns.length : divs.length}`, 3);
   // Fidelity's annual estimate: the accounts' own for All (cash interest in it), the positions' sum for Funds or Stocks
-  const { Y: incY, Q: incQ, M: incM, medians } = useMemo(() => incomeView(txns, accounts, ps, pr.incomeOf, today), [txns, accounts, ps, pr.incomeOf, today]);
+  const { Y: incY, Q: incQ, M: incM, medians } = useMemo(() => incomeView(txns, accounts, ps, pr.incomeOf, today, history), [txns, accounts, ps, pr.incomeOf, today, history]);
   // the tax lines every Income tile shows, the same for all of them so their rows stay level (app/income-tax.ts)
   const taxRows = useMemo(() => taxLines(accounts, [incM, incQ, incY].map((v) => v.tax).filter((x): x is IncomeTax => x !== null)), [accounts, incM, incQ, incY]);
   // each card's numbers and the data version they came from: a card glows when new data changed it (app/pulse.ts)

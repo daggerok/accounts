@@ -2,7 +2,7 @@
 // DRIP: the shares or dollars to buy so the next payout buys a thousandth of a share (split from derive.ts, review TS8)
 import type { Account, Position } from '../../shared/model';
 import { near, securities, up } from './derive';
-import { type Upcoming, perPayment } from './dividends';
+import { type Upcoming, regularPerPayment } from './dividends';
 
 /** the smallest piece DRIP buys: Fidelity reinvests in fractional shares to 3 decimal places */
 const DRIP_MIN = 0.001;
@@ -20,11 +20,11 @@ export interface Drip { shares: number; usd: number }
  * the price would fit better, the owner chose this literal one): every DRIP and Min. DRIP holds it, the dollars follow */
 export const DRIP_MARGIN = 0.001;
 
-/** the DRIP threshold of a ticker: the shares whose next payment makes the cents that buy 0.001 share, unrounded, plus
+/** the DRIP threshold of a ticker: the shares whose next regular payment makes the cents that buy 0.001 share, unrounded, plus
  * DRIP_MARGIN, and the price; null: no dividend or no price */
 function dripNeed(p: Position): { need: number; price: number } | null {
   const price = p.lastPrice;
-  const per = perPayment(p);
+  const per = regularPerPayment(p);
   if (p.kind !== 'position' || !price || price <= 0 || !per || per <= 0) return null;
   const cash = Math.ceil(DRIP_MIN * price * 100 - 1e-9) / 100; // the cents that buy 0.001 share
   return { need: cash / per + DRIP_MARGIN, price };

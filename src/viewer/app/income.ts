@@ -4,22 +4,23 @@ import type { Account, Position } from '../../shared/model';
 import { incomeReceived, isIncome, type TxnStore } from '../../shared/transactions';
 import { incomeTax, type IncomeTax } from './income-tax';
 import { type Kind, type SecurityKind, isOne, ofKind, securities, securityKind } from './derive';
-import { STEPS, payDatesIn } from './dividends';
+import type { DividendHistory } from '../../shared/dividend-history';
+import { comingPays } from './payout-type';
 
 /**
  * Dividends paid and still to come in [from, to] (owner 2026-11-24: Income 1Q and 1M, "will/was in total this current
  * Q/month"). Fidelity gives one pay date per position (the last or the next) and the frequency; the other pay dates are
  * that date stepped by the frequency, each paying the dividend per share times the shares held now. An estimate: past
- * payments come from the shares held today until the transactions history is read
+ * payments come from the shares held today until the transactions history is read. A special dividend counts once, the
+ * others step from the last regular one (app/payout-type.ts comingPays)
  */
-export function incomeIn(ps: Position[], from: string, to: string, today: string): { paid: number; coming: number; total: number } {
+export function incomeIn(ps: Position[], from: string, to: string, today: string, history: DividendHistory = {}): { paid: number; coming: number; total: number } {
   let paid = 0;
   let coming = 0;
   securities(ps).forEach((p) => {
-    if (p.dividendAmount === undefined || !p.payDate || !p.quantity) return;
-    const amount = p.dividendAmount * p.quantity;
-    payDatesIn(p.payDate, STEPS[p.paymentFrequency ?? ''], from, to).forEach((d) => {
-      if (d <= today) paid += amount; else coming += amount;
+    if (p.dividendAmount === undefined || !p.quantity) return;
+    comingPays(p, history, from, to).forEach((c) => {
+      if (c.date <= today) paid += c.per * p.quantity!; else coming += c.per * p.quantity!;
     });
   });
   const r = (x: number) => Math.round(x * 100) / 100;
@@ -91,8 +92,8 @@ export function kindKeep(ps: Position[], kind: Kind): (t: { symbol: string }) =>
   return (t) => kinds.get(t.symbol) === kind;
 }
 
-export function incomeFacts(store: TxnStore | null, accounts: Account[], ps: Position[], kind: Kind, from: string, to: string, today: string): IncomeFacts {
-  const est = incomeIn(ofKind(ps, kind), from, to, today);
+export function incomeFacts(store: TxnStore | null, accounts: Account[], ps: Position[], kind: Kind, from: string, to: string, today: string, history: DividendHistory = {}): IncomeFacts {
+  const est = incomeIn(ofKind(ps, kind), from, to, today, history);
   const coming = est.coming;
   const nums = accounts.map((a) => a.number);
   // no facts yet: the plan is the whole period at today's holdings, as before the history was read
