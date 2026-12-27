@@ -44,13 +44,13 @@ test('the parts of a Summary: one source alone has no switch; both: the switch, 
 
 test('Fidelity: Total return from its own results, the money put in = balance - Total return; the 401k as on ADP Summary', () => {
   const f = fidelityReturn(DS, [JOINT, ROTH], null, '2026-12-02');
-  expect(f).toEqual({ balance: 2325.5, total: 275.5, pct: f.pct, income: 52.3, dividends: 50.1, interest: 2.2, putIn: 2050 });
+  expect(f).toEqual({ balance: 2325.5, total: 275.5, pct: f.pct, income: 52.3, dividends: 50.1, interest: 2.2, invested: 2050 });
   const k = k401Numbers(STORE);
   // put in: the three contributions; total: 341 - 300; dividends: the one payment
-  expect(k).toMatchObject({ balance: 341, putIn: 300, total: 41, income: 10.5, asOf: '2026-11-30', bySource: { roth: 100, pretax: 150, employer: 50 } });
+  expect(k).toMatchObject({ balance: 341, invested: 300, total: 41, income: 10.5, asOf: '2026-11-30', bySource: { roth: 100, pretax: 150, employer: 50 } });
   expect(k.pct).toBeCloseTo((41 / 300) * 100);
   // no balance read yet: no Total return, no money put in
-  expect(k401Numbers({ ...STORE, balances: [] })).toMatchObject({ total: null, putIn: null, pct: null });
+  expect(k401Numbers({ ...STORE, balances: [] })).toMatchObject({ total: null, invested: null, pct: null });
 });
 
 test('the combined head: dollars summed, Total return % = Σ return / Σ put in, never the average of the two percents', () => {
@@ -58,7 +58,7 @@ test('the combined head: dollars summed, Total return % = Σ return / Σ put in,
   const k = k401Numbers(STORE);
   const h = combinedHead(f, k)!;
   expect(h.balance).toBe(2666.5);
-  expect(h.putIn).toBe(2350);
+  expect(h.invested).toBe(2350);
   expect(h.total).toBe(316.5);
   expect(sameUsd(h.total, f.total! + k.total!)).toBe(true);
   expect(h.totalPct).toBeCloseTo((316.5 / 2350) * 100);
@@ -67,7 +67,7 @@ test('the combined head: dollars summed, Total return % = Σ return / Σ put in,
   expect(h.today).toBe(8.3);
   expect(h.todayPct).toBeCloseTo((8.3 / (2666.5 - 8.3)) * 100);
   expect(h.incomeKnown).toBe(true);
-  expect(combinedHead(f, { ...k, putIn: null })).toBeNull();
+  expect(combinedHead(f, { ...k, invested: null })).toBeNull();
   // Fidelity's dividends not known yet: the head says so instead of showing the 401k's alone as the whole
   expect(combinedHead({ ...f, income: null }, k)!.incomeKnown).toBe(false);
 });
@@ -106,8 +106,8 @@ test('P&L by kind: each Fidelity column adds up to its Total return, the 401k to
   const cols = pnlColumns(groups, k)!;
   expect(cols.map((c) => c.id)).toEqual(['taxable', 'free', 'k401']);
   // taxable: 225.5 = interest 2.2 + dividends 40.1 + unrealized 100 + realized and other 83.2
-  expect(cols[0]).toEqual({ id: 'taxable', kinds: { dividends: 40.1, unrealized: 100, realized: 83.2, interest: 2.2 }, putIn: 1300 });
-  expect(cols[2]).toEqual({ id: 'k401', kinds: { earnings: 10.5, unrealized: 30.5 }, putIn: 300 });
+  expect(cols[0]).toEqual({ id: 'taxable', kinds: { dividends: 40.1, unrealized: 100, realized: 83.2, interest: 2.2 }, invested: 1300 });
+  expect(cols[2]).toEqual({ id: 'k401', kinds: { earnings: 10.5, unrealized: 30.5 }, invested: 300 });
   const t = pnlByKind(cols);
   expect(t.columns.map((c) => c.total)).toEqual([225.5, 50, 41]);
   expect(t.total).toBe(316.5);

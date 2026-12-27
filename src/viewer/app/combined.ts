@@ -41,7 +41,7 @@ export const hasSwitch = (mode: SummaryMode): boolean => mode === 'separate' || 
  * the whole time (`income`; split into `dividends` and `interest` where the source tells them apart), and the money put
  * in = balance - Total return; null where the source does not have it yet
  */
-interface SourceReturn { balance: number; total: number | null; pct: number | null; income: number | null; dividends: number | null; interest: number | null; putIn: number | null }
+interface SourceReturn { balance: number; total: number | null; pct: number | null; income: number | null; dividends: number | null; interest: number | null; invested: number | null }
 
 /** Fidelity's result of some accounts, the same numbers as its Summary: Fidelity's own investment results, else the estimate from the history */
 export function fidelityReturn(ds: Dataset, accounts: readonly Account[], txns: TxnStore | null, today: string): SourceReturn {
@@ -53,7 +53,7 @@ export function fidelityReturn(ds: Dataset, accounts: readonly Account[], txns: 
   return {
     balance, total: facts.total, pct: facts.pct, income: facts.dividends,
     dividends: life ? sumUsd([life.dividends]) : null, interest: life ? sumUsd([life.interest]) : null,
-    putIn: facts.total === null ? null : sumUsd([balance, -facts.total]),
+    invested: facts.total === null ? null : sumUsd([balance, -facts.total]),
   };
 }
 
@@ -65,12 +65,12 @@ export function k401Numbers(store: AdpStore): K401Numbers {
   const balance = read ? series[series.length - 1]!.value : 0;
   const asOf = read ? series[series.length - 1]!.date : store.through;
   const flows = adpFlows(store.rows);
-  const putIn = sumUsd(flows.filter((f) => f.date <= asOf).map((f) => f.net));
+  const invested = sumUsd(flows.filter((f) => f.date <= asOf).map((f) => f.net));
   const all = adpIn(store.rows, '0000-01-01', '9999-12-31');
-  const total = read ? sumUsd([balance, -putIn]) : null;
+  const total = read ? sumUsd([balance, -invested]) : null;
   return {
-    balance, total, pct: total !== null && putIn > 0 ? (total / putIn) * 100 : null, income: all.dividends, dividends: all.dividends, interest: null,
-    putIn: read ? putIn : null, series, flows, asOf, bySource: { roth: all.roth, pretax: all.pretax, employer: all.employer },
+    balance, total, pct: total !== null && invested > 0 ? (total / invested) * 100 : null, income: all.dividends, dividends: all.dividends, interest: null,
+    invested: read ? invested : null, series, flows, asOf, bySource: { roth: all.roth, pretax: all.pretax, employer: all.employer },
   };
 }
 
@@ -79,10 +79,10 @@ export function k401Numbers(store: AdpStore): K401Numbers {
  * their dividends; else Dividends and Growth are not shown (a part left out would pass for the whole)
  */
 export function combinedHead(f: SourceReturn & { today: number }, k: SourceReturn): (CombinedTotals & { incomeKnown: boolean }) | null {
-  if (f.putIn === null || k.putIn === null) return null;
+  if (f.invested === null || k.invested === null) return null;
   const totals = combinedTotals([
-    { balance: f.balance, putIn: f.putIn, dividends: f.income ?? 0, today: f.today },
-    { balance: k.balance, putIn: k.putIn, dividends: k.income ?? 0, today: null },
+    { balance: f.balance, invested: f.invested, dividends: f.income ?? 0, today: f.today },
+    { balance: k.balance, invested: k.invested, dividends: k.income ?? 0, today: null },
   ]);
   return { ...totals, incomeKnown: f.income !== null && k.income !== null };
 }
@@ -129,7 +129,7 @@ export function pnlColumns(groups: ReadonlyArray<{ id: string; accounts: readonl
   const cols: PnlColumn[] = [];
   for (let i = 0; i < groups.length; i++) {
     const { id, accounts, ret } = groups[i]!;
-    if (ret.total === null || ret.putIn === null) return null;
+    if (ret.total === null || ret.invested === null) return null;
     const unrealized = sumUsd(accounts.map((a) => a.totalGl ?? 0));
     const split = ret.interest !== null && ret.dividends !== null;
     const interest = split ? ret.interest! : 0;
@@ -138,12 +138,12 @@ export function pnlColumns(groups: ReadonlyArray<{ id: string; accounts: readonl
     const kinds: PnlColumn['kinds'] = { unrealized, realized: sumUsd([ret.total, -interest, -(dividends ?? 0), -unrealized]) };
     if (dividends !== null) kinds.dividends = dividends;
     if (split) kinds.interest = interest;
-    cols.push({ id, kinds, putIn: ret.putIn });
+    cols.push({ id, kinds, invested: ret.invested });
   }
   if (k) {
-    if (k.total === null || k.putIn === null) return null;
+    if (k.total === null || k.invested === null) return null;
     const earnings = k.income ?? 0;
-    cols.push({ id: 'k401', kinds: { earnings, unrealized: sumUsd([k.total, -earnings]) }, putIn: k.putIn });
+    cols.push({ id: 'k401', kinds: { earnings, unrealized: sumUsd([k.total, -earnings]) }, invested: k.invested });
   }
   return cols;
 }

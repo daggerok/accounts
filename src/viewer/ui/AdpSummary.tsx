@@ -18,6 +18,7 @@ import { Card } from './Card';
 import { pulseKey, type PulseMark } from '../app/pulse';
 import { qty, usd } from '../app/format';
 import { SpanPills, spanName } from './SpanPills';
+import { SpanTable } from './SpanTable';
 import { animate } from './animate';
 import { usePrefs } from './useStore';
 import { fitHeight, useFill, useFitColumn } from './useFill';
@@ -73,12 +74,12 @@ export const AdpSummary = memoWords(function AdpSummary({ store, hidden, today, 
   // the money that came in or left (contributions, rollovers, withdrawals) up to the last balance: the gain sets it
   // aside, for the period line and the total alike (owner 2026-11-30: "yes, do it for adp, so we will see right logic")
   const flows = useMemo(() => adpFlows(store.rows), [store]);
-  const putIn = flows.reduce((sum, f) => (f.date <= asOf ? sum + f.net : sum), 0);
-  const gain = Math.round((value - putIn) * 100) / 100;
+  const invested = flows.reduce((sum, f) => (f.date <= asOf ? sum + f.net : sum), 0);
+  const gain = Math.round((value - invested) * 100) / 100;
   // Total return = everything earned (the money put in set aside), Dividends = the fund's dividends and earnings of the
   // whole plan, Growth = the rest (app/pnl.ts), as on Fidelity Summary
   const dividends = useMemo(() => adpIn(store.rows, '0000-01-01', '9999-12-31').dividends, [store]);
-  const facts = returnFacts(read ? { change: gain, pct: putIn > 0 ? (gain / putIn) * 100 : null } : null, dividends);
+  const facts = returnFacts(read ? { change: gain, pct: invested > 0 ? (gain / invested) * 100 : null } : null, dividends);
   const noBalance = t('The balance comes with the next read on mykplan');
   // each card glows when a new read of the 401k changed its numbers (app/pulse.ts)
   const mark = (...parts: unknown[]): PulseMark => ({ key: pulseKey(...parts), version: store.at, site: 'adp' });
@@ -117,7 +118,7 @@ export const AdpSummary = memoWords(function AdpSummary({ store, hidden, today, 
         lines={<PnlRows series={series} of="adpPeriod" flows={flows} />}
         facts={<>
           <ReturnFacts facts={facts} />
-          <FactRow name={t('Cost basis')} hint={t('Contributions, rollovers and withdrawals up to the last balance')}>{usd(putIn)}</FactRow>
+          <FactRow name={t('Cost basis')} hint={t('Contributions, rollovers and withdrawals up to the last balance')}>{usd(invested)}</FactRow>
         </>} />
       </div>}
 
@@ -153,40 +154,19 @@ export const AdpSummary = memoWords(function AdpSummary({ store, hidden, today, 
           the spans chosen on the chips at the right (owner 2026-12-01) */}
       <Card id="adp-contributions" titleHint={t('What you (Roth, Pre-tax) and your employer put into the 401k in each period. The chips choose the periods, the expand icon lists every contribution')} pulse={mark(Array.from(sums.values()))} title={t('Contributions')} lead={chips('adpContribSpans')}
         expand={<AdpHistoryTable rows={contribRows} resetKey={hidden.join()} name="adp-contributions-history" head={(shown) => <HistoryTotals shown={shown} />} />}>
-        {(() => {
-          const cols = contribSpans.map((s) => ({ k: s, name: spanName(s), v: sums.get(s)! }));
-          type Sums = (typeof cols)[number]['v'];
-          // a source's name in its tax colour (app/adp-sources.ts sourceTone), its hint says why
-          const taxHint = (k: SourceKey) => (k === 'roth' ? t('Tax-free: the Roth money comes out with no tax') : t('Tax-deferred: taxed as ordinary income when taken out'));
-          const line = (name: string, of: (v: Sums) => number, k?: SourceKey) => (
-            <tr className={k ? '' : 'font-semibold'}><td className={k ? TONE_CLASS[sourceTone(k)] : ''} title={k ? taxHint(k) : undefined}>{name}</td>{cols.map((c) => <td key={c.k} className="num pl-3 text-right">{usd(of(c.v))}</td>)}</tr>
-          );
-          // a narrow card (a phone, a tablet's column, the third column) turns the table: the spans as rows, the sources as
-          // columns, four sums a line fit 300 px (owner 2026-12-01: "make sure it will properly work on mobile, tablets");
-          // the card's own width decides (a container query), not the window's
-          const parts = [{ k: 'roth', name: t('Roth'), of: (v: Sums) => v.roth }, { k: 'pretax', name: t('Pre-tax'), of: (v: Sums) => v.pretax }, { k: 'employer', name: t('Employer'), of: (v: Sums) => v.employer }, { k: 'total', name: t('Total'), of: (v: Sums) => v.roth + v.pretax + v.employer }];
-          return (
-            <div className="@container">
-            <div className="overflow-x-auto @max-md:hidden">
-              <table className="w-full whitespace-nowrap text-sm" data-adp-contributions><thead><tr className="text-xs text-muted"><th className="text-left font-normal" />{cols.map((c) => <th key={c.k} className="pl-3 text-right font-normal">{c.name}</th>)}</tr></thead>
-                <tbody className="[&_td]:py-0.5">
-                  {line(t('Roth'), (v) => v.roth, 'roth')}
-                  {line(t('Pre-tax'), (v) => v.pretax, 'pretax')}
-                  {line(t('Employer'), (v) => v.employer, 'employer')}
-                  {line(t('Total'), (v) => v.roth + v.pretax + v.employer)}
-                </tbody></table>
-            </div>
-            <div className="overflow-x-auto @md:hidden">
-              <table className="w-full whitespace-nowrap text-xs" data-adp-contributions-narrow><thead><tr className="text-muted"><th className="text-left font-normal" />{parts.map((p) => <th key={p.k} className={`pl-2 text-right font-normal ${p.k === 'total' ? '' : TONE_CLASS[sourceTone(p.k as SourceKey)]}`} title={p.k === 'total' ? undefined : taxHint(p.k as SourceKey)}>{p.name}</th>)}</tr></thead>
-                <tbody className="[&_td]:py-0.5">
-                  {cols.map((c) => <tr key={c.k}><td className="text-muted">{c.name}</td>{parts.map((p) => <td key={p.k} className={`num pl-2 text-right ${p.k === 'total' ? 'font-semibold' : ''}`}>{usd(p.of(c.v))}</td>)}</tr>)}
-                </tbody></table>
-            </div>
-            {/* the rates of pay of the year so far from the ADP pay statements and the mykplan history (owner 2026-12-05) */}
-            <ContributionRates rows={store.rows} hidden={hidden} today={today} />
-            </div>
-          );
-        })()}
+        {/* a source's name in its tax colour (app/adp-sources.ts sourceTone), its hint says why; a narrow card turns the
+            table (ui/SpanTable.tsx) */}
+        <div className="@container">
+          <SpanTable name="adp-contributions" turn spans={contribSpans.map((s) => ({ k: s, name: spanName(s) }))} rows={[
+            ...([['roth', t('Roth')], ['pretax', t('Pre-tax')], ['employer', t('Employer')]] as Array<[SourceKey, string]>).map(([k, name]) => ({
+              k, name, className: TONE_CLASS[sourceTone(k)], values: contribSpans.map((s) => sums.get(s)![k]),
+              hint: k === 'roth' ? t('Tax-free: the Roth money comes out with no tax') : t('Tax-deferred: taxed as ordinary income when taken out'),
+            })),
+            { k: 'total', name: t('Total'), total: true, values: contribSpans.map((s) => { const v = sums.get(s)!; return v.roth + v.pretax + v.employer; }) },
+          ]} />
+          {/* the rates of pay of the year so far from the ADP pay statements and the mykplan history (owner 2026-12-05) */}
+          <ContributionRates rows={store.rows} hidden={hidden} today={today} />
+        </div>
       </Card>
 
       {/* the money put in since the plan began by its tax advantage: my Roth money tax-free, my pre-tax money and the

@@ -11,10 +11,10 @@ import { signedUsd, tone, usd } from '../app/format';
 // (values in one column, words in the next; owner 2026-11-24), the other facts in a compact table on the right (owner
 // 2026-11-24: "move that part to top right"); they stay there while both fit, the words of the lines on the left wrap
 // first (owner 2026-11-30: "I want to have last 4 lines in right top"); on a phone or a card too narrow for both the
-// facts go under. Total gain/loss is the first fact on
-// both, and the head is at least as tall as the balance and four lines (7.5rem: 40 px + 4 x 20 px, or six facts of 20 px),
+// facts go under. Total gain/loss was the first fact on
+// both; on Fidelity and on Combined Invested comes first (owner 2026-12-11), ADP keeps Total return first; and the head is at least as tall as the balance and four lines (7.5rem: 40 px + 4 x 20 px, or six facts of 20 px),
 // so the chart starts at the same place on both cards (owner 2026-11-30: "total gain/loss must be on the same location",
-// "consistent"); ADP has no Today line, Fidelity no Cash or Pending on ADP
+// "consistent"); ADP has no Today line and no Pending; Fidelity's Cash (core) left with Invested on top, seven facts did not fit (owner 2026-12-11)
 // `free`: a head with no chart under it (Fidelity Taxes) is as tall as its content, not held at the balance cards' height
 export function BalanceHead({ value, lines, facts, id, free }: { value: string; lines: ReactNode; facts: ReactNode; id?: string; free?: boolean }) {
   return (

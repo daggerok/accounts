@@ -11,6 +11,7 @@ import type { Slice } from '../app/derive';
 import { lang, t } from '../app/i18n';
 import { flowsRead, noTxnsText } from '../app/growth';
 import { fidelityFlows } from '../app/pnl';
+import { InvestedValue } from './InvestedValue';
 import { pulseKey, type PulseMark } from '../app/pulse';
 import { mergeSeries, periodChange, sumUsd, type Series } from '../app/series';
 import { spanBounds } from '../app/spans';
@@ -33,7 +34,7 @@ import { memoWords, useMemoWords } from './memoWords';
 
 // The Combined Summary of Fidelity and the 401k (the scope tree plan, owner 2026-12-03: "where data can be combined" one
 // set of numbers, "mathematically everything should be correct"): Balance, Accounts with the 401k as a row, Profit and
-// loss by kind, Income received, Money put in, Tax treatment, Security type and Sector allocation. Every number comes
+// loss by kind, Income received, Invested, Tax treatment, Security type and Sector allocation. Every number comes
 // from app/combined.ts and app/combine.ts; each card says how it is computed and checks that its parts add up
 
 const KIND_NAME = (): Record<PnlKind, string> => ({
@@ -62,7 +63,7 @@ export const CombinedSummary = memoWords(function CombinedSummary({ ds, accounts
   // without the transactions of every shown Fidelity account its deposits would count as profit (app/growth.ts flowsRead)
   const read = flowsRead(txns, numbers);
   // Today needs no money in and out, so it stands without the head
-  const day = combinedTotals([{ balance: f.balance, putIn: 0, dividends: 0, today: f.today }, { balance: k.balance, putIn: 0, dividends: 0, today: null }]);
+  const day = combinedTotals([{ balance: f.balance, invested: 0, dividends: 0, today: f.today }, { balance: k.balance, invested: 0, dividends: 0, today: null }]);
   // the combined line: Fidelity's accounts as one series (as on its Summary), the 401k's month ends as the other
   const fFlows = useMemo(() => fidelityFlows(ds.history, numbers, txns?.rows ?? []), [ds.history, numbers, txns]);
   const list = useMemo((): Series[] => [{ id: 'fidelity', points: withZeroStart(combine(ds.history, numbers)), flows: fFlows }, { id: 'k401', points: k.series, flows: k.flows }], [ds.history, numbers, fFlows, k]);
@@ -97,8 +98,8 @@ export const CombinedSummary = memoWords(function CombinedSummary({ ds, accounts
             <tr key={r.kind}><td className="text-muted">{KIND_NAME()[r.kind]}{r.kind === 'unrealized' && cols!.some((c) => c.id === 'k401') ? ' *' : ''}</td>{r.cells.map((v, i) => <Money key={i} v={v} />)}<Money v={r.total} /></tr>
           ))}
           <tr className="font-semibold"><td>{t('Total return')}</td>{pnl.columns.map((c) => <Money key={c.id} v={c.total} />)}<Money v={pnl.total} /></tr>
-          <tr><td className="text-muted">{t('Money put in')}</td>{pnl.columns.map((c) => <td key={c.id} className="num pl-3 text-right">{usd(c.putIn)}</td>)}<td className="num pl-3 text-right">{usd(pnl.putIn)}</td></tr>
-          <tr><td className="text-muted">{t('Return, % of the money put in')}</td>{pnl.columns.map((c) => <td key={c.id} className="num pl-3 text-right">{signedPct(c.pct)}</td>)}<td className="num pl-3 text-right">{signedPct(pnl.pct)}</td></tr>
+          <tr><td className="text-muted">{t('Invested')}</td>{pnl.columns.map((c) => <td key={c.id} className="num pl-3 text-right">{usd(c.invested)}</td>)}<td className="num pl-3 text-right">{usd(pnl.invested)}</td></tr>
+          <tr><td className="text-muted">{t('Return, % of invested')}</td>{pnl.columns.map((c) => <td key={c.id} className="num pl-3 text-right">{signedPct(c.pct)}</td>)}<td className="num pl-3 text-right">{signedPct(pnl.pct)}</td></tr>
         </tbody>
       </table>
     </EdgeScrollRow>
@@ -108,7 +109,7 @@ export const CombinedSummary = memoWords(function CombinedSummary({ ds, accounts
   const inc = useMemo(() => incomeView(txns, accounts, base.ps, 'all', today), [txns, accounts, base.ps, today]);
   const income = SPANS.map((s) => { const [from, to] = spanBounds(s, today); return { s, v: incomeOf((s === 'MTD' ? inc.M : s === 'QTD' ? inc.Q : inc.Y).tax, adpIn(adp.rows, from, to).dividends) }; });
 
-  // Money put in over the card's period, per source, then summed
+  // Invested over the card's period, per source, then summed
   const period = shownPeriod(merged, pr.mixPeriod);
   const from = period === 'All' ? '' : periodSlice(merged, period)[0]?.date ?? '';
   const put = periodChange(list, from);
@@ -117,7 +118,7 @@ export const CombinedSummary = memoWords(function CombinedSummary({ ds, accounts
   // allocations: dollars summed per name over the Fidelity positions and the 401k, percents from the summed dollars
   const words = { taxable: t('Taxable'), free: t('Tax-free'), deferred: t('Tax-deferred') };
   const sheltered = (id: string) => sumUsd(byShelter(accounts).filter((g) => g.id === id).flatMap((g) => g.accounts.map((a) => a.balance ?? 0)));
-  const tax = taxTreatment({ taxable: sheltered('taxable'), roth: sheltered('free'), deferred: sheltered('deferred'), k401: { balance: k.balance, putIn: k.bySource } }, words);
+  const tax = taxTreatment({ taxable: sheltered('taxable'), roth: sheltered('free'), deferred: sheltered('deferred'), k401: { balance: k.balance, invested: k.bySource } }, words);
   const fundName = t('401k');
   const withK401 = (xs: Slice[]) => slicesOf(xs.map((s) => [s.name, s.value] as const).concat([[fundName, k.balance] as const]));
   const types = withK401(fTypes);
@@ -139,15 +140,16 @@ export const CombinedSummary = memoWords(function CombinedSummary({ ds, accounts
           <ChangeRow usd={day.today} pct={day.todayPct} text={t('Today')} />
         </>}
         facts={<>
+          {/* Invested first, with its percent, as on Fidelity (owner 2026-12-11) */}
+          <FactRow name={t('Invested')} hint={`${t('Fidelity: deposits minus withdrawals; the 401k: contributions, rollovers minus withdrawals')}. ${t('In brackets: how far the balance now is above (green) or below (red) it, the same percent as Total return has. Example: $800 put in and $860 now is +7.50%')}`}><InvestedValue amount={head?.invested ?? null} estimated={false} pct={head?.totalPct ?? null} /></FactRow>
           <ReturnFacts facts={head ? { total: head.total, pct: head.totalPct, dividends: head.incomeKnown ? head.dividends : null, growth: head.incomeKnown ? head.growth : null } : { total: null, pct: null, dividends: null, growth: null }} />
-          <FactRow name={t('Money put in')} hint={t('Fidelity: deposits minus withdrawals; the 401k: contributions, rollovers minus withdrawals')}>{usd(head?.putIn)}</FactRow>
         </>}
         how={<>
           <p><b>{t('Balance')}</b> = {t('Σ Fidelity balances + the 401k')} = {usd(f.balance)} + {usd(k.balance)} = {usd(head?.balance)}</p>
           <p><b>{t('Today')}</b> = {t('Σ today\'s change of the Fidelity accounts')} = {signedUsd(day.today)}; % = {t('today ÷ (balance − today)')}. {t('The 401k is priced once a day after the close: it adds $0 to Today, its balance is in the base of the percent')}</p>
-          <p><b>{t('Total return')}</b> = {t('balance − money put in')} = {usd(head?.balance)} − {usd(head?.putIn)} = {signedUsd(head?.total)}; % = {t('Σ return ÷ Σ money put in')} = {signedPct(head?.totalPct)}. {t('Not the average of Fidelity\'s {a} and the 401k\'s {b}', { a: signedPct(f.pct), b: signedPct(k.pct) })}</p>
-          <p><b>{t('Money put in')}</b>: {t('Fidelity = its balance − its Total return (as on its Summary) = {f}; the 401k = its contributions up to its last balance = {k}', { f: usd(f.putIn), k: usd(k.putIn) })}</p>
-          <p>{t('Cost basis and Cash (core) are left out: Fidelity\'s cost basis is the cost of the positions held, the 401k\'s is the money put in; two different things are not summed')}</p>
+          <p><b>{t('Total return')}</b> = {t('balance − invested')} = {usd(head?.balance)} − {usd(head?.invested)} = {signedUsd(head?.total)}; % = {t('Σ return ÷ Σ invested')} = {signedPct(head?.totalPct)}. {t('Not the average of Fidelity\'s {a} and the 401k\'s {b}', { a: signedPct(f.pct), b: signedPct(k.pct) })}</p>
+          <p><b>{t('Invested')}</b>: {t('Fidelity = its balance − its Total return (as on its Summary) = {f}; the 401k = its contributions up to its last balance = {k}', { f: usd(f.invested), k: usd(k.invested) })}</p>
+          <p>{t('Cost basis is left out: Fidelity\'s cost basis is the cost of the positions held, the 401k\'s is the money put in; two different things are not summed')}</p>
           <p><b>{t('Chart')}</b>: {t('one line from the first day both sources have a value; each day = the sum of the last known values (the 401k is known at month ends). A period\'s gain is worked out per source from its value on the first day of the period, then summed; % the Modified Dietz way')}</p>
         </>}
         extra={<>
@@ -175,14 +177,14 @@ export const CombinedSummary = memoWords(function CombinedSummary({ ds, accounts
 
       <Card id="mix-pnl" titleHint={t('Where the Total return comes from, by kind (interest, dividends, unrealized, realized) and by source. Rows and columns add up to the Total return of the balance card')} pulse={mark(pnl?.total, pnl?.columns.map((c) => c.total))} title={t('Profit and loss by kind')} how={pnl && <>
           <p>{t('Each Fidelity column is the Total return of its accounts as on their Summary. Interest and Dividends: Fidelity\'s investment results of the whole time; Unrealized: the total gain or loss of the positions held; Realized and other: the rest of the column (sales, fees, cash), so the column adds up')}</p>
-          <p>{t('Total column = Σ of the row; Total return row = Σ of the column; Return % = the column\'s Total return ÷ its money put in, the last cell Σ Total return ÷ Σ money put in, never the average of the percents')}</p>
+          <p>{t('Total column = Σ of the row; Total return row = Σ of the column; Return % = the column\'s Total return ÷ its invested, the last cell Σ Total return ÷ Σ invested, never the average of the percents')}</p>
           <p>{t('"--" = the source does not tell that kind; it counts as $0. Qualified and ordinary, short and long term are known only by year (Taxes page), not for the whole time')}</p>
         </>} expand={pnl ? pnlTable(true) : undefined}>
         {pnl ? (
           <>
             {pnlTable(false)}
             <p className="text-xs text-muted">{t('* the 401k\'s growth holds its realized part too: mykplan does not split them')}</p>
-            <CheckLine ok={!!head && sameUsd(pnl.total, head.total) && sameUsd(pnl.total, sumUsd(pnl.columns.map((c) => c.total)))} text={t('rows and columns add up to the Total return of the Balance card (balance − money put in)')} />
+            <CheckLine ok={!!head && sameUsd(pnl.total, head.total) && sameUsd(pnl.total, sumUsd(pnl.columns.map((c) => c.total)))} text={t('rows and columns add up to the Total return of the Balance card (balance − invested)')} />
           </>
         ) : <Empty text={read ? t('Needs the Total return of every shown source: Fidelity\'s investment results or its balance history, and a balance of the 401k') : noTxnsText()} name="mix-pnl" />}
       </Card>
@@ -220,7 +222,7 @@ export const CombinedSummary = memoWords(function CombinedSummary({ ds, accounts
           )}
       </Card>
 
-      <Card id="mix-put-in" titleHint={t('The money put in minus taken out over the period of the balance card, per source. A transfer between two shown accounts counts as zero')} pulse={mark(read && put.flows, period)} title={t('Money put in')} how={<>
+      <Card id="mix-put-in" titleHint={t('The money put in minus taken out over the period of the balance card, per source. A transfer between two shown accounts counts as zero')} pulse={mark(read && put.flows, period)} title={t('Invested')} how={<>
           <p>{t('The period of the Balance card. Per source: Σ deposits − Σ withdrawals after its value on the first day of the period up to its last value, then summed; a transfer between two shown accounts is −X on one and +X on the other, so it nets to $0')}</p>
         </>} tools={<span className="text-xs text-muted">{period === 'All' ? t('All') : periodLabel(period)}</span>}>
         {!read ? <Empty text={noTxnsText()} name="mix-put-in" /> : <>

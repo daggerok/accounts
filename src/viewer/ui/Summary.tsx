@@ -10,7 +10,10 @@ import { MOVERS_MAX, accountBetas, portfolioBeta, dividendsView, incomeView, sum
 import { PnlRows } from './BalanceChart';
 import { BalanceCard } from './BalanceCard';
 import { ChangeRow, FactRow, ReturnFacts } from './BalanceHead';
-import { estimateFacts, fidelityFacts, fidelityFlows, fidelityPnl, paidIn } from '../app/pnl';
+import { estimateFacts, fidelityFacts, fidelityPnl, flowsOf, paidIn } from '../app/pnl';
+import { investedRows, investedTotal, moneyMoves, suspectRows } from '../app/invested';
+import { InvestedCard } from './InvestedCard';
+import { InvestedValue } from './InvestedValue';
 import { flowsRead } from '../app/growth';
 import { animate } from './animate';
 import { useMemo } from 'react';
@@ -89,11 +92,15 @@ export const Summary = memoWords(function Summary({ ds, accounts, title, titleHi
   // the money put in or taken out of the shown accounts, and the head's facts: Total return = the all-time P&L,
   // Dividends = paid in, Growth = the rest (app/pnl.ts)
   const numbers = useMemo(() => accounts.map((a) => a.number), [accounts]);
-  const flows = useMemo(() => fidelityFlows(ds.history, numbers, txns?.rows ?? []), [ds.history, numbers, txns]);
+  const moves = useMemo(() => moneyMoves(ds.history, numbers, txns?.rows ?? []), [ds.history, numbers, txns]);
+  const flows = useMemo(() => flowsOf(moves), [moves]);
+  const suspects = useMemo(() => suspectRows(ds.history, numbers, txns?.rows ?? []), [ds.history, numbers, txns]);
   // Fidelity's own investment results when read (shared/performance.ts), else the estimate from the history
   const exact = useMemo(() => fidelityPnl(ds.performance, numbers), [ds.performance, numbers]);
   // without the transactions of every shown account a deposit would count as profit (app/growth.ts flowsRead)
   const read = flowsRead(txns, numbers);
+  // Invested of the shown accounts together (app/invested.ts); not known without those transactions, like Total return
+  const inv = useMemo(() => (read ? investedTotal(investedRows(accounts, moves, ds.performance, suspects, today)) : null), [read, accounts, moves, ds.performance, suspects, today]);
   const facts = useMemo(() => fidelityFacts(ds.performance, numbers) ?? estimateFacts(balance, flows, read, paidIn(txns, numbers, today)), [ds.performance, balance, flows, read, txns, numbers, today]);
   const moverPs = useMemo(() => ofKind(ps, pr.moversOf), [ps, pr.moversOf]);
   // the Funds Stocks chips of the 52-week card filter the card and its window alike (owner 2026-12-19: chips in the head like Movers and Dividends)
@@ -152,18 +159,19 @@ export const Summary = memoWords(function Summary({ ds, accounts, title, titleHi
       {/* each card is placed in a column by its id and the column count alone, never by a height (ui/SummaryColumns.tsx) */}
       {/* the balance with Today and the P&L lines on the left, the facts on the right (ui/BalanceCard.tsx); every P&L sets
           the deposits and transfers aside (app/pnl.ts; owner 2026-11-30: "no needs to see a balance change Fidelity") */}
-      {!rest && <Placed id="balance"><BalanceCard id="balance" titleHint={[titleHint, t("The balance of the shown Fidelity accounts, today's change, the all-time result split into dividends and growth, and the cash. The chart shows the balance over the period you pick under it: deposits are part of the line, it is not a return")].filter(Boolean).join('\n')} head="fidelity" pulse={mark(tot.balance, tot.todayGl, tot.cash)} title={title}
+      {!rest && <Placed id="balance"><BalanceCard id="balance" titleHint={[titleHint, t("The balance of the shown Fidelity accounts, today's change, the all-time result split into dividends and growth, and your own money in them. The chart shows the balance over the period you pick under it: deposits are part of the line, it is not a return")].filter(Boolean).join('\n')} head="fidelity" pulse={markTx(tot.balance, tot.todayGl, inv?.invested)} title={title}
         series={balance} flows={flows} exact={exact} read={read} today={today} value={usd(tot.balance)}
         lines={<>
           <PnlRows series={balance} flows={flows} exact={exact} read={read} />
           <ChangeRow usd={tot.todayGl} pct={tot.todayGlPct} text={t('Today')} />
         </>}
         facts={<>
+          {/* above Total return, its percent in brackets (owner 2026-12-11) */}
+          <FactRow name={t('Invested')} hint={t('How much of your own money is in the shown accounts: all you put in minus all you took out, since each account opened. Example: $1,000 put in and $200 taken out is $800. In brackets: how far the value now is above (green) or below (red) it, $860 now is +7.50%. How to use: above zero, the accounts are worth more than you gave them. Total return under it is the result as Fidelity counts it, so the two percents can differ a little')}><InvestedValue amount={inv?.invested ?? null} estimated={inv?.estimated ?? false} pct={inv?.pct ?? null} /></FactRow>
           {/* Fidelity's Total gain/loss of the shown accounts: their value over the cost basis, right under Total return
               (owner 2026-12-08: "Total G/L must be moved to the right side", "Below Total return") */}
           <ReturnFacts facts={facts} afterTotal={<FactRow name={t('Total G/L')} hint={t('Total gain/loss')}><GainLoss usd={tot.totalGl} pct={tot.totalGlPct} /></FactRow>}
             beforeGrowth={<FactRow name={t('Cost basis')}>{usd(tot.costBasis)}</FactRow>} />
-          <FactRow name={t('Cash (core)')}>{usd(tot.cash)}</FactRow>
           {tot.pending !== 0 && <FactRow name={t('Pending activity')} hint={t('Not settled yet: buys, sells and transfers in progress')}>{signedUsd(tot.pending)}</FactRow>}
         </>} /></Placed>}
 
@@ -197,6 +205,9 @@ export const Summary = memoWords(function Summary({ ds, accounts, title, titleHi
             dayLast={glLastOf(pr.accountSort, 'daily')} totalLast={glLastOf(pr.accountSort, 'total')} side={allBeta && <AccountsBetaCell name={t('Total')} mix={allBeta} />} />}
         </AccountsTable>
       </Card></Placed>}
+
+      {/* the money put into each account by period, after ADP's Contributions (owner 2026-12-11) */}
+      {!rest && <Placed id="invested"><InvestedCard ds={ds} accounts={shownAccounts} moves={moves} suspects={suspects} read={read} today={today} /></Placed>}
 
       {/* the TR check (plan personal-perf-columns section 10): the tickers' dollars against the accounts' own results */}
       {showTrCheck(pr.trCheck, rest) && <Placed id="trcheck"><TrCheck ds={ds} accounts={shownAccounts} pulse={markTx(shownAccounts.map((a) => [a.number, a.balance]))} /></Placed>}

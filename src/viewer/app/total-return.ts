@@ -14,7 +14,8 @@ import { BENCHMARK } from '../../shared/beta';
 import { rangeTickers } from '../../shared/price-ranges';
 import { addDays } from '../../shared/dates';
 import { ALL_PERIODS, dayGap, dietzWeight, periodBefore } from '../../shared/history';
-import { isFlow, isShareTransfer, type Flow } from './pnl';
+import { isFlow, isShareTransfer } from './invested';
+import type { Flow } from './pnl';
 import { xirr, type Xirr } from './xirr';
 
 const TR_SET = ['WTD', '1W', 'MTD', '1M', 'QTD', '1Q', '6MTD', '6M', '9MTD', '3Q', 'YTD', '1Y', '2Y', '3Y', '5Y', '10Y', 'All'] as const;

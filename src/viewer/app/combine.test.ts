@@ -6,23 +6,23 @@ import { expect, test } from 'bun:test';
 import { PNL_KINDS, combinedTotals, cut, incomeReceived, pnlByKind, slicesOf, taxTreatment } from './combine';
 
 test('combined totals: dollars summed, Total return % = Σ return ÷ Σ put in, Today over the balance before it', () => {
-  const fid = { balance: 52000.1, putIn: 40000, dividends: 1200.05, today: 84.12 };
-  const k401 = { balance: 10000, putIn: 9000, dividends: 300, today: null };
+  const fid = { balance: 52000.1, invested: 40000, dividends: 1200.05, today: 84.12 };
+  const k401 = { balance: 10000, invested: 9000, dividends: 300, today: null };
   const c = combinedTotals([fid, k401]);
-  expect([c.balance, c.putIn, c.dividends, c.total, c.growth, c.today]).toEqual([62000.1, 49000, 1500.05, 13000.1, 11500.05, 84.12]);
+  expect([c.balance, c.invested, c.dividends, c.total, c.growth, c.today]).toEqual([62000.1, 49000, 1500.05, 13000.1, 11500.05, 84.12]);
   expect(c.totalPct).toBeCloseTo((13000.1 / 49000) * 100);
   // not the average of the two percents
   expect(c.totalPct).not.toBeCloseTo((((52000.1 - 40000) / 40000) * 100 + ((10000 - 9000) / 9000) * 100) / 2);
   // the 401k adds $0 to Today, its balance is in the base of the percent
   expect(c.todayPct).toBeCloseTo((84.12 / (62000.1 - 84.12)) * 100);
-  expect(combinedTotals([])).toEqual({ balance: 0, putIn: 0, dividends: 0, total: 0, totalPct: null, growth: 0, today: 0, todayPct: null });
+  expect(combinedTotals([])).toEqual({ balance: 0, invested: 0, dividends: 0, total: 0, totalPct: null, growth: 0, today: 0, todayPct: null });
 });
 
 test('profit and loss by kind: rows and columns add up to the total return; a kind a source does not have is "--" and $0', () => {
   const t = pnlByKind([
-    { id: 'investment', putIn: 1000, kinds: { interest: 10, ordinary: 20, qualified: 30, shortTerm: -5, longTerm: 40, unrealized: 100.1 } },
-    { id: 'retirement', putIn: 500, kinds: { interest: 1, ordinary: 2, qualified: 3, shortTerm: 0, longTerm: 4, unrealized: 50.2 } },
-    { id: 'k401', putIn: 2000, kinds: { earnings: 70, unrealized: 130.3 } },
+    { id: 'investment', invested: 1000, kinds: { interest: 10, ordinary: 20, qualified: 30, shortTerm: -5, longTerm: 40, unrealized: 100.1 } },
+    { id: 'retirement', invested: 500, kinds: { interest: 1, ordinary: 2, qualified: 3, shortTerm: 0, longTerm: 4, unrealized: 50.2 } },
+    { id: 'k401', invested: 2000, kinds: { earnings: 70, unrealized: 130.3 } },
   ]);
   expect(t.rows.map((r) => r.kind)).toEqual(PNL_KINDS.slice());
   expect(t.rows.find((r) => r.kind === 'earnings')!.cells).toEqual([null, null, 70]);
@@ -31,7 +31,7 @@ test('profit and loss by kind: rows and columns add up to the total return; a ki
   expect(t.columns.map((c) => c.total)).toEqual([195.1, 60.2, 200.3]);
   expect(t.total).toBe(455.6);
   expect(t.total).toBe(t.rows.reduce((s, r) => Math.round((s + r.total) * 100) / 100, 0));
-  expect(t.putIn).toBe(3500);
+  expect(t.invested).toBe(3500);
   expect(t.columns[2]!.pct).toBeCloseTo(10.015);
   expect(t.pct).toBeCloseTo((455.6 / 3500) * 100);
 });
@@ -66,7 +66,7 @@ test('an amount cut by shares adds up to the cent, the last part takes the round
 });
 
 test('tax treatment: taxable, tax-free later (Roth IRAs + the 401k\'s Roth part), taxed when taken out (the rest of the retirement money)', () => {
-  const s = taxTreatment({ taxable: 1000, roth: 300, deferred: 200, k401: { balance: 1000, putIn: { roth: 250, pretax: 500, employer: 250 } } });
+  const s = taxTreatment({ taxable: 1000, roth: 300, deferred: 200, k401: { balance: 1000, invested: { roth: 250, pretax: 500, employer: 250 } } });
   expect(s.map((x) => [x.name, x.value])).toEqual([['Tax-deferred', 950], ['Taxable', 1000], ['Tax-free', 550]].sort((a, b) => (b[1] as number) - (a[1] as number)));
   expect(s.reduce((x, y) => x + y.value, 0)).toBe(2500);
   expect(s.reduce((x, y) => x + y.pct, 0)).toBeCloseTo(100);
