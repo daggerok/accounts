@@ -70,7 +70,7 @@ export const DivAnalytics = memoWords(function DivAnalytics({ ds, accounts, stor
     'divan-yield': (
       <Card id="divan-yield" titleHint={t("What the holdings pay a year: the yield on today's value, the yield on what you invested and the annual income, by Fidelity's estimate")} title={t('Yield')}>
         {figures.income > 0 ? (
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
             <DivStat name="yield" label={t('Yield')} value={pct(figures.yield)} sub={t('Annual income over the value')} />
             <DivStat name="on-cost" label={t('Yield on cost')} value={pct(figures.onCost)} sub={t('Annual income over what you invested')} />
             <DivStat name="income" label={t('Annual income')} value={usd(figures.income)} sub={t("Fidelity's estimate")} />

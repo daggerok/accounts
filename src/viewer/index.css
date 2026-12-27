@@ -401,7 +401,10 @@ html :is([title]:not([title=""]),[data-tips]):not(.tb,[data-chart]) :not(.tb,.se
 .pos-table.compact tr.acct-total .acct-name{display:flex;flex-direction:column;min-width:0}
 .pos-table.compact tr.acct-total .acct-name>.font-semibold{overflow:hidden;text-overflow:ellipsis;line-height:1.1}
 .pos-table.compact tr.acct-total .acct-name>.text-xs{line-height:1.1}
-.pos-table.compact tr[data-filter-row] input{padding-left:.25rem}
+/* !important: TypedHead sets the badge's room on the field itself (style), which would beat this rule */
+.pos-table.compact tr[data-filter-row] input{padding-left:.125rem!important}
+/* an empty field has no ✕ to make room for: the hint "5..20" needs the right side too */
+.pos-table.compact tr[data-filter-row] input:placeholder-shown{padding-right:.125rem!important}
 .cell-scroll{overflow-x:auto;white-space:nowrap;scrollbar-width:none;overscroll-behavior-x:contain}
 .cell-scroll::-webkit-scrollbar{display:none}
 .cell-scroll.more{mask-image:linear-gradient(to right,#000 calc(100% - 1.5rem),transparent);-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 1.5rem),transparent)}

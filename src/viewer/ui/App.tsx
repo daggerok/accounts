@@ -32,7 +32,7 @@ import { Positions } from './Positions';
 import { TabText } from './TabText';
 import { appliedScreens, pickAlias, sharedPatch } from '../app/screens';
 import { ScopeStrip } from './ScopeStrip';
-import { EdgeScrollRow } from './EdgeScrollRow';
+import { EdgeScrollRow, tabsRevealKey } from './EdgeScrollRow';
 import { SHARED_AT_LOAD } from '../app/screen-share';
 import { ScreensPanel } from './ScreensPanel';
 import { SlidePanel } from './SlidePanel';
@@ -351,7 +351,7 @@ export function App() {
                   merge is always drawn (dimmed with one account or on another tab), so the panel never moves */}
               {/* the pages carry their source's name since 2026-11-29 and more sources come: on a narrow screen the row
                   scrolls sideways in the strip the accounts use (fading side, ‹ ›) and keeps the open page in view */}
-              <EdgeScrollRow label={t('Pages')} items="[data-main-tab]" prevLabel={t('Previous pages')} nextLabel={t('Next pages')} reveal="[aria-selected=true]" revealKey={open ?? ''} className="-my-0.5 flex-auto">
+              <EdgeScrollRow label={t('Pages')} items="[data-main-tab]" prevLabel={t('Previous pages')} nextLabel={t('Next pages')} reveal="[aria-selected=true]" revealKey={tabsRevealKey(open, tabList.map(tabName))} className="-my-0.5 flex-auto">
               <div className="flex flex-none items-center gap-x-4 whitespace-nowrap lg:gap-x-6">
                 {/* WAI-ARIA tabs: only the chosen tab is in the Tab order, Left and Right (Home, End) choose the next one */}
                 <div className="contents text-sm leading-none lg:text-base" role="tablist" aria-label={t('Pages')} onKeyDown={onTabKey}>

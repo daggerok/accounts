@@ -5,7 +5,7 @@ import { SearchMenu } from './SearchMenu';
 
 // The look of every field of the Screens editor (owner 2026-12-15: "very non modern styled", "very low quality"): a soft filled
 // rounded box with a hairline inset ring and a brand ring on focus, no native border
-export const FIELD_CLASS = 'rounded-lg bg-slate-100/80 px-3 py-1.5 text-xs text-slate-800 outline-none ring-1 ring-inset ring-slate-200 transition-shadow placeholder:text-slate-400 hover:ring-slate-300 focus:ring-2 focus:ring-[var(--brand)] dark:bg-slate-800/60 dark:text-slate-100 dark:ring-slate-700 dark:hover:ring-slate-600';
+export const FIELD_CLASS = 'tap-text rounded-lg bg-slate-100/80 px-3 py-1.5 text-xs text-slate-800 outline-none ring-1 ring-inset ring-slate-200 transition-shadow placeholder:text-slate-400 hover:ring-slate-300 focus:ring-2 focus:ring-[var(--brand)] dark:bg-slate-800/60 dark:text-slate-100 dark:ring-slate-700 dark:hover:ring-slate-600';
 
 // Width of a rule's value input by its column type (owner 2026-12-16: not stretched to the end of the line): numbers narrow, text moderate; one place
 export const valueWidth = (type: string): string => (type === 'string' ? 'w-56 max-w-full' : 'w-36 max-w-full');
