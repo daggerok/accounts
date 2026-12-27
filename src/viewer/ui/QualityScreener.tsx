@@ -139,7 +139,7 @@ export const QualityScreener = memoWords(function QualityScreener() {
         {rows.length ? (
           <>
             <DataTable name="quality-list" cols={cols} table={table} shown={shown} keyOf={(p) => p.symbol} onRow={(p) => setOpen(open === p.symbol ? null : p.symbol)}
-              fold={{ open, of: (p) => <div className="bg-slate-50/60 px-2 pb-3 dark:bg-slate-800/30"><Breakdown f={p.quality!} /></div> }} />
+              fold={{ open, of: (p) => <div className="fold-tint px-2 pb-3"><Breakdown f={p.quality!} /></div> }} />
             <MoreRows shown={shown.length} of={table.rows.length} onMore={() => setLimit(limit + PAGE_ROWS)} name="quality" />
           </>
         ) : <Empty text={t('Reading the companies of the Stocks app')} name="quality-table" />}
@@ -164,7 +164,7 @@ const lines = (f: QualityFacts): Line[] => QUALITY_CRITERIA.map((c) => lineOf(c,
 ]);
 
 const LINE_COLS = (): DataColumn<Line>[] => [
-  { key: 'criterion', label: t('Criterion'), text: (l) => l.name, cell: (l) => <span title={l.hint}>{l.name}</span> },
+  { key: 'criterion', className: 'max-sm:whitespace-normal', label: t('Criterion'), text: (l) => l.name, cell: (l) => <span title={l.hint}>{l.name}</span> },
   { key: 'value', label: t('Metric value'), text: (l) => l.value, right: true, allowed: ['string'] },
   { key: 'norm', label: t('Norm'), text: (l) => l.norm, allowed: ['string'] },
   { key: 'result', label: t('Result'), text: (l) => l.result, allowed: ['string'], cell: (l) => (l.tone ? <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${CELL_CLASS[l.tone]}`} data-quality-result={l.tone}>{l.result}</span> : <span className="text-muted" data-quality-result="none">{l.result}</span>) },

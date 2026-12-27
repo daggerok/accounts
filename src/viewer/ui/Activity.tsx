@@ -20,6 +20,8 @@ import { ZOOM_HEAD } from './ZoomTable';
 import { DASH, maskAccount, pct, qty, siteDate, usd } from '../app/format';
 import { useFill } from './useFill';
 import { usePrefs } from './useStore';
+import { RowCells } from './RowCells';
+import { usePhoneOrder } from './usePhoneOrder';
 import { useTypedTable } from './useTypedTable';
 import { usePulse } from './usePulse';
 import { GutterScrollbars } from './GutterScrollbars';
@@ -62,7 +64,7 @@ export const COLS = (rows: Row[]): (TypedColumn<Row> & HeadColumn)[] => rightCol
   { key: 'qualified', label: t('Qualified'), hint: t("What the payment is for the taxes. Qualified or Ordinary (non-qualified, taxed as ordinary income): as Fidelity's tax info lists the dividend (this year's are preliminary until the 1099). Tax-free: paid in a Roth or HSA account. Tax-deferred: paid in another retirement account. Pending: not paid yet. Interest: taxed as ordinary income. Likely qualified or Likely ordinary: Fidelity's tax info does not list it yet, the last earlier payment of the same ticker in the same account it marked was so (the tooltip gives its day); the real mark replaces it once read. No data: Fidelity's tax info does not list it yet and marked no earlier payment of the ticker in this account"), text: qualifiedText, choices: choicesOf(rows, qualifiedText) },
   // the position's distribution yield by ticker (app/activity.ts distYields), "--" for a ticker not held, sorted as 0
   { key: 'distYield', label: t('Dist. yield %'), hint: t("Dist. yield %: the ticker's Dist. rate of Positions today (Fidelity's distribution yield): the latest payment times the payments a year, divided by today's price; it can hold more than the fund earns, see SEC yield in Positions. The same on every line of the ticker; \"--\" when no account holds it any more, sorted as 0"), text: (r) => pct(r.distYield), value: (r) => r.distYield ?? 0 },
-  { key: 'amount', label: t('Paid $'), hint: t('The dividend or the interest paid into the account, in the color of its tax mark: green tax-free, white qualified, orange ordinary'), text: (r) => usd(r.amount), value: (r) => r.amount },
+  { key: 'amount', main: true, label: t('Paid $'), hint: t('The dividend or the interest paid into the account, in the color of its tax mark: green tax-free, white qualified, orange ordinary'), text: (r) => usd(r.amount), value: (r) => r.amount },
   { key: 'dripShares', label: t('DRIP shares'), hint: t('The shares the payment bought by DRIP that day; empty: it bought none, the payment was too small or DRIP is off'), text: (r) => (r.drip ? qty(r.drip.shares) : ''), value: (r) => r.drip?.shares },
   { key: 'dripPrice', label: t('DRIP price'), hint: t('The price of a share in the DRIP buy, as Fidelity gives it; empty for an older small buy whose price cannot be worked out'), text: (r) => (r.drip ? usd(r.drip.price) : ''), value: (r) => r.drip?.price },
   // short heads, the tooltip says it all (owner 2026-12-05: "Drip shares, DRIP price and DRIP $", "tooltips will show all")
@@ -93,6 +95,7 @@ export const Activity = memoWords(function Activity({ ds, accounts, store, today
   }), [all, likely, yields, kinds, period, today, names, shelters]);
   const cols = useMemoWords(() => COLS(rows), [rows]);
   const table = useTypedTable(cols, rows);
+  const shown = usePhoneOrder(cols);
   // drawn a part at a time: the search, the order and the totals always cover every line, only the drawing is cut
   const found = table.rows.length;
   const key = `${period}|${JSON.stringify(table.control.filters)}|${table.control.sort?.key ?? ''}|${table.control.sort?.dir ?? ''}`;
@@ -129,32 +132,32 @@ export const Activity = memoWords(function Activity({ ds, accounts, store, today
           {/* the rows scroll in their own box that reaches the footer, on a phone too: its head stays on top (review UX3) */}
           <GutterScrollbars box={box} />
           <div ref={box} className="scroll-fade scrollbar-hidden -mx-2 min-h-0 overflow-auto" style={{ maxHeight: fill === null ? undefined : fill }}>
-            <table className="w-full text-sm" data-activity-table>
-              <TypedHead cols={cols} guide="activity" control={table.control} className={`${ZOOM_HEAD} sticky top-0 z-[1]`} th="px-2 pt-2 pb-1 align-bottom font-medium" filterTh="min-w-[6.5rem] px-2 pb-2 font-normal" />
+            <table className="pin-first w-full text-sm" data-activity-table>
+              <TypedHead cols={shown} guide="activity" control={table.control} className={`${ZOOM_HEAD} sticky top-0 z-10`} th="px-2 pt-2 pb-1 align-bottom font-medium" filterTh="min-w-[6.5rem] px-2 pb-2 font-normal" />
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {table.rows.slice(0, drawn).map((r) => (
                   // the announced, not paid yet lines are the quiet group (muted, a slate bar on the left); the paid ones keep
                   // full contrast. The paid lines of today or of the newest day with data are bold on a light tint, so new lines stand out from old ones, with no header lines
-                  <tr key={r.id} className={r.pending ? 'text-muted' : !r.pending && isFresh(r.date) ? 'bg-[color-mix(in_srgb,var(--brand)_10%,transparent)] font-semibold' : ''} data-today={r.date === today ? 'yes' : undefined} data-pending={r.pending ? 'yes' : undefined}>
+                  <tr key={r.id} className={r.pending ? 'text-muted' : !r.pending && isFresh(r.date) ? 'bg-(--row-tint) font-semibold [--row-tint:color-mix(in_srgb,var(--brand)_10%,transparent)]' : ''} data-today={r.date === today ? 'yes' : undefined} data-pending={r.pending ? 'yes' : undefined}>
                     {/* the ticker on its own line, the name under it scrolling inside the cell: as on Positions (CellScroll), as wide as its symbol column there: 150px, 76px on a phone */}
-                    <td className={`${cell('symbol')} max-sm:whitespace-nowrap ${r.pending ? 'border-l-2 border-slate-300 dark:border-slate-600' : ''}`}><div className="font-semibold"><TickerButton symbol={r.symbol} /></div><CellScroll className="max-w-[150px] text-xs font-normal text-muted max-sm:max-w-[76px]">{r.name}</CellScroll></td>
-                    <td className={`${cell('account')} whitespace-nowrap`}>{r.accountName} <span className="text-xs font-normal text-muted" title={r.account}>{maskAccount(r.account)}</span></td>
-                    <td className={`${cell('date')} whitespace-nowrap`}>{siteDate(r.date)}</td>
-                    <td className={cell('kind')}>{kindText(r)}</td>
-                    <td className={cell('security')} data-security={r.security}>{securityText(r)}</td>
-                    <td className={`${cell('qualified')} whitespace-nowrap ${TONE_CLASS[taxTone(r.tax)]}`} data-tax={r.tax} title={likelyHint(r)}>{qualifiedText(r)}</td>
-                    <td className={cell('distYield')} data-dist-yield>{pct(r.distYield)}</td>
-                    <td className={`${cell('amount')} ${TONE_CLASS[taxTone(r.tax)]}`} data-paid-tone={taxTone(r.tax)}>{r.amount === undefined ? '' : `+${usd(r.amount)}`}</td>
-                    {r.drip ? (
-                      <>
-                        <td className={cell('dripShares')}>+{qty(r.drip.shares)}</td>
-                        <td className={cell('dripPrice')}>{usd(r.drip.price)}</td>
-                        <td className={cell('dripUsd')}><span className={TONE_CLASS[taxTone(r.tax)]} data-drip-tone={taxTone(r.tax)}>{usd(r.drip.usd)}</span><PayNotes line={r} tone={taxTone(r.tax)} /></td>
-                      </>
-                    ) : (
+                    <RowCells cols={shown} cells={{
+                      symbol: <td className={`${cell('symbol')} max-sm:whitespace-nowrap ${r.pending ? 'border-l-2 border-slate-300 dark:border-slate-600' : ''}`}><div className="font-semibold"><TickerButton symbol={r.symbol} /></div><CellScroll className="max-w-[150px] text-xs font-normal text-muted max-sm:max-w-[76px]">{r.name}</CellScroll></td>,
+                      account: <td className={`${cell('account')} whitespace-nowrap`}>{r.accountName} <span className="text-xs font-normal text-muted" title={r.account}>{maskAccount(r.account)}</span></td>,
+                      date: <td className={`${cell('date')} whitespace-nowrap`}>{siteDate(r.date)}</td>,
+                      kind: <td className={cell('kind')}>{kindText(r)}</td>,
+                      security: <td className={cell('security')} data-security={r.security}>{securityText(r)}</td>,
+                      qualified: <td className={`${cell('qualified')} whitespace-nowrap ${TONE_CLASS[taxTone(r.tax)]}`} data-tax={r.tax} title={likelyHint(r)}>{qualifiedText(r)}</td>,
+                      distYield: <td className={cell('distYield')} data-dist-yield>{pct(r.distYield)}</td>,
+                      amount: <td className={`${cell('amount')} ${TONE_CLASS[taxTone(r.tax)]}`} data-paid-tone={taxTone(r.tax)}>{r.amount === undefined ? '' : `+${usd(r.amount)}`}</td>,
                       // no DRIP: said once across the three cells, quietly
-                      <td colSpan={3} className="px-2 py-1.5 text-right text-xs font-normal text-muted" data-no-drip>{r.pending ? t('pending') : <PayNotes line={r} tone={taxTone(r.tax)} />}</td>
-                    )}
+                      ...(r.drip ? {
+                        dripShares: <td className={cell('dripShares')}>+{qty(r.drip.shares)}</td>,
+                        dripPrice: <td className={cell('dripPrice')}>{usd(r.drip.price)}</td>,
+                        dripUsd: <td className={cell('dripUsd')}><span className={TONE_CLASS[taxTone(r.tax)]} data-drip-tone={taxTone(r.tax)}>{usd(r.drip.usd)}</span><PayNotes line={r} tone={taxTone(r.tax)} /></td>,
+                      } : {
+                        dripShares: <td colSpan={3} className="px-2 py-1.5 text-right text-xs font-normal text-muted" data-no-drip>{r.pending ? t('pending') : <PayNotes line={r} tone={taxTone(r.tax)} />}</td>,
+                      }),
+                    }} />
                   </tr>
                 ))}
                 {/* the end of what is drawn: coming into view it asks for the next part */}

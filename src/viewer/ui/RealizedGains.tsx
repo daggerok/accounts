@@ -170,14 +170,14 @@ export function RealizedTable({ view }: { view: RealizedView }) {
             <tbody data-realized-totals>
               {sums.taxable.count > 0 && (
                 <tr className="border-t border-slate-200 font-semibold dark:border-slate-700" data-total-row="taxable">
-                  <td colSpan={5}>{t('Taxable')} <span className="text-xs font-normal text-muted">{sums.taxable.count}</span></td>
+                  <td>{t('Taxable')} <span className="text-xs font-normal text-muted">{sums.taxable.count}</span></td><td colSpan={4} />
                   <td className={cell}>{usd(sums.taxable.cost)}</td><td className={cell}>{usd(sums.taxable.proceeds)}</td>
                   <td className={cell}><Gain v={sums.taxable.shortTerm} /></td><td className={cell}><Gain v={sums.taxable.longTerm} /></td><td className={cell}><Gain v={sums.taxable.total} /></td>
                 </tr>
               )}
               {sums.sheltered.count > 0 && (
                 <tr className="border-t border-slate-200 font-semibold dark:border-slate-700" data-total-row="sheltered">
-                  <td colSpan={5}>{t('Not taxable')} <span className="text-xs font-normal text-muted">{sums.sheltered.count}</span></td>
+                  <td>{t('Not taxable')} <span className="text-xs font-normal text-muted">{sums.sheltered.count}</span></td><td colSpan={4} />
                   <td className={cell}>{usd(sums.sheltered.cost)}</td><td className={cell}>{usd(sums.sheltered.proceeds)}</td>
                   <td className={cell}>{DASH}</td><td className={cell}>{DASH}</td><td className={cell}><Gain v={sums.sheltered.total} /></td>
                 </tr>
@@ -191,8 +191,10 @@ export function RealizedTable({ view }: { view: RealizedView }) {
                 <tbody key={r.key} data-row-key={r.key} className="border-t border-slate-100 dark:border-slate-800">
                   <tr className="cursor-pointer" onClick={() => toggle(r.key)} data-realized-row={r.symbol}>
                     <td>
-                      <button type="button" aria-expanded={isOpen} aria-label={r.symbol} className="mr-1 inline-block w-3 text-xs text-muted outline-none keys-focus:text-brand" onMouseDown={(e) => e.preventDefault()}>{isOpen ? '▾' : '▸'}</button>
-                      <span className="font-semibold" title={r.description}><TickerText symbol={r.symbol} /></span>
+                      <div className="max-sm:flex max-sm:items-center">
+                        <button type="button" aria-expanded={isOpen} aria-label={r.symbol} className="mr-1 inline-block w-3 flex-none text-xs text-muted outline-none keys-focus:text-brand" onMouseDown={(e) => e.preventDefault()}>{isOpen ? '▾' : '▸'}</button>
+                        <span className="font-semibold" title={r.description}><TickerText symbol={r.symbol} /></span>
+                      </div>
                     </td>
                     <td title={maskAccount(r.account.number)}>{r.account.name}</td>
                     <td>{r.shelter === null ? t('Taxable') : <ShelterTag shelter={r.shelter} />}</td>

@@ -36,9 +36,9 @@ const Badge = ({ cell, children, name }: { cell: Cell; children: React.ReactNode
 
 const valueCol = (key: string, label: string, unit: string): DataColumn<RatedStock> => ({ key, label, text: (r) => num(r.values[key], unit), value: (r) => r.values[key] ?? undefined, type: unit === '%' ? 'percent' : 'number', right: true });
 const COLS = (params: RatingParams): DataColumn<RatedStock>[] => [
-  { key: 'company', label: t('Company'), hint: t('The ticker and the name of the company; a click on the row opens its criteria'), text: (r) => `${r.ticker} ${r.name}`, className: 'max-w-[18rem]', cell: (r) => <><div className="font-semibold"><TickerText symbol={r.ticker} /></div><div className="truncate text-xs text-muted">{r.name}</div></> },
+  { key: 'company', label: t('Company'), hint: t('The ticker and the name of the company; a click on the row opens its criteria'), text: (r) => `${r.ticker} ${r.name}`, className: 'max-w-[18rem]', cell: (r) => <><div className="font-semibold"><TickerText symbol={r.ticker} /></div><div className="truncate text-xs text-muted" title={r.name}>{r.name}</div></> },
   { key: 'sector', label: t('Sector'), text: (r) => r.sector || '-', allowed: ['string'] },
-  { key: 'rating', label: t('Rating'), text: (r) => String(r.rating), value: (r) => r.rating, type: 'number', right: true, cell: (r) => <><Badge cell={ratingTone(r.rating, params)} name="rating">{r.rating}</Badge> <span className="text-xs text-muted" data-rating-checked>{t('checked {n} of {m}', { n: r.checked, m: r.of })}</span></> },
+  { key: 'rating', main: true, label: t('Rating'), text: (r) => String(r.rating), value: (r) => r.rating, type: 'number', right: true, cell: (r) => <><Badge cell={ratingTone(r.rating, params)} name="rating">{r.rating}</Badge> <span className="text-xs text-muted max-sm:block" data-rating-checked>{t('checked {n} of {m}', { n: r.checked, m: r.of })}</span></> },
   valueCol('dividendYield', t('Dividend yield'), '%'), valueCol('dividendGrowth5y', t('Dividend growth 5Y'), '%'), valueCol('dividendStreak', t('Dividend growth streak'), ''),
 ];
 const BEST_FIRST = { key: 'rating', dir: -1 } as const;
@@ -79,7 +79,7 @@ export const DividendRating = memoWords(function DividendRating() {
               <span className="text-xs text-muted" data-rating-count>{t('Search result: {n}, rows displayed: {m}', { n: found.length, m: shown.length })}</span>
             </div>
             <DataTable name="rating-list" cols={cols} table={table} shown={shown} keyOf={(r) => r.ticker} onRow={(r) => setOpen(open === r.ticker ? null : r.ticker)}
-              fold={{ open, of: (r) => <div className="bg-slate-50/60 px-2 pb-3 dark:bg-slate-800/30"><Breakdown r={r} /></div> }} />
+              fold={{ open, of: (r) => <div className="fold-tint px-2 pb-3"><Breakdown r={r} /></div> }} />
             <MoreRows shown={shown.length} of={found.length} onMore={() => setLimit(limit + PAGE_ROWS)} name="rating" />
           </>
         ) : <Empty text={t('Reading the stocks of the Stocks app')} name="rating-table" />}
@@ -89,7 +89,7 @@ export const DividendRating = memoWords(function DividendRating() {
 });
 
 const CRITERIA_COLS = (): DataColumn<Judged>[] => [
-  { key: 'criterion', label: t('Criterion'), text: (j) => t(j.spec.name) },
+  { key: 'criterion', className: 'max-sm:whitespace-normal', label: t('Criterion'), text: (j) => t(j.spec.name) },
   { key: 'value', label: t('Metric value'), text: (j) => (j.spec.yesNo ? (j.value === null ? '--' : j.value >= 1 ? t('Yes') : t('No')) : num(j.value, j.spec.unit)), value: (j) => j.value ?? undefined, type: 'number', right: true },
   { key: 'border', label: t('Threshold'), text: (j) => (j.spec.yesNo ? t('Yes') : `${j.spec.dir === 'above' ? '≥' : '≤'} ${num(j.border, j.spec.unit)}`), value: (j) => j.border ?? undefined, type: 'number', right: true },
   { key: 'result', label: t('Result'), text: (j) => (j.cell ? CELL_NAME(j.cell) : t('no data')), allowed: ['string'], cell: (j) => (j.cell ? <Badge cell={j.cell}>{CELL_NAME(j.cell)}</Badge> : <span className="text-muted" data-rating-cell="none">{t('no data')}</span>) },

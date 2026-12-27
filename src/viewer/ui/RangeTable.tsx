@@ -27,7 +27,7 @@ export function RangeTable({ highs, lows, by = 'pct' }: { highs: Position[]; low
     .concat(rangeRows(lows).sort((a, b) => a.pos - b.pos).map((r) => ({ ...r, high: false })));
   const section = (title: string, cls: string, rows: RangeLine[], high: boolean) => rows.length > 0 && (
     <tbody>
-      <tr data-row-key={high ? 'high-title' : 'low-title'}><td colSpan={8} className={`px-2 pt-4 pb-1 text-sm font-semibold ${cls}`}>{title}</td></tr>
+      <tr data-row-key={high ? 'high-title' : 'low-title'}><td colSpan={8} className={`px-2 pt-4 pb-1 text-sm font-semibold ${cls}`}><span className="sticky left-0 inline-block">{title}</span></td></tr>
       {rows.map((r) => (
         <tr key={r.symbol} data-row-key={`${high ? 'high' : 'low'}-${r.symbol}`} className={HOLDING_ROW}>
           <SymbolCell r={r} />

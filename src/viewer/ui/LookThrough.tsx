@@ -59,7 +59,7 @@ const COMPANY_COLS = (atLeast: boolean, picks: readonly string[]): DataColumn<Co
   { key: 'sector', label: t('Sector'), hint: t('The sector the Stocks app gives the ticker, in Fidelity\'s names; a dash when it has none'), text: (c) => c.sector || '-', allowed: ['string'] },
   { key: 'direct', label: t('Direct'), hint: t('What the shown accounts hold of the company itself, not through a fund'), text: (c) => usd(c.direct), value: (c) => c.direct, right: true },
   { key: 'through', label: t('Through funds'), hint: t('The value of each fund times the published weight of the company in it; nothing is rescaled'), text: (c) => usd(c.through), value: (c) => c.through, right: true },
-  { key: 'total', label: t('Total'), hint: t('Direct plus through funds, all the money that depends on this company'), text: (c) => usd(c.total), value: (c) => c.total, right: true },
+  { key: 'total', main: true, label: t('Total'), hint: t('Direct plus through funds, all the money that depends on this company'), text: (c) => usd(c.total), value: (c) => c.total, right: true },
   { key: 'share', label: atLeast ? t('Share of portfolio, at least') : t('Share of portfolio'), hint: t('Direct plus through funds, over everything the shown accounts hold. While some fund money is not expanded this is a lower bound'), text: (c) => pct(c.pct), value: (c) => c.pct, type: 'percent', right: true },
   { key: 'funds', label: t('Funds'), hint: t('How many of your expanded funds hold the company'), text: (c) => String(c.via.length), value: (c) => c.via.length, type: 'number', right: true },
 ];
@@ -119,7 +119,7 @@ function CompaniesCard({ r }: { r: LookResult }) {
         <>
           <span className="text-xs text-muted" data-look-count>{t('Search result: {n}, rows displayed: {m}', { n: table.rows.length, m: shown.length })}</span>
           <DataTable name="look-companies-table" cols={cols} table={table} shown={shown} keyOf={(c) => c.key} onRow={(c) => setOpen(open === c.key ? null : c.key)}
-            fold={{ open, of: (c) => <div className="bg-slate-50/60 px-2 pb-3 dark:bg-slate-800/30"><Via rows={c.via} /></div> }} />
+            fold={{ open, of: (c) => <div className="fold-tint px-2 pb-3"><Via rows={c.via} /></div> }} />
           <MoreRows shown={shown.length} of={table.rows.length} onMore={() => setLimit(limit + PAGE_ROWS)} name="look" />
         </>
       ) : <Empty text={t('No companies to show')} name="look-companies" />}

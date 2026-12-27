@@ -14,7 +14,7 @@ const shareCol = <T extends { pct: number }>(colorOf: (row: T) => string): DataC
 
 export const allocationCols = <T extends Row>(colorOf: (row: T) => string): DataColumn<T>[] => [
   { key: 'value', label: `${t('Value')} / ${t('Invested')}`, hint: t('The value now and under it what was invested; sorts and filters by the value'), text: (r) => usd(r.value), value: (r) => r.value, right: true, cell: (r) => <>{usd(r.value)}<div className="text-xs text-muted">{usd(r.invested)}</div></> },
-  { key: 'gain', label: t('Gain'), text: (r) => signedUsd(r.gain), value: (r) => r.gain ?? undefined, right: true, cell: (r) => (r.gain === null ? <span className="text-muted">--</span> : <GainLoss usd={r.gain} pct={r.gainPct} />) },
+  { key: 'gain', main: true, label: t('Gain'), text: (r) => signedUsd(r.gain), value: (r) => r.gain ?? undefined, right: true, cell: (r) => (r.gain === null ? <span className="text-muted">--</span> : <GainLoss usd={r.gain} pct={r.gainPct} stack />) },
   shareCol(colorOf),
   { key: 'income', label: t('Annual dividends'), hint: t("Fidelity's estimate of the dividends and interest a year, the same number as the Yield card; -- when there is none (cash has none)"), text: (r) => (r.income === null ? '--' : usd(r.income)), value: (r) => r.income ?? undefined, right: true },
   { key: 'incomeShare', label: t('Income share'), hint: t('The share of the annual dividends of all the shown accounts'), text: (r) => (r.incomeShare === null ? '--' : pct(r.incomeShare)), value: (r) => r.incomeShare ?? undefined, right: true },

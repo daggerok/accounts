@@ -183,7 +183,34 @@ html[data-keys] .tb:focus-visible,html[data-keys].dark .tb:focus-visible{color:v
 .scroll-fade[data-under]{--fade-top:1rem}
 .scroll-fade[data-more]{--fade-bottom:1rem}
 .scroll-fade[data-under],.scroll-fade[data-more]{--mask:linear-gradient(to bottom,#000 var(--stuck-head,0px),transparent var(--stuck-head,0px),#000 calc(var(--stuck-head,0px) + var(--fade-top)),#000 calc(100% - var(--stuck-foot,0px) - var(--fade-bottom)),transparent calc(100% - var(--stuck-foot,0px)),#000 calc(100% - var(--stuck-foot,0px)));-webkit-mask-image:var(--mask);mask-image:var(--mask)}
+/* a wide table in such a box fades out at the right while more columns wait there (the marks: app/scroll-fade.ts sideMarks) */
+.scroll-fade[data-side]{--side:linear-gradient(to right,#000 calc(100% - 1.25rem),transparent);-webkit-mask-image:var(--side);mask-image:var(--side)}
+.scroll-fade[data-side]:is([data-under],[data-more]){-webkit-mask-image:var(--mask),var(--side);mask-image:var(--mask),var(--side);-webkit-mask-composite:source-in;mask-composite:intersect}
 @media (prefers-reduced-motion:reduce){.scroll-fade{transition:none}}
+/* The first column of every shared table (DataTable, ZoomTable, Closed, Watchlists, Income) stays in place while the table
+   scrolls sideways, as in Positions (owner 2026-12-27). Its cells are opaque in every state of the row: the colour under
+   the table (--pin-bg, the card when not set) with the row's own see-through tint (--row-tint) over it, so a row that wears
+   a colour sets --row-tint and paints itself with it. What went under the column comes out softly:
+   ::after is a strip of the same colours beside the cell. z-index 2: over the type badges (1) of the filters passing under it;
+   1 px at the top and the bottom stays unpainted: the line between two rows lies there */
+.pin-first{--row-tint:transparent}
+.pin-first>*>tr>:first-child:not([colspan]){position:sticky;left:0;z-index:2;--pin:var(--pin-bg,var(--card-bg));background:linear-gradient(var(--row-tint),var(--row-tint)) 0 1px/100% calc(100% - 2px) no-repeat,linear-gradient(var(--pin),var(--pin)) 0 1px/100% calc(100% - 2px) no-repeat}
+.pin-first>thead>tr>:first-child:not([colspan]){background:var(--card-bg)}
+:is([data-past],[data-past] [data-closed-lots])>.pin-first>*>tr>:first-child:not([colspan])::after{content:'';position:absolute;inset-block:0;left:100%;width:.75rem;pointer-events:none;background:inherit;-webkit-mask-image:linear-gradient(to right,#000,transparent);mask-image:linear-gradient(to right,#000,transparent)}
+@media (hover:hover){.pin-first tr.row-hover:hover{--row-tint:var(--color-slate-50);background:var(--row-tint)}.dark .pin-first tr.row-hover:hover{--row-tint:color-mix(in oklab,var(--color-slate-800) 50%,transparent)}}
+.fold-tint{--pin-bg:color-mix(in oklab,var(--color-slate-50) 60%,var(--card-bg));background:var(--pin-bg)}
+.dark .fold-tint{--pin-bg:color-mix(in oklab,var(--color-slate-800) 30%,var(--card-bg))}
+/* what a row slides open stays in view too, as wide as the box (--side-view: app/scroll-fade.ts), and scrolls by itself */
+.pin-first>tbody>[data-fold-row]>td>.slide-wrap{position:sticky;left:0;width:var(--side-view,0);min-width:0;white-space:normal}
+/* on a phone it takes at most 130 px, a longer name ends with dots */
+@media (max-width:639.98px){
+  .pin-first>*>tr>:first-child:not([colspan]){max-width:130px}
+  /* clip, not hidden: the soft strip beside the cell stays */
+  .pin-first>:not(thead)>tr>td:first-child:not([colspan]){overflow:clip;overflow-clip-margin:.75rem;text-overflow:ellipsis}
+  /* the ticker is never cut: its logo gives way */
+  .pin-first>tbody>tr>td:first-child :has(>[data-ticker-logo]){display:inline-flex;align-items:center;min-width:0;max-width:100%}
+  .pin-first>tbody>tr>td:first-child [data-ticker-logo]{flex-shrink:1;min-width:0}
+}
 @media (min-width:1024px){.panel-halo,.footer-fade,.tabs-fade{--halo:1.5rem}}
 @media (prefers-reduced-motion:reduce){.slide-wrap{transition:none}}
 @media (prefers-reduced-motion:reduce){.fold-strip{transition:none}}

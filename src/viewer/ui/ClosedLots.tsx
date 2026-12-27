@@ -40,7 +40,7 @@ export function ClosedLots({ row, onClose }: { row: ClosedRow; onClose: () => vo
         <span>{t('Lots')}</span>
         <button type="button" className="h-4 w-4 text-muted hover:text-slate-900 dark:hover:text-white" title={t('Close')} aria-label={t('Close')} onClick={onClose} data-lots-close><CloseIcon /></button>
       </div>
-      <table className="w-full whitespace-nowrap text-xs">
+      <table className="pin-first w-full whitespace-nowrap text-xs">
         <TypedHead cols={cols} control={table.control} className="bg-surface text-xs text-muted" th="px-2 pt-2 pb-1 align-bottom font-medium" filterTh="min-w-[5.5rem] px-2 pb-2 font-normal" />
         <tbody>
           {table.rows.map((l, i) => (
