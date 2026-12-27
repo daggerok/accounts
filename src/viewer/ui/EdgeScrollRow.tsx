@@ -27,8 +27,9 @@ function EdgeButton({ dir, label, show, onClick }: { dir: 1 | -1; label: string;
 // `storeKey`: the scroll position is kept in localStorage and put back after a reload (owner 2026-11-24), once the strip
 // is wide enough to take it (the data may come a moment later)
 /** The `revealKey` of the page tabs: the open page and every name. A tab added in front when its data arrives, or another
- * language, moves the open tab, so it is brought into view again; nothing else does, the user's own scroll stays */
-export const tabsRevealKey = (open: string | null, names: readonly string[]): string => [open ?? '', ...names].join('\n');
+ * language, moves the open tab, so it is brought into view again; so does the panel coming back from its fold (`folded`: hidden,
+ * it lost its scroll); nothing else does, the user's own scroll stays */
+export const tabsRevealKey = (open: string | null, names: readonly string[], folded = false): string => [open ?? '', folded ? 'folded' : '', ...names].join('\n');
 
 // `reveal`: the chip to keep in view (the chosen period of a row that starts far from it); `revealKey` changes when
 // another chip is chosen or the chips themselves change. At once when the row appears, gliding afterwards

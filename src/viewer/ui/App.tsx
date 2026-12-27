@@ -14,7 +14,6 @@ import { REFERENCE_PAGES, oldestRead, openPage, pageFacts, pageName, referenceNa
 import { userscriptVersion } from '../app/status';
 import { rovingIndex } from '../app/focus';
 import { mergeOrder, screensOrder, tabOrder } from '../app/tab-order';
-import { pageFlows, squashed } from '../app/squash';
 import { taxYears } from '../app/taxes-page';
 import { closedAccounts } from '../app/closed-page';
 import { hasPay } from '../app/pay-taxes';
@@ -145,7 +144,7 @@ export function App() {
   const fundamentals = useStore(fundWindow);
   const positions = rawDs?.positions;
   useEffect(() => { held.set(heldBySymbol(positions ?? [])); reopenFundamentals(held.get()); }, [positions]);
-  const { flat, flow, past, clip, pageBox, tabsBox, setHeld, onAsk } = usePhoneFold(phone, open, view.kind, showSettings, have);
+  const { flat, navFlat, low, lined, flow, past, clip, pageBox, tabsBox, setHeld, onAsk } = usePhoneFold(phone, open, view.kind, showSettings, showScreens, have);
   const scrollBox = useRef<HTMLDivElement>(null);
   // Summary and Categories are one page: the tab follows the part on screen, a click scrolls to it (app/page-chain.ts); not while a panel, the Guide or a map is over the page
   useChainScroll(scrollBox, tabsBox, flow, page, tabs, view.kind !== 'page' || showSettings || showScreens || guideOpen);
@@ -250,7 +249,7 @@ export function App() {
   return (
     // the page is exactly one screen tall (owner 2026-11-23: the footer must always be visible): the navbar on top, the
     // footer in the bottom gutter, and only the part between them scrolls
-    <div ref={pageBox} className={`flex h-dvh flex-col font-sans ${flow ? 'overflow-y-auto' : ''}`} data-page={flow ? 'flow' : 'fixed'}>
+    <div ref={pageBox} className={`flex h-dvh flex-col font-sans ${flow ? 'overflow-y-auto' : ''}`} data-page={flow ? 'flow' : 'fixed'} data-low={low || undefined}>
       {/* the line of the pages over the scrolled Summary of a phone: it takes no room, so its coming moves nothing */}
       {flow && (
         <div className={`sticky top-0 ${Z.over} h-0`} data-line-over={past ? 'shown' : 'hidden'}>
@@ -259,7 +258,7 @@ export function App() {
           </div>
         </div>
       )}
-      <div className={`nav-squash shrink-0 px-4 pt-4 lg:px-6 lg:pt-6 ${flat ? 'flat' : ''} ${clip ? 'clip' : ''}`} inert={flat} data-navbar={flat ? 'folded' : 'open'}><div>
+      <div className={`nav-squash shrink-0 px-4 pt-4 lg:px-6 lg:pt-6 ${navFlat ? 'flat' : ''} ${clip ? 'clip' : ''}`} inert={navFlat} data-navbar={navFlat ? 'folded' : 'open'}><div>
           {/* mobile first: on a phone the logo takes its own row, centered, and the buttons spread over the full width
               below it (the mykplan-adp rule: wrapped rows are spread and centered, never hugging the left) */}
           {/* the navbar, the tabs panel and the cards share one inset (--panel-pad-x, the card padding) and one corner (1rem), so the logo,
@@ -342,9 +341,10 @@ export function App() {
           {/* it lives in the scrolling part and sticks to its top with the gutter above it, so the tabs never scroll away; the
               open ⚙️ Settings lie over it (owner 2026-11-27: "settings menu should appeared above tabs panel, not below") */}
           {have && (
-            <div ref={tabsBox} className={`tabs-fade ${Z.tabs} bg-slate-100 dark:bg-slate-950 lg:pt-6 ${flow ? 'relative' : 'sticky top-0'} ${flat ? 'pt-2' : 'pt-4'}`} data-tabs-wrap>
-            {/* squashed above the scrolled Positions rows: the line of the pages in place of the panel */}
-            {flat && <TabLine tabs={tabList} open={open} name={tabName} onPick={(tab) => (tab === open ? setHeld(true) : pick(tab))} />}
+            <div ref={tabsBox} className={`tabs-fade ${Z.tabs} bg-slate-100 dark:bg-slate-950 ${flow ? 'relative' : 'sticky top-0'} ${low && lined ? 'pt-1' : `lg:pt-6 ${lined ? 'pt-2' : 'pt-4'}`}`} data-tabs-wrap>
+            {/* squashed above the scrolled Positions rows: the line of the pages in place of the panel; on a phone held sideways it
+                stays over the open panel too, to fold it again */}
+            {lined && <TabLine tabs={tabList} open={open} name={tabName} onPick={(tab) => (tab === open ? setHeld(flat) : pick(tab))} />}
             <div className={`flex-wrap items-center justify-between gap-x-6 gap-y-1 rounded-2xl border border-slate-200 bg-white px-[var(--panel-pad-x)] py-2 dark:border-slate-700 dark:bg-slate-900 ${flat ? 'hidden' : 'flex'}`} data-tabs-panel>
               {/* 🔍 Screens stands after Summary and the merge switch after the word Positions (owner 2026-12-14; merge stood
                   before it since 2026-11-27), both outside the tablist in the code: a tablist holds only tabs and its arrow keys
@@ -352,7 +352,7 @@ export function App() {
                   merge is always drawn (dimmed with one account or on another tab), so the panel never moves */}
               {/* the pages carry their source's name since 2026-11-29 and more sources come: on a narrow screen the row
                   scrolls sideways in the strip the accounts use (fading side, ‹ ›) and keeps the open page in view */}
-              <EdgeScrollRow label={t('Pages')} items="[data-main-tab]" prevLabel={t('Previous pages')} nextLabel={t('Next pages')} reveal="[aria-selected=true]" revealKey={tabsRevealKey(open, tabList.map(tabName))} className="-my-0.5 flex-auto">
+              <EdgeScrollRow label={t('Pages')} items="[data-main-tab]" prevLabel={t('Previous pages')} nextLabel={t('Next pages')} reveal="[aria-selected=true]" revealKey={tabsRevealKey(open, tabList.map(tabName), flat)} className="-my-0.5 flex-auto">
               <div className="flex flex-none items-center gap-x-4 whitespace-nowrap lg:gap-x-6">
                 {/* WAI-ARIA tabs: only the chosen tab is in the Tab order, Left and Right (Home, End) choose the next one */}
                 <div className="contents text-sm leading-none lg:text-base" role="tablist" aria-label={t('Pages')} onKeyDown={onTabKey}>
@@ -405,7 +405,7 @@ export function App() {
           // still scroll over it, so the last card stopped two gutters above the window's bottom, not one (owner 2026-12-21)
           <div className="flex flex-col overflow-y-clip">
             {/* the cards start one gutter below the tabs panel */}
-            <main id={TAB_PANEL} role="tabpanel" aria-labelledby={open ? `tab-${open}` : undefined} aria-label={open ? undefined : view.kind === 'notices' ? t('Notifications map') : t('Site map')} className="flex flex-col pt-4 lg:pt-6" data-tab={open ?? view.kind} data-view={view.kind}>
+            <main id={TAB_PANEL} role="tabpanel" aria-labelledby={open ? `tab-${open}` : undefined} aria-label={open ? undefined : view.kind === 'notices' ? t('Notifications map') : t('Site map')} className={`flex flex-col ${low && lined ? 'pt-1' : 'pt-4 lg:pt-6'}`} data-tab={open ?? view.kind} data-view={view.kind}>
               <ErrorBoundary resetKey={`${ds?.builtAt ?? ''}|${adp?.at ?? ''}|${view.kind}|${open ?? ''}`}>
               <PageSwitch kind={view.kind} page={page} reference={reference} ds={ds} adp={adp} txns={txns} tree={tree} accounts={accounts} refAccounts={refAccounts} facts={facts}
                 taxYearsRead={taxYearsRead} closedBy={closedBy} adpHidden={pr.adpHidden} title={title} fidelityTitle={fidelityTitle} refTitle={refTitle} one={one} today={today} tabs={tabs} flat={flat} onAsk={onAsk} />

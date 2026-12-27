@@ -109,6 +109,7 @@ Your own viewer of your accounts and your own Google Sheet in English and Russia
 - Every card title has a tooltip saying what the card shows and how to read it (hover, or tap on a phone)
 - Everything with a tooltip shows the ? cursor under the mouse, enabled buttons and links too; a button or link without a tooltip keeps the pointer
 - Export and Import are icon buttons with a tooltip; table heads are aligned as their values (numbers right, words left)
+- On a phone held sideways the navbar, the tabs and the head of Positions start folded into the line of dashes, so the rows have the screen: a tap on the lit dash opens them, another tap or a scroll down folds them again
 - On a phone the Upcoming card takes three lines: the period and the sort fold into chips that say the current choice and open sideways; movers and the 52-week card keep Funds Stocks and % $ on one line
 - One table everywhere: every list of rows (Positions, Income, Closed, the reports, Categories and its securities, the lists of Holdings performance and Dividend calendar, Quality, Find the Dip, Defunds, Top dividend stocks and the criteria under a stock) sorts by a click on a name and filters under it, and the tables of the pages remember it
 - Compounder criteria, measures and scores per ticker with a breakdown window and a Bad filter
