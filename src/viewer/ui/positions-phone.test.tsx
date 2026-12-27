@@ -40,14 +40,17 @@ const mount = async (phone: boolean) => {
   return { draw, close: async () => { await act(async () => { root.unmount(); }); } };
 };
 const chip = () => document.querySelector<HTMLElement>('[data-rows] [data-trade-chips="AAAA"]')!;
+const symbolHint = () => document.querySelector<HTMLInputElement>('[data-positions-head] input')!.placeholder;
 
 test('a phone puts the chips before the name and keeps the Symbol column narrow; a wider screen keeps them beside the ticker', async () => {
   const phone = await mount(true);
   expect(chip().closest('.cell-scroll')?.textContent).toBe('B +1AAAA DEMO');
   expect(document.querySelector<HTMLElement>('[data-rows] col')!.style.width).toBe('80px');
+  expect(symbolHint()).toBe('');
   await phone.close();
   const wide = await mount(false);
   expect(chip().closest('.cell-scroll')).toBeNull();
+  expect(symbolHint()).toBe('Symbol');
   expect(parseInt(document.querySelector<HTMLElement>('[data-rows] col')!.style.width, 10)).toBeGreaterThan(166);
   await wide.close();
 });

@@ -193,7 +193,8 @@ const PositionsHead = memoWords(function PositionsHead({ cols, control, tableWid
           table, it belongs to every column) */}
       <TypedHead control={control} guide="positions"
         cols={head}
-        inputs={{ [SYMBOL]: { placeholder: t('Symbol'), note: narrowed ? `${shown}/${total}` : String(total), noteTitle: narrowed ? t('{n} of {total} positions', { n: shown, total }) : t('{n} positions', { n: total }) } }}
+        // the narrow Symbol field of a phone has room for the count only, its name stands right above
+        inputs={{ [SYMBOL]: { placeholder: phone ? '' : t('Symbol'), note: narrowed ? `${shown}/${total}` : String(total), noteTitle: narrowed ? t('{n} of {total} positions', { n: shown, total }) : t('{n} positions', { n: total }) } }}
         extras={{ [SYMBOL]: (
           <span className="-ml-1 flex flex-none items-center">
             {/* an icon, not a word (owner 2026-11-24: "so it will be clear that we are configuring"), at the left, right
