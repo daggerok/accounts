@@ -40,6 +40,7 @@ import { xraySlices } from '../app/xray';
 import { dividendHistory, transactions } from '../app/data';
 import { taxLines, type IncomeTax } from '../app/income-tax';
 import { IncomeTaxBar, IncomeTaxRow } from './IncomeTaxSplit';
+import { PeriodTiles } from './PeriodTiles';
 import { QualifiedTag } from './QualifiedTag';
 import { useSymbolTax, useTaxSide } from './useSymbolTax';
 import { upcomingTax } from '../app/upcoming-tax';
@@ -184,7 +185,7 @@ export const Summary = memoWords(function Summary({ ds, accounts, title, titleHi
         lead={<HeadGroup place="middle" phone="share" name="movers-of"><KindFilter value={pr.moversOf} label={t('Movers of')} onChange={(v) => animate(() => setPrefs({ moversOf: v }))} /></HeadGroup>}
         tools={<Toggle value={pr.moversBy} label={t('Sort movers by')} a={{ value: 'pct', text: '%', title: t('Movers by %') }} b={{ value: 'usd', text: '$', title: t('Movers by $') }}
           onChange={(v) => animate(() => setPrefs({ moversBy: v }))} />} expand={(
-        <div className="grid min-h-0 flex-1 gap-6 md:grid-cols-2 md:grid-rows-[minmax(0,1fr)]"><div className="flex min-h-0 flex-col"><h3 className="mb-1 text-sm font-semibold gain">{t('Top')}</h3><MoversBig list={mBig.top} by={pr.moversBy} pin="left" /></div><div className="flex min-h-0 flex-col"><h3 className="mb-1 text-sm font-semibold loss">{t('Bottom')}</h3><MoversBig list={mBig.bottom} by={pr.moversBy} pin="right" /></div></div>
+        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-2 md:grid-rows-[minmax(0,1fr)]"><div className="flex min-h-0 flex-col"><h3 className="mb-1 text-sm font-semibold gain">{t('Top')}</h3><MoversBig list={mBig.top} by={pr.moversBy} pin="left" /></div><div className="flex min-h-0 flex-col"><h3 className="mb-1 text-sm font-semibold loss">{t('Bottom')}</h3><MoversBig list={mBig.bottom} by={pr.moversBy} pin="right" /></div></div>
       )}>
         <div ref={moversBox}>{m.top.length || m.bottom.length ? <Movers lists={[m.top, m.bottom]} at="card" by={pr.moversBy} /> : <Empty text={t('No price changes yet today')} />}</div>
       </Card></Placed>
@@ -287,7 +288,7 @@ export const Summary = memoWords(function Summary({ ds, accounts, title, titleHi
             big number, so on a phone the year goes under the month (owner 2026-11-24: "values without ..."); the
             expected total is in whole dollars. No row gap (a subgrid takes it between its own lines): the label's top
             padding parts the wrapped tiles, the -mt-3 takes it back on the first row */}
-        <div className="-mt-3 grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-x-4" data-income>
+        <PeriodTiles className="-mt-3" data-income="">
           {shownSpans(pr.incomeSpans, INCOME_SPANS).map((span) => ({ key: span[0]!, words: INCOME_TILE()[span[0] as MedianSpan], med: medians[span[0] as MedianSpan], v: span === 'MTD' ? incM : span === 'QTD' ? incQ : incY })).map(({ key, words, med, v }) => (
             // received so far is a fact only the transactions history gives (owner 2026-11-24: the estimate from today's
             // shares overstated it): -- until it is read; the expected total is received + still to come at today's
@@ -318,7 +319,7 @@ export const Summary = memoWords(function Summary({ ds, accounts, title, titleHi
               {taxRows.map((line, i) => <IncomeTaxRow key={line} line={line} tax={v.tax} received={v.received} first={i === 0} />)}
             </div>
           ))}
-        </div>
+        </PeriodTiles>
         {/* with no fact in any period the reason and the next step show once under the tiles: the tooltip of -- is
             invisible on a touch screen */}
         {incY.received === null && incQ.received === null && incM.received === null && (
