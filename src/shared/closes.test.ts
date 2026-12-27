@@ -2,7 +2,7 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { adjusted, closeOn, closesPlan, mergeCloses, packCloses, parseClosesStore, sameCloses, trackedSymbols, workdayOnOrBefore, type ClosesStore, type SymbolCloses } from './closes';
+import { adjusted, closeOn, closesPlan, coveredSince, mergeCloses, packCloses, parseClosesStore, sameCloses, trackedSymbols, workdayOnOrBefore, type ClosesStore, type SymbolCloses } from './closes';
 import type { Position } from './model';
 import type { Txn } from './transactions';
 
@@ -61,13 +61,13 @@ test('trackedSymbols: every ticker with shares in the rows or a position, not th
   const positions = [pos('core', 'SPAXX'), pos('position', 'DEMC'), pos('pending', 'Pending activity')];
   expect(trackedSymbols(rows, positions, '2026-12-14')).toEqual([
     { symbol: 'DEMB', from: '2026-01-23', until: '2026-05-14' },
-    { symbol: 'DEMC', from: '2026-12-04', until: '2026-12-14' },
-    { symbol: 'DEMO', from: '2026-03-02', until: '2026-12-14' },
+    { symbol: 'DEMC', from: '2026-02-17', until: '2026-12-14' },
+    { symbol: 'DEMO', from: '2026-02-17', until: '2026-12-14' },
     { symbol: 'SPY', from: '2025-12-26', until: '2026-12-14' },
   ]);
   // a trailing * is not part of the ticker; a sold ticker held again is tracked to today
   expect(trackedSymbols([buy('DEMB*', '2026-02-02', 5, -50), sell('DEMB', '2026-05-04', -5, 60)], [pos('position', 'DEMB')], '2026-12-14')).toEqual([
-    { symbol: 'DEMB', from: '2026-01-23', until: '2026-12-14' },
+    { symbol: 'DEMB', from: '2026-01-23', until: '2026-12-14' }, // the first row is older than 300 days ago
     { symbol: 'SPY', from: '2026-01-23', until: '2026-12-14' },
   ]);
   // a CUSIP row (no ticker) is not askable; only the index is tracked
@@ -104,6 +104,18 @@ test('closesPlan: full when nothing or too little is stored, a top-up when behin
   // a sold ticker only needs its last row day: a series to 2026-05-04 is enough
   expect(closesPlan({ ...store, symbols: { ...store.symbols, DEMB: series('2026-01-23', '2026-05-04') } }, tracked, today).topUp).toEqual([]);
   expect(closesPlan({ ...store, symbols: { ...store.symbols, DEMB: series('2026-01-23', '2026-05-01') } }, tracked, today).topUp.map((t) => t.symbol)).toEqual(['DEMB']);
+});
+
+test('a `from` before the first bar (no older bars) is kept by a top-up, and the lookups do not see a bar there', () => {
+  const covered = coveredSince(packed, '2025-03-02');
+  expect(covered.from).toBe('2025-03-02');
+  expect(closeOn(covered, '2025-12-31')).toBeNull();
+  expect(closeOn(covered, '2026-01-05')).toEqual({ date: '2026-01-05', close: 10.5 });
+  expect(coveredSince(packed, '2025-12-25')).toBe(packed); // within the slack: a weekend, a holiday
+  const fresh = packCloses([{ date: '2026-01-06', close: 10.25 }, { date: '2026-01-07', close: 11 }])!;
+  const merged = mergeCloses(covered, fresh);
+  expect([merged.from, merged.asOf, merged.closes]).toEqual(['2025-03-02', '2026-01-07', [10, 10.5, 10.25, 11]]);
+  expect(parseClosesStore({ version: 1, at: '', symbols: { DEMO: merged }, asked: {} })!.symbols.DEMO).toEqual(merged);
 });
 
 test('workdayOnOrBefore steps back over a weekend only', () => {

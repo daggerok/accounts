@@ -3,7 +3,7 @@
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
 import { CHART_URL } from '../shared/chart';
-import { closesPlan, packCloses, type ClosesStore, type Tracked } from '../shared/closes';
+import { closesPlan, packCloses, trackedSymbols, type ClosesStore, type Tracked } from '../shared/closes';
 import { addDays } from '../shared/dates';
 import { closesDue, closesRequest, readCloses } from './closes-sync';
 import { RANGES_BATCH, rangesRequest, type RangesRequest } from './ranges-sync';
@@ -120,4 +120,43 @@ test('due: nothing stored, a day since the last run with something behind, or a 
   expect(closesDue({ ...behind, at: '2026-12-13T16:00:00.000Z' }, list, NOW)).toBe(true);
   expect(closesDue(behind, list.concat([tracked('DEMB', '2026-12-04')]), NOW)).toBe(true);
   expect(closesDue({ ...behind, asked: { DEMB: '2026-12-13' } }, list.concat([tracked('DEMB', '2026-12-04')]), NOW)).toBe(false);
+});
+
+test('held symbols bought recently: one full read of ceil(N/5) requests, then top-ups only, also for one listed recently', async () => {
+  const held = ['DEMA', 'DEMB', 'DEMC', 'DEMD', 'DEME', 'DEMF', 'DEMO']; // DEMO was listed in November
+  const listed: Record<string, string> = { DEMO: '2026-11-02' };
+  const positions = held.map((symbol) => ({ account: 'X1111', kind: 'position' as const, symbol, description: '', fields: {} }));
+  const rows = held.map((symbol) => ({ account: 'X1111', date: '2026-12-01', mnemonic: 'BOT', cat: 'TR', sub: 'BY', dir: '', symbol, qty: 1, net: -10, desc: '', cancelled: false }));
+  const series = (from: string, to: string) => {
+    const out: Array<{ date: string; close: number }> = [];
+    for (let d = from; d <= to; d = addDays(d, 1)) if (![0, 6].includes(new Date(`${d}T00:00:00Z`).getUTCDay())) out.push({ date: d, close: 10 });
+    return out;
+  };
+  // what the script before this change stored: every symbol from 10 days before its first row
+  const old = packCloses(series('2026-11-23', '2026-12-11'))!;
+  let store: ClosesStore = { version: 1, at: '2026-12-11T17:00:00.000Z', symbols: Object.fromEntries(held.concat('SPY').map((s) => [s, old])), asked: {} };
+  const perDay: Array<{ full: number; all: number }> = [];
+  // four weeks of runs, one each workday at noon in New York
+  for (let day = '2026-12-14'; day <= '2027-01-08'; day = addDays(day, 1)) {
+    if ([0, 6].includes(new Date(`${day}T00:00:00Z`).getUTCDay())) continue;
+    const count = { full: 0, all: 0 };
+    const request: RangesRequest = async (url) => {
+      count.all++;
+      if (startOf(url) < addDays(day, -100)) count.full++;
+      return `cb(${JSON.stringify({ Symbol: asked(url).map((s) => {
+        const start = listed[s] && listed[s]! > startOf(url) ? listed[s]! : startOf(url);
+        return { RequestedSymbol: s, BarList: { BarRecord: series(start, addDays(day, -1)).map((b) => ({ lt: `${b.date.replace(/-/g, '/')}-00:00:00`, cl: String(b.close) })) } };
+      }) })})`;
+    };
+    store = (await readCloses(store, trackedSymbols(rows, positions, day), request, new Date(`${day}T17:00:00Z`))).store;
+    perDay.push(count);
+  }
+  // day 1 (a Monday, everything stored to Friday, so nothing to top up): only the 7 held in full, ceil(7/5) = 2 requests;
+  // every later day the 8 top-ups in 2 requests and no full read
+  expect(perDay[0]).toEqual({ full: 2, all: 2 });
+  expect(perDay.slice(1)).toEqual(perDay.slice(1).map(() => ({ full: 0, all: 2 })));
+  expect(perDay.length).toBe(20);
+  expect(store.symbols.DEMA!.closes.length).toBeGreaterThanOrEqual(200);
+  expect(store.symbols.DEMO!.from).toBe('2026-02-17'); // the day asked from, its first bar stays the listing day
+  expect(addDays(store.symbols.DEMO!.from, store.symbols.DEMO!.days[0]!)).toBe('2026-11-02');
 });

@@ -65,7 +65,7 @@ Your own viewer of your accounts and your own Google Sheet in English and Russia
 - Read only: the script never trades, transfers or submits anything
 - Optional saved logins for Fidelity and ADP, kept only in the script's storage
 - Data comes from your sheet by itself, no server
-- Once a day the script reads the daily closes of every ticker in your transactions, and of SPY (the S&P 500 beside TWR on Metrics), from Fidelity's price history (read only) into the sheet tab `fidelity_price_closes`, and the viewer loads them with the other tabs
+- Once a day the script reads the daily closes of every ticker in your transactions, and of SPY (the S&P 500 beside TWR on Metrics), from Fidelity's price history (read only; a held one from at least 300 days back, so the 200 day average of Find the Dip fills right after a buy, returns still count from the purchase) into the sheet tab `fidelity_price_closes`, and the viewer loads them with the other tabs
 - Fidelity closed positions and their lots are read into the tabs fidelity_closed_positions and fidelity_closed_lots
 
 **Navbar**
@@ -296,7 +296,7 @@ Company logos come from the Stocks feed (Wikimedia Commons, resized; authors in 
 - Только чтение: скрипт ничего не покупает, не переводит и не отправляет
 - Необязательные сохранённые логины Fidelity и ADP, только в хранилище скрипта
 - Данные приходят из твоей таблицы сами, без сервера
-- Раз в день скрипт читает дневные цены закрытия каждого тикера из твоих транзакций и SPY (S&P 500 рядом с TWR на Metrics) из истории цен Fidelity (только чтение) во вкладку таблицы `fidelity_price_closes`, и страница загружает их вместе с остальными вкладками
+- Раз в день скрипт читает дневные цены закрытия каждого тикера из твоих транзакций и SPY (S&P 500 рядом с TWR на Metrics) из истории цен Fidelity (только чтение; для бумаги в портфеле минимум за 300 дней, чтобы средняя за 200 дней на Find the Dip появлялась сразу после покупки, доходность по-прежнему считается с покупки) во вкладку таблицы `fidelity_price_closes`, и страница загружает их вместе с остальными вкладками
 - Закрытые позиции Fidelity и их лоты читаются во вкладки fidelity_closed_positions и fidelity_closed_lots
 
 **Навбар**
