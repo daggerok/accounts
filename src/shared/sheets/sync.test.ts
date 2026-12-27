@@ -279,7 +279,7 @@ test('daily closes round-trip through fidelity_price_closes, print without the r
   expect(PRICE_CLOSES.columns).toEqual(['symbol_name', 'first_date', 'as_of', 'day_offsets', 'closes']);
   expect(TAB_NAMES).toContain('fidelity_price_closes');
   expect(SET_TABS.closes).toEqual(['fidelity_price_closes']);
-  expect(DATA_SETS.indexOf('closes')).toBe(DATA_SETS.length - 2); // realized came after it (2026-12-18)
+  expect(DATA_SETS.indexOf('closes')).toBe(DATA_SETS.length - 3); // realized (2026-12-18) and payouts (2026-12-27) came after it
   // by symbol, the offsets and closes as JSON cells
   expect(closeRows(closes).map((r) => r.symbol)).toEqual(['DEMB', 'DEMO']);
   expect(PRICE_CLOSES.toRow(closeRows(closes)[1]!)).toEqual(['DEMO', '2026-01-02', '2026-01-06', '[0,3,4]', '[10,10.5,10.25]']);
@@ -428,9 +428,9 @@ test('workforce: the pay statements are its third tab, the deduction lines its f
   expect(read.workforceDeductions).toEqual(['adp_workforce_deductions'] as never);
 });
 
-test('closed positions: the realized set is the last, writes its two tabs, prints without the run time and reads back', async () => {
+test('closed positions: the realized set stands before payouts, writes its two tabs, prints without the run time and reads back', async () => {
   // made-up accounts, symbols and amounts (public repo)
-  expect(DATA_SETS[DATA_SETS.length - 1]).toBe('realized');
+  expect(DATA_SETS[DATA_SETS.length - 2]).toBe('realized');
   expect(SET_TABS.realized).toEqual(['fidelity_closed_positions', 'fidelity_closed_lots']);
   expect(TAB_NAMES.slice(-2)).toEqual(['fidelity_closed_positions', 'fidelity_closed_lots']);
   const print = fingerprint('realized', { ds: null, store: null, realized: REALIZED_STORE })!;

@@ -3,16 +3,21 @@ import type { Position } from '../../shared/model';
 import { addDays, addMonths } from '../../shared/dates';
 import type { Txn } from '../../shared/transactions';
 import { securities } from './derive';
-import { STEPS, payDatesIn, perPayment, yieldRate } from './dividends';
+import type { DividendHistory } from '../../shared/dividend-history';
+import { closeSymbol } from '../../shared/closes';
+import { perYear } from '../../shared/typed-columns';
+import { yieldRate } from './dividends';
 import { isDividend } from './div-analytics';
+import { REGULAR, SPECIAL, UNKNOWN, comingPays, payoutTypes } from './payout-type';
 
 // The Dividend calendar page (owner 2026-12-21, after Snowball): the dividends of a year as a list of payments, then
 // summed by month and by day. Every number comes from what the app already has, like Future payments of the Dividends
 // analytics page: the positions (Fidelity's pay date, dividend per share, frequency, annual income) and the transactions
 // history (the dividends really paid). Status: `received` = a dividend of the history; `declared` = the payment on
 // Fidelity's own pay date with Fidelity's own dividend per share; `estimated` = every later payment, the pay date stepped
-// by the frequency (and any payment whose amount is worked out from the annual income). No payout type (regular or
-// special): the data has none. Ex-dividend dates (owner 2026-12-22) are
+// by the frequency (and any payment whose amount is worked out from the annual income). The payout type (Regular,
+// Special; owner 2026-12-27) comes from Fidelity's dividend history (app/payout-type.ts), the frequency from the position;
+// what is not known is UNKNOWN. Ex-dividend dates (owner 2026-12-22) are
 // marks of their own, never payments: only Fidelity's own ex date of a position, as the Upcoming card, never stepped. Pure: ui/DividendCalendar.tsx only draws
 
 const cents = (n: number): number => Math.round(n * 100) / 100;
@@ -21,14 +26,14 @@ export const STATUSES = ['received', 'declared', 'estimated'] as const;
 export type Status = (typeof STATUSES)[number];
 
 /** one dividend of one symbol on one day, summed across the shown accounts; `rate`: the yield a year in percent, when known */
-export interface CalPayment { symbol: string; description: string; date: string; usd: number; status: Status; rate?: number; exDate?: string }
+export interface CalPayment { symbol: string; description: string; date: string; usd: number; status: Status; type: string; frequency: string; rate?: number; exDate?: string }
 
 /** an ex-dividend date of one symbol, summed across the shown accounts; no money of it enters any total */
-export interface ExDate { symbol: string; description: string; date: string; payDate?: string; payout?: number }
+export interface ExDate { symbol: string; description: string; date: string; type: string; frequency: string; payDate?: string; payout?: number }
 
 /** Fidelity's ex dates inside [from, to]; the pay date and the payout (dividend per share times the shares, as the
  * Upcoming card) only when Fidelity gives them, a pay date before the ex date belongs to another dividend */
-export function exDates(ps: readonly Position[], from: string, to: string): ExDate[] {
+export function exDates(ps: readonly Position[], from: string, to: string, history: DividendHistory = {}): ExDate[] {
   const by = new Map<string, ExDate>();
   securities([...ps]).forEach((p) => {
     if (!p.exDate || p.exDate < from || p.exDate > to) return;
@@ -36,12 +41,14 @@ export function exDates(ps: readonly Position[], from: string, to: string): ExDa
     const cur = by.get(k);
     const own = p.dividendAmount !== undefined && p.quantity ? p.dividendAmount * p.quantity : undefined;
     const payout = own === undefined ? cur?.payout : cents((cur?.payout ?? 0) + own);
-    by.set(k, { symbol: p.symbol, description: p.description, date: p.exDate, payDate: p.payDate && p.payDate >= p.exDate ? p.payDate : cur?.payDate, payout });
+    // the type of the dividend that goes ex that day; two of different types on one day: not told apart
+    const types = new Set((history[closeSymbol(p.symbol)] ?? []).filter((r) => r.exDate === p.exDate).map((r) => r.type));
+    by.set(k, { symbol: p.symbol, description: p.description, date: p.exDate, type: types.size === 1 ? Array.from(types)[0]! : UNKNOWN, frequency: p.paymentFrequency ?? cur?.frequency ?? UNKNOWN, payDate: p.payDate && p.payDate >= p.exDate ? p.payDate : cur?.payDate, payout });
   });
   return Array.from(by.values()).sort((a, b) => (a.date === b.date ? a.symbol.localeCompare(b.symbol) : a.date < b.date ? -1 : 1));
 }
 
-const key = (p: CalPayment): string => `${p.symbol}|${p.date}|${p.status}`;
+const key = (p: CalPayment): string => `${p.symbol}|${p.date}|${p.status}|${p.type}`;
 const sortPayments = (a: CalPayment, b: CalPayment): number => (a.date === b.date ? a.symbol.localeCompare(b.symbol) : a.date < b.date ? -1 : 1);
 
 /** the first day of the month `n` months from the month of `today` (n may be negative) */
@@ -69,28 +76,28 @@ export function earliestOffset(rows: readonly Txn[], numbers: ReadonlySet<string
 /**
  * The dividends of [from, to]: the ones of the history up to today, the ones to come from today on (each position's
  * pay date stepped by its frequency, the dividend per share times the shares held now). A payment due today that the
- * account's history already has is received, not to come. One line per symbol, day and status; a position with no pay
+ * account's history already has is received, not to come. One line per symbol, day, status and type; a position with no pay
  * date or no amount known is left out
  */
-export function calendarPayments(ps: readonly Position[], rows: readonly Txn[], numbers: ReadonlySet<string>, today: string, from: string, to: string): CalPayment[] {
+export function calendarPayments(ps: readonly Position[], rows: readonly Txn[], numbers: ReadonlySet<string>, today: string, from: string, to: string, history: DividendHistory = {}): CalPayment[] {
   const by = new Map<string, CalPayment>();
   const add = (p: CalPayment): void => { const k = key(p); const cur = by.get(k); by.set(k, cur ? { ...cur, usd: cur.usd + p.usd, rate: cur.rate ?? p.rate } : p); };
   const own = securities([...ps]);
   const named = new Map(own.map((p) => [p.symbol, p] as const));
+  const frequency = (p?: Position): string => p?.paymentFrequency ?? UNKNOWN;
+  const types = payoutTypes(rows.filter((t) => numbers.has(t.account)), ps, history);
   rows.forEach((t) => {
     if (!numbers.has(t.account) || t.date < from || t.date > to || t.date > today || !isDividend(t)) return;
     const p = named.get(t.symbol);
-    add({ symbol: t.symbol, description: p?.description ?? '', date: t.date, usd: t.net, status: 'received', rate: p ? yieldRate(p) : undefined });
+    add({ symbol: t.symbol, description: p?.description ?? '', date: t.date, usd: t.net, status: 'received', type: types.get(t) ?? UNKNOWN, frequency: frequency(p), rate: p ? yieldRate(p) : undefined });
   });
   const first = from > today ? from : today;
   const paidToday = new Set(rows.filter((t) => t.date === today && isDividend(t)).map((t) => `${t.account}|${t.symbol}`));
   own.forEach((p) => {
-    const per = perPayment(p);
-    if (!p.payDate || !p.quantity || per === undefined) return;
-    const declared = p.dividendAmount !== undefined;
-    payDatesIn(p.payDate, STEPS[p.paymentFrequency ?? ''], first, to).forEach((d) => {
-      if (d === today && paidToday.has(`${p.account}|${p.symbol}`)) return;
-      add({ symbol: p.symbol, description: p.description, date: d, usd: per * p.quantity!, status: declared && d === p.payDate ? 'declared' : 'estimated', rate: yieldRate(p) });
+    if (!p.quantity) return;
+    comingPays(p, history, first, to).forEach((c) => {
+      if (c.date === today && paidToday.has(`${p.account}|${p.symbol}`)) return;
+      add({ symbol: p.symbol, description: p.description, date: c.date, usd: c.per * p.quantity!, status: c.declared ? 'declared' : 'estimated', type: c.type, frequency: frequency(p), rate: yieldRate(p) });
     });
   });
   // the payment on the pay date Fidelity gives carries the ex date of that dividend
@@ -100,6 +107,26 @@ export function calendarPayments(ps: readonly Position[], rows: readonly Txn[], 
 
 /** the payments of the chosen statuses; an empty choice shows all */
 export const byStatus = (ps: readonly CalPayment[], status: Status | 'all'): CalPayment[] => (status === 'all' ? [...ps] : ps.filter((p) => p.status === status));
+
+export const ALL = 'all';
+/** the choice of the pills for a type or a frequency that is not known (an empty value is no choice) */
+export const UNKNOWN_CHOICE = 'unknown';
+export const choiceOf = (v: string): string => v || UNKNOWN_CHOICE;
+/** the choices of the Type pills: always All, Regular, Special and Unknown, between them any other type the data has; `kept`, a saved choice the period has nothing of, stays in the row */
+export function typeChoices(ps: ReadonlyArray<{ type: string }>, kept?: string): string[] {
+  const fixed = [ALL, REGULAR, SPECIAL, UNKNOWN_CHOICE];
+  const more = Array.from(new Set(ps.map((p) => choiceOf(p.type)).concat(kept || ALL))).filter((x) => !fixed.includes(x)).sort();
+  return [ALL, REGULAR, SPECIAL, ...more, UNKNOWN_CHOICE];
+}
+/** the choices of the Frequency pills: All, the frequencies of the payments from the most often paid, Unknown */
+export function frequencyChoices(ps: ReadonlyArray<{ frequency: string }>, kept?: string): string[] {
+  const often = (f: string): number => perYear(f) || 0;
+  const found = Array.from(new Set(ps.map((p) => choiceOf(p.frequency)).concat(kept || ALL))).filter((x) => x !== ALL && x !== UNKNOWN_CHOICE);
+  return [ALL, ...found.sort((a, b) => often(b) - often(a) || a.localeCompare(b)), UNKNOWN_CHOICE];
+}
+/** the payments or ex dates of a type and a frequency */
+export const byPayout = <T extends { type: string; frequency: string }>(xs: readonly T[], type: string, frequency: string): T[] =>
+  xs.filter((x) => (type === ALL || choiceOf(x.type) === type) && (frequency === ALL || choiceOf(x.frequency) === frequency));
 
 /** one month of the bars: the dollars of each status, `usd` their sum */
 export interface MonthSums { month: string; usd: number; received: number; declared: number; estimated: number }

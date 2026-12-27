@@ -324,6 +324,14 @@ export const PRICE_CLOSES = defineTab<PriceCloseRow>('fidelity_price_closes', [
   { key: 'days', as: 'day_offsets', kind: 'json', empty: '[]' },
   { key: 'closes', kind: 'json', empty: '[]' },
 ], (r) => r.symbol);
+// the dividend history of every ticker held or paid (shared/dividend-history.ts, userscript/dividend-history-sync.ts),
+// one row per symbol, rewritten after each run that changed it: the dividends as JSON, newest first, each
+// [ex date, pay date, amount per share, type]
+export interface DividendHistoryRow { symbol: string; dividends: unknown[] }
+export const DIVIDEND_HISTORY = defineTab<DividendHistoryRow>('fidelity_dividend_history', [
+  { key: 'symbol', as: 'symbol_name', kind: 'text' },
+  { key: 'dividends', kind: 'json', empty: '[]' },
+], (r) => r.symbol);
 // Fidelity's own investment results per account and standard period (shared/performance.ts), rewritten after each read:
 // only the numbers the viewer reads (its P&L lines, Total return, dividends and interest)
 export const PERFORMANCE = defineTab<PerfRow>('fidelity_performance', [

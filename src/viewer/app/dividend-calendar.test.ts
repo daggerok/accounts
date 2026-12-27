@@ -92,8 +92,8 @@ test('ex dates: only those of Fidelity inside the period, summed across accounts
   const held = { quantity: 10, dividendAmount: 1, paymentFrequency: 'Quarterly', exDate: '2026-12-28', payDate: '2027-01-15' };
   const own = [pos('AAAA', held), pos('AAAA', { ...held, account: 'X00002222' }), pos('BBBB', { quantity: 1, exDate: '2026-12-29', payDate: '2026-10-01' }), pos('CCCC', { quantity: 5 })];
   expect(exDates(own, '2026-12-01', '2027-11-30')).toEqual([
-    { symbol: 'AAAA', description: 'Demo AAAA', date: '2026-12-28', payDate: '2027-01-15', payout: 20 },
-    { symbol: 'BBBB', description: 'Demo BBBB', date: '2026-12-29', payDate: undefined, payout: undefined },
+    { symbol: 'AAAA', description: 'Demo AAAA', date: '2026-12-28', type: '', frequency: 'Quarterly', payDate: '2027-01-15', payout: 20 },
+    { symbol: 'BBBB', description: 'Demo BBBB', date: '2026-12-29', type: '', frequency: '', payDate: undefined, payout: undefined },
   ]);
   expect(exDates(own, '2027-01-01', '2027-11-30')).toEqual([]);
   const paid = calendarPayments(own, [], numbers, today, '2026-12-01', '2027-04-30');
@@ -116,8 +116,8 @@ test('earliestOffset: the month of the first dividend of the shown accounts, 0 w
 });
 
 test('exOnly: the ex dates of the month no payment carries', () => {
-  const e = (symbol: string, date: string) => ({ symbol, description: '', date });
-  const p = { symbol: 'AAAA', description: '', date: '2026-12-30', usd: 1, status: 'declared' as const, exDate: '2026-12-23' };
+  const e = (symbol: string, date: string) => ({ symbol, description: '', date, type: '', frequency: '' });
+  const p = { symbol: 'AAAA', description: '', date: '2026-12-30', usd: 1, status: 'declared' as const, type: '', frequency: '', exDate: '2026-12-23' };
   expect(exOnly([e('AAAA', '2026-12-23'), e('BBBB', '2026-12-28'), e('BBBB', '2027-01-02')], [p], '2026-12').map((x) => x.symbol)).toEqual(['BBBB']);
 });
 

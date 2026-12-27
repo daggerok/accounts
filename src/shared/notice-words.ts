@@ -84,6 +84,10 @@ const K = {
   realizedWaiting: 'Closed positions: waiting for Fidelity\'s page to request them. Open the Closed positions view in this tab and press Refresh',
   realizedNoToken: 'Closed positions: Fidelity\'s page gave no request token, nothing is read',
   failRealized: 'Closed positions read failed',
+  // the dividend history of the tickers (userscript/dividend-history-sync.ts)
+  payouts: 'Dividend history updated',
+  payoutsTickers: 'Tickers: {n}',
+  failPayouts: 'Dividend history read failed',
   betasFailed: 'Betas update failed',
   found: 'Found: {found} of {held}',
   failedParts: 'Failed: {parts}',
@@ -235,10 +239,12 @@ export const realizedRead = (positions: number, lots: number, left: number, save
   const what = [line(K.realizedOf, { positions, lots })].concat(left > 0 ? [line(K.realizedLeft, { left })] : []);
   return saved ? sheet(...what) : what;
 };
+/** the dividend history of `n` tickers was read */
+export const payoutsRead = (n: number, saved: boolean): Word[] => (saved ? sheet(line(K.payouts), line(K.payoutsTickers, { n })) : [line(K.payouts), line(K.payoutsTickers, { n })]);
 /** the status lines of the closed positions read: no page context caught yet (B), the page gave no request token (C) */
 export const REALIZED_WAITING: Word[] = [line(K.realizedWaiting)];
 export const REALIZED_NO_TOKEN: Word[] = [line(K.realizedNoToken)];
-const FAIL = { positions: K.failPositions, balances: K.failBalances, transactions: K.failTransactions, betas: K.failBetas, ranges: K.failRanges, closes: K.failCloses, page: K.failPage, tax: K.failTax, adp: K.failAdp, performance: K.failPerf, taxSummary: K.failTaxSummary, workforce: K.failWorkforce, realized: K.failRealized } as const;
+const FAIL = { positions: K.failPositions, balances: K.failBalances, transactions: K.failTransactions, betas: K.failBetas, ranges: K.failRanges, closes: K.failCloses, page: K.failPage, tax: K.failTax, adp: K.failAdp, performance: K.failPerf, taxSummary: K.failTaxSummary, workforce: K.failWorkforce, realized: K.failRealized, payouts: K.failPayouts } as const;
 /** a job that threw */
 export const jobFailed = (job: keyof typeof FAIL, err: unknown): Word[] => [line(FAIL[job]), line(K.reason, { error: why(err) })];
 /** Fidelity's page or answers no longer look as this version expects (contract.ts ids) */

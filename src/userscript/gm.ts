@@ -35,6 +35,8 @@ export const CLOSES_KEY = 'accounts.closes';
 export const CLOSES_CHECKED_KEY = 'accounts.closesCheckedAt';
 // the positions closed in a tax year and their lots (shared/realized.ts RealizedStore), written to the sheet from here
 export const REALIZED_KEY = 'accounts.realized';
+// the dividend history of the tickers (shared/dividend-history.ts DividendStore), written to the sheet from here
+export const DIVIDEND_HISTORY_KEY = 'accounts.dividendHistory';
 // Fidelity's tax info of this year (shared/tax.ts TaxStore): which dividends are qualified, read once a day
 export const TAX_KEY = 'accounts.tax';
 export const TAX_YEARS_ASKED_KEY = 'accounts.taxYearsAsked'; // TaxYearsAsked: past years Fidelity had no tax summary of (shared/tax-summary.ts)

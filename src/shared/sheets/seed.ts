@@ -8,18 +8,19 @@ import { mergeDatasets, type Dataset } from '../model';
 import { rowKey, type TxnStore } from '../transactions';
 import { addDays } from '../dates';
 import type { ClosesStore } from '../closes';
+import type { DividendStore } from '../dividend-history';
 import { positionPrint, positionKey, realizedFromRows, type RealizedAccount, type RealizedStore } from '../realized';
 import type { TaxSummary } from '../tax-summary';
 import type { SheetsClient } from './client';
-import { closesFromRows, datasetFromTabs, readSets, txnsFromRows, type DataSet, type SetData } from './sync';
+import { closesFromRows, datasetFromTabs, dividendsFromRows, readSets, txnsFromRows, type DataSet, type SetData } from './sync';
 
 /** the sets whose tabs may hold rows that cannot be read from Fidelity again */
-const SEEDED: readonly DataSet[] = ['summary', 'positions', 'performance', 'taxes', 'transactions', 'closes', 'realized'];
+const SEEDED: readonly DataSet[] = ['summary', 'positions', 'performance', 'taxes', 'transactions', 'closes', 'realized', 'payouts'];
 /** the sets to read back before a write: never written to this spreadsheet by this store (no print of theirs is kept) */
 export const setsToSeed = (sets: readonly DataSet[], prints: Partial<Record<DataSet, string>>): DataSet[] => SEEDED.filter((s) => sets.includes(s) && !prints[s]);
 
 /** a store as the sheet holds it, null when its tabs are empty or not there */
-type SheetStores = Pick<SetData, 'ds' | 'store' | 'closes' | 'realized'>;
+type SheetStores = Pick<SetData, 'ds' | 'store' | 'closes' | 'realized' | 'payouts'>;
 
 /** the sheet's copy of these sets. A missing tab is empty, any other failed read throws: then nothing may be written */
 export async function readStores(client: Pick<SheetsClient, 'readMany'>, sets: readonly DataSet[]): Promise<SheetStores> {
@@ -27,6 +28,7 @@ export async function readStores(client: Pick<SheetsClient, 'readMany'>, sets: r
   // no history: with days in the store the next read of the daily values would ask for one month and not for three years
   const ds = datasetFromTabs(null, { ...tabs, days: undefined });
   const symbols = closesFromRows(tabs.closes ?? []);
+  const payouts = dividendsFromRows(tabs.payouts ?? []);
   const realized = realizedFromRows(tabs.realizedPositions ?? [], tabs.realizedLots ?? [], '');
   return {
     // no read times of the daily jobs: they are due at once
@@ -34,6 +36,8 @@ export async function readStores(client: Pick<SheetsClient, 'readMany'>, sets: r
     store: txnsFromRows(tabs.txns ?? [], tabs.synced ?? []),
     closes: Object.keys(symbols).length ? { version: 1, at: '', symbols, asked: {} } : null,
     realized: Object.keys(realized.years).length ? realized : null,
+    // no read days: every ticker is due again
+    payouts: Object.keys(payouts).length ? { version: 1, at: '', symbols: payouts, read: {}, tried: {} } : null,
   };
 }
 
@@ -87,6 +91,12 @@ export function seedCloses(mine: ClosesStore | null, old: ClosesStore | null): C
   return { ...mine, symbols: { ...old.symbols, ...mine.symbols } };
 }
 
+/** the dividends of the tickers the store lacks */
+export function seedDividends(mine: DividendStore | null, old: DividendStore | null): DividendStore | null {
+  if (!mine || !old) return mine ?? old;
+  return { ...mine, symbols: { ...old.symbols, ...mine.symbols } };
+}
+
 /** the closed positions of the years and accounts the store lacks, and the lots of the same positions not read yet */
 export function seedRealized(mine: RealizedStore | null, old: RealizedStore | null): RealizedStore | null {
   if (!mine || !old) return mine ?? old;
@@ -114,6 +124,7 @@ export const seedStores = (mine: SetData, old: SheetStores): SetData => ({
   store: seedTxns(mine.store, old.store),
   closes: seedCloses(mine.closes ?? null, old.closes ?? null),
   realized: seedRealized(mine.realized ?? null, old.realized ?? null),
+  payouts: seedDividends(mine.payouts ?? null, old.payouts ?? null),
 });
 
 /**

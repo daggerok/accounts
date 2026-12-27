@@ -9,12 +9,14 @@
 // betas = fidelity_betas (shared/beta.ts, a daily run of their own), ranges = fidelity_price_ranges (shared/price-ranges.ts,
 // a daily run of their own), performance = fidelity_performance, taxes = fidelity_tax_summary (shared/tax-summary.ts),
 // closes = fidelity_price_closes (shared/closes.ts, a daily run of its own, plan personal-perf-columns PR 2),
-// realized = fidelity_closed_positions + fidelity_closed_lots (shared/realized.ts, plan closed-positions).
+// realized = fidelity_closed_positions + fidelity_closed_lots (shared/realized.ts, plan closed-positions),
+// payouts = fidelity_dividend_history (shared/dividend-history.ts).
 // Accounts, positions, transactions, betas and ranges are the state now (rewritten), balances_daily is history (upsert by date|account)
 import { perfFromRows, perfRows, type PerfRow } from '../performance';
 import { taxSummaryFromRows, taxSummaryRows, type TaxSummaryRow } from '../tax-summary';
 import type { Betas } from '../beta';
 import { barsOf, cleanSeries, packCloses, type ClosesStore, type SymbolCloses } from '../closes';
+import { fromCells, toCells, type DividendHistory, type DividendStore } from '../dividend-history';
 import { realizedLotRows, realizedPositionRows, type RealizedStore } from '../realized';
 import { cleanEntry, type SymbolCandles } from '../price-candles';
 import { cleanRanges, type SymbolRanges } from '../price-ranges';
@@ -27,18 +29,18 @@ import { statusOf, type ChunkPrint, type SheetsClient } from './client';
 import type { Cell, TabSpec } from './tabs';
 import { planUpsert } from './upsert-rows';
 import { sheetFields } from '../position-fields';
-import { ACCOUNTS, ADP_BALANCES, ADP_DAILY, ADP_TRANSACTIONS, BALANCES, BETAS, CLOSED_LOTS, CLOSED_POSITIONS, PERFORMANCE, POSITIONS, PRICE_CANDLES, PRICE_CLOSES, PRICE_RANGES, RANGE_COLUMNS, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED, UPDATES, WORKFORCE_DEDUCTIONS, WORKFORCE_PAY, WORKFORCE_STATEMENTS, WORKFORCE_W2, type BalanceRow, type BetaRow, type ClosedLotRow, type ClosedPositionRow, type PositionRow, type PriceCandleRow, type PriceCloseRow, type PriceRangeRow, type TxnSyncedRow, type UpdateRow } from './tabs';
+import { ACCOUNTS, ADP_BALANCES, ADP_DAILY, ADP_TRANSACTIONS, BALANCES, BETAS, CLOSED_LOTS, CLOSED_POSITIONS, PERFORMANCE, POSITIONS, PRICE_CANDLES, PRICE_CLOSES, DIVIDEND_HISTORY, type DividendHistoryRow, PRICE_RANGES, RANGE_COLUMNS, TAX_SUMMARY, TRANSACTIONS, TXN_SYNCED, UPDATES, WORKFORCE_DEDUCTIONS, WORKFORCE_PAY, WORKFORCE_STATEMENTS, WORKFORCE_W2, type BalanceRow, type BetaRow, type ClosedLotRow, type ClosedPositionRow, type PositionRow, type PriceCandleRow, type PriceCloseRow, type PriceRangeRow, type TxnSyncedRow, type UpdateRow } from './tabs';
 
 // adp: the ADP 401k history, written from a mykplan tab (owner 2026-11-30); taxes: Fidelity's Tax Info YTD summary
 // (owner 2026-12-03; `tax` is the name of the qualified marks' read time, here.ts); workforce: the ADP pay statements
 // and W-2 list, written from a Workforce tab (owner 2026-12-05); ranges: the price ranges of held funds from Fidelity's
 // price history (owner 2026-12-06); closes: the daily closes of every ticker of the transactions (2026-12-14); realized:
-// the closed positions of a tax year and their lots (2026-12-18), the last set, so the rows of fidelity_updates before it
+// the closed positions of a tax year and their lots (2026-12-18); payouts: the dividend history of the tickers (2026-12-27), the last set, so the rows of fidelity_updates before it
 // never move
-export type DataSet = 'summary' | 'positions' | 'transactions' | 'betas' | 'ranges' | 'adp' | 'performance' | 'taxes' | 'workforce' | 'closes' | 'realized';
-export const DATA_SETS: readonly DataSet[] = ['summary', 'positions', 'transactions', 'betas', 'ranges', 'adp', 'performance', 'taxes', 'workforce', 'closes', 'realized'];
+export type DataSet = 'summary' | 'positions' | 'transactions' | 'betas' | 'ranges' | 'adp' | 'performance' | 'taxes' | 'workforce' | 'closes' | 'realized' | 'payouts';
+export const DATA_SETS: readonly DataSet[] = ['summary', 'positions', 'transactions', 'betas', 'ranges', 'adp', 'performance', 'taxes', 'workforce', 'closes', 'realized', 'payouts'];
 /** what the script holds for the sets: the Fidelity copy, its transactions, the ADP history and the ADP pay */
-export interface SetData { ds: Dataset | null; store: TxnStore | null; adp?: AdpStore | null; workforce?: WorkforceStore | null; closes?: ClosesStore | null; realized?: RealizedStore | null }
+export interface SetData { ds: Dataset | null; store: TxnStore | null; adp?: AdpStore | null; workforce?: WorkforceStore | null; closes?: ClosesStore | null; realized?: RealizedStore | null; payouts?: DividendStore | null }
 /** the tabs each set writes: a set whose tab is gone from the spreadsheet is written again whatever its print says */
 export const SET_TABS: Record<DataSet, string[]> = {
   summary: [ACCOUNTS.name, BALANCES.name],
@@ -52,6 +54,7 @@ export const SET_TABS: Record<DataSet, string[]> = {
   workforce: [WORKFORCE_PAY.name, WORKFORCE_W2.name, WORKFORCE_STATEMENTS.name, WORKFORCE_DEDUCTIONS.name],
   closes: [PRICE_CLOSES.name],
   realized: [CLOSED_POSITIONS.name, CLOSED_LOTS.name],
+  payouts: [DIVIDEND_HISTORY.name],
 };
 
 /** the signal the Fidelity tab leaves after a write: when, and which sets the sheet has new */
@@ -282,6 +285,23 @@ export async function pushRealized(client: SheetsClient, store: RealizedStore, l
   log(`${CLOSED_LOTS.name}: ${l.written} rows`);
 }
 
+/** the dividend history as rows of fidelity_dividend_history, by symbol; the oldest dividends go when a cell would not hold them */
+export const dividendRows = (store: DividendStore): DividendHistoryRow[] => Object.keys(store.symbols).sort().map((symbol) => {
+  const dividends = toCells(store.symbols[symbol]!);
+  while (JSON.stringify(dividends).length > CLOSES_CELL_CHARS) dividends.splice(-20);
+  return { symbol, dividends };
+});
+export function dividendsFromRows(rows: DividendHistoryRow[]): DividendHistory {
+  const out: DividendHistory = {};
+  rows.forEach((r) => { const d = r.symbol ? fromCells(r.dividends) : []; if (d.length) out[r.symbol] = d; });
+  return out;
+}
+/** payouts: one row per ticker with its dividends */
+export async function pushDividendHistory(client: SheetsClient, store: DividendStore, log: Log): Promise<void> {
+  const r = await client.writeAll(DIVIDEND_HISTORY, dividendRows(store));
+  log(`${DIVIDEND_HISTORY.name}: ${r.written} rows`);
+}
+
 /** Fidelity's investment results: one row per account and period */
 export async function pushPerformance(client: SheetsClient, ds: Dataset, log: Log): Promise<void> {
   if (!ds.performance) return;
@@ -345,6 +365,10 @@ export function fingerprint(set: DataSet, data: SetData): string | null {
     if (!data.realized) return null;
     // the years only: the run time (at) is not in them, so a run that brought the same positions and lots writes nothing
     json = JSON.stringify(data.realized.years);
+  } else if (set === 'payouts') {
+    if (!data.payouts || !Object.keys(data.payouts.symbols).length) return null;
+    // the rows only: a weekly read that brought the same dividends writes nothing
+    json = JSON.stringify(dividendRows(data.payouts));
   } else {
     if (!data.store) return null;
     // 'repeats': the tab now holds every transaction, also those that are the same in every column (0.1.31). The mark
@@ -438,7 +462,7 @@ export function changedSets(sheet: Partial<Record<DataSet, string>>, seen: Parti
 }
 
 /** what the viewer reads back for some sets; a set left out stays undefined */
-interface SheetTabs { accounts?: Account[]; positions?: PositionRow[]; days?: BalanceRow[]; txns?: Txn[]; synced?: TxnSyncedRow[]; betas?: BetaRow[]; ranges?: PriceRangeRow[]; candles?: PriceCandleRow[]; adp?: AdpTxn[]; adpBalances?: AdpBalance[]; adpDaily?: AdpBalance[]; performance?: PerfRow[]; taxes?: TaxSummaryRow[]; workforcePay?: PayYear[]; workforceW2?: W2[]; workforceStatements?: PayStatement[]; workforceDeductions?: WorkforceDeductionRow[]; closes?: PriceCloseRow[]; realizedPositions?: ClosedPositionRow[]; realizedLots?: ClosedLotRow[] }
+interface SheetTabs { accounts?: Account[]; positions?: PositionRow[]; days?: BalanceRow[]; txns?: Txn[]; synced?: TxnSyncedRow[]; betas?: BetaRow[]; ranges?: PriceRangeRow[]; candles?: PriceCandleRow[]; adp?: AdpTxn[]; adpBalances?: AdpBalance[]; adpDaily?: AdpBalance[]; performance?: PerfRow[]; taxes?: TaxSummaryRow[]; workforcePay?: PayYear[]; workforceW2?: W2[]; workforceStatements?: PayStatement[]; workforceDeductions?: WorkforceDeductionRow[]; closes?: PriceCloseRow[]; realizedPositions?: ClosedPositionRow[]; realizedLots?: ClosedLotRow[]; payouts?: DividendHistoryRow[] }
 /** the rows of a tab; a tab not created yet (400 "Unable to parse range") reads as empty, other errors surface */
 export async function readTab<T>(client: Pick<SheetsClient, 'readRows'>, spec: TabSpec<T>): Promise<T[]> {
   try {
@@ -465,6 +489,7 @@ export async function readSets(client: Pick<SheetsClient, 'readMany'>, sets: rea
     adp: sets.includes('adp') ? take(ADP_TRANSACTIONS, ADP_BALANCES, ADP_DAILY) : -1,
     closes: sets.includes('closes') ? take(PRICE_CLOSES) : -1,
     realized: sets.includes('realized') ? take(CLOSED_POSITIONS, CLOSED_LOTS) : -1,
+    payouts: sets.includes('payouts') ? take(DIVIDEND_HISTORY) : -1,
   };
   const got = await client.readMany(wanted);
   const out: SheetTabs = {};
@@ -478,6 +503,7 @@ export async function readSets(client: Pick<SheetsClient, 'readMany'>, sets: rea
   if (at.workforce >= 0) { out.workforcePay = got[at.workforce] as PayYear[]; out.workforceW2 = got[at.workforce + 1] as W2[]; out.workforceStatements = got[at.workforce + 2] as PayStatement[]; out.workforceDeductions = got[at.workforce + 3] as WorkforceDeductionRow[]; }
   if (at.closes >= 0) out.closes = got[at.closes] as PriceCloseRow[];
   if (at.realized >= 0) { out.realizedPositions = got[at.realized] as ClosedPositionRow[]; out.realizedLots = got[at.realized + 1] as ClosedLotRow[]; }
+  if (at.payouts >= 0) out.payouts = got[at.payouts] as DividendHistoryRow[];
   if (at.adp >= 0) { out.adp = got[at.adp] as AdpTxn[]; out.adpBalances = got[at.adp + 1] as AdpBalance[]; out.adpDaily = got[at.adp + 2] as AdpBalance[]; }
   return out;
 }
