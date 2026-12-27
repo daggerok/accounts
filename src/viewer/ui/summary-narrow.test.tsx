@@ -2,7 +2,7 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 // The Summary cards on a narrow card (owner 2026-12-27): three periods leave no empty half, an account row keeps its four
-// parts, the narrow sums have whole dollars, and the big movers of a phone show today's change next to the ticker
+// parts, the narrow sums have whole dollars, the big movers of a phone show today's change next to the ticker and the two lists stand side by side from 1024 px
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import type { Position } from '../../shared/model';
@@ -63,4 +63,32 @@ test('big movers: today next to the ticker on a phone, the own order on a wider 
   at(1440);
   await draw(<MoversBig list={[mover]} by="usd" />);
   expect(cells().slice(1)).toEqual(['ALPHA DEMO', '(+1.00%)', '+$5.00']);
+});
+
+test('big movers on a phone: the change keeps the right padding of its head, 12 px before the name', async () => {
+  const { MoversBig } = await import('./Movers');
+  const cell = (i: number): string => document.querySelectorAll('tbody tr > td')[i]!.className;
+  at(390);
+  await draw(<MoversBig list={[mover]} by="pct" />);
+  expect(cell(2)).toContain('pr-2');
+  expect(cell(3)).toContain('pl-1');
+  at(1440);
+  await draw(<MoversBig list={[mover]} by="pct" />);
+  expect(cell(3)).not.toContain('pr-2');
+});
+
+test('big movers lists: one under the other below 1024 px', async () => {
+  const { MoversLists } = await import('./Movers');
+  await draw(<MoversLists top={[mover]} bottom={[mover]} by="pct" />);
+  const grid = q('[data-movers-lists]');
+  expect(grid.className).toContain('lg:grid-cols-2');
+  expect(grid.className).not.toContain('md:grid-cols-2');
+});
+
+test('turned span table: whole dollars for a narrow card, a missing value and an own cell stay as they are', async () => {
+  const { SpanTable } = await import('./SpanTable');
+  await draw(<SpanTable name="demo" turn whole spans={[{ k: 'a', name: 'MTD' }, { k: 'b', name: 'All' }]} rows={[{ k: 'r', name: 'Roth', values: [null, 12000.4] }, { k: 'c', name: 'Own', values: [1, 2], cell: (v) => `own ${v}` }]} />);
+  const narrow = Array.from(document.querySelectorAll('[data-demo-narrow] tbody tr')).map((tr) => Array.from(tr.querySelectorAll('td')).slice(1).map((td) => td.textContent));
+  expect(narrow).toEqual([['--', 'own 1'], ['$12,000$12,000.40', 'own 2']]);
+  expect(q('[data-demo] tbody td:last-child').textContent).toBe('$12,000.40');
 });

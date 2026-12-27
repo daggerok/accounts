@@ -14,14 +14,16 @@ import { TickerButton } from './TickerButton';
 // 2026-11-24): tickers, names and values ("$ (%)" as one column) each aligned; the lists share one table so the top and
 // the bottom line up too. The $ and the (%) are two columns, each right-aligned, the one the movers are sorted by last
 // (owner 2026-12-17: "if we sort by $ then ... (+1.25%) +$12.30")
-// `nameLast`: the big table of a phone, where today's change stands next to the ticker and the name is behind a swipe
+// `nameLast`: the big table of a phone, where today's change stands next to the ticker and the name is behind a swipe. The
+// change is then no last cell: it keeps the head's right padding, so "Today's" ends over the numbers, and the two paddings
+// make the 12 px before the name
 const MoverRow = ({ p, at, by, nameLast = false }: { p: Position; at: 'card' | 'big'; by: 'pct' | 'usd'; nameLast?: boolean }) => {
-  const name = <td className={`w-full max-w-0 truncate py-1 align-baseline text-xs text-muted ${nameLast ? 'pl-3' : ''}`} title={p.description}>{p.description}</td>;
+  const name = <td className={`w-full max-w-0 truncate py-1 align-baseline text-xs text-muted ${nameLast ? 'pl-1' : ''}`} title={p.description}>{p.description}</td>;
   return (
   <tr data-fit-row data-row-key={p.symbol} style={{ viewTransitionName: `mv-${at}-${p.symbol.replace(/\W/g, '_')}` } as React.CSSProperties}>
     <td className="whitespace-nowrap py-1 pr-2 align-baseline font-semibold"><TickerButton symbol={p.symbol} p={p} /></td>
     {!nameLast && name}
-    <GainLossParts as="td" usd={p.todayGl} pct={p.todayGlPct} last={by} classes={['py-1 pl-3 align-baseline', 'py-1 pl-1 align-baseline']} />
+    <GainLossParts as="td" usd={p.todayGl} pct={p.todayGlPct} last={by} classes={['py-1 pl-3 align-baseline', `py-1 pl-1 align-baseline ${nameLast ? 'pr-2' : ''}`]} />
     {nameLast && name}
   </tr>
   );
@@ -37,6 +39,19 @@ export function Movers({ lists, at, by }: { lists: Position[][]; at: 'card' | 'b
         </tbody>
       ))}
     </table>
+  );
+}
+
+/**
+ * The two lists of the big movers window: side by side only from 1024 px (owner 2026-12-27: a tablet held upright cut the
+ * last digits, a half of it has 357 px for a table of 364), one under the other below that
+ */
+export function MoversLists({ top, bottom, by }: { top: Position[]; bottom: Position[]; by: 'pct' | 'usd' }) {
+  return (
+    <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)]" data-movers-lists>
+      <div className="flex min-h-0 flex-col"><h3 className="mb-1 text-sm font-semibold gain">{t('Top')}</h3><MoversBig list={top} by={by} pin="left" /></div>
+      <div className="flex min-h-0 flex-col"><h3 className="mb-1 text-sm font-semibold loss">{t('Bottom')}</h3><MoversBig list={bottom} by={by} pin="right" /></div>
+    </div>
   );
 }
 

@@ -27,7 +27,7 @@ import { Card } from './Card';
 import { Placed, SummaryColumns } from './SummaryColumns';
 import { TrCheck } from './TrCheck';
 import { showTrCheck } from '../app/tr-check';
-import { Movers, MoversBig } from './Movers';
+import { Movers, MoversLists } from './Movers';
 import { AllocationCard } from './AllocationCard';
 import { EarningsRows } from './EarningsRows';
 import { DividendsTable } from './DividendsTable';
@@ -185,7 +185,7 @@ export const Summary = memoWords(function Summary({ ds, accounts, title, titleHi
         lead={<HeadGroup place="middle" phone="share" name="movers-of"><KindFilter value={pr.moversOf} label={t('Movers of')} onChange={(v) => animate(() => setPrefs({ moversOf: v }))} /></HeadGroup>}
         tools={<Toggle value={pr.moversBy} label={t('Sort movers by')} a={{ value: 'pct', text: '%', title: t('Movers by %') }} b={{ value: 'usd', text: '$', title: t('Movers by $') }}
           onChange={(v) => animate(() => setPrefs({ moversBy: v }))} />} expand={(
-        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-2 md:grid-rows-[minmax(0,1fr)]"><div className="flex min-h-0 flex-col"><h3 className="mb-1 text-sm font-semibold gain">{t('Top')}</h3><MoversBig list={mBig.top} by={pr.moversBy} pin="left" /></div><div className="flex min-h-0 flex-col"><h3 className="mb-1 text-sm font-semibold loss">{t('Bottom')}</h3><MoversBig list={mBig.bottom} by={pr.moversBy} pin="right" /></div></div>
+        <MoversLists top={mBig.top} bottom={mBig.bottom} by={pr.moversBy} />
       )}>
         <div ref={moversBox}>{m.top.length || m.bottom.length ? <Movers lists={[m.top, m.bottom]} at="card" by={pr.moversBy} /> : <Empty text={t('No price changes yet today')} />}</div>
       </Card></Placed>
