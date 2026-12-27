@@ -3,7 +3,8 @@
 import { expect, test } from 'bun:test';
 import { combine, periodGain, type Period } from '../../shared/history';
 import type { Txn } from '../../shared/transactions';
-import { fidelityFacts, fidelityFlows, fidelityPnl, headPeriods, isFlow, isShareTransfer, paidIn, returnFacts, estimateFacts, periodPnl } from './pnl';
+import { isFlow, isShareTransfer } from './invested';
+import { fidelityFacts, fidelityFlows, fidelityPnl, headPeriods, paidIn, returnFacts, estimateFacts, periodPnl } from './pnl';
 
 const ALL: Period[] = ['1D', 'MTD', '1M', '3M', '10M', 'YTD', '11M', '1Y', '2Y', 'All'];
 

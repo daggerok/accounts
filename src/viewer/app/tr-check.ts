@@ -9,7 +9,8 @@ import type { Account, Dataset, Position } from '../../shared/model';
 import type { Txn } from '../../shared/transactions';
 import { coversPeriod, periodGain, type History, type Point } from '../../shared/history';
 import { perfChange, perfOf, type Performance, type PerfPeriod } from '../../shared/performance';
-import { isFlow, type Flow } from './pnl';
+import { isFlow } from './invested';
+import type { Flow } from './pnl';
 import { trDq, trKey, trLedger, trRowKind, trSplitFactor, trSplits, trSymbol, type CloseOn } from './total-return';
 
 export type TrCheckSpan = 'All' | 'YTD' | '1Y' | '1Q' | '1M';

@@ -7,6 +7,7 @@
 import { periodGain, type History, type Period, type Point } from '../../shared/history';
 import { incomeReceived, type Txn, type TxnStore } from '../../shared/transactions';
 import { perfChange, perfOf, type Performance, type PerfPeriod } from '../../shared/performance';
+import { moneyMoves, type Move } from './invested';
 
 export type Flow = { date: string; net: number };
 
@@ -20,50 +21,10 @@ export function headPeriods(chosen: Period, available: readonly Period[]): Perio
   return wanted.sort((a, b) => available.indexOf(b) - available.indexOf(a));
 }
 
-/**
- * Money in or out, not a result: an electronic funds transfer (X2/DP), a transfer of cash between accounts (X1/OC TFR),
- * an IRA contribution for this year or the last (IA/OC CYC, PYC; seen on the owner's IRAs 2026-11-30, missed at first:
- * "these numbers are logically incorrect")
- */
-export const isFlow = (t: Pick<Txn, 'cat' | 'sub' | 'mnemonic' | 'cancelled'>): boolean =>
-  !t.cancelled && ((t.cat === 'X2' && t.sub === 'DP') || (t.cat === 'X1' && t.sub === 'OC' && t.mnemonic === 'TFR')
-    || (t.cat === 'IA' && t.sub === 'OC' && (t.mnemonic === 'CYC' || t.mnemonic === 'PYC')));
-
-/**
- * Shares moved in or out with no cash (ZZ/BY or ZZ/SL TFR, "TRANSFERRED FROM ..." from another broker): the row carries
- * no dollars, so their value is the day's balance change less the cash flows of that day (the market's move of that one
- * day stays in it)
- */
-export const isShareTransfer = (t: Pick<Txn, 'cat' | 'sub' | 'mnemonic' | 'cancelled' | 'net' | 'qty'>): boolean =>
-  !t.cancelled && t.cat === 'ZZ' && (t.sub === 'BY' || t.sub === 'SL') && t.mnemonic === 'TFR' && t.net === 0 && t.qty !== 0;
-
-/**
- * The money that came into or left the shown Fidelity accounts: each account's first daily value is its opening (the
- * balance it started with, put in from outside), then its deposits and transfers after that day. A transfer between two
- * shown accounts cancels out; an account shown alone counts it as money in or out
- */
-export function fidelityFlows(history: History | undefined, accounts: readonly string[], rows: readonly Txn[]): Flow[] {
-  const out: Flow[] = [];
-  accounts.forEach((n) => {
-    const h = history?.[n];
-    const p = h?.[0];
-    if (!h || !p) return;
-    out.push({ date: p.date, net: p.value });
-    const mine = rows.filter((t) => t.account === n && t.date > p.date);
-    const cash = mine.filter(isFlow);
-    cash.forEach((t) => out.push({ date: t.date, net: t.net }));
-    // each day shares came in or went out: the balance change of that day less its cash flows
-    Array.from(new Set(mine.filter(isShareTransfer).map((t) => t.date))).sort().forEach((day) => {
-      const i = h.findIndex((q) => q.date >= day);
-      if (i <= 0) return;
-      const prev = h[i - 1]!;
-      const at = h[i]!;
-      const moved = cash.filter((t) => t.date > prev.date && t.date <= at.date).reduce((s, t) => s + t.net, 0);
-      out.push({ date: at.date, net: Math.round((at.value - prev.value - moved) * 100) / 100 });
-    });
-  });
-  return out;
-}
+/** the moves of money (app/invested.ts) as the flows a P&L sets aside: one rule, two readers */
+export const flowsOf = (moves: readonly Move[]): Flow[] => moves.map((m) => ({ date: m.date, net: m.amount }));
+/** the money that came into or left the shown Fidelity accounts (app/invested.ts moneyMoves) */
+export const fidelityFlows = (history: History | undefined, accounts: readonly string[], rows: readonly Txn[]): Flow[] => flowsOf(moneyMoves(history, accounts, rows));
 
 /** the facts beside the balance: Total return (all-time P&L), Dividends (paid in), Growth (the rest) */
 export function returnFacts(total: { change: number; pct: number | null } | null, dividends: number | null): { total: number | null; pct: number | null; dividends: number | null; growth: number | null } {

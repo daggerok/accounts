@@ -11,6 +11,7 @@ import type { Slice } from '../app/derive';
 import { lang, t } from '../app/i18n';
 import { flowsRead, noTxnsText } from '../app/growth';
 import { fidelityFlows } from '../app/pnl';
+import { InvestedValue } from './InvestedValue';
 import { pulseKey, type PulseMark } from '../app/pulse';
 import { mergeSeries, periodChange, sumUsd, type Series } from '../app/series';
 import { spanBounds } from '../app/spans';
@@ -139,8 +140,9 @@ export const CombinedSummary = memoWords(function CombinedSummary({ ds, accounts
           <ChangeRow usd={day.today} pct={day.todayPct} text={t('Today')} />
         </>}
         facts={<>
+          {/* Invested first, with its percent, as on Fidelity (owner 2026-12-11) */}
+          <FactRow name={t('Invested')} hint={`${t('Fidelity: deposits minus withdrawals; the 401k: contributions, rollovers minus withdrawals')}. ${t('In brackets: how far the balance now is above (green) or below (red) it, the same percent as Total return has. Example: $800 put in and $860 now is +7.50%')}`}><InvestedValue amount={head?.invested ?? null} estimated={false} pct={head?.totalPct ?? null} /></FactRow>
           <ReturnFacts facts={head ? { total: head.total, pct: head.totalPct, dividends: head.incomeKnown ? head.dividends : null, growth: head.incomeKnown ? head.growth : null } : { total: null, pct: null, dividends: null, growth: null }} />
-          <FactRow name={t('Invested')} hint={t('Fidelity: deposits minus withdrawals; the 401k: contributions, rollovers minus withdrawals')}>{usd(head?.invested)}</FactRow>
         </>}
         how={<>
           <p><b>{t('Balance')}</b> = {t('Σ Fidelity balances + the 401k')} = {usd(f.balance)} + {usd(k.balance)} = {usd(head?.balance)}</p>

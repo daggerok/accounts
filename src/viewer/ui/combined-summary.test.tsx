@@ -70,6 +70,12 @@ test('a mix: Combined first with every check passing, then Fidelity only and the
   expect(cards).toEqual(['mix-balance', 'mix-accounts', 'mix-pnl', 'mix-income', 'mix-put-in', 'mix-allocation']);
   // every check the page does on its own numbers holds
   expect(document.querySelectorAll('[data-check="fail"]').length).toBe(0);
+  // Invested first, its percent the same as Total return's (owner 2026-12-11)
+  const mixRows = Array.from(document.querySelectorAll('[data-balance-head="mix"] [data-balance-facts] tr'));
+  expect(mixRows.map((r) => r.children[0]!.textContent)).toEqual(['Invested', 'Total return', 'Growth', 'Dividends']);
+  const [inv, ret] = mixRows.map((r) => r.children[1]!.textContent!) as [string, string];
+  expect(inv).toMatch(/^\$[\d,]+\.\d\d \([+-]?\d+\.\d\d%\)$/);
+  expect(inv.slice(inv.indexOf('('))).toBe(ret.slice(ret.indexOf('(')));
   expect(document.querySelectorAll('[data-check="ok"]').length).toBeGreaterThanOrEqual(5);
   expect(document.querySelectorAll('[data-how]').length).toBe(6);
   // the Accounts card: the two accounts and the 401k as a row, the total = 1525.50 + 800 + 176
