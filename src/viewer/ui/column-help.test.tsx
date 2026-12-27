@@ -103,3 +103,31 @@ test('the ⓘ of SEC yield opens the Guide searched for SEC yield, its entry mar
   await act(async () => { root.unmount(); });
   guideState.set({ open: false, query: '', target: '', jump: 0 });
 });
+
+test('a touch screen: the first tap on the ⓘ shows the explanation, the second opens the Guide; another ⓘ or a press elsewhere closes it', async () => {
+  const real = window.matchMedia;
+  (window as { matchMedia: unknown }).matchMedia = (q: string) => ({ matches: q === '(hover: none)', media: q, addEventListener() {}, removeEventListener() {} });
+  const { act, root, guideState } = await mount();
+  const info = (key: string) => document.querySelector<HTMLButtonElement>(`[data-guide-link="positions:${key}"]`)!;
+  const press = (el: Element) => act(async () => { el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })); (el as HTMLElement).click(); });
+  try {
+    await press(info('secYield'));
+    expect(guideState.get().open).toBe(false);
+    expect(tip()!.textContent).toStartWith('SEC yield');
+    expect(tip()!.textContent).toEndWith('Tap ⓘ again to open it in the Guide');
+    expect(tip()!.className.split(' ')).not.toContain('pointer-events-none');
+    await press(info('currentValue'));
+    expect(document.querySelectorAll('[data-column-tip]').length).toBe(1);
+    expect(tip()!.textContent).not.toStartWith('SEC yield');
+    await press(document.body);
+    expect(tip()).toBeNull();
+    await press(info('secYield'));
+    await press(info('secYield'));
+    expect(guideState.get().open).toBe(true);
+    expect(tip()).toBeNull();
+  } finally {
+    (window as { matchMedia: unknown }).matchMedia = real;
+    await act(async () => { root.unmount(); });
+    guideState.set({ open: false, query: '', target: '', jump: 0 });
+  }
+});
