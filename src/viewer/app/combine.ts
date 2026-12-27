@@ -3,7 +3,7 @@
 // correct"; Fidelity first, then ADP mykplan; where data can be combined a Combined view, below it what cannot). Every
 // dollar is summed from cents, every percent is worked out again from the summed dollars, never an average of percents;
 // two different things are never summed (Fidelity's cost basis is the cost of the positions held, the 401k's is the money
-// put in: the combined card shows Money put in instead). Pure: the UI uses it once the 401k joins the tree
+// put in: the combined card shows Invested instead). Pure: the UI uses it once the 401k joins the tree
 import type { Shelter } from '../../shared/tax';
 import type { Slice } from './derive';
 import { sumUsd } from './series';
@@ -11,8 +11,8 @@ import { sumUsd } from './series';
 const pctOf = (part: number, whole: number): number | null => (whole > 0 ? (part / whole) * 100 : null);
 
 /** one source (or account) of the balance: `today` null where the source has no daily price (the 401k: priced once a day after the close) */
-interface BalancePart { balance: number; putIn: number; dividends: number; today: number | null }
-export interface CombinedTotals { balance: number; putIn: number; dividends: number; total: number; totalPct: number | null; growth: number; today: number; todayPct: number | null }
+interface BalancePart { balance: number; invested: number; dividends: number; today: number | null }
+export interface CombinedTotals { balance: number; invested: number; dividends: number; total: number; totalPct: number | null; growth: number; today: number; todayPct: number | null }
 
 /**
  * The head of the combined Balance card: balance, money put in and dividends summed; Total return = balance - money put
@@ -21,11 +21,11 @@ export interface CombinedTotals { balance: number; putIn: number; dividends: num
  */
 export function combinedTotals(parts: readonly BalancePart[]): CombinedTotals {
   const balance = sumUsd(parts.map((p) => p.balance));
-  const putIn = sumUsd(parts.map((p) => p.putIn));
+  const invested = sumUsd(parts.map((p) => p.invested));
   const dividends = sumUsd(parts.map((p) => p.dividends));
-  const total = sumUsd([balance, -putIn]);
+  const total = sumUsd([balance, -invested]);
   const today = sumUsd(parts.map((p) => p.today ?? 0));
-  return { balance, putIn, dividends, total, totalPct: pctOf(total, putIn), growth: sumUsd([total, -dividends]), today, todayPct: pctOf(today, balance - today) };
+  return { balance, invested, dividends, total, totalPct: pctOf(total, invested), growth: sumUsd([total, -dividends]), today, todayPct: pctOf(today, balance - today) };
 }
 
 /**
@@ -37,11 +37,11 @@ export function combinedTotals(parts: readonly BalancePart[]): CombinedTotals {
 export const PNL_KINDS = ['interest', 'dividends', 'ordinary', 'qualified', 'earnings', 'realized', 'shortTerm', 'longTerm', 'unrealized'] as const;
 export type PnlKind = (typeof PNL_KINDS)[number];
 /** a column of the table: Investment, Retirement, the 401k...; a kind the source does not have is left out (shown "--", counted as $0) */
-export interface PnlColumn { id: string; kinds: Partial<Record<PnlKind, number>>; putIn: number }
+export interface PnlColumn { id: string; kinds: Partial<Record<PnlKind, number>>; invested: number }
 interface PnlByKind {
   rows: Array<{ kind: PnlKind; cells: Array<number | null>; total: number }>;
-  columns: Array<{ id: string; total: number; putIn: number; pct: number | null }>;
-  total: number; putIn: number; pct: number | null;
+  columns: Array<{ id: string; total: number; invested: number; pct: number | null }>;
+  total: number; invested: number; pct: number | null;
 }
 
 /**
@@ -53,10 +53,10 @@ export function pnlByKind(columns: readonly PnlColumn[]): PnlByKind {
     const cells = columns.map((c) => (c.kinds[kind] === undefined ? null : c.kinds[kind]!));
     return { kind, cells, total: sumUsd(cells.map((v) => v ?? 0)) };
   });
-  const cols = columns.map((c, i) => { const total = sumUsd(rows.map((r) => r.cells[i] ?? 0)); return { id: c.id, total, putIn: c.putIn, pct: pctOf(total, c.putIn) }; });
+  const cols = columns.map((c, i) => { const total = sumUsd(rows.map((r) => r.cells[i] ?? 0)); return { id: c.id, total, invested: c.invested, pct: pctOf(total, c.invested) }; });
   const total = sumUsd(cols.map((c) => c.total));
-  const putIn = sumUsd(cols.map((c) => c.putIn));
-  return { rows, columns: cols, total, putIn, pct: pctOf(total, putIn) };
+  const invested = sumUsd(cols.map((c) => c.invested));
+  return { rows, columns: cols, total, invested, pct: pctOf(total, invested) };
 }
 
 /** what a Fidelity account received in a window, by kind */
@@ -110,7 +110,7 @@ export function cut(amount: number, shares: Readonly<Record<string, number>>): A
 }
 
 /** the balances by how they are taxed later: the Fidelity accounts by shelter, the 401k by the money each of its sources put in */
-interface TaxTreatmentInput { taxable: number; roth: number; deferred: number; k401?: { balance: number; putIn: { roth: number; pretax: number; employer: number } } }
+interface TaxTreatmentInput { taxable: number; roth: number; deferred: number; k401?: { balance: number; invested: { roth: number; pretax: number; employer: number } } }
 const TAX_TREATMENT_WORDS = { taxable: 'Taxable', free: 'Tax-free', deferred: 'Tax-deferred' };
 
 /**
@@ -119,6 +119,6 @@ const TAX_TREATMENT_WORDS = { taxable: 'Taxable', free: 'Tax-free', deferred: 'T
  * its own Tax allocation card cuts it: by the money each source put in, the last part takes the rounding
  */
 export function taxTreatment(v: TaxTreatmentInput, words = TAX_TREATMENT_WORDS): Slice[] {
-  const k = v.k401 ? Object.fromEntries(cut(v.k401.balance, v.k401.putIn)) as Record<'roth' | 'pretax' | 'employer', number> : { roth: 0, pretax: 0, employer: 0 };
+  const k = v.k401 ? Object.fromEntries(cut(v.k401.balance, v.k401.invested)) as Record<'roth' | 'pretax' | 'employer', number> : { roth: 0, pretax: 0, employer: 0 };
   return slicesOf([[words.taxable, v.taxable], [words.free, sumUsd([v.roth, k.roth])], [words.deferred, sumUsd([v.deferred, k.pretax, k.employer])]]);
 }

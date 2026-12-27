@@ -73,12 +73,12 @@ export const AdpSummary = memoWords(function AdpSummary({ store, hidden, today, 
   // the money that came in or left (contributions, rollovers, withdrawals) up to the last balance: the gain sets it
   // aside, for the period line and the total alike (owner 2026-11-30: "yes, do it for adp, so we will see right logic")
   const flows = useMemo(() => adpFlows(store.rows), [store]);
-  const putIn = flows.reduce((sum, f) => (f.date <= asOf ? sum + f.net : sum), 0);
-  const gain = Math.round((value - putIn) * 100) / 100;
+  const invested = flows.reduce((sum, f) => (f.date <= asOf ? sum + f.net : sum), 0);
+  const gain = Math.round((value - invested) * 100) / 100;
   // Total return = everything earned (the money put in set aside), Dividends = the fund's dividends and earnings of the
   // whole plan, Growth = the rest (app/pnl.ts), as on Fidelity Summary
   const dividends = useMemo(() => adpIn(store.rows, '0000-01-01', '9999-12-31').dividends, [store]);
-  const facts = returnFacts(read ? { change: gain, pct: putIn > 0 ? (gain / putIn) * 100 : null } : null, dividends);
+  const facts = returnFacts(read ? { change: gain, pct: invested > 0 ? (gain / invested) * 100 : null } : null, dividends);
   const noBalance = t('The balance comes with the next read on mykplan');
   // each card glows when a new read of the 401k changed its numbers (app/pulse.ts)
   const mark = (...parts: unknown[]): PulseMark => ({ key: pulseKey(...parts), version: store.at, site: 'adp' });
@@ -117,7 +117,7 @@ export const AdpSummary = memoWords(function AdpSummary({ store, hidden, today, 
         lines={<PnlRows series={series} of="adpPeriod" flows={flows} />}
         facts={<>
           <ReturnFacts facts={facts} />
-          <FactRow name={t('Cost basis')} hint={t('Contributions, rollovers and withdrawals up to the last balance')}>{usd(putIn)}</FactRow>
+          <FactRow name={t('Cost basis')} hint={t('Contributions, rollovers and withdrawals up to the last balance')}>{usd(invested)}</FactRow>
         </>} />
       </div>}
 
