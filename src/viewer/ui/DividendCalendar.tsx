@@ -11,15 +11,19 @@ import { pct, siteDate, usd } from '../app/format';
 import { lang, t } from '../app/i18n';
 import { prefs, setPrefs } from '../app/prefs';
 import { animate } from './animate';
+import { BAR, EDGE, EX_MARK, statusName } from './calendarLook';
 import { Card } from './Card';
 import { CardRow, PAGE_END } from './CardRow';
+import { CompactMonth } from './CompactMonth';
 import { DataTable, type DataColumn } from './DataTable';
 import { DivStat } from './DivStat';
 import { Empty } from './Empty';
+import { ExList } from './ExList';
 import { MonthBars } from './MonthBars';
 import { Pills } from './Pills';
 import { Stepper } from './Stepper';
 import { TickerButton } from './TickerButton';
+import { PHONE_QUERY, useMedia } from './useMedia';
 import { usePrefs, useStore } from './useStore';
 import { useTypedTable } from './useTypedTable';
 import { memoWords, useMemoWords } from './memoWords';
@@ -32,13 +36,7 @@ type View = (typeof VIEWS)[number];
 const FILTERS = ['all', ...STATUSES] as const;
 type Filter = (typeof FILTERS)[number];
 const viewName = (v: View): string => (v === 'calendar' ? t('Calendar') : t('List'));
-const statusName = (s: Status): string => (s === 'received' ? t('Received') : s === 'declared' ? t('Declared') : t('Estimated'));
 const filterName = (f: Filter): string => (f === 'all' ? t('All') : statusName(f));
-// a status keeps one look in the bars, the tiles and the list: received grey, declared the brand colour, estimated the brand colour lighter
-const BAR: Record<Status, string> = { received: 'bg-slate-400 dark:bg-slate-500', declared: 'bg-brand', estimated: 'bg-brand/40' };
-const EDGE: Record<Status, string> = { received: 'border-slate-400 dark:border-slate-500', declared: 'border-brand', estimated: 'border-brand/40' };
-// an ex-dividend date is not a payment: no fill, a dashed frame all round
-const EX_MARK = 'border border-dashed border-brand';
 const LEGEND = (): { key: string; swatch: string; name: string }[] => [...STATUSES.map((s) => ({ key: s, swatch: BAR[s], name: statusName(s) })), { key: 'ex', swatch: EX_MARK, name: t('Ex-date') }];
 const exTip = (e: ExDate): string => [e.description || e.symbol, `${t('Ex-date')}: ${siteDate(e.date)}`, e.payDate ? `${t('Pay date')}: ${siteDate(e.payDate)}` : '', e.payout !== undefined ? `${t('Payout')}: ${usd(e.payout)}` : ''].filter(Boolean).join('\n');
 const monthLabel = (month: string, l: string): string => new Intl.DateTimeFormat(l, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T00:00:00Z`));
@@ -59,23 +57,6 @@ function PaymentList({ rows }: { rows: CalPayment[] }) {
   const language = useStore(lang);
   const cols = useMemoWords(() => LIST_COLS(), [language]);
   return <DataTable name="cal-list" cols={cols} table={useTypedTable(cols, rows, null, 'calendar')} keyOf={(p) => `${p.date}${p.symbol}${p.status}`} />;
-}
-
-/** the List view's ex dates no payment of the month carries, so a month with ex dates alone still shows them */
-function ExList({ rows }: { rows: ExDate[] }) {
-  return (
-    <div data-cal-ex-list>
-      <h3 className="text-sm font-semibold">{t('Ex-dates')}</h3>
-      <ul className="flex flex-col divide-y divide-slate-100 text-sm dark:divide-slate-800">
-        {rows.map((e) => (
-          <li key={`${e.symbol}${e.date}`} className="flex items-center justify-between gap-3 py-1.5" data-ex={e.symbol}>
-            <div className="min-w-0"><div><span className="num mr-2">{e.date}</span><span className="font-semibold"><TickerButton symbol={e.symbol} /></span></div><div className="truncate text-xs text-muted">{e.description}</div></div>
-            <div className="flex-none text-right">{e.payout !== undefined && <div className="num font-medium">{usd(e.payout)}</div>}{e.payDate && <div className="text-xs text-muted">{t('pay date {date}', { date: siteDate(e.payDate) })}</div>}</div>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
 }
 
 /** the ticker and the name on top of a tile of a day */
@@ -109,6 +90,7 @@ function Tile({ p }: { p: CalPayment }) {
 
 export const DividendCalendar = memoWords(function DividendCalendar({ ds, accounts, store, today }: { ds: Dataset; accounts: Account[]; store: TxnStore | null; today: string }) {
   const language = useStore(lang);
+  const phone = useMedia(PHONE_QUERY);
   const pr = usePrefs('allocTab');
   const save = (key: string) => (v: string) => animate(() => setPrefs({ allocTab: { ...prefs.get().allocTab, [key]: v } }));
   const view = pickTab(VIEWS, pr.allocTab['cal-view']) as View;
@@ -169,7 +151,9 @@ export const DividendCalendar = memoWords(function DividendCalendar({ ds, accoun
       <Card id="cal-month" titleHint={t('One month of the calendar: as days with a tile per payment and a dashed tile per ex-date, or as a list. The arrows step the month, back to the first dividend of the history; past months show only what was received')} title={monthLabel(month, language)}
         lead={<Stepper name="cal-month" label={<span className="num">{usd(total(monthPayments))}</span>} onStep={step} canBack={stepMonth(month, -1, today, offset, min).month !== month} canNext={stepMonth(month, 1, today, offset, min).month !== month} />}
         tools={<Pills items={VIEWS} value={view} label={t('Show')} labelOf={viewName} onChange={save('cal-view')} />}>
-        {view === 'calendar' ? (
+        {view === 'calendar' && phone ? (
+          <CompactMonth key={month} month={month} today={today} grid={grid} names={names} days={days} exByDay={exByDay} />
+        ) : view === 'calendar' ? (
           <div className="overflow-x-auto"><div className="min-w-[44rem]" data-cal-grid>
             <div className="grid grid-cols-7 gap-1 pb-1 text-xs text-muted">{names.map((n) => <div key={n} className="px-1">{n}</div>)}</div>
             <div className="grid grid-cols-7 gap-1">
