@@ -133,7 +133,7 @@ export const GrowthAnalytics = memoWords(function GrowthAnalytics({ ds, accounts
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
               <DivStat name="value" label={t('Value')} value={usd(shownValue[shownValue.length - 1]!.value)} />
               <DivStat name="invested" label={t('Invested')} value={usd(shownInvested[shownInvested.length - 1]!.value)} />
-              <DivStat name="result" label={t('Gain')} value={<GainLoss usd={gain} pct={gainPct(gain, shownInvested[shownInvested.length - 1]?.value)} />} />
+              <DivStat name="result" label={t('Gain')} className="min-w-0 sm:text-right" value={<GainLoss usd={gain} pct={gainPct(gain, shownInvested[shownInvested.length - 1]?.value)} />} />
             </div>
             <TwoLines main={shownValue} other={shownInvested} name="growth-value" />
             <LineLegend main={t('Value')} other={t('Invested')} />
