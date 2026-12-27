@@ -2,11 +2,11 @@
 // The daily closes of every ticker of the transactions, once a day (plan personal-perf-columns PR 2, owner answer Q4 a;
 // shared/closes.ts has the rules). READ ONLY: the same GET of the quote pages' price chart the ranges use
 // (`closesRequest` is `rangesRequest`, shared/chart.ts `chartAllowed`), 5 symbols a request, through GM_xmlhttpRequest
-// with the owner's session; no new address, no new @connect. A symbol is read in full from 10 days before its first row
-// once, then topped up from its last stored close; a top-up that finds the overlap changed (a split adjusted the closes)
+// with the owner's session; no new address, no new @connect. A symbol is read in full once, from 10 days before its first row
+// (a held one from at least 300 days back, shared/closes.ts), then topped up from its last stored close; a top-up that finds the overlap changed (a split adjusted the closes)
 // reads that symbol in full again in the same run. A batch that fails keeps what is stored
 import { chartUrl, parseChart, parseJsonp } from '../shared/chart';
-import { CLOSES_SLACK_DAYS, adjusted, closesPlan, mergeCloses, packCloses, type ClosesStore, type SymbolCloses, type Tracked } from '../shared/closes';
+import { CLOSES_SLACK_DAYS, adjusted, closesPlan, coveredSince, mergeCloses, packCloses, type ClosesStore, type SymbolCloses, type Tracked } from '../shared/closes';
 import type { Finding } from '../shared/contract';
 import { addDays, nyDay } from '../shared/dates';
 import { RANGES_BATCH, rangesRequest, type RangesRequest } from './ranges-sync';
@@ -68,7 +68,7 @@ export async function readCloses(store: ClosesStore | null, tracked: readonly Tr
   }
   for (const batch of chunks(plan.full.concat(again), RANGES_BATCH)) {
     await ask(batch, earliest(batch.map((t) => t.from)), (t, fresh) => {
-      symbols[t.symbol] = fresh;
+      symbols[t.symbol] = coveredSince(fresh, t.from);
       delete asked[t.symbol];
       got.add(t.symbol);
     });

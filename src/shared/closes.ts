@@ -11,7 +11,8 @@ import { addDays, dayNumber } from './dates';
 import type { Position } from './model';
 import type { Txn } from './transactions';
 
-/** one symbol: `days` are offsets in calendar days from `from`, ascending; closes rounded to 4 decimals */
+/** one symbol: `days` are offsets in calendar days from `from`, ascending; closes rounded to 4 decimals. `from` is the day
+ *  of the first bar, or the earlier day a full read asked from when Fidelity has no bars that old (`coveredSince`) */
 export interface SymbolCloses { from: string; asOf: string; days: number[]; closes: number[] }
 /** asked: symbol -> the day Fidelity last had no bars for it */
 export interface ClosesStore { version: 1; at: string; symbols: Record<string, SymbolCloses>; asked: Record<string, string> }
@@ -20,6 +21,9 @@ export interface ClosesStore { version: 1; at: string; symbols: Record<string, S
 export const CLOSES_ASK_AGAIN_DAYS = 7;
 /** a tracked symbol starts this many days before its first row and, sold, ends this many days after its last one */
 export const CLOSES_SLACK_DAYS = 10;
+/** a held symbol has closes from at least this many calendar days back, for the 200 day average of Find the Dip however
+ *  recent the buy: 300 calendar days are about 214 weekdays, about 205 trading days after the holidays */
+export const CLOSES_HELD_DAYS = 300;
 /** the furthest back a close stands for a day with no bar of its own (a weekend, a holiday) */
 export const CLOSE_MAX_BACK = 7;
 
@@ -61,11 +65,22 @@ export function closeOn(c: SymbolCloses | undefined, day: string, maxBack = CLOS
   return { date: addDays(c.from, c.days[lo]!), close: c.closes[lo]! };
 }
 
-/** the stored bars before the fresh series starts, then the fresh series */
+/**
+ * the series of a read that asked from `asked`: when its first bar is more than the slack later, Fidelity has nothing
+ * older (listed recently), so `from` keeps the asked day, the days shifted, and closesPlan does not read it in full again
+ */
+export function coveredSince(c: SymbolCloses, asked: string): SymbolCloses {
+  if (c.from <= addDays(asked, CLOSES_SLACK_DAYS)) return c;
+  const shift = offset(asked, c.from);
+  return { ...c, from: asked, days: c.days.map((d) => d + shift) };
+}
+
+/** the stored bars before the fresh series starts, then the fresh series; a `from` earlier than the first bar stays */
 export function mergeCloses(prev: SymbolCloses | undefined, fresh: SymbolCloses): SymbolCloses {
   if (!prev) return fresh;
   const before = barsOf(prev).filter((b) => b.date < fresh.from);
-  return before.length ? packCloses(before.concat(barsOf(fresh)))! : fresh;
+  const merged = before.length ? packCloses(before.concat(barsOf(fresh)))! : fresh;
+  return coveredSince(merged, prev.from);
 }
 
 /** a day both series have differs by more than 0.1%: Fidelity adjusted its closes (a split) since the stored read */
@@ -82,8 +97,8 @@ export interface Tracked { symbol: string; from: string; until: string }
 
 /**
  * every askable symbol (shared/beta.ts) that is not a core symbol and has a row with quantity not 0 or a position:
- * from = its earliest such row minus 10 days (a position with no row: today minus 10 days); until = today when held,
- * else its last row day plus 10 days. Held: a position, or the rows' shares do not add up to 0. The index SPY (BENCHMARK,
+ * sold: from = its earliest such row minus 10 days, until = its last row day plus 10 days; held: until = today, from =
+ * the earlier of that and today minus CLOSES_HELD_DAYS (a position with no row: today minus CLOSES_HELD_DAYS). Held: a position, or the rows' shares do not add up to 0. The index SPY (BENCHMARK,
  * the S&P 500 beside Portfolio TWR on Metrics) is always tracked, held or not: from 10 days before the earliest row of
  * any ticker (a position-less book: today minus 10 days) to today
  */
@@ -100,11 +115,13 @@ export function trackedSymbols(rows: readonly Txn[], positions: readonly Positio
     else { if (r.date < cur.first) cur.first = r.date; if (r.date > cur.last) cur.last = r.date; cur.qty += r.qty; }
   });
   const out: Tracked[] = [];
+  const heldFrom = addDays(today, -CLOSES_HELD_DAYS);
   seen.forEach((v, symbol) => {
     const holds = held.has(symbol) || Math.abs(v.qty) > 1e-6;
-    out.push({ symbol, from: addDays(v.first, -CLOSES_SLACK_DAYS), until: holds ? today : addDays(v.last, CLOSES_SLACK_DAYS) });
+    const from = addDays(v.first, -CLOSES_SLACK_DAYS);
+    out.push({ symbol, from: holds && heldFrom < from ? heldFrom : from, until: holds ? today : addDays(v.last, CLOSES_SLACK_DAYS) });
   });
-  held.forEach((symbol) => { if (!seen.has(symbol)) out.push({ symbol, from: addDays(today, -CLOSES_SLACK_DAYS), until: today }); });
+  held.forEach((symbol) => { if (!seen.has(symbol)) out.push({ symbol, from: heldFrom, until: today }); });
   const firstDay = rows.reduce((m, r) => (!r.cancelled && ISO.test(r.date) && r.date < m ? r.date : m), today);
   const index = { symbol: BENCHMARK, from: addDays(firstDay, -CLOSES_SLACK_DAYS), until: today };
   const at = out.findIndex((t) => t.symbol === BENCHMARK);
@@ -121,8 +138,9 @@ export function workdayOnOrBefore(day: string): string {
 export interface ClosesAsk { full: Tracked[]; topUp: Tracked[] }
 
 /**
- * full: no stored series, or it starts after the first row (`from` plus the slack: a `from` on a weekend has no bar, so
- * the series starting a few days later is not read in full every day); topUp: stored and its asOf is before the day it
+ * full: no stored series, or its `from` is after the tracked one (plus the slack: a `from` on a weekend has no bar, so
+ * the series starting a few days later is not read in full every day; a held `from` moves forward with today, so a series
+ * that reached it once stays enough); topUp: stored and its asOf is before the day it
  * should reach: the last workday before today while held, else the last row day (a sold ticker's `until` minus the
  * slack, a trading day); a symbol in `asked` under 7 days ago is in neither
  */

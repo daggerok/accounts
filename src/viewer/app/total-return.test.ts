@@ -4,10 +4,12 @@
 // tests T0 to T17 of its section 11; the mergers of plan tr-mergers-link (old security DEMOOLD, cusips 000000000 and
 // 111111111), its tests M1 to M10; its splits (DST rows), tests S1 to S9
 import { expect, test } from 'bun:test';
+import { packCloses, type ClosesStore } from '../../shared/closes';
+import { addDays } from '../../shared/dates';
 import type { Txn } from '../../shared/transactions';
 import type { Position } from '../../shared/model';
 import { ALL_PERIODS } from '../../shared/history';
-import { TR_PERIODS, trBaseDay, trDq, trIndex, trIsMove, trKey, trLedger, trMergerFrom, trRowKind, trSplitFactor, trSplits, trTotal, totalReturn, withTr, xirrTotal, type TrCell, type TrPeriod } from './total-return';
+import { TR_PERIODS, trBaseDay, trDq, trIndex, trIsMove, trKey, trLedger, trMergerFrom, trRowKind, trSplitFactor, trSplits, trTotal, totalReturn, trCloseOn, withTr, xirrTotal, type TrCell, type TrPeriod } from './total-return';
 
 const today = '2026-12-14';
 const tx = (p: Partial<Txn>): Txn => ({ account: 'A', date: '', mnemonic: '', cat: '', sub: '', dir: '', symbol: 'DEMO', qty: 0, net: 0, desc: '', cancelled: false, ...p });
@@ -460,4 +462,20 @@ test('R8: withTr works the rates out only for the periods asked', () => {
   const [out] = withTr([p], trIndex([buy('2025-12-14', 10, -1000)]), () => new Set(['A']), ['1Y', 'All'], today, () => 100, ['All']);
   expect(out!.tr!.All!.rates).toBeDefined();
   expect(out!.tr!['1Y']!.rates).toBeUndefined();
+});
+
+test('closes from 300 days back change no return of a recent buy', () => {
+  const rows = [buy('2026-11-30', 10, -1000, 100), div('2026-12-08', 5)];
+  const index = trIndex(rows);
+  // every weekday closes at a price of its own
+  const store = (from: string): ClosesStore => {
+    const bars: Array<{ date: string; close: number }> = [];
+    for (let d = from; d <= today; d = addDays(d, 1)) if (![0, 6].includes(new Date(`${d}T00:00:00Z`).getUTCDay())) bars.push({ date: d, close: d < '2026-11-30' ? 50 : 100 + Number(d.slice(8)) / 100 });
+    return { version: 1, at: '', symbols: { DEMO: packCloses(bars)!, SPY: packCloses(bars)! }, asked: {} };
+  };
+  const periods = [...TR_PERIODS, '2D', '3D', '2W', '4M'] as const;
+  const cells = (from: string) => periods.map((period) => totalReturn({ symbol: 'DEMO', rows: trLedger(index.get('DEMO'), new Set(['A']), today), qty: 10, value: 1100, period, today, closeOn: trCloseOn(store(from), index), rates: true }));
+  const long = cells(addDays(today, -300));
+  expect(long).toEqual(cells('2026-11-20'));
+  expect(long.every((c) => c.why === 'ok')).toBe(true);
 });
