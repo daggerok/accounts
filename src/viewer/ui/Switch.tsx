@@ -25,7 +25,7 @@ function Track({ state, className = '' }: { state: SwitchState; className?: stri
   );
 }
 
-export function Switch({ checked, onChange, label, children, mixed = false, disabled = false, className = '', trackClassName = '' }: {
+export function Switch({ checked, onChange, label, children, mixed = false, disabled = false, className = '', trackClassName = '', title }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
   /** the nested form: its accessible name */
@@ -38,6 +38,8 @@ export function Switch({ checked, onChange, label, children, mixed = false, disa
   className?: string;
   /** classes of the track, e.g. the brand colour while it is on */
   trackClassName?: string;
+  /** the standalone form: its tooltip */
+  title?: string;
 }) {
   const state = switchState(checked, mixed);
   const toggle = () => onChange(nextChecked(checked, mixed));
@@ -52,7 +54,7 @@ export function Switch({ checked, onChange, label, children, mixed = false, disa
     );
   }
   return (
-    <button type="button" role="switch" aria-checked={state === 'on'} data-mixed={mixed ? '' : undefined} disabled={disabled} onClick={toggle}
+    <button type="button" role="switch" aria-checked={state === 'on'} data-mixed={mixed ? '' : undefined} disabled={disabled} onClick={toggle} title={title}
       className={`${BUTTON} inline-flex items-center gap-1.5 rounded-md text-left [--hit-y:4px] ${className}`}>
       <Track state={state} className={trackClassName} />
       {children}

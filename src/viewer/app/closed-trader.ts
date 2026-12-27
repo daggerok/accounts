@@ -1,6 +1,7 @@
 /// <reference lib="esnext" />
 import { addDays } from '../../shared/dates';
-import type { Account } from '../../shared/model';
+import { closeSymbol } from '../../shared/closes';
+import type { Account, Position } from '../../shared/model';
 import { positionKey, type RealizedLot, type RealizedStore } from '../../shared/realized';
 import { averagePrice, fillPrice, type Fills } from './fill-price';
 import { siteDate } from './format';
@@ -55,7 +56,7 @@ export interface ClosedRow {
   key: string; account: Account; symbol: string; description: string;
   quantity: number; cost: number; proceeds: number; shortTerm: number; longTerm: number; total: number;
   /** the total gain in percent of the cost; null without a cost */ totalPercent: number | null;
-  avgCost: number | null; avgProceeds: number | null; /** the fill prices of the lots, weighted by the shares; null while a lot has none */ fillPrice: number | null; lots: ClosedLot[];
+  avgCost: number | null; avgProceeds: number | null; /** the ticker's price now, null when no shown or hidden account holds it (withLast) */ last?: number | null; /** the fill prices of the lots, weighted by the shares; null while a lot has none */ fillPrice: number | null; lots: ClosedLot[];
 }
 /** a closed position of the tax years of the range that is in no row; `noLots`: Fidelity gives none, else they are not read yet */
 export interface LeftOut { key: string; account: Account; symbol: string; description: string; noLots: boolean }
@@ -64,6 +65,26 @@ export interface ClosedTotals { cost: number; proceeds: number; shortTerm: numbe
 
 const sum = (xs: readonly number[]): number => xs.reduce((s, x) => s + x, 0);
 export const gainPercent = (gain: number, cost: number): number | null => (cost > 0 ? (gain / cost) * 100 : null);
+
+/**
+ * The price of every held ticker, from Positions (owner 2026-12-27: the Last column of Closed): a ticker no account holds
+ * any share of has none. Several accounts hold it: the price of the latest read
+ */
+export function lastPrices(positions: ReadonlyArray<Position>): Map<string, number> {
+  const out = new Map<string, { price: number; at: string }>();
+  positions.forEach((p) => {
+    if (p.kind === 'pending' || !p.quantity || typeof p.lastPrice !== 'number' || !Number.isFinite(p.lastPrice)) return;
+    const symbol = closeSymbol(p.symbol);
+    const at = p.asOf ?? '';
+    const known = out.get(symbol);
+    if (!known || at > known.at) out.set(symbol, { price: p.lastPrice, at });
+  });
+  return new Map(Array.from(out, ([symbol, v]) => [symbol, v.price]));
+}
+export const withLast = (rows: readonly ClosedRow[], positions: ReadonlyArray<Position>): ClosedRow[] => {
+  const prices = lastPrices(positions);
+  return rows.map((r) => ({ ...r, last: prices.get(closeSymbol(r.symbol)) ?? null }));
+};
 
 /** one row per account and symbol with the lots sold from `from` to `to` (every stored year the range touches) */
 const NO_FILLS: Fills = new Map();

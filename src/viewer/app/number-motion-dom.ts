@@ -8,6 +8,16 @@ const SKIP = 'svg, canvas, input, textarea, select, script, style, [contentedita
 
 interface Run { raf: number; last: number; shown: string | null }
 
+/**
+ * What flashes: in a table the whole cell (owner 2026-12-27), whatever wraps the text inside it; outside a table the
+ * element of the text. The first cell of a row keeps the text's element: it is the pinned name column, and a see-through
+ * colour over the whole cell would show the columns scrolled under it
+ */
+export function flashTarget(el: Element): Element {
+  const cell = el.closest('td');
+  return cell && cell.previousElementSibling ? cell : el;
+}
+
 const reduced = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
@@ -20,14 +30,20 @@ export function startNumberMotion(root: Node = document.body): () => void {
   if (typeof MutationObserver !== 'function' || typeof requestAnimationFrame !== 'function') return () => undefined;
   const runs = new WeakMap<Text, Run>();
 
+  // only the flashed element's own animation ends the flash: one of a child bubbles up to the cell too
+  const done = (e: Event) => {
+    if (e.target !== e.currentTarget) return;
+    (e.currentTarget as Element).classList.remove('num-up', 'num-down');
+    e.currentTarget!.removeEventListener('animationend', done);
+  };
   const flash = (el: Element, dir: 'up' | 'down') => {
     el.classList.remove('num-up', 'num-down');
     void (el as HTMLElement).offsetWidth; // restart the animation when it is still running
     el.classList.add(dir === 'up' ? 'num-up' : 'num-down');
-    el.addEventListener('animationend', () => el.classList.remove('num-up', 'num-down'), { once: true });
+    el.addEventListener('animationend', done);
   };
 
-  const play = (node: Text, from: string, to: string) => {
+  const play = (node: Text, from: string, to: string, flashed: Set<Element>) => {
     // last starts at minus infinity: performance.now() counts from the page start, so a first change in its first 150 ms is not a stream
     const run = runs.get(node) ?? { raf: 0, last: -Infinity, shown: null };
     runs.set(node, run);
@@ -38,7 +54,9 @@ export function startNumberMotion(root: Node = document.body): () => void {
     const el = node.parentElement;
     const motion = stream || reduced() || !el || el.closest(SKIP) ? null : motionOf(from, to, el.closest('.num') !== null);
     if (!motion || !el) { run.shown = null; return; }
-    flash(el, motion.dir);
+    // two texts of one cell can go different ways in one draw: the first one that changed decides the colour of the cell
+    const lit = flashTarget(el);
+    if (!flashed.has(lit)) { flashed.add(lit); flash(lit, motion.dir); }
     const t0 = now;
     const step = () => {
       run.raf = 0;
@@ -62,13 +80,14 @@ export function startNumberMotion(root: Node = document.body): () => void {
       const node = r.target as Text;
       if (!first.has(node)) first.set(node, r.oldValue);
     }
+    const flashed = new Set<Element>();
     first.forEach((old, node) => {
       const now = node.nodeValue ?? '';
       const run = runs.get(node);
       // our own frame landing: the node holds what we wrote last
       if (run && run.shown !== null && now === run.shown) return;
       if (now === old) return;
-      play(node, old, now);
+      play(node, old, now, flashed);
     });
   });
   observer.observe(root, { characterData: true, characterDataOldValue: true, subtree: true });
