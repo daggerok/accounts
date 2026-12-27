@@ -21,6 +21,7 @@ test('the tabs reveal the open page again when a tab or a name changes, not othe
   expect(tabsRevealKey('income', ['Summary', 'Closed', 'Income'])).not.toBe(key);
   expect(tabsRevealKey('income', ['Сводка', 'Доход'])).not.toBe(key);
   expect(tabsRevealKey('summary', ['Summary', 'Income'])).not.toBe(key);
+  expect(tabsRevealKey('income', ['Summary', 'Income'], true)).not.toBe(key);
 });
 
 test('the month under a bar has three letters and no dot, twelve different names', async () => {

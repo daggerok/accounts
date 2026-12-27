@@ -349,6 +349,8 @@ html :is([title]:not([title=""]),[data-tips]):not(.tb,[data-chart]) :not(.tb,.se
 .dark .acct-tab.on{border-color:#e2e8f0;background:#0f172a}
 .card{border-radius:1rem;border:1px solid #e2e8f0;background:#fff;padding:1.25rem var(--panel-pad-x);min-width:0}
 .dark .card{border-color:#334155;background:#0f172a}
+/* a phone held sideways (app/squash.ts LOW_QUERY, App.tsx data-low): the cards of the page give their upper and lower inset to the rows */
+[data-low] main .card{padding-block:.5rem}
 /* new numbers arrived: three soft glows of the border in the brand colour (app/pulse.ts, owner 2026-12-01) */
 @keyframes card-pulse{0%,100%{box-shadow:0 0 0 0 transparent}45%{box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 55%,transparent),0 0 18px color-mix(in srgb,var(--brand) 30%,transparent)}}
 [data-pulse=on]{animation:card-pulse 1.6s ease-in-out 3}

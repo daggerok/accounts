@@ -20,10 +20,31 @@ export function squashAsk(top: number, before: number, room: () => number = () =
 }
 
 /**
- * Squashed or not. `asked` is the last ask of the Positions rows; `held` is the owner's tap on the lit piece, which
- * opens everything until the rows move down again. Only a phone with the settings shut is ever squashed
+ * A low touch screen: a phone held sideways. It keeps the wide columns, but the navbar and the tabs would leave no room for a
+ * row, so there they start folded. Never narrower than PHONE_QUERY (ui/useMedia.ts): an upright phone whose keyboard takes
+ * the height of the page stays a phone, and the two never hold at once
  */
-export const squashed = (s: { phone: boolean; settings: boolean; asked: boolean; held: boolean }): boolean => s.phone && !s.settings && s.asked && !s.held;
+export const LOW_QUERY = '(pointer: coarse) and (max-height: 499.98px) and (min-width: 640px)';
+
+/**
+ * Whether the screen counts as low now. `match`: LOW_QUERY holds; `typing`: the cursor is in a text field; `turned`: the
+ * width is another one than when the cursor came there. Some browsers take the height of the on-screen keyboard from the page, so a
+ * tablet held sideways gets low while a filter is typed: nothing may fold then. A keyboard never changes the width, a turn does
+ */
+export const nextLow = (s: { was: boolean; match: boolean; typing: boolean; turned: boolean }): boolean => s.match && (s.was || !s.typing || s.turned);
+
+/**
+ * Folded or not: the navbar, the tabs panel and the head of the Positions card, always together. `asked` is the last ask of the
+ * Positions rows; `held` is the owner's tap on the lit piece, which opens everything until the rows move down again; `page`: a
+ * page with data is open, so the line has a lit piece to open it all by. Never while the settings are open.
+ * An upright phone folds once the rows are scrolled. A low screen starts folded on every page and only the tap opens it: the
+ * rows back at their top change nothing there, so a short list cannot make the page jump between the two either
+ */
+export const squashed = (s: { phone: boolean; low: boolean; page: boolean; settings: boolean; asked: boolean; held: boolean }): boolean =>
+  !s.settings && !s.held && (s.low ? s.page : s.phone && s.asked);
+
+/** on a low screen what a tap opened folds again once the page or a table on it moved down this far from `from`, its highest place since */
+export const foldsAgain = (top: number, from: number): boolean => top - from > SQUASH_AFTER;
 
 /**
  * The pages of a phone whose table scrolls in its own box under the navbar and the tabs, as on a desktop, so its head

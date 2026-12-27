@@ -41,7 +41,13 @@ export function useFill(box: React.RefObject<HTMLElement | null>, layout?: unkno
     document.addEventListener('transitionend', measure, true);
     const ro = new ResizeObserver(measure);
     if (el.parentElement) ro.observe(el.parentElement);
-    return () => { window.removeEventListener('resize', measure); document.removeEventListener('transitionend', measure, true); ro.disconnect(); };
+    // the box the cards scroll in grows and shrinks with the navbar above it (a phone held sideways folds it on every page);
+    // where the whole page scrolls (App.tsx data-page) that box is as tall as its cards and says nothing about the room
+    const page = el.closest('[data-page]');
+    const room = new ResizeObserver(() => { if (page?.getAttribute('data-page') === 'fixed') measure(); });
+    const cards = el.closest('[data-scroll]');
+    if (cards) room.observe(cards);
+    return () => { window.removeEventListener('resize', measure); document.removeEventListener('transitionend', measure, true); ro.disconnect(); room.disconnect(); };
   }, [ready]);
   return { fill, width };
 }

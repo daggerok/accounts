@@ -20,7 +20,8 @@ export function SlidePanel({ open, title, icon, onClose, id, children, tools, en
   const close = useRef(onClose);
   close.current = onClose;
 
-  // the height it may take: from its own top down to the footer strip; its top moves on a phone where the page scrolls
+  // the height it may take: from its own top down to the footer strip; its top moves on a phone where the page scrolls, and
+  // on one held sideways where the navbar folds above it (the end of its transition)
   useEffect(() => {
     if (!open) return undefined;
     const measure = () => {
@@ -32,7 +33,8 @@ export function SlidePanel({ open, title, icon, onClose, id, children, tools, en
     measure();
     window.addEventListener('resize', measure);
     document.addEventListener('scroll', measure, { capture: true, passive: true });
-    return () => { window.removeEventListener('resize', measure); document.removeEventListener('scroll', measure, { capture: true }); };
+    document.addEventListener('transitionend', measure, true);
+    return () => { document.removeEventListener('transitionend', measure, true); window.removeEventListener('resize', measure); document.removeEventListener('scroll', measure, { capture: true }); };
   }, [open]);
 
   // a press on the page under it closes it (the press still does its own thing there); Esc closes it, except while a ⤢
