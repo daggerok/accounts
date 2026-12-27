@@ -458,7 +458,8 @@ export const WORKFORCE_W2 = defineTab<W2>('adp_workforce_w2', [
 ], (r) => key(r.year, r.form, r.jurisdiction, r.label));
 WORKFORCE_W2.repeats = true;
 WORKFORCE_W2.previous = [WORKFORCE_W2.columns.concat(['as_of'])];
-// one row per pay statement of the two newest years: the amounts of that paycheck, for the additional withholding
+// one row per pay statement, also of those ADP no longer lists (owner 2026-12-26): the amounts of that paycheck. The two
+// additional withholdings come from its PDF (shared/adp/pay-slip.ts); an empty cell: not read or not recognised, never 0
 export const WORKFORCE_STATEMENTS = defineTab<PayStatement>('adp_workforce_statements', [
   { key: 'payDate', as: 'pay_date', kind: 'text' },
   { key: 'order', as: 'statement_order', kind: 'num' },
@@ -466,6 +467,8 @@ export const WORKFORCE_STATEMENTS = defineTab<PayStatement>('adp_workforce_state
   { key: 'pretax401k', as: 'pretax_401k', kind: 'num' },
   { key: 'otherPretax', as: 'other_pretax', kind: 'num' },
   { key: 'taxes', kind: 'json', empty: '{}' },
+  { key: 'federalExtra', as: 'federal_additional_withholding', kind: 'num', optional: true },
+  { key: 'stateExtra', as: 'state_additional_withholding', kind: 'num', optional: true },
 ], (r) => key(r.payDate, String(r.order)));
 // one row per deduction line of a year and of a paycheck, by ADP's own name (owner 2026-12-24); a tab of its own, so a
 // viewer and a script of different versions keep reading the three above. pay_date of a year row: the statement read

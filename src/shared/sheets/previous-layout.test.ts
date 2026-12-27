@@ -7,7 +7,8 @@ import { expect, test } from 'bun:test';
 import { SheetsClient } from './client';
 import { fakeSheets, sheetState } from './fake-sheets';
 import { readSets } from './sync';
-import { ACCOUNTS, PERFORMANCE, UPDATES, WORKFORCE_PAY, WORKFORCE_W2 } from './tabs';
+import { ACCOUNTS, PERFORMANCE, UPDATES, WORKFORCE_PAY, WORKFORCE_STATEMENTS, WORKFORCE_W2 } from './tabs';
+import type { PayStatement } from '../adp/workforce';
 import type { PerfRow } from '../performance';
 
 const clientOf = (fake: ReturnType<typeof fakeSheets>) => new SheetsClient({ fetch: fake.fetch, getToken: async () => 't', spreadsheetId: 'book' });
@@ -63,4 +64,17 @@ test('any other layout is still a 409 for the reader and the writer, and nothing
   await expect(clientOf(fake).readRows(PERFORMANCE)).rejects.toMatchObject({ status: 409 });
   await expect(clientOf(fake).writeAll(PERFORMANCE, [perfRow(1)])).rejects.toMatchObject({ status: 409 });
   expect(sheetState(fake.tabs)[PERFORMANCE.name]).toEqual([odd, ['X10000001', '1M', '2026-11-01', 100, '2026-11-30']]);
+});
+
+test('the pay statements without the two additional withholdings read, the next write adds the columns; a script that knows only the first six still reads the wider tab', async () => {
+  const fake = fakeSheets();
+  const old = { payDate: '2026-01-15', order: 0, gross: 4_000, pretax401k: 400, otherPretax: 100, taxes: { 'Federal Income Tax': 500 } };
+  const six = WORKFORCE_STATEMENTS.columns.slice(0, 6);
+  fake.tabs[WORKFORCE_STATEMENTS.name] = { sheetId: 8, rows: 1000, frozen: 1, values: [six, WORKFORCE_STATEMENTS.toRow(old).slice(0, 6)] };
+  expect(await clientOf(fake).readRows(WORKFORCE_STATEMENTS)).toEqual([old]);
+  await clientOf(fake).writeAll(WORKFORCE_STATEMENTS, [{ ...old, federalExtra: 50, stateExtra: null }]);
+  expect(sheetState(fake.tabs)[WORKFORCE_STATEMENTS.name]![0]).toEqual(WORKFORCE_STATEMENTS.columns);
+  expect(await clientOf(fake).readRows(WORKFORCE_STATEMENTS)).toEqual([{ ...old, federalExtra: 50 }]);
+  const before = { ...WORKFORCE_STATEMENTS, columns: six, lastCol: 'F', toRow: (r: PayStatement) => WORKFORCE_STATEMENTS.toRow(r).slice(0, 6), fromRow: (row: unknown[]) => WORKFORCE_STATEMENTS.fromRow(row.slice(0, 6)) };
+  expect(await clientOf(fake).readRows(before)).toEqual([old]);
 });

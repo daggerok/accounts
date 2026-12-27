@@ -1,40 +1,50 @@
 /// <reference lib="esnext" />
 // ADP Workforce Now pay statements and W-2 list (owner 2026-12-05: the Taxes page needs the real wages, the pre-tax
-// 401(k) and the other pre-tax money; the pay statements have them). READ ONLY: three GET shapes of the page's own
+// 401(k) and the other pre-tax money; the pay statements have them). READ ONLY: four GET shapes of the page's own
 // API, nothing else is asked (`workforceAllowed`). Per calendar year the newest statement is read: its YTD amounts are
-// the year so far; of the two newest years every statement is read once, for the amounts of each paycheck. What is kept:
+// the year so far; every statement ADP lists is read once, for the amounts of each paycheck, and so is its PDF, for the
+// additional withholding alone (pay-slip.ts, owner 2026-12-26). What is kept:
 // wages, each tax, the pre-tax 401(k), the Roth, the other pre-tax money, every deduction line by its name (benefits, a loan,
 // a reimbursement), the pay dates; per statement its pay date, gross, pre-tax money, tax and deduction lines; per W-2 its
 // year, form, jurisdiction and summary amount. Never kept: Banking lines, net pay, pay distributions, direct deposits,
 // account numbers (a run of 4 digits or more in a name is cut), the employer, any id. Pure: the fetch comes from the caller (userscript/workforce-sync.ts)
 import type { WorkforceNews } from '../notice-words';
+import { SLIP_VERSION, parsePaySlip, type PaySlip } from './pay-slip';
 
 /** the API's root as the page calls it; the worker id and the statement ids are personal, never written anywhere */
 export const WORKFORCE_API = 'https://my.adp.com/myadp_prefix';
 const WORKER = `${WORKFORCE_API}/payroll/v1/workers/`;
 const SEGMENT = '[^/?#\\s]+';
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
-// the three reads, exactly (owner 2026-12-05): the list of the last 160 pay dates, one statement, the tax statements
+// the four reads, exactly: the list of the last 160 pay dates, one statement, the tax statements (owner 2026-12-05), and
+// the PDF of one statement (owner 2026-12-26)
+const IMAGE = new RegExp(`^${escape(WORKER)}${SEGMENT}/pay-statements/${SEGMENT}/images/${SEGMENT}$`);
 const ALLOWED = [
   new RegExp(`^${escape(WORKER)}${SEGMENT}/pay-statements\\?adjustments=yes&numberoflastpaydates=160$`),
   new RegExp(`^${escape(WORKER)}${SEGMENT}/pay-statements/${SEGMENT}$`),
   new RegExp(`^${escape(WORKER)}${SEGMENT}/tax-statements$`),
+  IMAGE,
 ];
-/** one of the three read shapes; anything else is refused before a request goes out */
-// a dot segment ("/../") would let the browser resolve the address elsewhere: never allowed
-const DOTS = /\/\.\.?(?:[/?#]|$)/;
+/** one of the four read shapes; anything else is refused before a request goes out */
+// a dot segment ("/../", also written "%2e") would let the browser resolve the address elsewhere: never allowed
+const DOTS = /\/(?:\.|%2e){1,2}(?:[/?#]|$)/i;
 export const workforceAllowed = (url: string): boolean => !DOTS.test(url) && ALLOWED.some((re) => re.test(url));
+/** the address of a statement's PDF, the only one that answers no JSON */
+export const isStatementPdf = (url: string): boolean => !DOTS.test(url) && IMAGE.test(url);
 
 export const payListUrl = (worker: string): string => `${WORKER}${encodeURIComponent(worker)}/pay-statements?adjustments=yes&numberoflastpaydates=160`;
 export const taxStatementsUrl = (worker: string): string => `${WORKER}${encodeURIComponent(worker)}/tax-statements`;
 /** a statement's address from its payDetailUri.href ("/payroll/v1/workers/<id>/pay-statements/<sid>"); null for another path */
 export const statementUrl = (href: string): string | null => (!DOTS.test(href) && /^\/payroll\/v1\/workers\/[^/?#\s]+\/pay-statements\/[^/?#\s]+$/.test(href) ? `${WORKFORCE_API}${href}` : null);
 
+/** the address of a statement's PDF from its statementImageUri.href ("/payroll/v1/workers/<id>/pay-statements/<sid>/images/<iid>"); null for another path */
+export const statementPdfUrl = (href: string): string | null => (href.startsWith('/') && isStatementPdf(`${WORKFORCE_API}${href}`) ? `${WORKFORCE_API}${href}` : null);
+
 /** the session is gone (401, 403, a sign-in page instead of JSON): a load of the page signs in again */
 export class WorkforceSignedOut extends Error { constructor() { super('the ADP Workforce session ended: open Workforce again'); } }
 
 /** one line of the pay statements list */
-interface PayListItem { payDate: string; href: string; adjustment: boolean }
+interface PayListItem { payDate: string; href: string; adjustment: boolean; pdf?: string } // pdf: the address of its PDF, when ADP gives one
 
 /** one deduction line: `amount` is what was taken, a negative one was given back */
 export interface PayDeduction { category: string; name: string; pretax: boolean; amount: number }
@@ -65,7 +75,7 @@ export interface PayYear {
 /** one W-2 (or another tax form) of the list */
 export interface W2 { year: string; form: string; jurisdiction: string; amount: number; label: string; asOf: string }
 
-/** one pay statement of the tracked years: the amounts of that paycheck alone, never its id, net pay or bank lines */
+/** one pay statement: the amounts of that paycheck alone, never its id, net pay or bank lines */
 export interface PayStatement {
   payDate: string;
   order: number; // its place among the statements of the same day, 0 first as ADP lists them
@@ -74,6 +84,12 @@ export interface PayStatement {
   otherPretax: number;
   taxes: Record<string, number>; // every tax line by its name
   deductions?: PayDeduction[]; // as in PayYear, of this paycheck
+  // the additional income tax asked for on this paycheck, from its PDF, already inside the income tax lines of `taxes`;
+  // null or left out: not read or not recognised, never the same as 0
+  federalExtra?: number | null;
+  stateExtra?: number | null;
+  slipVersion?: number; // the SLIP_VERSION its PDF was read with; only in the script's own copy, like the next one
+  slipTried?: string; // the day its PDF was last asked for and did not come
 }
 
 /** `statements`: left out until one is read (a store of an older script has none) */
@@ -101,7 +117,8 @@ export function parsePayList(json: unknown): PayListItem[] {
   list(root.payStatements).forEach((s) => {
     const payDate = text(s.payDate).slice(0, 10);
     const href = text(obj(s.payDetailUri)?.href);
-    if (DAY.test(payDate) && statementUrl(href)) out.push({ payDate, href, adjustment: s.payAdjustmentIndicator === true });
+    const pdf = statementPdfUrl(text(obj(s.statementImageUri)?.href));
+    if (DAY.test(payDate) && statementUrl(href)) out.push({ payDate, href, adjustment: s.payAdjustmentIndicator === true, ...(pdf ? { pdf } : {}) });
   });
   return out;
 }
@@ -181,7 +198,7 @@ function takenSigns(s: Obj): { ytd: number; per: number } {
 }
 
 /** the amounts of one paycheck alone */
-type PayPeriod = Omit<PayStatement, 'payDate' | 'order' | 'deductions'> & { deductions: PayDeduction[] };
+type PayPeriod = Pick<PayStatement, 'gross' | 'pretax401k' | 'otherPretax' | 'taxes'> & { deductions: PayDeduction[] };
 /** the parts of one statement this app keeps: the YTD amounts by kind and those of its own `period`; Banking lines are left out */
 interface StatementYtd { payDate: string; wages: number; taxes: Record<string, number>; pretax401k: number; roth401k: number; otherPretax: number; deductions: PayDeduction[]; period: PayPeriod }
 export function parseStatement(json: unknown): StatementYtd {
@@ -264,15 +281,17 @@ export function parseW2(json: unknown, asOf: string): W2[] {
 
 /** one GET of an allowed address, its JSON back */
 export type WorkforceGet = (url: string) => Promise<unknown>;
+/** one GET of a statement's PDF, its bytes back */
+export type WorkforcePdfGet = (url: string) => Promise<Uint8Array>;
 
-/** the newest years whose every statement is read, and at most this many of them in one run (one second each) */
-export const PERIOD_YEARS = 2;
+/** at most this many statements and PDFs together in one run (one second each) */
 export const STATEMENTS_PER_RUN = 30;
-/** every statement of the `years` newest calendar years of the list, in its order; `order`: the place among those of the same day */
-export function wantedStatements(items: readonly PayListItem[], years = PERIOD_YEARS): Array<PayListItem & { order: number }> {
-  const newest = Array.from(new Set(items.map((s) => s.payDate.slice(0, 4)))).sort().reverse().slice(0, years);
+/** so many PDFs that did not come end the PDFs of a run: the site has a bad moment */
+const PDF_FAILURES = 3;
+/** every statement of the list, in its order; `order`: the place among those of the same day */
+export function wantedStatements(items: readonly PayListItem[]): Array<PayListItem & { order: number }> {
   const seen: Record<string, number> = {};
-  return items.filter((s) => newest.includes(s.payDate.slice(0, 4))).map((s) => {
+  return items.map((s) => {
     const order = seen[s.payDate] ?? 0;
     seen[s.payDate] = order + 1;
     return { ...s, order };
@@ -280,14 +299,37 @@ export function wantedStatements(items: readonly PayListItem[], years = PERIOD_Y
 }
 
 /**
- * The whole read: the list, the newest statement of each year that needs it (statementsToRead), the W-2 list, then the
- * statements of the two newest years not kept yet, the newest first, at most `cap` a run: a kept one is never asked
- * again unless an older script read it without its deduction lines (then its old row stays until the new one is there),
- * and one that fails ends them until the next run (the rest is read already). A kept year that was not read again
+ * The kept statements ADP's list no longer reaches (it lists only so many pay dates): those before its first day, and those
+ * of that day it has fewer of. One inside the list that is gone was taken back by ADP
+ */
+function outOfReach(kept: readonly PayStatement[], items: readonly PayListItem[]): PayStatement[] {
+  const first = items.reduce((day, s) => (!day || s.payDate < day ? s.payDate : day), '');
+  const listed = items.filter((s) => s.payDate === first).length;
+  return kept.filter((s) => !first || s.payDate < first || (s.payDate === first && s.order >= listed));
+}
+
+/** the parts of a kept paycheck its PDF gave, for the same paycheck read again */
+function slipOf(s: PayStatement | undefined, gross: number): Pick<PayStatement, 'federalExtra' | 'stateExtra' | 'slipVersion' | 'slipTried'> {
+  if (!s || s.gross !== gross) return {}; // another statement took its place among those of the day
+  return {
+    ...(s.federalExtra !== undefined ? { federalExtra: s.federalExtra } : {}), ...(s.stateExtra !== undefined ? { stateExtra: s.stateExtra } : {}),
+    ...(s.slipVersion !== undefined ? { slipVersion: s.slipVersion } : {}), ...(s.slipTried !== undefined ? { slipTried: s.slipTried } : {}),
+  };
+}
+/** is the PDF of a paycheck still to be read: never read, or not understood by an older script; one that did not come waits for another day */
+const slipDue = (s: PayStatement, day: string): boolean =>
+  s.slipTried !== day && (s.slipVersion === undefined || (s.slipVersion < SLIP_VERSION && (s.federalExtra === null || s.stateExtra === null)));
+
+/**
+ * The whole read: the list, the newest statement of each year that needs it (statementsToRead), the W-2 list, then every
+ * listed statement not kept yet with its PDF (`pdf`; without it none is asked), the newest first, at most `cap` requests a
+ * run: a kept one is never asked again unless an older script read it without its deduction lines (then its old row stays
+ * until the new one is there), and one that fails ends the statements until the next run (the rest is read already). A PDF
+ * that fails leaves the amounts of its paycheck and is asked again on another day. A kept year that was not read again
  * keeps its amounts with the list's pay dates, and one the list no longer reaches (ADP lists only so many statements)
  * stays as it is. `seen` tells each step for the panel
  */
-export async function readWorkforce(get: WorkforceGet, worker: string, kept: WorkforceStore | null, now: string, seen: (step: string) => void = () => {}, cap = STATEMENTS_PER_RUN): Promise<{ store: WorkforceStore; statements: number }> {
+export async function readWorkforce(get: WorkforceGet, worker: string, kept: WorkforceStore | null, now: string, seen: (step: string) => void = () => {}, cap = STATEMENTS_PER_RUN, pdf: WorkforcePdfGet | null = null): Promise<{ store: WorkforceStore; statements: number; pdfs: number }> {
   if (!worker) throw new Error('the page gives no worker id yet');
   seen('pay statements list');
   const items = parsePayList(await get(payListUrl(worker)));
@@ -324,20 +366,37 @@ export async function readWorkforce(get: WorkforceGet, worker: string, kept: Wor
   const w2 = parseW2(await get(taxStatementsUrl(worker)), now);
   const had = new Map((kept?.statements ?? []).map((s) => [`${s.payDate}|${s.order}`, s] as const));
   const statements: PayStatement[] = [];
+  const day = now.slice(0, 10);
   let extra = 0;
+  let pdfs = 0; // asked, answered or not
   let failed = false;
+  let pdfsLeft = pdf ? PDF_FAILURES : 0;
+  /** the paycheck with the two numbers of its PDF, when that is due and the run has a request left */
+  const withSlip = async (s: PayStatement, url: string | undefined): Promise<PayStatement> => {
+    if (!pdf || !url || pdfsLeft <= 0 || extra + pdfs >= cap || !slipDue(s, day)) return s;
+    seen(`PDF of ${s.payDate}`);
+    pdfs += 1;
+    const { slipTried: _slipTried, ...plain } = s;
+    try {
+      const slip: PaySlip = parsePaySlip(await pdf(url));
+      return { ...plain, ...slip, slipVersion: SLIP_VERSION };
+    } catch (err) {
+      pdfsLeft = err instanceof WorkforceSignedOut ? 0 : pdfsLeft - 1;
+      return { ...plain, slipTried: day };
+    }
+  };
   for (const p of wantedStatements(items)) {
     let st = read.get(p.href);
     const old = had.get(`${p.payDate}|${p.order}`);
-    if (!st && old?.deductions) { statements.push(old); continue; }
-    if (!st && !failed && extra < cap) {
+    if (!st && old?.deductions) { statements.push(await withSlip(old, p.pdf)); continue; }
+    if (!st && !failed && extra + pdfs < cap) {
       seen(`statement of ${p.payDate}`);
-      try { st = parseStatement(await get(statementUrl(p.href)!)); extra += 1; } catch { failed = true; }
+      try { st = parseStatement(await get(statementUrl(p.href)!)); extra += 1; } catch (err) { failed = true; if (err instanceof WorkforceSignedOut) pdfsLeft = 0; }
     }
-    if (st) statements.push({ payDate: p.payDate, order: p.order, ...st.period });
+    if (st) statements.push(await withSlip({ payDate: p.payDate, order: p.order, ...st.period, ...slipOf(old, st.period.gross) }, p.pdf));
     else if (old) statements.push(old);
   }
-  return { store: { version: 1, at: now, years, w2, statements }, statements: picked + extra };
+  return { store: { version: 1, at: now, years, w2, statements: statements.concat(outOfReach(kept?.statements ?? [], items)) }, statements: picked + extra, pdfs };
 }
 
 /**
@@ -361,9 +420,12 @@ export function workforceNews(kept: WorkforceStore | null, now: WorkforceStore):
   return { payDates, lastPayDate, w2: now.w2.filter((w) => !had.has(key(w))).length, years };
 }
 
+/** the statements as the sheet has them: without what the script notes about its own reads of the PDFs */
+export const sheetStatements = (list: readonly PayStatement[] | undefined): PayStatement[] => (list ?? []).map(({ slipVersion: _slipVersion, slipTried: _slipTried, ...s }) => s);
+
 /** the same pay and W-2 numbers, whatever the read times */
 export function sameWorkforce(a: WorkforceStore, b: WorkforceStore): boolean {
-  const plain = (s: WorkforceStore) => JSON.stringify([s.years.map(({ asOf: _asOf, ...y }) => y), s.w2.map(({ asOf: _asOf, ...w }) => w), s.statements ?? []]);
+  const plain = (s: WorkforceStore) => JSON.stringify([s.years.map(({ asOf: _asOf, ...y }) => y), s.w2.map(({ asOf: _asOf, ...w }) => w), sheetStatements(s.statements)]);
   return plain(a) === plain(b);
 }
 

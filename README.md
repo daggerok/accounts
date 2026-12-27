@@ -192,7 +192,7 @@ Your own viewer of your accounts and your own Google Sheet in English and Russia
 **ADP 401k**
 - Summary: balance and chart, gain against contributions, contributions by source, earnings, fund held, tax and fund allocation, contribution rates
 - Activity: every row since the plan began, periods, totals of contributions, employer money and earnings
-- Work: pay of the year or a period, wages, Retirement (Pre-tax 401(k), Roth 401(k)) and Benefits (each ADP deduction by its name: medical, dental, vision and the rest) with totals and shares, a reimbursement as a line of its own, every tax withheld by kind with its share and ADP line names, additional withholding (its own ADP line, or an estimate from the pay statements of the year; shown only when there is some) and W-2s from ADP Workforce
+- Work: pay of the year or a period, wages, Retirement (Pre-tax 401(k), Roth 401(k)) and Benefits (each ADP deduction by its name: medical, dental, vision and the rest) with totals and shares, a reimbursement as a line of its own, every tax withheld by kind with its share and ADP line names, additional withholding (the extra tax asked for on the W-4, federal and state, exact from the PDF of each pay statement, also when it never changed; shown as a part of the tax lines, never added twice; an estimate while no PDF is read) and W-2s from ADP Workforce. Every pay statement ADP lists is read once and kept in the Google Sheet, also after ADP stops listing it; of a PDF only the two additional amounts are kept
 - Session kept alive while 👀 is on
 
 **Settings and Guide**
@@ -424,7 +424,7 @@ Company logos come from the Stocks feed (Wikimedia Commons, resized; authors in 
 **ADP 401k**
 - Сводка: баланс и график, прибыль относительно взносов, взносы по источникам, доходы, фонд, распределение по налогам и фондам, ставки взносов
 - Операции: все строки с начала плана, периоды, итоги взносов, денег работодателя и доходов
-- Work: зарплата за год или период, оклад, пенсионные накопления (401(k) до налогов, Roth 401(k)) и льготы (каждое удержание ADP под своим названием: медицина, стоматология, зрение и прочее) с итогами и долями, возмещение отдельной строкой, каждый удержанный налог по видам с долей и названиями строк ADP, дополнительное удержание (отдельная строка ADP или оценка по расчётным листам за год; видно, только когда оно есть) и W-2 из ADP Workforce
+- Work: зарплата за год или период, оклад, пенсионные накопления (401(k) до налогов, Roth 401(k)) и льготы (каждое удержание ADP под своим названием: медицина, стоматология, зрение и прочее) с итогами и долями, возмещение отдельной строкой, каждый удержанный налог по видам с долей и названиями строк ADP, дополнительное удержание (сумма сверх обычного налога из формы W-4, федеральная и штата, точно из PDF каждого расчётного листа, даже если она ни разу не менялась; показано как часть строк налогов и не прибавляется второй раз; пока ни один PDF не прочитан - оценка) и W-2 из ADP Workforce. Каждый расчётный лист из списка ADP читается один раз и остаётся в Google Sheet, даже когда ADP его больше не показывает; из PDF хранятся только две дополнительные суммы
 - Сессия держится, пока включён 👀
 
 **Настройки и Гайд**

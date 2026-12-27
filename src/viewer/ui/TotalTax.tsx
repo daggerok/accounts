@@ -59,7 +59,7 @@ const SECTIONS = (): Array<{ key: string; name: string; lines: Line[] }> => [
       { key: 'foreign', name: t('Foreign tax credit'), hint: t('The foreign tax the funds paid, up to the limit without Form 1116'), of: fed((x) => x.foreignCredit), minus: true, skipZero: true },
       { key: 'child', name: t('Child tax credit'), hint: t('The part of the child tax credit the tax uses'), of: fed((x) => x.childCredit), minus: true, skipZero: true },
       { key: 'fedAfter', name: t('Federal tax'), hint: t('The tax minus the credits'), of: fed((x) => x.taxAfterCredits), strong: true },
-      { key: 'fedAdp', name: t('Withheld from pay (ADP)'), hint: t('The federal income tax withheld on the pay statements'), of: fed((x) => x.withheldAdp), minus: true },
+      { key: 'fedAdp', name: t('Withheld from pay (ADP)'), hint: t('The federal income tax withheld on the pay statements, the additional amount you asked for included'), of: fed((x) => x.withheldAdp), minus: true },
       { key: 'fedFidelity', name: t('Withheld by Fidelity'), hint: t('The federal tax Fidelity withheld (1099-DIV box 4, 1099-INT box 4, 1099-MISC box 4) on the shown accounts'), of: fed((x) => x.withheldFidelity), minus: true, skipZero: true },
       { key: 'refundable', name: t('Refundable child tax credit'), hint: t('The part of the child tax credit the tax does not use: paid back like a withholding'), of: fed((x) => x.refundableChildCredit), minus: true, skipZero: true },
       { key: 'fedBalance', name: t('Federal at filing'), hint: t('The federal tax minus what is paid: owed or refund'), of: fed((x) => x.balance), balance: true },
@@ -69,7 +69,7 @@ const SECTIONS = (): Array<{ key: string; name: string; lines: Line[] }> => [
     key: 'nj', name: t('New Jersey'), lines: [
       { key: 'njWages', name: t('New Jersey wages'), hint: t('The household\'s wages minus the pre-tax 401(k), like W-2 box 16'), of: nj((x) => x.wages) },
       { key: 'njTax', name: t('New Jersey tax'), hint: t('The New Jersey income tax of the year: Table B on the wages minus the exemptions plus dividends, interest and gains'), of: nj((x) => x.tax), strong: true },
-      { key: 'njAdp', name: t('Withheld from pay (ADP)'), hint: t('The New Jersey income tax withheld on the pay statements'), of: nj((x) => x.withheld), minus: true },
+      { key: 'njAdp', name: t('Withheld from pay (ADP)'), hint: t('The New Jersey income tax withheld on the pay statements, the additional amount you asked for included'), of: nj((x) => x.withheld), minus: true },
       { key: 'njBalance', name: t('New Jersey at filing'), hint: t('The New Jersey tax minus what is withheld: owed or refund'), of: nj((x) => x.balance), balance: true },
     ],
   },

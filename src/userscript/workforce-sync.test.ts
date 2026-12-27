@@ -1,9 +1,9 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { payListUrl, taxStatementsUrl } from '../shared/adp/workforce';
+import { payListUrl, statementPdfUrl, taxStatementsUrl } from '../shared/adp/workforce';
 import { LOGOFF_GAP_MS } from './adp-sync';
-import { REDRAW_SEEN_GAP_MS, WORKFORCE_GAP_MS, adpTrouble, blankNext, failedNext, payPageDrawn, redrawNext, signinFailed, goToPayPage, isPayPage, isWorkforceLogout, openWorkforceNow, payPageReady, transient, waitFor, workerIdOf, workforceDue, workforceGet } from './workforce-sync';
+import { REDRAW_SEEN_GAP_MS, WORKFORCE_GAP_MS, adpTrouble, blankNext, failedNext, payPageDrawn, redrawNext, signinFailed, goToPayPage, isPayPage, isWorkforceLogout, openWorkforceNow, payPageReady, transient, waitFor, workerIdOf, workforceDue, workforceGet, workforcePdf } from './workforce-sync';
 
 // made-up ids (public repo)
 const W = 'WORKER0FAKE';
@@ -34,6 +34,29 @@ test('401 or 403 or a page that is not JSON: the session ended; a 5xx keeps its 
   await expect(workforceGet(fake(() => json({}, 403)).f, 0)(taxStatementsUrl(W))).rejects.toThrow('session ended');
   await expect(workforceGet(fake(() => new Response('<html>sign in</html>', { headers: { 'content-type': 'text/html' } })).f, 0)(taxStatementsUrl(W))).rejects.toThrow('session ended');
   await expect(workforceGet(fake(() => json({}, 503)).f, 0, [])(taxStatementsUrl(W))).rejects.toThrow('ADP Workforce tax statements 503');
+});
+
+const PDF = statementPdfUrl(`/payroll/v1/workers/${W}/pay-statements/S6/images/I6`)!;
+const file = (body: string, type = 'application/pdf', status = 200) => new Response(body, { status, headers: { 'content-type': type } });
+
+test('the PDF of a statement has its own getter: the bytes of a PDF, from that address only', async () => {
+  const { calls, f } = fake(() => file('%PDF-1.4 demo'));
+  expect(new TextDecoder().decode(await workforcePdf(f, 0)(PDF))).toBe('%PDF-1.4 demo');
+  expect([calls[0]!.init?.credentials, calls[0]!.init?.method, new Headers(calls[0]!.init?.headers).get('accept')]).toEqual(['include', undefined, 'application/pdf']);
+  await expect(workforcePdf(f, 0)(payListUrl(W))).rejects.toThrow('not allowed');
+  await expect(workforceGet(f, 0)(PDF)).rejects.toThrow('not allowed');
+  expect(calls.length).toBe(1);
+});
+
+test('no PDF: a sign-in page, 401 or 403 ends the session, another answer is an error with none of its text, a 503 is asked again', async () => {
+  const of = (r: () => Response) => workforcePdf(fake(r).f, 0, [0])(PDF);
+  await expect(of(() => file('<html>sign in</html>', 'text/html'))).rejects.toThrow('session ended');
+  await expect(of(() => file('', 'application/pdf', 401))).rejects.toThrow('session ended');
+  await expect(of(() => file('Demo Bank', 'application/pdf'))).rejects.toThrow('ADP Workforce pay statement PDF: the answer is no PDF');
+  await expect(of(() => file('%PDF-1.4', 'text/plain'))).rejects.toThrow('the answer is no PDF');
+  let n = 0;
+  const flaky = fake(() => { n += 1; return n === 1 ? file('', 'text/plain', 503) : file('%PDF-1.4'); });
+  expect((await workforcePdf(flaky.f, 0, [0])(PDF)).length).toBe(8);
 });
 
 // a slow connection (owner 2026-12-05: "Failed to fetch", "internet is slow", "and or retries")

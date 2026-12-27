@@ -1,9 +1,11 @@
 /// <reference lib="esnext" />
 // The additional withholding of a year (owner 2026-12-23: "i setupped manually doring the year few times some additional
-// withholdings ... do good breakdown"). A tax line of its own is exact. ADP mostly folds the extra amount into the income
-// tax line, so without such a line the paychecks of the year are compared: those with the same taxable pay should have the
-// same income tax, the lowest of them is the usual one and what is above it is additional. Pure: ui/PayTaxes.tsx draws it
-import { EXTRA_NAME, type PayStatement, type PayYear } from '../../shared/adp/workforce';
+// withholdings ... do good breakdown"). ADP mostly folds the extra amount into the income tax line, so it is a part of that
+// tax and never added to it. Three sources, the first that says something: a tax line of its own; the PDF of each pay
+// statement, which names the amount (owner 2026-12-26: shown also when it never changed); an estimate, the paychecks of the
+// year compared: those with the same taxable pay should have the same income tax, the lowest of them is the usual one and
+// what is above it is additional. Pure: ui/PayTaxes.tsx draws it
+import { EXTRA_NAME, type PayStatement, type PayYear, type WorkforceStore } from '../../shared/adp/workforce';
 import { sumUsd, taxNamesOf } from './pay-taxes';
 
 export type IncomeTaxKey = 'federalTax' | 'stateTax';
@@ -11,7 +13,7 @@ export type IncomeTaxKey = 'federalTax' | 'stateTax';
 export interface ExtraRun { from: string; to: string; n: number; each: number; total: number }
 export interface ExtraView {
   key: IncomeTaxKey;
-  kind: 'exact' | 'estimate' | 'reading' | 'none'; // reading: not every pay date is read; none: no two paychecks to compare
+  kind: 'exact' | 'pdf' | 'estimate' | 'reading' | 'none'; // exact: an ADP line of its own; pdf: from the PDFs; reading: not every pay date is read; none: no two paychecks to compare
   amount: number;
   names: string[]; // the ADP lines of an exact amount
   runs: ExtraRun[];
@@ -19,6 +21,8 @@ export interface ExtraView {
   notCompared: number;
   read: number; // pay dates read, of all of the year
   of: number;
+  known: number; // pdf: the pay statements whose PDF names the amount (0 too), of `statements` of the year
+  statements: number;
 }
 
 /** the statements of a year, the oldest first */
@@ -37,8 +41,14 @@ const taxOf = (s: PayStatement, key: IncomeTaxKey): number => sumUsd(taxNamesOf(
 export function extraWithholding(pay: PayYear, statements: readonly PayStatement[], key: IncomeTaxKey): ExtraView {
   const names = taxNamesOf(pay.taxes, key).filter((name) => EXTRA_NAME.test(name));
   const all = statementsOfYear(statements, pay.year);
-  const view: ExtraView = { key, kind: 'reading', amount: 0, names, runs: [], compared: 0, notCompared: 0, read: datesRead(statements, pay.year), of: pay.payDates };
+  const view: ExtraView = { key, kind: 'reading', amount: 0, names, runs: [], compared: 0, notCompared: 0, read: datesRead(statements, pay.year), of: pay.payDates, known: 0, statements: all.length + Math.max(0, pay.payDates - datesRead(statements, pay.year)) };
   if (names.length) return { ...view, kind: 'exact', amount: sumUsd(names.map((name) => pay.taxes[name]!)) };
+  const slips = all.map((s) => ({ day: s.payDate, each: slipExtra(s, key) }));
+  const known = slips.filter((s) => s.each !== undefined).length;
+  if (known) {
+    const runs = runsOf(slips);
+    return { ...view, kind: 'pdf', amount: sumUsd(runs.map((r) => r.total)), runs, known };
+  }
   if (!allDatesRead(pay, statements)) return view;
   // the income taxes of each taxable pay, to the whole dollar
   const groups = new Map<number, number[]>();
@@ -49,14 +59,27 @@ export function extraWithholding(pay: PayYear, statements: readonly PayStatement
     if (usable) groups.set(base, (groups.get(base) ?? []).concat(tax));
     return { day: s.payDate, base, tax, usable };
   });
-  let run: ExtraRun | null = null;
-  const runs: ExtraRun[] = [];
-  let compared = 0;
-  rows.forEach(({ day, base, tax, usable }) => {
+  const days = rows.map(({ day, base, tax, usable }) => {
     const group = usable ? groups.get(base)! : [];
-    if (group.length < 2) { run = null; return; }
-    compared += 1;
-    const each = sumUsd([tax, -Math.min(...group)]);
+    return { day, each: group.length < 2 ? undefined : sumUsd([tax, -Math.min(...group)]) };
+  });
+  const compared = days.filter((d) => d.each !== undefined).length;
+  const found = runsOf(days);
+  return { ...view, kind: compared ? 'estimate' : 'none', amount: sumUsd(found.map((r) => r.total)), runs: found, compared, notCompared: rows.length - compared };
+}
+
+/** the additional amount the PDF of a paycheck names, at most the income tax taken on it (a paycheck with no tax had none); undefined: not known */
+function slipExtra(s: PayStatement, key: IncomeTaxKey): number | undefined {
+  const asked = key === 'federalTax' ? s.federalExtra : s.stateExtra;
+  return typeof asked === 'number' ? Math.min(asked, Math.max(0, taxOf(s, key))) : undefined;
+}
+
+/** neighbours with the same amount as one run; `each` undefined: not known, it ends a run; the runs of $0 are left out */
+function runsOf(days: ReadonlyArray<{ day: string; each: number | undefined }>): ExtraRun[] {
+  const runs: ExtraRun[] = [];
+  let run: ExtraRun | null = null;
+  days.forEach(({ day, each }) => {
+    if (each === undefined) { run = null; return; }
     if (run && run.each === each) {
       run.to = day;
       run.n += 1;
@@ -66,8 +89,18 @@ export function extraWithholding(pay: PayYear, statements: readonly PayStatement
       runs.push(run);
     }
   });
-  const found = runs.filter((r) => r.each !== 0);
-  return { ...view, kind: compared ? 'estimate' : 'none', amount: sumUsd(found.map((r) => r.total)), runs: found, compared, notCompared: rows.length - compared };
+  return runs.filter((r) => r.each !== 0);
+}
+
+/**
+ * The first pay date read of a year ADP's list starts in the middle of, or null: the oldest year only, its first paycheck
+ * after January (every pay frequency has one in it) and its paychecks less than the year. Its single paychecks are not the whole year
+ */
+export function listStart(wf: WorkforceStore | null | undefined, year: string): string | null {
+  const pay = wf?.years.find((y) => y.year === year);
+  const first = statementsOfYear(wf?.statements ?? [], year)[0]?.payDate;
+  if (!pay || !first || wf!.years.some((y) => y.year < year) || first <= `${year}-01-31`) return null;
+  return allDatesRead(pay, wf!.statements!) && sumUsd(statementsOfYear(wf!.statements!, year).map((s) => s.gross)) < pay.wages ? first : null;
 }
 
 /** the statements of the year add up to its YTD amounts: the gross and every tax line, to the cent */

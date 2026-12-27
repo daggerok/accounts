@@ -3,10 +3,10 @@
 // statements, tax forms"; "only ADP Workforce -> only salary and taxes pages"): the Work leaf of the strip stands while the
 // Workforce read has a pay year or a W-2, and the Taxes page shows the pay of its year (the household the tax estimate
 // starts from) whenever the Work leaf is shown. Pure: ui/PayTaxes.tsx draws it
-import { PERIOD_YEARS, TAX_COLUMNS, taxColumns, type PayDeduction, type PayStatement, type PayYear, type W2, type WorkforceStore } from '../../shared/adp/workforce';
+import { TAX_COLUMNS, taxColumns, type PayDeduction, type PayStatement, type PayYear, type W2, type WorkforceStore } from '../../shared/adp/workforce';
 import { localToday } from '../../shared/dates';
 import { scaleRange, type ScalePeriod } from './tax-periods';
-import { allDatesRead, datesRead, extraWithholding, periodsAddUp, type ExtraView } from './pay-periods';
+import { allDatesRead, datesRead, extraWithholding, listStart, periodsAddUp, type ExtraView } from './pay-periods';
 
 /** the Workforce read has something to show: the Work leaf of the strip */
 export const hasPay = (wf: WorkforceStore | null | undefined): boolean => !!wf && (wf.years.length > 0 || wf.w2.length > 0);
@@ -72,10 +72,10 @@ interface PayView {
   to: string;
   pay: PayYear | null; // the amounts shown: a year's own, or the years or paychecks of the period summed in its shape
   payDates: number;
-  tracked: boolean; // the single paychecks of the year are read (the newest years only)
+  listFrom: string | null; // YTD: ADP's list starts in the middle of this year, its first pay date there
   unread: { read: number; of: number } | null; // pay dates of the years the period touches, while some are still to be read
   wages: Array<{ key: WageKey; amount: number }>;
-  taxes: Array<{ key: TaxKey; amount: number; names: string[]; share: number; lines: Array<{ name: string; amount: number }> }>; // share: percent of taxTotal; lines: the ADP lines of the kind
+  taxes: Array<{ key: TaxKey; amount: number; names: string[]; share: number; lines: Array<{ name: string; amount: number }>; extra: ExtraView | null }>; // extra: the additional withholding inside the line, when known and not a line of its own; share: percent of taxTotal; lines: the ADP lines of the kind
   taxTotal: number; // the lines above, summed from cents
   adpTaxTotal: number; // every ADP tax line by its name, summed from cents: the check that no line was lost
   retirement: RetirementLine[]; // the two 401(k) lines (owner 2026-12-24), share: percent of retirementTotal
@@ -87,8 +87,8 @@ interface PayView {
   notSplitShare: number;
   benefitsOk: boolean | null; // the pre-tax benefits add up to ADP's other pre-tax money; null while names are missing
   w2: W2[]; // YTD only, like extra and periodsOk
-  extra: ExtraView[]; // the additional withholding, federal then New Jersey; only with an amount or still reading; a year whose statements are not read: exact ones only
-  periodsOk: boolean | null; // the statements add up to the YTD amounts; null while not every one is read
+  extra: ExtraView[]; // the additional withholding, federal then New Jersey; only with an amount, still reading, or not known for every paycheck
+  periodsOk: boolean | null; // the statements add up to the YTD amounts; null while not every one is read or when ADP does not list them from January
 }
 
 const isBenefit = (d: PayDeduction): boolean => /^benefits$/i.test(d.category);
@@ -150,13 +150,13 @@ function deductionGroups(parts: readonly PayPart[]): Pick<PayView, 'retirement' 
   return { retirement, retirementTotal, reimbursements, benefits, benefitsTotal, notSplit, notSplitShare: shareOf(notSplit, benefitsTotal), benefitsOk: missing.length ? null : named === sumUsd(parts.map((x) => x.otherPretax)) };
 }
 
-/** the first day the paychecks are read from without a gap: January 1 of the earliest year in a row back from `year` with every pay date read; null when `year` itself is not */
+/** the first day the paychecks are read from without a gap: January 1 of the earliest year in a row back from `year` with every pay date read (the first pay date where ADP's list starts in the middle of one); null when `year` itself is not */
 export function payFirst(wf: WorkforceStore | null | undefined, year: string): string | null {
   const full = (y: string): boolean => { const pay = wf?.years.find((x) => x.year === y); return !!pay && allDatesRead(pay, wf?.statements ?? []); };
   if (!full(year)) return null;
   let y = Number(year);
-  while (full(String(y - 1))) y -= 1;
-  return `${y}-01-01`;
+  while (full(String(y - 1)) && !listStart(wf, String(y))) y -= 1;
+  return listStart(wf, String(y)) ?? `${y}-01-01`;
 }
 
 /**
@@ -168,26 +168,25 @@ export function payView(wf: WorkforceStore | null | undefined, year: string, per
   const ytd = period === 'YTD';
   const whole = ytd || period === 'All';
   const statements = wf?.statements ?? [];
-  const newestYears = (wf?.years ?? []).map((y) => y.year).sort().reverse().slice(0, PERIOD_YEARS);
-  const tracked = newestYears.includes(year);
   const oldestFirst = (wf?.years ?? []).filter((y) => (ytd ? y.year === year : y.year <= year)).sort((a, b) => (a.year < b.year ? -1 : 1));
   const checks = whole ? [] : statements.filter((s) => s.payDate >= from && s.payDate <= to).sort((a, b) => (a.payDate === b.payDate ? a.order - b.order : a.payDate < b.payDate ? -1 : 1));
   const parts = whole ? oldestFirst.map(ofYear) : checks.map(ofPaycheck);
   const payDates = whole ? parts.reduce((n, x) => n + x.dates, 0) : new Set(checks.map((s) => s.payDate)).size;
   const pay = ytd ? oldestFirst[0] ?? null : parts.length ? sumPay(year, parts, payDates, wf!.at) : null;
 
-  const touched = whole ? [] : oldestFirst.filter((y) => y.year >= from.slice(0, 4) && newestYears.includes(y.year));
+  const touched = whole ? [] : oldestFirst.filter((y) => y.year >= from.slice(0, 4));
   const read = touched.reduce((n, y) => n + Math.min(y.payDates, datesRead(statements, y.year)), 0);
   const of = touched.reduce((n, y) => n + y.payDates, 0);
-  const head = { year, period, from, to, payDates, tracked, unread: read < of ? { read, of } : null, w2: ytd ? (wf?.w2 ?? []).filter((w) => w.year === year) : [] };
+  const head = { year, period, from, to, payDates, listFrom: ytd ? listStart(wf, year) : null, unread: read < of ? { read, of } : null, w2: ytd ? (wf?.w2 ?? []).filter((w) => w.year === year) : [] };
   if (!pay) return { ...head, pay, wages: [], taxes: [], taxTotal: 0, adpTaxTotal: 0, retirement: [], retirementTotal: 0, reimbursements: [], benefits: [], benefitsTotal: 0, notSplit: 0, notSplitShare: 0, benefitsOk: null, extra: [], periodsOk: null };
 
+  const extra = ytd ? (['federalTax', 'stateTax'] as const).map((key) => extraWithholding(pay, statements, key)).filter((x) => x.kind === 'reading' || x.amount !== 0 || (x.kind === 'pdf' && x.known < x.statements)) : [];
   const shown = TAX_LINES.filter((l) => l.always || pay[l.key] !== 0);
   const taxTotal = sumUsd(shown.map((l) => pay[l.key]));
   const taxes = shown.map((l) => {
     const names = taxNamesOf(pay.taxes, l.key);
     const share = shareOf(pay[l.key], taxTotal);
-    return { key: l.key, amount: pay[l.key], names, share, lines: names.map((name) => ({ name, amount: pay.taxes[name]! })) };
+    return { key: l.key, amount: pay[l.key], names, share, lines: names.map((name) => ({ name, amount: pay.taxes[name]! })), extra: extra.find((x) => x.key === l.key && x.kind !== 'exact' && x.amount !== 0) ?? null };
   });
   return {
     ...head,
@@ -201,8 +200,8 @@ export function payView(wf: WorkforceStore | null | undefined, year: string, per
     taxTotal,
     adpTaxTotal: sumUsd(Object.keys(pay.taxes).map((name) => pay.taxes[name]!)),
     ...deductionGroups(parts),
-    extra: ytd ? (['federalTax', 'stateTax'] as const).map((key) => extraWithholding(pay, statements, key)).filter((x) => (tracked || x.kind === 'exact') && (x.kind === 'reading' || x.amount !== 0)) : [],
-    periodsOk: ytd && tracked && allDatesRead(pay, statements) ? periodsAddUp(pay, statements) : null,
+    extra,
+    periodsOk: ytd && !head.listFrom && allDatesRead(pay, statements) ? periodsAddUp(pay, statements) : null,
   };
 }
 

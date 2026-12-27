@@ -413,10 +413,18 @@ test('workforce: the pay statements are its third tab, the deduction lines its f
   expect(WORKFORCE_DEDUCTIONS.columns).toEqual(['tax_year', 'span', 'pay_date', 'statement_order', 'category', 'deduction_name', 'pre_tax', 'amount']);
   const dental = { year: '2026', span: 'paycheck' as const, payDate: '2026-12-18', order: 0, category: 'Benefits', name: 'Ts Dental', pretax: true, amount: 10 };
   expect(WORKFORCE_DEDUCTIONS.fromRow(WORKFORCE_DEDUCTIONS.toRow(dental))).toEqual(dental);
-  expect(WORKFORCE_STATEMENTS.columns).toEqual(['pay_date', 'statement_order', 'gross_wages', 'pretax_401k', 'other_pretax', 'taxes']);
+  expect(WORKFORCE_STATEMENTS.columns).toEqual(['pay_date', 'statement_order', 'gross_wages', 'pretax_401k', 'other_pretax', 'taxes', 'federal_additional_withholding', 'state_additional_withholding']);
   expect(WORKFORCE_STATEMENTS.fromRow(WORKFORCE_STATEMENTS.toRow(SIX[0]!))).toEqual(SIX[0]!);
+  // 0 is a number, an unknown amount an empty cell; a row of a sheet without the two columns reads
+  const cells = WORKFORCE_STATEMENTS.toRow({ ...SIX[0]!, federalExtra: 0, stateExtra: null, slipVersion: 1 });
+  expect(cells.slice(6)).toEqual([0, '']);
+  expect(WORKFORCE_STATEMENTS.fromRow(cells)).toEqual({ ...SIX[0]!, federalExtra: 0 });
+  expect(WORKFORCE_STATEMENTS.fromRow(cells.slice(0, 6))).toEqual(SIX[0]!);
   const print = (workforce: typeof SIX_STORE) => fingerprint('workforce', { ds: null, store: null, workforce })!;
   expect(print({ ...SIX_STORE, at: 'later' })).toBe(print(SIX_STORE));
+  // the script's own notes about the PDFs are not in the sheet, the amounts are
+  expect(print({ ...SIX_STORE, statements: SIX.map((s) => ({ ...s, slipTried: '2026-04-01', slipVersion: 1 })) })).toBe(print(SIX_STORE));
+  expect(print({ ...SIX_STORE, statements: SIX.map((s) => ({ ...s, federalExtra: 50 })) })).not.toBe(print(SIX_STORE));
   expect(print({ ...SIX_STORE, statements: [{ ...SIX[0]!, gross: 4_001 }, ...SIX.slice(1)] })).not.toBe(print(SIX_STORE));
   const writes: Array<[string, number]> = [];
   const counting = { writeAll: async (spec: { name: string }, rows: unknown[]) => { writes.push([spec.name, rows.length]); return { written: rows.length }; } } as unknown as SheetsClient;

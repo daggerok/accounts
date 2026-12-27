@@ -56,10 +56,10 @@ function ExtraRunLine({ run }: { run: ExtraRun }) {
   );
 }
 
-/** the additional withholding of the year: per income tax its own ADP line, or the estimate with its paychecks (app/pay-periods.ts) */
+/** the additional withholding of the year: per income tax its own ADP line, the amounts of the PDFs, or the estimate, with its paychecks (app/pay-periods.ts) */
 function PayExtra({ views, year, states }: { views: readonly ExtraView[]; year: string; states: boolean }) {
   const names: Record<IncomeTaxKey, string> = { federalTax: t('Federal'), stateTax: states ? t('States') : t('New Jersey') };
-  const hint = t('What was withheld on top of the usual income tax of a paycheck: the amount of its own ADP line when the pay statement has one, else an estimate from comparing the pay statements of the year');
+  const hint = t('Extra income tax you asked your employer to take from every paycheck (the extra withholding of your W-4). Example: $50 on each of 24 paychecks is $1,200 more tax paid in a year. How to use it: when the Total Tax Summary says you will owe at filing, ask for more; when it says a big refund, ask for less. It is already inside the income tax lines above, never add it to them');
   const reading = views.find((x) => x.kind === 'reading');
   const note = (text: string) => <p className="pl-4 text-xs text-muted">{text}</p>;
   return (
@@ -71,6 +71,8 @@ function PayExtra({ views, year, states }: { views: readonly ExtraView[]; year: 
         <div key={x.key}>
           <PayLine line={`extra-${x.key}`} name={names[x.key]} hint={hint} amount={x.amount} approx={x.kind === 'estimate'} />
           {x.kind === 'exact' && note(t('ADP: {names}', { names: x.names.join(', ') }))}
+          {x.kind === 'pdf' && note(x.known < x.statements ? t('From the PDFs of {read} of {of} pay statements: the others are not read yet or not understood, so the sum may be higher', { read: x.known, of: x.statements }) : t('From the PDF of each pay statement: the exact amounts'))}
+          {x.kind === 'estimate' && note(t('An estimate from comparing paychecks: the PDFs of the pay statements are not read yet or not understood'))}
           {x.runs.map((r) => <ExtraRunLine key={`${r.from}-${r.to}-${r.each}`} run={r} />)}
           {x.kind === 'estimate' && x.notCompared > 0 && note(t('Not compared: pay statements with a taxable pay no other one has (a bonus, a raise, an adjustment): {n}', { n: x.notCompared }))}
         </div>
@@ -107,7 +109,7 @@ export function PayCard({ year, today }: { year: string; today: string }) {
   const hasBenefits = v.benefits.length > 0 || v.notSplit !== 0;
   const nothing = ytd ? t('No ADP pay statement of {year} yet', { year })
     : period === 'All' ? t('No ADP pay statement read yet')
-      : v.tracked ? t('No pay date from {from} to {to}', range) : t('Single paychecks are read for the two newest years only: pick YTD or All');
+      : t('No pay date from {from} to {to}', range);
   // the ? of the head
   const how = v.pay && (
     <>
@@ -118,6 +120,7 @@ export function PayCard({ year, today }: { year: string; today: string }) {
       <p><b>{wages.njWages.name}</b> = {t('gross wages − pre-tax 401(k)')} = {amount('wages')} − {usd(v.pay.pretax401k)} = {amount('njWages')}</p>
       <p><b>{t('Taxes withheld')}</b> = Σ {v.taxes.map((x) => usd(x.amount)).join(' + ')} = {usd(v.taxTotal)}. {t('Each tax line sums the ADP lines whose names say what it is (Federal Income, Social Security, Medicare, State Income, SDI, SUI, Family Leave); the rest is Other taxes')}</p>
       <p>{t('Only the federal and New Jersey income tax count toward the tax of the year; Social Security, Medicare and the New Jersey payroll taxes do not')}</p>
+      {v.extra.some((x) => x.kind === 'pdf') && <p>{t('Additional withholding: the PDF of each pay statement names the amount asked for on that paycheck; the paychecks are summed, neighbours with the same amount are one line. It is a part of the income tax lines, so the taxes withheld do not grow by it')}</p>}
       {v.extra.some((x) => x.kind === 'estimate') && <p>{t('Additional withholding, estimate: pay statements with the same taxable pay (to the dollar) are compared; the lowest income tax among them is taken as the usual one, what is above it counts as additional. A change of the W-4 other than the extra amount looks the same; an extra amount that never changed for a taxable pay is not seen; a paycheck with a taxable pay no other one has is not compared')}</p>}
     </>
   );
@@ -147,6 +150,11 @@ export function PayCard({ year, today }: { year: string; today: string }) {
                   <span className="min-w-0">{l.name}</span><span className="num whitespace-nowrap">{usd(l.amount)}</span>
                 </div>
               )),
+              ...(x.extra ? [
+                <div key={`${x.key}-extra`} className={`${PAY_ROW} pl-8 text-xs text-muted`} title={t('A part of the tax line above, not one more tax: what you asked to be withheld on top of the usual tax. Example: $2,000 of federal tax with $300 of it additional is $2,000 paid, not $2,300. How to use it: to change it, give your employer a new W-4')} data-pay-of-it={x.key}>
+                  <span className="min-w-0">{t('of it, additional')}</span><span className="num whitespace-nowrap">{x.extra.kind === 'estimate' ? '≈ ' : ''}{usd(x.extra.amount)}</span>
+                </div>,
+              ] : []),
             ])}
           </div>
           <CheckLine ok={sameUsd(v.taxTotal, v.adpTaxTotal)} text={t('the tax lines add up to every tax of the pay statement ({total})', { total: usd(v.adpTaxTotal) })} />
@@ -171,6 +179,7 @@ export function PayCard({ year, today }: { year: string; today: string }) {
               {v.reimbursements.map((d) => <PayLine key={`${d.category}|${d.name}|${d.pretax}`} line="reimbursement" name={d.name} amount={d.amount} hint={d.back ? t('Money paid to you, not a deduction: not in the total') : t('ADP: {names}', { names: d.category })} />)}
             </div>
           )}
+          {v.listFrom && <p className="text-xs text-muted" data-pay-list-from>{t('ADP lists the pay statements of {year} from {day} only: the additional withholding counts those, the other lines count the whole year', { year, day: siteDate(v.listFrom) })}</p>}
           {v.extra.length > 0 && <PayExtra views={v.extra} year={year} states={states.length > 0} />}
           {!ytd && <p className="text-xs text-muted" data-pay-year-only>{t('Additional withholding and the W-2s are per tax year: pick YTD')}</p>}
         </>

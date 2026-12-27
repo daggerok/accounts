@@ -1,11 +1,13 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { WORKFORCE_API, deductionRows, parsePayList, parseStatement, parseW2, parseWorkforceStore, payDatesByYear, payListUrl, payOfYear, payYear, readWorkforce, recolumn, sameWorkforce, statementUrl, statementsToRead, taxStatementsUrl, workforceAllowed, workforceFromRows, workforceNews, type PayYear, type WorkforceStore } from './workforce';
+import { slipPage, slipPdf } from '../fixtures/pay-slip-pdf';
+import { WORKFORCE_API, WorkforceSignedOut, deductionRows, isStatementPdf, parsePayList, parseStatement, parseW2, parseWorkforceStore, payDatesByYear, payListUrl, payOfYear, payYear, readWorkforce, recolumn, sameWorkforce, sheetStatements, statementPdfUrl, statementUrl, statementsToRead, taxStatementsUrl, workforceAllowed, workforceFromRows, workforceNews, type PayYear, type WorkforceStore } from './workforce';
 
 // every id and amount here is made up (public repo)
 const W = 'WORKER0FAKE';
 const href = (sid: string) => `/payroll/v1/workers/${W}/pay-statements/${sid}`;
+const image = (sid: string) => `${href(sid)}/images/I${sid}`;
 const money = (n: number) => ({ amountValue: n, currencyCode: 'USD' });
 const listJson = {
   payStatements: [
@@ -61,7 +63,7 @@ const w2Json = {
   ],
 };
 
-test('only the three read shapes are allowed', () => {
+test('only the four read shapes are allowed', () => {
   expect(workforceAllowed(payListUrl(W))).toBe(true);
   expect(workforceAllowed(statementUrl(href('S6'))!)).toBe(true);
   expect(workforceAllowed(taxStatementsUrl(W))).toBe(true);
@@ -78,6 +80,14 @@ test('only the three read shapes are allowed', () => {
   expect(workforceAllowed(`${WORKFORCE_API}/payroll/v1/workers/../tax-statements`)).toBe(false);
   expect(workforceAllowed(`${WORKFORCE_API}/payroll/v1/workers/${W}/pay-statements/..`)).toBe(false);
   expect(statementUrl('https://evil.example/payroll/v1/workers/a/pay-statements/b')).toBeNull();
+  // the PDF of a statement (owner 2026-12-26): exactly its images address
+  const pdf = statementPdfUrl(image('S6'))!;
+  expect([pdf, workforceAllowed(pdf), isStatementPdf(pdf)]).toEqual([`${WORKFORCE_API}${image('S6')}`, true, true]);
+  [statementUrl(href('S6'))!, payListUrl(W), taxStatementsUrl(W)].forEach((url) => expect(isStatementPdf(url)).toBe(false));
+  [`${image('S6')}/x`, `${image('S6')}?x=1`, `${href('S6')}/images`, `${href('S6')}/images/..`, `${href('S6')}/images/%2E%2e`, `${href('..')}/images/I`, `https://evil.example${image('S6')}`, `/x${image('S6')}`, `@evil.example${image('S6')}`, href('S6'), ''].forEach((path) => {
+    expect([path, statementPdfUrl(path)]).toEqual([path, null]);
+    expect([path, isStatementPdf(`${WORKFORCE_API}${path}`)]).toEqual([path, false]);
+  });
 });
 
 test('the list: pay dates and addresses, broken lines left out; no list throws', () => {
@@ -213,7 +223,7 @@ test('the W-2 list: year, form, jurisdiction, amount and label; ids and the empl
 });
 
 const DAYS: Record<string, string> = { S6: '2026-11-27', S5: '2026-11-13', S4: '2025-12-26', S4A: '2025-12-26', S3: '2025-12-12', S2: '2024-12-27' };
-/** answers the three reads from the made-up JSON; `asked` collects the addresses, `broken` is a statement that fails */
+/** answers the reads of JSON from the made-up JSON; `asked` collects the addresses, `broken` is a statement that fails */
 const server = (asked: string[] = [], broken = '') => async (url: string): Promise<unknown> => {
   asked.push(url);
   if (url === payListUrl(W)) return listJson;
@@ -230,8 +240,8 @@ test('the whole read: list, the statements due, the W-2 list, through the given 
   const { store, statements } = await readWorkforce(get, W, null, 'T1');
   expect(statements).toBe(6);
   expect(asked.length).toBe(8);
-  // every statement of the two newest years, nothing of 2024
-  expect(rowsOf(store)).toEqual(['2026-11-27|0', '2026-11-13|0', '2025-12-26|0', '2025-12-26|1', '2025-12-12|0']);
+  // every statement of every year ADP lists
+  expect(rowsOf(store)).toEqual(['2026-11-27|0', '2026-11-13|0', '2025-12-26|0', '2025-12-26|1', '2025-12-12|0', '2024-12-27|0']);
   expect(store.statements!.every((s) => s.gross === 3_500)).toBe(true);
   expect(JSON.stringify(store.statements)).not.toMatch(/href|pay-statements|FAKE|netPay|Checking|9999/);
   expect(asked.every(workforceAllowed)).toBe(true);
@@ -257,19 +267,19 @@ test('the whole read: list, the statements due, the W-2 list, through the given 
   expect(workforceNews(store, fixed)).toEqual({ ...none, w2: 1, years: ['2025'] });
 });
 
-test('the statements of the two newest years: at most the cap a run, the next run goes on', async () => {
+test('the statements: at most the cap a run, the next run goes on', async () => {
   const first = await readWorkforce(server(), W, null, 'T', undefined, 1);
   expect(first.statements).toBe(4);
-  expect(rowsOf(first.store)).toEqual(['2026-11-27|0', '2026-11-13|0', '2025-12-26|0']);
+  expect(rowsOf(first.store)).toEqual(['2026-11-27|0', '2026-11-13|0', '2025-12-26|0', '2024-12-27|0']);
   const second = await readWorkforce(server(), W, first.store, 'T', undefined, 1);
   expect(second.statements).toBe(2);
-  expect(rowsOf(second.store)).toEqual(['2026-11-27|0', '2026-11-13|0', '2025-12-26|0', '2025-12-26|1']);
+  expect(rowsOf(second.store)).toEqual(['2026-11-27|0', '2026-11-13|0', '2025-12-26|0', '2025-12-26|1', '2024-12-27|0']);
 });
 
 test('a statement that fails ends the older ones of this run, the years and the W-2s stay read', async () => {
   const { store, statements } = await readWorkforce(server([], 'S5'), W, null, 'T');
   expect([store.years.length, store.w2.length, statements]).toEqual([3, 2, 3]);
-  expect(rowsOf(store)).toEqual(['2026-11-27|0', '2025-12-26|0']);
+  expect(rowsOf(store)).toEqual(['2026-11-27|0', '2025-12-26|0', '2024-12-27|0']);
 });
 
 test('a store of an older script: every year and paycheck is read again for its deduction names, no row is lost', async () => {
@@ -279,7 +289,7 @@ test('a store of an older script: every year and paycheck is read again for its 
   const all = rowsOf(now);
   const named = (s: WorkforceStore) => s.statements!.filter((x) => x.deductions).length;
   const first = await readWorkforce(server(), W, old, 'T2', undefined, 1);
-  expect([first.statements, rowsOf(first.store), named(first.store)]).toEqual([4, all, 3]); // three years and one more paycheck
+  expect([first.statements, rowsOf(first.store), named(first.store)]).toEqual([4, all, 4]); // three years and one more paycheck
   expect(first.store.years.every((y) => y.deductions)).toBe(true);
   expect(workforceNews(old, first.store)).toEqual({ payDates: 0, lastPayDate: '', w2: 0, years: [] });
   // a statement that fails keeps its old row, also one of an earlier year; the newest one still fails the read
@@ -291,7 +301,7 @@ test('a store of an older script: every year and paycheck is read again for its 
   await expect(readWorkforce(server([], 'S6'), W, old, 'T2')).rejects.toThrow('boom');
   let s = first.store;
   for (let i = 0; i < 2; i += 1) s = (await readWorkforce(server(), W, s, 'T3', undefined, 1)).store;
-  expect(named(s)).toBe(5);
+  expect(named(s)).toBe(6);
   expect((await readWorkforce(server(), W, s, 'T4')).statements).toBe(1);
   // the sheet: the deduction rows go back on their year and paycheck, also a paycheck read with none
   const none: WorkforceStore = { ...s, statements: s.statements!.map((x, i) => (i === 1 ? { ...x, deductions: [] } : x)) };
@@ -314,4 +324,102 @@ test('the stored copy and the sheet rows read back', () => {
   expect(payOfYear(store, '2026')).toBe(y);
   expect(payOfYear(store, '2025')).toBeNull();
   expect(payOfYear(null, '2026')).toBeNull();
+});
+
+// the PDFs (owner 2026-12-26): the same list, every statement with its image
+const withPdfs = { payStatements: listJson.payStatements.map((s) => ({ ...s, statementImageUri: { href: `${s.payDetailUri.href}/images/I1` } })) };
+const listed = async (url: string): Promise<unknown> => (url === payListUrl(W) ? withPdfs : server()(url));
+const SLIP = slipPdf(slipPage('Federal: Standard Withholding Table,$50 Extra', 'NJ: Table B'));
+/** answers the PDFs; `bad`: the statements whose PDF fails with `err` */
+const pdfs = (asked: string[], bad: string[] = [], err: Error = new Error('no PDF')) => async (url: string): Promise<Uint8Array> => {
+  const sid = url.split('/pay-statements/')[1]!.split('/')[0]!;
+  asked.push(sid);
+  if (bad.includes(sid)) throw err;
+  return SLIP;
+};
+const slips = (s: WorkforceStore) => s.statements!.map((x) => x.federalExtra);
+const DAY1 = '2026-11-28T10:00:00.000Z';
+const DAY2 = '2026-11-29T10:00:00.000Z';
+
+test('the PDFs: each read once, the newest first, only the two numbers kept; the newest paycheck read again keeps its own', async () => {
+  const asked: string[] = [];
+  const first = await readWorkforce(listed, W, null, DAY1, undefined, 30, pdfs(asked));
+  expect([asked, first.pdfs, first.statements]).toEqual([['S6', 'S5', 'S4', 'S4A', 'S3', 'S2'], 6, 6]);
+  expect(first.store.statements!.every((s) => s.federalExtra === 50 && s.stateExtra === 0)).toBe(true);
+  expect(JSON.stringify(first.store)).not.toMatch(/Demo|Bank|images|FAKE/);
+  const again = await readWorkforce(listed, W, parseWorkforceStore(JSON.stringify(first.store)), DAY2, undefined, 30, pdfs(asked));
+  expect([again.pdfs, sameWorkforce(first.store, again.store)]).toEqual([0, true]);
+  // without the getter, or a list without images, none is asked and the amounts stay
+  expect((await readWorkforce(server(), W, null, DAY1, undefined, 30, pdfs(asked))).pdfs).toBe(0);
+  expect(slips((await readWorkforce(listed, W, first.store, DAY2)).store)).toEqual(slips(first.store));
+});
+
+test('the PDFs count in the cap of a run and the next runs go on', async () => {
+  const asked: string[] = [];
+  let kept: WorkforceStore | null = null;
+  const runs: number[][] = [];
+  for (let i = 0; i < 4; i += 1) {
+    const r = await readWorkforce(listed, W, kept, DAY1, undefined, 4, pdfs(asked));
+    runs.push([r.statements, r.pdfs]);
+    kept = r.store;
+  }
+  // 3 statements of the years come first, over the cap; then at most 4 requests a run
+  expect(runs).toEqual([[4, 3], [3, 2], [1, 1], [1, 0]]);
+  expect([asked, slips(kept!)]).toEqual([['S6', 'S5', 'S4', 'S4A', 'S3', 'S2'], [50, 50, 50, 50, 50, 50]]);
+});
+
+test('a PDF that fails keeps the amounts of its paycheck and is asked again on another day; three failures or an ended session end the PDFs of a run', async () => {
+  const asked: string[] = [];
+  const first = await readWorkforce(listed, W, null, DAY1, undefined, 30, pdfs(asked, ['S5']));
+  expect([slips(first.store), first.store.statements![1]!.gross]).toEqual([[50, undefined, 50, 50, 50, 50], 3_500]);
+  expect((await readWorkforce(listed, W, first.store, DAY1, undefined, 30, pdfs(asked))).pdfs).toBe(0);
+  const next = await readWorkforce(listed, W, first.store, DAY2, undefined, 30, pdfs(asked));
+  expect([next.pdfs, slips(next.store)[1], 'slipTried' in next.store.statements![1]!]).toEqual([1, 50, false]);
+  expect((await readWorkforce(listed, W, null, DAY1, undefined, 30, pdfs([], ['S6', 'S5', 'S4', 'S4A', 'S3', 'S2']))).pdfs).toBe(3);
+  const out = await readWorkforce(listed, W, null, DAY1, undefined, 30, pdfs([], ['S6'], new WorkforceSignedOut()));
+  expect([out.pdfs, out.store.statements!.length]).toEqual([1, 6]);
+});
+
+test('a PDF that is not understood is unknown and not asked again; the sheet gets no note of it', async () => {
+  const asked: string[] = [];
+  const odd = async (url: string) => { asked.push(url); return slipPdf([]); };
+  const first = await readWorkforce(listed, W, null, DAY1, undefined, 30, odd);
+  expect([asked.length, first.store.statements![0]!.federalExtra, first.store.statements![0]!.stateExtra]).toEqual([6, null, null]);
+  expect((await readWorkforce(listed, W, first.store, DAY2, undefined, 30, odd)).pdfs).toBe(0);
+  expect(Object.keys(sheetStatements(first.store.statements)[0]!)).not.toContain('slipVersion');
+  // a PDF an older version of the reading did not understand is read once more, one it did is not
+  const older = { ...first.store, statements: first.store.statements!.map((s, i) => ({ ...s, slipVersion: 0, ...(i ? {} : { federalExtra: 0, stateExtra: 0 }) })) };
+  expect((await readWorkforce(listed, W, older, DAY2, undefined, 30, odd)).pdfs).toBe(5);
+});
+
+test("a paycheck ADP's list no longer reaches stays with its amounts; one taken back inside the list goes", async () => {
+  const { store } = await readWorkforce(listed, W, null, DAY1, undefined, 30, pdfs([]));
+  // the list now ends with the first of the two statements of December 26, 2025, and November 13 is gone from inside it
+  const short = async (url: string): Promise<unknown> => (url === payListUrl(W) ? { payStatements: [withPdfs.payStatements[0], withPdfs.payStatements[2]] } : server()(url));
+  const next = await readWorkforce(short, W, store, DAY2, undefined, 30, pdfs([]));
+  expect(rowsOf(next.store)).toEqual(['2026-11-27|0', '2025-12-26|0', '2025-12-26|1', '2025-12-12|0', '2024-12-27|0']);
+  expect(slips(next.store)).toEqual([50, 50, 50, 50, 50]);
+  const none = async (url: string): Promise<unknown> => (url === payListUrl(W) ? { payStatements: [] } : server()(url));
+  expect((await readWorkforce(none, W, store, DAY2)).store.statements).toEqual(store.statements);
+});
+
+test('75 statements of four years: the first fill takes five runs, four when the two newest years are kept, a normal day no PDF', async () => {
+  const days = (y: string, n: number) => Array.from({ length: n }, (_, i) => `${y}-${String(12 - Math.floor(i / 2) % 12).padStart(2, '0')}-${String(28 - i).padStart(2, '0')}`).sort().reverse();
+  const all = days('2026', 24).concat(days('2025', 26), days('2024', 24), days('2023', 1));
+  const list = { payStatements: all.map((payDate, i) => ({ payDate, payDetailUri: { href: href(`N${i}`) }, statementImageUri: { href: image(`N${i}`) } })) };
+  const get = async (url: string): Promise<unknown> => (url === payListUrl(W) ? list : url === taxStatementsUrl(W) ? w2Json : statementJson(all[Number(url.split('/N').pop())]!, 10_000));
+  const fill = async (kept: WorkforceStore | null) => {
+    const runs: number[] = []; // requests of each run: the list, the W-2s, the statements and the PDFs
+    let store = kept;
+    for (;;) {
+      const r = await readWorkforce(get, W, store, DAY1, undefined, undefined, pdfs([]));
+      store = r.store;
+      if (r.pdfs === 0) return { runs, store, idle: 2 + r.statements };
+      runs.push(2 + r.statements + r.pdfs);
+    }
+  };
+  const fresh = await fill(null);
+  expect([fresh.runs, fresh.idle, fresh.store.statements!.filter((s) => s.federalExtra === 50).length]).toEqual([[36, 33, 33, 33, 29], 3, 75]);
+  const bare = fresh.store.statements!.filter((s) => s.payDate >= '2025').map(({ federalExtra: _f, stateExtra: _s, slipVersion: _v, ...s }) => s);
+  expect((await fill({ ...fresh.store, statements: bare })).runs).toEqual([33, 33, 33, 13]);
 });

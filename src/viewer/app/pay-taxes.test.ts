@@ -3,7 +3,7 @@
 // The ADP Workforce pay under the scope tree: the Work leaf, its years, the lines of the pay card. Made-up amounts only
 import { expect, test } from 'bun:test';
 import { parseWorkforceStore, type PayYear, type WorkforceStore } from '../../shared/adp/workforce';
-import { PAY_LINES, SIX_STORE, SIX_YEAR } from '../../shared/fixtures/pay-six';
+import { PAY_LINES, SIX, SIX_STORE, SIX_YEAR } from '../../shared/fixtures/pay-six';
 import { otherStateLines, federalWages, hasPay, njWages, payFirst, payView, payYears, sumUsd, taxNamesOf } from './pay-taxes';
 
 const year = (y: string, taxes: Record<string, number>): PayYear => ({
@@ -33,11 +33,11 @@ test('the pay card of a year: wages like box 1 and 16, the taxes by kind, the 40
   expect(v.wages).toEqual([{ key: 'wages', amount: 1000.1 }, { key: 'federalWages', amount: 879.5 }, { key: 'njWages', amount: 899.9 }]);
   // the four main taxes always, the New Jersey payroll taxes and the rest only when not zero; each with its ADP lines
   expect(v.taxes).toEqual([
-    { key: 'federalTax', amount: 0.2, names: ['Federal Income Tax'], share: 23.53, lines: [{ name: 'Federal Income Tax', amount: 0.2 }] },
-    { key: 'socialSecurityTax', amount: 0.2, names: ['Social Security Tax'], share: 23.53, lines: [{ name: 'Social Security Tax', amount: 0.2 }] },
-    { key: 'medicareTax', amount: 0.1, names: ['Medicare Tax'], share: 11.76, lines: [{ name: 'Medicare Tax', amount: 0.1 }] },
-    { key: 'stateTax', amount: 0.3, names: ['NJ State Income Tax'], share: 35.29, lines: [{ name: 'NJ State Income Tax', amount: 0.3 }] },
-    { key: 'stateUnemploymentTax', amount: 0.05, names: ['NJ SUI Tax'], share: 5.88, lines: [{ name: 'NJ SUI Tax', amount: 0.05 }] },
+    { key: 'federalTax', amount: 0.2, names: ['Federal Income Tax'], share: 23.53, lines: [{ name: 'Federal Income Tax', amount: 0.2 }], extra: null },
+    { key: 'socialSecurityTax', amount: 0.2, names: ['Social Security Tax'], share: 23.53, lines: [{ name: 'Social Security Tax', amount: 0.2 }], extra: null },
+    { key: 'medicareTax', amount: 0.1, names: ['Medicare Tax'], share: 11.76, lines: [{ name: 'Medicare Tax', amount: 0.1 }], extra: null },
+    { key: 'stateTax', amount: 0.3, names: ['NJ State Income Tax'], share: 35.29, lines: [{ name: 'NJ State Income Tax', amount: 0.3 }], extra: null },
+    { key: 'stateUnemploymentTax', amount: 0.05, names: ['NJ SUI Tax'], share: 5.88, lines: [{ name: 'NJ SUI Tax', amount: 0.05 }], extra: null },
   ]);
   // 0.2 + 0.2 + 0.1 + 0.3 + 0.05 in floats is 0.8500000000000001
   expect(v.taxTotal).toBe(0.85);
@@ -63,13 +63,12 @@ test('every ADP line of a kind with its amount, the share of the kind', () => {
   expect([of('otherTaxes').share, of('otherTaxes').lines]).toEqual([4.76, [{ name: 'City Wage Tax', amount: 3 }, { name: 'Local Tax', amount: 2 }]]);
 });
 
-test('the additional withholding of the tracked years only', () => {
+test('the additional withholding of every year', () => {
   const v = payView(SIX_STORE, '2026');
   expect(v.extra.map((x) => [x.key, x.kind, x.amount])).toEqual([['federalTax', 'estimate', 375]]);
   expect(v.periodsOk).toBe(true);
   const three = { ...SIX_STORE, years: ['2026', '2025', '2024'].map((y) => ({ ...SIX_YEAR, year: y })) };
-  expect([payView(three, '2024').extra, payView(three, '2024').periodsOk]).toEqual([[], null]);
-  expect(payView(three, '2025').extra.map((x) => x.kind)).toEqual(['reading', 'reading']);
+  ['2024', '2025'].forEach((y) => expect([payView(three, y).extra.map((x) => x.kind), payView(three, y).periodsOk]).toEqual([['reading', 'reading'], null]));
 });
 
 test('federal and New Jersey wages from cents', () => {
@@ -99,7 +98,7 @@ test('the pay of a period: the paychecks by pay date, YTD the year itself', () =
   expect(m.benefits.map((b) => [b.name, b.amount, b.share, b.back])).toEqual([['Medical', 150, 80.65, false], ['Ts Dental', 20, 10.75, false], ['Ts Vision', 10, 5.38, false], ['Life After Tax', 6, 3.23, false]]);
   expect(m.reimbursements.map((b) => [b.name, b.amount, b.share, b.back])).toEqual([['Reimbursement', -25, null, true]]);
   const none = payView(PAY_LINES, '2026', '1W', '2026-12-31');
-  expect([none.pay, none.payDates, none.tracked]).toEqual([null, 0, true]);
+  expect([none.pay, none.payDates]).toEqual([null, 0]);
 });
 
 test('a reimbursement is no benefit whatever ADP calls its category; another line of money paid to you stays where it was', () => {
@@ -153,4 +152,24 @@ test('the income tax lines of another state: New Jersey and a line that names no
   expect(otherStateLines({ 'Federal Income Tax': 9, 'NJ State Income Tax': 5, 'NY State Income Tax': 3, 'State Income Tax': 2, 'NJ Addl State Tax': 1, 'New Jersey State Income Tax': 1, 'NJ SDI Tax': 1 })).toEqual(['NY State Income Tax']);
   expect(otherStateLines({ 'New York State Income Tax': 3, 'PA State Income Tax': 0 })).toEqual(['New York State Income Tax']);
   expect(otherStateLines({})).toEqual([]);
+});
+
+test('the additional withholding is a part of the income tax lines: no total changes with it', () => {
+  const plain = payView(SIX_STORE, '2026');
+  const v = payView({ ...SIX_STORE, statements: SIX.map((s) => ({ ...s, federalExtra: 50, stateExtra: 10 })) }, '2026');
+  expect(v.extra.map((x) => [x.key, x.kind, x.amount])).toEqual([['federalTax', 'pdf', 300], ['stateTax', 'pdf', 60]]);
+  expect([v.taxTotal, v.adpTaxTotal, v.periodsOk]).toEqual([plain.taxTotal, plain.adpTaxTotal, true]);
+  expect(v.taxes.map((x) => [x.key, x.amount, x.share])).toEqual(plain.taxes.map((x) => [x.key, x.amount, x.share]));
+  expect(v.taxes.filter((x) => x.extra).map((x) => [x.key, x.amount, x.extra!.amount])).toEqual([['federalTax', 4_775, 300], ['stateTax', 1_150, 60]]);
+  // every PDF says $0: nothing to show; one not read: how many are
+  const zero = SIX.map((s) => ({ ...s, federalExtra: 0, stateExtra: 0 }));
+  expect(payView({ ...SIX_STORE, statements: zero }, '2026').extra).toEqual([]);
+  expect(payView({ ...SIX_STORE, statements: zero.map((s, i) => (i ? s : { ...s, stateExtra: undefined })) }, '2026').extra.map((x) => [x.key, x.known, x.statements])).toEqual([['stateTax', 5, 6]]);
+});
+
+test("a year ADP's list starts in the middle of: no failed check, the periods start at its first pay date", () => {
+  const late: WorkforceStore = { ...SIX_STORE, years: [{ ...SIX_YEAR, payDates: 2 }], statements: SIX.slice(4) };
+  const v = payView(late, '2026');
+  expect([v.listFrom, v.periodsOk, payFirst(late, '2026')]).toEqual(['2026-03-13', null, '2026-03-13']);
+  expect([payView(SIX_STORE, '2026').listFrom, payFirst(SIX_STORE, '2026')]).toEqual([null, '2026-01-01']);
 });

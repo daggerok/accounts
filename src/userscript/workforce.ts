@@ -12,9 +12,9 @@ import { gmDelete, gmGet, gmSet, gmWatch } from './gm';
 import { mayLeaveLogoff, timeoutNext, resumeTries } from './adp-sync';
 import { WORKFORCE_URL } from './header';
 import { downUntil } from './adp-down';
-import { WorkforceSignedOut, parseWorkforceStore, readWorkforce, sameWorkforce, workforceNews } from '../shared/adp/workforce';
+import { STATEMENTS_PER_RUN, WorkforceSignedOut, parseWorkforceStore, readWorkforce, sameWorkforce, workforceNews } from '../shared/adp/workforce';
 import { SSO_GAP_MS, nextRound, ownerNoticeDue, ssoRoundOf, workforceSigninNext, type SsoStep } from './workforce-signin';
-import { OPENED_FRESH_MS, SIGNIN_FAILED_WATCH_MS, blankNext, payPageDrawn, redrawNext, WORKFORCE_PAY_HASH, WORKFORCE_READY_MS, adpTrouble, failedNext, goToPayPage, isPayPage, pageFetch, pageWindow, payPageReady, signinFailed, transient, waitFor, workerIdOf, workforceDue, workforceGet } from './workforce-sync';
+import { OPENED_FRESH_MS, SIGNIN_FAILED_WATCH_MS, blankNext, payPageDrawn, redrawNext, WORKFORCE_PAY_HASH, WORKFORCE_READY_MS, adpTrouble, failedNext, goToPayPage, isPayPage, pageFetch, pageWindow, payPageReady, signinFailed, transient, waitFor, workerIdOf, workforceDue, workforceGet, workforcePdf } from './workforce-sync';
 import { WATCH_KEY } from './watch';
 import { DUE_TICK_MS } from './schedule';
 import { NOTIFY_KEY } from '../shared/notice';
@@ -55,7 +55,7 @@ export function onWorkforceLogout(): void {
 }
 
 // ADP Workforce Now (owner 2026-12-05): on Myself -> Pay -> Pay & Tax Statements the pay statements list, the newest
-// statement of each year and the W-2 list, three GETs of the page's own API with its session, READ ONLY
+// statement of each year and the W-2 list, every pay statement with its PDF once, four GETs of the page's own API with its session, READ ONLY
 // (shared/adp/workforce.ts, workforce-sync.ts); kept here, written to the adp_workforce_* tabs
 export function onWorkforce(): void {
   markAlive(WORKFORCE_LIFE_KEY); // a signed-in Workforce page loaded: the session was active now
@@ -180,7 +180,7 @@ export function onWorkforce(): void {
         return;
       }
       if (!id) throw new Error('ADP Workforce changed: the page gives no worker id (globalContextObject)');
-      const { store, statements } = await readWorkforce(workforceGet(pageFetch()), id, kept, new Date().toISOString(), (step) => badge.status(`pay statements: reading the ${step}…`));
+      const { store, statements } = await readWorkforce(workforceGet(pageFetch()), id, kept, new Date().toISOString(), (step) => badge.status(`pay statements: reading the ${step}…`), STATEMENTS_PER_RUN, workforcePdf(pageFetch()));
       const raw = JSON.stringify(store);
       const changed = !kept || !sameWorkforce(kept, store);
       gmSet(WORKFORCE_KEY, raw);
