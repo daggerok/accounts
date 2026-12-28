@@ -9,6 +9,7 @@
   - [4. How to set up and verify](#4-how-to-set-up-and-verify-sandbox-facts)
   - [5. Pattern used so far](#5-pattern-used-so-far-follow-it)
   - [6. Status table](#6-status-table)
+  - [6a. Changes already made](#6a-changes-already-made-findings-1-and-2)
   - [7. Details per open finding](#7-details-per-open-finding)
   - [8. Pending corrections](#8-pending-corrections-do-these-first-as-their-own-commit-or-pr-edit)
   - [9. What the next session should do first](#9-what-the-next-session-should-do-first)
@@ -19,6 +20,7 @@
   - [4. Как настроить и проверить](#4-как-настроить-и-проверить-факты-о-песочнице)
   - [5. Используемый шаблон работы](#5-используемый-шаблон-работы-следуй-ему)
   - [6. Таблица статусов](#6-таблица-статусов)
+  - [6a. Уже сделанные изменения](#6a-уже-сделанные-изменения-находки-1-и-2)
   - [7. Детали по открытым находкам](#7-детали-по-открытым-находкам)
   - [8. Ожидающие исправления](#8-ожидающие-исправления-сделать-первыми-отдельным-коммитом-или-правкой-pr)
   - [9. С чего начать следующей сессии](#9-с-чего-начать-следующей-сессии)
@@ -108,6 +110,123 @@ Notes:
 | 12 | todo | Page reader polls every 3 s even when the tab is hidden | `src/userscript/inject.ts` (~line 141) |
 
 Line numbers are as of base `82be652` unless marked. `portfolio.ts` has changed since (planRead and readNotice added, the handler changed); re-grep before editing.
+
+## 6a. Changes already made (findings 1 and 2)
+
+Both findings marked `done` in section 6. This section shows the code that changed, so a reviewer can see which code fixes which point. All paths are relative to the repository root. Commits are on `arena/60a124de-accounts`.
+
+### Finding 1: `isTrusted` check in the portfolio message handler (commit `069d8e1`)
+
+**Problem.** `src/userscript/portfolio.ts` accepted any `window` `message` whose `origin` and `data.source` looked right. A script on the Fidelity page could post a made-up positions copy and have it written to the sheet. `viewer-bridge.ts` already checks `e.isTrusted` (it is the first check there).
+
+**Changed code** (`src/userscript/portfolio.ts`, inside `onPortfolio()`):
+
+```diff
+  window.addEventListener('message', (e) => {
++    // a message the browser delivered (postMessage), never an event a page script built and dispatched itself:
++    // anything else could hand this tab a made-up positions copy and have it written to the spreadsheet
++    if (!e.isTrusted) return;
+     if (e.origin !== location.origin || !e.data || e.data.source !== PAGE_TAG) return;
+     if (e.data.type === 'error') {
+```
+
+**Test.** `src/userscript/message-trust.test.ts` (new, 28 lines):
+- `portfolio.ts drops a message nobody posted: isTrusted is the first check of its handler` — checks that the `isTrusted` line is the first statement of the handler, before the origin check.
+- `a dispatched message event is not trusted, a real one is` — checks that `new MessageEvent(...).isTrusted` is `false`.
+
+**Not changed:** `src/userscript/inject.ts`. Its `ask` only triggers a read of the page's own grid. Adding `isTrusted` there broke six tests that dispatch synthetic events, so it was reverted.
+
+### Finding 2: decision after a positions read moved into pure functions (commit `cda3664`)
+
+**Problem.** The handler for a positions copy in `portfolio.ts` mixed the decision (store or fail, write or not, tell or not, which sets, which notice) with side effects. It had no direct test.
+
+**Changed code** (`src/userscript/portfolio.ts`): two new exported pure functions, placed above `onPortfolio()`.
+
+```ts
+/** what a read of the grid leaves: the stored copy or a failure, the sets offered to the sheet, what the viewer is told */
+export interface ReadPlan {
+  /** the rows are trusted and go to the stored copy and the sheet */
+  store: boolean;
+  /** this read writes the sheet (a sync, the first read or a watched read, and the rows are trusted) */
+  write: boolean;
+  /** the viewer and the panel hear about this read (a sync or the first one, not the watched reads between them) */
+  told: boolean;
+  /** the data sets offered to the sheet, in the order of DATA_SETS */
+  sets: DataSet[];
+  /** the run state the viewer shows */
+  run: RunState;
+}
+
+/**
+ * The decision after a positions copy came in, pure so it can be tested (the handler keeps the same order: the stored
+ * copy first, then the write, then the notice). `broken` are the error findings of this read, their ids in the message
+ */
+export function planRead(o: {
+  store: boolean; wasAsked: boolean; first: boolean; watching: boolean; now: number; lastWrite: number;
+  accounts: number; positions: number; asOf: string | null; broken: readonly string[];
+}): ReadPlan {
+  const write = o.store && sheetsDue({ asked: o.wasAsked, watching: o.watching, now: o.now, lastWrite: o.lastWrite });
+  const told = o.wasAsked || o.first;
+  return {
+    store: o.store,
+    write,
+    told,
+    sets: write ? setsAfterRead(told) : [],
+    run: o.store
+      ? { status: 'done', at: o.now, accounts: o.accounts, positions: o.positions, message: o.asOf }
+      : { status: 'failed', at: o.now, message: `Fidelity changed: ${o.broken.join(', ')}` },
+  };
+}
+
+/** the notice of one read, or none; a read with no problem and no reason to speak is silent */
+export type ReadNotice = { level: NoticeLevel; words: Word[] } | null;
+/**
+ * What the viewer is told about a read: the site's own outage first (never "Fidelity changed"), then a broken read,
+ * then the missing columns of the view (once a day), else the numbers when the read was worth a notice. `outageDue` and
+ * `viewDue` are the once-a-day marks the caller reads from storage
+ */
+export function readNotice(o: {
+  outage: string | null; problems: readonly string[]; viewMissing: boolean; told: boolean; saved: boolean;
+  accounts: number; positions: number; outageDue: boolean; viewDue: boolean;
+}): ReadNotice {
+  if (o.outage) return o.outageDue ? { level: 'warning', words: siteOutage('Fidelity', o.outage) } : null;
+  if (o.problems.length) return { level: 'error', words: fidelityChanged(o.problems) };
+  if (o.viewMissing) return o.viewDue ? { level: 'warning', words: VIEW_MISSING } : null;
+  return o.told ? { level: 'ok', words: positionsRead(o.accounts, o.positions, o.saved) } : null;
+}
+```
+
+**Handler change.** The `if (store) { ... } else { ... }` block that wrote `RUN_KEY` became one call of `planRead`:
+
+```diff
+-      if (store) {
+-        const merged = mergeDatasets(storedDataset(), ds);
+-        gmSet(DATASET_KEY, JSON.stringify(merged));
+-        gmSet(RUN_KEY, JSON.stringify({ status: 'done', at: Date.now(), accounts: merged.accounts.length, positions: merged.positions.length, message: ds.asOf } satisfies RunState));
+-      } else {
+-        gmSet(RUN_KEY, JSON.stringify({ status: 'failed', at: Date.now(), message: `Fidelity changed: ${mine.filter((f) => f.level === 'error').map((f) => f.id).join(', ')}` } satisfies RunState));
+-      }
++      const merged = store ? mergeDatasets(storedDataset(), ds) : null;
++      const plan = planRead({
++        store, wasAsked, first, watching: watching(), now, lastWrite,
++        accounts: merged ? merged.accounts.length : ds.accounts.length,
++        positions: merged ? merged.positions.length : ds.positions.length,
++        asOf: ds.asOf, broken: mine.filter((f) => f.level === 'error').map((f) => f.id),
++      });
++      if (merged) gmSet(DATASET_KEY, JSON.stringify(merged));
++      gmSet(RUN_KEY, JSON.stringify(plan.run));
+```
+
+The notice block after `void (async () => {` changed the same way: `saveSets(plan.sets)`, and the `if (outage) ... else if ...` chain became one `readNotice({...})` call followed by `if (notice) announce(notice.level, notice.words);`.
+
+**Tests.** `src/userscript/portfolio.test.ts` (new, 59 lines, 5 tests):
+- `planRead: a sync or a first read writes the sheet and tells the viewer, with every set`
+- `planRead: a watched read between two syncs writes nothing and says nothing`
+- `planRead: rows that cannot be trusted are kept out of the stored copy and the sheet, and the run says failed`
+- `readNotice: the site outage wins over a broken read, and a read with no reason to speak is silent`
+- `readNotice: a broken read is an error, and the missing view is said once a day`
+
+**Check.** The new code is meant to keep the old behaviour and the handler's order. Still, the tests cover the decisions, not the whole handler; a full handler test is not in place.
 
 ## 7. Details per open finding
 
@@ -274,6 +393,123 @@ Each step: change, commit with the message pattern `<type>(<scope>): <what>`, ma
 | 12 | todo | Читалка страницы опрашивает каждые 3 с даже в скрытой вкладке | `src/userscript/inject.ts` (~строка 141) |
 
 Номера строк даны на базе `82be652`, если не указано иное. `portfolio.ts` с тех пор изменился (добавлены planRead и readNotice, обработчик изменён); перед правкой выполните поиск заново.
+
+## 6a. Уже сделанные изменения (находки 1 и 2)
+
+Обе находки отмечены `done` в разделе 6. Этот раздел показывает код, который изменился, чтобы ревьюер видел, какой код исправляет какой пункт. Все пути — от корня репозитория. Коммиты — в ветке `arena/60a124de-accounts`.
+
+### Находка 1: проверка `isTrusted` в обработчике сообщений portfolio (коммит `069d8e1`)
+
+**Проблема.** `src/userscript/portfolio.ts` принимал любое `window`-сообщение, у которого `origin` и `data.source` выглядели правильно. Скрипт на странице Fidelity мог отправить выдуманную копию позиций, и её записали бы в таблицу. `viewer-bridge.ts` уже проверяет `e.isTrusted` (это первая проверка там).
+
+**Изменённый код** (`src/userscript/portfolio.ts`, внутри `onPortfolio()`):
+
+```diff
+  window.addEventListener('message', (e) => {
++    // a message the browser delivered (postMessage), never an event a page script built and dispatched itself:
++    // anything else could hand this tab a made-up positions copy and have it written to the spreadsheet
++    if (!e.isTrusted) return;
+     if (e.origin !== location.origin || !e.data || e.data.source !== PAGE_TAG) return;
+     if (e.data.type === 'error') {
+```
+
+**Тест.** `src/userscript/message-trust.test.ts` (новый, 28 строк):
+- `portfolio.ts drops a message nobody posted: isTrusted is the first check of its handler` — проверяет, что строка с `isTrusted` — первый оператор обработчика, до проверки origin.
+- `a dispatched message event is not trusted, a real one is` — проверяет, что `new MessageEvent(...).isTrusted` равно `false`.
+
+**Не изменено:** `src/userscript/inject.ts`. Его `ask` только запускает чтение сетки страницы. Добавление `isTrusted` туда сломало шесть тестов, которые отправляют синтетические события, поэтому изменение откатили.
+
+### Находка 2: решение после чтения позиций вынесено в чистые функции (коммит `cda3664`)
+
+**Проблема.** Обработчик копии позиций в `portfolio.ts` смешивал решение (сохранить или отказать, писать ли в таблицу, сообщать ли, какие наборы, какое уведомление) с побочными эффектами. Прямого теста не было.
+
+**Изменённый код** (`src/userscript/portfolio.ts`): две новые экспортируемые чистые функции, над `onPortfolio()`.
+
+```ts
+/** what a read of the grid leaves: the stored copy or a failure, the sets offered to the sheet, what the viewer is told */
+export interface ReadPlan {
+  /** the rows are trusted and go to the stored copy and the sheet */
+  store: boolean;
+  /** this read writes the sheet (a sync, the first read or a watched read, and the rows are trusted) */
+  write: boolean;
+  /** the viewer and the panel hear about this read (a sync or the first one, not the watched reads between them) */
+  told: boolean;
+  /** the data sets offered to the sheet, in the order of DATA_SETS */
+  sets: DataSet[];
+  /** the run state the viewer shows */
+  run: RunState;
+}
+
+/**
+ * The decision after a positions copy came in, pure so it can be tested (the handler keeps the same order: the stored
+ * copy first, then the write, then the notice). `broken` are the error findings of this read, their ids in the message
+ */
+export function planRead(o: {
+  store: boolean; wasAsked: boolean; first: boolean; watching: boolean; now: number; lastWrite: number;
+  accounts: number; positions: number; asOf: string | null; broken: readonly string[];
+}): ReadPlan {
+  const write = o.store && sheetsDue({ asked: o.wasAsked, watching: o.watching, now: o.now, lastWrite: o.lastWrite });
+  const told = o.wasAsked || o.first;
+  return {
+    store: o.store,
+    write,
+    told,
+    sets: write ? setsAfterRead(told) : [],
+    run: o.store
+      ? { status: 'done', at: o.now, accounts: o.accounts, positions: o.positions, message: o.asOf }
+      : { status: 'failed', at: o.now, message: `Fidelity changed: ${o.broken.join(', ')}` },
+  };
+}
+
+/** the notice of one read, or none; a read with no problem and no reason to speak is silent */
+export type ReadNotice = { level: NoticeLevel; words: Word[] } | null;
+/**
+ * What the viewer is told about a read: the site's own outage first (never "Fidelity changed"), then a broken read,
+ * then the missing columns of the view (once a day), else the numbers when the read was worth a notice. `outageDue` and
+ * `viewDue` are the once-a-day marks the caller reads from storage
+ */
+export function readNotice(o: {
+  outage: string | null; problems: readonly string[]; viewMissing: boolean; told: boolean; saved: boolean;
+  accounts: number; positions: number; outageDue: boolean; viewDue: boolean;
+}): ReadNotice {
+  if (o.outage) return o.outageDue ? { level: 'warning', words: siteOutage('Fidelity', o.outage) } : null;
+  if (o.problems.length) return { level: 'error', words: fidelityChanged(o.problems) };
+  if (o.viewMissing) return o.viewDue ? { level: 'warning', words: VIEW_MISSING } : null;
+  return o.told ? { level: 'ok', words: positionsRead(o.accounts, o.positions, o.saved) } : null;
+}
+```
+
+**Изменение обработчика.** Блок `if (store) { ... } else { ... }`, который писал `RUN_KEY`, стал одним вызовом `planRead`:
+
+```diff
+-      if (store) {
+-        const merged = mergeDatasets(storedDataset(), ds);
+-        gmSet(DATASET_KEY, JSON.stringify(merged));
+-        gmSet(RUN_KEY, JSON.stringify({ status: 'done', at: Date.now(), accounts: merged.accounts.length, positions: merged.positions.length, message: ds.asOf } satisfies RunState));
+-      } else {
+-        gmSet(RUN_KEY, JSON.stringify({ status: 'failed', at: Date.now(), message: `Fidelity changed: ${mine.filter((f) => f.level === 'error').map((f) => f.id).join(', ')}` } satisfies RunState));
+-      }
++      const merged = store ? mergeDatasets(storedDataset(), ds) : null;
++      const plan = planRead({
++        store, wasAsked, first, watching: watching(), now, lastWrite,
++        accounts: merged ? merged.accounts.length : ds.accounts.length,
++        positions: merged ? merged.positions.length : ds.positions.length,
++        asOf: ds.asOf, broken: mine.filter((f) => f.level === 'error').map((f) => f.id),
++      });
++      if (merged) gmSet(DATASET_KEY, JSON.stringify(merged));
++      gmSet(RUN_KEY, JSON.stringify(plan.run));
+```
+
+Блок уведомлений после `void (async () => {` изменён так же: `saveSets(plan.sets)`, а цепочка `if (outage) ... else if ...` стала одним вызовом `readNotice({...})` и затем `if (notice) announce(notice.level, notice.words);`.
+
+**Тесты.** `src/userscript/portfolio.test.ts` (новый, 59 строк, 5 тестов):
+- `planRead: a sync or a first read writes the sheet and tells the viewer, with every set`
+- `planRead: a watched read between two syncs writes nothing and says nothing`
+- `planRead: rows that cannot be trusted are kept out of the stored copy and the sheet, and the run says failed`
+- `readNotice: the site outage wins over a broken read, and a read with no reason to speak is silent`
+- `readNotice: a broken read is an error, and the missing view is said once a day`
+
+**Проверка.** Новый код должен сохранить прежнее поведение и порядок обработчика. Тесты покрывают решения, а не весь обработчик целиком; теста на весь обработчик пока нет.
 
 ## 7. Детали по открытым находкам
 
