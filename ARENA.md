@@ -1,5 +1,32 @@
 # ARENA.md: handoff for the next session
 
+**Contents**
+
+- [English](#english)
+  - [1. Context](#1-context)
+  - [2. The user's rules](#2-the-users-rules-from-the-user-messages)
+  - [3. What has happened so far](#3-what-has-happened-so-far-history-and-incidents)
+  - [4. How to set up and verify](#4-how-to-set-up-and-verify-sandbox-facts)
+  - [5. Pattern used so far](#5-pattern-used-so-far-follow-it)
+  - [6. Status table](#6-status-table)
+  - [7. Details per open finding](#7-details-per-open-finding)
+  - [8. Pending corrections](#8-pending-corrections-do-these-first-as-their-own-commit-or-pr-edit)
+  - [9. What the next session should do first](#9-what-the-next-session-should-do-first)
+- [Русский](#русский)
+  - [1. Контекст](#1-контекст)
+  - [2. Правила пользователя](#2-правила-пользователя-из-его-сообщений)
+  - [3. Что уже произошло](#3-что-уже-произошло-история-и-инциденты)
+  - [4. Как настроить и проверить](#4-как-настроить-и-проверить-факты-о-песочнице)
+  - [5. Используемый шаблон работы](#5-используемый-шаблон-работы-следуй-ему)
+  - [6. Таблица статусов](#6-таблица-статусов)
+  - [7. Детали по открытым находкам](#7-детали-по-открытым-находкам)
+  - [8. Ожидающие исправления](#8-ожидающие-исправления-сделать-первыми-отдельным-коммитом-или-правкой-pr)
+  - [9. С чего начать следующей сессии](#9-с-чего-начать-следующей-сессии)
+
+---
+
+# English
+
 Read this file fully before touching anything. It is the single source of truth for the review work on this branch.
 
 ## 1. Context
@@ -9,10 +36,10 @@ Read this file fully before touching anything. It is the single source of truth 
 - Base commit of this work: `82be652` on `main` (`fix(scroll): ... (#892)`).
 - Working branch: `arena/60a124de-accounts`. Never switch branches, never rename it, never push elsewhere. Open PRs only from this branch.
 - Pull request: **#893** (`https://github.com/daggerok/accounts/pull/893`), base `main`, state OPEN.
-- Language: the user talks to you in **Russian**. Final answers to the user are in Russian. Code, commit messages, and this file stay in English.
+- Language: the user talks to you in **Russian**. Final answers to the user are in Russian. Code, commit messages, and this file stay in English (the Russian part of this file is a translation).
 - The user reviews what you did. Do not change files, create branches, or open PRs unless asked. For this task the user has asked for the fixes, so fixes are expected, but only the listed ones.
 
-## 2. The user's rules (verbatim intent, from the user's messages)
+## 2. The user's rules (from the user's messages)
 
 1. **One finding = one fix = one commit.** Do not batch findings.
 2. **Commit and push as you go.** Finish a fix, run the checks, commit, push to `origin arena/60a124de-accounts`, and only then start the next finding. The user needs the work saved if the session stops.
@@ -27,6 +54,7 @@ Read this file fully before touching anything. It is the single source of truth 
   - `069d8e1` fix(userscript): take a page message only from the browser itself (finding 1)
   - `cda3664` test(userscript): cover the portfolio read decision (finding 2)
   - `54731da` docs(arena): write down the remaining work for findings 3-12
+  - `0f1856d` docs(arena): make the handoff self-contained for a new session
 - **Incident:** during the session the first three commits (`5346f83`, `0d3bc17`, `15bea64`) disappeared from git history. The branch fell back to `82be652`, and the objects could not be found. The working-tree files were still there. The content was rebuilt as `6c442bd`, `069d8e1`, `cda3664`. The cause is unknown. The new session should check `git reflog` and `git cat-file -t 15bea64` once at the start, and report the result. Do not force-push.
 - **Overstated claim in PR #893:** its body says "each commit was tested on its own". That is not accurate. Commit `6c442bd` is docs only (nothing run). Commit `069d8e1` was checked with the relevant test files (`message-trust`, `bridge`, `inject`) plus a per-file typecheck, not the full suite. Commit `cda3664` was checked with the full suite (2508 pass). Correct the PR body (see section 8, item A).
 - The user asked (message 2 of the session) for the status of finished and unfinished work. The honest answer is: 2 of 12 findings are fixed, and the work is saved in the PR.
@@ -150,13 +178,179 @@ Each step: change, commit with the message pattern `<type>(<scope>): <what>`, ma
 ## 8. Pending corrections (do these first, as their own commit or PR edit)
 
 - **A. PR #893 body.** It says "each commit was tested on its own". Correct it to what was actually run (section 3). Use `gh pr edit 893 --body-file <file>`. Ask the user before editing the PR body, since it is visible to the user.
-- **B. `ARENA.md` itself** is the handoff. Keep it current in each commit (row status).
+- **B. `ARENA.md` itself** is the handoff. Keep it current in each commit (row status). Keep the Russian part in sync with the English part.
 
 ## 9. What the next session should do first
 
 1. Read this file.
-2. `git status --short` (should be clean), `git log --oneline 82be652..HEAD` (expect the 4 commits above), `git reflog -5`.
+2. `git status --short` (should be clean), `git log --oneline 82be652..HEAD` (expect the commits in section 3), `git reflog -5`.
 3. Check the PR: `gh pr view 893 --json state,headRefOid`.
 4. Make sure tools work: `bun --version` (if missing, `npm install -g bun`), `ls node_modules` (if missing, `bun install --frozen-lockfile --use-system-ca`).
 5. Report the status to the user in Russian: done rows, open rows, any history problems. Then ask which item to take, or continue with finding 3 if the user has said so.
 6. For each finding: change, test, commit, push, mark the row `done` in the same commit.
+
+---
+
+# Русский
+
+Прочитайте этот файл целиком, прежде чем что-либо менять. Это единственный источник правды по работе над ревью в этой ветке.
+
+## 1. Контекст
+
+- Репозиторий: `daggerok/accounts` (собственный просмотрщик ваших счетов). Userscript для Tampermonkey читает страницы Fidelity и ADP только на чтение и переносит данные в личную Google-таблицу пользователя; просмотрщик отдаётся через GitHub Pages. Сервера нет, API-ключей нет.
+- Версия на базе: `0.1.166`.
+- Базовый коммит работы: `82be652` в `main` (`fix(scroll): ... (#892)`).
+- Рабочая ветка: `arena/60a124de-accounts`. Никогда не переключайтесь на другие ветки, не переименовывайте её, не пушьте никуда, кроме неё. PR открываются только из этой ветки.
+- Pull request: **#893** (`https://github.com/daggerok/accounts/pull/893`), база `main`, состояние OPEN.
+- Язык: пользователь общается с вами **по-русски**. Итоговые ответы пользователю — на русском. Код, сообщения коммитов и этот файл остаются на английском (русская часть этого файла — перевод).
+- Пользователь проверяет сделанное. Не меняйте файлы, не создавайте ветки и не открывайте PR без запроса. Для этой задачи пользователь попросил исправления, поэтому они ожидаются, но только перечисленные.
+
+## 2. Правила пользователя (из его сообщений)
+
+1. **Одна находка = одно исправление = один коммит.** Не объединяйте находки.
+2. **Коммитьте и пушьте по ходу.** Закончили исправление, прогнали проверки, закоммитили, запушили в `origin arena/60a124de-accounts`, и только потом начинаете следующую находку. Пользователю нужно, чтобы работа была сохранена, если сессия прервётся.
+3. Каждый коммит отмечает свою строку в таблице ниже как `done`.
+4. Перед началом работы новая сессия докладывает пользователю статус по-русски, коротко и по делу.
+5. Если что-то сломалось или история выглядит неправильно, остановитесь и сообщите пользователю. Не пересобирайте историю молча и не делайте force-push.
+
+## 3. Что уже произошло (история и инциденты)
+
+- Коммиты в порядке создания (текущие хэши на ветке):
+  - `6c442bd` docs: add arena agentic setup with the review findings
+  - `069d8e1` fix(userscript): take a page message only from the browser itself (находка 1)
+  - `cda3664` test(userscript): cover the portfolio read decision (находка 2)
+  - `54731da` docs(arena): write down the remaining work for findings 3-12
+  - `0f1856d` docs(arena): make the handoff self-contained for a new session
+- **Инцидент:** во время сессии первые три коммита (`5346f83`, `0d3bc17`, `15bea64`) пропали из истории git. Ветка откатилась к `82be652`, объекты найти не удалось. Файлы в рабочей копии остались. Содержимое пересоздано как `6c442bd`, `069d8e1`, `cda3664`. Причина неизвестна. Новой сессии стоит один раз проверить `git reflog` и `git cat-file -t 15bea64` и сообщить результат. Не делайте force-push.
+- **Завышенное утверждение в PR #893:** в описании написано, что «каждый коммит проверен отдельно». Это неточно. Коммит `6c442bd` — только документация (ничего не запускалось). Коммит `069d8e1` проверен релевантными тестами (`message-trust`, `bridge`, `inject`) и typecheck по файлам, но не полным набором. Коммит `cda3664` проверен полным набором (2508 pass). Исправьте описание PR (см. раздел 8, пункт A).
+- Пользователь просил (сообщение 2 сессии) статус сделанной и несделанной работы. Честный ответ: исправлено 2 из 12 находок, работа сохранена в PR.
+
+## 4. Как настроить и проверить (факты о песочнице)
+
+Особенности окружения, замеченные в песочнице:
+- `bun` может пропасть из PATH после перезапуска. Решение: `npm install -g bun` (получился bun 1.5.0). Репозиторий фиксирует `.bun-version` 1.4.5, но 1.5.0 работает.
+- `node_modules` может пропасть после перезапуска. Решение: `bun install --frozen-lockfile --use-system-ca`. **Обычный `bun install --frozen-lockfile` падает** с `UNABLE_TO_VERIFY_LEAF_SIGNATURE` для `scores-core@github:...`; флаг `--use-system-ca` обязателен, потому что CA прокси песочницы нет в хранилище Bun.
+- SSH до GitHub (`git@github.com`) здесь заблокирован. Используйте HTTPS. `git push origin <ветка>` по HTTPS работает.
+- `gh` — `/usr/bin/gh` (v2.23). `gh pr` работает с настроенной авторизацией. Токены никогда не запрашивайте.
+
+Проверки (запускайте то, что нужно шагу; полный набор — перед каждым пушем изменения кода):
+
+| Проверка | Команда | Время | Ожидаемо |
+| --- | --- | --- | --- |
+| Все тесты | `bun test` | ~80-90 с | `2508 pass, 0 fail` на `cda3664`. Больше после новых тестов. |
+| Тесты файла | `bun test <путь>` | секунды | pass |
+| Typecheck изменённых файлов | `bun src/build/typecheck.ts <файлы...>` | секунды | `typecheck: N files clean` |
+| Typecheck полный | `bun run typecheck` | ~330 с | `typecheck: 1036 files clean` на базе (поштучный `tsc`, не tsconfig; `src/build/typecheck.ts` — единственный шлюз типов) |
+| Сборка | `bun run build-github-pages` | ~1 мин | код выхода 0; создаёт `dist/` (в gitignore) |
+
+Заметки:
+- В тестовых файлах нужна строка `/// <reference types="bun" />` в начале, иначе typecheck выдаст `Cannot find module 'bun:test'`.
+- `src/test/no-network.ts` — препроцессор; ни один тест не должен ходить в сеть.
+- Для DOM-тестов используется happy-dom (`GlobalRegistrator`).
+- `bun test` по всей папке `src/userscript/` занимает ~15 с. Используйте её для изменений userscript.
+
+## 5. Используемый шаблон работы (следуй ему)
+
+- Если обработчик смешивает решения и побочные эффекты, вынесите решение в чистую экспортируемую функцию и протестируйте её. Пример: `planRead` и `readNotice` в `src/userscript/portfolio.ts` (строки ~75-115). Порядок действий в обработчике сохраняйте точно.
+- Тип возврата чистой функции должен допускать то, что передаёт вызывающий. `readNotice` принимает `outage: string | null` (тип, который возвращает `outageText`); однажды тип `string` сломал typecheck.
+- Каждое исправление, меняющее поведение, получает тест, который без исправления падает. Находка, которая только добавляет тесты, не должна менять поведение; если при тестировании найден реальный баг, он идёт в отдельный коммит.
+- Не добавляйте проверки `isTrusted` в код, чьи тесты отправляют ему синтетические события, если тесты не меняются тоже (так пробовали для `inject.ts`: сломалось 6 тестов, откатили).
+
+## 6. Таблица статусов
+
+| № | Статус | Находка | Путь(и) |
+| - | ------ | ------- | ------- |
+| 1 | done (`069d8e1`) | Обработчик `message` на странице в `portfolio.ts` принимал скриптовое событие за копию от читалки страницы. Теперь первым делом проверяет `e.isTrusted`. `inject.ts` намеренно не менялся (см. раздел 5). | `src/userscript/portfolio.ts`, тест `src/userscript/message-trust.test.ts` |
+| 2 | done (`cda3664`) | У самого большого модуля userscript не было прямого теста. Решение о чтении вынесено в `planRead` / `readNotice`, покрыто в `portfolio.test.ts`. | `src/userscript/portfolio.ts`, `src/userscript/portfolio.test.ts` |
+| 3 | todo | Нет тестов слоя Google у просмотрщика | `src/viewer/app/google.ts` (378 строк) |
+| 4 | todo | Пустые данные `transactions` / `realized` могут очистить вкладки таблицы | `src/shared/sheets/sync.ts`, `src/shared/sheets/client.ts` |
+| 5 | todo | README учит команде `gh pr revert`, которой не существует | `README.md` (EN строка 244, RU строка 478) |
+| 6 | todo | README пишет, что таблицу заполняет только вкладка Fidelity | `README.md` (EN строка 241, RU строка 475) |
+| 7 | todo | Грамматика фильтров не имеет прямого теста | `src/shared/filter-engine.ts` (551 строка) |
+| 8 | todo | Нет документов CONTRIBUTING / SECURITY; origin localhost для OAuth не описан | `README.md` (~строки 229-246), новые `CONTRIBUTING.md`, `SECURITY.md` |
+| 9 | todo | Большие модули без прямых тестов: `common.ts`, `login.ts`, `mykplan.ts` | `src/userscript/` |
+| 10 | todo | Инструкции клонирования и bump только через SSH | `README.md` (EN 242, RU 479), `package.json` строка 18 (`bump-core`) |
+| 11 | todo | README 126 КБ со строками до 7.8 КБ; нет CHANGELOG | `README.md`, новый `CHANGELOG.md` |
+| 12 | todo | Читалка страницы опрашивает каждые 3 с даже в скрытой вкладке | `src/userscript/inject.ts` (~строка 141) |
+
+Номера строк даны на базе `82be652`, если не указано иное. `portfolio.ts` с тех пор изменился (добавлены planRead и readNotice, обработчик изменён); перед правкой выполните поиск заново.
+
+## 7. Детали по открытым находкам
+
+Каждый шаг: изменение, коммит по шаблону `<type>(<scope>): <что>`, отметка строки `done` в том же коммите, проверки, пуш.
+
+### Находка 3: тесты слоя Google у просмотрщика
+- Файл: `src/viewer/app/google.ts`. Экспорты (по текущему файлу): `auth`, `config`, `setConfig`, `TOKEN_KEY`, `forgetSharedToken`, хранилище `sheets`, `handOff`, `connectGoogle`, `disconnectGoogle`, `switchSpreadsheet`, `createSpreadsheet`, `autoConnectGoogle`, `loadFromSheets`.
+- Перед написанием тестов прочитайте файл. Детали каждой функции в этой сессии не перечитывались.
+- Тесты: `switchSpreadsheet` сбрасывает состояние для новой таблицы; чтение, начатое для старой таблицы, не пишет в новую (проверка поколения); `forgetSharedToken` удаляет старый токен из `localStorage` и оставляет `sessionStorage`; `autoConnectGoogle` подключается только при сохранённой конфигурации.
+- Связанные тесты: `src/viewer/app/google-token.test.ts` (хранение токена). Сначала проверьте его; не дублируйте.
+- Коммит: `test(viewer): cover the Google layer`. Если найдётся реальный баг, отдельный коммит `fix(...)`.
+
+### Находка 4: пустые данные не должны очищать вкладки таблицы
+- `src/shared/sheets/sync.ts`, функция `fingerprint()` (строка ~324 и далее). Для `set === 'realized'` проверяется только `if (!data.realized) return null;` (строка ~365). В ветке по умолчанию (её использует `transactions`) проверяется только `if (!data.store) return null;` (строка ~373). Остальные наборы проверяют пустоту, например `if (!data.ds?.positions.length) return null;`.
+- Исправление: добавить ту же проверку пустоты для `realized` (`!Object.keys(data.realized.years).length`) и для `store` (`!data.store.rows.length`). Осторожно: пустой `store.rows` может быть законным состоянием вкладки транзакций после того, как пользователь её очистил; сначала проверьте путь синхронизации (`pushTransactions`, `sync.ts` ~строка 150) и очистку хвоста в `writeRows` (`client.ts` ~строка 495). Если пустая запись законна, опишите причину и протестируйте этот случай.
+- Тест: отпечаток пустого набора равен `null` (ничего не записывается).
+- Коммит: `fix(sheets): an empty read does not write an empty tab`.
+
+### Находка 5: `gh pr revert` не существует
+- `README.md` строка 244 (EN) и 478 (RU): `Rollback goes through a revert pull request (\`gh pr revert <number>\`)`.
+- Проверено: в `gh pr` (версия 2.23) нет подкоманды `revert`.
+- Исправление: описать реальную процедуру: `git revert <merge-commit>` в новой ветке, пуш, `gh pr create`. Заметку о повышении версии сохранить. На обоих языках.
+- Проверка: после правки `grep -n "gh pr revert" README.md` ничего не находит.
+- Коммит: `docs(readme): rollback by git revert and a pull request`.
+
+### Находка 6: README пишет, что таблицу заполняет только Fidelity
+- `README.md` строка 241 (EN) и 475 (RU). Пункт потока данных говорит, что таблицу пишет только вкладка Fidelity.
+- Факты: `src/userscript/mykplan.ts` (`writeAdpSet`, около строки 74) пишет `adp_mykplan_transactions`; `src/userscript/workforce.ts` (около строки 140) пишет `adp_workforce_*`; оба идут через `writeAdpSet` в `src/userscript/common.ts` (~строка 385) и далее в `writeKept`. В `src/shared/sheets/sync.ts` есть `pushAdp` и `pushWorkforce`.
+- Исправление: написать, что вкладки `fidelity_*` заполняют страницы Fidelity, а вкладки `adp_*` — страницы ADP. На обоих языках.
+- Коммит: `docs(readme): name the tabs each site writes`.
+
+### Находка 7: грамматика фильтров без прямого теста
+- `src/shared/filter-engine.ts` (551 строка). Собственного тестового файла нет; `messages.test.ts` и `guide-compounders.test.ts` тестируют только текст подсказок.
+- Сначала прочитайте грамматику в файле. Покрыть: диапазоны `10..<50`, `10+`, `50-`, разделители тысяч, даты `2024-06`, `today`, `-7d`, значения времени, регулярные выражения, AND / OR / NOT и некорректный ввод.
+- Коммит: `test(filter): cover the filter grammar`.
+
+### Находка 8: документы для участников и безопасности
+- Новый `CONTRIBUTING.md`: как установить (заметка про `bun install --frozen-lockfile --use-system-ca`), запустить тесты, typecheck, сборку; что проверяет CI (`.github/workflows/pull-request.yml`: установка с frozen lockfile, `bun test`, typecheck, build-github-pages, version-guard).
+- Новый `SECURITY.md`: как сообщать об уязвимости в скрипте, который хранит доступ к логинам и таблицам. Не придумывайте адрес для связи; спросите пользователя или используйте приватное сообщение об уязвимости GitHub, только если оно включено (проверьте `gh api repos/daggerok/accounts --jq .security_and_analysis` перед тем, как утверждать это).
+- README (EN ~229-246, зеркало в RU): описать OAuth для `bun run serve` на `http://localhost:1237` (сейчас описан только origin `https://daggerok.github.io`).
+- Коммит: `docs: add contributing and security guides`.
+
+### Находка 9: большие модули userscript без прямых тестов
+- Разбить на три коммита, по одному модулю:
+  - 9a `src/userscript/login.ts` (около 138 строк): интервалы попыток (30 мин Fidelity, 10 мин ADP), сохранённый отказ входа, `surfaceNow`, `retryAt`. Вынести решения в чистые функции и протестировать.
+  - 9b `src/userscript/mykplan.ts` (около 312 строк): `onMykplan`, `onAdpTimeout` с `LOGOFF_TRIPS` (3 за 10 мин), `onSorry` (техработы до указанного времени, никогда не нажимает собственную ссылку страницы). Тот же подход.
+  - 9c `src/userscript/common.ts` (около 429 строк): общая инфраструктура ролей. Тестировать только чистые части.
+- Коммит на модуль: `test(userscript): cover the login decisions` и т. д.
+
+### Находка 10: инструкции только для SSH
+- `README.md` строки 242 и 479: `git clone git@github.com:...` и `git ls-remote git@github.com:...`.
+- `package.json` строка 18: `bump-core` использует `git ls-remote git@github.com:daggerok/scores-core.git`.
+- Исправление: в командах использовать `https://github.com/...`; SSH упомянуть как альтернативу только в README. Для `bump-core` поменять адрес на HTTPS (`https://github.com/daggerok/scores-core.git`). Проверить, что адрес работает с `git ls-remote` по HTTPS.
+- Коммит: `chore: use https for the clone and bump commands`.
+
+### Находка 11: размер README и CHANGELOG
+- `README.md`: 487 строк, 126 КБ, строки до 7.8 КБ.
+- Шаг 1 (этот коммит): добавить `CHANGELOG.md` с записью для текущей версии `0.1.166` и заметкой, что более ранняя история — в `git log`. Старые записи не выдумывать.
+- Разбивка README на `docs/` необязательна и выполняется отдельно; в этом же коммите её не делать.
+- Коммит: `docs: add a changelog starting at 0.1.166`.
+
+### Находка 12: читалка страницы опрашивает скрытую вкладку
+- `src/userscript/inject.ts` (~строка 141): `setInterval(() => tick(false), 3000);` работает и в скрытых вкладках.
+- Исправление: останавливать интервал при `document.hidden` (`visibilitychange`) и возобновлять при появлении вкладки. `tick(true)` по запросу должен продолжать работать.
+- Тест: `src/userscript/inject.test.ts` (happy-dom; `GlobalRegistrator`). Добавить один тест: при скрытой вкладке тиков нет, при возврате тик есть. Существующие тесты должны проходить.
+- Коммит: `fix(userscript): the page reader does not poll a hidden tab`.
+
+## 8. Ожидающие исправления (сделать первыми, отдельным коммитом или правкой PR)
+
+- **A. Описание PR #893.** Там сказано, что «каждый коммит проверен отдельно». Исправьте на то, что реально запускалось (раздел 3). Используйте `gh pr edit 893 --body-file <файл>`. Сначала спросите пользователя перед правкой описания PR, так как оно видно пользователю.
+- **B. Сам `ARENA.md`** — это передача работы. Обновляйте его в каждом коммите (статус строк). Русская часть должна соответствовать английской.
+
+## 9. С чего начать следующей сессии
+
+1. Прочитать этот файл.
+2. `git status --short` (должно быть чисто), `git log --oneline 82be652..HEAD` (ожидаются коммиты из раздела 3), `git reflog -5`.
+3. Проверить PR: `gh pr view 893 --json state,headRefOid`.
+4. Убедиться, что инструменты работают: `bun --version` (если нет — `npm install -g bun`), `ls node_modules` (если нет — `bun install --frozen-lockfile --use-system-ca`).
+5. Доложить пользователю статус по-русски: выполненные строки, открытые строки, проблемы с историей. Затем спросить, какую находку брать, или продолжить с находки 3, если пользователь так решил.
+6. Для каждой находки: изменение, тест, коммит, пуш, отметка строки `done` в том же коммите.
