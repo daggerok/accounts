@@ -663,6 +663,9 @@ export function onPortfolio(): void {
   setInterval(() => { lead.claim(); takeAsk(); }, 30_000);
 
   window.addEventListener('message', (e) => {
+    // a message the browser delivered (postMessage), never an event a page script built and dispatched itself:
+    // anything else could hand this tab a made-up positions copy and have it written to the spreadsheet
+    if (!e.isTrusted) return;
     if (e.origin !== location.origin || !e.data || e.data.source !== PAGE_TAG) return;
     if (e.data.type === 'error') {
       badge.status(`!page reader: ${String(e.data.message)}`);
