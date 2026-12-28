@@ -54,6 +54,58 @@ declare const GM_xmlhttpRequest: Parameters<typeof gmFetch>[0] | undefined;
 // what a read of the positions grid checks (contract.ts ids)
 const GRID_CHECKS = ['grid.api', 'grid.rowTypes', 'grid.fields', 'grid.dates', 'grid.percents', 'grid.view', 'grid.total', 'sidebar', 'asOf', 'refresh'];
 
+/** what a read of the grid leaves: the stored copy or a failure, the sets offered to the sheet, what the viewer is told */
+export interface ReadPlan {
+  /** the rows are trusted and go to the stored copy and the sheet */
+  store: boolean;
+  /** this read writes the sheet (a sync, the first read or a watched read, and the rows are trusted) */
+  write: boolean;
+  /** the viewer and the panel hear about this read (a sync or the first one, not the watched reads between them) */
+  told: boolean;
+  /** the data sets offered to the sheet, in the order of DATA_SETS */
+  sets: DataSet[];
+  /** the run state the viewer shows */
+  run: RunState;
+}
+
+/**
+ * The decision after a positions copy came in, pure so it can be tested (the handler keeps the same order: the stored
+ * copy first, then the write, then the notice). `broken` are the error findings of this read, their ids in the message
+ */
+export function planRead(o: {
+  store: boolean; wasAsked: boolean; first: boolean; watching: boolean; now: number; lastWrite: number;
+  accounts: number; positions: number; asOf: string | null; broken: readonly string[];
+}): ReadPlan {
+  const write = o.store && sheetsDue({ asked: o.wasAsked, watching: o.watching, now: o.now, lastWrite: o.lastWrite });
+  const told = o.wasAsked || o.first;
+  return {
+    store: o.store,
+    write,
+    told,
+    sets: write ? setsAfterRead(told) : [],
+    run: o.store
+      ? { status: 'done', at: o.now, accounts: o.accounts, positions: o.positions, message: o.asOf }
+      : { status: 'failed', at: o.now, message: `Fidelity changed: ${o.broken.join(', ')}` },
+  };
+}
+
+/** the notice of one read, or none; a read with no problem and no reason to speak is silent */
+export type ReadNotice = { level: NoticeLevel; words: Word[] } | null;
+/**
+ * What the viewer is told about a read: the site's own outage first (never "Fidelity changed"), then a broken read,
+ * then the missing columns of the view (once a day), else the numbers when the read was worth a notice. `outageDue` and
+ * `viewDue` are the once-a-day marks the caller reads from storage
+ */
+export function readNotice(o: {
+  outage: string | null; problems: readonly string[]; viewMissing: boolean; told: boolean; saved: boolean;
+  accounts: number; positions: number; outageDue: boolean; viewDue: boolean;
+}): ReadNotice {
+  if (o.outage) return o.outageDue ? { level: 'warning', words: siteOutage('Fidelity', o.outage) } : null;
+  if (o.problems.length) return { level: 'error', words: fidelityChanged(o.problems) };
+  if (o.viewMissing) return o.viewDue ? { level: 'warning', words: VIEW_MISSING } : null;
+  return o.told ? { level: 'ok', words: positionsRead(o.accounts, o.positions, o.saved) } : null;
+}
+
 
 
 export function onPortfolio(): void {
@@ -709,29 +761,30 @@ export function onPortfolio(): void {
       const store = shouldStore(mine);
       if (outage) badge.sheets(`Fidelity: ${outage}`);
       if (broken.length) badge.sheets(`!Fidelity changed: ${broken.map((f) => f.id).join(', ')} (details in ⚙️ of the viewer)`);
-      if (store) {
-        const merged = mergeDatasets(storedDataset(), ds);
-        gmSet(DATASET_KEY, JSON.stringify(merged));
-        gmSet(RUN_KEY, JSON.stringify({ status: 'done', at: Date.now(), accounts: merged.accounts.length, positions: merged.positions.length, message: ds.asOf } satisfies RunState));
-      } else {
-        gmSet(RUN_KEY, JSON.stringify({ status: 'failed', at: Date.now(), message: `Fidelity changed: ${mine.filter((f) => f.level === 'error').map((f) => f.id).join(', ')}` } satisfies RunState));
-      }
+      const merged = store ? mergeDatasets(storedDataset(), ds) : null;
+      const plan = planRead({
+        store, wasAsked, first, watching: watching(), now, lastWrite,
+        accounts: merged ? merged.accounts.length : ds.accounts.length,
+        positions: merged ? merged.positions.length : ds.positions.length,
+        asOf: ds.asOf, broken: mine.filter((f) => f.level === 'error').map((f) => f.id),
+      });
+      if (merged) gmSet(DATASET_KEY, JSON.stringify(merged));
+      gmSet(RUN_KEY, JSON.stringify(plan.run));
       const line = `read: ${ds.accounts.length} accounts, ${ds.positions.length} positions`;
       badge.status(`${line} · ${time()}${watching() ? ' · watching' : ''}${back}${ds.asOf ? `\n${ds.asOf}` : ''}`);
-      const write = store && sheetsDue({ asked: wasAsked, watching: watching(), now, lastWrite });
+      const write = plan.write;
       if (write) lastWrite = now;
       // a sync or the first read of a page is a job worth a notice; the reads of 👀 between them (every 30 s) are not
-      const told = wasAsked || first;
+      const told = plan.told;
       void (async () => {
-        const saved = write ? await saveSets(setsAfterRead(told)) : false;
-        if (outage) {
-          if (Date.now() - gmGet<number>(VIEW_NOTICE_KEY, 0) >= OUTAGE_NOTICE_GAP_MS) { gmSet(VIEW_NOTICE_KEY, Date.now()); announce('warning', siteOutage('Fidelity', outage)); }
-        } else if (broken.length) announce('error', fidelityChanged(brokenProblems(mine)));
-        else if (mine.some((f) => f.id === 'grid.view') && Date.now() - gmGet<number>(VIEW_NOTICE_KEY, 0) >= VIEW_NOTICE_GAP_MS) {
-          gmSet(VIEW_NOTICE_KEY, Date.now());
-          announce('warning', VIEW_MISSING);
-        }
-        else if (told) announce('ok', positionsRead(ds.accounts.length, ds.positions.length, saved));
+        const saved = write ? await saveSets(plan.sets) : false;
+        const outageDue = Date.now() - gmGet<number>(VIEW_NOTICE_KEY, 0) >= OUTAGE_NOTICE_GAP_MS;
+        const viewMissing = mine.some((f) => f.id === 'grid.view');
+        const viewDue = !outage && !broken.length && viewMissing && Date.now() - gmGet<number>(VIEW_NOTICE_KEY, 0) >= VIEW_NOTICE_GAP_MS;
+        if (outage && outageDue) gmSet(VIEW_NOTICE_KEY, Date.now());
+        if (viewDue) gmSet(VIEW_NOTICE_KEY, Date.now());
+        const notice = readNotice({ outage, problems: brokenProblems(mine), viewMissing, told, saved, accounts: ds.accounts.length, positions: ds.positions.length, outageDue, viewDue });
+        if (notice) announce(notice.level, notice.words);
         readDone = true;
       })();
       if (lead.leads()) void runDue(told); else askLead({ due: true, asked: told });

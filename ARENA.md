@@ -7,7 +7,7 @@ Work order: one finding per commit, `todo` -> `done`. Each commit must keep `bun
 | # | Status | Finding | Path(s) |
 | - | ------ | ------- | ------- |
 | 1 | done | `message` handlers on the page trust a scripted event: no `e.isTrusted` (while `viewer-bridge.ts` checks it and has a test) | `src/userscript/portfolio.ts:665`, `src/userscript/inject.ts:138` |
-| 2 | todo | The biggest and most responsible module has no direct test (grid read, due reads, round trip, sheet writes) | `src/userscript/portfolio.ts` (797 lines) |
+| 2 | done | The biggest and most responsible module has no direct test (grid read, due reads, round trip, sheet writes) | `src/userscript/portfolio.ts` (797 lines) |
 | 3 | todo | No test of the viewer Google layer: spreadsheet switch, sheet cache, auto connect | `src/viewer/app/google.ts` (378 lines) |
 | 4 | todo | Empty `transactions`/`realized` data can clear their sheet tabs: `fingerprint` has no non-empty guard, `writeRows` clears the tail | `src/shared/sheets/sync.ts:364`, `src/shared/sheets/client.ts:495` |
 | 5 | todo | README teaches a command that does not exist: `gh pr revert <number>` | `README.md:244`, `README.md:478` |
