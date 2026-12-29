@@ -59,6 +59,9 @@ Read this file fully before touching anything. It is the single source of truth 
   - `0f1856d` docs(arena): make the handoff self-contained for a new session
 - **Incident:** during the session the first three commits (`5346f83`, `0d3bc17`, `15bea64`) disappeared from git history. The branch fell back to `82be652`, and the objects could not be found. The working-tree files were still there. The content was rebuilt as `6c442bd`, `069d8e1`, `cda3664`. The cause is unknown. The new session should check `git reflog` and `git cat-file -t 15bea64` once at the start, and report the result. Do not force-push.
 - **Overstated claim in PR #893:** its body says "each commit was tested on its own". That is not accurate. Commit `6c442bd` is docs only (nothing run). Commit `069d8e1` was checked with the relevant test files (`message-trust`, `bridge`, `inject`) plus a per-file typecheck, not the full suite. Commit `cda3664` was checked with the full suite (2508 pass). Correct the PR body (see section 8, item A).
+- **CI failure on PR #893 (run `52398754780`, job `build`):** only the `version-guard` step failed. Tests, typecheck and build passed. The guard compares the built userscript with the live one on Pages; the body had changed but `version` in `package.json` was still `0.1.166`. Fix: commit `470340c` bumps it to `0.1.167`. Local `version-guard` cannot prove this (the live script is unreachable from the sandbox: `ECONNRESET`), so only CI can confirm it. Lesson: after every push, check CI with `gh run list --branch arena/60a124de-accounts` and read the failing step.
+- **Second CI run (`52601844532`):** the `bun test` step failed once in `src/viewer/ui/use-outside-copied.test.tsx:75`, a timing test (real `sleep(40)` / `sleep(60)`). It passed on re-run (`gh run rerun --failed`). It is a flaky test, not caused by this PR. Recorded as an open item in section 8.
+- **Local branch divergence:** the sandbox's local branch fell back to `82be652` again before the version commit; the remote had all commits up to `bf9ca5d`. The version commit was rebased onto the remote head (no force-push). The local working tree was checked against the remote before anything was removed.
 - The user asked (message 2 of the session) for the status of finished and unfinished work. The honest answer is: 2 of 12 findings are fixed, and the work is saved in the PR.
 
 ## 4. How to set up and verify (sandbox facts)
@@ -78,6 +81,8 @@ Checks (run what the step needs; the full set before every push of a code change
 | Typecheck, changed files | `bun src/build/typecheck.ts <files...>` | seconds | `typecheck: N files clean` |
 | Typecheck, full | `bun run typecheck` | ~330 s | `typecheck: 1036 files clean` at base (per-file `tsc`, not a tsconfig; `src/build/typecheck.ts` is the only type gate) |
 | Build | `bun run build-github-pages` | ~1 min | exit 0; produces `dist/` (gitignored) |
+| Version guard | `bun src/build/version-guard.ts` | seconds | in the sandbox: `version guard skipped` (live script unreachable). Only CI proves it. Rule: if the userscript body changed, `version` in `package.json` must be newer than the live one (`0.1.166` at base). |
+| CI status | `gh run list --repo daggerok/accounts --branch arena/60a124de-accounts --limit 3` | seconds | latest run `conclusion: success`. Failing job: `gh run view <id> --repo daggerok/accounts` (log download may fail; the step list is in `gh api repos/daggerok/accounts/actions/runs/<id>/jobs`). |
 
 Notes:
 - Test files need `/// <reference types="bun" />` at the top or typecheck reports `Cannot find module 'bun:test'`.
@@ -297,6 +302,7 @@ Each step: change, commit with the message pattern `<type>(<scope>): <what>`, ma
 ## 8. Pending corrections (do these first, as their own commit or PR edit)
 
 - **A. PR #893 body.** It says "each commit was tested on its own". Correct it to what was actually run (section 3). Use `gh pr edit 893 --body-file <file>`. Ask the user before editing the PR body, since it is visible to the user.
+- **C. Flaky test** `src/viewer/ui/use-outside-copied.test.tsx` (`useCopied`) uses real timers (`sleep(40)`, `sleep(60)`). It failed once in CI and passed on re-run. Fix with fake timers in its own commit, or record it as a separate finding.
 - **B. `ARENA.md` itself** is the handoff. Keep it current in each commit (row status). Keep the Russian part in sync with the English part.
 
 ## 9. What the next session should do first
@@ -342,6 +348,9 @@ Each step: change, commit with the message pattern `<type>(<scope>): <what>`, ma
   - `0f1856d` docs(arena): make the handoff self-contained for a new session
 - **Инцидент:** во время сессии первые три коммита (`5346f83`, `0d3bc17`, `15bea64`) пропали из истории git. Ветка откатилась к `82be652`, объекты найти не удалось. Файлы в рабочей копии остались. Содержимое пересоздано как `6c442bd`, `069d8e1`, `cda3664`. Причина неизвестна. Новой сессии стоит один раз проверить `git reflog` и `git cat-file -t 15bea64` и сообщить результат. Не делайте force-push.
 - **Завышенное утверждение в PR #893:** в описании написано, что «каждый коммит проверен отдельно». Это неточно. Коммит `6c442bd` — только документация (ничего не запускалось). Коммит `069d8e1` проверен релевантными тестами (`message-trust`, `bridge`, `inject`) и typecheck по файлам, но не полным набором. Коммит `cda3664` проверен полным набором (2508 pass). Исправьте описание PR (см. раздел 8, пункт A).
+- **Падение CI на PR #893 (запуск `52398754780`, job `build`):** упал только шаг `version-guard`. Тесты, typecheck и сборка прошли. Guard сравнивает собранный userscript с живым на Pages; тело изменилось, а `version` в `package.json` остался `0.1.166`. Исправление: коммит `470340c` поднимает его до `0.1.167`. Локальный `version-guard` этого не докажет (живой скрипт недоступен из песочницы: `ECONNRESET`), подтвердить может только CI. Урок: после каждого пуша проверять CI командой `gh run list --branch arena/60a124de-accounts` и читать упавший шаг.
+- **Второй запуск CI (`52601844532`):** шаг `bun test` один раз упал на `src/viewer/ui/use-outside-copied.test.tsx:75` — это тест на таймерах (реальные `sleep(40)` / `sleep(60)`). После повторного запуска (`gh run rerun --failed`) прошёл. Это нестабильный тест, а не следствие этого PR. Записан как открытый пункт в разделе 8.
+- **Расхождение локальной ветки:** локальная ветка песочницы снова откатилась к `82be652` до коммита с версией; на remote были все коммиты до `bf9ca5d`. Коммит с версией перебазирован на голову remote (без force-push). Перед удалением локальных файлов их содержимое сверили с remote.
 - Пользователь просил (сообщение 2 сессии) статус сделанной и несделанной работы. Честный ответ: исправлено 2 из 12 находок, работа сохранена в PR.
 
 ## 4. Как настроить и проверить (факты о песочнице)
@@ -361,6 +370,8 @@ Each step: change, commit with the message pattern `<type>(<scope>): <what>`, ma
 | Typecheck изменённых файлов | `bun src/build/typecheck.ts <файлы...>` | секунды | `typecheck: N files clean` |
 | Typecheck полный | `bun run typecheck` | ~330 с | `typecheck: 1036 files clean` на базе (поштучный `tsc`, не tsconfig; `src/build/typecheck.ts` — единственный шлюз типов) |
 | Сборка | `bun run build-github-pages` | ~1 мин | код выхода 0; создаёт `dist/` (в gitignore) |
+| Version guard | `bun src/build/version-guard.ts` | секунды | в песочнице: `version guard skipped` (живой скрипт недоступен). Подтвердить может только CI. Правило: если тело userscript изменилось, `version` в `package.json` должен быть новее живого (на базе `0.1.166`). |
+| Статус CI | `gh run list --repo daggerok/accounts --branch arena/60a124de-accounts --limit 3` | секунды | последний запуск `conclusion: success`. Упавший job: `gh run view <id> --repo daggerok/accounts` (скачивание логов может падать; список шагов — `gh api repos/daggerok/accounts/actions/runs/<id>/jobs`). |
 
 Заметки:
 - В тестовых файлах нужна строка `/// <reference types="bun" />` в начале, иначе typecheck выдаст `Cannot find module 'bun:test'`.
@@ -580,6 +591,7 @@ export function readNotice(o: {
 ## 8. Ожидающие исправления (сделать первыми, отдельным коммитом или правкой PR)
 
 - **A. Описание PR #893.** Там сказано, что «каждый коммит проверен отдельно». Исправьте на то, что реально запускалось (раздел 3). Используйте `gh pr edit 893 --body-file <файл>`. Сначала спросите пользователя перед правкой описания PR, так как оно видно пользователю.
+- **C. Нестабильный тест** `src/viewer/ui/use-outside-copied.test.tsx` (`useCopied`) использует реальные таймеры (`sleep(40)`, `sleep(60)`). В CI упал один раз и прошёл при повторном запуске. Исправить фейковыми таймерами отдельным коммитом или оформить как отдельную находку.
 - **B. Сам `ARENA.md`** — это передача работы. Обновляйте его в каждом коммите (статус строк). Русская часть должна соответствовать английской.
 
 ## 9. С чего начать следующей сессии
