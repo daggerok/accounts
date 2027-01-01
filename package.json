@@ -42,18 +42,18 @@
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "21.0.4",
-    "@swc/core": "1.16.22",
+    "@swc/core": "1.16.32",
     "@tailwindcss/postcss": "4.3.5",
-    "@types/bun": "1.4.5",
-    "@types/node": "26.6.11",
-    "@types/react": "19.3.3",
+    "@types/bun": "1.5.0",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "buffer": "6.0.3",
     "happy-dom": "21.0.4",
     "parcel": "2.16.4",
     "process": "0.11.10",
     "tailwindcss": "4.3.5",
-    "typescript": "7.0.2"
+    "typescript": "7.1.2"
   },
   "postcss": {
     "plugins": {
